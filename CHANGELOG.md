@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.29.0] — 2026-11-28
+
 - Read mock validator task subjects from the shared verdict instruction parser. Fixes #1343
 
 - Report redacted per-call snodo CLI timings in e2e failure output and cover the diagnostics with a regular test. Fixes #1342
