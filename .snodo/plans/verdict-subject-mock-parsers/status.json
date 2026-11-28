@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_mock_judges_read_new_subject_wording": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "957914a8b7f7e03d"
@@ -9,6 +9,6 @@
   },
   "integration": {
     "branch": "plan/verdict-subject-mock-parsers/integration",
-    "base_sha": "ebc764ffddb08e3cf85c9e20274c40d7bf689ab2"
+    "base_sha": "97810fa30ccddbda4d06ab4a3e8a82588b4e8f06"
   }
 }
