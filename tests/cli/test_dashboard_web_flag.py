@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -69,8 +70,10 @@ def test_cli_rejects_web_options(monkeypatch, tmp_path):
 def test_help_shows_mode_options():
     result = runner.invoke(make_app(), ["--help"])
     assert result.exit_code == 0
-    assert "--web" in result.output
-    assert "--cli" in result.output
+    # Typer forces colour under GITHUB_ACTIONS, which splits flags with escape codes.
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    assert "--web" in plain
+    assert "--cli" in plain
 
 
 def test_help_describes_predictable_port_default():

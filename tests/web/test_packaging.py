@@ -11,6 +11,7 @@ def test_web_server_dependencies_are_declared_without_other_changes() -> None:
     with (ROOT / "pyproject.toml").open("rb") as project_file:
         project = tomllib.load(project_file)
 
+    version = project["project"]["version"]
     dependencies = project["project"]["dependencies"]
     assert "starlette>=1.8.0" in dependencies
     assert "uvicorn>=0.54.0" in dependencies
@@ -19,12 +20,12 @@ def test_web_server_dependencies_are_declared_without_other_changes() -> None:
         for dependency in dependencies
         if dependency not in {"starlette>=1.8.0", "uvicorn>=0.54.0"}
     ] == [
-        "snodo-core==0.28.3",
-        "snodo-tools==0.28.3",
-        "snodo-foundation==0.28.3",
-        "snodo-engine==0.28.3",
-        "snodo-mcp==0.28.3",
-        "snodo-provider-github==0.28.3",
+        f"snodo-core=={version}",
+        f"snodo-tools=={version}",
+        f"snodo-foundation=={version}",
+        f"snodo-engine=={version}",
+        f"snodo-mcp=={version}",
+        f"snodo-provider-github=={version}",
         "pydantic>=2.12.0",
         "pyyaml>=6.0",
         "typer>=0.9.0",
