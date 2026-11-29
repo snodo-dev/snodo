@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Make the web packaging test version-agnostic, strip colour codes in the dashboard help test, and bump opentelemetry-api to 1.45.2 (GHSA-mf5v-w3w3-f6cg), so the release workflow passes in CI. Fixes #1345
+
 ## [0.29.0] — 2026-11-28
 
 - Read mock validator task subjects from the shared verdict instruction parser. Fixes #1343
