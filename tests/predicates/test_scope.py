@@ -191,3 +191,57 @@ def test_declared_module_absent_from_protocol_fails_loud():
     assert "ghost" in result.justification
     with pytest.raises(ValueError, match="Unknown module 'ghost'"):
         ctx.protocol.resolve_module("ghost")
+
+
+@pytest.mark.parametrize(
+    "marker", ["git_commit", "git_error:commit failed", "code_generated_for_task"]
+)
+def test_bookkeeping_marker_with_in_scope_file_passes(marker):
+    ctx = PredicateContext(
+        task=None,
+        mode="producer",
+        artifacts=["src/main.py", marker],
+        phase="post_validate",
+    )
+    result = FilesInScope().evaluate(ctx, scope_paths=["src/**", "tests/**"])
+    assert result.passed is True
+    assert result.evidence.get("out_of_scope_files", []) == []
+
+
+def test_bookkeeping_marker_does_not_hide_out_of_scope_file():
+    ctx = PredicateContext(
+        task=None,
+        mode="producer",
+        artifacts=["git_commit", "secrets/creds.txt"],
+        phase="post_validate",
+    )
+    result = FilesInScope().evaluate(ctx, scope_paths=["src/**", "tests/**"])
+    assert result.passed is False
+    assert result.evidence["out_of_scope_files"] == ["secrets/creds.txt"]
+
+
+def test_marker_only_artifacts_pass():
+    ctx = PredicateContext(
+        task=None,
+        mode="producer",
+        artifacts=["git_commit", "git_error:commit failed", "code_generated_for_task"],
+        phase="post_validate",
+    )
+    result = FilesInScope().evaluate(ctx, scope_paths=["src/**", "tests/**"])
+    assert result.passed is True
+    assert "no artifacts to check" in result.justification.lower()
+
+
+def test_module_scoped_task_ignores_bookkeeping_marker():
+    protocol = _protocol_with(_WORKER, _CLIENT)
+    inside = _module_scoped_context(
+        ["services/worker/handler.go", "git_commit"], "worker", protocol
+    )
+    assert FilesInScope().evaluate(inside, scope_paths=["**"]).passed is True
+
+    outside = _module_scoped_context(
+        ["apps/client/main.dart", "git_commit"], "worker", protocol
+    )
+    result = FilesInScope().evaluate(outside, scope_paths=["**"])
+    assert result.passed is False
+    assert result.evidence["out_of_scope_files"] == ["apps/client/main.dart"]

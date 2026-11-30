@@ -6,7 +6,12 @@ FILE: snodo/predicates/scope.py (Task 7.8)
 import fnmatch
 from typing import Any, List
 
-from snodo.predicates.base import Predicate, PredicateContext, PredicateResult
+from snodo.predicates.base import (
+    Predicate,
+    PredicateContext,
+    PredicateResult,
+    artifact_file_paths,
+)
 from snodo.predicates.registry import _default_registry
 
 
@@ -33,14 +38,21 @@ class FilesInScope(Predicate):
                 justification="Pre-execute: no artifacts to check",
             )
 
+        artifact_paths = artifact_file_paths(context.artifacts)
+        if not artifact_paths:
+            return PredicateResult(
+                passed=True,
+                justification="Pre-execute: no artifacts to check",
+            )
+
         module_id = getattr(context.task, "module_id", None)
         if module_id:
-            return self._evaluate_against_module(context, module_id)
+            return self._evaluate_against_module(context, module_id, artifact_paths)
 
         scope_paths: List[str] = params.get("scope_paths", ["*"])
         out_of_scope = [
             path
-            for path in context.artifacts
+            for path in artifact_paths
             if not any(fnmatch.fnmatch(path, p) for p in scope_paths)
         ]
 
@@ -53,7 +65,7 @@ class FilesInScope(Predicate):
         return self._failure(out_of_scope, "declared scope")
 
     def _evaluate_against_module(
-        self, context: PredicateContext, module_id: str
+        self, context: PredicateContext, module_id: str, artifact_paths: List[str]
     ) -> PredicateResult:
         try:
             module = context.protocol.resolve_module(module_id)
@@ -75,7 +87,7 @@ class FilesInScope(Predicate):
 
         out_of_scope = [
             path
-            for path in context.artifacts
+            for path in artifact_paths
             if not _path_under_module(path, module.paths)
         ]
 
