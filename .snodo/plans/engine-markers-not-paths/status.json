@@ -7,13 +7,13 @@
       "spec_hash": "f39bb62907f4a50b"
     },
     "2.1_files_in_scope_ignores_markers": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "78e47c7f3de143e6"
     },
     "2.2_tests_exist_ignores_markers": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f773773e91d70998"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/engine-markers-not-paths/integration",
-    "base_sha": "d31e7e05468311d1715a6d782d7bb6cba858268e"
+    "base_sha": "3cfef0e23d4991526862c7f8c339f416cabb634b"
   }
 }
