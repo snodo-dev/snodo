@@ -6,7 +6,9 @@ FILE: snodo/predicates/tests.py (Task 7.8)
 import os
 from typing import Any, List
 
-from snodo.predicates.base import Predicate, PredicateContext, PredicateResult
+from snodo.predicates.base import (
+    Predicate, PredicateContext, PredicateResult, artifact_file_paths,
+)
 from snodo.predicates.registry import _default_registry
 
 
@@ -33,11 +35,11 @@ class TestsExistForModified(Predicate):
         test_name_pattern: str = params.get("test_name_pattern", "test_{stem}.py")
         missing_tests: List[str] = []
 
-        for artifact_path in context.artifacts:
+        for artifact_path in artifact_file_paths(context.artifacts):
             # Skip artifacts that are already test files
             if artifact_path.startswith(test_dir_pattern):
                 continue
-            # Skip non-code artifacts (e.g. git_commit markers)
+            # Skip files with an empty stem (e.g. .gitignore).
             stem = os.path.splitext(os.path.basename(artifact_path))[0]
             if not stem:
                 continue

@@ -93,15 +93,54 @@ def test_custom_patterns():
     assert "spec/user_controller_spec.rb" in result.justification
 
 
-def test_git_commit_artifact_skipped():
-    """Non-code artifacts (like 'git_commit') should be skipped."""
+def test_engine_markers_are_skipped():
+    """Bookkeeping markers should not trigger test-file lookups."""
     pred = TestsExistForModified()
     workspace = Mock()
+    workspace.file_exists.return_value = False
     ctx = PredicateContext(
         task=None, mode="producer",
-        artifacts=["git_commit"],
+        artifacts=["git_commit", "git_error: boom", "code_generated_for_T1"],
         workspace_mcp=workspace,
         phase="post_validate",
     )
+
     result = pred.evaluate(ctx)
+
     assert result.passed is True
+    workspace.file_exists.assert_not_called()
+
+
+def test_real_file_next_to_marker_requires_test():
+    pred = TestsExistForModified()
+    workspace = Mock()
+    workspace.file_exists.return_value = False
+    ctx = PredicateContext(
+        task=None, mode="producer",
+        artifacts=["git_commit", "src/main.py"],
+        workspace_mcp=workspace,
+        phase="post_validate",
+    )
+
+    result = pred.evaluate(ctx)
+
+    assert result.passed is False
+    assert "tests/test_main.py" in result.justification
+    workspace.file_exists.assert_called_once_with("tests/test_main.py")
+
+
+def test_real_file_next_to_marker_passes_when_test_exists():
+    pred = TestsExistForModified()
+    workspace = Mock()
+    workspace.file_exists.return_value = True
+    ctx = PredicateContext(
+        task=None, mode="producer",
+        artifacts=["git_commit", "src/main.py"],
+        workspace_mcp=workspace,
+        phase="post_validate",
+    )
+
+    result = pred.evaluate(ctx)
+
+    assert result.passed is True
+    workspace.file_exists.assert_called_once_with("tests/test_main.py")
