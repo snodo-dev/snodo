@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_artifact_paths_accessor": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f39bb62907f4a50b"
@@ -24,5 +24,9 @@
       "depth": 0,
       "spec_hash": "0bc405b792acaf8f"
     }
+  },
+  "integration": {
+    "branch": "plan/engine-markers-not-paths/integration",
+    "base_sha": "d31e7e05468311d1715a6d782d7bb6cba858268e"
   }
 }
