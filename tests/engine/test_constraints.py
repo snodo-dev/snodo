@@ -9,10 +9,14 @@ from snodo.compiler.models import Constraint, Protocol, Severity
 from snodo.core.interfaces import Task
 from snodo.engine.constraints import ConstraintEngine
 from snodo.engine.loop import LoopState
+from snodo.predicates.registry import PredicateRegistry
+from snodo.predicates.scope import FilesInScope
+from snodo.predicates.tests import TestsExistForModified
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_constraint(cid, predicate="", severity=Severity.BLOCKER, params=None):
     return Constraint(
@@ -65,6 +69,7 @@ def _audit_stub():
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
+
 
 def test_no_constraints_early_return():
     """No global or mode constraints → early return, constraints_passed True."""
@@ -177,7 +182,9 @@ def test_predicate_passes_no_violation():
     engine, registry = _make_engine(global_constraints=[c])
 
     pred = MagicMock()
-    pred.evaluate.return_value = MagicMock(passed=True, justification="all good", evidence={})
+    pred.evaluate.return_value = MagicMock(
+        passed=True, justification="all good", evidence={}
+    )
     registry.lookup.return_value = pred
 
     state = _make_state()
@@ -192,7 +199,9 @@ def test_predicate_passes_no_violation():
 
 def test_predicate_fails_blocker_blocks_state():
     """Failing predicate with severity blocker → is_blocked True, halt_type constraint."""
-    c = _make_constraint("c_block", predicate="blocking_pred", severity=Severity.BLOCKER)
+    c = _make_constraint(
+        "c_block", predicate="blocking_pred", severity=Severity.BLOCKER
+    )
     engine, registry = _make_engine(global_constraints=[c])
 
     pred = MagicMock()
@@ -278,3 +287,82 @@ def test_apply_failure_non_blocker_no_block():
     assert state.halt_type is None
     assert state.constraints_passed is True
     assert "c2: minor issue" in state.constraint_violations
+
+
+def _real_scope_engine(workspace):
+    constraints = [
+        _make_constraint(
+            "files_in_scope",
+            predicate="files_in_scope",
+            params={"scope_paths": ["src/**", "tests/**"]},
+        ),
+        _make_constraint(
+            "tests_exist",
+            predicate="tests_exist_for_modified",
+            params={
+                "test_dir_pattern": "tests/",
+                "test_name_pattern": "test_{stem}.py",
+            },
+        ),
+    ]
+    protocol = MagicMock(spec=Protocol)
+    protocol.global_constraints = constraints
+    protocol.get_mode.return_value = None
+    registry = PredicateRegistry()
+    registry.register("files_in_scope", FilesInScope())
+    registry.register("tests_exist_for_modified", TestsExistForModified())
+    return ConstraintEngine(protocol, registry, workspace, None)
+
+
+class _FilesystemWorkspace:
+    def __init__(self, root):
+        self.root = root
+
+    def file_exists(self, path):
+        return (self.root / path).is_file()
+
+
+def test_2plus_n_constraints_ignore_marker_and_check_real_paths(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "src/main.py").write_text("# implementation\n")
+    (tmp_path / "tests/test_main.py").write_text("# test\n")
+    state = _make_state()
+    state.artifacts = ["src/main.py", "tests/test_main.py", "git_commit"]
+    artifacts_before = list(state.artifacts)
+
+    result = _real_scope_engine(_FilesystemWorkspace(tmp_path)).evaluate(
+        state, "post_validate", _audit_stub()
+    )
+
+    assert result.constraint_violations == []
+    assert result.constraints_passed is True
+    assert result.artifacts == artifacts_before
+
+
+def test_2plus_n_constraints_report_real_out_of_scope_file_only(tmp_path):
+    for directory in ("src", "tests", "docs"):
+        (tmp_path / directory).mkdir()
+    for path in (
+        "src/main.py",
+        "tests/test_main.py",
+        "tests/test_notes.py",
+        "docs/notes.md",
+    ):
+        (tmp_path / path).write_text("# fixture\n")
+    state = _make_state()
+    state.artifacts = [
+        "src/main.py",
+        "tests/test_main.py",
+        "docs/notes.md",
+        "git_commit",
+    ]
+
+    result = _real_scope_engine(_FilesystemWorkspace(tmp_path)).evaluate(
+        state, "post_validate", _audit_stub()
+    )
+
+    assert len(result.constraint_violations) == 1
+    assert "docs/notes.md" in result.constraint_violations[0]
+    assert "src/main.py" not in result.constraint_violations[0]
+    assert "tests/test_main.py" not in result.constraint_violations[0]
