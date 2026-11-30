@@ -67,6 +67,15 @@ def test_ungated_first_task_runs_to_completion(snodo_cli, template, setup_args):
         f"ungated {template} run must be visible in the run output, got:\n{combined}"
     )
 
+    # The audit trail must state plainly that no tests were executed.
+    records = _verification_records(snodo_cli)
+    assert records, f"{template} run produced no verification_executed events"
+    for rec in records:
+        assert rec["outcome"] == "no_tests", (
+            f"{template} ungated run must not claim a pass, got outcome "
+            f"{rec['outcome']!r}"
+        )
+
 
 @pytest.mark.e2e
 def test_2plus_n_quality_is_not_the_blocker(snodo_cli):
@@ -80,6 +89,7 @@ def test_2plus_n_quality_is_not_the_blocker(snodo_cli):
     assert r.returncode == 0, r.stderr
 
     records = _verification_records(snodo_cli)
+    assert records, "2+n run produced no verification_executed events"
     for rec in records:
         assert rec["outcome"] == "no_tests", (
             f"2+n ungated quality run must not claim a pass, got {rec['outcome']!r}"
