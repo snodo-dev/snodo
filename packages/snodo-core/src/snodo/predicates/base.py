@@ -8,6 +8,28 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 
+def artifact_file_paths(artifacts: Optional[List[str]]) -> List[str]:
+    """Return written file paths, excluding engine bookkeeping markers.
+
+    Entries are stripped of surrounding whitespace; empty entries and the
+    engine's ``git_commit``, ``git_error:`` and ``code_generated_for_``
+    markers are omitted. Remaining paths retain their original order.
+    """
+    paths: List[str] = []
+    for artifact in artifacts or []:
+        path = artifact.strip()
+        if not path:
+            continue
+        if (
+            path == "git_commit"
+            or path.startswith("git_error:")
+            or path.startswith("code_generated_for_")
+        ):
+            continue
+        paths.append(path)
+    return paths
+
+
 @dataclass
 class PredicateResult:
     """Outcome of a single predicate evaluation."""
@@ -23,7 +45,8 @@ class PredicateContext:
     Built by the engine from LoopState + current phase.
     Predicates read context, never mutate it.
 
-    artifacts is List[str] (paths only), matching LoopState.artifacts.
+    artifacts may include engine markers alongside paths; use
+    artifact_file_paths() to obtain the normalized file paths.
     """
     task: Any                       # Task (id, spec, parent_task_ref, depth)
     mode: str                       # current_mode_id
