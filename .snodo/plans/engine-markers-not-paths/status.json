@@ -19,7 +19,7 @@
       "spec_hash": "f773773e91d70998"
     },
     "3.1_engine_level_test_and_journeys": {
-      "status": "pending",
+      "status": "errored",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "0bc405b792acaf8f"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/engine-markers-not-paths/integration",
-    "base_sha": "3cfef0e23d4991526862c7f8c339f416cabb634b"
+    "base_sha": "6cbfcaa9ef2881b7174645bbba28a0443098eaeb"
   }
 }
