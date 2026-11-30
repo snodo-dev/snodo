@@ -1,0 +1,24 @@
+intent: 'The files_in_scope and tests_exist constraints judge only real file paths.
+  The engine''s bookkeeping entries in the artifact list (git_commit, git_error: ...,
+  code_generated_for_...) are no longer treated as files, so a run under a narrow
+  scope such as the 2+n template stops being blocked by "git_commit". The predicates
+  read the artifact list through one shared accessor, the vacuous tests that hid this
+  are made real, and the 2+n end-to-end journeys state what actually happens. Fixes
+  #1119. No new state, status, severity or halt type.'
+name: engine-markers-not-paths
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_artifact_paths_accessor
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_files_in_scope_ignores_markers
+  - 2.2_tests_exist_ignores_markers
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_engine_level_test_and_journeys

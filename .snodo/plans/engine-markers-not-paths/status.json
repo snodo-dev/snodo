@@ -1,0 +1,28 @@
+{
+  "tasks": {
+    "1.1_artifact_paths_accessor": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f39bb62907f4a50b"
+    },
+    "2.1_files_in_scope_ignores_markers": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "78e47c7f3de143e6"
+    },
+    "2.2_tests_exist_ignores_markers": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f773773e91d70998"
+    },
+    "3.1_engine_level_test_and_journeys": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0bc405b792acaf8f"
+    }
+  }
+}
