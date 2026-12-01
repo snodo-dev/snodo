@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_gate_task_no_tests_ran": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "98b99e0a5284db2d"
@@ -24,5 +24,9 @@
       "depth": 0,
       "spec_hash": "89adafa0f5725d90"
     }
+  },
+  "integration": {
+    "branch": "plan/guide-discovery-and-gate/integration",
+    "base_sha": "4b84743640cdcadd78de21e0cc371727e87fa869"
   }
 }

@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.29.2] — 2026-11-30
+
 - Make the queue-run e2e blocker cases use an explicit documentation-only files_in_scope protocol constraint, independent of engine marker artifacts. Fixes #1347
 - Ignore engine marker artifacts when checking real file scope and test predicates, and cover the 2+n mock journeys. Fixes #1119
 
