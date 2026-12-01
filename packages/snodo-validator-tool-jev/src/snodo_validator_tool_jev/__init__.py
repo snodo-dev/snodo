@@ -27,14 +27,7 @@ def handle_decide(arguments: Mapping[str, Any], context: ValidatorToolContext) -
         timeout = float(context.tool_options.get("timeout_seconds", 30))
         base_url = str(context.tool_options.get("base_url", "https://api.typesafe.ai")).rstrip("/")
         model = str(context.tool_options.get("model", "jev-latest"))
-        response = httpx.post(
-            f"{base_url}/v1/systemone",
-            headers={"Authorization": f"Bearer {api_key}"},
-            json={"model": model, "state": state, "questions": questions},
-            timeout=timeout,
-        )
-        response.raise_for_status()
-        payload = response.json()
+        payload = _request(api_key, base_url, model, state, questions, timeout)
         if not isinstance(payload, dict) or not isinstance(payload.get("answers"), dict):
             return "TypeSafe Jev error: malformed response; expected an answers object."
         return _render(payload, questions, truncated)
@@ -47,6 +40,21 @@ def handle_decide(arguments: Mapping[str, Any], context: ValidatorToolContext) -
     except (ValueError, TypeError, OSError, json.JSONDecodeError) as exc:
         # Do not include exception text: paths or HTTP internals must not leak secrets.
         return f"TypeSafe Jev error: {type(exc).__name__}; check the tool arguments and options."
+
+
+def _request(
+    api_key: str, base_url: str, model: str, state: str,
+    questions: Mapping[str, Any], timeout: float,
+) -> Any:
+    """Send one decision request and decode its JSON response."""
+    response = httpx.post(
+        f"{base_url}/v1/systemone",
+        headers={"Authorization": f"Bearer {api_key}"},
+        json={"model": model, "state": state, "questions": questions},
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    return response.json()
 
 
 def _normalize_questions(raw: Any) -> dict[str, dict[str, Any]]:

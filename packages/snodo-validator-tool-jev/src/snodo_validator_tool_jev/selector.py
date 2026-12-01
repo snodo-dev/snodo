@@ -1,0 +1,90 @@
+"""Optional soft-dependency model selection through TypeSafe Jev."""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass
+from typing import Callable, Iterable
+
+import httpx
+
+from . import _request
+
+
+@dataclass(frozen=True)
+class ModelChoice:
+    model: str
+    decided_by: str
+    probability: float | None
+    reason: str
+
+
+_OBJECTIVES = {
+    "quality": "the highest-quality result",
+    "success_rate": "the greatest likelihood of completing successfully",
+    "cost": "the lowest cost",
+    "speed": "the fastest completion",
+    "balanced": "the best balance of quality, success rate, cost, and speed",
+}
+
+
+def choose_model(
+    candidates: Iterable[str], objective: str, task_text: str, *,
+    warn: Callable[[str], object] | None = None,
+    api_key_env: str = "TYPESAFE_API_KEY",
+    base_url: str = "https://api.typesafe.ai",
+    model: str = "jev-latest",
+    timeout_seconds: float = 15,
+    max_input_chars: int = 20000,
+) -> ModelChoice:
+    """Choose a candidate via Jev, falling back safely to the first candidate."""
+    ordered = list(dict.fromkeys(candidates))
+    if not ordered:
+        raise ValueError("candidates must not be empty")
+    if objective not in _OBJECTIVES:
+        raise ValueError("unsupported model-selection objective")
+    if len(ordered) == 1:
+        return ModelChoice(ordered[0], "default", None, "only one candidate")
+
+    def fallback(reason: str) -> ModelChoice:
+        if warn is not None:
+            warn(f"TypeSafe Jev {reason}; the first configured model is used.")
+        return ModelChoice(ordered[0], "default", None, reason)
+
+    api_key = os.environ.get(api_key_env)
+    if not api_key:
+        return fallback(f"unavailable: environment variable {api_key_env} is not set")
+    truncated = task_text[:max(0, max_input_chars)]
+    questions = {
+        "model": {
+            "type": "choice",
+            "instructions": (
+                f"The objective is {_OBJECTIVES[objective]}. Which candidate is best suited "
+                f"to this task?\n\nTask:\n{truncated}"
+            ),
+            "criteria": {candidate: candidate for candidate in ordered},
+        }
+    }
+    try:
+        payload = _request(api_key, base_url.rstrip("/"), model, truncated, questions, timeout_seconds)
+        if not isinstance(payload, dict) or not isinstance(payload.get("answers"), dict):
+            return fallback("error: malformed response; expected an answers object")
+        answer = payload["answers"].get("model")
+        if not isinstance(answer, dict):
+            return fallback("error: malformed response; an answer is missing or invalid")
+        chosen = answer.get("choice")
+        probabilities = answer.get("probabilities")
+        probability = probabilities.get(chosen) if isinstance(probabilities, dict) else None
+        if (chosen not in ordered or isinstance(probability, bool)
+                or not isinstance(probability, (int, float))):
+            return fallback("error: malformed response; choice or probability is invalid")
+        return ModelChoice(chosen, "jev", float(probability), "")
+    except httpx.TimeoutException:
+        return fallback("error: request timed out. Check the endpoint or increase timeout_seconds")
+    except httpx.HTTPStatusError as exc:
+        return fallback(f"error: HTTP {exc.response.status_code} from the decision API")
+    except httpx.HTTPError:
+        return fallback("error: could not complete the HTTP request. Check the endpoint and network")
+    except (ValueError, TypeError, OSError, json.JSONDecodeError):
+        return fallback("error: malformed response; check the decision API response")

@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add a soft-dependency Jev model chooser with probability-aware results and a safe first-candidate fallback. Fixes #1358
+
 - Accept an optional, strictly validated `model_selection` protocol section for future model selection; it is not used yet. Fixes #1357
 
 - Accept `llm.coder.models` and `llm.validator.models` as unused candidate lists for a future model selector. Fixes #1356

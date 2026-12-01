@@ -17,3 +17,11 @@ Per-tool protocol options are `model` (default `jev-latest`), `api_key_env`
 environment variable. Each result line reports the typed answer and
 probabilities; usage and any context truncation follow. Jev pricing is $0.042
 per million input tokens; its maximum context length is unpublished.
+
+
+The optional `snodo_validator_tool_jev.selector.choose_model` helper selects from
+an ordered candidate list using a task and objective (`quality`, `success_rate`,
+`cost`, `speed`, or `balanced`). It returns a `ModelChoice` with Jev's
+probability; if Jev is unavailable or fails, it warns once (when a warning
+callback is supplied) and uses the first candidate. A single candidate requires
+no Jev request.
