@@ -378,6 +378,8 @@ def request_liveness_push(
     """
     if not session_id or not _sync_gate_open(config):
         return False
+    if _delivery_skip_reason(project_root, session_id):
+        return False
     if CloudSyncState().is_refused(session_id):
         return False
     now = time.monotonic()
@@ -1369,6 +1371,19 @@ _ARM_COUNT = 0
 _INSTALL_LOCK = threading.Lock()
 
 
+def _delivery_skip_reason(project_root: str, session_id: str) -> Optional[str]:
+    """Apply the shared run-level cloud-delivery exclusion to liveness."""
+    from snodo.infrastructure.audit import AuditLog
+    from snodo.infrastructure.cloud_delivery import cloud_delivery_skip_reason
+
+    try:
+        audit_log = AuditLog(str(Path(project_root) / ".snodo" / "audit.log"))
+    except Exception as exc:  # noqa: BLE001 — liveness is opportunistic
+        _logger.debug("liveness: could not inspect delivery policy: %s", exc)
+        audit_log = None
+    return cloud_delivery_skip_reason(audit_log, session_id=session_id)
+
+
 def note_transition(
     project_root: str,
     session_id: Optional[str] = None,
@@ -1386,7 +1401,7 @@ def note_transition(
         if not _sync_gate_open():
             return
         sid = session_id or _active_session_id(str(project_root))
-        if sid:
+        if sid and not _delivery_skip_reason(str(project_root), sid):
             request_liveness_push(sid, str(project_root), force=force)
     except Exception as exc:  # noqa: BLE001 — never fatal
         _logger.debug("liveness: note_transition skipped: %s", exc)

@@ -510,6 +510,26 @@ class TestThrottle:
             cloud_liveness.wait_for_pushes()
         assert len(posts.calls) == 1
 
+    def test_status_write_skips_mock_coder_session(self, project):
+        root, _ = project
+        from snodo.infrastructure.audit import AuditLog
+        log = AuditLog(str(root / ".snodo" / "audit.log"), project_id="local:test123")
+        log.append_event("task_usage", {"session_id": "sess_test_1", "coder": "mock"})
+        posts = _Posts()
+        with patch("httpx.post", posts):
+            cloud_liveness.note_transition(str(root), session_id="sess_test_1")
+            cloud_liveness.wait_for_pushes()
+        assert posts.calls == []
+
+    def test_status_write_skips_benchmark_run(self, project, monkeypatch):
+        root, _ = project
+        monkeypatch.setenv("SNODO_BENCHMARK", "1")
+        posts = _Posts()
+        with patch("httpx.post", posts):
+            cloud_liveness.note_transition(str(root), session_id="sess_test_1")
+            cloud_liveness.wait_for_pushes()
+        assert posts.calls == []
+
 
 # ------------------------------------------------------------------ #
 # The interval is also a floor while something is running (Fixes #323)

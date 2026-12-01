@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Suppress liveness snapshots for mock-coder and benchmark runs, including plan and task status writes. Fixes #1354
+
 - Keep advertised MCP guide topics non-empty and validate served guide links against published documentation; repair the models topic marker. Fixes #1353
 
 - Rewrite resolvable relative Markdown links in MCP-served guides to their published docs.snodo.dev URLs. Fixes #1351
