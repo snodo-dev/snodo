@@ -256,3 +256,100 @@ class TestHandleGetReconResults:
             MockRM.return_value.get_results.side_effect = ReconError("not complete yet")
             with pytest.raises(MCPError, match="not complete yet"):
                 handler.handle_get_recon_results({"recon_id": "recon-002"})
+
+
+class TestReconModelSelection:
+    def _run(self, *, selection=None, lanes=None, arguments=None, chooser=None, protocol_error=None, package_unavailable=False):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        import sys
+
+        lanes = lanes if lanes is not None else [["m1", "m2", "m3"]]
+        choice = chooser or Mock(return_value=SimpleNamespace(
+            model="m2", decided_by="jev", probability=0.8, reason="best"
+        ))
+        package = type(sys)("snodo_validator_tool_jev")
+        selector_module = type(sys)("snodo_validator_tool_jev.selector")
+        selector_module.choose_model = choice
+        package.selector = selector_module
+        with patch("snodo.config.ConfigManager") as MockCM, \
+             patch("snodo.recon.ReconManager") as MockRM, \
+             patch("snodo.recon.resolve_recon_agents_with_notice", return_value=(lanes, None)), \
+             patch("snodo.protocols.load_protocol") as load_protocol, \
+             patch.dict(sys.modules, {"snodo_validator_tool_jev": None, "snodo_validator_tool_jev.selector": None} if package_unavailable else {"snodo_validator_tool_jev": package,
+                                      "snodo_validator_tool_jev.selector": selector_module}):
+            MockCM.return_value.load.return_value = {"llm": {"recon": {"models": ["m1", "m2", "m3"]}}}
+            MockRM.return_value.submit.return_value = "recon-test"
+            if protocol_error:
+                load_protocol.side_effect = protocol_error
+            else:
+                load_protocol.return_value = SimpleNamespace(model_selection=selection) if selection else None
+            result = _handler().handle_recon({"query": "query text", "paths": ["./"], **(arguments or {})})
+            submitted = MockRM.return_value.submit.call_args.args[2]
+        return choice, submitted, result
+
+    def test_selected_model_heads_failover_chain(self):
+        from types import SimpleNamespace
+        choice, submitted, _ = self._run(selection=SimpleNamespace(selector="jev", applied_to=["recon"], objective="quality"))
+        choice.assert_called_once_with(["m1", "m2", "m3"], "quality", "query text")
+        assert submitted == [["m2", "m1", "m3"]]
+
+    @pytest.mark.parametrize("selection,lanes,arguments", [
+        (None, [["m1", "m2", "m3"]], {}),
+        ("no-selector", [["m1", "m2", "m3"]], {}),
+        ("not-recon", [["m1", "m2", "m3"]], {}),
+        ("recon", [["m1"], ["m2"]], {"num_agents": 2}),
+        ("recon", [["m1"], ["m2"]], {"agents": ["m1", "m2"]}),
+        ("recon", [["m1"]], {}),
+    ])
+    def test_selection_gates_do_not_call_chooser(self, selection, lanes, arguments):
+        from types import SimpleNamespace
+        if selection == "no-selector":
+            selection = SimpleNamespace(selector=None, applied_to=["recon"], objective="balanced")
+        elif selection == "not-recon":
+            selection = SimpleNamespace(selector="jev", applied_to=["adr"], objective="balanced")
+        elif selection == "recon":
+            selection = SimpleNamespace(selector="jev", applied_to=["recon"], objective="balanced")
+        choice, _, _ = self._run(selection=selection, lanes=lanes, arguments=arguments)
+        choice.assert_not_called()
+
+    def test_missing_or_unreadable_protocol_does_not_error(self):
+        for error in (FileNotFoundError(), ValueError("bad yaml")):
+            choice, submitted, _ = self._run(protocol_error=error)
+            choice.assert_not_called()
+            assert submitted == [["m1", "m2", "m3"]]
+
+    def test_excluded_model_is_not_offered(self):
+        from types import SimpleNamespace
+        chooser = __import__("unittest.mock", fromlist=["Mock"]).Mock(return_value=SimpleNamespace(
+            model="m2", decided_by="jev", probability=0.8, reason="best"
+        ))
+        _, submitted, _ = self._run(
+            selection=SimpleNamespace(selector="jev", applied_to=["recon"], objective="quality"),
+            lanes=[["m1", "luna-model", "m2"]], chooser=chooser,
+        )
+        assert chooser.call_args.args[0] == ["m1", "m2"]
+        assert submitted == [["m2", "m1", "luna-model"]]
+
+    def test_default_chooser_result_warns_and_keeps_configured_order(self, capsys):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        chooser = Mock(return_value=SimpleNamespace(
+            model="m2", decided_by="default", probability=None, reason="fallback"
+        ))
+        _, submitted, _ = self._run(
+            selection=SimpleNamespace(selector="jev", applied_to=["recon"], objective="balanced"),
+            chooser=chooser,
+        )
+        assert submitted == [["m1", "m2", "m3"]]
+        assert "Warning:" in capsys.readouterr().err
+
+    def test_missing_jev_package_warns_and_keeps_order(self, capsys):
+        from types import SimpleNamespace
+        choice, submitted, _ = self._run(
+            selection=SimpleNamespace(selector="jev", applied_to=["recon"], objective="balanced"),
+            package_unavailable=True,
+        )
+        choice.assert_not_called()
+        assert submitted == [["m1", "m2", "m3"]]
+        assert "Warning:" in capsys.readouterr().err
