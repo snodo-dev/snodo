@@ -9,7 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-- Let single-agent recon use the Jev model chooser to prioritize its failover chain when the protocol enables recon selection. Fixes #1359
+- Let single-agent recon use the Jev model chooser to prioritize its failover chain when the protocol enables recon selection. Fixes #1360
 
 - Add a soft-dependency Jev model chooser with probability-aware results and a safe first-candidate fallback. Fixes #1358
 
