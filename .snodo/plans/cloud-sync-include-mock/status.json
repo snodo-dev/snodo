@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_liveness_silent_for_mock": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "395cf5e40af6af1e"
@@ -12,5 +12,9 @@
       "depth": 0,
       "spec_hash": "c9e5f0659fc21e22"
     }
+  },
+  "integration": {
+    "branch": "plan/cloud-sync-include-mock/integration",
+    "base_sha": "794e239f0224b6cb52b29ba423bf2b660f9c70fd"
   }
 }
