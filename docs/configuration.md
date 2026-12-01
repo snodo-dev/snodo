@@ -189,6 +189,7 @@ validator's own `model` setting takes precedence over the configured role model.
 |---|---:|---|
 | `llm.num_retries` | `3` | LiteLLM retry count for transient errors (0–10). |
 | `llm.coder.model` | unset | Coder model; falls back to `model`. |
+| `llm.coder.models` | `[]` | Candidates for a future selector; not used yet. |
 | `llm.coder.sandboxed` | `false` | Run coder against a discarded copy of the task workspace. |
 | `llm.coder.max_tokens` | `16000` | Coder completion token budget; minimum 1. |
 | `llm.coder.max_tool_turns` | `6` | Coder tool-turn limit (1–200). |
@@ -196,6 +197,7 @@ validator's own `model` setting takes precedence over the configured role model.
 | `llm.coder.silence_timeout_seconds` | `600` | Stop a subprocess coder after this many seconds without output; minimum 1. |
 | `llm.coder.concurrency` | `1` | Maximum concurrent coders for this operator; minimum 1. |
 | `llm.validator.model` | unset | Validator model; falls back to `model`. |
+| `llm.validator.models` | `[]` | Candidates for a future selector; not used yet. |
 | `llm.validator.fallback` | `[]` | Ordered fallback models for validator and classifier calls. |
 | `llm.validator.max_tokens` | `1500` | Validator completion token budget; minimum 1. |
 | `llm.validator.max_tool_turns` | `6` | Validator read-tool turn limit (1–200). |

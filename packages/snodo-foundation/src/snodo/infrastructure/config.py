@@ -51,6 +51,10 @@ class CoderConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     model: Optional[str] = Field(default=None, description="Coder LLM model. None = use default_model.")
+    models: list[Annotated[str, StringConstraints(min_length=1)]] = Field(
+        default_factory=list,
+        description="Candidates for a future selector; not used yet.",
+    )
     sandboxed: bool = Field(
         default=False,
         description="Run the coder against a discarded copy of the task workspace.",
@@ -76,6 +80,10 @@ class ValidatorConfig(BaseModel):
     max_tokens: int = Field(default=_VALIDATOR_MAX_TOKENS_DEFAULT, ge=1)
     max_tool_turns: int = Field(default=_VALIDATOR_MAX_TOOL_TURNS_DEFAULT, ge=1, le=200)
     model: Optional[str] = Field(default=None, description="Validator LLM model. None = use default_model.")
+    models: list[Annotated[str, StringConstraints(min_length=1)]] = Field(
+        default_factory=list,
+        description="Candidates for a future selector; not used yet.",
+    )
     fallback: list[Annotated[str, StringConstraints(min_length=1)]] = Field(
         default_factory=list,
         description="Ordered validator model fallbacks.",

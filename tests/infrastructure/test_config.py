@@ -187,6 +187,50 @@ def test_role_models_load_from_config():
         assert cfg.classifier.model == "google/gemini-2.5-flash"
 
 
+def test_coder_and_validator_candidate_models_load_and_default_empty():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text(
+            "llm:\n"
+            "  coder:\n"
+            "    model: coder/primary\n"
+            "    models: [coder/one, coder/two]\n"
+            "  validator:\n"
+            "    model: validator/primary\n"
+            "    models: [validator/one]\n"
+        )
+        cfg = load_llm_config(config_dir=tmpdir)
+        assert cfg.coder.models == ["coder/one", "coder/two"]
+        assert cfg.validator.models == ["validator/one"]
+        # Candidate metadata does not override the configured runtime model.
+        assert cfg.coder.model == "coder/primary"
+        assert cfg.validator.model == "validator/primary"
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        cfg = load_llm_config(config_dir=tmpdir)
+        assert cfg.coder.models == []
+        assert cfg.validator.models == []
+
+
+@pytest.mark.parametrize("section", ["coder", "validator"])
+@pytest.mark.parametrize("value", ['[""]', 'not-a-list'])
+def test_candidate_models_reject_invalid_values(section, value):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text(f"llm:\n  {section}:\n    models: {value}\n")
+        with pytest.raises(ConfigLoadError, match="models"):
+            load_llm_config(config_dir=tmpdir)
+
+
+@pytest.mark.parametrize("section", ["coder", "validator"])
+def test_unknown_key_message_lists_candidate_models(section):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text(f"llm:\n  {section}:\n    unknown_setting: true\n")
+        with pytest.raises(ConfigLoadError) as exc_info:
+            load_llm_config(config_dir=tmpdir)
+        message = str(exc_info.value)
+        assert "models" in message
+        assert f"llm.{section}" in message
+
+
 def test_role_models_default_to_none():
     """Absent role models default to None (= use the top-level model)."""
     with tempfile.TemporaryDirectory() as tmpdir:
