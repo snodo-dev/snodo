@@ -52,3 +52,15 @@ def test_nested_marked_docs_are_listed_and_copied_without_flattening(tmp_path, m
         module.shutil.copy2(source, destination)
     assert (target / "a" / "guide.md").read_text() == (docs / "a" / "guide.md").read_text()
     assert (target / "b" / "guide.md").read_text() == (docs / "b" / "guide.md").read_text()
+
+
+def test_real_anthropic_guide_is_reachable_by_topic_and_alias():
+    from snodo.mcp.guide import guide_menu, guide_text
+
+    project_root = str(Path(__file__).parents[2])
+    menu = guide_menu(project_root, set())
+    for topic in ("providers", "anthropic"):
+        text = guide_text(project_root, set(), topic)
+        assert "Anthropic provider" in text
+        assert "You need an Anthropic API key" in text
+    assert "`providers`" in menu
