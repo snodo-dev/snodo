@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_jev_model_chooser": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ca87391c3e20d28c"
@@ -18,5 +18,9 @@
       "depth": 0,
       "spec_hash": "5eed0eeb69d7fdc3"
     }
+  },
+  "integration": {
+    "branch": "plan/model-selection-recon/integration",
+    "base_sha": "0500da5a7396dda8a606fcd7943ff0bf149d90e8"
   }
 }
