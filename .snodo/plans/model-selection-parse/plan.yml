@@ -1,0 +1,10 @@
+intent: 'Step 1 of the auto model selector: snodo accepts and validates a model_selection
+  key in protocol.yml and `models` arrays for the coder and the validators in the
+  llm config, and changes no behaviour while they are unused.'
+name: model-selection-parse
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_llm_models_arrays
+  - 1.2_protocol_model_selection_key

@@ -1,0 +1,16 @@
+{
+  "tasks": {
+    "1.1_llm_models_arrays": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "73247f8cd3bc2bb0"
+    },
+    "1.2_protocol_model_selection_key": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3929a509d095fd0e"
+    }
+  }
+}
