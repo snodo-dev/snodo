@@ -45,9 +45,11 @@ def test_blocked_queue_can_be_corrected_while_another_queue_finishes(snodo_cli):
     assert initialized.returncode == 0, initialized.stderr
     assert snodo_cli(["queue", "create", "parallel"]).returncode == 0
 
-    # 2+n's strict scope constraints reliably stop the mock coder's generated
-    # fixture output. The independent queue holds a plan whose only task is
-    # already complete, so it drains without sharing file changes.
+    # Restrict this project to documentation files so the mock coder's
+    # implementation/test artifacts violate the protocol's files_in_scope
+    # blocker. The independent queue holds an already-complete plan.
+    protocol = snodo_cli.home / ".snodo" / "protocol.yml"
+    protocol.write_text(protocol.read_text().replace('        - "src/**"\n        - "tests/**"\n        - "docs/**"\n        - "snodo/**"', '        - "docs/**"'))
     _plan(snodo_cli, "blocked", "1.1_blocked", "Implement the requested feature.\n")
     _empty_plan(snodo_cli, "independent-work")
     _plan(snodo_cli, "later", "1.1_later", "Work that follows the blocked plan.\n")
@@ -94,6 +96,8 @@ def test_blocked_queue_can_be_corrected_while_another_queue_finishes(snodo_cli):
 
 def test_non_blocking_keeps_failed_plan_and_runs_later_plan(snodo_cli):
     snodo_cli(["init", "--template", "2+n", "--yes"])
+    protocol = snodo_cli.home / ".snodo" / "protocol.yml"
+    protocol.write_text(protocol.read_text().replace('        - "src/**"\n        - "tests/**"\n        - "docs/**"\n        - "snodo/**"', '        - "docs/**"'))
     _plan(snodo_cli, "blocked", "1.1_blocked", "Implement the requested feature.\n")
     _empty_plan(snodo_cli, "later")
     validation = snodo_cli(["plan", "validate", "blocked"])
