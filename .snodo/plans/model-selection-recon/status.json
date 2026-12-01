@@ -1,0 +1,22 @@
+{
+  "tasks": {
+    "1.1_jev_model_chooser": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ca87391c3e20d28c"
+    },
+    "2.1_recon_uses_chooser": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "000fe39cc0b4c273"
+    },
+    "3.1_recon_selection_audit": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5eed0eeb69d7fdc3"
+    }
+  }
+}
