@@ -1,6 +1,6 @@
-# Anthropic provider
+<!-- snodo-guide topic="providers" aliases="anthropic" summary="Configure and verify the built-in Anthropic provider" section="# Anthropic provider" -->
 
-<!-- snodo-guide topic="providers" aliases="anthropic" summary="Configure and verify the built-in Anthropic provider" section="Anthropic provider" -->
+# Anthropic provider
 
 ## 1. What you need
 

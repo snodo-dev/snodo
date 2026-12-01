@@ -2138,7 +2138,8 @@ class TestInstructions:
         assert "propose_plan" in text
         assert "Plans are the default" in text
         assert "Guide topics:" in text
-        assert len(text) < 1000
+        # Menu budget grows by one line for each registered topic.
+        assert len(text) < 1400
         assert "dispatch_task" not in text
 
     def test_guide_default_offers_queue_path_with_or_without_plan_tools(self, server):
