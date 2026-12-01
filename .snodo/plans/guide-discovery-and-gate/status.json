@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/guide-discovery-and-gate/integration",
-    "base_sha": "97a181407a3602019a69bdc895a5401838edd1fb"
+    "base_sha": "d4fa0e2171b4e410f4124c38d80bb065f3f6f4cf"
   }
 }
