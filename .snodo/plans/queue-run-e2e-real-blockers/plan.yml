@@ -1,0 +1,9 @@
+intent: 'The two queue-run e2e tests keep covering blocked-queue and non-blocking
+  behaviour by blocking on a real, deterministic condition instead of the engine marker
+  bug fixed in #1119.'
+name: queue-run-e2e-real-blockers
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_queue_run_tests_real_blocker
