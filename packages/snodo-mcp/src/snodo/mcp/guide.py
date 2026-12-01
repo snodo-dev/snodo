@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import re
+from urllib.parse import urlsplit
 
 from snodo.mcp.tools import TOOL_REGISTRY
 
@@ -10,6 +11,8 @@ _GUIDE_MARKER = re.compile(r"<!--\s*snodo-guide\s+(.+?)\s*-->")
 _ATTRIBUTE = re.compile(r'([a-z]+)="([^"]*)"')
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 _IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
+_MARKDOWN_LINK = re.compile(r"(?<!!)\[([^\]]*)\]\(([^)]+)\)")
+_DOCS_SITE = "https://docs.snodo.dev/"
 _BUNDLED_DOCS = Path(__file__).with_name("guide_docs")
 
 
@@ -82,6 +85,36 @@ def _section(path: Path, heading: str) -> str:
             end = i
             break
     return "\n".join(lines[start:end]).strip()
+
+
+def _published_doc_url(target: str, source: Path, docs_root: Path) -> str | None:
+    """Map a relative source-doc link to MkDocs' directory URL, if present."""
+    parsed = urlsplit(target)
+    if parsed.scheme or parsed.netloc or not parsed.path.lower().endswith(".md"):
+        return None
+    resolved = (source.parent / parsed.path).resolve()
+    try:
+        relative = resolved.relative_to(docs_root.resolve()).as_posix()
+    except ValueError:
+        return None
+    if not resolved.is_file():
+        return None
+    page = relative[:-3]
+    if page == "index":
+        page = ""
+    elif page.endswith("/index"):
+        page = page[:-5]
+    else:
+        page += "/"
+    return _DOCS_SITE + page + (f"#{parsed.fragment}" if parsed.fragment else "")
+
+
+def _rewrite_doc_links(text: str, source: Path, docs_root: Path) -> str:
+    """Rewrite links resolving to Markdown pages under the docs root."""
+    return _MARKDOWN_LINK.sub(
+        lambda match: f"[{match.group(1)}]({_published_doc_url(match.group(2), source, docs_root) or match.group(2)})",
+        text,
+    )
 
 
 def _contains_unavailable_tool(text: str, unavailable: set[str]) -> bool:
@@ -163,7 +196,7 @@ def _exposed_only(text: str, exposed: set[str]) -> str:
 def _read_topic(project_root: str, topic: dict, exposed: set[str]) -> str:
     root = _docs_root(project_root)
     chunks = [
-        _exposed_only(_section(root / filename, heading), exposed)
+        _rewrite_doc_links(_exposed_only(_section(root / filename, heading), exposed), root / filename, root)
         for filename, heading in topic["sections"]
     ]
     return "\n\n".join(chunk for chunk in chunks if chunk)

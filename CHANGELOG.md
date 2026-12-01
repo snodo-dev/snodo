@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Rewrite resolvable relative Markdown links in MCP-served guides to their published docs.snodo.dev URLs. Fixes #1351
+
 - Discover, package, and serve guide topics declared in nested docs folders. Fixes #1349
 
 ## [0.29.2] — 2026-11-30
