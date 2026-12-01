@@ -19,7 +19,7 @@
       "spec_hash": "1da7c6e4e9694aac"
     },
     "4.1_guide_served_text_tests": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c941e83194b986ff"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/guide-discovery-and-gate/integration",
-    "base_sha": "bbdc9bff27c646feaa6012aac07ad7eb042f8a12"
+    "base_sha": "66397bab1a2929bce5966b2296a4d986bfd76b8f"
   }
 }
