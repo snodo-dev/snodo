@@ -25,13 +25,13 @@ def _topic_registry(project_root: str) -> dict[str, dict]:
     root = next((
         candidate for candidate in candidates
         if candidate.is_dir() and any(_GUIDE_MARKER.search(path.read_text(encoding="utf-8"))
-                                      for path in candidate.glob("*.md"))
+                                      for path in candidate.rglob("*.md"))
     ), None)
     if root is None:
         raise RuntimeError("Snodo guide sources are not available")
 
     topics: dict[str, dict] = {}
-    for path in sorted(root.glob("*.md")):
+    for path in sorted(root.rglob("*.md")):
         text = path.read_text(encoding="utf-8")
         for match in _GUIDE_MARKER.finditer(text):
             attributes = dict(_ATTRIBUTE.findall(match.group(1)))
@@ -43,7 +43,7 @@ def _topic_registry(project_root: str) -> dict[str, dict]:
             })
             if topic["summary"] != attributes["summary"]:
                 raise RuntimeError(f"Inconsistent summary for guide topic {attributes['topic']}")
-            topic["sections"].append((path.name, attributes["section"]))
+            topic["sections"].append((path.relative_to(root), attributes["section"]))
             topic["aliases"].extend(
                 alias for alias in attributes.get("aliases", "").split(",") if alias
             )
@@ -61,7 +61,7 @@ def _docs_root(project_root: str) -> Path:
     for candidate in _doc_roots(project_root):
         if candidate.is_dir() and any(
             _GUIDE_MARKER.search(path.read_text(encoding="utf-8"))
-            for path in candidate.glob("*.md")
+            for path in candidate.rglob("*.md")
         ):
             return candidate
     raise RuntimeError("Snodo guide sources are not available")

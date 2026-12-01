@@ -12,7 +12,7 @@ GUIDE_MARKER = "<!-- snodo-guide"
 
 
 def guide_files(root):
-    return [path for path in Path(root).glob("*.md")
+    return [path for path in Path(root).rglob("*.md")
             if GUIDE_MARKER in path.read_text(encoding="utf-8")]
 
 
@@ -25,7 +25,9 @@ class BuildPyWithGuideDocs(build_py):
         target = Path(self.build_lib) / "snodo" / "mcp" / "guide_docs"
         target.mkdir(parents=True, exist_ok=True)
         for source in guide_files(docs_root):
-            shutil.copy2(source, target / source.name)
+            destination = target / source.relative_to(docs_root)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
 
 
 class SdistWithGuideDocs(sdist):
@@ -36,7 +38,9 @@ class SdistWithGuideDocs(sdist):
         target = Path(base_dir) / "guide_sources"
         target.mkdir(parents=True, exist_ok=True)
         for source in guide_files(docs_root):
-            shutil.copy2(source, target / source.name)
+            destination = target / source.relative_to(docs_root)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, destination)
 
 
 setup(cmdclass={"build_py": BuildPyWithGuideDocs, "sdist": SdistWithGuideDocs})

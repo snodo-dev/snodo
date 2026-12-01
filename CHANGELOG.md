@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Discover, package, and serve guide topics declared in nested docs folders. Fixes #1349
+
 ## [0.29.2] — 2026-11-30
 
 - Let gate-task continue after an explicitly evidenced all-e2e deselection, while retaining failures for other pytest errors. Fixes #1348
