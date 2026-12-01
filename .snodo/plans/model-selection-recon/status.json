@@ -16,11 +16,11 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "5eed0eeb69d7fdc3"
+      "spec_hash": "4bf52eb14b3a0d7a"
     }
   },
   "integration": {
     "branch": "plan/model-selection-recon/integration",
-    "base_sha": "a072e314c6c166f042469b7b042228c529398d8f"
+    "base_sha": "cc895a7adcab67a501682e3b5e0eb93304972a14"
   }
 }
