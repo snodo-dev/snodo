@@ -1,13 +1,13 @@
 {
   "tasks": {
     "1.1_model_scorer": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b802b2be5b0618bb"
     },
     "1.2_shadow_log": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "685295c4484ccf99"
@@ -30,5 +30,9 @@
       "depth": 0,
       "spec_hash": "a3a763342e60b090"
     }
+  },
+  "integration": {
+    "branch": "plan/model-selection-scorer/integration",
+    "base_sha": "2d698a4530c0beba7fcfcf16c12793162517f3fc"
   }
 }
