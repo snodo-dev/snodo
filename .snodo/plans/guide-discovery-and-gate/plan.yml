@@ -1,0 +1,25 @@
+intent: The MCP guide serves every topic its docs declare, including those in subfolders,
+  points readers at docs.snodo.dev for each linked page, and has tests that keep it
+  complete; and make gate-task no longer fails when the only changed tests are e2e
+  ones.
+name: guide-discovery-and-gate
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_gate_task_no_tests_ran
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_guide_nested_topics
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_guide_links_to_docs_site
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_guide_served_text_tests

@@ -1,0 +1,28 @@
+{
+  "tasks": {
+    "1.1_gate_task_no_tests_ran": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "98b99e0a5284db2d"
+    },
+    "2.1_guide_nested_topics": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "26c9467bbb8848c3"
+    },
+    "3.1_guide_links_to_docs_site": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1da7c6e4e9694aac"
+    },
+    "4.1_guide_served_text_tests": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "89adafa0f5725d90"
+    }
+  }
+}
