@@ -117,3 +117,19 @@ def test_delivery_suppression_unchanged_without_archives(tmp_path, monkeypatch):
     monkeypatch.delenv("SNODO_BENCHMARK", raising=False)
     assert specs.delivery_suppressed(str(root), "session-1")
     assert not specs.delivery_suppressed(str(root), "other-session")
+
+
+def test_include_mock_only_overrides_mock_spec_suppression(tmp_path, monkeypatch):
+    from snodo.infrastructure.cloud_live_specs import delivery_suppressed
+
+    root = tmp_path
+    (root / ".snodo").mkdir()
+    audit_path = root / ".snodo" / "audit.log"
+    from snodo.infrastructure.audit import AuditLog
+    log = AuditLog(str(audit_path))
+    log.append_event("task_complete", {"session_id": "mock-session", "coder": "mock"})
+
+    assert delivery_suppressed(str(root), "mock-session")
+    assert not delivery_suppressed(str(root), "mock-session", include_mock=True)
+    monkeypatch.setenv("SNODO_BENCHMARK", "1")
+    assert delivery_suppressed(str(root), "mock-session", include_mock=True)

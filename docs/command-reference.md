@@ -43,7 +43,7 @@ stderr. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check.
 | `snodo cloud logout` | — |
 | `snodo cloud disconnect` | — |
 | `snodo cloud status` | — |
-| `snodo cloud sync` | `--all`, `--session`, `--force`/`--retry` |
+| `snodo cloud sync` | `--all`, `--session`, `--force`/`--retry`, `--include-mock` |
 | `snodo cloud schema` | `--json` |
 | `snodo protocol schema` | `--json` |
 | `snodo protocol validate` | `[PATH]`, `--json` |

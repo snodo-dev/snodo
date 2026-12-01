@@ -47,8 +47,17 @@ machine on the liveness channel, enabling the cloud's live view to render the
 full task context. Content addressing permits deduplication and lets the cloud
 verify the uploaded bytes against the liveness reference. History remains the
 record of authority. Failed uploads can leave a snapshot without a resolvable
-spec, but cannot stall live status reporting. Mock and benchmark runs never
-upload specs.
+spec, but cannot stall live status reporting. Mock and benchmark runs do not
+upload specs by default; an explicit `snodo cloud sync --include-mock` invocation
+may upload mock-session spec bytes. Benchmark runs are never delivered.
+
+## Amendment (2026-12-01)
+
+The operator approved a per-invocation exception for demo sites. Mock and
+benchmark runs remain undelivered by default; an explicit
+`snodo cloud sync --include-mock` invocation delivers mock sessions, including
+their spec bytes. Benchmark runs are never delivered. Automatic sync and
+liveness remain excluded for mock sessions.
 
 ## Alternatives
 

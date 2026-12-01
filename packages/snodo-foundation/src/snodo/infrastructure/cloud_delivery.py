@@ -7,6 +7,7 @@ from typing import Any, Optional
 def cloud_delivery_skip_reason(
     audit_log: Any = None, *, session_id: Optional[str] = None,
     task_ref: Optional[str] = None, job_id: Optional[str] = None,
+    include_mock: bool = False,
 ) -> Optional[str]:
     """Return why this run's outbound cloud delivery should be suppressed.
 
@@ -15,6 +16,8 @@ def cloud_delivery_skip_reason(
     """
     if os.environ.get("SNODO_BENCHMARK") == "1":
         return "benchmark run"
+    if include_mock:
+        return None
     identifiers = {
         key: value for key, value in (
             ("session_id", session_id), ("task_ref", task_ref),

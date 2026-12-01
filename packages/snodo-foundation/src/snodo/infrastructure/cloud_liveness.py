@@ -364,6 +364,7 @@ def request_liveness_push(
     project_root: str,
     force: bool = False,
     config: Optional[dict] = None,
+    include_mock: bool = False,
 ) -> bool:
     """Coalesce-check, then fire the snapshot push off-thread.
 
@@ -378,7 +379,7 @@ def request_liveness_push(
     """
     if not session_id or not _sync_gate_open(config):
         return False
-    if _delivery_skip_reason(project_root, session_id):
+    if _delivery_skip_reason(project_root, session_id, include_mock=include_mock):
         return False
     if CloudSyncState().is_refused(session_id):
         return False
@@ -398,7 +399,7 @@ def request_liveness_push(
             return False
         st["in_flight"] = True
     from threading import Thread
-    thread = Thread(target=_deliver, args=(session_id, project_root), daemon=True)
+    thread = Thread(target=_deliver, args=(session_id, project_root, include_mock), daemon=True)
     with _lock:
         _threads.append(thread)
     thread.start()
@@ -439,7 +440,7 @@ def wait_for_pushes(timeout: float = _FLUSH_BUDGET) -> None:
 atexit.register(wait_for_pushes)
 
 
-def _deliver(session_id: str, project_root: str) -> None:
+def _deliver(session_id: str, project_root: str, include_mock: bool = False) -> None:
     """Build the snapshot at send time and push it once. Never raises, never retries.
 
     A push that leaves something running arms the floor timer for the next
@@ -464,7 +465,7 @@ def _deliver(session_id: str, project_root: str) -> None:
                               "failures": 0, "blocked_until": 0.0},
             )["last_push"] = time.monotonic()
         live = _snapshot_is_live(snapshot)
-        success, server_delay, transient = _post_snapshot(snapshot, project_root=project_root)
+        success, server_delay, transient = _post_snapshot(snapshot, project_root=project_root, include_mock=include_mock)
         with _lock:
             st = _sessions[session_id]
             if success or not transient:
@@ -587,7 +588,7 @@ def _snapshot_is_live(snapshot: LivenessSnapshot) -> bool:
 
 def _post_snapshot(
     snapshot: LocalLivenessSnapshot, config: Optional[dict] = None,
-    project_root: Optional[str] = None,
+    project_root: Optional[str] = None, include_mock: bool = False,
 ) -> tuple[bool, float | None, bool]:
     """POST the snapshot to ``{liveness_url}/i/{jti}``. Drop on failure.
 
@@ -640,7 +641,7 @@ def _post_snapshot(
                 and _sync_gate_open(config)):
             from snodo.infrastructure.cloud_live_specs import prepare_snapshot
             from snodo.infrastructure.cloud_live_specs import delivery_suppressed
-            if not delivery_suppressed(project_root, session_id):
+            if not delivery_suppressed(project_root, session_id, include_mock=include_mock):
                 wire_snapshot = prepare_snapshot(wire_snapshot, project_root, liveness_url, api_key)
         body = json.dumps(wire_snapshot).encode()
         url = f"{liveness_url.rstrip('/')}/i/{quote(lease.jti, safe='')}"
@@ -1371,7 +1372,7 @@ _ARM_COUNT = 0
 _INSTALL_LOCK = threading.Lock()
 
 
-def _delivery_skip_reason(project_root: str, session_id: str) -> Optional[str]:
+def _delivery_skip_reason(project_root: str, session_id: str, *, include_mock: bool = False) -> Optional[str]:
     """Apply the shared run-level cloud-delivery exclusion to liveness."""
     from snodo.infrastructure.audit import AuditLog
     from snodo.infrastructure.cloud_delivery import cloud_delivery_skip_reason
@@ -1381,7 +1382,7 @@ def _delivery_skip_reason(project_root: str, session_id: str) -> Optional[str]:
     except Exception as exc:  # noqa: BLE001 — liveness is opportunistic
         _logger.debug("liveness: could not inspect delivery policy: %s", exc)
         audit_log = None
-    return cloud_delivery_skip_reason(audit_log, session_id=session_id)
+    return cloud_delivery_skip_reason(audit_log, session_id=session_id, include_mock=include_mock)
 
 
 def note_transition(

@@ -2335,3 +2335,13 @@ class TestCloudSyncCommand:
                             result = cloud_sync_command(session_id="sess_corrupt")
 
         assert result == 1
+
+
+def test_cloud_sync_help_documents_include_mock():
+    from typer.testing import CliRunner
+    from snodo.cli.commands.cloud_cmd import app
+
+    result = CliRunner().invoke(app, ["sync", "--help"])
+    assert result.exit_code == 0
+    assert "--include-mock" in result.stdout
+    assert "mock-coder sessions" in result.stdout

@@ -164,3 +164,32 @@ def test_historical_mock_run_does_not_suppress_real_liveness(tmp_path, monkeypat
     with patch.object(cloud_liveness, "request_liveness_push") as liveness:
         cloud_liveness._on_audit_event(event, audit)
     liveness.assert_called_once_with("session", str(tmp_path), force=False)
+
+
+def test_include_mock_bypasses_mock_exclusion_but_not_benchmark(tmp_path, monkeypatch):
+    from snodo.infrastructure.cloud_delivery import cloud_delivery_skip_reason
+
+    audit = _audit(tmp_path, "mock")
+    assert cloud_delivery_skip_reason(audit, session_id="session") == "mock coder run"
+    assert cloud_delivery_skip_reason(
+        audit, session_id="session", include_mock=True,
+    ) is None
+    monkeypatch.setenv("SNODO_BENCHMARK", "1")
+    assert cloud_delivery_skip_reason(
+        audit, session_id="session", include_mock=True,
+    ) == "benchmark run"
+
+
+def test_include_mock_is_not_used_by_automatic_sync_or_liveness(tmp_path, monkeypatch):
+    (tmp_path / ".snodo").mkdir()
+    audit = _audit(tmp_path, "mock")
+    with patch.object(cloud_sync.CloudSyncDispatcher, "sync") as sync:
+        cloud_sync.sync_if_enabled("session", str(tmp_path), audit, _config())
+    sync.assert_not_called()
+    monkeypatch.setattr(cloud_liveness, "_ARMED", True)
+    event = SimpleNamespace(
+        event_type="dispatch", data={"session_id": "session", "coder": "mock"},
+    )
+    with patch.object(cloud_liveness, "request_liveness_push") as liveness:
+        cloud_liveness._on_audit_event(event, audit)
+    liveness.assert_not_called()

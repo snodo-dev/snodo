@@ -15,13 +15,13 @@ Sync is opt-in: nothing is transmitted unless `cloud.sync_enabled` is true and
 a usable cloud API key or OAuth login is available. OAuth takes precedence when
 both are present. A run with sync disabled makes no network call.
 
-Runs using the mock coder and runs marked with `SNODO_BENCHMARK=1` are also
-excluded from outbound cloud delivery: neither audit ingest nor liveness is
-sent. Their full audit history is still written locally. The run-level mock
-decision uses recorded coder provenance (and the mock-mode signal for
-liveness); no audit events, status values, or fields are introduced. Mixed
-real/mock task runs are not filtered task-by-task: if recorded provenance marks
-the run as mock, audit sync is skipped for the whole run.
+Mock-coder and benchmark runs are not delivered by default. An explicit
+`snodo cloud sync --include-mock` invocation delivers mock sessions, including
+audit events, liveness status, and spec bytes; benchmark runs are never
+delivered, even with the flag. The exception applies only to that manual
+invocation: automatic sync and liveness continue to skip mock sessions. Full
+audit history remains local regardless. Mock provenance is read from recorded
+coder usage; mixed real/mock task runs are treated as mock for the whole session.
 
 ## The wire
 

@@ -63,10 +63,12 @@ def prepare_snapshot(snapshot: dict, root: str, base_url: str, api_key: str) -> 
     return result
 
 
-def delivery_suppressed(root: str, session_id: str) -> bool:
+def delivery_suppressed(root: str, session_id: str, *, include_mock: bool = False) -> bool:
     """Honor the existing mock/benchmark delivery exclusion for spec bytes."""
     if os.environ.get("SNODO_BENCHMARK") == "1":
         return True
+    if include_mock:
+        return False
     from snodo.infrastructure.audit import iter_audit_history
 
     audit_path = Path(root) / ".snodo" / "audit.log"

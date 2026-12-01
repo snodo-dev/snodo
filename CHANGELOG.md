@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add per-invocation `snodo cloud sync --include-mock` for delivering mock sessions, including liveness and spec bytes; benchmark suppression remains absolute. Fixes #1355
+
 - Suppress liveness snapshots for mock-coder and benchmark runs, including plan and task status writes. Fixes #1354
 
 - Keep advertised MCP guide topics non-empty and validate served guide links against published documentation; repair the models topic marker. Fixes #1353

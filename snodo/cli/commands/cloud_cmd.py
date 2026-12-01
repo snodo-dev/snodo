@@ -65,9 +65,10 @@ def cloud_sync(
     sync_all: bool = typer.Option(False, "--all", help="Sync all sessions for the current project"),
     session: str = typer.Option("", "--session", help="Sync a specific session by ID"),
     force: bool = typer.Option(False, "--force", "--retry", help="Force re-attempt sync for refused sessions"),
+    include_mock: bool = typer.Option(False, "--include-mock", help="Include mock-coder sessions in this sync"),
 ):
     """Ship unsynced audit events to snodo cloud."""
-    return cloud_sync_command(sync_all=sync_all, session_id=session, force=force)
+    return cloud_sync_command(sync_all=sync_all, session_id=session, force=force, include_mock=include_mock)
 
 
 @app.command(name="schema")
@@ -428,12 +429,13 @@ def _format_ts(ts: float) -> str:
         return "unknown"
 
 
-def cloud_sync_command(sync_all: bool = False, session_id: str = "", force: bool = False) -> int:
+def cloud_sync_command(sync_all: bool = False, session_id: str = "", force: bool = False, include_mock: bool = False) -> int:
     """Sync audit events to snodo cloud for one or more sessions.
 
     --all: sync all sessions and sessionless audit events for the current project
     --session <id>: sync a specific session
     --force / --retry: force re-attempt sync for refused sessions
+    --include-mock: include mock-coder sessions in this invocation
     (no flags): sync the current active session
     """
     from snodo.config import ConfigManager, get_cloud_ingest_url, get_cloud_lease_url
@@ -526,6 +528,10 @@ def cloud_sync_command(sync_all: bool = False, session_id: str = "", force: bool
             sid, proot, audit_log, api_key, api_url,
             force=force, lease_url=lease_url,
         )
+
+        if include_mock:
+            from snodo.infrastructure.cloud_liveness import request_liveness_push
+            request_liveness_push(sid, proot, force=True, config=config, include_mock=True)
 
         if result.get("refused"):
             reason = result.get("reason", "refused by server")
