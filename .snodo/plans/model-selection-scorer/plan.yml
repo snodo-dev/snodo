@@ -1,0 +1,22 @@
+intent: 'Step 3 of the auto model selector: with model_selection.scorer set to shadow,
+  each single-agent recon that Jev decides also gets a deterministic scorer pick computed
+  from past usage; both picks are written to a local shadow file and a command reports
+  how often they agree, while Jev''s choice still decides and nothing leaves the machine.'
+name: model-selection-scorer
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_model_scorer
+  - 1.2_shadow_log
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_model_history
+  - 2.2_shadow_report_command
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_recon_shadow_hook

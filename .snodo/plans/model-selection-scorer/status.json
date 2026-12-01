@@ -1,0 +1,34 @@
+{
+  "tasks": {
+    "1.1_model_scorer": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b802b2be5b0618bb"
+    },
+    "1.2_shadow_log": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "685295c4484ccf99"
+    },
+    "2.1_model_history": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b42fba2f42aa4c6e"
+    },
+    "2.2_shadow_report_command": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ce10866bd86aeb31"
+    },
+    "3.1_recon_shadow_hook": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a3a763342e60b090"
+    }
+  }
+}
