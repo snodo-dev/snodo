@@ -7,7 +7,7 @@
       "spec_hash": "ca87391c3e20d28c"
     },
     "2.1_recon_uses_chooser": {
-      "status": "errored",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "000fe39cc0b4c273"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/model-selection-recon/integration",
-    "base_sha": "18e800dd6e2f7dcf9609aebaf07e22560a0e6a16"
+    "base_sha": "a072e314c6c166f042469b7b042228c529398d8f"
   }
 }
