@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/model-selection-recon/integration",
-    "base_sha": "21c9f51fb77d1eb31182d6bfddc6754d17e78f78"
+    "base_sha": "8f31a815fe2720b74edf081416649a406dfa712a"
   }
 }
