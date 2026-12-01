@@ -259,7 +259,7 @@ class TestHandleGetReconResults:
 
 
 class TestReconModelSelection:
-    def _run(self, *, selection=None, lanes=None, arguments=None, chooser=None, protocol_error=None):
+    def _run(self, *, selection=None, lanes=None, arguments=None, chooser=None, protocol_error=None, package_unavailable=False):
         from types import SimpleNamespace
         from unittest.mock import Mock
         import sys
@@ -276,7 +276,7 @@ class TestReconModelSelection:
              patch("snodo.recon.ReconManager") as MockRM, \
              patch("snodo.recon.resolve_recon_agents_with_notice", return_value=(lanes, None)), \
              patch("snodo.protocols.load_protocol") as load_protocol, \
-             patch.dict(sys.modules, {"snodo_validator_tool_jev": package,
+             patch.dict(sys.modules, {"snodo_validator_tool_jev": None, "snodo_validator_tool_jev.selector": None} if package_unavailable else {"snodo_validator_tool_jev": package,
                                       "snodo_validator_tool_jev.selector": selector_module}):
             MockCM.return_value.load.return_value = {"llm": {"recon": {"models": ["m1", "m2", "m3"]}}}
             MockRM.return_value.submit.return_value = "recon-test"
@@ -296,6 +296,7 @@ class TestReconModelSelection:
 
     @pytest.mark.parametrize("selection,lanes,arguments", [
         (None, [["m1", "m2", "m3"]], {}),
+        ("no-selector", [["m1", "m2", "m3"]], {}),
         ("not-recon", [["m1", "m2", "m3"]], {}),
         ("recon", [["m1"], ["m2"]], {"num_agents": 2}),
         ("recon", [["m1"], ["m2"]], {"agents": ["m1", "m2"]}),
@@ -303,7 +304,9 @@ class TestReconModelSelection:
     ])
     def test_selection_gates_do_not_call_chooser(self, selection, lanes, arguments):
         from types import SimpleNamespace
-        if selection == "not-recon":
+        if selection == "no-selector":
+            selection = SimpleNamespace(selector=None, applied_to=["recon"], objective="balanced")
+        elif selection == "not-recon":
             selection = SimpleNamespace(selector="jev", applied_to=["adr"], objective="balanced")
         elif selection == "recon":
             selection = SimpleNamespace(selector="jev", applied_to=["recon"], objective="balanced")
@@ -338,5 +341,15 @@ class TestReconModelSelection:
             selection=SimpleNamespace(selector="jev", applied_to=["recon"], objective="balanced"),
             chooser=chooser,
         )
+        assert submitted == [["m1", "m2", "m3"]]
+        assert "Warning:" in capsys.readouterr().err
+
+    def test_missing_jev_package_warns_and_keeps_order(self, capsys):
+        from types import SimpleNamespace
+        choice, submitted, _ = self._run(
+            selection=SimpleNamespace(selector="jev", applied_to=["recon"], objective="balanced"),
+            package_unavailable=True,
+        )
+        choice.assert_not_called()
         assert submitted == [["m1", "m2", "m3"]]
         assert "Warning:" in capsys.readouterr().err
