@@ -22,11 +22,11 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "89adafa0f5725d90"
+      "spec_hash": "c941e83194b986ff"
     }
   },
   "integration": {
     "branch": "plan/guide-discovery-and-gate/integration",
-    "base_sha": "d236faa9c4cd5afb44f85667cd7576722735887a"
+    "base_sha": "bbdc9bff27c646feaa6012aac07ad7eb042f8a12"
   }
 }
