@@ -1,0 +1,15 @@
+intent: An operator can deliberately ship a mock-coder session to snodo cloud with
+  `snodo cloud sync --include-mock`, for building demo sites, while mock sessions
+  stay silent in snodo cloud by default, including the liveness pushes triggered by
+  plan and task status writes.
+name: cloud-sync-include-mock
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_liveness_silent_for_mock
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_cloud_sync_include_mock_flag
