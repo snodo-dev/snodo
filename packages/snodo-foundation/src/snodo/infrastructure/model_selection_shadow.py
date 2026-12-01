@@ -1,0 +1,95 @@
+"""Local-only shadow log for comparing Jev and scorer model selections.
+
+This file is deliberately separate from the audit log and is never synced.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import json
+from collections import Counter
+from pathlib import Path
+from typing import Any, Iterable
+
+DEFAULT_PATH = Path(".snodo/model_selection_shadow.jsonl")
+_AGREEMENTS = ("agree", "disagree", "abstain", "no_jev")
+_FIELDS = (
+    "ts", "activity", "subject_id", "objective", "candidates", "jev_pick",
+    "jev_probability", "jev_decided_by", "scorer_pick", "scorer_abstained",
+    "scorer_reason", "agreement",
+)
+
+
+def _agreement(record: dict[str, Any]) -> str:
+    if record["jev_decided_by"] == "default":
+        return "no_jev"
+    if record["scorer_abstained"]:
+        return "abstain"
+    return "agree" if record["jev_pick"] == record["scorer_pick"] else "disagree"
+
+
+def append_record(
+    record: dict[str, Any], path: str | Path = DEFAULT_PATH
+) -> bool:
+    """Append a validated decision record; return False for any write failure."""
+    try:
+        row = {key: record[key] for key in _FIELDS if key != "agreement"}
+        row["agreement"] = _agreement(row)
+        if row["jev_decided_by"] not in ("jev", "default"):
+            return False
+        if not isinstance(row["scorer_abstained"], bool):
+            return False
+        if not isinstance(row["candidates"], list):
+            return False
+        if row["jev_probability"] is not None and not isinstance(row["jev_probability"], (int, float)):
+            return False
+        # Only the explicit decision schema is persisted; arbitrary task/query fields are discarded.
+        encoded = (json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("ab") as handle:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            handle.write(encoded)
+            handle.flush()
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        return True
+    except Exception:
+        return False
+
+
+def read_records(path: str | Path = DEFAULT_PATH) -> list[dict[str, Any]]:
+    """Read valid JSON object lines, skipping malformed or unreadable data."""
+    rows = []
+    try:
+        with Path(path).open(encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    row = json.loads(line)
+                    if isinstance(row, dict):
+                        rows.append(row)
+                except (json.JSONDecodeError, UnicodeDecodeError):
+                    continue
+    except OSError:
+        pass
+    return rows
+
+
+def summarize(activity: str, records: Iterable[dict[str, Any]] | None = None,
+              path: str | Path = DEFAULT_PATH) -> dict[str, Any]:
+    """Summarize agreement and model selections for one activity."""
+    selected = [r for r in (records if records is not None else read_records(path))
+                if r.get("activity") == activity]
+    agreements = Counter(r.get("agreement") for r in selected)
+    counts = {key: agreements.get(key, 0) for key in _AGREEMENTS}
+    comparisons = counts["agree"] + counts["disagree"]
+    jev = Counter(r["jev_pick"] for r in selected
+                  if r.get("jev_decided_by") == "jev" and r.get("jev_pick") is not None)
+    scorer = Counter(r["scorer_pick"] for r in selected
+                     if r.get("scorer_pick") is not None)
+    return {
+        "activity": activity,
+        "agreement_counts": counts,
+        "agreement_rate": counts["agree"] / comparisons if comparisons else None,
+        "jev_picks": dict(jev),
+        "scorer_picks": dict(scorer),
+    }

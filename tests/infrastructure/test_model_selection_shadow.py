@@ -1,0 +1,64 @@
+"""Tests for the private model-selection shadow log."""
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+from snodo.infrastructure.model_selection_shadow import append_record, read_records, summarize
+
+
+def record(**updates):
+    row = {
+        "ts": "2026-12-01T00:00:00+00:00", "activity": "recon", "subject_id": "r1",
+        "objective": "choose", "candidates": ["a", "b"], "jev_pick": "a",
+        "jev_probability": 0.7, "jev_decided_by": "jev", "scorer_pick": "a",
+        "scorer_abstained": False, "scorer_reason": "score", "query": "secret task text",
+    }
+    row.update(updates)
+    return row
+
+
+def test_round_trip_computes_each_agreement(tmp_path):
+    path = tmp_path / ".snodo/model_selection_shadow.jsonl"
+    cases = [({}, "agree"), ({"scorer_pick": "b"}, "disagree"),
+             ({"scorer_abstained": True}, "abstain"),
+             ({"jev_decided_by": "default"}, "no_jev")]
+    for values, expected in cases:
+        assert append_record(record(**values), path)
+    rows = read_records(path)
+    assert [r["agreement"] for r in rows] == [e for _, e in cases]
+    assert "query" not in rows[0]
+    assert "secret task text" not in path.read_text()
+
+
+def test_reader_skips_malformed_line(tmp_path):
+    path = tmp_path / "log.jsonl"
+    path.write_text('{"ok":1}\nnot json\n[1]\n')
+    assert read_records(path) == [{"ok": 1}]
+
+
+def test_write_failure_returns_false(tmp_path):
+    blocker = tmp_path / "not-a-directory"
+    blocker.write_text("x")
+    assert append_record(record(), blocker / "log.jsonl") is False
+
+
+def test_concurrent_appends_are_whole_lines(tmp_path):
+    path = tmp_path / "log.jsonl"
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        assert all(pool.map(lambda i: append_record(record(subject_id=str(i)), path), range(80)))
+    lines = path.read_text().splitlines()
+    assert len(lines) == 80
+    assert all(isinstance(json.loads(line), dict) for line in lines)
+
+
+def test_summary_counts_and_no_comparisons(tmp_path):
+    path = tmp_path / "log.jsonl"
+    for updates in ({}, {"scorer_pick": "b"}, {"scorer_abstained": True},
+                    {"jev_decided_by": "default"}):
+        assert append_record(record(**updates), path)
+    summary = summarize("recon", path=path)
+    assert summary["agreement_counts"] == {"agree": 1, "disagree": 1, "abstain": 1, "no_jev": 1}
+    assert summary["agreement_rate"] == 0.5
+    assert summary["jev_picks"] == {"a": 3}
+    assert summary["scorer_picks"] == {"a": 3, "b": 1}
+    assert summarize("other", path=path)["agreement_rate"] is None
