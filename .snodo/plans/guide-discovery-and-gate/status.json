@@ -13,7 +13,7 @@
       "spec_hash": "11b10f257902f960"
     },
     "3.1_guide_links_to_docs_site": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1da7c6e4e9694aac"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/guide-discovery-and-gate/integration",
-    "base_sha": "9d73a7548c769f8cb87b19fb66b8ca6c8a6916d9"
+    "base_sha": "d236faa9c4cd5afb44f85667cd7576722735887a"
   }
 }
