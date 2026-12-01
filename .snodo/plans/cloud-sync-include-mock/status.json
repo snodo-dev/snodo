@@ -7,10 +7,10 @@
       "spec_hash": "395cf5e40af6af1e"
     },
     "2.1_cloud_sync_include_mock_flag": {
-      "status": "blocked",
+      "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "c9e5f0659fc21e22"
+      "spec_hash": "5e7bb335b8956258"
     }
   },
   "integration": {
