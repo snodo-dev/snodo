@@ -15,6 +15,6 @@
   },
   "integration": {
     "branch": "plan/cloud-sync-include-mock/integration",
-    "base_sha": "bcf611b09f36fe4cc329c3d792f3d342088df693"
+    "base_sha": "19ca144ee400e0c990778949ec1f171afa011aca"
   }
 }
