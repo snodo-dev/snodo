@@ -1,6 +1,6 @@
-# Choosing models from the orchestrator's side
-
 <!-- snodo-guide topic="models" aliases="model,choosing-models" summary="Discover, resolve, and propose model choices" section="# Choosing models from the orchestrator's side" -->
+
+# Choosing models from the orchestrator's side
 
 An orchestrator should discover and resolve a model before proposing a change.
 The normal plan path uses the model configured for the project; choosing a

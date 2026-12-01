@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Keep advertised MCP guide topics non-empty and validate served guide links against published documentation; repair the models topic marker. Fixes #1353
+
 - Rewrite resolvable relative Markdown links in MCP-served guides to their published docs.snodo.dev URLs. Fixes #1351
 
 - Discover, package, and serve guide topics declared in nested docs folders. Fixes #1349
