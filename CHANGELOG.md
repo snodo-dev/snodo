@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Read per-model recon history from current and rotated audit logs for scorer statistics. Fixes #1363
+
 - Add a deterministic history-based model scorer with abstention for insufficient or incomplete candidate statistics. Fixes #1361
 
 - Let single-agent recon use the Jev model chooser to prioritize its failover chain when the protocol enables recon selection. Fixes #1359
