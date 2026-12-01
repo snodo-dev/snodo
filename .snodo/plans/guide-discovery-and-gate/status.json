@@ -10,7 +10,7 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "f11665fe2229f0b0"
+      "spec_hash": "514cbbe17cba9868"
     },
     "3.1_guide_links_to_docs_site": {
       "status": "pending",
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/guide-discovery-and-gate/integration",
-    "base_sha": "4664ddfae3168fcabf03c2476a6d41f7b2241011"
+    "base_sha": "97a181407a3602019a69bdc895a5401838edd1fb"
   }
 }
