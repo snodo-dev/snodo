@@ -2345,3 +2345,33 @@ def test_cloud_sync_help_documents_include_mock():
     assert result.exit_code == 0
     assert "--include-mock" in result.stdout
     assert "mock-coder sessions" in result.stdout
+
+
+@pytest.mark.parametrize("selector", ["all", "session"])
+def test_include_mock_sync_delivers_liveness_for_selected_sessions(selector):
+    """The one-shot override reaches liveness/spec upload as well as audit sync."""
+    from contextlib import ExitStack
+
+    from snodo.cli.commands.cloud_cmd import cloud_sync_command
+
+    session = MagicMock(session_id="sess_mock", project_root="/fake/proj")
+    with ExitStack() as stack:
+        stack.enter_context(patch("snodo.infrastructure.audit.AuditLog"))
+        dispatcher = stack.enter_context(patch("snodo.infrastructure.cloud_sync.CloudSyncDispatcher"))
+        session_manager = stack.enter_context(patch("snodo.infrastructure.session.SessionManager"))
+        stack.enter_context(patch("snodo.infrastructure.paths.require_project_root", return_value="/fake/proj"))
+        config_manager = stack.enter_context(patch("snodo.config.ConfigManager"))
+        liveness = stack.enter_context(patch("snodo.infrastructure.cloud_liveness.request_liveness_push"))
+        dispatcher.return_value.sync.return_value = {"synced": 1, "failed": False}
+        config = {"cloud": {"api_key": "sndo_live_test", "api_url": "https://api.example.com"}}
+        config_manager.return_value.load.return_value = config
+        if selector == "all":
+            session_manager.return_value.list_sessions.return_value = [session]
+            result = cloud_sync_command(sync_all=True, include_mock=True)
+        else:
+            session_manager.return_value.load_session.return_value = session
+            result = cloud_sync_command(session_id="sess_mock", include_mock=True)
+
+    assert result == 0
+    dispatcher.return_value.sync.assert_called_once()
+    liveness.assert_called_once_with("sess_mock", "/fake/proj", force=True, config=config, include_mock=True)
