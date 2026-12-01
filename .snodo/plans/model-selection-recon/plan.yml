@@ -1,7 +1,7 @@
-intent: 'Step 2 of the auto model selector: when protocol.yml configures model_selection
-  for recon, Jev picks which configured recon model leads the failover chain of a
-  single-agent recon, the choice is recorded on the existing recon audit records,
-  and Jev being unavailable only prints a warning and keeps today''s behaviour.'
+intent: 'Step 2 of the auto model selector: when protocol.yml configures model_selection for
+  recon, Jev picks which configured recon model leads the failover chain of a single-agent recon,
+  and Jev being unavailable only prints a warning and keeps today''s behaviour. The audit-record
+  part is deferred to the cloud interface bump.'
 name: model-selection-recon
 waves:
 - depends_on: []
@@ -13,8 +13,3 @@ waves:
   id: 2
   tasks:
   - 2.1_recon_uses_chooser
-- depends_on:
-  - 2
-  id: 3
-  tasks:
-  - 3.1_recon_selection_audit
