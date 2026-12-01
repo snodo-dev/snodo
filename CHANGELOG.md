@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Accept an optional, strictly validated `model_selection` protocol section for future model selection; it is not used yet. Fixes #1357
+
 - Accept `llm.coder.models` and `llm.validator.models` as unused candidate lists for a future model selector. Fixes #1356
 
 - Add per-invocation `snodo cloud sync --include-mock` for delivering mock sessions, including liveness and spec bytes; benchmark suppression remains absolute. Fixes #1355

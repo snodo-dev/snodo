@@ -116,6 +116,7 @@ payloads, environment references, and the test command.
 | `global_constraints` | list[Constraint] | no | Protocol-wide constraints (see Constraints) |
 | `execution` | ExecutionConfig | no | Execution and recovery configuration (see Execution configuration) |
 | `queue` | QueueConfig | no | Default behaviour for queue runs (see Queue configuration) |
+| `model_selection` | ModelSelectionConfig | no | Optional model selector configuration; accepted but not used yet |
 | `protected_paths` | list[string] | no | Repository-relative paths a task must not change; shown to CLI coders before execution as guidance, then checked after execution against task-branch changes since the common ancestor with the base branch |
 | `write_allowed_prefixes` | list[string] | no | Project-relative prefixes writable through MCP `write`; default `[".snodo/"]` |
 | `exclusive_tools` | set[string] | no | Tools that must be exclusive to one mode; always includes `approve` and `merge` |
@@ -173,6 +174,10 @@ queue:
 
 The protocol's top-level `queue` field defaults to `non_blocking: false` and
 `parallel_runs: 1` when omitted.
+
+## Model selection configuration
+
+The optional top-level `model_selection` key is accepted but not used yet; omitting it preserves current behavior. It configures the future selector (`selector: jev`), objective (`quality`, `success_rate`, `cost`, `speed`, or `balanced`; default `balanced`), activities (`recon`, `adr`, `acceptance`, `coder`, `validators`; default empty), and scorer (`off` or `shadow`; default `off`).
 
 ## Modules
 

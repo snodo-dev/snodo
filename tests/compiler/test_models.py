@@ -46,6 +46,49 @@ def test_minimal_valid_protocol():
     assert protocol.queue.parallel_runs == 1
 
 
+def test_model_selection_is_optional_and_parsed():
+    base = dict(
+        protocol_id="model_selection_proto", name="Model Selection",
+        modes=[Mode(mode_id="start", name="Start")],
+        validators=[Validator(validator_id="val1", validator_type="security")],
+        initial_mode="start",
+    )
+    without = Protocol(**base)
+    assert without.model_selection is None
+
+    protocol = Protocol(**base, model_selection={
+        "selector": "jev", "objective": "quality",
+        "applied_to": ["coder", "validators"], "scorer": "shadow",
+    })
+    assert protocol.model_selection.selector == "jev"
+    assert protocol.model_selection.objective == "quality"
+    assert protocol.model_selection.applied_to == ["coder", "validators"]
+    assert protocol.model_selection.scorer == "shadow"
+
+
+def test_model_selection_defaults_and_strict_validation():
+    base = dict(
+        protocol_id="model_selection_proto", name="Model Selection",
+        modes=[Mode(mode_id="start", name="Start")],
+        validators=[Validator(validator_id="val1", validator_type="security")],
+        initial_mode="start",
+    )
+    selection = Protocol(**base, model_selection={"selector": "jev"}).model_selection
+    assert selection.objective == "balanced"
+    assert selection.applied_to == []
+    assert selection.scorer == "off"
+    with pytest.raises(ValidationError, match="Extra inputs") as exc:
+        Protocol(**base, model_selection={"selector": "jev", "mystery": True})
+    assert "mystery" in str(exc.value)
+    for field, value in [("selector", "other"), ("objective", "cheap"),
+                         ("applied_to", ["planner"]), ("scorer", "on")]:
+        with pytest.raises(ValidationError) as exc:
+            Protocol(**base, model_selection={"selector": "jev", field: value})
+        message = str(exc.value)
+        assert field in message
+        assert (value[0] if isinstance(value, list) else value) in message
+
+
 def test_queue_settings_are_parsed():
     protocol = Protocol(
         protocol_id="queued_proto",

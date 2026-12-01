@@ -326,6 +326,61 @@
         "title": "Mode",
         "type": "object"
       },
+      "ModelSelectionConfig": {
+        "additionalProperties": false,
+        "description": "Accepted configuration for the future model selector.",
+        "properties": {
+          "applied_to": {
+            "description": "Activities for which the selector may choose a model",
+            "items": {
+              "enum": [
+                "recon",
+                "adr",
+                "acceptance",
+                "coder",
+                "validators"
+              ],
+              "type": "string"
+            },
+            "title": "Applied To",
+            "type": "array"
+          },
+          "objective": {
+            "default": "balanced",
+            "description": "Objective used to compare candidate models",
+            "enum": [
+              "quality",
+              "success_rate",
+              "cost",
+              "speed",
+              "balanced"
+            ],
+            "title": "Objective",
+            "type": "string"
+          },
+          "scorer": {
+            "default": "off",
+            "description": "Whether to score selections in shadow mode",
+            "enum": [
+              "off",
+              "shadow"
+            ],
+            "title": "Scorer",
+            "type": "string"
+          },
+          "selector": {
+            "const": "jev",
+            "description": "Selector responsible for choosing a model",
+            "title": "Selector",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector"
+        ],
+        "title": "ModelSelectionConfig",
+        "type": "object"
+      },
       "Module": {
         "description": "A module \u2014 a scope that partitions the repository into named regions.\n\nImplements ADR 041: a module is a structural concept, not an operational\nstage. It declares which paths it owns, where its decision records live,\nwhat tooling it uses, and which validators apply within its scope.\n\nA protocol that declares no modules must compile and behave exactly as it\ndoes today; the field is additive and backward-compatible.",
         "properties": {
@@ -657,6 +712,18 @@
         "title": "Metadata",
         "type": "object",
         "x-snodo-open": true
+      },
+      "model_selection": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ModelSelectionConfig"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional model selection configuration (currently accepted but unused)"
       },
       "modes": {
         "description": "Available operational modes",

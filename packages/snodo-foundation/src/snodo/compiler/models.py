@@ -73,6 +73,21 @@ class QueueConfig(BaseModel):
     )
 
 
+class ModelSelectionConfig(BaseModel):
+    """Accepted configuration for the future model selector."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    selector: Literal["jev"] = Field(description="Selector responsible for choosing a model")
+    objective: Literal["quality", "success_rate", "cost", "speed", "balanced"] = Field(
+        default="balanced", description="Objective used to compare candidate models"
+    )
+    applied_to: List[Literal["recon", "adr", "acceptance", "coder", "validators"]] = Field(
+        default_factory=list, description="Activities for which the selector may choose a model"
+    )
+    scorer: Literal["off", "shadow"] = Field(default="off", description="Whether to score selections in shadow mode")
+
+
 class DisagreementPolicy(str, Enum):
     """Policy for resolving validator disagreements."""
     UNANIMOUS = "unanimous"  # All validators must pass
@@ -494,6 +509,9 @@ class Protocol(BaseModel):
     queue: QueueConfig = Field(
         default_factory=QueueConfig,
         description="Default queue run behaviour (ADR 053)"
+    )
+    model_selection: Optional[ModelSelectionConfig] = Field(
+        default=None, description="Optional model selection configuration (currently accepted but unused)"
     )
     metadata: Dict[str, Any] = Field(default_factory=dict, description="Additional metadata")
     exclusive_tools: Set[str] = Field(
