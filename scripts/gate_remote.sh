@@ -68,7 +68,23 @@ gate_run() {
     :
   else
     printf 'Gate: starting test suite.\n' >&3
-    CI=true uv run pytest "${pytest_args[@]}" || return $?
+    if [ "$target" = gate-task ]; then
+      local pytest_output pytest_status
+      pytest_output=$(CI=true uv run pytest "${pytest_args[@]}" 2>&1)
+      pytest_status=$?
+      printf '%s\n' "$pytest_output"
+      if [ "$pytest_status" -ne 0 ]; then
+        if [ "$pytest_status" -eq 5 \
+          ] && [[ "$pytest_output" =~ [0-9]+[[:space:]]+e2e[[:space:]]+tests?[[:space:]]+were[[:space:]]+deselected ]] \
+          && [[ "$pytest_output" =~ no[[:space:]]+tests[[:space:]]+ran ]]; then
+          printf 'Gate: all selected tests were deselected by the default e2e filter; the e2e set is not covered by this gate. Continuing with remaining checks.\n' >&3
+        else
+          return "$pytest_status"
+        fi
+      fi
+    else
+      CI=true uv run pytest "${pytest_args[@]}" || return $?
+    fi
   fi
   uv run ruff check . \
     && uv run lint-imports \

@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Let gate-task continue after an explicitly evidenced all-e2e deselection, while retaining failures for other pytest errors. Fixes #1348
 - Make the queue-run e2e blocker cases use an explicit documentation-only files_in_scope protocol constraint, independent of engine marker artifacts. Fixes #1347
 - Ignore engine marker artifacts when checking real file scope and test predicates, and cover the 2+n mock journeys. Fixes #1119
 

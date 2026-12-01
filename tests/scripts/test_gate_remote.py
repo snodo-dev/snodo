@@ -534,6 +534,44 @@ def test_gate_task_selector_outcomes(tmp_path: Path, selection: str, expected_py
     assert all(check in "\n".join(calls) for check in ("ruff", "lint-imports", "enforce_file_length"))
 
 
+@pytest.mark.parametrize(
+    ("pytest_status", "pytest_output", "expected_status", "expected_notice"),
+    [
+        (5, "4 e2e tests were deselected by the default marker filter\nno tests ran in 1.2s", 0,
+         "the e2e set is not covered by this gate"),
+        (1, "1 failed, 2 passed", 1, None),
+    ],
+)
+def test_gate_task_handles_only_e2e_deselection(tmp_path: Path, pytest_status: int,
+                                                 pytest_output: str, expected_status: int,
+                                                 expected_notice: str | None):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log = tmp_path / "calls"
+    log.touch()
+    uv = bin_dir / "uv"
+    uv.write_text(
+        '#!/usr/bin/env bash\n'
+        'if [[ "$*" == *"scripts/select_affected_tests.py"* ]]; then echo tests/e2e/test_queue_run.py; exit 0; fi\n'
+        'printf "%s\\n" "$*" >> "$CALL_LOG"\n'
+        'if [[ "$*" == *"pytest"* ]]; then printf "%s\\n" "$PYTEST_OUTPUT"; exit "$PYTEST_STATUS"; fi\n',
+        encoding="utf-8",
+    )
+    uv.chmod(0o755)
+    proc = subprocess.run(
+        ["bash", "-c", f'exec 3>&2; source "{GATE_REMOTE}"; gate_run gate-task'], cwd=ROOT,
+        env=dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", CALL_LOG=str(log),
+                 CHANGELOG_BASE="base", GATE_JOBS="2", PYTEST_STATUS=str(pytest_status),
+                 PYTEST_OUTPUT=pytest_output), capture_output=True, text=True,
+    )
+    assert proc.returncode == expected_status
+    if expected_notice:
+        assert expected_notice in proc.stderr
+        assert "ruff" in log.read_text(encoding="utf-8")
+    else:
+        assert "ruff" not in log.read_text(encoding="utf-8")
+
+
 def test_gate_task_selector_failure_fails_before_checks(tmp_path: Path):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
