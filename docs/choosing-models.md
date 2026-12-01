@@ -219,3 +219,6 @@ Call `list_models`, identify the current `full_string`, and resolve that exact
 or more specific name. Then use the configured/current identifier, or propose a
 scoped change with `propose_set_model` for human authorization. Do not keep
 retrying the obsolete name or pin an unverified string.
+
+
+Protocol model selection applies to single-agent recon only, and only when `model_selection.applied_to` lists `recon`; multi-agent and explicitly named recon agents are unchanged.

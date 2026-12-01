@@ -55,6 +55,31 @@ class ReconToolHandler:
             explicit_agents=explicit_agents if isinstance(explicit_agents, list) and explicit_agents else None,
         )
 
+        model_choice = None
+        if not (isinstance(explicit_agents, list) and explicit_agents) and len(agents) == 1 and len(agents[0]) > 1:
+            try:
+                from pathlib import Path
+                from snodo.protocols import load_protocol
+                protocol = load_protocol(Path(self.project_root) / ".snodo" / "protocol.yml")
+                selection = protocol.model_selection if protocol else None
+            except Exception:
+                selection = None
+            if selection and selection.selector == "jev" and "recon" in selection.applied_to:
+                candidates = [model for model in agents[0] if "luna" not in model.lower()]
+                if len(candidates) > 1:
+                    try:
+                        from snodo_validator_tool_jev.selector import choose_model
+                    except ImportError:
+                        import sys
+                        print("\033[33mWarning: Jev model chooser is unavailable; using the first configured recon model.\033[0m", file=sys.stderr)
+                    else:
+                        model_choice = choose_model(candidates, selection.objective, query)
+                        if model_choice.decided_by == "default":
+                            import sys
+                            print("\033[33mWarning: Jev model selection used its default; using the first configured recon model.\033[0m", file=sys.stderr)
+                        elif model_choice.model in agents[0]:
+                            agents[0] = [model_choice.model] + [m for m in agents[0] if m != model_choice.model]
+
         mgr = ReconManager(self.project_root)
         try:
             recon_id = mgr.submit(
