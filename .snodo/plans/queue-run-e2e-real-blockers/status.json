@@ -1,10 +1,17 @@
 {
   "tasks": {
     "1.1_queue_run_tests_real_blocker": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "fe3886e2f077e0b9"
+      "spec_hash": "fe3886e2f077e0b9",
+      "completed_by": "ylli",
+      "completed_at": "2026-12-01T02:19:07.287327+00:00",
+      "judged": false
     }
+  },
+  "integration": {
+    "branch": "plan/queue-run-e2e-real-blockers/integration",
+    "base_sha": "7612f99aa7b606bb5b04894576afa89278330f3e"
   }
 }
