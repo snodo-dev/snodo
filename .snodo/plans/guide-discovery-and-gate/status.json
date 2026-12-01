@@ -7,7 +7,7 @@
       "spec_hash": "98b99e0a5284db2d"
     },
     "2.1_guide_nested_topics": {
-      "status": "pending",
+      "status": "errored",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "11b10f257902f960"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/guide-discovery-and-gate/integration",
-    "base_sha": "3290501b92362f98f09f83cd1c066ac6e2ca3e74"
+    "base_sha": "d2ccd6df2b353e42b552db6ddb219f624a0e56f7"
   }
 }
