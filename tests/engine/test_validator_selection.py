@@ -130,6 +130,11 @@ def test_notes_preferred_and_catalog_descriptions_used(monkeypatch):
 
 @pytest.mark.parametrize("reason", ["unreadable", "invalid"])
 def test_bad_selection_config_does_not_fail(monkeypatch, reason):
+    calls = []
+    def chooser(candidates, objective, text, descriptions=None):
+        calls.append(text)
+        return SimpleNamespace(model="candidate/a", decided_by="jev")
+    _install(monkeypatch, chooser)
     def resolve(root):
         if reason == "unreadable":
             raise OSError("unreadable")
@@ -137,6 +142,7 @@ def test_bad_selection_config_does_not_fail(monkeypatch, reason):
     monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", resolve)
     contexts = _run([Validator(validator_id="a", validator_type="x")])
     assert contexts[0][1] == DEFAULT
+    assert calls == []
 
 
 def test_selection_preserves_dispatch_order(monkeypatch):
@@ -151,4 +157,11 @@ def test_selection_preserves_dispatch_order(monkeypatch):
     monkeypatch.setattr("snodo.validators.runner.ThreadPoolExecutor", RecordingExecutor)
     validators = [Validator(validator_id=str(i), validator_type="x") for i in range(5)]
     _run(validators)
-    assert submitted == [str(i) for i in range(5)]
+    selected_order = list(submitted)
+
+    submitted.clear()
+    def no_selection(root):
+        return _policy(applied_to=("recon",)), None
+    monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", no_selection)
+    _run(validators)
+    assert selected_order == submitted
