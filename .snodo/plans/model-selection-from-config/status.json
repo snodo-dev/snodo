@@ -19,13 +19,13 @@
       "judged": false
     },
     "2.1_recon_uses_config_selection": {
-      "status": "pending",
+      "status": "errored",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "60812590c0a2eee5"
     },
     "2.2_models_check_config_selection": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6320535f1a8facdc"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/model-selection-from-config/integration",
-    "base_sha": "76b48ecb531a69ed21c812540416eda70acb4501"
+    "base_sha": "19b16a5d6ded05a5d284bdd8004a7b3b96d1ffe6"
   }
 }
