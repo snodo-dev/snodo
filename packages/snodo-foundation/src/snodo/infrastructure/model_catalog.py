@@ -161,6 +161,64 @@ def _normalise(model: str) -> tuple[Optional[str], Optional[str]]:
     return catalog_provider, model
 
 
+def _resolve_catalog_entry(model: str) -> Optional[dict[str, Any]]:
+    """Resolve *model* to its catalog entry, including untagged-version retry."""
+    provider, model_id = _normalise(model)
+    if not provider or not model_id:
+        return None
+
+    catalog = get_catalog()
+    if not catalog:
+        return None
+
+    provider_data = catalog.get("providers", {}).get(provider, {})
+    model_data = provider_data.get("models", {}).get(model_id, {})
+    if not model_data and ":" in model_id:
+        untagged = model_id.split(":", 1)[0]
+        model_data = provider_data.get("models", {}).get(untagged, {})
+    return model_data or None
+
+
+def describe(model: str) -> Optional[str]:
+    """Return a compact human-readable catalog description for *model*.
+
+    Returns ``None`` when the catalog or model entry is unavailable. This
+    function is deliberately best-effort and never lets catalog failures escape.
+    """
+    try:
+        entry = _resolve_catalog_entry(model)
+        if not entry:
+            return None
+
+        parts = [str(entry.get("name") or model)]
+        for field in ("description", "family"):
+            value = entry.get(field)
+            if value:
+                parts.append(str(value))
+        if entry.get("open_weights") is True:
+            parts.append("open weights")
+        limits = entry.get("limit")
+        if isinstance(limits, dict) and limits.get("context") is not None:
+            parts.append(f"context {limits['context']}")
+        if entry.get("reasoning") is True:
+            parts.append("reasoning")
+        if entry.get("tool_call") is True:
+            parts.append("tool use")
+        cost = entry.get("cost")
+        if isinstance(cost, dict):
+            if cost.get("input") is not None:
+                parts.append(f"input ${cost['input']}/1M tokens")
+            if cost.get("output") is not None:
+                parts.append(f"output ${cost['output']}/1M tokens")
+        if entry.get("release_date"):
+            parts.append(f"released {entry['release_date']}")
+        line = " — ".join(" ".join(part.split()) for part in parts if part)
+        return line.replace("\n", " ")[:400]
+    except Exception as exc:
+        _logger.debug("Failed to describe model %s from catalog: %s", model, exc)
+        return None
+
+
 def lookup(model: str) -> dict[str, Any]:
     """Look up model metadata: input_cost, output_cost, context, tool_call, reasoning.
 
@@ -181,25 +239,7 @@ def lookup(model: str) -> dict[str, Any]:
         "cost_unit": "per_1m",
     }
 
-    provider, model_id = _normalise(model)
-    if not provider or not model_id:
-        return _litellm_fallback(model, result)
-
-    catalog = get_catalog()
-    if not catalog:
-        return _litellm_fallback(model, result)
-
-    provider_data = catalog.get("providers", {}).get(provider, {})
-    model_data = provider_data.get("models", {}).get(model_id, {})
-
-    if not model_data:
-        # A version tag is sometimes part of the catalog id and sometimes not
-        # (ollama-cloud carries both "deepseek-v4-flash:0731" and
-        # "deepseek-v4-flash").  Retry with the tag stripped before giving up.
-        if ":" in model_id:
-            untagged = model_id.split(":", 1)[0]
-            model_data = provider_data.get("models", {}).get(untagged, {})
-
+    model_data = _resolve_catalog_entry(model)
     if not model_data:
         return _litellm_fallback(model, result)
 

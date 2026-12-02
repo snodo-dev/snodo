@@ -41,6 +41,11 @@ def catalog(tmp_path, monkeypatch):
                         "tool_call": True,
                     },
                     "deepseek-v4-pro": {
+                        "name": "DeepSeek V4 Pro",
+                        "description": "A capable general-purpose model.",
+                        "family": "deepseek-v4",
+                        "open_weights": True,
+                        "reasoning": True,
                         "cost": None,
                         "limit": {"context": 1048576},
                     },
@@ -274,3 +279,41 @@ def test_no_catalog_on_disk_reports_unknown(tmp_path, monkeypatch):
 def test_cache_ttl_unchanged():
     """The fix must not fetch the catalog more often than the existing TTL."""
     assert model_catalog._CACHE_TTL == 24 * 3600
+
+
+def test_describe_includes_description_and_context(catalog, monkeypatch):
+    _configure_provider(monkeypatch, "ollama", catalog_provider="ollama-cloud")
+    line = model_catalog.describe("ollama/deepseek-v4-pro")
+    assert line is not None
+    assert "A capable general-purpose model." in line
+    assert "context 1048576" in line
+    assert "DeepSeek V4 Pro" in line
+    assert "\n" not in line
+
+
+def test_describe_tag_retries_untagged_entry(catalog, monkeypatch):
+    _configure_provider(monkeypatch, "ollama", catalog_provider="ollama-cloud")
+    assert "context 1048576" in model_catalog.describe("ollama/deepseek-v4-pro:0813")
+
+
+def test_describe_handles_sparse_and_missing_entries(catalog, monkeypatch):
+    _configure_provider(monkeypatch, "ollama", catalog_provider="ollama-cloud")
+    line = model_catalog.describe("ollama/llama3:8b")
+    assert line
+    assert "None" not in line and "unknown" not in line
+    assert model_catalog.describe("ollama/not-in-catalog") is None
+
+
+def test_describe_unavailable_catalog_never_raises(tmp_path, monkeypatch):
+    monkeypatch.setattr(model_catalog, "_cache_path", lambda: tmp_path / "missing.json")
+    monkeypatch.setattr(model_catalog, "_fetch_catalog", lambda: None)
+    _configure_provider(monkeypatch, "ollama", catalog_provider="ollama-cloud")
+    assert model_catalog.describe("ollama/deepseek-v4-pro") is None
+
+
+def test_describe_is_single_line_and_capped(catalog, monkeypatch):
+    _configure_provider(monkeypatch, "ollama", catalog_provider="ollama-cloud")
+    catalog["providers"]["ollama-cloud"]["models"]["deepseek-v4-pro"]["description"] = "x\n" + "y" * 1000
+    line = model_catalog.describe("ollama/deepseek-v4-pro")
+    assert "\n" not in line
+    assert len(line) <= 400
