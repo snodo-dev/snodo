@@ -1,16 +1,26 @@
 {
   "tasks": {
     "1.1_refresh-template-goldens": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "4ea52d4743fa34d0"
+      "spec_hash": "4ea52d4743fa34d0",
+      "completed_by": "claude-orchestrator",
+      "completed_at": "2026-12-02T19:30:03.462406+00:00",
+      "judged": false
     },
     "1.2_cloud-sync-help-test-ci": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "b5e4567904dc168c"
+      "spec_hash": "b5e4567904dc168c",
+      "completed_by": "claude-orchestrator",
+      "completed_at": "2026-12-02T19:30:03.970036+00:00",
+      "judged": false
     }
+  },
+  "integration": {
+    "branch": "plan/ci-green-fixes/integration",
+    "base_sha": "da4083ef987bfa5dfe4e5b9b78f58d5906a8629e"
   }
 }
