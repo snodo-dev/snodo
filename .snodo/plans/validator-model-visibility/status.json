@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_started-line-names-model": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "31b107e89ace9682"
@@ -15,6 +15,6 @@
   },
   "integration": {
     "branch": "plan/validator-model-visibility/integration",
-    "base_sha": "e2a657d6d6c174bfe40563a2f07c33ea2f09bff6"
+    "base_sha": "385a5fa2dc7505d30c27ea5505b78a6187916c74"
   }
 }
