@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_validator-history": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8865441fdb7191d7"
@@ -10,7 +10,7 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "cbe0e0796ca5bc77"
+      "spec_hash": "eed198aab83d7dfe"
     },
     "2.1_validator-shadow-record": {
       "status": "pending",
@@ -30,5 +30,9 @@
       "depth": 0,
       "spec_hash": "6910fd599157a62d"
     }
+  },
+  "integration": {
+    "branch": "plan/validator-shadow-scorer/integration",
+    "base_sha": "2c5554bde55374a3509ac56a05eee52d86ad9302"
   }
 }
