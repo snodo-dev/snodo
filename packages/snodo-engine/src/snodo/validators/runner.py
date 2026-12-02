@@ -20,7 +20,8 @@ import logging
 import re
 import threading
 import time
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+import sys
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, as_completed, wait
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -628,6 +629,19 @@ def run_validators(
             context.verdict_tree_subject = None
             context.verdict_tree_subject_ready = True
 
+    # Resolve the effective Jev policy once, then decide eligible validator
+    # models before submitting any validation work (preserving dispatch order).
+    selection = None
+    selection_reason = None
+    selection_root = context.working_directory
+    try:
+        from snodo.model_selection_config import resolve_model_selection
+        selection, selection_reason = resolve_model_selection(Path(selection_root))
+    except Exception as exc:  # noqa: BLE001 — selection must never halt validation
+        selection_reason = str(exc)
+    if selection_reason:
+        print(f"\033[33mWarning: invalid model_selection in user config: {selection_reason}; using the configured validator model.\033[0m", file=sys.stderr)
+
     # Resolve set_model overrides once per pass
     overrides: Dict[str, str] = {}
     if authorized_decisions and decision_issuer:
@@ -637,6 +651,51 @@ def run_validators(
             if scope.startswith("validator:"):
                 vid = scope.split(":", 1)[1]
                 overrides[vid] = payload.get("proposed_model", "")
+
+    selected_models: Dict[str, str] = {}
+    selection_failures = False
+    try:
+        candidates = list(dict.fromkeys(_vcfg.model_names()))
+    except Exception:
+        candidates = []
+    selection_enabled = bool(selection and selection.selector == "jev" and "validators" in selection.applied_to and len(candidates) > 1)
+    eligible = [v for v in validators if not overrides.get(v.validator_id) and not v.model]
+    if selection_enabled:
+        notes = _vcfg.model_notes()
+        try:
+            from snodo.infrastructure.model_catalog import describe
+        except Exception:
+            def describe(model: str) -> Optional[str]:
+                return None
+        descriptions = {}
+        for model in candidates:
+            try:
+                descriptions[model] = notes.get(model) or describe(model)
+            except Exception:
+                descriptions[model] = notes.get(model)
+        def choose(v: Validator) -> Tuple[str, Any]:
+            from snodo_validator_tool_jev.selector import choose_model
+            task_spec = task.root_spec or task.spec
+            task_text = f"{task_spec}\n\nValidator criteria ({v.validator_id}):\n" + "\n".join(v.criteria or [])
+            return v.validator_id, choose_model(candidates, selection.objective, task_text, descriptions=descriptions)
+        with ThreadPoolExecutor(max_workers=max(1, min(len(eligible), 8))) as chooser_pool:
+            choice_futures = [chooser_pool.submit(choose, v) for v in eligible]
+            for future in as_completed(choice_futures):
+                try:
+                    vid, choice = future.result()
+                    if choice.decided_by != "default" and choice.model in candidates:
+                        selected_models[vid] = choice.model
+                        if progress_sink is not None:
+                            progress_sink(f"    {vid}: model selected {choice.model} (decided_by={choice.decided_by})")
+                    else:
+                        selection_failures = True
+                except Exception:
+                    selection_failures = True
+        if selection_failures:
+            print("\033[33mWarning: Jev model selection could not decide; using the configured validator model.\033[0m", file=sys.stderr)
+
+    def effective_validator_model(v: Validator) -> str:
+        return overrides.get(v.validator_id) or v.model or selected_models.get(v.validator_id) or default_model or DEFAULT_MODEL
 
     results_by_id: Dict[str, ValidatorResult] = {}
     cap_originals: Dict[str, str] = {}
@@ -682,8 +741,7 @@ def run_validators(
         for v in active_validators:
             if v.validator_id in results_by_id:
                 continue
-            override_model = overrides.get(v.validator_id)
-            effective_model = override_model or v.model or default_model or DEFAULT_MODEL
+            effective_model = effective_validator_model(v)
             ctx = copy.copy(context)
             ctx.model = effective_model
             ctx.completion_fn = _completion_for_validator(
@@ -843,8 +901,7 @@ def run_validators(
                     and candidate.validator_type == "quality"
                     for candidate in validators)
         ]
-        override_model = overrides.get(v.validator_id)
-        effective_model = override_model or v.model or default_model or DEFAULT_MODEL
+        effective_model = effective_validator_model(v)
         ctx.model = effective_model
         ctx.completion_fn = _completion_for_validator(
             ctx.completion_fn, completion_fn, effective_model, default_model, task.id
