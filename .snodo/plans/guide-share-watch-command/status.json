@@ -1,0 +1,16 @@
+{
+  "tasks": {
+    "1.1_guide_watch_command": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e51fb0e3c997818d"
+    },
+    "1.2_start_responses_watch_command": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "244815d8c2999937"
+    }
+  }
+}

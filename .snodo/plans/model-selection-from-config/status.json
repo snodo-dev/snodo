@@ -1,16 +1,22 @@
 {
   "tasks": {
     "1.1_config_model_selection": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "e0091c94fe5e4ccd"
+      "spec_hash": "e0091c94fe5e4ccd",
+      "completed_by": "claude-orchestrator (for Ylli)",
+      "completed_at": "2026-12-02T02:39:56.515098+00:00",
+      "judged": false
     },
     "1.2_document_config_model_selection": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "4488a31cfd946f1e"
+      "spec_hash": "4488a31cfd946f1e",
+      "completed_by": "claude-orchestrator (for Ylli)",
+      "completed_at": "2026-12-02T02:39:57.150994+00:00",
+      "judged": false
     },
     "2.1_recon_uses_config_selection": {
       "status": "pending",
@@ -24,5 +30,9 @@
       "depth": 0,
       "spec_hash": "6320535f1a8facdc"
     }
+  },
+  "integration": {
+    "branch": "plan/model-selection-from-config/integration",
+    "base_sha": "e12f759a794ff2575a396cb8d66fd0b115854202"
   }
 }

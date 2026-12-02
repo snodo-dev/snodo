@@ -1,0 +1,10 @@
+intent: Orchestrators working through the MCP guide and tool responses give the person
+  the exact snodo logs <job_id> --watch command whenever they start or report on a
+  running job.
+name: guide-share-watch-command
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_guide_watch_command
+  - 1.2_start_responses_watch_command
