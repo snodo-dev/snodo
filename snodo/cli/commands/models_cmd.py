@@ -58,10 +58,14 @@ def register(app: typer.Typer) -> None:
         max_input_cost: Optional[float] = typer.Option(None, "--max-input-cost", help="Input cost/1M <= value. Excludes unknown costs."),
         min_context: Optional[int] = typer.Option(None, "--min-context", help="Context window >= value. Excludes context==0."),
         benchmark_model: Optional[str] = typer.Argument(
-            None, help="Optional provider/model value for --benchmark",
+            None, help="Optional provider/model value for --benchmark (or shadow-report)",
         ),
+        activity: str = typer.Option("recon", "--activity", help="Activity for shadow-report"),
     ):
         """List configured providers and their models."""
+        if benchmark_model == "shadow-report":
+            from snodo.cli.commands.models_shadow_report import models_shadow_report_command
+            return models_shadow_report_command(activity)
         args = SimpleNamespace(
             provider=provider,
             flush=flush,
