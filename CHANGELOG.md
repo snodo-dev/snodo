@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Include total decisions and scorer abstain reasons in shadow summaries. Fixes #1379
+
 - Use user-config model selection for recon and `snodo models --check`, with project protocol precedence. Fixes #1377
 
 - Use the user-config model selection for recon and MCP recon, with project protocol precedence and shadow scoring. Fixes #1378

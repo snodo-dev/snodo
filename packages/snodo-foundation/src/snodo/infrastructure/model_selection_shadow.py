@@ -86,8 +86,15 @@ def summarize(activity: str, records: Iterable[dict[str, Any]] | None = None,
                   if r.get("jev_decided_by") == "jev" and r.get("jev_pick") is not None)
     scorer = Counter(r["scorer_pick"] for r in selected
                      if r.get("scorer_pick") is not None)
+    abstain_reasons = Counter(
+        r.get("scorer_reason") or "unspecified"
+        for r in selected
+        if r.get("scorer_abstained") is True
+    )
     return {
         "activity": activity,
+        "total_decisions": len(selected),
+        "abstain_reasons": dict(abstain_reasons),
         "agreement_counts": counts,
         "agreement_rate": counts["agree"] / comparisons if comparisons else None,
         "jev_picks": dict(jev),

@@ -62,3 +62,26 @@ def test_summary_counts_and_no_comparisons(tmp_path):
     assert summary["jev_picks"] == {"a": 3}
     assert summary["scorer_picks"] == {"a": 3, "b": 1}
     assert summarize("other", path=path)["agreement_rate"] is None
+
+
+def test_summary_includes_decisions_and_abstain_reasons():
+    records = [
+        record(scorer_abstained=True, scorer_reason="insufficient_history", agreement="abstain"),
+        record(subject_id="r2", scorer_abstained=True, scorer_reason="insufficient_history", agreement="abstain"),
+        record(subject_id="r3", scorer_abstained=True, scorer_reason=None, agreement="abstain"),
+        record(subject_id="r4", scorer_abstained=False, agreement="agree"),
+        record(activity="survey", scorer_abstained=True, scorer_reason="other"),
+    ]
+    summary = summarize("recon", records=records)
+    assert summary["total_decisions"] == 4
+    assert summary["abstain_reasons"] == {"insufficient_history": 2, "unspecified": 1}
+    assert summary["activity"] == "recon"
+    assert summary["agreement_counts"] == {"agree": 1, "disagree": 0, "abstain": 3, "no_jev": 0}
+    assert summary["agreement_rate"] == 1.0
+    assert summary["jev_picks"] == {"a": 4}
+    assert summary["scorer_picks"] == {"a": 4}
+
+
+def test_summary_without_abstentions_has_empty_reason_mapping():
+    summary = summarize("recon", records=[record(), record(scorer_reason="irrelevant")])
+    assert summary["abstain_reasons"] == {}
