@@ -16,8 +16,6 @@ class Response:
 
 
 def test_jev_choice_and_probability(monkeypatch):
-    from snodo.config import ConfigManager
-    monkeypatch.setattr(ConfigManager, "get_providers", lambda self: {})
     monkeypatch.setenv("TYPESAFE_API_KEY", "private-key")
     captured = {}
 
@@ -34,8 +32,6 @@ def test_jev_choice_and_probability(monkeypatch):
 
 @pytest.mark.parametrize("failure", ["missing", "timeout", "http", "malformed", "unknown"])
 def test_failures_fall_back_once_without_leaking_key(monkeypatch, failure):
-    from snodo.config import ConfigManager
-    monkeypatch.setattr(ConfigManager, "get_providers", lambda self: {})
     monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
     if failure != "missing":
         monkeypatch.setenv("TYPESAFE_API_KEY", "private-key")
