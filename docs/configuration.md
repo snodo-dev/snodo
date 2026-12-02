@@ -47,6 +47,7 @@ in the file are not preserved.
 | `model` | `claude-sonnet-4-20250514` | Default model for coder and other LLM roles that do not specify a role-specific model. |
 | `default_model` | unset | Legacy fallback read after `model`; if set, it takes precedence over `model` in the model getter. Prefer `model`. |
 | `providers` | Built-in provider catalog; no user overrides | Provider-specific credentials, model discovery endpoints, routing and headers. See [Providers](#providers). |
+| `model_selection` | Unset | Optional model selector configuration. See [Model selection](#model-selection). |
 | `engine` | `max_subtask_depth: 3`, `max_session_age_days: 30`, `token_ttl_seconds: 600` | Engine-wide limits. See [Engine](#engine). |
 | `llm` | See [LLM tuning](#llm-tuning) | Model roles, request budgets, retries and recon fan-out. |
 | `cloud` | See [Cloud](#cloud) | Cloud sync credentials and service endpoints. |
@@ -57,6 +58,26 @@ The `mcp` and `opencode` objects emitted by older/default config generation
 (`mcp.port: 55441`, `opencode.session_token_warning: 150000`, and
 `opencode.session_reset_on_model_change: false`) are retained data, not active
 Snodo user-config settings; current callers do not read them.
+
+## Model selection
+
+Set `model_selection` once at the top level of `~/.snodo/config.yml`, alongside
+`llm` and `model`. The selector accepts `jev`; objectives are `quality`,
+`success_rate`, `cost`, `speed`, or `balanced`; activities are `recon`, `adr`,
+`acceptance`, `coder`, or `validators`; and scorers are `off` or `shadow`.
+
+```yaml
+model_selection:
+  selector: jev
+  objective: balanced
+  applied_to: [recon]
+  scorer: shadow
+```
+
+A project's `.snodo/protocol.yml` may also include `model_selection`. When it
+does, that project's block applies as a whole in place of the user-config block;
+the fields are not merged individually. Recon is the only activity wired today;
+the other accepted activities have no effect yet.
 
 ## Providers
 

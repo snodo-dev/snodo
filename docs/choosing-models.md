@@ -221,6 +221,29 @@ scoped change with `propose_set_model` for human authorization. Do not keep
 retrying the obsolete name or pin an unverified string.
 
 
-Protocol model selection applies to single-agent recon only, and only when `model_selection.applied_to` lists `recon`; multi-agent and explicitly named recon agents are unchanged. The CLI and MCP recon tool share this policy. For eligible CLI runs, `snodo recon` reports Jev’s selected model and probability, then displays the reordered failover chain.
+Configure `model_selection` at the top level of `~/.snodo/config.yml`, beside
+`llm` and `model`. For example:
 
-When `model_selection.scorer` is `shadow`, Snodo records the scorer’s agreement with Jev locally for eligible single-agent recon runs. The shadow scorer never changes Jev’s choice or the run.
+```yaml
+model_selection:
+  selector: jev
+  objective: balanced
+  applied_to: [recon]
+  scorer: shadow
+```
+
+The allowed selector, objective, activity, and scorer values are listed in the
+[User configuration reference](configuration.md#model-selection). A project's
+`.snodo/protocol.yml` may provide its own `model_selection` block, which replaces
+the user-config block as a whole without field-by-field merging. Recon is the
+only activity wired today; the other accepted activities have no effect yet.
+
+Jev's key and endpoint come from a `typesafe` (or `jev`) entry under `providers`
+in the same user config; see [TypeSafe Jev configuration](typesafe-decide.md).
+`snodo models --check` reports whether Jev is enabled and whether it responds.
+For eligible single-agent recon runs, the CLI and MCP recon tool use the
+selection policy; multi-agent and explicitly named recon agents are unchanged.
+When `scorer` is `shadow`, Snodo writes its comparison log to
+`.snodo/model_selection_shadow.jsonl` in the project. Read it with
+`snodo models shadow-report`. The shadow scorer does not change Jev's choice or
+the run.

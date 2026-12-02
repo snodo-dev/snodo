@@ -26,8 +26,11 @@ Snodo process.
 
 ## Configure the model selector provider
 
-The optional `choose_model` selector helper reads its key and endpoint from a
-Snodo provider entry named `typesafe` (preferred) or `jev`. For example:
+Configure the model selector at the top level of `~/.snodo/config.yml`, beside
+`llm` and `model`; see [User configuration reference](configuration.md#model-selection).
+The `choose_model` selector helper reads its key and endpoint from a Snodo
+provider entry named `typesafe` (preferred) or `jev` in that same config. For
+example:
 
 ```yaml
 providers:
@@ -39,8 +42,15 @@ providers:
 The key can also use the provider's configured `api_key_env`. An explicit
 selector key takes precedence, followed by the provider key and then
 `TYPESAFE_API_KEY`. Without a matching provider entry, the environment fallback
-continues to work. This configuration does not change the `decide` tool's own
-per-validator options.
+continues to work. `snodo models --check` reports whether Jev is enabled and
+whether it responds. Model selection is configured once in user config; a
+project may override it with a whole `model_selection` block in
+`.snodo/protocol.yml`, with no field-by-field merge. Recon is the only activity
+wired today; the other accepted activities have no effect yet. When the scorer
+is `shadow`, its log is written to the project's
+`.snodo/model_selection_shadow.jsonl` and can be read with
+`snodo models shadow-report`. This configuration does not change the `decide`
+tool's own per-validator options.
 
 ## Opt a validator in
 
