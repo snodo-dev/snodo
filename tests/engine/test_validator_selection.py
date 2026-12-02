@@ -34,7 +34,7 @@ def _install(monkeypatch, chooser):
     monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda root: (_policy(), None))
 
 
-def _run(validators, config=None, completion=None, progress=None):
+def _run(validators, config=None, completion=None, progress=None, **kwargs):
     contexts = []
     def dispatch(v, ctx, reg):
         contexts.append((v.validator_id, ctx.model, ctx.completion_fn))
@@ -43,7 +43,7 @@ def _run(validators, config=None, completion=None, progress=None):
     run_validators(
         MagicMock(), validators, Task(id="task", spec="task spec", root_spec="root spec"),
         completion_fn=completion, default_model=DEFAULT, validator_config=config or _config(),
-        dispatch_fn=dispatch, progress_cb=progress,
+        dispatch_fn=dispatch, progress_cb=progress, **kwargs,
     )
     return contexts
 
@@ -165,3 +165,67 @@ def test_selection_preserves_dispatch_order(monkeypatch):
     monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", no_selection)
     _run(validators)
     assert selected_order == submitted
+
+@pytest.mark.parametrize("probability, expected", [(0.7123, "p=0.71"), (None, "decided_by=jev)")])
+def test_selected_progress_shows_probability_when_available(monkeypatch, probability, expected):
+    _install(monkeypatch, lambda candidates, objective, text, descriptions=None: SimpleNamespace(
+        model="candidate/a", decided_by="jev", probability=probability,
+    ))
+    progress = []
+    _run([Validator(validator_id="a", validator_type="x")], progress=progress.append)
+    assert any(expected in line for line in progress)
+
+
+def test_shadow_records_each_eligible_choice_once_per_pass(monkeypatch):
+    _install(monkeypatch, lambda candidates, objective, text, descriptions=None: SimpleNamespace(
+        model="candidate/a", decided_by="jev", probability=0.7,
+    ))
+    monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda root: (_policy(), None))
+    from snodo.infrastructure import validator_model_shadow as shadow
+    reads, records = [], []
+    monkeypatch.setattr(shadow, "read_validator_history", lambda root, candidates: reads.append((root, candidates)) or ["history"])
+    monkeypatch.setattr(shadow, "record_validator_shadow", lambda *args: records.append(args))
+    validators = [Validator(validator_id=x, validator_type="x") for x in ("a", "b")]
+    monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda root: (SimpleNamespace(**vars(_policy()), scorer="shadow"), None))
+    _run(validators)
+    assert len(reads) == 1
+    assert len(records) == 2
+    assert all(call[1] == "task" and call[3] == "quality" for call in records)
+    assert all(call[4] == CANDIDATES and call[5:8] == ("candidate/a", "jev", 0.7) for call in records)
+    assert all(call[8] == ["history"] for call in records)
+
+
+def test_shadow_off_and_ineligible_validators_are_not_recorded(monkeypatch):
+    _install(monkeypatch, lambda candidates, objective, text, descriptions=None: SimpleNamespace(
+        model="candidate/a", decided_by="jev", probability=0.6,
+    ))
+    from snodo.infrastructure import validator_model_shadow as shadow
+    records = []
+    monkeypatch.setattr(shadow, "read_validator_history", lambda *args: [])
+    monkeypatch.setattr(shadow, "record_validator_shadow", lambda *args: records.append(args))
+    validators = [Validator(validator_id="pinned", validator_type="x", model="pinned/model"), Validator(validator_id="eligible", validator_type="x")]
+    issuer = MagicMock()
+    issuer.find_set_model_overrides.return_value = [{"scope": "validator:overridden", "proposed_model": "override/model"}]
+    validators.append(Validator(validator_id="overridden", validator_type="x"))
+    monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda root: (SimpleNamespace(selector="jev", applied_to=["validators"], objective="quality", scorer="shadow"), None))
+    _run(validators, authorized_decisions=["decision"], decision_issuer=issuer)
+    assert [r[2] for r in records] == ["eligible"]
+
+    records.clear()
+    monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda root: (SimpleNamespace(selector="jev", applied_to=["validators"], objective="quality", scorer="off"), None))
+    _run([Validator(validator_id="off", validator_type="x")])
+    assert records == []
+
+
+def test_shadow_recorder_failure_does_not_change_selection(monkeypatch):
+    _install(monkeypatch, lambda candidates, objective, text, descriptions=None: SimpleNamespace(
+        model="candidate/a", decided_by="jev", probability=0.6,
+    ))
+    from snodo.infrastructure import validator_model_shadow as shadow
+    monkeypatch.setattr(shadow, "read_validator_history", lambda *args: [])
+    def fail(*args):
+        raise RuntimeError("recording unavailable")
+    monkeypatch.setattr(shadow, "record_validator_shadow", fail)
+    monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda root: (SimpleNamespace(selector="jev", applied_to=["validators"], objective="quality", scorer="shadow"), None))
+    contexts = _run([Validator(validator_id="a", validator_type="x")])
+    assert contexts[0][1] == "candidate/a"

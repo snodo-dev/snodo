@@ -660,6 +660,15 @@ def run_validators(
         candidates = []
     selection_enabled = bool(selection and selection.selector == "jev" and "validators" in selection.applied_to and len(candidates) > 1)
     eligible = [v for v in validators if not overrides.get(v.validator_id) and not v.model]
+    shadow_enabled = bool(selection_enabled and getattr(selection, "scorer", "off") == "shadow")
+    shadow_history = []
+    if shadow_enabled:
+        try:
+            from snodo.infrastructure.validator_model_shadow import read_validator_history
+            shadow_history = read_validator_history(selection_root, candidates)
+        except Exception:
+            # Shadow comparison is observational and must never affect validation.
+            shadow_history = []
     if selection_enabled:
         notes = _vcfg.model_notes()
         try:
@@ -683,10 +692,24 @@ def run_validators(
             for future in as_completed(choice_futures):
                 try:
                     vid, choice = future.result()
+                    if shadow_enabled:
+                        try:
+                            from snodo.infrastructure.validator_model_shadow import record_validator_shadow
+                            record_validator_shadow(
+                                selection_root, session_id or task.id, vid,
+                                selection.objective, candidates,
+                                choice.model if choice.model in candidates else None,
+                                choice.decided_by, getattr(choice, "probability", None),
+                                shadow_history,
+                            )
+                        except Exception:  # noqa: S110 — shadow recording is intentionally silent
+                            pass
                     if choice.decided_by != "default" and choice.model in candidates:
                         selected_models[vid] = choice.model
                         if progress_sink is not None:
-                            progress_sink(f"    {vid}: model selected {choice.model} (decided_by={choice.decided_by})")
+                            probability = getattr(choice, "probability", None)
+                            probability_suffix = f", p={probability:.2f}" if probability is not None else ""
+                            progress_sink(f"    {vid}: model selected {choice.model} (decided_by={choice.decided_by}{probability_suffix})")
                     else:
                         selection_failures = True
                 except Exception:
