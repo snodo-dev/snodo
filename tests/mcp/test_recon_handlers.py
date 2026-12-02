@@ -259,7 +259,7 @@ class TestHandleGetReconResults:
 
 
 class TestReconModelSelection:
-    def _run(self, *, selection=None, lanes=None, arguments=None, chooser=None, protocol_error=None, package_unavailable=False):
+    def _run(self, *, selection=None, lanes=None, arguments=None, chooser=None, protocol_error=None, package_unavailable=False, append_writer=None, project_root="/tmp/project"):
         from types import SimpleNamespace
         from unittest.mock import Mock
         import sys
@@ -284,7 +284,11 @@ class TestReconModelSelection:
                 load_protocol.side_effect = protocol_error
             else:
                 load_protocol.return_value = SimpleNamespace(model_selection=selection) if selection else None
-            result = _handler().handle_recon({"query": "query text", "paths": ["./"], **(arguments or {})})
+            if append_writer is not None:
+                with patch("snodo.infrastructure.model_selection_shadow.append_record", side_effect=append_writer):
+                    result = ReconToolHandler(project_root).handle_recon({"query": "query text", "paths": ["./"], **(arguments or {})})
+            else:
+                result = ReconToolHandler(project_root).handle_recon({"query": "query text", "paths": ["./"], **(arguments or {})})
             submitted = MockRM.return_value.submit.call_args.args[2]
         return choice, submitted, result
 
@@ -394,6 +398,75 @@ class TestReconModelSelection:
         chooser = Mock(return_value=SimpleNamespace(model="m2", decided_by="jev", probability=0.8, reason=""))
         with patch("snodo.infrastructure.model_history.get_model_history", side_effect=RuntimeError("broken")):
             _, submitted, result = self._run(selection=selection, chooser=chooser)
+        assert submitted == [["m2", "m1", "m3"]]
+        assert result["agents"] == ["m2"]
+        assert capsys.readouterr().err.count("Warning:") == 1
+
+    @pytest.mark.parametrize("decided_by,scorer_pick,abstained,agreement", [
+        ("jev", "m2", False, "agree"),
+        ("jev", "m1", False, "disagree"),
+        ("jev", None, True, "abstain"),
+        ("default", "m1", False, "no_jev"),
+    ])
+    def test_shadow_writer_persists_expected_agreement(self, tmp_path, decided_by, scorer_pick, abstained, agreement):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from snodo.infrastructure.model_selection_shadow import append_record
+
+        selection = SimpleNamespace(selector="jev", applied_to=["recon"], objective="quality", scorer="shadow")
+        chooser = Mock(return_value=SimpleNamespace(model="m2", decided_by=decided_by, probability=0.8, reason=""))
+        path = tmp_path / ".snodo" / "model_selection_shadow.jsonl"
+        def writer(record, _path):
+            return append_record(record, path)
+        scored = SimpleNamespace(pick=scorer_pick, abstained=abstained, reason="score", scores={})
+        with patch("snodo.infrastructure.model_history.get_model_history", return_value=[]), \
+             patch("snodo.infrastructure.model_scorer.score_models", return_value=scored):
+            self._run(selection=selection, chooser=chooser, append_writer=writer, project_root=str(tmp_path))
+        row = json.loads(path.read_text().splitlines()[0])
+        assert row["jev_pick"] == "m2"
+        assert row["scorer_pick"] == scorer_pick
+        assert row["agreement"] == agreement
+
+    @pytest.mark.parametrize("selection,lanes,arguments", [
+        (None, [["m1", "m2"]], {}),
+        ("off", [["m1", "m2"]], {}),
+        ("not-applied", [["m1", "m2"]], {}),
+        ("shadow", [["m1"], ["m2"]], {}),
+        ("shadow", [["m1"], ["m2"]], {"agents": ["m1", "m2"]}),
+        ("shadow", [["m1"]], {}),
+    ])
+    def test_shadow_append_is_gated(self, selection, lanes, arguments):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        if selection == "off":
+            selection = SimpleNamespace(selector="jev", applied_to=["recon"], objective="quality", scorer="off")
+        elif selection == "not-applied":
+            selection = SimpleNamespace(selector="jev", applied_to=["adr"], objective="quality", scorer="shadow")
+        elif selection == "shadow":
+            selection = SimpleNamespace(selector="jev", applied_to=["recon"], objective="quality", scorer="shadow")
+        writer = Mock()
+        self._run(selection=selection, lanes=lanes, arguments=arguments, append_writer=writer)
+        writer.assert_not_called()
+
+    @pytest.mark.parametrize("failure", ["scorer", "writer"])
+    def test_shadow_failures_do_not_change_recon(self, capsys, failure):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        selection = SimpleNamespace(selector="jev", applied_to=["recon"], objective="quality", scorer="shadow")
+        chooser = Mock(return_value=SimpleNamespace(model="m2", decided_by="jev", probability=0.8, reason=""))
+        patches = []
+        if failure == "scorer":
+            patches.append(patch("snodo.infrastructure.model_scorer.score_models", side_effect=RuntimeError("bad scorer")))
+        with patch("snodo.infrastructure.model_history.get_model_history", return_value=[]), \
+             patch("snodo.infrastructure.model_selection_shadow.append_record", side_effect=RuntimeError("bad writer") if failure == "writer" else None):
+            for p in patches:
+                p.start()
+            try:
+                _, submitted, result = self._run(selection=selection, chooser=chooser)
+            finally:
+                for p in patches:
+                    p.stop()
         assert submitted == [["m2", "m1", "m3"]]
         assert result["agents"] == ["m2"]
         assert capsys.readouterr().err.count("Warning:") == 1
