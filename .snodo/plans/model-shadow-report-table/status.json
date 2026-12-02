@@ -10,11 +10,11 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "57f4bccd1e0fe867"
+      "spec_hash": "4a26349c30b3b664"
     }
   },
   "integration": {
     "branch": "plan/model-shadow-report-table/integration",
-    "base_sha": "632c46b8eb2267bae4566a043581d23db2960f42"
+    "base_sha": "632c912249e8f702636a46e25480129d3228fc05"
   }
 }
