@@ -1,0 +1,16 @@
+{
+  "tasks": {
+    "1.1_refresh-template-goldens": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4ea52d4743fa34d0"
+    },
+    "1.2_cloud-sync-help-test-ci": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b5e4567904dc168c"
+    }
+  }
+}

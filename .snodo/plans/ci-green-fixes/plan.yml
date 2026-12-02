@@ -1,0 +1,12 @@
+intent: 'CI on main has been red for about 70 consecutive commits and the release
+  dry run fails with it. The CI log of run 2348 (Python 3.13 job) shows 5 deterministic
+  failures out of 7104 tests: four template golden snapshots no longer match, and
+  the cloud sync help test cannot find its option text. Make both pass so main is
+  green and a release is possible.'
+name: ci-green-fixes
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_refresh-template-goldens
+  - 1.2_cloud-sync-help-test-ci
