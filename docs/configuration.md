@@ -63,21 +63,43 @@ Snodo user-config settings; current callers do not read them.
 
 Set `model_selection` once at the top level of `~/.snodo/config.yml`, alongside
 `llm` and `model`. The selector accepts `jev`; objectives are `quality`,
-`success_rate`, `cost`, `speed`, or `balanced`; activities are `recon`, `adr`,
-`acceptance`, `coder`, or `validators`; and scorers are `off` or `shadow`.
+`success_rate`, `cost`, `speed`, or `balanced`; activities include `recon` and
+`validators`; and scorers are `off` or `shadow`.
 
 ```yaml
 model_selection:
   selector: jev
   objective: balanced
-  applied_to: [recon]
-  scorer: shadow
+  applied_to: [validators]
+  scorer: off
+
+llm:
+  validator:
+    model: claude-sonnet-4-20250514
+    models:
+      - gpt-4.1
+      - model: claude-sonnet-4-20250514
+        note: Strong at careful code review
 ```
+
+For validators, Jev chooses separately for each eligible validator and task from
+`llm.validator.models`. Candidates can be model names or mappings with `model`
+and an optional `note`. Jev is given the note when present; otherwise Snodo uses
+the model's catalog description, then its bare name. Catalog descriptions can
+include the name, description, family, open-weights status, context size,
+reasoning and tool-use support, and input/output price.
+
+The effective model precedence is: an authorized `set_model` override, a model
+pinned on the validator, Jev selection, then `llm.validator.model` (or the
+usual top-level model default). Validators with their own model or a `set_model`
+override are not selected. If Jev cannot decide, Snodo uses
+`llm.validator.model` and prints one warning per validation pass. The shadow
+scorer does not apply to validators yet, so it writes no validator shadow
+records.
 
 A project's `.snodo/protocol.yml` may also include `model_selection`. When it
 does, that project's block applies as a whole in place of the user-config block;
-the fields are not merged individually. Recon is the only activity wired today;
-the other accepted activities have no effect yet.
+the fields are not merged individually.
 
 ## Providers
 
@@ -218,7 +240,7 @@ validator's own `model` setting takes precedence over the configured role model.
 | `llm.coder.silence_timeout_seconds` | `600` | Stop a subprocess coder after this many seconds without output; minimum 1. |
 | `llm.coder.concurrency` | `1` | Maximum concurrent coders for this operator; minimum 1. |
 | `llm.validator.model` | unset | Validator model; falls back to `model`. |
-| `llm.validator.models` | `[]` | Candidates for a future selector; not used yet. |
+| `llm.validator.models` | `[]` | Candidate models for Jev selection when `model_selection.applied_to` includes `validators`. Entries may be model names or mappings with `model` and an optional `note`. |
 | `llm.validator.fallback` | `[]` | Ordered fallback models for validator and classifier calls. |
 | `llm.validator.max_tokens` | `1500` | Validator completion token budget; minimum 1. |
 | `llm.validator.max_tool_turns` | `6` | Validator read-tool turn limit (1–200). |

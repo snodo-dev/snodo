@@ -9,6 +9,10 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Document Jev model selection for eligible validators and its override and fallback order. Fixes #1387
+
+- Document validator candidate notes and model catalog descriptions supplied to Jev. Fixes #1387
+
 - Include the exact job-specific terminal watch command in asynchronous MCP job start instructions. Fixes #1382
 
 - Tell orchestrators to share a copy-ready live logs command when starting or reporting asynchronous jobs. Fixes #1381

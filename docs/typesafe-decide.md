@@ -45,9 +45,10 @@ selector key takes precedence, followed by the provider key and then
 continues to work. `snodo models --check` reports whether Jev is enabled and
 whether it responds. Model selection is configured once in user config; a
 project may override it with a whole `model_selection` block in
-`.snodo/protocol.yml`, with no field-by-field merge. Recon is the only activity
-wired today; the other accepted activities have no effect yet. When the scorer
-is `shadow`, its log is written to the project's
+`.snodo/protocol.yml`, with no field-by-field merge. Model selection is wired
+for recon and validators. Validator candidates are described to Jev by their
+configured note, when present, or otherwise by catalog text. When the scorer is
+`shadow`, its log is written to the project's
 `.snodo/model_selection_shadow.jsonl` and can be read with
 `snodo models shadow-report`. This configuration does not change the `decide`
 tool's own per-validator options.
