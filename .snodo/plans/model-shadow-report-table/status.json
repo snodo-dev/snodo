@@ -15,6 +15,6 @@
   },
   "integration": {
     "branch": "plan/model-shadow-report-table/integration",
-    "base_sha": "632c912249e8f702636a46e25480129d3228fc05"
+    "base_sha": "0d84ac3ece3af06ce5144b39fd3fa4cb7d4f5c29"
   }
 }
