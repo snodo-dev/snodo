@@ -1,0 +1,91 @@
+"""CLI coverage for shared Jev recon selection and shadow scoring."""
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+import pytest
+
+from snodo.cli.commands import recon_cmd
+
+
+class Manager:
+    submitted = []
+
+    def __init__(self, root):
+        pass
+
+    def submit(self, query, paths, lanes, **kwargs):
+        self.submitted.append([list(lane) for lane in lanes])
+        return "recon-id"
+
+    def shutdown(self, **kwargs):
+        pass
+
+    def get_status(self, recon_id):
+        return {"results": [{"agent": "agent", "model": "chosen", "result": "done"}]}
+
+
+@pytest.fixture
+def cli_selection(monkeypatch, tmp_path):
+    Manager.submitted = []
+    monkeypatch.setattr("snodo.infrastructure.paths.require_project_root", lambda: tmp_path)
+    monkeypatch.setattr("snodo.config.ConfigManager.load", lambda self: {"llm": {"recon": {"models": ["openai/a", "openai/b"]}}})
+    recon_module = SimpleNamespace(
+        ReconManager=Manager, resolve_agent_model=lambda model: model,
+        resolve_recon_agents_with_notice=lambda **kwargs: ([["openai/a", "openai/b"]], None),
+    )
+    monkeypatch.setitem(__import__("sys").modules, "snodo.recon", recon_module)
+    monkeypatch.setattr("snodo.recon_settings.resolve_recon_settings", lambda config: {
+        "max_tool_turns": 3, "max_tokens": 100, "deadline_seconds": 300,
+    })
+    policy = SimpleNamespace(selector="jev", objective="balanced", applied_to=["recon"], scorer="shadow")
+    monkeypatch.setattr("snodo.protocols.load_protocol", lambda path: SimpleNamespace(model_selection=policy))
+    choice = SimpleNamespace(model="openai/b", probability=0.75, decided_by="jev")
+    chooser_calls = []
+    monkeypatch.setitem(__import__("sys").modules, "snodo_validator_tool_jev", SimpleNamespace())
+    monkeypatch.setitem(__import__("sys").modules, "snodo_validator_tool_jev.selector", SimpleNamespace(
+        choose_model=lambda candidates, objective, query: (chooser_calls.append((candidates, objective, query)) or choice),
+    ))
+    history_calls, shadow_records = [], []
+    monkeypatch.setattr("snodo.infrastructure.model_history.get_model_history", lambda *a, **kw: (history_calls.append(kw) or []))
+    monkeypatch.setattr("snodo.infrastructure.model_scorer.score_models", lambda *a: SimpleNamespace(pick="openai/a", abstained=False, reason="ok"))
+    monkeypatch.setattr("snodo.infrastructure.model_selection_shadow.append_record", lambda record, path: shadow_records.append(record))
+    return tmp_path, chooser_calls, history_calls, shadow_records, recon_module
+
+
+def _args(n=None, models=None):
+    return SimpleNamespace(query="choose a model", paths=["."], num_agents=n, models=models, model_list=None)
+
+
+def test_cli_selects_reorders_and_records_shadow(cli_selection, capsys):
+    _, chooser, history, records, _ = cli_selection
+    assert recon_cmd.recon_command(_args()) == 0
+    assert chooser == [(["openai/a", "openai/b"], "balanced", "choose a model")]
+    assert Manager.submitted[-1] == [["openai/b", "openai/a"]]
+    assert len(records) == 1
+    assert history == [{"activity": "recon", "models": ["openai/a", "openai/b"]}]
+    output = capsys.readouterr().out
+    assert "Jev chose openai/b" in output
+    assert "Failover order for openai/b: openai/b → openai/a" in output
+
+
+@pytest.mark.parametrize("case", ["no_selection", "not_applied", "multiple_agents", "explicit_agents", "single_model"])
+def test_cli_skips_selection_and_shadow_when_ineligible(cli_selection, monkeypatch, case):
+    _, chooser, history, records, recon_module = cli_selection
+    if case == "no_selection":
+        monkeypatch.setattr("snodo.protocols.load_protocol", lambda path: SimpleNamespace(model_selection=None))
+    elif case == "not_applied":
+        policy = SimpleNamespace(selector="jev", objective="balanced", applied_to=["survey"], scorer="shadow")
+        monkeypatch.setattr("snodo.protocols.load_protocol", lambda path: SimpleNamespace(model_selection=policy))
+    elif case == "multiple_agents":
+        monkeypatch.setattr(recon_module, "resolve_recon_agents_with_notice", lambda **kwargs: ([["openai/a", "openai/b"], ["openai/c"]], None))
+    elif case == "explicit_agents":
+        from snodo.config import ConfigManager
+        monkeypatch.setattr(ConfigManager, "provider_for_model", staticmethod(lambda model: "openai"))
+        monkeypatch.setattr(ConfigManager, "get_providers", lambda self: {"openai": object()})
+        monkeypatch.setattr(ConfigManager, "get_key_for_model", lambda self, model: "key")
+    elif case == "single_model":
+        monkeypatch.setattr(recon_module, "resolve_recon_agents_with_notice", lambda **kwargs: ([["openai/a"]], None))
+    assert recon_cmd.recon_command(_args(n=2 if case == "multiple_agents" else None, models=["openai/a"] if case == "explicit_agents" else None)) == 0
+    assert not chooser
+    assert not history
+    assert not records
