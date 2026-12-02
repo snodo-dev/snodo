@@ -4,13 +4,17 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "c30defc387cf7d33"
+      "spec_hash": "31b107e89ace9682"
     },
     "1.2_validate-prints-progress": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b187a17944b182a9"
     }
+  },
+  "integration": {
+    "branch": "plan/validator-model-visibility/integration",
+    "base_sha": "e2a657d6d6c174bfe40563a2f07c33ea2f09bff6"
   }
 }
