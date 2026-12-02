@@ -1,0 +1,17 @@
+intent: Read the model_selection setting from the user config (~/.snodo/config.yml,
+  top-level) as the default for Jev model selection, with the project protocol's model_selection
+  as a whole-block override, and make snodo recon and snodo models --check use that
+  combined setting; models --check also says when Jev is not enabled.
+name: model-selection-from-config
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_config_model_selection
+  - 1.2_document_config_model_selection
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_recon_uses_config_selection
+  - 2.2_models_check_config_selection

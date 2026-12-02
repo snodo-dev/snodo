@@ -1,0 +1,28 @@
+{
+  "tasks": {
+    "1.1_config_model_selection": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e0091c94fe5e4ccd"
+    },
+    "1.2_document_config_model_selection": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4488a31cfd946f1e"
+    },
+    "2.1_recon_uses_config_selection": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "60812590c0a2eee5"
+    },
+    "2.2_models_check_config_selection": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6320535f1a8facdc"
+    }
+  }
+}
