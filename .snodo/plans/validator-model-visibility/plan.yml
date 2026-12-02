@@ -1,0 +1,9 @@
+intent: Make it visible which model each validator ran on, in task runs and in the
+  standalone snodo validate command.
+name: validator-model-visibility
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_started-line-names-model
+  - 1.2_validate-prints-progress

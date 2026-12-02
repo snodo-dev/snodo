@@ -1,0 +1,16 @@
+{
+  "tasks": {
+    "1.1_started-line-names-model": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c30defc387cf7d33"
+    },
+    "1.2_validate-prints-progress": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b187a17944b182a9"
+    }
+  }
+}
