@@ -21,7 +21,7 @@ def _client_for_protocol(tmp_path, source=None):
 
 
 def _valid_protocol():
-    source = Path(".snodo/protocol.yml").read_text(encoding="utf-8")
+    source = Path(__file__).resolve().parents[2] / ".snodo" / "protocol.yml".read_text(encoding="utf-8")
     protocol = yaml.safe_load(source)
     producer = protocol["modes"][0]
     producer["validators"] = ["security", "architecture"]

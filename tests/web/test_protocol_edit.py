@@ -71,7 +71,7 @@ def test_unknown_ids_raise_and_windows_line_endings_survive():
 def test_repository_protocol_criteria_edit_is_local():
     from pathlib import Path
 
-    text = Path(".snodo/protocol.yml").read_text()
+    text = Path(__file__).resolve().parents[2] / ".snodo" / "protocol.yml".read_text()
     before = yaml.safe_load(text)
     target = next(v for v in before["validators"] if v["validator_id"] == "security")
     criteria = list(target["criteria"])

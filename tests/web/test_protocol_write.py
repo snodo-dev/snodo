@@ -12,7 +12,7 @@ from snodo.web.projects import Project
 
 
 def _setup(tmp_path):
-    text = Path(".snodo/protocol.yml").read_text(encoding="utf-8")
+    text = Path(__file__).resolve().parents[2] / ".snodo" / "protocol.yml".read_text(encoding="utf-8")
     path = tmp_path / ".snodo" / "protocol.yml"
     path.parent.mkdir(parents=True)
     path.write_text(text, encoding="utf-8")
