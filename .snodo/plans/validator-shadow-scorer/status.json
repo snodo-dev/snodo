@@ -7,10 +7,13 @@
       "spec_hash": "8865441fdb7191d7"
     },
     "1.2_shadow-report-all-activities": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "eed198aab83d7dfe"
+      "spec_hash": "eed198aab83d7dfe",
+      "recorded_by": "claude-orchestrator",
+      "recorded_at": "2026-12-02T15:05:07.481088+00:00",
+      "judged": false
     },
     "2.1_validator-shadow-record": {
       "status": "pending",
@@ -33,6 +36,6 @@
   },
   "integration": {
     "branch": "plan/validator-shadow-scorer/integration",
-    "base_sha": "2c5554bde55374a3509ac56a05eee52d86ad9302"
+    "base_sha": "4945bb5d6f647c1d31d053466c61594d17a46337"
   }
 }
