@@ -1,13 +1,13 @@
 {
   "tasks": {
     "1.1_selection_in_cli_recon": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1cff59889eb733e1"
     },
     "1.2_jev_key_from_provider": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9feaee2bad26a8de"
@@ -18,5 +18,9 @@
       "depth": 0,
       "spec_hash": "7e4103a4189c65c6"
     }
+  },
+  "integration": {
+    "branch": "plan/model-selection-cli-provider/integration",
+    "base_sha": "43551c268b1455f3de2e8e48e5d15230466cc134"
   }
 }
