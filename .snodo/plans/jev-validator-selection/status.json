@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/jev-validator-selection/integration",
-    "base_sha": "d10418132eeb42794bc122a04429ef0592f320e6"
+    "base_sha": "39247fc341263c16da11c99e8f7133514d93f71e"
   }
 }
