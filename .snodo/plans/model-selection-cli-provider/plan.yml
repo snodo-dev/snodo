@@ -1,0 +1,15 @@
+intent: Make the Jev recon selector work from `snodo recon` as well as the MCP recon
+  tool, read its key and endpoint from a typesafe provider entry in the user config,
+  and let `snodo models --check` test Jev when model_selection is active.
+name: model-selection-cli-provider
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_selection_in_cli_recon
+  - 1.2_jev_key_from_provider
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_models_check_jev
