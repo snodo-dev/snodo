@@ -9,9 +9,10 @@ def select_recon_model(project_root, query, lanes, explicit_agents=False):
     if explicit_agents or len(lanes) != 1 or len(lanes[0]) <= 1:
         return metadata
     try:
-        from snodo.protocols import load_protocol
-        protocol = load_protocol(Path(project_root) / ".snodo" / "protocol.yml")
-        selection = protocol.model_selection if protocol else None
+        from snodo.model_selection_config import resolve_model_selection
+        selection, reason = resolve_model_selection(Path(project_root))
+        if reason:
+            print(f"\033[33mWarning: invalid model_selection in user config: {reason}; using the configured recon model order.\033[0m", file=sys.stderr)
     except Exception:
         selection = None
     if not selection or selection.selector != "jev" or "recon" not in selection.applied_to:

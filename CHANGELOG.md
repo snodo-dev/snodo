@@ -9,6 +9,10 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Use user-config model selection for recon and `snodo models --check`, with project protocol precedence. Fixes #1377
+
+- Use the user-config model selection for recon and MCP recon, with project protocol precedence and shadow scoring. Fixes #1378
+
 - Resolve model selection from user config with a project protocol override. Fixes #1372
 
 - Check Jev connectivity with `snodo models --check` when the project protocol enables Jev model selection. Fixes #1371

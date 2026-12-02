@@ -28,6 +28,7 @@ def cli_selection(monkeypatch, tmp_path):
     Manager.submitted = []
     monkeypatch.setattr("snodo.infrastructure.paths.require_project_root", lambda: tmp_path)
     monkeypatch.setattr("snodo.config.ConfigManager.load", lambda self: {"llm": {"recon": {"models": ["openai/a", "openai/b"]}}})
+    monkeypatch.setattr("snodo.config.ConfigManager.get_model_selection", lambda self: None)
     recon_module = SimpleNamespace(
         ReconManager=Manager, resolve_agent_model=lambda model: model,
         resolve_recon_agents_with_notice=lambda **kwargs: ([["openai/a", "openai/b"]], None),
@@ -37,7 +38,7 @@ def cli_selection(monkeypatch, tmp_path):
         "max_tool_turns": 3, "max_tokens": 100, "deadline_seconds": 300,
     })
     policy = SimpleNamespace(selector="jev", objective="balanced", applied_to=["recon"], scorer="shadow")
-    monkeypatch.setattr("snodo.protocols.load_protocol", lambda path: SimpleNamespace(model_selection=policy))
+    monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: SimpleNamespace(model_selection=policy))
     choice = SimpleNamespace(model="openai/b", probability=0.75, decided_by="jev")
     chooser_calls = []
     monkeypatch.setitem(__import__("sys").modules, "snodo_validator_tool_jev", SimpleNamespace())
@@ -71,10 +72,10 @@ def test_cli_selects_reorders_and_records_shadow(cli_selection, capsys):
 def test_cli_skips_selection_and_shadow_when_ineligible(cli_selection, monkeypatch, case):
     _, chooser, history, records, recon_module = cli_selection
     if case == "no_selection":
-        monkeypatch.setattr("snodo.protocols.load_protocol", lambda path: SimpleNamespace(model_selection=None))
+        monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: SimpleNamespace(model_selection=None))
     elif case == "not_applied":
         policy = SimpleNamespace(selector="jev", objective="balanced", applied_to=["survey"], scorer="shadow")
-        monkeypatch.setattr("snodo.protocols.load_protocol", lambda path: SimpleNamespace(model_selection=policy))
+        monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: SimpleNamespace(model_selection=policy))
     elif case == "multiple_agents":
         monkeypatch.setattr(recon_module, "resolve_recon_agents_with_notice", lambda **kwargs: ([["openai/a", "openai/b"], ["openai/c"]], None))
     elif case == "explicit_agents":
@@ -88,3 +89,53 @@ def test_cli_skips_selection_and_shadow_when_ineligible(cli_selection, monkeypat
     assert not chooser
     assert not history
     assert not records
+
+
+def test_cli_uses_user_config_selection_and_records_shadow(cli_selection, monkeypatch):
+    from snodo.config import ConfigManager
+
+    _, chooser, history, records, _ = cli_selection
+    monkeypatch.setattr(ConfigManager, "get_model_selection", lambda self: {
+        "selector": "jev", "objective": "balanced", "applied_to": ["recon"], "scorer": "shadow",
+    })
+    monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: None)
+
+    assert recon_cmd.recon_command(_args()) == 0
+    assert chooser == [(["openai/a", "openai/b"], "balanced", "choose a model")]
+    assert len(records) == 1
+    assert history == [{"activity": "recon", "models": ["openai/a", "openai/b"]}]
+
+
+def test_cli_protocol_block_overrides_user_config_as_a_whole(cli_selection, monkeypatch):
+    from types import SimpleNamespace
+    from snodo.config import ConfigManager
+
+    _, chooser, history, records, _ = cli_selection
+    monkeypatch.setattr(ConfigManager, "get_model_selection", lambda self: {
+        "selector": "jev", "objective": "balanced", "applied_to": ["recon"], "scorer": "shadow",
+    })
+    monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: SimpleNamespace(
+        model_selection=SimpleNamespace(selector="jev", objective="balanced", applied_to=["survey"], scorer="shadow")
+    ))
+
+    assert recon_cmd.recon_command(_args()) == 0
+    assert not chooser
+    assert not history
+    assert not records
+
+
+def test_cli_invalid_user_config_warns_and_keeps_configured_order(cli_selection, monkeypatch, capsys):
+    from snodo.config import ConfigManager
+
+    _, chooser, history, records, _ = cli_selection
+    monkeypatch.setattr(ConfigManager, "get_model_selection", lambda self: {"selector": "unknown"})
+    monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: None)
+
+    assert recon_cmd.recon_command(_args()) == 0
+    assert not chooser
+    assert Manager.submitted[-1] == [["openai/a", "openai/b"]]
+    assert not history
+    assert not records
+    warning = capsys.readouterr().err
+    assert warning.count("Warning:") == 1
+    assert "invalid model_selection in user config" in warning
