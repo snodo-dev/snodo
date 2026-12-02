@@ -13,13 +13,13 @@
       "spec_hash": "685295c4484ccf99"
     },
     "2.1_model_history": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b42fba2f42aa4c6e"
     },
     "2.2_shadow_report_command": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ce10866bd86aeb31"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/model-selection-scorer/integration",
-    "base_sha": "2d698a4530c0beba7fcfcf16c12793162517f3fc"
+    "base_sha": "86b99832a9fd88774f57002ddec0a9e41a494ea6"
   }
 }
