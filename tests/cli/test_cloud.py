@@ -5,6 +5,7 @@ FILE: tests/cli/test_cloud.py
 
 import base64
 import json
+import re
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -2343,8 +2344,11 @@ def test_cloud_sync_help_documents_include_mock():
 
     result = CliRunner().invoke(app, ["sync", "--help"])
     assert result.exit_code == 0
-    assert "--include-mock" in result.stdout
-    assert "mock-coder sessions" in result.stdout
+    # Rich styling can split option tokens, and narrow terminals wrap descriptions.
+    output = re.sub(r"\x1b\[[0-9;]*m", "", result.stdout)
+    output = " ".join(output.split())
+    assert "--include-mock" in output
+    assert "mock-coder sessions" in output
 
 
 @pytest.mark.parametrize("selector", ["all", "session"])
