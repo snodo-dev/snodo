@@ -1,13 +1,13 @@
 {
   "tasks": {
     "1.1_catalog-describe": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "2074992c512d1cd8"
     },
     "1.2_selector-descriptions": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f7c90b1d22d35158"
@@ -30,5 +30,9 @@
       "depth": 0,
       "spec_hash": "325bd5ef5196f58c"
     }
+  },
+  "integration": {
+    "branch": "plan/jev-validator-selection/integration",
+    "base_sha": "8e4678aa6895c2b8dba4d051f7de60ccdc2cb6de"
   }
 }
