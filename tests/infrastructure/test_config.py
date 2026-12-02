@@ -510,3 +510,65 @@ def _yaml_blocks(text: str) -> list:
     import re
 
     return re.findall(r"```yaml\n(.*?)```", text, re.DOTALL)
+
+
+def test_validator_model_candidates_and_read_helpers():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text(
+            "llm:\n"
+            "  validator:\n"
+            "    models:\n"
+            "      - deepseek/deepseek-v4-flash\n"
+            "      - model: gpu2-hf/ornith-local\n"
+            "        note: local 35B, slower, free\n"
+            "      - model: deepseek/deepseek-v4-flash\n"
+            "        note: later duplicate\n"
+            "      - model: gpu2-hf/ornith-local\n"
+            "        note: later note\n"
+        )
+        validator = load_llm_config(config_dir=tmpdir).validator
+
+    assert validator.model_names() == [
+        "deepseek/deepseek-v4-flash",
+        "gpu2-hf/ornith-local",
+    ]
+    assert validator.model_notes() == {
+        "gpu2-hf/ornith-local": "local 35B, slower, free",
+        "deepseek/deepseek-v4-flash": "later duplicate",
+    }
+
+
+def test_validator_plain_string_models_have_no_notes():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text(
+            "llm:\n  validator:\n    models: [first/model, second/model]\n"
+        )
+        validator = load_llm_config(config_dir=tmpdir).validator
+
+    assert validator.model_names() == ["first/model", "second/model"]
+    assert validator.model_notes() == {}
+
+
+def test_validator_models_default_helpers_are_empty():
+    from snodo.infrastructure.config import ValidatorConfig
+
+    validator = ValidatorConfig()
+    assert validator.model_names() == []
+    assert validator.model_notes() == {}
+
+
+@pytest.mark.parametrize(
+    "models",
+    [
+        [{"model": ""}],
+        [{"model": "valid/model", "note": 12}],
+        [{"model": "valid/model", "unexpected": "value"}],
+    ],
+)
+def test_invalid_validator_model_candidate_is_rejected_naming_field(models):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text(
+            yaml.safe_dump({"llm": {"validator": {"models": models}}})
+        )
+        with pytest.raises(ConfigLoadError, match="models"):
+            load_llm_config(config_dir=tmpdir)

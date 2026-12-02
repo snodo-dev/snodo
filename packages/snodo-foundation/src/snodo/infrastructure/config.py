@@ -74,20 +74,42 @@ class CoderConfig(BaseModel):
     )
 
 
+class ValidatorModelCandidate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model: Annotated[str, StringConstraints(min_length=1)]
+    note: Optional[Annotated[str, StringConstraints(max_length=500)]] = None
+
+
 class ValidatorConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     max_tokens: int = Field(default=_VALIDATOR_MAX_TOKENS_DEFAULT, ge=1)
     max_tool_turns: int = Field(default=_VALIDATOR_MAX_TOOL_TURNS_DEFAULT, ge=1, le=200)
     model: Optional[str] = Field(default=None, description="Validator LLM model. None = use default_model.")
-    models: list[Annotated[str, StringConstraints(min_length=1)]] = Field(
+    models: list[
+        Annotated[str, StringConstraints(min_length=1)] | ValidatorModelCandidate
+    ] = Field(
         default_factory=list,
-        description="Candidates for a future selector; not used yet.",
+        description="Candidate models the selector chooses from when selection is applied to validators.",
     )
     fallback: list[Annotated[str, StringConstraints(min_length=1)]] = Field(
         default_factory=list,
         description="Ordered validator model fallbacks.",
     )
+
+    def model_names(self) -> list[str]:
+        """Return unique candidate model names in configuration order."""
+        names = (entry if isinstance(entry, str) else entry.model for entry in self.models)
+        return list(dict.fromkeys(names))
+
+    def model_notes(self) -> dict[str, str]:
+        """Return the first configured note for each candidate model that has one."""
+        notes: dict[str, str] = {}
+        for entry in self.models:
+            if isinstance(entry, ValidatorModelCandidate) and entry.note is not None:
+                notes.setdefault(entry.model, entry.note)
+        return notes
 
 
 class ValidatorLLMConfig(BaseModel):
