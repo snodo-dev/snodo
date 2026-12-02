@@ -28,6 +28,7 @@ def cli_selection(monkeypatch, tmp_path):
     Manager.submitted = []
     monkeypatch.setattr("snodo.infrastructure.paths.require_project_root", lambda: tmp_path)
     monkeypatch.setattr("snodo.config.ConfigManager.load", lambda self: {"llm": {"recon": {"models": ["openai/a", "openai/b"]}}})
+    monkeypatch.setattr("snodo.config.ConfigManager.get_model_selection", lambda self: None)
     recon_module = SimpleNamespace(
         ReconManager=Manager, resolve_agent_model=lambda model: model,
         resolve_recon_agents_with_notice=lambda **kwargs: ([["openai/a", "openai/b"]], None),
@@ -37,7 +38,7 @@ def cli_selection(monkeypatch, tmp_path):
         "max_tool_turns": 3, "max_tokens": 100, "deadline_seconds": 300,
     })
     policy = SimpleNamespace(selector="jev", objective="balanced", applied_to=["recon"], scorer="shadow")
-    monkeypatch.setattr("snodo.protocols.load_protocol", lambda path: SimpleNamespace(model_selection=policy))
+    monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: SimpleNamespace(model_selection=policy))
     choice = SimpleNamespace(model="openai/b", probability=0.75, decided_by="jev")
     chooser_calls = []
     monkeypatch.setitem(__import__("sys").modules, "snodo_validator_tool_jev", SimpleNamespace())
@@ -71,10 +72,10 @@ def test_cli_selects_reorders_and_records_shadow(cli_selection, capsys):
 def test_cli_skips_selection_and_shadow_when_ineligible(cli_selection, monkeypatch, case):
     _, chooser, history, records, recon_module = cli_selection
     if case == "no_selection":
-        monkeypatch.setattr("snodo.protocols.load_protocol", lambda path: SimpleNamespace(model_selection=None))
+        monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: SimpleNamespace(model_selection=None))
     elif case == "not_applied":
         policy = SimpleNamespace(selector="jev", objective="balanced", applied_to=["survey"], scorer="shadow")
-        monkeypatch.setattr("snodo.protocols.load_protocol", lambda path: SimpleNamespace(model_selection=policy))
+        monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: SimpleNamespace(model_selection=policy))
     elif case == "multiple_agents":
         monkeypatch.setattr(recon_module, "resolve_recon_agents_with_notice", lambda **kwargs: ([["openai/a", "openai/b"], ["openai/c"]], None))
     elif case == "explicit_agents":

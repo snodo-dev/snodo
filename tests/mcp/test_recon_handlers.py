@@ -275,7 +275,8 @@ class TestReconModelSelection:
         with patch("snodo.config.ConfigManager") as MockCM, \
              patch("snodo.recon.ReconManager") as MockRM, \
              patch("snodo.recon.resolve_recon_agents_with_notice", return_value=(lanes, None)), \
-             patch("snodo.protocols.load_protocol") as load_protocol, \
+             patch("snodo.model_selection_config.load_protocol") as load_protocol, \
+             patch("snodo.config.ConfigManager.get_model_selection", return_value=None), \
              patch.dict(sys.modules, {"snodo_validator_tool_jev": None, "snodo_validator_tool_jev.selector": None} if package_unavailable else {"snodo_validator_tool_jev": package,
                                       "snodo_validator_tool_jev.selector": selector_module}):
             MockCM.return_value.load.return_value = {"llm": {"recon": {"models": ["m1", "m2", "m3"]}}}
