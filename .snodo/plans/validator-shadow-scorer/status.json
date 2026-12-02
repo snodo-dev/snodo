@@ -28,7 +28,7 @@
       "spec_hash": "9febc7124922c6cd"
     },
     "4.1_shadow-validators-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6910fd599157a62d"
@@ -36,6 +36,6 @@
   },
   "integration": {
     "branch": "plan/validator-shadow-scorer/integration",
-    "base_sha": "921d0d17ef1866f7a6e52322e854718c39e806ab"
+    "base_sha": "abfa0a615140a6d37f8337f8329ca0911724ca72"
   }
 }
