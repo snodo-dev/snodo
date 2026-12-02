@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Mapping
 
 import httpx
 
@@ -18,6 +18,9 @@ class ModelChoice:
     decided_by: str
     probability: float | None
     reason: str
+
+
+_MAX_DESCRIPTION_CHARS = 500
 
 
 _OBJECTIVES = {
@@ -38,6 +41,7 @@ def choose_model(
     model: str = "jev-latest",
     timeout_seconds: float = 15,
     max_input_chars: int = 20000,
+    descriptions: Mapping[str, str] | None = None,
 ) -> ModelChoice:
     """Choose a candidate via Jev, falling back safely to the first candidate."""
     ordered = list(dict.fromkeys(candidates))
@@ -82,6 +86,16 @@ def choose_model(
     if endpoint is None:
         endpoint = "https://api.typesafe.ai"
     truncated = task_text[:max(0, max_input_chars)]
+    criteria = {
+        candidate: (
+            f"{candidate}: {description[:_MAX_DESCRIPTION_CHARS]}"
+            if descriptions is not None
+            and isinstance(description := descriptions.get(candidate), str)
+            and description.strip()
+            else candidate
+        )
+        for candidate in ordered
+    }
     questions = {
         "model": {
             "type": "choice",
@@ -89,7 +103,7 @@ def choose_model(
                 f"The objective is {_OBJECTIVES[objective]}. Which candidate is best suited "
                 f"to this task?\n\nTask:\n{truncated}"
             ),
-            "criteria": {candidate: candidate for candidate in ordered},
+            "criteria": criteria,
         }
     }
     try:

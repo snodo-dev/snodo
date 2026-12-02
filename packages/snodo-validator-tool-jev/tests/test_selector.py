@@ -30,6 +30,30 @@ def test_jev_choice_and_probability(monkeypatch):
     assert "highest-quality" in captured["json"]["questions"]["model"]["instructions"]
 
 
+def test_descriptions_are_added_only_for_candidates_and_capped(monkeypatch):
+    monkeypatch.setenv("TYPESAFE_API_KEY", "private-key")
+    captured = {}
+
+    def post(url, **kwargs):
+        captured.update(kwargs)
+        return Response({"answers": {"model": {"choice": "b", "probabilities": {"b": 0.8}}}})
+
+    monkeypatch.setattr("snodo_validator_tool_jev.httpx.post", post)
+    descriptions = {
+        "a": "A custom model for structured reasoning.",
+        "b": "b" * 600,
+        "not-a-candidate": "Ignored description.",
+    }
+    choice = choose_model(["a", "b"], "quality", "task", descriptions=descriptions)
+
+    assert choice.model == "b"
+    criteria = captured["json"]["questions"]["model"]["criteria"]
+    assert criteria["a"] == "a: A custom model for structured reasoning."
+    assert criteria["b"] == "b: " + "b" * 500
+    assert len(criteria["b"]) == len("b: ") + 500
+    assert set(criteria) == {"a", "b"}
+
+
 @pytest.mark.parametrize("failure", ["missing", "timeout", "http", "malformed", "unknown"])
 def test_failures_fall_back_once_without_leaking_key(monkeypatch, failure):
     from snodo.config import ConfigManager
