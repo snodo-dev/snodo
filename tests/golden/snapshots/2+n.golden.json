@@ -52,6 +52,7 @@
   ],
   "initial_mode": "producer",
   "metadata": {},
+  "model_selection": null,
   "modes": [
     {
       "auto_merge": null,

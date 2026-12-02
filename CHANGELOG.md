@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Refresh template golden snapshots for the optional protocol `model_selection` field. Fixes #1395
+
 - Record local shadow-scorer comparisons for eligible Jev validator model decisions. Fixes #1394
 
 - Report every recorded activity by default in `snodo models shadow-report`; support filtering to one activity. Fixes #1394
