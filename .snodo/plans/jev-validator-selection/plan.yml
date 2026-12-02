@@ -1,0 +1,21 @@
+intent: Let Jev pick the validator model per validator from llm.validator.models,
+  judging candidates by their models.dev descriptions or an optional per-model note,
+  so validator model choice stops being a single fixed model.
+name: jev-validator-selection
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_catalog-describe
+  - 1.2_selector-descriptions
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_validator-models-note
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_validator-selection-hook
+  - 3.2_validator-selection-docs

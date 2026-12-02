@@ -1,0 +1,34 @@
+{
+  "tasks": {
+    "1.1_catalog-describe": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2074992c512d1cd8"
+    },
+    "1.2_selector-descriptions": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f7c90b1d22d35158"
+    },
+    "2.1_validator-models-note": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7e602922f48079d4"
+    },
+    "3.1_validator-selection-hook": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c06dbcdffa817494"
+    },
+    "3.2_validator-selection-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "325bd5ef5196f58c"
+    }
+  }
+}
