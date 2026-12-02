@@ -66,3 +66,42 @@ def test_reader_does_not_write(tmp_path, monkeypatch):
     model_history.get_model_history(tmp_path)
     after = {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
     assert after == before
+
+
+def test_validator_usage_aggregates_configured_models_and_skips_bad_jobs(tmp_path, monkeypatch):
+    monkeypatch.setattr(model_history, "lookup", lambda model: {
+        "input_cost": 1, "output_cost": 1, "cost_unit": "per_token"})
+    jobs = tmp_path / ".snodo" / "jobs"
+
+    def write_job(job_id, value):
+        path = jobs / job_id / "state.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(value))
+
+    write_job("one", {"usage": [
+        {"role": "validator:security", "model": "deepseek-flash", "outcome": "success",
+         "duration_ms": 12, "input_tokens": 3, "output_tokens": 4},
+        {"role": "validator:security", "model": "claude-haiku", "outcome": "error",
+         "duration_ms": None, "input_tokens": None, "output_tokens": 2},
+        {"role": "coder", "model": "deepseek-flash", "outcome": "success",
+         "duration_ms": 1, "input_tokens": 1, "output_tokens": 1},
+    ]})
+    write_job("two", {"usage": [
+        {"role": "validator:policy", "model": "deepseek-flash", "outcome": "success",
+         "duration_ms": 20, "input_tokens": 5, "output_tokens": 5},
+    ]})
+    bad = jobs / "broken" / "state.json"
+    bad.parent.mkdir(parents=True)
+    bad.write_text("{")
+
+    stats = model_history.get_model_history(
+        tmp_path, activity="validators",
+        models=["deepseek/deepseek-flash", "anthropic/claude-haiku"],
+    )
+    assert stats == [
+        model_history.ModelStats("anthropic/claude-haiku", 1, 0, None, None, None),
+        model_history.ModelStats("deepseek/deepseek-flash", 2, 2, 16, 8.5, 8.5),
+    ]
+    assert model_history.get_model_history(
+        tmp_path, activity="validators", models=["anthropic/claude-haiku"],
+    )[0].calls == 1

@@ -57,18 +57,57 @@ def get_model_history(
     activity: str = "recon",
     models: list[str] | None = None,
 ) -> list[ModelStats]:
-    """Return observed statistics for recon models from audit logs.
+    """Return observed statistics for recon or validator model calls.
 
     Unknown duration, token, and price inputs remain unknown at model level:
     no partial averages conceal missing usage data.
     """
-    if activity != "recon":
+    if activity not in {"recon", "validators"}:
         raise ValueError(f"Unsupported model history activity: {activity}")
+
+    allowed = set(models) if models is not None else None
+    grouped: dict[str, list[tuple[bool, Any, Any, Any]]] = defaultdict(list)
+
+    if activity == "validators":
+        jobs_dir = Path(project_root) / ".snodo" / "jobs"
+        try:
+            job_dirs = sorted(path for path in jobs_dir.iterdir() if path.is_dir())
+        except OSError:
+            job_dirs = []
+        for job_dir in job_dirs:
+            try:
+                state = json.loads((job_dir / "state.json").read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+                continue
+            if not isinstance(state, dict) or not isinstance(state.get("usage"), list):
+                continue
+            for item in state["usage"]:
+                if not isinstance(item, dict):
+                    continue
+                role = item.get("role")
+                if not isinstance(role, str) or not role.startswith("validator:"):
+                    continue
+                model = item.get("model") or item.get("served_model")
+                if not isinstance(model, str) or not model:
+                    continue
+                if allowed is not None and model not in allowed:
+                    matches = [candidate for candidate in allowed if candidate.endswith("/" + model)]
+                    if len(matches) != 1:
+                        continue
+                    model = matches[0]
+                duration = item.get("duration_ms")
+                inp, out = item.get("input_tokens"), item.get("output_tokens")
+                if not _valid_number(duration) or duration < 0:
+                    duration = None
+                if not _valid_number(inp) or inp < 0:
+                    inp = None
+                if not _valid_number(out) or out < 0:
+                    out = None
+                grouped[model].append((item.get("outcome") == "success", duration, inp, out))
+        return _build_stats(grouped)
 
     root = Path(project_root)
     log_path = root / ".snodo" / "audit.log"
-    allowed = set(models) if models is not None else None
-    grouped: dict[str, list[tuple[bool, Any, Any, Any]]] = defaultdict(list)
 
     for event in _audit_events(log_path):
         if event.get("event_type") != "recon_completed":
@@ -100,6 +139,10 @@ def get_model_history(
                 out = None
             grouped[model].extend((item["agent"] in succeeded, duration, inp, out) for _ in range(calls))
 
+    return _build_stats(grouped)
+
+
+def _build_stats(grouped: dict[str, list[tuple[bool, Any, Any, Any]]]) -> list[ModelStats]:
     stats: list[ModelStats] = []
     for model, entries in grouped.items():
         durations = [entry[1] for entry in entries]
