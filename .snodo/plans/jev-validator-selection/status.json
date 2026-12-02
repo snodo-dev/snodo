@@ -22,17 +22,17 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "c06dbcdffa817494"
+      "spec_hash": "c9c50bcfcccdfb7a"
     },
-    "3.2_validator-selection-docs": {
+    "4.1_validator-selection-docs": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "325bd5ef5196f58c"
+      "spec_hash": "370c9f374ab99a75"
     }
   },
   "integration": {
     "branch": "plan/jev-validator-selection/integration",
-    "base_sha": "a83bbcd2a37c23cb30bc65d445ea17c86fd15820"
+    "base_sha": "01b61af46841b1b5d4df2217518e7405ae175c55"
   }
 }

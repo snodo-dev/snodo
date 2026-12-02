@@ -18,4 +18,8 @@ waves:
   id: 3
   tasks:
   - 3.1_validator-selection-hook
-  - 3.2_validator-selection-docs
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_validator-selection-docs
