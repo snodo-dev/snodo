@@ -22,7 +22,7 @@
       "spec_hash": "a74a7ab3aa1f5f2a"
     },
     "3.1_runner-probability-and-shadow": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9febc7124922c6cd"
@@ -36,6 +36,6 @@
   },
   "integration": {
     "branch": "plan/validator-shadow-scorer/integration",
-    "base_sha": "359df4a5d43a9a5bf81266ac073c478c1c042577"
+    "base_sha": "921d0d17ef1866f7a6e52322e854718c39e806ab"
   }
 }
