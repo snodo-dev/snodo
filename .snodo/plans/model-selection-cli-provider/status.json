@@ -13,7 +13,7 @@
       "spec_hash": "9feaee2bad26a8de"
     },
     "2.1_models_check_jev": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "7e4103a4189c65c6"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/model-selection-cli-provider/integration",
-    "base_sha": "43551c268b1455f3de2e8e48e5d15230466cc134"
+    "base_sha": "74bc04ca4e3772f03e6f4be2fec3c012d7c917b9"
   }
 }
