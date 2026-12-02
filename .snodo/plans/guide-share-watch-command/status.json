@@ -1,16 +1,20 @@
 {
   "tasks": {
     "1.1_guide_watch_command": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e51fb0e3c997818d"
     },
     "1.2_start_responses_watch_command": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "244815d8c2999937"
     }
+  },
+  "integration": {
+    "branch": "plan/guide-share-watch-command/integration",
+    "base_sha": "eafd798f431f9f7b763368e939b0360fa1041640"
   }
 }
