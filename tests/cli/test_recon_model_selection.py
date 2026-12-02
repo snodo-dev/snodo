@@ -89,3 +89,53 @@ def test_cli_skips_selection_and_shadow_when_ineligible(cli_selection, monkeypat
     assert not chooser
     assert not history
     assert not records
+
+
+def test_cli_uses_user_config_selection_and_records_shadow(cli_selection, monkeypatch):
+    from snodo.config import ConfigManager
+
+    _, chooser, history, records, _ = cli_selection
+    monkeypatch.setattr(ConfigManager, "get_model_selection", lambda self: {
+        "selector": "jev", "objective": "balanced", "applied_to": ["recon"], "scorer": "shadow",
+    })
+    monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: None)
+
+    assert recon_cmd.recon_command(_args()) == 0
+    assert chooser == [(["openai/a", "openai/b"], "balanced", "choose a model")]
+    assert len(records) == 1
+    assert history == [{"activity": "recon", "models": ["openai/a", "openai/b"]}]
+
+
+def test_cli_protocol_block_overrides_user_config_as_a_whole(cli_selection, monkeypatch):
+    from types import SimpleNamespace
+    from snodo.config import ConfigManager
+
+    _, chooser, history, records, _ = cli_selection
+    monkeypatch.setattr(ConfigManager, "get_model_selection", lambda self: {
+        "selector": "jev", "objective": "balanced", "applied_to": ["recon"], "scorer": "shadow",
+    })
+    monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: SimpleNamespace(
+        model_selection=SimpleNamespace(selector="jev", objective="balanced", applied_to=["survey"], scorer="shadow")
+    ))
+
+    assert recon_cmd.recon_command(_args()) == 0
+    assert not chooser
+    assert not history
+    assert not records
+
+
+def test_cli_invalid_user_config_warns_and_keeps_configured_order(cli_selection, monkeypatch, capsys):
+    from snodo.config import ConfigManager
+
+    _, chooser, history, records, _ = cli_selection
+    monkeypatch.setattr(ConfigManager, "get_model_selection", lambda self: {"selector": "unknown"})
+    monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: None)
+
+    assert recon_cmd.recon_command(_args()) == 0
+    assert not chooser
+    assert Manager.submitted[-1] == [["openai/a", "openai/b"]]
+    assert not history
+    assert not records
+    warning = capsys.readouterr().err
+    assert warning.count("Warning:") == 1
+    assert "invalid model_selection in user config" in warning

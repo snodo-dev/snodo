@@ -9,7 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-- Use user-config model selection for recon and `snodo models --check`, with project protocol precedence. Fixes #1376
+- Use user-config model selection for recon and `snodo models --check`, with project protocol precedence. Fixes #1377
 
 - Resolve model selection from user config with a project protocol override. Fixes #1372
 
