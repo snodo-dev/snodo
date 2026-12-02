@@ -19,7 +19,7 @@
       "judged": false
     },
     "2.1_recon_uses_config_selection": {
-      "status": "errored",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "60812590c0a2eee5"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/model-selection-from-config/integration",
-    "base_sha": "19b16a5d6ded05a5d284bdd8004a7b3b96d1ffe6"
+    "base_sha": "0fd7dee0827d4baaee7007df7724827ba5451ac6"
   }
 }
