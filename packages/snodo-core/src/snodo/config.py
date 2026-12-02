@@ -358,6 +358,12 @@ class ConfigManager:
             },
         }
 
+    def get_model_selection(self) -> Optional[dict]:
+        """Return the raw top-level model-selection configuration, if present."""
+        config = self.load()
+        value = config.get("model_selection")
+        return value if isinstance(value, dict) else None
+
     def get_providers(self) -> Dict[str, ProviderConfig]:
         """Return configured providers, merged with defaults.
 

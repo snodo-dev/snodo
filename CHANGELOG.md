@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Resolve model selection from user config with a project protocol override. Fixes #1372
+
 - Check Jev connectivity with `snodo models --check` when the project protocol enables Jev model selection. Fixes #1371
 
 - Apply Jev model selection and shadow scoring to eligible `snodo recon` CLI runs using the shared MCP recon policy. Fixes #1367
