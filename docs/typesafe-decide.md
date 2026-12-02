@@ -48,10 +48,12 @@ project may override it with a whole `model_selection` block in
 `.snodo/protocol.yml`, with no field-by-field merge. Model selection is wired
 for recon and validators. Validator candidates are described to Jev by their
 configured note, when present, or otherwise by catalog text. When the scorer is
-`shadow`, its log is written to the project's
-`.snodo/model_selection_shadow.jsonl` and can be read with
-`snodo models shadow-report`. This configuration does not change the `decide`
-tool's own per-validator options.
+`shadow`, validator decisions are logged alongside scorer comparisons in the
+project's `.snodo/model_selection_shadow.jsonl`; inspect them with
+`snodo models shadow-report --activity validators`. The selected-model progress
+line includes Jev's probability when available, for example
+`security: model selected deepseek/deepseek-flash (decided_by=jev, p=0.71)`.
+This configuration does not change the `decide` tool's own per-validator options.
 
 ## Opt a validator in
 

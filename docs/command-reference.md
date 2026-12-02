@@ -37,7 +37,7 @@ stderr. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check.
 | `snodo session switch` | `<session_id>` |
 | `snodo session delete` | `<session_id>` |
 | `snodo session prune` | `--days` |
-| `snodo models shadow-report` | `--activity` (default `recon`) |
+| `snodo models shadow-report` | `--activity <name>` (omit to report all recorded activities), `--json` |
 | `snodo models` | `--provider`/`-p`, `--authenticate`, `--flush`, `--stats`, `--provenance`, `--provenance-limit`, `--check`, `--benchmark[=<provider>/<model>]`, `--benchmark-runs`, `--set-baseline`, `--compare`, `--benchmark-run`, `--validator`, `--model`, `--plan`, `--task`/`--task-id`, `--job`, `--json`, `--id`, `--id-contains`, `--max-output-cost`, `--min-output-cost`, `--max-input-cost`, `--min-context`; `--check` checks Jev when enabled by the project protocol or user config, and reports when Jev is not enabled |
 | `snodo cloud connect` | `<api_key>` |
 | `snodo cloud login` | `--no-browser` |
@@ -52,7 +52,7 @@ stderr. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check.
 | `snodo install` | `--protocol` |
 | `snodo uninstall` | `--mode`, `--all`, `--purge`, `--orphans`, `--yes`/`-y` |
 
-Run `snodo models shadow-report --activity recon` to report Jev/scorer agreement from the local shadow log.
+Run `snodo models shadow-report` to report Jev/scorer agreement for every activity in the local shadow log, or add `--activity validators` (or another activity) to show just one. Add `--json` for machine-readable output; with no activity filter, the payload includes an `activities` array.
 
 For a ChatGPT subscription, configure `auth: chatgpt-oauth` and run `snodo models --provider chatgpt --authenticate` to sign in; see the [ChatGPT provider guide](providers/chatgpt.md).
 
@@ -368,4 +368,4 @@ Managed tunnels configured with `--auth service-token` expose the saved Access p
 
 Record and inspect local operator intents: `snodo intent record <text> [--issue ISSUE] [--supersedes ID]`, `snodo intent show <id>` (which also lists the plans that name the intent), and `snodo intent list`. Each command accepts `--json`.
 
-`snodo models shadow-report [--activity <name>]` summarizes Jev/scorer agreement. Add `--json` for the `snodo.models.shadow-report.v1` machine-readable report.
+`snodo models shadow-report [--activity <name>]` summarizes Jev/scorer agreement. Omitting `--activity` reports all recorded activities; specifying it reports only that activity. Add `--json` for the `snodo.models.shadow-report.v1` report, whose top-level fields describe `recon` and whose `activities` array contains each recorded activity when no filter is supplied.

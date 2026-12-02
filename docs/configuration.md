@@ -93,9 +93,15 @@ The effective model precedence is: an authorized `set_model` override, a model
 pinned on the validator, Jev selection, then `llm.validator.model` (or the
 usual top-level model default). Validators with their own model or a `set_model`
 override are not selected. If Jev cannot decide, Snodo uses
-`llm.validator.model` and prints one warning per validation pass. The shadow
-scorer does not apply to validators yet, so it writes no validator shadow
-records.
+`llm.validator.model` and prints one warning per validation pass. With `scorer: shadow`, eligible Jev validator decisions are compared locally
+with a history-based scorer and appended to
+`.snodo/model_selection_shadow.jsonl` under activity `validators`. The scorer
+uses job usage records for configured candidate models: call count, successful
+call outcomes, median duration, tokens, and catalog-priced cost. “Success” means
+the model call completed; it does not mean the validator judged correctly. The
+scorer abstains if any candidate has fewer than 10 recorded calls, has no
+statistics, or lacks a metric required by the objective. Shadow scoring does
+not change the model Jev selected.
 
 A project's `.snodo/protocol.yml` may also include `model_selection`. When it
 does, that project's block applies as a whole in place of the user-config block;

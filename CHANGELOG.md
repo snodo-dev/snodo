@@ -9,6 +9,10 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Record local shadow-scorer comparisons for eligible Jev validator model decisions. Fixes #1394
+
+- Report every recorded activity by default in `snodo models shadow-report`; support filtering to one activity. Fixes #1394
+
 - Document Jev model selection for eligible validators and its override and fallback order. Fixes #1387
 
 - Document validator candidate notes and model catalog descriptions supplied to Jev. Fixes #1387
