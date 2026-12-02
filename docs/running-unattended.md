@@ -8,6 +8,10 @@ Snodo's execution loop and validators decide whether work passes. Treat
 each run as a job with an outcome to inspect, not as a single call that
 completes the intent.
 
+Whenever you start or report progress on an asynchronous job, give the operator
+the copy-ready `snodo logs <job_id> --watch` command with its real job id; it runs
+from the project folder (see [following a run](following-a-run.md)).
+
 ## Notify the operator
 
 Background job notifications are opt-in. Add one or more targets to

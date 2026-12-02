@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Tell orchestrators to share a copy-ready live logs command when starting or reporting asynchronous jobs. Fixes #1381
+
 - Render shadow reports as readable tables and expose the ADR 022 `--json` schema. Fixes #1380
 
 - Include total decisions and scorer abstain reasons in shadow summaries. Fixes #1379

@@ -23,6 +23,10 @@ branch and worktree for resolution and a later run.
 
 For first-use cleanup of inherited plans, see the [queue triage guide](queue-triage.md).
 
+Whenever you start a queue run or report its progress, give the operator the
+copy-ready `snodo logs <job_id> --watch` command with its real job id; it runs
+from the project folder (see [following a run](following-a-run.md)).
+
 ## Read validation and decide
 
 Call `queue_validate` before starting and whenever a runner exits or a queue

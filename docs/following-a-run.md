@@ -7,6 +7,15 @@ mean the work passed or completed.
 
 ## Watch a job live
 
+Whenever you start a plan, queue run, recon, or other asynchronous job, and
+whenever you report its progress, give the person the exact command with the real
+job id filled in. Put it in its own code block so it can be copied in one go, and
+say that it runs from the project folder:
+
+```sh
+snodo logs <job_id> --watch
+```
+
 After any of those tools returns `job_id`, call `watch_job(job_id)`. Its text
 snapshot is available even when the host does not render MCP Apps. When cloud
 sync is configured and the job has a `task_ref`, suggest the cloud live view at
