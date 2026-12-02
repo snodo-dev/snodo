@@ -721,7 +721,8 @@ def run_validators(
         # pool a queued validator has not started yet, and an operator watching
         # "which are still out" must not be told otherwise.
         if progress_sink is not None:
-            progress_sink(f"    {v.validator_id}: started")
+            model_suffix = f" (model {ctx.model})" if ctx.model else ""
+            progress_sink(f"    {v.validator_id}: started{model_suffix}")
         with started_lock:
             started_at[v.validator_id] = time.monotonic()
         return dispatch_fn(v, ctx, reg)

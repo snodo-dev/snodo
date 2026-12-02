@@ -191,3 +191,97 @@ def test_long_running_validator_gets_heartbeats_but_fast_one_does_not():
     assert heartbeats and all("slow:" in line for line in heartbeats)
     assert not any("fast:" in line for line in heartbeats)
     assert narration.index("    slow: finished") > narration.index(heartbeats[-1])
+
+
+def _progress_for_model(validator, monkeypatch, *, default_model="default/model", config=None):
+    from types import SimpleNamespace
+
+    import snodo.model_selection_config
+
+    monkeypatch.setattr(
+        snodo.model_selection_config,
+        "resolve_model_selection",
+        lambda _root: (None, None),
+    )
+    narration = []
+
+    def dispatch(v_spec, _ctx, _reg):
+        return ValidatorResult(
+            validator_id=v_spec.validator_id, severity="pass", justification="ok"
+        )
+
+    run_validators(
+        protocol=_protocol(validator),
+        validators=[validator],
+        task=Task(id="t1", spec="do the thing"),
+        validator_config=config or SimpleNamespace(max_tokens=1500, max_tool_turns=6),
+        default_model=default_model,
+        current_mode="producer",
+        dispatch_fn=dispatch,
+        progress_cb=narration.append,
+    )
+    return narration
+
+
+def test_started_progress_names_default_model(monkeypatch):
+    validator = Validator(
+        validator_id="quality", validator_type="security",
+        evaluation_phase="pre_execute", criteria=["Check"], tools=[],
+    )
+    narration = _progress_for_model(validator, monkeypatch)
+
+    assert "    quality: started (model default/model)" in narration
+
+
+def test_started_progress_names_pinned_validator_model(monkeypatch):
+    validator = Validator(
+        validator_id="quality", validator_type="security",
+        evaluation_phase="pre_execute", criteria=["Check"], tools=[],
+        model="pinned/model",
+    )
+    narration = _progress_for_model(validator, monkeypatch)
+
+    assert "    quality: started (model pinned/model)" in narration
+
+
+def test_started_progress_names_selected_validator_model(monkeypatch):
+    import sys
+    from types import ModuleType, SimpleNamespace
+
+    import snodo.model_selection_config
+
+    validator = Validator(
+        validator_id="quality", validator_type="security",
+        evaluation_phase="pre_execute", criteria=["Check"], tools=[],
+    )
+    selection = SimpleNamespace(selector="jev", applied_to=["validators"], objective="quality")
+    monkeypatch.setattr(
+        snodo.model_selection_config, "resolve_model_selection",
+        lambda _root: (selection, None),
+    )
+    chooser_module = ModuleType("snodo_validator_tool_jev.selector")
+    chooser_module.choose_model = lambda candidates, _objective, _text, descriptions=None: SimpleNamespace(
+        model="candidate/model", decided_by="selector"
+    )
+    monkeypatch.setitem(sys.modules, "snodo_validator_tool_jev.selector", chooser_module)
+
+    config = SimpleNamespace(
+        max_tokens=1500, max_tool_turns=6,
+        model_names=lambda: ["default/model", "candidate/model"],
+        model_notes=lambda: {},
+    )
+    narration = []
+
+    def dispatch(v_spec, _ctx, _reg):
+        return ValidatorResult(
+            validator_id=v_spec.validator_id, severity="pass", justification="ok"
+        )
+
+    run_validators(
+        protocol=_protocol(validator), validators=[validator],
+        task=Task(id="t1", spec="do the thing"), default_model="default/model",
+        validator_config=config, current_mode="producer", dispatch_fn=dispatch,
+        progress_cb=narration.append,
+    )
+
+    assert "    quality: started (model candidate/model)" in narration
