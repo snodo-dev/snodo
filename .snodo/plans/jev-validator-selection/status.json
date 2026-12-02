@@ -13,7 +13,7 @@
       "spec_hash": "f7c90b1d22d35158"
     },
     "2.1_validator-models-note": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "7e602922f48079d4"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/jev-validator-selection/integration",
-    "base_sha": "8e4678aa6895c2b8dba4d051f7de60ccdc2cb6de"
+    "base_sha": "a83bbcd2a37c23cb30bc65d445ea17c86fd15820"
   }
 }
