@@ -33,7 +33,8 @@ def choose_model(
     candidates: Iterable[str], objective: str, task_text: str, *,
     warn: Callable[[str], object] | None = None,
     api_key_env: str = "TYPESAFE_API_KEY",
-    base_url: str = "https://api.typesafe.ai",
+    base_url: str | None = None,
+    api_key: str | None = None,
     model: str = "jev-latest",
     timeout_seconds: float = 15,
     max_input_chars: int = 20000,
@@ -52,9 +53,34 @@ def choose_model(
             warn(f"TypeSafe Jev {reason}; the first configured model is used.")
         return ModelChoice(ordered[0], "default", None, reason)
 
-    api_key = os.environ.get(api_key_env)
-    if not api_key:
+    endpoint = base_url
+    key = api_key
+    if key is None or endpoint is None:
+        try:
+            from snodo.config import ConfigManager
+
+            manager = ConfigManager()
+            providers = manager.get_providers()
+            provider_name = next((name for name in ("typesafe", "jev") if name in providers), None)
+            if provider_name is not None:
+                provider = providers[provider_name]
+                if key is None:
+                    try:
+                        key = manager.resolve_provider_key(provider_name, provider)
+                    except Exception:
+                        return fallback(f"unavailable: provider {provider_name} API key could not be resolved")
+                    if not key:
+                        return fallback(f"unavailable: provider {provider_name} has no resolvable API key")
+                if endpoint is None and provider.base_url:
+                    endpoint = provider.base_url
+        except Exception:
+            return fallback("unavailable: Snodo provider configuration could not be loaded")
+    if key is None:
+        key = os.environ.get(api_key_env)
+    if not key:
         return fallback(f"unavailable: environment variable {api_key_env} is not set")
+    if endpoint is None:
+        endpoint = "https://api.typesafe.ai"
     truncated = task_text[:max(0, max_input_chars)]
     questions = {
         "model": {
@@ -67,7 +93,7 @@ def choose_model(
         }
     }
     try:
-        payload = _request(api_key, base_url.rstrip("/"), model, truncated, questions, timeout_seconds)
+        payload = _request(key, endpoint.rstrip("/"), model, truncated, questions, timeout_seconds)
         if not isinstance(payload, dict) or not isinstance(payload.get("answers"), dict):
             return fallback("error: malformed response; expected an answers object")
         answer = payload["answers"].get("model")

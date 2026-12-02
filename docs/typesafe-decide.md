@@ -24,6 +24,24 @@ You can choose another environment variable with the `api_key_env` tool option.
 Keep the key in your deployment's secret store and make it available to the
 Snodo process.
 
+## Configure the model selector provider
+
+The optional `choose_model` selector helper reads its key and endpoint from a
+Snodo provider entry named `typesafe` (preferred) or `jev`. For example:
+
+```yaml
+providers:
+  typesafe:
+    api_key: "@keys/typesafe.key"
+    base_url: "https://api.typesafe.ai"
+```
+
+The key can also use the provider's configured `api_key_env`. An explicit
+selector key takes precedence, followed by the provider key and then
+`TYPESAFE_API_KEY`. Without a matching provider entry, the environment fallback
+continues to work. This configuration does not change the `decide` tool's own
+per-validator options.
+
 ## Opt a validator in
 
 Add `decide` to the `validator_tools` list for an LLM validator. Tool options are scoped to

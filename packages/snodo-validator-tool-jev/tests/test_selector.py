@@ -16,6 +16,8 @@ class Response:
 
 
 def test_jev_choice_and_probability(monkeypatch):
+    from snodo.config import ConfigManager
+    monkeypatch.setattr(ConfigManager, "get_providers", lambda self: {})
     monkeypatch.setenv("TYPESAFE_API_KEY", "private-key")
     captured = {}
 
@@ -32,6 +34,8 @@ def test_jev_choice_and_probability(monkeypatch):
 
 @pytest.mark.parametrize("failure", ["missing", "timeout", "http", "malformed", "unknown"])
 def test_failures_fall_back_once_without_leaking_key(monkeypatch, failure):
+    from snodo.config import ConfigManager
+    monkeypatch.setattr(ConfigManager, "get_providers", lambda self: {})
     monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
     if failure != "missing":
         monkeypatch.setenv("TYPESAFE_API_KEY", "private-key")
@@ -66,3 +70,67 @@ def test_single_candidate_and_deduplication(monkeypatch):
 def test_empty_candidates_raise():
     with pytest.raises(ValueError):
         choose_model([], "quality", "task")
+
+
+@pytest.mark.parametrize("provider_name", ["typesafe", "jev"])
+def test_provider_config_supplies_key_and_endpoint(monkeypatch, provider_name):
+    from types import SimpleNamespace
+    from snodo.config import ConfigManager
+
+    provider = SimpleNamespace(api_key="@keys/typesafe.key", api_key_ref="", api_key_env="", base_url="https://custom.test/v1")
+    providers = {provider_name: provider}
+    monkeypatch.setattr(ConfigManager, "get_providers", lambda self: providers)
+    monkeypatch.setattr(ConfigManager, "resolve_provider_key", staticmethod(lambda name, pc: "configured-secret"))
+    monkeypatch.delenv("TYPESAFE_API_KEY", raising=False)
+    captured = {}
+    monkeypatch.setattr("snodo_validator_tool_jev.httpx.post", lambda url, **kwargs: (captured.update(url=url, kwargs=kwargs) or Response({"answers": {"model": {"choice": "b", "probabilities": {"b": 1}}}})))
+    assert choose_model(["a", "b"], "quality", "task").model == "b"
+    assert captured["url"] == "https://custom.test/v1/v1/systemone"
+    assert captured["kwargs"]["headers"]["Authorization"] == "Bearer configured-secret"
+
+
+def test_key_precedence_explicit_provider_environment(monkeypatch):
+    from types import SimpleNamespace
+    from snodo.config import ConfigManager
+
+    provider = SimpleNamespace(api_key="configured", api_key_ref="", api_key_env="", base_url="")
+    monkeypatch.setattr(ConfigManager, "get_providers", lambda self: {"typesafe": provider})
+    monkeypatch.setattr(ConfigManager, "resolve_provider_key", staticmethod(lambda name, pc: "provider-secret"))
+    monkeypatch.setenv("TYPESAFE_API_KEY", "environment-secret")
+    captured = {}
+
+    def post(url, **kwargs):
+        captured.update(kwargs)
+        return Response({"answers": {"model": {"choice": "b", "probabilities": {"b": 1}}}})
+
+    monkeypatch.setattr("snodo_validator_tool_jev.httpx.post", post)
+    choose_model(["a", "b"], "quality", "task", api_key="explicit-secret")
+    assert captured["headers"]["Authorization"] == "Bearer explicit-secret"
+    captured.clear()
+    choose_model(["a", "b"], "quality", "task")
+    assert captured["headers"]["Authorization"] == "Bearer provider-secret"
+
+
+def test_environment_fallback_when_provider_missing(monkeypatch):
+    from snodo.config import ConfigManager
+
+    monkeypatch.setattr(ConfigManager, "get_providers", lambda self: {})
+    monkeypatch.setenv("TYPESAFE_API_KEY", "environment-secret")
+    captured = {}
+    monkeypatch.setattr("snodo_validator_tool_jev.httpx.post", lambda url, **kwargs: (captured.update(kwargs) or Response({"answers": {"model": {"choice": "b", "probabilities": {"b": 1}}}})))
+    choose_model(["a", "b"], "quality", "task")
+    assert captured["headers"]["Authorization"] == "Bearer environment-secret"
+
+
+def test_unresolvable_provider_warns_without_leaking_secret(monkeypatch):
+    from types import SimpleNamespace
+    from snodo.config import ConfigError, ConfigManager
+
+    monkeypatch.setattr(ConfigManager, "get_providers", lambda self: {"typesafe": SimpleNamespace(api_key="@keys/typesafe.key", api_key_ref="", api_key_env="", base_url="")})
+    monkeypatch.setattr(ConfigManager, "resolve_provider_key", lambda *args: (_ for _ in ()).throw(ConfigError("private-secret")))
+    monkeypatch.setenv("TYPESAFE_API_KEY", "environment-secret")
+    warnings = []
+    result = choose_model(["first", "second"], "quality", "task", warn=warnings.append)
+    assert result.model == "first" and result.decided_by == "default"
+    assert "typesafe" in warnings[0]
+    assert "private-secret" not in warnings[0] and "environment-secret" not in warnings[0]

@@ -13,8 +13,7 @@ are ordered level labels.
 
 Per-tool protocol options are `model` (default `jev-latest`), `api_key_env`
 (default `TYPESAFE_API_KEY`), `base_url` (default `https://api.typesafe.ai`),
-`timeout_seconds`, and `max_input_chars`. The key is read only from the named
-environment variable. Each result line reports the typed answer and
+`timeout_seconds`, and `max_input_chars`. The `decide` tool reads its key from the named environment variable. Each result line reports the typed answer and
 probabilities; usage and any context truncation follow. Jev pricing is $0.042
 per million input tokens; its maximum context length is unpublished.
 
@@ -22,6 +21,6 @@ per million input tokens; its maximum context length is unpublished.
 The optional `snodo_validator_tool_jev.selector.choose_model` helper selects from
 an ordered candidate list using a task and objective (`quality`, `success_rate`,
 `cost`, `speed`, or `balanced`). It returns a `ModelChoice` with Jev's
-probability; if Jev is unavailable or fails, it warns once (when a warning
+probability; it reads credentials and endpoint from the `typesafe` (or, if absent, `jev`) Snodo provider entry, with `TYPESAFE_API_KEY` as key fallback. If Jev is unavailable or fails, it warns once (when a warning
 callback is supplied) and uses the first candidate. A single candidate requires
 no Jev request.
