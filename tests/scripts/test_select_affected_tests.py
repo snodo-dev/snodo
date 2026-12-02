@@ -293,3 +293,41 @@ def test_template_change_selects_indirect_consumers_only(tmp_path):
     result = _run(repo, base)
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == sorted(consumers)
+
+
+def test_golden_snapshot_change_selects_snapshot_test(tmp_path):
+    snapshot = "tests/golden/snapshots/solo.golden.json"
+    consumer = "tests/golden/test_template_snapshots.py"
+    repo, base = _repo(
+        tmp_path,
+        {
+            snapshot: "{}\n",
+            "tests/golden/conftest.py": "def verify_golden(*args): pass\n",
+            consumer: "from .conftest import verify_golden\n",
+        },
+    )
+    _change(repo, snapshot, '{"changed": true}\n')
+    _commit(repo, "refresh golden snapshot")
+    result = _run(repo, base)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [consumer]
+
+
+def test_source_imported_only_by_conftest_selects_using_test(tmp_path):
+    source = "packages/snodo-foundation/src/snodo/compiler/models.py"
+    conftest = "tests/golden/conftest.py"
+    consumer = "tests/golden/test_template_snapshots.py"
+    repo, base = _repo(
+        tmp_path,
+        {
+            source: "class Protocol: pass\n",
+            conftest: "from snodo.compiler.models import Protocol\n",
+            consumer: "from .conftest import verify_golden\n",
+        },
+    )
+    _change(repo, source, "class Protocol: ...\n")
+    _commit(repo, "change protocol model")
+    result = _run(repo, base)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [consumer]
+    assert all(Path(path).name != "conftest.py" for path in result.stdout.splitlines())

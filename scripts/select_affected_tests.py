@@ -84,6 +84,22 @@ def test_references_module(source: str, module: str) -> bool:
     return bool(re.search(rf"(?m)^\s*from\s+{escaped}\s+import\b", source))
 
 
+def is_test_module(path: Path) -> bool:
+    """Whether a Python file is a pytest test module rather than a helper."""
+    return path.name.startswith("test_") or path.name.endswith("_test.py")
+
+
+def helper_is_imported(source: str, helper: Path) -> bool:
+    """Whether a test module imports a helper by its module name."""
+    name = re.escape(helper.stem)
+    return bool(
+        re.search(
+            rf"(?m)^\s*(?:from\s+[.\w]*\b{name}\s+import\b|import\s+[.\w]*\b{name}\b)",
+            source,
+        )
+    )
+
+
 def select(repo: Path, base: str) -> list[str]:
     """Return sorted test paths affected by ``base..HEAD``."""
     _run_git("rev-parse", "--verify", f"{base}^{{commit}}")
@@ -100,7 +116,18 @@ def select(repo: Path, base: str) -> list[str]:
 
     selected: set[str] = set()
     modules: set[str] = set()
+    matched_helpers: set[Path] = set()
     for name in changed:
+        if name.startswith("tests/golden/snapshots/"):
+            if name.endswith(".golden.json"):
+                snapshot_test = repo / "tests/golden/test_template_snapshots.py"
+                if snapshot_test.is_file():
+                    selected.add(snapshot_test.relative_to(repo).as_posix())
+                else:
+                    selected.add("tests/golden/")
+            else:
+                selected.add("tests/golden/")
+            continue
         for prefix, rule in RUNTIME_READ_TESTS.items():
             if not name.startswith(prefix):
                 continue
@@ -132,7 +159,7 @@ def select(repo: Path, base: str) -> list[str]:
             for path in sorted(directory.rglob("*.py")):
                 if (
                     path.is_file()
-                    and (path.name.startswith("test_") or path.name.endswith("_test.py"))
+                    and is_test_module(path)
                 ):
                     selected.add(path.relative_to(repo).as_posix())
         elif name.startswith("tests/") and name.endswith(".py"):
@@ -150,6 +177,19 @@ def select(repo: Path, base: str) -> list[str]:
             except (OSError, UnicodeError):
                 continue
             if any(test_references_module(source, module) for module in modules):
+                if is_test_module(path):
+                    selected.add(path.relative_to(repo).as_posix())
+                else:
+                    matched_helpers.add(path)
+    if matched_helpers:
+        for path in sorted((repo / "tests").rglob("*.py")):
+            if not path.is_file() or not is_test_module(path):
+                continue
+            try:
+                source = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                continue
+            if any(helper_is_imported(source, helper) for helper in matched_helpers):
                 selected.add(path.relative_to(repo).as_posix())
     return sorted(selected)
 
