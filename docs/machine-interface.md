@@ -272,6 +272,24 @@ are applied before the payload is emitted.
 | `providers` | array | configured providers when no provider was selected |
 | `models` | array | discovered model records, or `[]` when none match |
 
+### `snodo models shadow-report --json`
+
+Schema: `snodo.models.shadow-report.v1`
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `schema` | string | `snodo.models.shadow-report.v1` |
+| `ok` | bool | `true` when the report was produced; `false` on error |
+| `activity` | string | reported activity |
+| `decisions` | int | total decisions for the activity |
+| `agreement_counts` | object | counts for `agree`, `disagree`, `abstain`, and `no_jev` |
+| `agreement_rate` | number \| null | agree / (agree + disagree), or `null` without comparisons |
+| `abstain_reasons` | object | scorer abstain reason to count |
+| `models` | array | sorted model records with `model`, `jev_picks`, and `scorer_picks` |
+
+Exit codes: `0` success, `1` unknown activity. Errors use the same schema with
+`ok: false` and an `error` message.
+
 ### `snodo models --stats --json`
 
 Schema: `snodo.models-stats.v1`

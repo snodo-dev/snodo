@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Render shadow reports as readable tables and expose the ADR 022 `--json` schema. Fixes #1380
+
 - Include total decisions and scorer abstain reasons in shadow summaries. Fixes #1379
 
 - Use user-config model selection for recon and `snodo models --check`, with project protocol precedence. Fixes #1377

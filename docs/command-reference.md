@@ -367,3 +367,5 @@ Managed tunnels configured with `--auth service-token` expose the saved Access p
 ### `snodo intent`
 
 Record and inspect local operator intents: `snodo intent record <text> [--issue ISSUE] [--supersedes ID]`, `snodo intent show <id>` (which also lists the plans that name the intent), and `snodo intent list`. Each command accepts `--json`.
+
+`snodo models shadow-report [--activity <name>]` summarizes Jev/scorer agreement. Add `--json` for the `snodo.models.shadow-report.v1` machine-readable report.

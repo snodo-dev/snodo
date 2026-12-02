@@ -65,7 +65,7 @@ def register(app: typer.Typer) -> None:
         """List configured providers and their models."""
         if benchmark_model == "shadow-report":
             from snodo.cli.commands.models_shadow_report import models_shadow_report_command
-            return models_shadow_report_command(activity)
+            return models_shadow_report_command(activity, json_output=json)
         args = SimpleNamespace(
             provider=provider,
             flush=flush,
