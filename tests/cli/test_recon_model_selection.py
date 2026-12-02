@@ -1,5 +1,4 @@
 """CLI coverage for shared Jev recon selection and shadow scoring."""
-from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
