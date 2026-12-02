@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_report_abstain_reasons": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5c11a2658b34a0c1"
@@ -12,5 +12,9 @@
       "depth": 0,
       "spec_hash": "57f4bccd1e0fe867"
     }
+  },
+  "integration": {
+    "branch": "plan/model-shadow-report-table/integration",
+    "base_sha": "632c46b8eb2267bae4566a043581d23db2960f42"
   }
 }
