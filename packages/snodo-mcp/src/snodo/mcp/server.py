@@ -39,6 +39,7 @@ from snodo.mcp.recon_handlers import ReconToolHandler
 from snodo.mcp.plan_handlers import PlanToolHandler
 from snodo.mcp.intent_handlers import IntentToolHandler
 from snodo.mcp.queue_handlers import QueueToolHandler
+from snodo.mcp.watch_instruction import watch_command_instruction
 from snodo.mcp.diagnostic_handlers import DiagnosticToolHandler
 
 logger = logging.getLogger(__name__)
@@ -879,6 +880,7 @@ class CoreToolHandler:
             "status": "accepted",
             "task_id": job_id,
             "task_spec": task_spec,
+            "instruction": watch_command_instruction(job_id),
         }
         if coding_model:
             result["coding_model"] = coding_model
@@ -1024,6 +1026,7 @@ class CoreToolHandler:
                 else "unchanged"
             ),
             "worktree_action": "fresh_from_main" if fresh_start else "continued_previous_attempt",
+            "instruction": watch_command_instruction(new_job_id),
         }
 
     def _retry_source_commit(self, task_data: Dict[str, Any]) -> Optional[str]:

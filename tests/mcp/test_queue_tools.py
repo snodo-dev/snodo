@@ -103,6 +103,8 @@ def test_queue_run_returns_submitted_job_id_without_waiting(project, monkeypatch
     result = server.call_tool("queue_run", {"mock": True})
     assert result["job_id"] == "j_queue123"
     assert result["status"] == "accepted"
+    assert set(result) == {"status", "job_id", "queues", "instruction"}
+    assert "snodo logs j_queue123 --watch" in result["instruction"]
     assert submitted["queue_run"] is True
     assert submitted["queues"] is None
     assert submitted["mock"] is True

@@ -309,6 +309,8 @@ class TestHandleRetryJob:
         assert result["job_id"] == "j-retry-1"
         assert result["task_id"] == "original-task"
         assert result["description"] == "implement feature X"
+        assert set(result) == {"status", "job_id", "task_id", "description", "spec_action", "worktree_action", "instruction"}
+        assert "snodo logs j-retry-1 --watch" in result["instruction"]
 
     def test_success_revised_spec(self, server, tmp_path):
         """Successful retry with revised spec overrides original."""

@@ -32,6 +32,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from snodo.mcp.watch_instruction import watch_command_instruction
+
 import yaml
 
 from snodo.compiler.verifier import verify_plan_dir
@@ -470,7 +472,8 @@ class PlanToolHandler:
             "instruction": (
                 "Plan run started. Poll get_job_status(job_id) until its status "
                 "is completed / failed / unmerged; read output with "
-                "get_job_logs(job_id). Per-task detail stays in get_plan(plan_name)."
+                "get_job_logs(job_id). Per-task detail stays in get_plan(plan_name).\n\n"
+                + watch_command_instruction(job_id)
             ),
         }
 

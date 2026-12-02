@@ -689,6 +689,8 @@ class TestDispatchTask:
         assert result["status"] == "accepted"
         assert result["task_id"] == "j_abc123"
         assert result["task_spec"] == "implement feature"
+        assert set(result) == {"status", "task_id", "task_spec", "instruction"}
+        assert "snodo logs j_abc123 --watch" in result["instruction"]
         mock_jm_cls.assert_called_once_with(dispatch_server.project_root)
         mock_jm.submit.assert_called_once()
         submitted_args = mock_jm.submit.call_args[0][0]

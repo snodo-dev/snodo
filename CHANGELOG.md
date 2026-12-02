@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Include the exact job-specific terminal watch command in asynchronous MCP job start instructions. Fixes #1382
+
 - Tell orchestrators to share a copy-ready live logs command when starting or reporting asynchronous jobs. Fixes #1381
 
 - Render shadow reports as readable tables and expose the ADR 022 `--json` schema. Fixes #1380

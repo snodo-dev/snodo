@@ -437,7 +437,9 @@ class TestRunPlanGate:
         assert result["status"] == "accepted"
         assert result["job_id"] == "j_runner1"
         assert result["plan"] == "runner"
+        assert set(result) == {"plan", "status", "job_id", "validation", "instruction"}
         assert "get_job_status" in result["instruction"]
+        assert "snodo logs j_runner1 --watch" in result["instruction"]
 
         submitted = MockJM.return_value.submit.call_args.args[0]
         assert submitted["plan_name"] == "runner"

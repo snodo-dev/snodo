@@ -1,8 +1,10 @@
 """MCP handlers for the queue commands in ADR 053."""
 
+import json
 from pathlib import Path
 from typing import Any
-import json
+
+from snodo.mcp.watch_instruction import watch_command_instruction
 
 
 class QueueToolHandler:
@@ -144,7 +146,11 @@ class QueueToolHandler:
             "status": "accepted",
             "job_id": job_id,
             "queues": selected,
-            "instruction": "Queue run started. Poll get_job_status(job_id) until it completes; inspect output with get_job_logs(job_id).",
+            "instruction": (
+                "Queue run started. Poll get_job_status(job_id) until it completes; "
+                "inspect output with get_job_logs(job_id).\n\n"
+                + watch_command_instruction(job_id)
+            ),
         }
 
     def _plan_status(self, plan_name: str) -> str:
