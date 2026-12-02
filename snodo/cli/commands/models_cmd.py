@@ -60,7 +60,7 @@ def register(app: typer.Typer) -> None:
         benchmark_model: Optional[str] = typer.Argument(
             None, help="Optional provider/model value for --benchmark (or shadow-report)",
         ),
-        activity: str = typer.Option("recon", "--activity", help="Activity for shadow-report"),
+        activity: Optional[str] = typer.Option(None, "--activity", help="Activity for shadow-report (defaults to all recorded activities)"),
     ):
         """List configured providers and their models."""
         if benchmark_model == "shadow-report":

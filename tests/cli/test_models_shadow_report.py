@@ -100,3 +100,64 @@ def test_shadow_report_omits_abstain_reasons_without_abstentions(tmp_path, capsy
     output = capsys.readouterr().out
     assert "Model picks" in output
     assert "Scorer abstain reasons" not in output
+
+
+def test_shadow_report_default_json_has_stable_activities_shape(tmp_path, capsys):
+    path = tmp_path / "shadow.jsonl"
+    path.write_text("\n".join(json.dumps(row) for row in [
+        _row("validators", "v", "v", "agree"),
+        _row("recon", "r", "r", "agree"),
+    ]))
+    assert models_shadow_report.models_shadow_report_command(None, path, True) == 0
+    two = json.loads(capsys.readouterr().out)
+    assert [r["activity"] for r in two["activities"]] == ["recon", "validators"]
+    assert two["activity"] == "recon"
+
+    path.write_text(json.dumps(_row("validators", "v", "v", "agree")))
+    assert models_shadow_report.models_shadow_report_command(None, path, True) == 0
+    one = json.loads(capsys.readouterr().out)
+    assert len(one["activities"]) == 1
+    assert set(one) == set(two)
+
+    path.unlink()
+    assert models_shadow_report.models_shadow_report_command(None, path, True) == 0
+    empty = json.loads(capsys.readouterr().out)
+    assert empty["activities"] == []
+    assert set(empty) == set(two)
+
+
+def test_shadow_report_default_text_orders_activities(tmp_path, capsys):
+    path = tmp_path / "shadow.jsonl"
+    path.write_text("\n".join(json.dumps(row) for row in [
+        _row("zeta", "z", "z", "agree"),
+        _row("validators", "v", "v", "agree"),
+        _row("recon", "r", "r", "agree"),
+        _row("alpha", "a", "a", "agree"),
+    ]))
+    assert models_shadow_report.models_shadow_report_command(None, path) == 0
+    output = capsys.readouterr().out
+    positions = [output.index(f"Activity: {name}") for name in ("recon", "alpha", "validators", "zeta")]
+    assert positions == sorted(positions)
+
+
+def test_shadow_report_cli_without_activity_shows_all(tmp_path, monkeypatch):
+    path = tmp_path / "shadow.jsonl"
+    path.write_text("\n".join(json.dumps(row) for row in [
+        _row("validators", "v", "v", "agree"),
+        _row("recon", "r", "r", "agree"),
+    ]))
+    monkeypatch.setattr(models_shadow_report, "read_records", lambda _path: [
+        _row("validators", "v", "v", "agree"),
+        _row("recon", "r", "r", "agree"),
+    ])
+    app = typer.Typer()
+    register(app)
+
+    result = CliRunner().invoke(app, ["shadow-report"])
+    assert result.exit_code == 0
+    assert result.output.index("Activity: recon") < result.output.index("Activity: validators")
+
+    result = CliRunner().invoke(app, ["shadow-report", "--json"])
+    assert result.exit_code == 0
+    payload = json.loads(result.output)
+    assert [row["activity"] for row in payload["activities"]] == ["recon", "validators"]

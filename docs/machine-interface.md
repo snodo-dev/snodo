@@ -286,8 +286,9 @@ Schema: `snodo.models.shadow-report.v1`
 | `agreement_rate` | number \| null | agree / (agree + disagree), or `null` without comparisons |
 | `abstain_reasons` | object | scorer abstain reason to count |
 | `models` | array | sorted model records with `model`, `jev_picks`, and `scorer_picks` |
+| `activities` | array | when `--activity` is omitted, per-activity report objects in stable order; always present in that mode |
 
-Exit codes: `0` success, `1` unknown activity. Errors use the same schema with
+Without `--activity`, top-level fields continue to describe `recon`; `activities` contains every recorded activity (recon first, then alphabetically), or an empty list. With an explicit activity, the legacy payload shape is unchanged. Exit codes: `0` success, `1` unknown activity. Errors use the same schema with
 `ok: false` and an `error` message.
 
 ### `snodo models --stats --json`

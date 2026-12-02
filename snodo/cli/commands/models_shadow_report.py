@@ -21,13 +21,29 @@ def _table(title: str, columns: tuple[str, ...], rows: list[tuple[object, ...]])
 
 
 def models_shadow_report_command(
-    activity: str = "recon", path: Path = DEFAULT_PATH, json_output: bool = False
+    activity: str | None = "recon", path: Path = DEFAULT_PATH, json_output: bool = False
 ) -> int:
-    """Print or emit agreement aggregates for one activity."""
-    from snodo.cli.json_output import emit_error, emit_json, schema_name
+    """Print or emit agreement aggregates for one or all recorded activities."""
+    from snodo.cli.json_output import emit_error, emit_json
 
     records = read_records(path)
     known = {row.get("activity") for row in records}
+    if activity is None:
+        activities = _ordered_activities(known)
+        if json_output:
+            # The activities envelope is additive and always present, independent of log data.
+            payload = _report_payload("recon", records)
+            payload["activities"] = [_report_payload(name, records) for name in activities]
+            return emit_json(payload)
+        if not records:
+            print("No model selection shadow records found.")
+            return 0
+        for index, name in enumerate(activities):
+            if index:
+                print()
+            _print_activity_report(name, summarize(name, records=records))
+        return 0
+
     if records and activity not in known:
         available = ", ".join(sorted(str(x) for x in known if x is not None)) or "(none)"
         message = f"unknown activity '{activity}'. Available activities: {available}"
@@ -37,25 +53,56 @@ def models_shadow_report_command(
         return 1
 
     report = summarize(activity, records=records)
+    if json_output:
+        return emit_json(_report_payload(activity, records))
+    if not records:
+        print("No model selection shadow records found.")
+        return 0
+    return _print_activity_report(activity, report)
+
+
+def _ordered_activities(activities: set) -> list[str]:
+    names = sorted(str(name) for name in activities if name is not None)
+    return (["recon"] if "recon" in names else []) + [name for name in names if name != "recon"]
+
+
+def _report_payload(activity: str, records: list) -> dict:
+    from snodo.cli.json_output import schema_name
+
+    report = summarize(activity, records=records)
+    models = sorted(set(report["jev_picks"]) | set(report["scorer_picks"]))
+    model_rows = [
+        {
+            "model": model,
+            "jev_picks": report["jev_picks"].get(model, 0),
+            "scorer_picks": report["scorer_picks"].get(model, 0),
+        }
+        for model in models
+    ]
+    return {
+        "schema": schema_name(_SCHEMA_COMMAND),
+        "ok": True,
+        "activity": activity,
+        "decisions": report["total_decisions"],
+        "agreement_counts": report["agreement_counts"],
+        "agreement_rate": report["agreement_rate"],
+        "abstain_reasons": report["abstain_reasons"],
+        "models": model_rows,
+    }
+
+
+def _print_activity_report(activity: str, report: dict) -> int:
     counts = report["agreement_counts"]
     decisions = report["total_decisions"]
     models = sorted(set(report["jev_picks"]) | set(report["scorer_picks"]))
     model_rows = [
-        {"model": model, "jev_picks": report["jev_picks"].get(model, 0),
-         "scorer_picks": report["scorer_picks"].get(model, 0)}
+        {
+            "model": model,
+            "jev_picks": report["jev_picks"].get(model, 0),
+            "scorer_picks": report["scorer_picks"].get(model, 0),
+        }
         for model in models
     ]
-    if json_output:
-        return emit_json({
-            "schema": schema_name(_SCHEMA_COMMAND), "ok": True,
-            "activity": activity, "decisions": decisions,
-            "agreement_counts": counts, "agreement_rate": report["agreement_rate"],
-            "abstain_reasons": report["abstain_reasons"], "models": model_rows,
-        })
-
-    if not records:
-        print("No model selection shadow records found.")
-        return 0
     print(f"Activity: {activity} ({decisions} decisions)")
     rate = report["agreement_rate"]
     print(f"Agreement rate: {rate:.1%}" if rate is not None else "Agreement rate: no comparisons yet")
