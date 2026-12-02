@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_select-golden-tests": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9e1a4f9d6a5dc086"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+intent: The task gate (make gate-task) runs only tests chosen by scripts/select_affected_tests.py.
+  It selects no tests when a diff changes only tests/golden/snapshots/*.json, and
+  the commit that added the model_selection field to Protocol did not select the template
+  golden tests either, which is how CI stayed red for about 70 commits. Make the selector
+  choose the template golden tests in both cases.
+name: gate-selects-golden-tests
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_select-golden-tests
