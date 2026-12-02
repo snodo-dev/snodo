@@ -295,11 +295,11 @@ def check_configured_models(
         healthy, activities, reason = jev_result
         label = ", ".join(activities) if activities else "no activities"
         if healthy:
-            print(f"  OK       Jev ({label})")
+            print(f"  OK       Jev model selector ({label})")
         elif healthy is None:
-            print(f"  NOT CHECKABLE Jev ({label}): {reason}")
+            print(f"  NOT CHECKABLE Jev model selector ({label}): {reason}")
         else:
-            print(f"  FAILED   Jev ({label}): {reason}")
+            print(f"  FAILED   Jev model selector ({label}): {reason}")
     failed_models = any(healthy is False for _, _, healthy, _ in results)
     return 1 if failed_models or (jev_result is not None and jev_result[0] is False) else 0
 

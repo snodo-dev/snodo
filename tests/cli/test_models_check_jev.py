@@ -28,7 +28,7 @@ def test_models_check_reports_jev_after_models(monkeypatch, capsys):
     output = capsys.readouterr().out
     assert result == 0
     assert output.index("OK") < output.index("Jev")
-    assert "OK       Jev (recon, coder)" in output
+    assert "OK       Jev model selector (recon, coder)" in output
 
 
 def test_models_check_jev_fallback_fails_without_leaking_key(monkeypatch, capsys):
@@ -36,7 +36,7 @@ def test_models_check_jev_fallback_fails_without_leaking_key(monkeypatch, capsys
     result = models_check.check_configured_models(lambda: [], lambda *a, **k: None)
     output = capsys.readouterr().out
     assert result == 1
-    assert "FAILED   Jev (recon, coder): key unavailable" in output
+    assert "FAILED   Jev model selector (recon, coder): key unavailable" in output
     assert "secret" not in output
 
 
@@ -48,7 +48,7 @@ def test_models_check_jev_missing_package_is_not_checkable(monkeypatch, capsys):
     result = models_check.check_configured_models(lambda: [], lambda *a, **k: None)
     output = capsys.readouterr().out
     assert result == 0
-    assert "NOT CHECKABLE Jev (recon): Install the optional Jev package" in output
+    assert "NOT CHECKABLE Jev model selector (recon): Install the optional Jev package" in output
 
 
 def test_models_check_without_selection_reports_not_enabled(monkeypatch, capsys):
@@ -57,7 +57,7 @@ def test_models_check_without_selection_reports_not_enabled(monkeypatch, capsys)
     result = models_check.check_configured_models(lambda: [("coder", "openai/gpt-4o")], lambda *a, **k: None)
     output = capsys.readouterr().out
     assert result == 0
-    assert "NOT CHECKABLE Jev (no activities): Jev is not enabled" in output
+    assert "NOT CHECKABLE Jev model selector (no activities): Jev is not enabled" in output
 
 
 def test_models_check_invalid_user_selection_is_not_checkable(monkeypatch, capsys):
@@ -66,7 +66,7 @@ def test_models_check_invalid_user_selection_is_not_checkable(monkeypatch, capsy
     result = models_check.check_configured_models(lambda: [("coder", "openai/gpt-4o")], lambda *a, **k: None)
     output = capsys.readouterr().out
     assert result == 0
-    assert "NOT CHECKABLE Jev (no activities): model_selection in user config is invalid: invalid selector" in output
+    assert "NOT CHECKABLE Jev model selector (no activities): model_selection in user config is invalid: invalid selector" in output
 
 
 def test_models_check_without_model_selection_adds_nothing(monkeypatch, capsys):
