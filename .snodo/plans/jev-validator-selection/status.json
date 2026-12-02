@@ -22,7 +22,7 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "c9c50bcfcccdfb7a"
+      "spec_hash": "c5eecccb400b6178"
     },
     "4.1_validator-selection-docs": {
       "status": "pending",
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/jev-validator-selection/integration",
-    "base_sha": "977bbe23b28cf9d554ac3eda46f102764923ad03"
+    "base_sha": "5a32672a4966928f558e70d7b1b42245c40aee35"
   }
 }
