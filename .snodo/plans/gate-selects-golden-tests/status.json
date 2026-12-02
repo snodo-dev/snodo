@@ -1,10 +1,14 @@
 {
   "tasks": {
     "1.1_select-golden-tests": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9e1a4f9d6a5dc086"
     }
+  },
+  "integration": {
+    "branch": "plan/gate-selects-golden-tests/integration",
+    "base_sha": "a2312a7d2c41398ddc8761a41cc72a84ab04ae8c"
   }
 }
