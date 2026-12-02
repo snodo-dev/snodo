@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/model-selection-from-config/integration",
-    "base_sha": "e12f759a794ff2575a396cb8d66fd0b115854202"
+    "base_sha": "76b48ecb531a69ed21c812540416eda70acb4501"
   }
 }
