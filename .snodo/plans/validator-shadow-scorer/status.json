@@ -1,0 +1,34 @@
+{
+  "tasks": {
+    "1.1_validator-history": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8865441fdb7191d7"
+    },
+    "1.2_shadow-report-all-activities": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cbe0e0796ca5bc77"
+    },
+    "2.1_validator-shadow-record": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a74a7ab3aa1f5f2a"
+    },
+    "3.1_runner-probability-and-shadow": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9febc7124922c6cd"
+    },
+    "4.1_shadow-validators-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6910fd599157a62d"
+    }
+  }
+}

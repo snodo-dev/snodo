@@ -1,0 +1,25 @@
+intent: 'Bring validator model selection into the shadow comparison: show Jev''s confidence
+  on each pick, record each validator decision beside the scorer''s pick, and show
+  validators in snodo models shadow-report.'
+name: validator-shadow-scorer
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_validator-history
+  - 1.2_shadow-report-all-activities
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_validator-shadow-record
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_runner-probability-and-shadow
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_shadow-validators-docs
