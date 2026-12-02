@@ -221,6 +221,6 @@ scoped change with `propose_set_model` for human authorization. Do not keep
 retrying the obsolete name or pin an unverified string.
 
 
-Protocol model selection applies to single-agent recon only, and only when `model_selection.applied_to` lists `recon`; multi-agent and explicitly named recon agents are unchanged.
+Protocol model selection applies to single-agent recon only, and only when `model_selection.applied_to` lists `recon`; multi-agent and explicitly named recon agents are unchanged. The CLI and MCP recon tool share this policy. For eligible CLI runs, `snodo recon` reports Jev’s selected model and probability, then displays the reordered failover chain.
 
 When `model_selection.scorer` is `shadow`, Snodo records the scorer’s agreement with Jev locally for eligible single-agent recon runs. The shadow scorer never changes Jev’s choice or the run.

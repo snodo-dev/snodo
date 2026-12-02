@@ -142,12 +142,22 @@ def recon_command(args) -> int:
             recon_default_n=recon_default_n,
         )
 
+    from snodo.recon_model_selection import select_recon_model, record_recon_shadow
+    selection_metadata = select_recon_model(project_root, query, lanes, explicit_agents=bool(explicit_models))
+
     mgr = ReconManager(project_root)
     recon_id = mgr.submit(
         query, paths, lanes,
         max_tool_turns=max_tool_turns, max_tokens=max_tokens,
         deadline_seconds=deadline_seconds,
     )
+    record_recon_shadow(project_root, recon_id, selection_metadata)
+    choice = selection_metadata.get("choice")
+    if selection_metadata.get("selection"):
+        if choice is not None and choice.decided_by != "default":
+            print(f"  Jev chose {choice.model} (probability {choice.probability:.3f}).")
+        else:
+            print("  Jev default used; configured model order retained.")
 
     print(f"Recon dispatched: {recon_id}")
     if agent_count_notice:

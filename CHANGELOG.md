@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Apply Jev model selection and shadow scoring to eligible `snodo recon` CLI runs using the shared MCP recon policy. Fixes #1367
+
 - Record local shadow-scorer comparisons alongside Jev for eligible single-agent recon without changing the chosen model. Fixes #1366
 
 - Read per-model recon history from current and rotated audit logs for scorer statistics. Fixes #1363
