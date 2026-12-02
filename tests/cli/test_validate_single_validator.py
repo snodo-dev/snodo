@@ -88,3 +88,29 @@ def test_validate_never_touches_the_verdict_cache(validate_project, capsys):
     with patch("snodo.validators.runner.run_validators", return_value=([], {})) as run:
         _invoke(validate_project, capsys)
     assert "verdict_cache" not in run.call_args.kwargs
+
+
+def test_validate_human_mode_prints_validator_progress_to_stderr(validate_project, capsys):
+    def run(**kwargs):
+        callback = kwargs.get("progress_cb")
+        assert callback is not None
+        callback("    security: started")
+        callback("    security: tool call: inspect")
+        callback("    security: finished")
+        return [], {}
+
+    with patch("snodo.validators.runner.run_validators", side_effect=run) as runner:
+        _invoke(validate_project, capsys, json=False)
+
+    assert runner.call_args.kwargs["progress_cb"] is not None
+    captured = capsys.readouterr()
+    assert "security: started (model configured/model)" in captured.err
+    assert "security: finished" in captured.err
+    assert "tool call" not in captured.err
+
+
+def test_validate_json_mode_does_not_supply_progress_callback(validate_project, capsys):
+    with patch("snodo.validators.runner.run_validators", return_value=([], {})) as runner:
+        _invoke(validate_project, capsys, json=True)
+
+    assert "progress_cb" not in runner.call_args.kwargs

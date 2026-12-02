@@ -180,6 +180,28 @@ def validate_command(args) -> int:
     workspace = WorkspaceMCP(project_root)
     git = GitMCP(project_root)
 
+    progress_callback = None
+    if not json_out:
+        selected_models = {
+            validator.validator_id: validator.model or validator_model
+            for validator in validators
+        }
+
+        def progress_callback(message: str) -> None:
+            """Show only validator lifecycle and model-selection progress."""
+            stripped = message.strip()
+            if ": model selected " in stripped:
+                validator_id, detail = stripped.split(": model selected ", 1)
+                model = detail.split(" (decided_by=", 1)[0]
+                selected_models[validator_id] = model
+                print(message, file=sys.stderr, flush=True)
+            elif stripped.endswith(": started"):
+                validator_id = stripped.split(": started", 1)[0].strip()
+                model = selected_models.get(validator_id, validator_model)
+                print(f"    {validator_id}: started (model {model})", file=sys.stderr, flush=True)
+            elif stripped.endswith(": finished"):
+                print(message, file=sys.stderr, flush=True)
+
     results, _ = run_validators(
         protocol=protocol,
         validators=validators,
@@ -193,6 +215,7 @@ def validate_command(args) -> int:
         current_mode=mode_id,
         session_id="",
         audit_log=None,
+        **({"progress_cb": progress_callback} if progress_callback is not None else {}),
         # A validate invocation is a fresh judgement; never read or write verdict cache.
     )
 
