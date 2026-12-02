@@ -278,7 +278,7 @@ def check_configured_models(
 
     jev_result = _check_jev_selection()
 
-    if not results and jev_result is None:
+    if not results and (jev_result is None or (jev_result[0] is None and "not enabled" in (jev_result[2] or ""))):
         print("No models configured.")
         return 0
 
@@ -305,20 +305,17 @@ def check_configured_models(
 
 
 def _check_jev_selection():
-    """Exercise Jev only when the project's readable protocol enables it."""
-    try:
-        from pathlib import Path
-        from snodo.infrastructure.paths import resolve_project_root
-        from snodo.protocols import load_protocol
-        root = resolve_project_root()
-        if root is None:
-            return None
-        protocol = load_protocol(Path(root) / ".snodo" / "protocol.yml")
-        selection = protocol.model_selection if protocol else None
-    except Exception:
-        return None
+    """Exercise Jev or report the effective selection state neutrally."""
+    from pathlib import Path
+    from snodo.infrastructure.paths import resolve_project_root
+    from snodo.model_selection_config import resolve_model_selection
+
+    root = resolve_project_root()
+    selection, invalid_reason = resolve_model_selection(Path(root or Path.cwd()))
+    if invalid_reason:
+        return None, [], f"model_selection in user config is invalid: {invalid_reason}"
     if not selection or selection.selector != "jev":
-        return None
+        return None, [], "Jev is not enabled; set model_selection in your user config to enable it"
     activities = list(selection.applied_to or [])
     try:
         from snodo_validator_tool_jev.selector import choose_model
