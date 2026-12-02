@@ -16,7 +16,7 @@
       "judged": false
     },
     "2.1_validator-shadow-record": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a74a7ab3aa1f5f2a"
@@ -36,6 +36,6 @@
   },
   "integration": {
     "branch": "plan/validator-shadow-scorer/integration",
-    "base_sha": "4945bb5d6f647c1d31d053466c61594d17a46337"
+    "base_sha": "359df4a5d43a9a5bf81266ac073c478c1c042577"
   }
 }
