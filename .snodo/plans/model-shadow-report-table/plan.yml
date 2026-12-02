@@ -1,0 +1,13 @@
+intent: Make snodo models shadow-report easier to read with real table structure and
+  explain why the scorer abstained, and add --json for machine consumers.
+name: model-shadow-report-table
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_report_abstain_reasons
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_report_table_and_json

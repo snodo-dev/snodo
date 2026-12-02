@@ -1,0 +1,16 @@
+{
+  "tasks": {
+    "1.1_report_abstain_reasons": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5c11a2658b34a0c1"
+    },
+    "2.1_report_table_and_json": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "57f4bccd1e0fe867"
+    }
+  }
+}
