@@ -276,7 +276,9 @@ def check_configured_models(
             detail = "; ".join(details)
             results.append((role, model, True, detail))
 
-    if not results:
+    jev_result = _check_jev_selection()
+
+    if not results and jev_result is None:
         print("No models configured.")
         return 0
 
@@ -289,4 +291,47 @@ def check_configured_models(
             print(f"  NOT CHECKABLE {model} ({role}): {reason}")
         else:
             print(f"  FAILED   {model} ({role}): {reason}")
-    return 0 if all(healthy is not False for _, _, healthy, _ in results) else 1
+    if jev_result is not None:
+        healthy, activities, reason = jev_result
+        label = ", ".join(activities) if activities else "no activities"
+        if healthy:
+            print(f"  OK       Jev ({label})")
+        elif healthy is None:
+            print(f"  NOT CHECKABLE Jev ({label}): {reason}")
+        else:
+            print(f"  FAILED   Jev ({label}): {reason}")
+    failed_models = any(healthy is False for _, _, healthy, _ in results)
+    return 1 if failed_models or (jev_result is not None and jev_result[0] is False) else 0
+
+
+def _check_jev_selection():
+    """Exercise Jev only when the project's readable protocol enables it."""
+    try:
+        from pathlib import Path
+        from snodo.infrastructure.paths import resolve_project_root
+        from snodo.protocols import load_protocol
+        root = resolve_project_root()
+        if root is None:
+            return None
+        protocol = load_protocol(Path(root) / ".snodo" / "protocol.yml")
+        selection = protocol.model_selection if protocol else None
+    except Exception:
+        return None
+    if not selection or selection.selector != "jev":
+        return None
+    activities = list(selection.applied_to or [])
+    try:
+        from snodo_validator_tool_jev.selector import choose_model
+    except ImportError:
+        return None, activities, "Install the optional Jev package: pip install snodo-validator-tool-jev"
+    try:
+        choice = choose_model(
+            ["openai/gpt-4o-mini", "anthropic/claude-3-haiku"],
+            selection.objective,
+            "Choose the best candidate for a brief harmless model-selection connectivity check.",
+        )
+    except Exception:
+        return False, activities, "Jev chooser call failed; check the configured endpoint and credentials"
+    if choice.decided_by == "jev":
+        return True, activities, None
+    return False, activities, _single_line_reason(choice.reason)
