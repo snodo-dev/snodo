@@ -69,7 +69,7 @@ def test_models_check_invalid_user_selection_is_not_checkable(monkeypatch, capsy
     assert "NOT CHECKABLE Jev (no activities): model_selection in user config is invalid: invalid selector" in output
 
 
-def test_models_check_no_models_stays_unchanged_when_jev_disabled(monkeypatch, capsys):
+def test_models_check_without_model_selection_adds_nothing(monkeypatch, capsys):
     monkeypatch.setattr("snodo.infrastructure.paths.resolve_project_root", lambda: "/project")
     monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda root: (None, None))
     result = models_check.check_configured_models(lambda: [], lambda *a, **k: None)
