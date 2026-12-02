@@ -7,7 +7,7 @@
       "spec_hash": "5c11a2658b34a0c1"
     },
     "2.1_report_table_and_json": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "4a26349c30b3b664"
@@ -15,6 +15,6 @@
   },
   "integration": {
     "branch": "plan/model-shadow-report-table/integration",
-    "base_sha": "0d84ac3ece3af06ce5144b39fd3fa4cb7d4f5c29"
+    "base_sha": "ba8dae38f8b9f5faa6dfa142cdb660c2e545fcdf"
   }
 }
