@@ -56,6 +56,8 @@ class ReconToolHandler:
         )
 
         model_choice = None
+        selection = None
+        candidates = []
         if not (isinstance(explicit_agents, list) and explicit_agents) and len(agents) == 1 and len(agents[0]) > 1:
             try:
                 from pathlib import Path
@@ -89,6 +91,32 @@ class ReconToolHandler:
             )
         except ReconError as e:
             raise MCPError(str(e)) from e
+
+        if selection and getattr(selection, "scorer", "off") == "shadow" and model_choice is not None:
+            try:
+                from datetime import datetime, timezone
+                from snodo.infrastructure.model_history import get_model_history
+                from snodo.infrastructure.model_scorer import score_models
+                from snodo.infrastructure.model_selection_shadow import append_record
+
+                stats = get_model_history(self.project_root, activity="recon", models=candidates)
+                scored = score_models(stats, candidates, selection.objective)
+                append_record({
+                    "ts": datetime.now(timezone.utc).isoformat(),
+                    "activity": "recon",
+                    "subject_id": recon_id,
+                    "objective": selection.objective,
+                    "candidates": candidates,
+                    "jev_pick": model_choice.model,
+                    "jev_probability": model_choice.probability,
+                    "jev_decided_by": model_choice.decided_by,
+                    "scorer_pick": scored.pick,
+                    "scorer_abstained": scored.abstained,
+                    "scorer_reason": scored.reason,
+                }, Path(self.project_root) / ".snodo" / "model_selection_shadow.jsonl")
+            except Exception:
+                import sys
+                print("\033[33mWarning: shadow model scoring failed; recon selection is unchanged.\033[0m", file=sys.stderr)
 
         return {
             "recon_id": recon_id,

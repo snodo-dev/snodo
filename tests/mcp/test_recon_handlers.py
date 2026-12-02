@@ -353,3 +353,47 @@ class TestReconModelSelection:
         choice.assert_not_called()
         assert submitted == [["m1", "m2", "m3"]]
         assert "Warning:" in capsys.readouterr().err
+
+    def test_shadow_records_both_picks_without_changing_order(self, tmp_path):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        selection = SimpleNamespace(selector="jev", applied_to=["recon"], objective="quality", scorer="shadow")
+        chooser = Mock(return_value=SimpleNamespace(model="m2", decided_by="jev", probability=0.8, reason=""))
+        with patch("snodo.infrastructure.model_history.get_model_history", return_value=[]), \
+             patch("snodo.infrastructure.model_scorer.score_models", return_value=SimpleNamespace(pick="m1", abstained=False, reason="", scores={"m1": 1, "m2": 0})), \
+             patch("snodo.infrastructure.model_selection_shadow.append_record") as append:
+            choice, submitted, result = self._run(selection=selection, chooser=chooser)
+        assert submitted == [["m2", "m1", "m3"]]
+        assert result["agents"] == ["m2"]
+        append.assert_called_once()
+        record = append.call_args.args[0]
+        assert record["subject_id"] == "recon-test"
+        assert record["jev_pick"] == "m2"
+        assert record["scorer_pick"] == "m1"
+        assert record["jev_decided_by"] == "jev"
+
+    @pytest.mark.parametrize("decided_by,abstained,expected", [("default", False, "no_jev"), ("jev", True, "abstain")])
+    def test_shadow_records_default_and_abstention(self, decided_by, abstained, expected):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        selection = SimpleNamespace(selector="jev", applied_to=["recon"], objective="quality", scorer="shadow")
+        chooser = Mock(return_value=SimpleNamespace(model="m1", decided_by=decided_by, probability=None, reason="fallback"))
+        with patch("snodo.infrastructure.model_history.get_model_history", return_value=[]), \
+             patch("snodo.infrastructure.model_scorer.score_models", return_value=SimpleNamespace(pick=None, abstained=abstained, reason="not enough data", scores={})), \
+             patch("snodo.infrastructure.model_selection_shadow.append_record") as append:
+            _, submitted, result = self._run(selection=selection, chooser=chooser)
+        assert submitted == [["m1", "m2", "m3"]]
+        assert result["recon_id"] == "recon-test"
+        assert append.call_args.args[0]["jev_decided_by"] == decided_by
+        assert append.call_args.args[0]["scorer_abstained"] is abstained
+
+    def test_shadow_failure_warns_once_and_preserves_result(self, capsys):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        selection = SimpleNamespace(selector="jev", applied_to=["recon"], objective="quality", scorer="shadow")
+        chooser = Mock(return_value=SimpleNamespace(model="m2", decided_by="jev", probability=0.8, reason=""))
+        with patch("snodo.infrastructure.model_history.get_model_history", side_effect=RuntimeError("broken")):
+            _, submitted, result = self._run(selection=selection, chooser=chooser)
+        assert submitted == [["m2", "m1", "m3"]]
+        assert result["agents"] == ["m2"]
+        assert capsys.readouterr().err.count("Warning:") == 1

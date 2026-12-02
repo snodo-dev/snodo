@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Record local shadow-scorer comparisons alongside Jev for eligible single-agent recon without changing the chosen model. Fixes #1366
+
 - Read per-model recon history from current and rotated audit logs for scorer statistics. Fixes #1363
 
 - Add a deterministic history-based model scorer with abstention for insufficient or incomplete candidate statistics. Fixes #1361
