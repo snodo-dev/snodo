@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_diverse-pick-helper": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9947f27562f2f346"
@@ -24,5 +24,9 @@
       "depth": 0,
       "spec_hash": "4b428773090e5c13"
     }
+  },
+  "integration": {
+    "branch": "plan/recon-diverse-fanout/integration",
+    "base_sha": "ef336f4a7b22686f04d3d5d9e6ae579f7eb6da2f"
   }
 }
