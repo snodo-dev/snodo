@@ -1,13 +1,13 @@
 {
   "tasks": {
     "1.1_coder-recon-model-notes": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d2ccf404c97660d4"
     },
     "1.2_coder-model-shadow-helper": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "806fa9225bfaaf05"
@@ -36,5 +36,9 @@
       "depth": 0,
       "spec_hash": "fc4f6e60d078e173"
     }
+  },
+  "integration": {
+    "branch": "plan/jev-coder-selection/integration",
+    "base_sha": "a533382cb3c4a96ac94b9ce6066703ac3c53ede2"
   }
 }
