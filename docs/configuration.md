@@ -63,14 +63,14 @@ Snodo user-config settings; current callers do not read them.
 
 Set `model_selection` once at the top level of `~/.snodo/config.yml`, alongside
 `llm` and `model`. The selector accepts `jev`; objectives are `quality`,
-`success_rate`, `cost`, `speed`, or `balanced`; activities include `recon` and
-`validators`; and scorers are `off` or `shadow`.
+`success_rate`, `cost`, `speed`, or `balanced`; activities include `recon`,
+`coder`, and `validators`; and scorers are `off` or `shadow`.
 
 ```yaml
 model_selection:
   selector: jev
   objective: balanced
-  applied_to: [validators]
+  applied_to: [coder, validators]
   scorer: off
 
 llm:
@@ -83,24 +83,29 @@ llm:
 ```
 
 For validators, Jev chooses separately for each eligible validator and task from
-`llm.validator.models`. Candidates can be model names or mappings with `model`
-and an optional `note`. Jev is given the note when present; otherwise Snodo uses
-the model's catalog description, then its bare name. Catalog descriptions can
-include the name, description, family, open-weights status, context size,
-reasoning and tool-use support, and input/output price.
+`llm.validator.models`. For the coder, Jev chooses from `llm.coder.models` once
+per task; that choice stays in effect across retries. Candidate entries for
+coder, recon, and validators may be model names or mappings with `model` and an
+optional `note`. Jev receives the note when present; otherwise it receives the
+model's models.dev description line.
 
 The effective model precedence is: an authorized `set_model` override, a model
 pinned on the validator, Jev selection, then `llm.validator.model` (or the
 usual top-level model default). Validators with their own model or a `set_model`
 override are not selected. If Jev cannot decide, Snodo uses
-`llm.validator.model` and prints one warning per validation pass. With `scorer: shadow`, eligible Jev validator decisions are compared locally
-with a history-based scorer and appended to
-`.snodo/model_selection_shadow.jsonl` under activity `validators`. The scorer
-uses job usage records for configured candidate models: call count, successful
+`llm.validator.model` and prints one warning per validation pass. The coder
+precedence is `--model`, the mode's `coder_config.model`, Jev selection,
+`llm.coder.model`, then the default model. If Jev cannot decide, Snodo uses
+`llm.coder.model` or the default and prints a yellow warning. With
+`scorer: shadow`, eligible Jev decisions are compared locally with a history-based
+scorer and appended to `.snodo/model_selection_shadow.jsonl` by activity. A
+coder activity appears in `snodo models shadow-report` once coder records exist.
+Selection audit records are not available yet. The scorer uses job usage records for configured candidate models: call count, successful
 call outcomes, median duration, tokens, and catalog-priced cost. “Success” means
 the model call completed; it does not mean the validator judged correctly. The
-scorer abstains if any candidate has fewer than 10 recorded calls, has no
-statistics, or lacks a metric required by the objective. Shadow scoring does
+scorer abstains until each candidate has at least 10 recorded calls; it also
+abstains when a candidate has no statistics or lacks a metric required by the
+objective. Shadow scoring does
 not change the model Jev selected.
 
 A project's `.snodo/protocol.yml` may also include `model_selection`. When it
@@ -238,7 +243,7 @@ validator's own `model` setting takes precedence over the configured role model.
 |---|---:|---|
 | `llm.num_retries` | `3` | LiteLLM retry count for transient errors (0–10). |
 | `llm.coder.model` | unset | Coder model; falls back to `model`. |
-| `llm.coder.models` | `[]` | Candidates for a future selector; entries may be model names or mappings with `model` and an optional `note`. |
+| `llm.coder.models` | `[]` | Candidate models for Jev selection when `model_selection.applied_to` includes `coder`; entries may be model names or mappings with `model` and an optional `note`. |
 | `llm.coder.sandboxed` | `false` | Run coder against a discarded copy of the task workspace. |
 | `llm.coder.max_tokens` | `16000` | Coder completion token budget; minimum 1. |
 | `llm.coder.max_tool_turns` | `6` | Coder tool-turn limit (1–200). |

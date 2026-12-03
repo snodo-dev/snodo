@@ -192,6 +192,26 @@ a migration or isolating a provider-specific failure. A pin is a coder-model
 override for that run; it is not a change to project configuration and does not
 silently change the validator or classifier configuration.
 
+## Select a coder model with Jev
+
+Add candidate models under `llm.coder.models` in the project's configuration.
+Entries can be model names or mappings with `model` and an optional `note`.
+Set `model_selection.applied_to` to include `coder` to enable Jev selection.
+The choice is made once for each task and stays in effect across that task's
+retries.
+
+The coder model precedence is `--model`, the mode's `coder_config.model`, Jev
+selection, `llm.coder.model`, then the default model. When Jev cannot decide,
+Snodo uses `llm.coder.model` or the default model and prints a yellow warning.
+
+Coder and recon candidates accept notes just like validator candidates. Jev
+receives the note as the candidate description when one is set; otherwise it
+receives the model's models.dev description line.
+
+With `scorer: shadow`, `snodo models shadow-report` includes a coder activity
+after coder records exist. The scorer abstains until every candidate has at
+least 10 recorded calls. Selection audit records are not available yet.
+
 ## Propose a model change
 
 Use `propose_set_model` when the scope should change beyond an individual run.
