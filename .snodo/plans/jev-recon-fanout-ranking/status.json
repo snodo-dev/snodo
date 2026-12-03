@@ -19,7 +19,7 @@
       "spec_hash": "c2a1b2f3706a5c57"
     },
     "3.2_mcp-recon-fanout": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e5570b3c8912af05"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/jev-recon-fanout-ranking/integration",
-    "base_sha": "1174896b8210fd61a934d44552379b0ade841d07"
+    "base_sha": "a0d277a0d157c787147e0b6a8df19f8aa310308a"
   }
 }
