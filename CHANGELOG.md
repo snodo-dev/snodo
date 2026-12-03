@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.30.0] — 2026-12-03
+
 - Parenthesize the repo protocol path in the web protocol tests. Fixes #1398
 
 - Select the golden tests when snapshots or their helpers change in the gate. Fixes #1397
