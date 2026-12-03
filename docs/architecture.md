@@ -31,8 +31,8 @@ The 2+N model underlies everything: **2** human-in-control roles (producer and r
 
 ## Package map
 
-A uv workspace of packages, all under the `snodo.*` namespace, plus the root
-CLI/TUI package.
+A uv workspace of Python packages under the `snodo.*` namespace, plus the root
+CLI/TUI package and the standalone TypeScript guard package.
 
 | Package | Responsibility | Key modules |
 |---------|---------------|-------------|
@@ -45,6 +45,7 @@ CLI/TUI package.
 | **snodo-provider-github** | GitHub code-host integration | GitHub provider implementation |
 | **snodo-provider-gitlab** | GitLab code-host integration | GitLab provider implementation |
 | **snodo-validator-tool-jev** | Optional TypeSafe Jev decision-model tool for opted-in LLM validators | `decide` validator tool plugin |
+| **snodo-guard** | TypeScript guard package | `packages/snodo-guard/src/index.ts` |
 
 Two persistent stores, both user-global under `SNODO_HOME` (not per-project — task
 execution may run inside a git worktree, so project-relative state would fragment):
