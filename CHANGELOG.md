@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Select the coder model per task with Jev when configured. Fixes #1401
+
 - Add coder model history and best-effort shadow records; report coder decisions alongside other activities. Fixes #1400
 
 - Allow coder and recon model candidates to include notes. Fixes #1399

@@ -1,0 +1,85 @@
+"""Best-effort Jev selection for coder models."""
+
+import sys
+from pathlib import Path
+
+
+def select_coder_model(
+    project_root, task_text, candidates_config, default_model, explicit_model=None, progress=None
+):
+    """Return the explicit, selected, or configured coder model."""
+    if explicit_model is not None:
+        return explicit_model
+    try:
+        from snodo.model_selection_config import resolve_model_selection
+
+        selection, _reason = resolve_model_selection(Path(project_root))
+    except Exception:
+        return default_model
+    if not selection or selection.selector != "jev" or "coder" not in selection.applied_to:
+        return default_model
+    try:
+        candidates = list(dict.fromkeys(candidates_config.model_names()))
+    except Exception:
+        return default_model
+    if len(candidates) < 2:
+        return default_model
+    try:
+        notes = candidates_config.model_notes()
+    except Exception:
+        notes = {}
+    try:
+        from snodo.infrastructure.model_catalog import describe
+    except Exception:
+        describe = None
+    descriptions = {}
+    for model in candidates:
+        try:
+            descriptions[model] = notes.get(model) or (describe(model) if describe else None)
+        except Exception:
+            descriptions[model] = notes.get(model)
+    try:
+        from snodo_validator_tool_jev.selector import choose_model
+
+        choice = choose_model(candidates, selection.objective, task_text, descriptions=descriptions)
+        if choice.decided_by != "default" and choice.model in candidates:
+            chosen = choice.model
+            if progress:
+                progress(
+                    f"model selected {chosen} (decided_by=jev, p={choice.probability:.2f})"
+                )
+        else:
+            chosen = default_model
+            _warn_fallback()
+    except Exception:
+        choice = None
+        chosen = default_model
+        _warn_fallback()
+    if getattr(selection, "scorer", "off") == "shadow":
+        try:
+            from snodo.infrastructure.coder_model_shadow import (
+                read_coder_history,
+                record_coder_shadow,
+            )
+
+            history = read_coder_history(project_root, candidates)
+            record_coder_shadow(
+                project_root,
+                "coder",
+                selection.objective,
+                candidates,
+                getattr(choice, "model", None),
+                getattr(choice, "decided_by", "default"),
+                getattr(choice, "probability", None),
+                history,
+            )
+        except Exception:  # noqa: S110 — shadow work is best-effort
+            pass
+    return chosen
+
+
+def _warn_fallback():
+    print(
+        "\033[33mWarning: Jev model selection could not decide; using the configured coder model.\033[0m",
+        file=sys.stderr,
+    )

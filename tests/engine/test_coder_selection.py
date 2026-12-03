@@ -1,0 +1,133 @@
+import sys
+import types
+from types import SimpleNamespace
+
+import pytest
+
+from snodo.coder_model_selection import select_coder_model
+
+
+class Candidates:
+    def __init__(self, names=("alpha", "beta"), notes=None):
+        self.names = list(names)
+        self.notes = notes or {}
+
+    def model_names(self):
+        return self.names
+
+    def model_notes(self):
+        return self.notes
+
+
+def policy(monkeypatch, *, applies=("coder",), scorer="off"):
+    result = SimpleNamespace(
+        selector="jev", objective="quality", applied_to=applies, scorer=scorer
+    )
+    monkeypatch.setattr(
+        "snodo.model_selection_config.resolve_model_selection",
+        lambda _root: (result, None),
+    )
+    return result
+
+
+def chooser(monkeypatch, function):
+    module = types.ModuleType("snodo_validator_tool_jev.selector")
+    module.choose_model = function
+    monkeypatch.setitem(sys.modules, "snodo_validator_tool_jev.selector", module)
+
+
+def choice(model="beta", decided_by="jev", probability=0.71):
+    return SimpleNamespace(model=model, decided_by=decided_by, probability=probability)
+
+
+def test_selects_candidate_and_reports_progress(tmp_path, monkeypatch):
+    policy(monkeypatch)
+    chooser(monkeypatch, lambda *_args, **_kwargs: choice())
+    messages = []
+    result = select_coder_model(tmp_path, "task", Candidates(), "alpha", progress=messages.append)
+    assert result == "beta"
+    assert messages == ["model selected beta (decided_by=jev, p=0.71)"]
+
+
+def test_explicit_model_wins_without_chooser(tmp_path, monkeypatch):
+    chooser(monkeypatch, lambda *_args, **_kwargs: pytest.fail("chooser called"))
+    assert select_coder_model(tmp_path, "task", Candidates(), "alpha", "custom") == "custom"
+
+
+def test_single_candidate_skips_selection(tmp_path, monkeypatch):
+    policy(monkeypatch)
+    chooser(monkeypatch, lambda *_args, **_kwargs: pytest.fail("chooser called"))
+    assert select_coder_model(tmp_path, "task", Candidates(("alpha",)), "alpha") == "alpha"
+
+
+def test_policy_without_coder_skips_selection(tmp_path, monkeypatch):
+    policy(monkeypatch, applies=("recon",))
+    chooser(monkeypatch, lambda *_args, **_kwargs: pytest.fail("chooser called"))
+    assert select_coder_model(tmp_path, "task", Candidates(), "alpha") == "alpha"
+
+
+@pytest.mark.parametrize("answer", [None, "default"])
+def test_chooser_failure_or_default_warns_once(tmp_path, monkeypatch, capsys, answer):
+    policy(monkeypatch)
+
+    def choose(*_args, **_kwargs):
+        if answer is None:
+            raise RuntimeError("unavailable")
+        return choice(decided_by=answer)
+
+    chooser(monkeypatch, choose)
+    assert select_coder_model(tmp_path, "task", Candidates(), "alpha") == "alpha"
+    assert capsys.readouterr().err.count("Jev model selection could not decide; using the configured coder model.") == 1
+
+
+def test_outside_candidate_falls_back_with_warning(tmp_path, monkeypatch, capsys):
+    policy(monkeypatch)
+    chooser(monkeypatch, lambda *_args, **_kwargs: choice("other"))
+    assert select_coder_model(tmp_path, "task", Candidates(), "alpha") == "alpha"
+    assert capsys.readouterr().err.count("Jev model selection could not decide; using the configured coder model.") == 1
+
+
+def test_unreadable_policy_falls_back(tmp_path, monkeypatch):
+    monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda *_: (_ for _ in ()).throw(OSError()))
+    assert select_coder_model(tmp_path, "task", Candidates(), "alpha") == "alpha"
+
+
+@pytest.mark.parametrize("scorer,expected", [("shadow", 1), ("off", 0)])
+def test_shadow_recording_is_policy_controlled(tmp_path, monkeypatch, scorer, expected):
+    policy(monkeypatch, scorer=scorer)
+    chooser(monkeypatch, lambda *_args, **_kwargs: choice())
+    calls = []
+    shadow = types.ModuleType("snodo.infrastructure.coder_model_shadow")
+    shadow.read_coder_history = lambda *_args: []
+    shadow.record_coder_shadow = lambda *args: calls.append(args)
+    monkeypatch.setitem(sys.modules, shadow.__name__, shadow)
+    assert select_coder_model(tmp_path, "task", Candidates(), "alpha") == "beta"
+    assert len(calls) == expected
+
+
+@pytest.mark.parametrize("failure", ["read", "write"])
+def test_shadow_errors_do_not_change_model(tmp_path, monkeypatch, failure):
+    policy(monkeypatch, scorer="shadow")
+    chooser(monkeypatch, lambda *_args, **_kwargs: choice())
+    shadow = types.ModuleType("snodo.infrastructure.coder_model_shadow")
+    shadow.read_coder_history = lambda *_args: (_ for _ in ()).throw(OSError()) if failure == "read" else []
+    shadow.record_coder_shadow = lambda *_args: (_ for _ in ()).throw(OSError())
+    monkeypatch.setitem(sys.modules, shadow.__name__, shadow)
+    assert select_coder_model(tmp_path, "task", Candidates(), "alpha") == "beta"
+
+
+def test_notes_and_catalog_descriptions_reach_chooser(tmp_path, monkeypatch):
+    policy(monkeypatch)
+    config = Candidates(notes={"alpha": "note alpha"})
+    catalog = types.ModuleType("snodo.infrastructure.model_catalog")
+    catalog.describe = lambda model: f"catalog {model}"
+    monkeypatch.setitem(sys.modules, catalog.__name__, catalog)
+    received = {}
+
+    def choose(_candidates, _objective, _task, *, descriptions):
+        received.update(descriptions)
+        return choice()
+
+    chooser(monkeypatch, choose)
+    assert select_coder_model(tmp_path, "task", config, "alpha") == "beta"
+    assert received == {"alpha": "note alpha", "beta": "catalog beta"}
