@@ -1,0 +1,682 @@
+[
+  {
+    "expected": {
+      "action": "proceed",
+      "blocker_count": 0,
+      "consensus_achieved": true,
+      "pass_count": 3,
+      "total_count": 3,
+      "warn_count": 0
+    },
+    "name": "unanimous_all_pass",
+    "phase": "post_execute",
+    "policy": "unanimous",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "escalate",
+      "blocker_count": 0,
+      "consensus_achieved": false,
+      "pass_count": 2,
+      "total_count": 3,
+      "warn_count": 1
+    },
+    "name": "unanimous_mixed_pass_warn",
+    "phase": "post_execute",
+    "policy": "unanimous",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "warn"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "halt",
+      "blocker_count": 1,
+      "consensus_achieved": false,
+      "pass_count": 2,
+      "total_count": 3,
+      "warn_count": 0
+    },
+    "name": "unanimous_blocker",
+    "phase": "post_execute",
+    "policy": "unanimous",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "blocker"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "halt",
+      "blocker_count": 1,
+      "consensus_achieved": false,
+      "pass_count": 1,
+      "total_count": 2,
+      "warn_count": 0
+    },
+    "name": "unanimous_errored_validator",
+    "phase": "post_execute",
+    "policy": "unanimous",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": true,
+        "severity": "blocker"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "proceed",
+      "blocker_count": 0,
+      "consensus_achieved": true,
+      "pass_count": 1,
+      "total_count": 1,
+      "warn_count": 0
+    },
+    "name": "unanimous_single_pass",
+    "phase": "post_execute",
+    "policy": "unanimous",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "escalate",
+      "blocker_count": 0,
+      "consensus_achieved": false,
+      "pass_count": 0,
+      "total_count": 1,
+      "warn_count": 1
+    },
+    "name": "unanimous_single_warn",
+    "phase": "post_execute",
+    "policy": "unanimous",
+    "results": [
+      {
+        "error": false,
+        "severity": "warn"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "halt",
+      "blocker_count": 0,
+      "consensus_achieved": false,
+      "pass_count": 0,
+      "total_count": 0,
+      "warn_count": 0
+    },
+    "name": "unanimous_empty",
+    "phase": "post_execute",
+    "policy": "unanimous",
+    "results": []
+  },
+  {
+    "expected": {
+      "action": "proceed",
+      "blocker_count": 0,
+      "consensus_achieved": true,
+      "pass_count": 3,
+      "total_count": 3,
+      "warn_count": 0
+    },
+    "name": "majority_all_pass",
+    "phase": "post_execute",
+    "policy": "majority",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "log",
+      "blocker_count": 0,
+      "consensus_achieved": true,
+      "pass_count": 2,
+      "total_count": 3,
+      "warn_count": 1
+    },
+    "name": "majority_mixed_pass_warn",
+    "phase": "post_execute",
+    "policy": "majority",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "warn"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "halt",
+      "blocker_count": 1,
+      "consensus_achieved": false,
+      "pass_count": 2,
+      "total_count": 3,
+      "warn_count": 0
+    },
+    "name": "majority_blocker",
+    "phase": "post_execute",
+    "policy": "majority",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "blocker"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "halt",
+      "blocker_count": 1,
+      "consensus_achieved": false,
+      "pass_count": 1,
+      "total_count": 2,
+      "warn_count": 0
+    },
+    "name": "majority_errored_validator",
+    "phase": "post_execute",
+    "policy": "majority",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": true,
+        "severity": "blocker"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "proceed",
+      "blocker_count": 0,
+      "consensus_achieved": true,
+      "pass_count": 1,
+      "total_count": 1,
+      "warn_count": 0
+    },
+    "name": "majority_single_pass",
+    "phase": "post_execute",
+    "policy": "majority",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "escalate",
+      "blocker_count": 0,
+      "consensus_achieved": false,
+      "pass_count": 0,
+      "total_count": 1,
+      "warn_count": 1
+    },
+    "name": "majority_single_warn",
+    "phase": "post_execute",
+    "policy": "majority",
+    "results": [
+      {
+        "error": false,
+        "severity": "warn"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "halt",
+      "blocker_count": 0,
+      "consensus_achieved": false,
+      "pass_count": 0,
+      "total_count": 0,
+      "warn_count": 0
+    },
+    "name": "majority_empty",
+    "phase": "post_execute",
+    "policy": "majority",
+    "results": []
+  },
+  {
+    "expected": {
+      "action": "proceed",
+      "blocker_count": 0,
+      "consensus_achieved": true,
+      "pass_count": 3,
+      "total_count": 3,
+      "warn_count": 0
+    },
+    "name": "quorum_all_pass",
+    "phase": "post_execute",
+    "policy": "quorum",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "escalate",
+      "blocker_count": 0,
+      "consensus_achieved": false,
+      "pass_count": 2,
+      "total_count": 3,
+      "warn_count": 1
+    },
+    "name": "quorum_mixed_pass_warn",
+    "phase": "post_execute",
+    "policy": "quorum",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "warn"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "halt",
+      "blocker_count": 1,
+      "consensus_achieved": false,
+      "pass_count": 2,
+      "total_count": 3,
+      "warn_count": 0
+    },
+    "name": "quorum_blocker",
+    "phase": "post_execute",
+    "policy": "quorum",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "blocker"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "halt",
+      "blocker_count": 1,
+      "consensus_achieved": false,
+      "pass_count": 1,
+      "total_count": 2,
+      "warn_count": 0
+    },
+    "name": "quorum_errored_validator",
+    "phase": "post_execute",
+    "policy": "quorum",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": true,
+        "severity": "blocker"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "proceed",
+      "blocker_count": 0,
+      "consensus_achieved": true,
+      "pass_count": 1,
+      "total_count": 1,
+      "warn_count": 0
+    },
+    "name": "quorum_single_pass",
+    "phase": "post_execute",
+    "policy": "quorum",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "escalate",
+      "blocker_count": 0,
+      "consensus_achieved": false,
+      "pass_count": 0,
+      "total_count": 1,
+      "warn_count": 1
+    },
+    "name": "quorum_single_warn",
+    "phase": "post_execute",
+    "policy": "quorum",
+    "results": [
+      {
+        "error": false,
+        "severity": "warn"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "halt",
+      "blocker_count": 0,
+      "consensus_achieved": false,
+      "pass_count": 0,
+      "total_count": 0,
+      "warn_count": 0
+    },
+    "name": "quorum_empty",
+    "phase": "post_execute",
+    "policy": "quorum",
+    "results": []
+  },
+  {
+    "expected": {
+      "action": "proceed",
+      "blocker_count": 0,
+      "consensus_achieved": true,
+      "pass_count": 3,
+      "total_count": 3,
+      "warn_count": 0
+    },
+    "name": "any_all_pass",
+    "phase": "post_execute",
+    "policy": "any",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "log",
+      "blocker_count": 0,
+      "consensus_achieved": true,
+      "pass_count": 2,
+      "total_count": 3,
+      "warn_count": 1
+    },
+    "name": "any_mixed_pass_warn",
+    "phase": "post_execute",
+    "policy": "any",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "warn"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "halt",
+      "blocker_count": 1,
+      "consensus_achieved": false,
+      "pass_count": 2,
+      "total_count": 3,
+      "warn_count": 0
+    },
+    "name": "any_blocker",
+    "phase": "post_execute",
+    "policy": "any",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "blocker"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "halt",
+      "blocker_count": 1,
+      "consensus_achieved": false,
+      "pass_count": 1,
+      "total_count": 2,
+      "warn_count": 0
+    },
+    "name": "any_errored_validator",
+    "phase": "post_execute",
+    "policy": "any",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": true,
+        "severity": "blocker"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "proceed",
+      "blocker_count": 0,
+      "consensus_achieved": true,
+      "pass_count": 1,
+      "total_count": 1,
+      "warn_count": 0
+    },
+    "name": "any_single_pass",
+    "phase": "post_execute",
+    "policy": "any",
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "escalate",
+      "blocker_count": 0,
+      "consensus_achieved": false,
+      "pass_count": 0,
+      "total_count": 1,
+      "warn_count": 1
+    },
+    "name": "any_single_warn",
+    "phase": "post_execute",
+    "policy": "any",
+    "results": [
+      {
+        "error": false,
+        "severity": "warn"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "halt",
+      "blocker_count": 0,
+      "consensus_achieved": false,
+      "pass_count": 0,
+      "total_count": 0,
+      "warn_count": 0
+    },
+    "name": "any_empty",
+    "phase": "post_execute",
+    "policy": "any",
+    "results": []
+  },
+  {
+    "expected": {
+      "action": "log",
+      "blocker_count": 0,
+      "consensus_achieved": true,
+      "pass_count": 2,
+      "total_count": 3,
+      "warn_count": 1
+    },
+    "name": "quorum_quorum_at_threshold",
+    "phase": "post_execute",
+    "policy": "quorum",
+    "quorum_threshold": 0.6666666666666666,
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "warn"
+      }
+    ]
+  },
+  {
+    "expected": {
+      "action": "escalate",
+      "blocker_count": 0,
+      "consensus_achieved": false,
+      "pass_count": 1,
+      "total_count": 3,
+      "warn_count": 2
+    },
+    "name": "quorum_quorum_below_threshold",
+    "phase": "post_execute",
+    "policy": "quorum",
+    "quorum_threshold": 0.6666666666666666,
+    "results": [
+      {
+        "error": false,
+        "severity": "pass"
+      },
+      {
+        "error": false,
+        "severity": "warn"
+      },
+      {
+        "error": false,
+        "severity": "warn"
+      }
+    ]
+  }
+]

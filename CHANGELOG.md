@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add generated policy conformance fixtures and replay/drift checks for the guard package. Fixes #1411
+
 - Document Jev recon fan-out model selection and configured-order fallback. Fixes #1410
 
 - Pass the configured recon pool to Jev for MCP fan-out ranking. Fixes #1409
