@@ -1,0 +1,40 @@
+{
+  "tasks": {
+    "1.1_coder-recon-model-notes": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d2ccf404c97660d4"
+    },
+    "1.2_coder-model-shadow-helper": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "806fa9225bfaaf05"
+    },
+    "2.1_coder-selection-hook": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "07d320e126418968"
+    },
+    "3.1_recon-selection-notes": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8b888635b5e64edd"
+    },
+    "3.2_models-check-coder": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4e06a6d99aa075a2"
+    },
+    "4.1_coder-selection-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fc4f6e60d078e173"
+    }
+  }
+}

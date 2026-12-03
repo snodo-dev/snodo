@@ -1,0 +1,26 @@
+intent: Let Jev choose the coder model per task from llm.coder.models when model selection
+  is applied to the coder, with candidate notes on coder and recon model lists, shadow
+  records for coder decisions, a coder line in the models check, and docs.
+name: jev-coder-selection
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_coder-recon-model-notes
+  - 1.2_coder-model-shadow-helper
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_coder-selection-hook
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_recon-selection-notes
+  - 3.2_models-check-coder
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_coder-selection-docs
