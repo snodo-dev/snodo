@@ -19,7 +19,7 @@
       "spec_hash": "73a5d01e15e61f9a"
     },
     "3.1_recon-selection-notes": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8b888635b5e64edd"
@@ -28,7 +28,7 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "4e06a6d99aa075a2"
+      "spec_hash": "fe70666f2aaa275e"
     },
     "4.1_coder-selection-docs": {
       "status": "pending",
@@ -40,11 +40,11 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "1e296558fe080200"
+      "spec_hash": "aa777ae102475741"
     }
   },
   "integration": {
     "branch": "plan/jev-coder-selection/integration",
-    "base_sha": "9ee78af77c77a1d24f4287416ae8a696ac874175"
+    "base_sha": "b2f3e593ed57f101fcce49e901c4d4c9d5a3dddd"
   }
 }
