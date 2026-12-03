@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Use diverse Jev-ranked models for recon fan-out lanes. Fixes #1416
 - Add a helper to pick diverse recon models. Fixes #1415
 
 ## [0.30.0] — 2026-12-03

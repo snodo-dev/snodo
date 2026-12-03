@@ -28,8 +28,6 @@ def select_recon_model(project_root, query, lanes, explicit_agents=False, recon_
                 recon_pool = []
         candidates = [m for m in recon_pool if isinstance(m, str) and "luna" not in m.lower()]
         lane_count = len(lanes)
-        if len(candidates) <= lane_count:
-            return metadata
     else:
         candidates = [m for m in lanes[0] if "luna" not in m.lower()]
         lane_count = 1
@@ -74,9 +72,17 @@ def select_recon_model(project_root, query, lanes, explicit_agents=False, recon_
         if choice.decided_by == "default" or len(ranked) < lane_count:
             print("\033[33mWarning: Jev model selection could not rank the recon fan-out; using the configured recon model order.\033[0m", file=sys.stderr)
         else:
-            chosen = ranked[:lane_count]
+            from snodo.recon_model_diversity import pick_diverse_models
+
+            chosen = pick_diverse_models(ranked, lane_count)
             lanes[:] = [[model] for model in chosen]
             metadata.update(fanout_ranked=True, chosen_models=chosen)
+            if len(chosen) < lane_count:
+                print(
+                    f"\033[33mWarning: only {len(chosen)} distinct recon models were available; "
+                    f"running {len(chosen)} fan-out lanes.\033[0m",
+                    file=sys.stderr,
+                )
     elif choice.decided_by == "default":
         print("\033[33mWarning: Jev model selection used its default; using the first configured recon model.\033[0m", file=sys.stderr)
     elif choice.model in lanes[0]:
