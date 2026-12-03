@@ -25,19 +25,19 @@
       "spec_hash": "393ca51d9751cb6a"
     },
     "2.1_ts-policy": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "de1cddd47d84c68b"
     },
     "2.2_ts-config": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "2b7a958f468a0b0e"
     },
     "2.3_ts-judge": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f5d58314add1a6bc"
@@ -81,6 +81,6 @@
   },
   "integration": {
     "branch": "plan/snodo-guard-package/integration",
-    "base_sha": "c401500a4c03fabf2c22f2f9cfc10ce0b5224e0f"
+    "base_sha": "8c83a51998d4b560c9e8a05d99e9b590d8b1d51a"
   }
 }
