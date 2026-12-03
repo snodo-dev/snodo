@@ -126,10 +126,10 @@ def test_undecided_chooser_falls_back_and_continues(loop_setup, monkeypatch, cap
 
 
 def test_retry_run_does_not_reselect_model(loop_setup):
-    """The coder is selected once for the graph, not again during execution."""
+    """A retried graph execution reuses the coder selected for that run."""
     _, chooser, build, _, _ = loop_setup
-    graph = build()
-    graph.compile().invoke({
+    graph = build().compile()
+    initial_state = {
         "task": {"id": "retry-selection", "spec": "Selection task"},
         "current_mode": "work",
         "iteration": 0,
@@ -145,7 +145,14 @@ def test_retry_run_does_not_reselect_model(loop_setup):
         "metadata": {},
         "messages": [],
         "summary": "",
-    })
+    }
+
+    graph.invoke(initial_state)
+
+    # A retry starts the protocol graph again, but coder construction belongs
+    # to graph building and must not invoke Jev a second time.
+    retry_state = {**initial_state, "task": {**initial_state["task"], "id": "retry-selection-2"}}
+    graph.invoke(retry_state)
     assert len(chooser) == 1
 
 
