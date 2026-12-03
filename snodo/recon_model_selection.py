@@ -3,10 +3,11 @@ from pathlib import Path
 import sys
 
 
-def select_recon_model(project_root, query, lanes, explicit_agents=False):
-    """Apply protocol Jev policy to eligible single-lane recon; return selection metadata."""
+def select_recon_model(project_root, query, lanes, explicit_agents=False, recon_pool=None):
+    """Apply protocol Jev policy to eligible recon; return selection metadata."""
     metadata = {"selection": None, "choice": None, "candidates": []}
-    if explicit_agents or len(lanes) != 1 or len(lanes[0]) <= 1:
+    fanout = len(lanes) > 1 and all(len(lane) == 1 for lane in lanes)
+    if explicit_agents or (not fanout and (len(lanes) != 1 or len(lanes[0]) <= 1)):
         return metadata
     try:
         from snodo.model_selection_config import resolve_model_selection
@@ -17,7 +18,21 @@ def select_recon_model(project_root, query, lanes, explicit_agents=False):
         selection = None
     if not selection or selection.selector != "jev" or "recon" not in selection.applied_to:
         return metadata
-    candidates = [m for m in lanes[0] if "luna" not in m.lower()]
+    if fanout:
+        if recon_pool is None:
+            try:
+                from snodo.config import ConfigManager
+                recon_pool = ConfigManager().load().get("llm", {}).get("recon", {}).get("models", [])
+                recon_pool = [item.get("model") if isinstance(item, dict) else item for item in recon_pool]
+            except Exception:
+                recon_pool = []
+        candidates = [m for m in recon_pool if isinstance(m, str) and "luna" not in m.lower()]
+        lane_count = len(lanes)
+        if len(candidates) <= lane_count:
+            return metadata
+    else:
+        candidates = [m for m in lanes[0] if "luna" not in m.lower()]
+        lane_count = 1
     metadata.update(selection=selection, candidates=candidates)
     if len(candidates) <= 1:
         return metadata
@@ -50,7 +65,19 @@ def select_recon_model(project_root, query, lanes, explicit_agents=False):
         print("\033[33mWarning: Jev model chooser is unavailable; using the first configured recon model.\033[0m", file=sys.stderr)
         return metadata
     metadata["choice"] = choice
-    if choice.decided_by == "default":
+    probabilities = getattr(choice, "probabilities", None)
+    if fanout:
+        ranked = sorted(
+            (model for model in candidates if isinstance(probabilities, dict) and model in probabilities),
+            key=lambda model: probabilities[model], reverse=True,
+        )
+        if choice.decided_by == "default" or len(ranked) < lane_count:
+            print("\033[33mWarning: Jev model selection could not rank the recon fan-out; using the configured recon model order.\033[0m", file=sys.stderr)
+        else:
+            chosen = ranked[:lane_count]
+            lanes[:] = [[model] for model in chosen]
+            metadata.update(fanout_ranked=True, chosen_models=chosen)
+    elif choice.decided_by == "default":
         print("\033[33mWarning: Jev model selection used its default; using the first configured recon model.\033[0m", file=sys.stderr)
     elif choice.model in lanes[0]:
         lanes[0] = [choice.model] + [m for m in lanes[0] if m != choice.model]
