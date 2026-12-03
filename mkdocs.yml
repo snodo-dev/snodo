@@ -62,6 +62,7 @@ nav:
       - MCP queue tools: mcp-queues.md
       - Machine interface: machine-interface.md
       - Protocol reference: protocol.md
+      - App guard: guard.md
       - Cloud sync contract: specs/cloud-sync.md
       - Running unattended: running-unattended.md
       - Running Snodo in CI: running-in-ci.md

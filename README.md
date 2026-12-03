@@ -51,6 +51,10 @@ halts the run and cannot be outvoted; every decision is recorded in a
 hash-chained audit log. The cost is one gate run per task, plus the validators'
 model calls.
 
+## Guard a Node or Worker app
+
+The [`@snodo/guard`](packages/snodo-guard/) TypeScript package checks requests and responses around your app’s async model calls. See the [guard guide](docs/guard.md) for setup and result handling.
+
 ## Built with snodo
 
 From v0.19.0, snodo is developed with snodo. Each change to this repository
