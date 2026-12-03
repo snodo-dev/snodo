@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add a helper to pick diverse recon models. Fixes #1415
+
 ## [0.30.0] — 2026-12-03
 
 - Parenthesize the repo protocol path in the web protocol tests. Fixes #1398
