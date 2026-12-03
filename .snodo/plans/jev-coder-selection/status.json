@@ -45,6 +45,6 @@
   },
   "integration": {
     "branch": "plan/jev-coder-selection/integration",
-    "base_sha": "2789a28675bdbc086b735e58f36bd46676ccf9f6"
+    "base_sha": "3df065690d3654c992d14a6f5a644b100f9b6a8b"
   }
 }
