@@ -13,7 +13,7 @@
       "spec_hash": "806fa9225bfaaf05"
     },
     "2.1_coder-selection-hook": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "73a5d01e15e61f9a"
@@ -45,6 +45,6 @@
   },
   "integration": {
     "branch": "plan/jev-coder-selection/integration",
-    "base_sha": "3df065690d3654c992d14a6f5a644b100f9b6a8b"
+    "base_sha": "9ee78af77c77a1d24f4287416ae8a696ac874175"
   }
 }
