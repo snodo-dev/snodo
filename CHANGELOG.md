@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Configure @snodo/guard ES module builds and publish metadata. Fixes #1425
+
 - Add a bounded-concurrency @snodo/guard validator quorum runner for text subjects. Fixes #1424
 
 - Add a fail-closed single-completion judge to @snodo/guard. Fixes #1423

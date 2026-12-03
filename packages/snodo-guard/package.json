@@ -1,9 +1,26 @@
 {
   "name": "@snodo/guard",
-  "version": "0.0.0",
+  "version": "0.30.0",
+  "description": "Protocol validation and disagreement policies for Snodo agents.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/snodo-dev/snodo.git",
+    "directory": "packages/snodo-guard"
+  },
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md", "LICENSE"],
   "scripts": {
+    "build": "tsc -p tsconfig.json",
     "test": "node --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
   }
 }
