@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add a fail-closed single-completion judge to @snodo/guard. Fixes #1423
+
 - Load tool-free protocol validators and disagreement policy in @snodo/guard. Fixes #1422
 
 - Add a pure @snodo/guard disagreement-policy evaluator with shared Python fixture parity tests. Fixes #1421
