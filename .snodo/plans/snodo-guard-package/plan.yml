@@ -1,0 +1,38 @@
+intent: 'Ship @snodo/guard for 0.31.0: an importable TypeScript package that wraps
+  any async call with snodo pre- and post-validators and returns an allowed/blocked
+  result, driven by the same protocol config and the same disagreement-policy semantics
+  as the Python engine, usable from a Node or Cloudflare Worker app.'
+name: snodo-guard-package
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_policy-conformance-fixtures
+  - 1.2_guard-example-protocol
+  - 1.3_guard-adr
+  - 1.4_guard-package-skeleton
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_ts-policy
+  - 2.2_ts-config
+  - 2.3_ts-judge
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_ts-quorum-runner
+  - 3.2_ts-build-config
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_ts-guard-wrapper
+  - 4.2_guard-docs
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_guard-release-wiring
+  - 5.2_guard-example-app

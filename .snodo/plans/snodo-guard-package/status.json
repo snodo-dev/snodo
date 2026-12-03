@@ -1,0 +1,82 @@
+{
+  "tasks": {
+    "1.1_policy-conformance-fixtures": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c5c9921685b8ebb2"
+    },
+    "1.2_guard-example-protocol": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "65e6b5addeceaa29"
+    },
+    "1.3_guard-adr": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "128106ffe430a459"
+    },
+    "1.4_guard-package-skeleton": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "393ca51d9751cb6a"
+    },
+    "2.1_ts-policy": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "de1cddd47d84c68b"
+    },
+    "2.2_ts-config": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2b7a958f468a0b0e"
+    },
+    "2.3_ts-judge": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f5d58314add1a6bc"
+    },
+    "3.1_ts-quorum-runner": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7e5926529b1d2c6c"
+    },
+    "3.2_ts-build-config": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "90bf28fe14adfd12"
+    },
+    "4.1_ts-guard-wrapper": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3335eac52115e1f5"
+    },
+    "4.2_guard-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5de411fe0c2db265"
+    },
+    "5.1_guard-release-wiring": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c1a3f39fe5d74ef4"
+    },
+    "5.2_guard-example-app": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d0fa60329b2a4622"
+    }
+  }
+}
