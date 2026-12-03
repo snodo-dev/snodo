@@ -43,13 +43,13 @@
       "spec_hash": "f5d58314add1a6bc"
     },
     "3.1_ts-quorum-runner": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "7e5926529b1d2c6c"
     },
     "3.2_ts-build-config": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "90bf28fe14adfd12"
@@ -81,6 +81,6 @@
   },
   "integration": {
     "branch": "plan/snodo-guard-package/integration",
-    "base_sha": "8c83a51998d4b560c9e8a05d99e9b590d8b1d51a"
+    "base_sha": "0470868b0a71950bf400ac506a8d77a8bc347286"
   }
 }
