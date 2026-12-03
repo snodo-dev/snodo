@@ -296,7 +296,8 @@ class TestReconModelSelection:
     def test_selected_model_heads_failover_chain(self):
         from types import SimpleNamespace
         choice, submitted, _ = self._run(selection=SimpleNamespace(selector="jev", applied_to=["recon"], objective="quality"))
-        choice.assert_called_once_with(["m1", "m2", "m3"], "quality", "query text")
+        assert choice.call_count == 1
+        assert choice.call_args.args == (["m1", "m2", "m3"], "quality", "query text")
         assert submitted == [["m2", "m1", "m3"]]
 
     @pytest.mark.parametrize("selection,lanes,arguments", [
