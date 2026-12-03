@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Pass recon candidate notes and catalog descriptions to Jev. Fixes #1402
+
 - Select the coder model per task with Jev when configured. Fixes #1401
 
 - Add coder model history and best-effort shadow records; report coder decisions alongside other activities. Fixes #1400

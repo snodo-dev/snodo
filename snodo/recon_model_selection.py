@@ -23,7 +23,29 @@ def select_recon_model(project_root, query, lanes, explicit_agents=False):
         return metadata
     try:
         from snodo_validator_tool_jev.selector import choose_model
-        choice = choose_model(candidates, selection.objective, query)
+        from snodo.infrastructure.config import ReconConfig
+        from snodo.config import ConfigManager
+
+        recon_config = ReconConfig.model_validate(
+            ConfigManager().load().get("llm", {}).get("recon", {})
+        )
+        configured_candidates = recon_config.model_names()
+        notes = recon_config.model_notes()
+        try:
+            from snodo.infrastructure.model_catalog import describe
+        except Exception:
+            describe = None
+        descriptions = {}
+        for model in candidates:
+            if model not in configured_candidates:
+                continue
+            try:
+                description = notes.get(model) or (describe(model) if describe else None)
+            except Exception:
+                description = None
+            if description:
+                descriptions[model] = description
+        choice = choose_model(candidates, selection.objective, query, descriptions=descriptions)
     except ImportError:
         print("\033[33mWarning: Jev model chooser is unavailable; using the first configured recon model.\033[0m", file=sys.stderr)
         return metadata

@@ -43,7 +43,7 @@ def cli_selection(monkeypatch, tmp_path):
     chooser_calls = []
     monkeypatch.setitem(__import__("sys").modules, "snodo_validator_tool_jev", SimpleNamespace())
     monkeypatch.setitem(__import__("sys").modules, "snodo_validator_tool_jev.selector", SimpleNamespace(
-        choose_model=lambda candidates, objective, query: (chooser_calls.append((candidates, objective, query)) or choice),
+        choose_model=lambda candidates, objective, query, **kwargs: (chooser_calls.append((candidates, objective, query, kwargs)) or choice),
     ))
     history_calls, shadow_records = [], []
     monkeypatch.setattr("snodo.infrastructure.model_history.get_model_history", lambda *a, **kw: (history_calls.append(kw) or []))
@@ -59,7 +59,7 @@ def _args(n=None, models=None):
 def test_cli_selects_reorders_and_records_shadow(cli_selection, capsys):
     _, chooser, history, records, _ = cli_selection
     assert recon_cmd.recon_command(_args()) == 0
-    assert chooser == [(["openai/a", "openai/b"], "balanced", "choose a model")]
+    assert chooser == [(["openai/a", "openai/b"], "balanced", "choose a model", {"descriptions": {}})]
     assert Manager.submitted[-1] == [["openai/b", "openai/a"]]
     assert len(records) == 1
     assert history == [{"activity": "recon", "models": ["openai/a", "openai/b"]}]
@@ -101,7 +101,7 @@ def test_cli_uses_user_config_selection_and_records_shadow(cli_selection, monkey
     monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: None)
 
     assert recon_cmd.recon_command(_args()) == 0
-    assert chooser == [(["openai/a", "openai/b"], "balanced", "choose a model")]
+    assert chooser == [(["openai/a", "openai/b"], "balanced", "choose a model", {"descriptions": {}})]
     assert len(records) == 1
     assert history == [{"activity": "recon", "models": ["openai/a", "openai/b"]}]
 
