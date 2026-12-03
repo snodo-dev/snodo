@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add a pure @snodo/guard disagreement-policy evaluator with shared Python fixture parity tests. Fixes #1421
+
 - Record the @snodo/guard TypeScript package contract and its existing outcome semantics. Fixes #1419
 
 - Add the dependency-free @snodo/guard TypeScript package and run its Node tests through the gate. Fixes #1413
