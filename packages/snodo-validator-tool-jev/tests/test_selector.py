@@ -26,8 +26,22 @@ def test_jev_choice_and_probability(monkeypatch):
     monkeypatch.setattr("snodo_validator_tool_jev.httpx.post", post)
     choice = choose_model(["a", "b"], "quality", "task details")
     assert (choice.model, choice.decided_by, choice.probability, choice.reason) == ("b", "jev", 0.8, "")
+    assert choice.probabilities == {"a": 0.2, "b": 0.8}
     assert captured["json"]["questions"]["model"]["criteria"] == {"a": "a", "b": "b"}
     assert "highest-quality" in captured["json"]["questions"]["model"]["instructions"]
+
+
+def test_invalid_non_winner_probabilities_are_dropped(monkeypatch):
+    monkeypatch.setenv("TYPESAFE_API_KEY", "private-key")
+    payload = {"answers": {"model": {"choice": "b", "probabilities": {
+        "a": "not-a-number", "b": 0.8, "missing": None, "boolean": True,
+    }}}}
+    monkeypatch.setattr("snodo_validator_tool_jev.httpx.post", lambda *a, **k: Response(payload))
+
+    choice = choose_model(["a", "b"], "quality", "task")
+
+    assert (choice.model, choice.decided_by, choice.probability, choice.reason) == ("b", "jev", 0.8, "")
+    assert choice.probabilities == {"b": 0.8}
 
 
 def test_descriptions_are_added_only_for_candidates_and_capped(monkeypatch):
@@ -79,6 +93,7 @@ def test_failures_fall_back_once_without_leaking_key(monkeypatch, failure):
     choice = choose_model(["first", "second"], "balanced", "task", warn=warnings.append)
     assert choice.model == "first" and choice.decided_by == "default" and choice.probability is None
     assert choice.reason and len(warnings) == 1
+    assert choice.probabilities is None
     assert "private-key" not in warnings[0]
     assert "first configured model is used" in warnings[0]
 
@@ -88,6 +103,7 @@ def test_single_candidate_and_deduplication(monkeypatch):
     monkeypatch.setattr("snodo_validator_tool_jev.httpx.post", lambda *a, **k: pytest.fail("HTTP called"))
     choice = choose_model(["only", "only"], "cost", "task")
     assert choice.model == "only" and choice.decided_by == "default"
+    assert choice.probabilities is None
 
 
 def test_empty_candidates_raise():

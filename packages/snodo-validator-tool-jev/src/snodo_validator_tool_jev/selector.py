@@ -18,6 +18,7 @@ class ModelChoice:
     decided_by: str
     probability: float | None
     reason: str
+    probabilities: dict[str, float] | None = None
 
 
 _MAX_DESCRIPTION_CHARS = 500
@@ -119,7 +120,14 @@ def choose_model(
         if (chosen not in ordered or isinstance(probability, bool)
                 or not isinstance(probability, (int, float))):
             return fallback("error: malformed response; choice or probability is invalid")
-        return ModelChoice(chosen, "jev", float(probability), "")
+        candidate_probabilities = {
+            candidate: float(value)
+            for candidate, value in probabilities.items()
+            if candidate in ordered
+            and not isinstance(value, bool)
+            and isinstance(value, (int, float))
+        }
+        return ModelChoice(chosen, "jev", float(probability), "", candidate_probabilities)
     except httpx.TimeoutException:
         return fallback("error: request timed out. Check the endpoint or increase timeout_seconds")
     except httpx.HTTPStatusError as exc:

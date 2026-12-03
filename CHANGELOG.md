@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Expose all valid Jev candidate probabilities on model choices for recon ranking. Fixes #1406
+
 - Document Jev coder selection, candidate notes, and shadow reporting. Fixes #1405
 
 - Apply Jev coder-model selection when building the engine coder. Fixes #1403
