@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add a tool-free business-card guard protocol example in YAML and JSON. Fixes #1412
+
 - Add generated policy conformance fixtures and replay/drift checks for the guard package. Fixes #1411
 
 - Document Jev recon fan-out model selection and configured-order fallback. Fixes #1410
