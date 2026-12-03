@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/jev-recon-fanout-ranking/integration",
-    "base_sha": "27ea4443a0a9f71cbacfb5ad16e01f4b91588aea"
+    "base_sha": "1174896b8210fd61a934d44552379b0ade841d07"
   }
 }
