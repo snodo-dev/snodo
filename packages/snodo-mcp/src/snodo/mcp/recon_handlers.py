@@ -60,6 +60,7 @@ class ReconToolHandler:
         selection_metadata = select_recon_model(
             self.project_root, query, agents,
             explicit_agents=isinstance(explicit_agents, list) and bool(explicit_agents),
+            recon_pool=recon_models,
         )
 
         mgr = ReconManager(self.project_root)

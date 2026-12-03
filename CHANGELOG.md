@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Pass the configured recon pool to Jev for MCP fan-out ranking. Fixes #1409
+
 - Pass the configured recon model pool to Jev in the CLI and report ranked fan-out choices. Fixes #1408
 
 - Let Jev rank the full recon model pool and choose models for fan-out lanes. Fixes #1407

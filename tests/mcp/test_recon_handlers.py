@@ -304,7 +304,6 @@ class TestReconModelSelection:
         (None, [["m1", "m2", "m3"]], {}),
         ("no-selector", [["m1", "m2", "m3"]], {}),
         ("not-recon", [["m1", "m2", "m3"]], {}),
-        ("recon", [["m1"], ["m2"]], {"num_agents": 2}),
         ("recon", [["m1"], ["m2"]], {"agents": ["m1", "m2"]}),
         ("recon", [["m1"]], {}),
     ])
@@ -434,7 +433,6 @@ class TestReconModelSelection:
         (None, [["m1", "m2"]], {}),
         ("off", [["m1", "m2"]], {}),
         ("not-applied", [["m1", "m2"]], {}),
-        ("shadow", [["m1"], ["m2"]], {}),
         ("shadow", [["m1"], ["m2"]], {"agents": ["m1", "m2"]}),
         ("shadow", [["m1"]], {}),
     ])
@@ -472,3 +470,19 @@ class TestReconModelSelection:
         assert submitted == [["m2", "m1", "m3"]]
         assert result["agents"] == ["m2"]
         assert capsys.readouterr().err.count("Warning:") == 1
+
+
+def test_num_agents_fanout_with_larger_pool_calls_chooser_once():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    chooser = Mock(return_value=SimpleNamespace(
+        model="m2", decided_by="jev", probability=0.8, reason="ranked"
+    ))
+    choice, submitted, result = TestReconModelSelection()._run(
+        selection=SimpleNamespace(selector="jev", applied_to=["recon"], objective="balanced"),
+        lanes=[["m1"], ["m2"]], arguments={"num_agents": 2}, chooser=chooser,
+    )
+    choice.assert_called_once()
+    assert submitted == [["m1"], ["m2"]]
+    assert result["agent_count"] == 2
