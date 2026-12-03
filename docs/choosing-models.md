@@ -212,6 +212,16 @@ With `scorer: shadow`, `snodo models shadow-report` includes a coder activity
 after coder records exist. The scorer abstains until every candidate has at
 least 10 recorded calls. Selection audit records are not available yet.
 
+## Select recon models with Jev
+
+Set `model_selection.applied_to` to include `recon` to enable Jev selection.
+For a single agent, Jev chooses the head of `llm.recon.models`; the configured
+list remains that agent's ordered failover chain. For a fan-out of more than one
+agent, when no explicit models or agents are supplied, Jev ranks the whole
+`llm.recon.models` pool except `luna` and assigns the top N models, one per
+agent. Explicit models or agents keep the configured order instead. If Jev
+cannot decide, Snodo also uses the configured order and prints one warning.
+
 ## Propose a model change
 
 Use `propose_set_model` when the scope should change beyond an individual run.

@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Document Jev recon fan-out model selection and configured-order fallback. Fixes #1410
+
 - Pass the configured recon pool to Jev for MCP fan-out ranking. Fixes #1409
 
 - Pass the configured recon model pool to Jev in the CLI and report ranked fan-out choices. Fixes #1408

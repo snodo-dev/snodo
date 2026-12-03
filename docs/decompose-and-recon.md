@@ -33,8 +33,12 @@ planning without recon.
 
 The CLI form is `snodo recon <query> [paths...]`; omit paths to search from the
 current directory. `--agents`/`-n` requests a count of agent lanes, otherwise
-the configured recon count is used. Configured recon models provide the agents
-in order; with a single lane, the configured model list is its failover order.
+the configured recon count is used. Configured recon models provide agents in
+order unless Jev selection applies: for a single lane Jev chooses the head of
+the configured failover list; for multiple lanes, Jev ranks the whole configured
+list except `luna` and assigns the top N, one model per agent. This fan-out
+selection requires no explicit models or agents; explicit choices use configured
+order, as does a Jev abstention, which prints one warning.
 To choose models directly, pass repeatable `--model <provider/model>` values
 (one per agent) or `--models <provider/model,...>` as a comma-separated list.
 For example, `snodo recon "Find the cache implementation" --models
@@ -87,10 +91,12 @@ the same question. Supply an explicit `agents` list only to deliberately
 override the configured models. Recon calls model providers directly with the
 configured API keys; it never uses a coder CLI subscription.
 
-With one lane, `llm.recon.models` is an ordered failover chain: the next model
-is tried only when the previous one fails or returns an empty answer. With
-`num_agents > 1`, configured models become separate single-model lanes. A poor
-but non-empty answer is not retried.
+With one lane, `llm.recon.models` is an ordered failover chain: Jev may choose
+its head, and the next model is tried only when the previous one fails or
+returns an empty answer. With `num_agents > 1`, Jev selection ranks the full
+configured pool (except `luna`) and uses the top N as separate single-model
+lanes when no explicit models or agents are given. Otherwise configured order
+is used. A poor but non-empty answer is not retried.
 
 Read the raw answers side by side. Convergence means independent agents point
 to the same files, symbols, behavior, and tests; record those repeated facts in

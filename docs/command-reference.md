@@ -224,8 +224,12 @@ the configured `llm.recon.deadline_seconds` per agent (default 300 seconds) on
 the CLI as well as through MCP. At startup it prints a `Per-agent budget:` line
 showing the deadline and tool-turn limit, then prints each agent's answer. `--agents`/`-n` requests the
 number of agent lanes; if omitted, the configured count is used. Configured
-models supply the lanes in order, and failed model attempts are reported to
-stderr. To choose models directly, use repeatable `--model <provider/model>`
+models supply the lanes in order unless Jev recon selection applies. For a
+single lane Jev chooses the head of the ordered failover list; for multiple
+lanes, without explicit models or agents, Jev ranks the full configured pool
+except `luna` and assigns the top N models. Explicit choices or Jev abstention
+use configured order; abstention prints one warning. Failed model attempts are
+reported to stderr. To choose models directly, use repeatable `--model <provider/model>`
 (one model per agent) or `--models <provider/model,...>` (a comma-separated
 list). For example, `snodo recon "Find the cache implementation" --models
 openai/gpt-4o,anthropic/claude-sonnet-4` runs two agents. The number of listed

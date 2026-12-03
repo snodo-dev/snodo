@@ -100,7 +100,12 @@ precedence is `--model`, the mode's `coder_config.model`, Jev selection,
 `scorer: shadow`, eligible Jev decisions are compared locally with a history-based
 scorer and appended to `.snodo/model_selection_shadow.jsonl` by activity. A
 coder activity appears in `snodo models shadow-report` once coder records exist.
-Selection audit records are not available yet. The scorer uses job usage records for configured candidate models: call count, successful
+Selection audit records are not available yet. For recon, a single agent still
+uses Jev's choice as the head of the ordered failover list. With more than one
+agent and no explicit models or agents, Jev ranks the full `llm.recon.models`
+pool except `luna` and assigns the top N, one model per agent. Explicit models
+or agents, or a Jev abstention, use configured order; an abstention prints one
+warning. The scorer uses job usage records for configured candidate models: call count, successful
 call outcomes, median duration, tokens, and catalog-priced cost. “Success” means
 the model call completed; it does not mean the validator judged correctly. The
 scorer abstains until each candidate has at least 10 recorded calls; it also
@@ -259,8 +264,8 @@ validator's own `model` setting takes precedence over the configured role model.
 | `llm.classifier.model` | unset | Classifier model; falls back to `model`. |
 | `llm.classifier.max_tokens` | `500` | Classifier completion token budget; minimum 1. |
 | `llm.classifier.temperature` | `0.0` | Classifier temperature (0–2). |
-| `llm.recon.num_agents` | `1` | Default number of recon agents; minimum 1. |
-| `llm.recon.models` | `[]` | Ordered model priority list for recon; entries may be model names or mappings with `model` and an optional `note`. Empty uses the configured default model. |
+| `llm.recon.num_agents` | `1` | Default number of recon agents; minimum 1. When recon selection is enabled and this is greater than one, Jev picks the top N from the whole model list unless explicit models or agents are supplied. |
+| `llm.recon.models` | `[]` | Ordered model list for recon; entries may be model names or mappings with `model` and an optional `note`. Jev ranks this whole pool for eligible fan-out, excluding `luna`; otherwise configured order is used. Empty uses the configured default model. |
 | `llm.recon.max_tokens` | `16000` | Maximum completion tokens per recon model call; minimum 1. The model's own output limit may be lower. |
 | `llm.recon.max_tool_turns` | `40` | Recon read-tool turn limit (1–200). |
 | `llm.recon.deadline_seconds` | `300` | Wall-clock limit per recon agent, including provider calls and retries; applies to `snodo recon` on the CLI and through MCP; minimum 1. |
