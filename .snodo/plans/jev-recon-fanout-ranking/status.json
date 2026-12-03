@@ -25,7 +25,7 @@
       "spec_hash": "e5570b3c8912af05"
     },
     "4.1_recon-fanout-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9befa3ec55f7f253"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/jev-recon-fanout-ranking/integration",
-    "base_sha": "a0d277a0d157c787147e0b6a8df19f8aa310308a"
+    "base_sha": "e3338c40452b187a1f36dc29d2b01bdf31a09e75"
   }
 }
