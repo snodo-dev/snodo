@@ -43,6 +43,18 @@ def test_fanout_uses_top_probability_pool(jev, tmp_path):
     assert result["chosen_models"] == ["openai/d", "openai/b", "openai/c"]
 
 
+def test_pool_not_larger_than_fanout_is_still_consulted(jev, tmp_path):
+    lanes = [["openai/a"], ["openai/b"]]
+    pool = ["openai/a", "openai/b"]
+
+    result = select_recon_model(tmp_path, "query", lanes, recon_pool=pool)
+
+    assert len(jev) == 1
+    assert result["fanout_ranked"] is True
+    assert lanes == [["openai/b"], ["openai/a"]]
+    assert result["chosen_models"] == ["openai/b", "openai/a"]
+
+
 def test_explicit_fanout_is_untouched(jev, tmp_path):
     lanes = [["openai/a"], ["openai/b"]]
     original = [lane[:] for lane in lanes]
