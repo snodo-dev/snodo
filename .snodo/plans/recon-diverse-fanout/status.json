@@ -7,7 +7,7 @@
       "spec_hash": "9947f27562f2f346"
     },
     "2.1_fanout-uses-diversity": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3b1099ecc44a32b3"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/recon-diverse-fanout/integration",
-    "base_sha": "ef336f4a7b22686f04d3d5d9e6ae579f7eb6da2f"
+    "base_sha": "59d88fd629f209fbf07ac731347ceaacb1c7801c"
   }
 }
