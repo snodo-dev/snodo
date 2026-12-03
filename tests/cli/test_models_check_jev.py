@@ -75,3 +75,63 @@ def test_models_check_without_model_selection_adds_nothing(monkeypatch, capsys):
     result = models_check.check_configured_models(lambda: [], lambda *a, **k: None)
     assert result == 0
     assert capsys.readouterr().out == "No models configured.\n"
+
+
+def _stub_coder_candidates(monkeypatch, names):
+    monkeypatch.setattr(
+        "snodo.infrastructure.config.load_llm_config",
+        lambda: SimpleNamespace(coder=SimpleNamespace(model_names=lambda: names)),
+    )
+
+
+def test_models_check_coder_candidates_report_selection_run(monkeypatch, capsys):
+    _enable_jev(monkeypatch, lambda *args: SimpleNamespace(decided_by="jev", reason=""))
+    _stub_coder_candidates(monkeypatch, ["openai/gpt-4o", "anthropic/claude", "openai/gpt-4o"])
+    result = models_check.check_configured_models(lambda: [], lambda *a, **k: None)
+    output = capsys.readouterr().out
+    assert result == 0
+    assert "coder candidates: openai/gpt-4o, anthropic/claude" in output
+    assert "coder selection will run" in output
+
+
+def test_models_check_single_coder_candidate_skips_selection(monkeypatch, capsys):
+    _enable_jev(monkeypatch, lambda *args: SimpleNamespace(decided_by="jev", reason=""))
+    _stub_coder_candidates(monkeypatch, ["openai/gpt-4o"])
+    models_check.check_configured_models(lambda: [], lambda *a, **k: None)
+    output = capsys.readouterr().out
+    assert "coder candidates: openai/gpt-4o" in output
+    assert "coder selection will be skipped" in output
+
+
+def test_models_check_coder_not_applied_output_is_unchanged(monkeypatch, capsys):
+    _enable_jev(monkeypatch, lambda *args: SimpleNamespace(decided_by="jev", reason=""), ["recon"])
+    result = models_check.check_configured_models(lambda: [], lambda *a, **k: None)
+    assert result == 0
+    assert capsys.readouterr().out == (
+        "Configured model check:\n"
+        "  OK       Jev model selector (recon)\n"
+    )
+
+
+def test_models_check_jev_connectivity_runs_once_for_multiple_activities(monkeypatch, capsys):
+    calls = []
+    _enable_jev(
+        monkeypatch,
+        lambda *args: (calls.append(args) or SimpleNamespace(decided_by="jev", reason="")),
+        ["recon", "validators", "coder"],
+    )
+    _stub_coder_candidates(monkeypatch, ["one", "two"])
+    models_check.check_configured_models(lambda: [], lambda *a, **k: None)
+    capsys.readouterr()
+    assert len(calls) == 1
+
+
+def test_models_check_unreadable_coder_config_is_nonfatal(monkeypatch, capsys):
+    _enable_jev(monkeypatch, lambda *args: SimpleNamespace(decided_by="jev", reason=""))
+    monkeypatch.setattr(
+        "snodo.infrastructure.config.load_llm_config",
+        lambda: (_ for _ in ()).throw(OSError("unreadable")),
+    )
+    result = models_check.check_configured_models(lambda: [], lambda *a, **k: None)
+    assert result == 0
+    assert "coder candidates: none" in capsys.readouterr().out

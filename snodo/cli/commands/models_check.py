@@ -294,14 +294,31 @@ def check_configured_models(
     if jev_result is not None:
         healthy, activities, reason = jev_result
         label = ", ".join(activities) if activities else "no activities"
+        coder_detail = ""
+        if "coder" in activities:
+            candidates = _jev_coder_candidates()
+            candidate_label = ", ".join(candidates) if candidates else "none"
+            selection_status = "will run" if len(candidates) >= 2 else "will be skipped (fewer than two distinct candidates)"
+            coder_detail = f"; coder candidates: {candidate_label}; coder selection {selection_status}"
         if healthy:
-            print(f"  OK       Jev model selector ({label})")
+            print(f"  OK       Jev model selector ({label}){coder_detail}")
         elif healthy is None:
-            print(f"  NOT CHECKABLE Jev model selector ({label}): {reason}")
+            print(f"  NOT CHECKABLE Jev model selector ({label}): {reason}{coder_detail}")
         else:
-            print(f"  FAILED   Jev model selector ({label}): {reason}")
+            print(f"  FAILED   Jev model selector ({label}): {reason}{coder_detail}")
     failed_models = any(healthy is False for _, _, healthy, _ in results)
     return 1 if failed_models or (jev_result is not None and jev_result[0] is False) else 0
+
+
+def _jev_coder_candidates():
+    """Return distinct configured coder models without making check fail."""
+    try:
+        from snodo.infrastructure.config import load_llm_config
+
+        return list(dict.fromkeys(load_llm_config().coder.model_names()))
+    except Exception as error:
+        _logger.warning("Could not read coder model candidates for Jev check: %s", error)
+        return []
 
 
 def _check_jev_selection():
