@@ -125,9 +125,27 @@ def test_undecided_chooser_falls_back_and_continues(loop_setup, monkeypatch, cap
     assert capsys.readouterr().err.count("Warning: Jev model selection could not decide") == 1
 
 
-def test_retry_build_selects_once(loop_setup):
+def test_retry_run_does_not_reselect_model(loop_setup):
+    """The coder is selected once for the graph, not again during execution."""
     _, chooser, build, _, _ = loop_setup
-    build()
+    graph = build()
+    graph.compile().invoke({
+        "task": {"id": "retry-selection", "spec": "Selection task"},
+        "current_mode": "work",
+        "iteration": 0,
+        "stage": "governance",
+        "validation_results": [],
+        "validation_token": None,
+        "artifacts": [],
+        "constraints_passed": True,
+        "constraint_violations": [],
+        "policy_decision": None,
+        "is_complete": False,
+        "is_blocked": False,
+        "metadata": {},
+        "messages": [],
+        "summary": "",
+    })
     assert len(chooser) == 1
 
 
