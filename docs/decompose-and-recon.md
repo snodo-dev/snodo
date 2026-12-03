@@ -36,9 +36,13 @@ current directory. `--agents`/`-n` requests a count of agent lanes, otherwise
 the configured recon count is used. Configured recon models provide agents in
 order unless Jev selection applies: for a single lane Jev chooses the head of
 the configured failover list; for multiple lanes, Jev ranks the whole configured
-list except `luna` and assigns the top N, one model per agent. This fan-out
-selection requires no explicit models or agents; explicit choices use configured
-order, as does a Jev abstention, which prints one warning.
+list except `luna` and assigns up to N models, one per agent. The selected
+models are distinct underlying models: the same model configured under two
+providers counts once, and the highest-ranked entry is kept. Jev prefers different
+model families before selecting a second model from any family. If fewer distinct
+models are available than requested, fewer agents run and Jev prints a warning.
+This fan-out selection requires no explicit models or agents; explicit choices
+use configured order, as does a Jev abstention, which prints one warning.
 To choose models directly, pass repeatable `--model <provider/model>` values
 (one per agent) or `--models <provider/model,...>` as a comma-separated list.
 For example, `snodo recon "Find the cache implementation" --models
@@ -94,9 +98,13 @@ configured API keys; it never uses a coder CLI subscription.
 With one lane, `llm.recon.models` is an ordered failover chain: Jev may choose
 its head, and the next model is tried only when the previous one fails or
 returns an empty answer. With `num_agents > 1`, Jev selection ranks the full
-configured pool (except `luna`) and uses the top N as separate single-model
-lanes when no explicit models or agents are given. Otherwise configured order
-is used. A poor but non-empty answer is not retried.
+configured pool (except `luna`) and assigns up to N distinct underlying models
+as separate single-model lanes when no explicit models or agents are given. The
+same model under two providers counts once, retaining its highest-ranked entry;
+selection prefers different model families before taking a second model from a
+family. If fewer distinct models exist than requested, fewer agents run and a
+warning is printed. Otherwise configured order is used. A poor but non-empty
+answer is not retried.
 
 Read the raw answers side by side. Convergence means independent agents point
 to the same files, symbols, behavior, and tests; record those repeated facts in

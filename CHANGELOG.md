@@ -14,6 +14,58 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Add a tool-free business-card guard protocol example in YAML and JSON. Fixes #1412
 
 - Add generated policy conformance fixtures and replay/drift checks for the guard package. Fixes #1411
+- Explain distinct-model and family-diverse selection in Jev recon fan-out. Fixes #1418
+- Defer the configured-order recon fan-out warning until after Jev selection, so it describes the models actually dispatched. Fixes #1417
+- Use diverse Jev-ranked models for recon fan-out lanes. Fixes #1416
+- Add a helper to pick diverse recon models. Fixes #1415
+
+## [0.30.0] — 2026-12-03
+
+- Parenthesize the repo protocol path in the web protocol tests. Fixes #1398
+
+- Select the golden tests when snapshots or their helpers change in the gate. Fixes #1397
+
+- Fix the cloud sync help test for `--include-mock` that failed on CI. Fixes #1396
+
+- Show the Jev probability and record validator shadow choices. Fixes #1393
+
+- Add a shadow record helper for validator model decisions. Fixes #1392
+
+- Show all shadow report activities by default. Fixes #1391
+
+- Add a validator model history reader. Fixes #1390
+
+- Show validator model progress in `snodo validate` output. Fixes #1389
+
+- Name the validator model in progress output. Fixes #1388
+
+- Let Jev select the model for each validator. Fixes #1386
+
+- Allow notes on validator model candidates. Fixes #1385
+
+- Add Jev candidate descriptions to validator criteria. Fixes #1384
+
+- Add a one-line description per model to the model catalog for selectors. Fixes #1383
+
+- Use the user-config model selection for recon. Fixes #1376
+
+- Restore the Jev disabled no-models test name. Fixes #1375
+
+- Use the effective model selection in `snodo models --check`. Fixes #1374
+
+- Document the model selection config. Fixes #1373
+
+- Test the Jev selector without ambient provider config. Fixes #1370
+
+- Read Jev selector settings from providers. Fixes #1369
+
+- Read Jev selector credentials from provider config. Fixes #1368
+
+- Add the `snodo models` shadow report command. Fixes #1365
+
+- Add a local model selection shadow log. Fixes #1362
+
+- Allow `make gate-task` past an all-e2e deselection. Fixes #1348
 
 - Document Jev recon fan-out model selection and configured-order fallback. Fixes #1410
 

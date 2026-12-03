@@ -43,6 +43,18 @@ def test_fanout_uses_top_probability_pool(jev, tmp_path):
     assert result["chosen_models"] == ["openai/d", "openai/b", "openai/c"]
 
 
+def test_pool_not_larger_than_fanout_is_still_consulted(jev, tmp_path):
+    lanes = [["openai/a"], ["openai/b"]]
+    pool = ["openai/a", "openai/b"]
+
+    result = select_recon_model(tmp_path, "query", lanes, recon_pool=pool)
+
+    assert len(jev) == 1
+    assert result["fanout_ranked"] is True
+    assert lanes == [["openai/b"], ["openai/a"]]
+    assert result["chosen_models"] == ["openai/b", "openai/a"]
+
+
 def test_explicit_fanout_is_untouched(jev, tmp_path):
     lanes = [["openai/a"], ["openai/b"]]
     original = [lane[:] for lane in lanes]
@@ -67,8 +79,54 @@ def test_failed_ranking_preserves_lanes_with_one_warning(jev, monkeypatch, tmp_p
     assert capsys.readouterr().err.count("Warning:") == 1
 
 
-def test_pool_not_larger_than_fanout_is_not_consulted(jev, tmp_path, capsys):
-    lanes = [["openai/a"], ["openai/b"]]
-    select_recon_model(tmp_path, "query", lanes, recon_pool=["openai/a", "openai/b"])
-    assert jev == []
-    assert capsys.readouterr().err == ""
+def test_duplicate_provider_models_are_deduplicated_in_rank_order(jev, monkeypatch, tmp_path):
+    probabilities = {
+        "ocgo2/deepseek-v4.1-flash": 0.95,
+        "bailian/deepseek-v4.1-flash": 0.85,
+        "ocgo/qwen3.8-flash": 0.75,
+        "openai/gpt-6.2": 0.65,
+    }
+    def choose(candidates, objective, query, **kwargs):
+        jev.append((list(candidates), kwargs.get("descriptions")))
+        return SimpleNamespace(
+            model="ocgo2/deepseek-v4.1-flash", decided_by="jev", probability=0.95,
+            probabilities=probabilities,
+        )
+
+    sys.modules["snodo_validator_tool_jev.selector"].choose_model = choose
+    lanes = [["old/a"], ["old/b"], ["old/c"]]
+
+    result = select_recon_model(
+        tmp_path, "query", lanes,
+        recon_pool=list(probabilities),
+    )
+
+    assert lanes == [["ocgo2/deepseek-v4.1-flash"], ["ocgo/qwen3.8-flash"], ["openai/gpt-6.2"]]
+    assert result["chosen_models"] == [lane[0] for lane in lanes]
+    assert len(jev) == 1
+
+
+def test_fewer_distinct_ranked_models_shrinks_fanout_and_warns_once(
+    jev, monkeypatch, tmp_path, capsys,
+):
+    probabilities = {
+        "provider-a/shared": 0.9,
+        "provider-b/shared": 0.8,
+        "provider-c/other": 0.7,
+    }
+    def choose(candidates, objective, query, **kwargs):
+        jev.append((list(candidates), kwargs.get("descriptions")))
+        return SimpleNamespace(
+            model="provider-a/shared", decided_by="jev", probability=0.9,
+            probabilities=probabilities,
+        )
+
+    sys.modules["snodo_validator_tool_jev.selector"].choose_model = choose
+    lanes = [["old/a"], ["old/b"], ["old/c"]]
+
+    result = select_recon_model(tmp_path, "query", lanes, recon_pool=list(probabilities))
+
+    assert lanes == [["provider-a/shared"], ["provider-c/other"]]
+    assert result["chosen_models"] == ["provider-a/shared", "provider-c/other"]
+    assert capsys.readouterr().err.count("Warning:") == 1
+    assert len(jev) == 1

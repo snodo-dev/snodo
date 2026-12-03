@@ -329,6 +329,7 @@ def resolve_recon_agents_with_notice(
     recon_models: list[str] | None = None,
     recon_default_n: int = 1,
     explicit_agents: list[str] | None = None,
+    warn_unused: bool = True,
 ) -> tuple[list[list[str]], str | None]:
     """Resolve recon agents from config + CLI/MCP request into failover chains.
 
@@ -389,7 +390,7 @@ def resolve_recon_agents_with_notice(
         )
         _warn(notice)
         return lanes, notice
-    elif len(models) > n:
+    elif len(models) > n and warn_unused:
         unused = ", ".join(models[n:])
         _warn(
             f"num_agents={n} uses the first {n} recon model(s); unused: "

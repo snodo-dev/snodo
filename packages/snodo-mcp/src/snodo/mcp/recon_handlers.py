@@ -54,6 +54,7 @@ class ReconToolHandler:
             recon_models=recon_models,
             recon_default_n=recon_default_n,
             explicit_agents=explicit_agents if isinstance(explicit_agents, list) and explicit_agents else None,
+            warn_unused=False,
         )
 
         from snodo.recon_model_selection import select_recon_model, record_recon_shadow
@@ -62,6 +63,14 @@ class ReconToolHandler:
             explicit_agents=isinstance(explicit_agents, list) and bool(explicit_agents),
             recon_pool=recon_models,
         )
+        if not (isinstance(explicit_agents, list) and explicit_agents) and not selection_metadata.get("fanout_ranked"):
+            n = num_agents or recon_default_n or 1
+            if len(recon_models) > n and len(agents) > 1:
+                from snodo.recon import _warn
+                _warn(
+                    f"num_agents={n} uses the first {n} recon model(s); unused: "
+                    f"{', '.join(recon_models[n:])}. Use num_agents=1 to try the whole list in order."
+                )
 
         mgr = ReconManager(self.project_root)
         try:

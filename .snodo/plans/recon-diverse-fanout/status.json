@@ -1,0 +1,32 @@
+{
+  "tasks": {
+    "1.1_diverse-pick-helper": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9947f27562f2f346"
+    },
+    "2.1_fanout-uses-diversity": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3b1099ecc44a32b3"
+    },
+    "3.1_fanout-warning-matches-ranking": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "683324007e285d37"
+    },
+    "4.1_diverse-fanout-docs": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4b428773090e5c13"
+    }
+  },
+  "integration": {
+    "branch": "plan/recon-diverse-fanout/integration",
+    "base_sha": "2eb3423283063ea4c646e3894ce3930d14243186"
+  }
+}

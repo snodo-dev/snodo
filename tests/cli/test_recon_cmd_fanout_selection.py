@@ -57,7 +57,9 @@ def test_ranked_fanout_passes_pool_and_reports_lanes(monkeypatch, tmp_path, caps
     monkeypatch.setattr("snodo.recon_model_selection.select_recon_model", select, raising=False)
     monkeypatch.setattr("snodo.recon_model_selection.record_recon_shadow", lambda *args: None)
     assert recon_cmd.recon_command(_args()) == 0
-    output = capsys.readouterr().out
+    captured = capsys.readouterr()
+    output = captured.out
+    assert "uses the first" not in captured.err
     assert calls == [(False, pool)]
     assert "Jev chose openai/c, openai/a (ranked for fan-out)." in output
     assert "Agents: openai/c, openai/a" in output
@@ -69,7 +71,9 @@ def test_unranked_run_output_unchanged(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr("snodo.recon_model_selection.select_recon_model", lambda *a, **kw: {"selection": None, "choice": None})
     monkeypatch.setattr("snodo.recon_model_selection.record_recon_shadow", lambda *args: None)
     assert recon_cmd.recon_command(_args()) == 0
-    output = capsys.readouterr().out
+    captured = capsys.readouterr()
+    output = captured.out
+    assert captured.err.count("uses the first") == 1
     assert "Jev chose" not in output
     assert "Jev default used" not in output
     assert "Agents: openai/a, openai/b" in output
