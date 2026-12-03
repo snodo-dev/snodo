@@ -4,6 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.uv.workspace]
 members = ["packages/*"]
+exclude = ["packages/snodo-guard"]
 
 [tool.uv.sources]
 snodo-core = { workspace = true }

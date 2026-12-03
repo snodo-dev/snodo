@@ -10,6 +10,9 @@ import sys
 from pathlib import Path
 
 RUNTIME_READ_TESTS = {
+    "packages/snodo-guard/": {
+        "tests": ("tests/guard/test_guard_js_package.py",),
+    },
     "docs/": {
         "tests": (
             "tests/mcp/test_server.py",

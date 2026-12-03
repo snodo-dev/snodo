@@ -331,3 +331,17 @@ def test_source_imported_only_by_conftest_selects_using_test(tmp_path):
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [consumer]
     assert all(Path(path).name != "conftest.py" for path in result.stdout.splitlines())
+
+
+def test_guard_package_change_selects_node_test_bridge(tmp_path):
+    changed = "packages/snodo-guard/src/index.ts"
+    bridge = "tests/guard/test_guard_js_package.py"
+    repo, base = _repo(
+        tmp_path,
+        {changed: "export const value = 1;\n", bridge: "assert True\n"},
+    )
+    _change(repo, changed, "export const value = 2;\n")
+    _commit(repo, "change guard package source")
+    result = _run(repo, base)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [bridge]

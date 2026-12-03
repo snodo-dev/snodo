@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add the dependency-free @snodo/guard TypeScript package and run its Node tests through the gate. Fixes #1413
+
 - Add a tool-free business-card guard protocol example in YAML and JSON. Fixes #1412
 
 - Add generated policy conformance fixtures and replay/drift checks for the guard package. Fixes #1411
