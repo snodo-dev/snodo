@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_selector-returns-ranking": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c09131ebec0c6d9a"
@@ -30,5 +30,9 @@
       "depth": 0,
       "spec_hash": "9befa3ec55f7f253"
     }
+  },
+  "integration": {
+    "branch": "plan/jev-recon-fanout-ranking/integration",
+    "base_sha": "505ed22d25ec92c7bd8c63d0ef2c1de570800527"
   }
 }
