@@ -37,7 +37,7 @@
       "spec_hash": "fc4f6e60d078e173"
     },
     "3.3_coder-selection-loop": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b9586b5ecf3513f5"
@@ -45,6 +45,6 @@
   },
   "integration": {
     "branch": "plan/jev-coder-selection/integration",
-    "base_sha": "c5e515a433ba11609c9f181e6c26f54b0e0efd14"
+    "base_sha": "9c4400610d1671897beb1689be933067a006b905"
   }
 }
