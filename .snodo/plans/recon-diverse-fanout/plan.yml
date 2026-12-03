@@ -1,0 +1,28 @@
+intent: 'When Jev ranks the recon pool for a fan-out of N agents, the chosen models
+  must be diverse: never the same underlying model twice, even when it is configured
+  under different providers, and preferring different model families before filling
+  the remaining lanes in rank order. Today the top N by probability can include the
+  same model through two providers, which defeats the point of independent agents.
+  Also stop the stale "uses the first N recon models" warning that contradicts a ranked
+  fan-out.'
+name: recon-diverse-fanout
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_diverse-pick-helper
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_fanout-uses-diversity
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_fanout-warning-matches-ranking
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_diverse-fanout-docs
