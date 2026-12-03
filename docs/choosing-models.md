@@ -218,9 +218,15 @@ Set `model_selection.applied_to` to include `recon` to enable Jev selection.
 For a single agent, Jev chooses the head of `llm.recon.models`; the configured
 list remains that agent's ordered failover chain. For a fan-out of more than one
 agent, when no explicit models or agents are supplied, Jev ranks the whole
-`llm.recon.models` pool except `luna` and assigns the top N models, one per
-agent. Explicit models or agents keep the configured order instead. If Jev
-cannot decide, Snodo also uses the configured order and prints one warning.
+`llm.recon.models` pool except `luna` and assigns up to N distinct underlying
+models, one per agent. For this selection, the family and underlying model are
+read from the configured name's last path segment: the family is its leading
+letters, and the segment identifies the model. Thus, one model configured under
+two providers counts only once in a fan-out; its highest-ranked entry is kept.
+Jev prefers different families before selecting a second model from one family.
+If fewer distinct models are available than requested, fewer agents run and a
+warning is printed. Explicit models or agents keep the configured order instead.
+If Jev cannot decide, Snodo also uses the configured order and prints one warning.
 
 ## Propose a model change
 

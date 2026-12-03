@@ -227,8 +227,12 @@ number of agent lanes; if omitted, the configured count is used. Configured
 models supply the lanes in order unless Jev recon selection applies. For a
 single lane Jev chooses the head of the ordered failover list; for multiple
 lanes, without explicit models or agents, Jev ranks the full configured pool
-except `luna` and assigns the top N models. Explicit choices or Jev abstention
-use configured order; abstention prints one warning. Failed model attempts are
+except `luna` and assigns up to N distinct underlying models, keeping the highest-
+ranked entry when the same model appears under multiple providers. It prefers
+different model families before a second model from one family. If fewer distinct
+models are available than requested, fewer agents run and Jev prints a warning.
+Explicit choices or Jev abstention use configured order; abstention prints one
+warning. Failed model attempts are
 reported to stderr. To choose models directly, use repeatable `--model <provider/model>`
 (one model per agent) or `--models <provider/model,...>` (a comma-separated
 list). For example, `snodo recon "Find the cache implementation" --models
