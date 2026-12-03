@@ -1,6 +1,4 @@
 """The engine binds the selected model when it builds its coder."""
-from types import SimpleNamespace
-
 import pytest
 
 from snodo.compiler.models import Mode, Protocol, Validator
@@ -18,7 +16,6 @@ def loop_setup(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "load_llm_config", lambda: LlmConfig(coder=CoderConfig(model="base", models=["base", "other"])))
     # Install a hermetic chooser stand-in regardless of test order.
     monkeypatch.setattr(selection, "select_coder_model", lambda root, task, candidates, default, explicit_model=None, progress=None: (calls.append((root, task, candidates, default, explicit_model)) or (explicit_model or "other")))
-    real_get = snodo.coders.get_coder
     from snodo.coders.mock import MockAdapter
     monkeypatch.setattr(snodo.coders, "get_coder", lambda name, **kwargs: (calls.append((name, kwargs["model"])) or MockAdapter()))
     monkeypatch.setattr(snodo.coders, "resolve_coder_name", lambda **kwargs: "litellm")
