@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Pass the configured recon model pool to Jev in the CLI and report ranked fan-out choices. Fixes #1408
+
 - Let Jev rank the full recon model pool and choose models for fan-out lanes. Fixes #1407
 
 - Expose all valid Jev candidate probabilities on model choices for recon ranking. Fixes #1406

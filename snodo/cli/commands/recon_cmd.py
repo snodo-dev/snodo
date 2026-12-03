@@ -144,7 +144,10 @@ def recon_command(args) -> int:
         )
 
     from snodo.recon_model_selection import select_recon_model, record_recon_shadow
-    selection_metadata = select_recon_model(project_root, query, lanes, explicit_agents=bool(explicit_models))
+    selection_metadata = select_recon_model(
+        project_root, query, lanes, explicit_agents=bool(explicit_models),
+        recon_pool=recon_models,
+    )
 
     mgr = ReconManager(project_root)
     recon_id = mgr.submit(
@@ -155,7 +158,10 @@ def recon_command(args) -> int:
     record_recon_shadow(project_root, recon_id, selection_metadata)
     choice = selection_metadata.get("choice")
     if selection_metadata.get("selection"):
-        if choice is not None and choice.decided_by != "default":
+        if selection_metadata.get("fanout_ranked"):
+            chosen_models = selection_metadata.get("chosen_models", [])
+            print(f"  Jev chose {', '.join(chosen_models)} (ranked for fan-out).")
+        elif choice is not None and choice.decided_by != "default":
             print(f"  Jev chose {choice.model} (probability {choice.probability:.3f}).")
         else:
             print("  Jev default used; configured model order retained.")
