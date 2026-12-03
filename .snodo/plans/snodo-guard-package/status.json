@@ -13,7 +13,7 @@
       "spec_hash": "65e6b5addeceaa29"
     },
     "1.3_guard-adr": {
-      "status": "blocked",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8cfe4df993570cf9"
@@ -81,6 +81,6 @@
   },
   "integration": {
     "branch": "plan/snodo-guard-package/integration",
-    "base_sha": "5dd5cae772c300a20b9073a6303704b8e6b691f0"
+    "base_sha": "c401500a4c03fabf2c22f2f9cfc10ce0b5224e0f"
   }
 }
