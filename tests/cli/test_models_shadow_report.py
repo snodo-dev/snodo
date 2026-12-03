@@ -161,3 +161,23 @@ def test_shadow_report_cli_without_activity_shows_all(tmp_path, monkeypatch):
     assert result.exit_code == 0
     payload = json.loads(result.output)
     assert [row["activity"] for row in payload["activities"]] == ["recon", "validators"]
+
+
+def test_shadow_report_includes_coder_text_and_json_activity(tmp_path, capsys):
+    path = tmp_path / "shadow.jsonl"
+    path.write_text("\n".join(json.dumps(row) for row in [
+        _row("coder", "coder-model", None, "abstain"),
+        _row("validators", "validator-model", "validator-model", "agree"),
+        _row("recon", "recon-model", "recon-model", "agree"),
+    ]))
+
+    assert models_shadow_report.models_shadow_report_command(None, path) == 0
+    output = capsys.readouterr().out
+    assert "Activity: coder" in output
+    assert "coder-model" in output
+
+    assert models_shadow_report.models_shadow_report_command(None, path, True) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert [row["activity"] for row in payload["activities"]] == [
+        "recon", "coder", "validators",
+    ]

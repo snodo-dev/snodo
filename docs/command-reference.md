@@ -52,7 +52,7 @@ stderr. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check.
 | `snodo install` | `--protocol` |
 | `snodo uninstall` | `--mode`, `--all`, `--purge`, `--orphans`, `--yes`/`-y` |
 
-Run `snodo models shadow-report` to report Jev/scorer agreement for every activity in the local shadow log, or add `--activity validators` (or another activity) to show just one. Add `--json` for machine-readable output; with no activity filter, the payload includes an `activities` array.
+Run `snodo models shadow-report` to report Jev/scorer agreement for every activity in the local shadow log, or add `--activity coder` or `--activity validators` (or another activity) to show just one. Add `--json` for machine-readable output; with no activity filter, the payload includes an `activities` array. Coder history counts recorded calls but has no reliable task-gate outcome, so the scorer abstains even after the 10-call minimum until reliable task outcomes are available.
 
 For a ChatGPT subscription, configure `auth: chatgpt-oauth` and run `snodo models --provider chatgpt --authenticate` to sign in; see the [ChatGPT provider guide](providers/chatgpt.md).
 

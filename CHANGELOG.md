@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add coder model history and best-effort shadow records; report coder decisions alongside other activities. Fixes #1400
+
 - Allow coder and recon model candidates to include notes. Fixes #1399
 
 - Refresh template golden snapshots for the optional protocol `model_selection` field. Fixes #1395

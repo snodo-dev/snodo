@@ -57,18 +57,18 @@ def get_model_history(
     activity: str = "recon",
     models: list[str] | None = None,
 ) -> list[ModelStats]:
-    """Return observed statistics for recon or validator model calls.
+    """Return observed statistics for recon, validator, or coder model calls.
 
     Unknown duration, token, and price inputs remain unknown at model level:
     no partial averages conceal missing usage data.
     """
-    if activity not in {"recon", "validators"}:
+    if activity not in {"recon", "validators", "coder"}:
         raise ValueError(f"Unsupported model history activity: {activity}")
 
     allowed = set(models) if models is not None else None
-    grouped: dict[str, list[tuple[bool, Any, Any, Any]]] = defaultdict(list)
+    grouped: dict[str, list[tuple[bool | None, Any, Any, Any]]] = defaultdict(list)
 
-    if activity == "validators":
+    if activity in {"validators", "coder"}:
         jobs_dir = Path(project_root) / ".snodo" / "jobs"
         try:
             job_dirs = sorted(path for path in jobs_dir.iterdir() if path.is_dir())
@@ -85,7 +85,10 @@ def get_model_history(
                 if not isinstance(item, dict):
                     continue
                 role = item.get("role")
-                if not isinstance(role, str) or not role.startswith("validator:"):
+                if activity == "validators":
+                    if not isinstance(role, str) or not role.startswith("validator:"):
+                        continue
+                elif role != "coder":
                     continue
                 model = item.get("model") or item.get("served_model")
                 if not isinstance(model, str) or not model:
@@ -103,7 +106,12 @@ def get_model_history(
                     inp = None
                 if not _valid_number(out) or out < 0:
                     out = None
-                grouped[model].append((item.get("outcome") == "success", duration, inp, out))
+                # Coder usage outcomes describe provider calls, not task gate results.
+                grouped[model].append((item.get("outcome") == "success" if activity == "validators" else None, duration, inp, out))
+        if activity == "coder":
+            return [ModelStats(item.model, item.calls, None, item.median_duration_ms,
+                               item.avg_total_tokens, item.avg_cost_usd)
+                    for item in _build_stats(grouped)]
         return _build_stats(grouped)
 
     root = Path(project_root)
@@ -142,7 +150,7 @@ def get_model_history(
     return _build_stats(grouped)
 
 
-def _build_stats(grouped: dict[str, list[tuple[bool, Any, Any, Any]]]) -> list[ModelStats]:
+def _build_stats(grouped: dict[str, list[tuple[bool | None, Any, Any, Any]]]) -> list[ModelStats]:
     stats: list[ModelStats] = []
     for model, entries in grouped.items():
         durations = [entry[1] for entry in entries]
@@ -162,7 +170,7 @@ def _build_stats(grouped: dict[str, list[tuple[bool, Any, Any, Any]]]) -> list[M
         stats.append(ModelStats(
             model=model,
             calls=len(entries),
-            successes=sum(1 for entry in entries if entry[0]),
+            successes=sum(1 for entry in entries if entry[0] is True),
             median_duration_ms=statistics.median(durations) if complete_duration else None,
             avg_total_tokens=avg_tokens,
             avg_cost_usd=avg_cost,

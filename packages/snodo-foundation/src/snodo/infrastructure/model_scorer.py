@@ -10,7 +10,7 @@ class ModelStats:
 
     model: str
     calls: int
-    successes: int
+    successes: int | None
     median_duration_ms: float | None = None
     avg_total_tokens: float | None = None
     avg_cost_usd: float | None = None
@@ -51,6 +51,9 @@ def score_models(
         if item.calls < min_calls:
             return ModelScoreResult(None, True, f"Model '{model}' has fewer than {min_calls} calls", {})
         selected.append(item)
+
+    if any(item.successes is None for item in selected):
+        return ModelScoreResult(None, True, "Quality metric is unknown for a candidate", {})
 
     if objective == "balanced":
         metrics = [

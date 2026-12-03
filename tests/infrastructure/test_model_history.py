@@ -105,3 +105,34 @@ def test_validator_usage_aggregates_configured_models_and_skips_bad_jobs(tmp_pat
     assert model_history.get_model_history(
         tmp_path, activity="validators", models=["anthropic/claude-haiku"],
     )[0].calls == 1
+
+
+def test_coder_usage_counts_calls_but_keeps_gate_quality_unknown(tmp_path, monkeypatch):
+    monkeypatch.setattr(model_history, "lookup", lambda model: {
+        "input_cost": 1, "output_cost": 1, "cost_unit": "per_token"})
+    jobs = tmp_path / ".snodo" / "jobs"
+    for job_id, usage in {
+        "one": [
+            {"role": "coder", "model": "deepseek-flash", "outcome": "success",
+             "duration_ms": 12, "input_tokens": 3, "output_tokens": 4},
+            {"role": "coder", "model": "claude-haiku", "outcome": "failed",
+             "duration_ms": 20, "input_tokens": 5, "output_tokens": 5},
+        ],
+        "two": [{"role": "coder", "model": "deepseek-flash", "outcome": "error",
+                 "duration_ms": 16, "input_tokens": 5, "output_tokens": 6}],
+    }.items():
+        path = jobs / job_id / "state.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({"usage": usage}))
+
+    stats = model_history.get_model_history(
+        tmp_path, activity="coder",
+        models=["deepseek/deepseek-flash", "anthropic/claude-haiku"],
+    )
+    assert [(row.model, row.calls, row.successes) for row in stats] == [
+        ("anthropic/claude-haiku", 1, None),
+        ("deepseek/deepseek-flash", 2, None),
+    ]
+    assert model_history.get_model_history(
+        tmp_path, activity="coder", models=["anthropic/claude-haiku"]
+    )[0].calls == 1

@@ -288,7 +288,7 @@ Schema: `snodo.models.shadow-report.v1`
 | `models` | array | sorted model records with `model`, `jev_picks`, and `scorer_picks` |
 | `activities` | array | when `--activity` is omitted, per-activity report objects in stable order; always present in that mode |
 
-Without `--activity`, the command reports every activity recorded in the log; top-level fields continue to describe `recon`, and `activities` contains every recorded activity (recon first, then alphabetically), or an empty list. With `--activity <name>`, only that activity is reported and the legacy payload shape is unchanged. The human-readable command follows the same all-activities default. Exit codes: `0` success, `1` unknown activity. Errors use the same schema with
+Without `--activity`, the command reports every activity recorded in the log, including `recon`, `coder`, and `validators` once records exist; top-level fields continue to describe `recon`, and `activities` contains every recorded activity (recon first, then alphabetically), or an empty list. With `--activity <name>`, only that activity is reported and the legacy payload shape is unchanged. The human-readable command follows the same all-activities default. Coder history currently has call counts but no reliable per-model task gate outcome, so scorer quality is unknown and decisions abstain. Exit codes: `0` success, `1` unknown activity. Errors use the same schema with
 `ok: false` and an `error` message.
 
 ### `snodo models --stats --json`
