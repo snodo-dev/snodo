@@ -59,7 +59,7 @@ def test_loopback_idle_connection_dispatches_later_request():
         server, url = await serve_once(handler)
         relay = CloudRelay(
             {"cloud": {"lease_url": url}}, lease_fetch=_lease, machine="m",
-            http_client=http, registry=lambda: [{"hostname": "api", "port": 1}],
+            http_client=http, registry=lambda: [{"hostname": "api", "port": 1, "transport": "ws"}],
         )
         task = asyncio.create_task(relay._connection())
         await asyncio.wait_for(connected.wait(), 0.5)
@@ -105,7 +105,7 @@ def test_connection_teardown_cancels_inflight_dispatch_and_cleans_tables():
 
         server, url = await serve_once(handler)
         relay = CloudRelay({"cloud": {"lease_url": url}}, lease_fetch=_lease, machine="m",
-                           http_client=BlockingHttp(), registry=lambda: [{"hostname": "api", "port": 1}])
+                           http_client=BlockingHttp(), registry=lambda: [{"hostname": "api", "port": 1, "transport": "ws"}])
         await relay._connection()
         server.close()
         await server.wait_closed()
