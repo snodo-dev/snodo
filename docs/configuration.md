@@ -238,7 +238,7 @@ validator's own `model` setting takes precedence over the configured role model.
 |---|---:|---|
 | `llm.num_retries` | `3` | LiteLLM retry count for transient errors (0–10). |
 | `llm.coder.model` | unset | Coder model; falls back to `model`. |
-| `llm.coder.models` | `[]` | Candidates for a future selector; not used yet. |
+| `llm.coder.models` | `[]` | Candidates for a future selector; entries may be model names or mappings with `model` and an optional `note`. |
 | `llm.coder.sandboxed` | `false` | Run coder against a discarded copy of the task workspace. |
 | `llm.coder.max_tokens` | `16000` | Coder completion token budget; minimum 1. |
 | `llm.coder.max_tool_turns` | `6` | Coder tool-turn limit (1–200). |
@@ -255,7 +255,7 @@ validator's own `model` setting takes precedence over the configured role model.
 | `llm.classifier.max_tokens` | `500` | Classifier completion token budget; minimum 1. |
 | `llm.classifier.temperature` | `0.0` | Classifier temperature (0–2). |
 | `llm.recon.num_agents` | `1` | Default number of recon agents; minimum 1. |
-| `llm.recon.models` | `[]` | Ordered model priority list for recon. Empty uses the configured default model. |
+| `llm.recon.models` | `[]` | Ordered model priority list for recon; entries may be model names or mappings with `model` and an optional `note`. Empty uses the configured default model. |
 | `llm.recon.max_tokens` | `16000` | Maximum completion tokens per recon model call; minimum 1. The model's own output limit may be lower. |
 | `llm.recon.max_tool_turns` | `40` | Recon read-tool turn limit (1–200). |
 | `llm.recon.deadline_seconds` | `300` | Wall-clock limit per recon agent, including provider calls and retries; applies to `snodo recon` on the CLI and through MCP; minimum 1. |

@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Allow coder and recon model candidates to include notes. Fixes #1399
+
 - Refresh template golden snapshots for the optional protocol `model_selection` field. Fixes #1395
 
 - Record local shadow-scorer comparisons for eligible Jev validator model decisions. Fixes #1394
