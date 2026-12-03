@@ -10,11 +10,12 @@ def build_survey_judge(project_root, mode: str):
         return None
     from snodo.config import ConfigManager
     from snodo.recon import call_agent_chain, resolve_agent_model, resolve_recon_agents
+    from snodo.infrastructure.config import ReconConfig
 
     manager = ConfigManager()
     config = manager.load().get("llm", {}).get("recon", {})
     lanes = resolve_recon_agents(
-        recon_models=config.get("models", []),
+        recon_models=ReconConfig.model_validate(config).model_names(),
         recon_default_n=config.get("num_agents", 1),
     )
     chain = []

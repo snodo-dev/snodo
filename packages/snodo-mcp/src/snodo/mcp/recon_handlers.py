@@ -40,7 +40,8 @@ class ReconToolHandler:
 
         config = ConfigManager().load()
         recon_cfg = config.get("llm", {}).get("recon", {})
-        recon_models = recon_cfg.get("models", [])
+        from snodo.infrastructure.config import ReconConfig
+        recon_models = ReconConfig.model_validate(recon_cfg).model_names()
         recon_default_n = recon_cfg.get("num_agents", 1)
         from snodo.recon_settings import resolve_recon_settings
         settings = resolve_recon_settings(config)

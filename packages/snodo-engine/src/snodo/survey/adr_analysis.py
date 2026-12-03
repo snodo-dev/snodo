@@ -61,7 +61,8 @@ def analyze_adr_proposals(
 
         config = ConfigManager().load()
         recon_config = config.get("llm", {}).get("recon", {})
-        lanes = resolve_recon_agents(recon_models=recon_config.get("models", []))
+        from snodo.infrastructure.config import ReconConfig
+        lanes = resolve_recon_agents(recon_models=ReconConfig.model_validate(recon_config).model_names())
         model = resolve_agent_model(lanes[0][0] if lanes and lanes[0] else "default")
         settings = resolve_recon_settings(config)
         caller = call or call_agent_chain

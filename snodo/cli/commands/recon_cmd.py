@@ -104,7 +104,8 @@ def recon_command(args) -> int:
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
-    recon_models = recon_cfg.get("models", [])
+    from snodo.infrastructure.config import ReconConfig
+    recon_models = ReconConfig.model_validate(recon_cfg).model_names()
     recon_default_n = recon_cfg.get("num_agents", 1)
     max_tool_turns = settings["max_tool_turns"]
     max_tokens = settings["max_tokens"]

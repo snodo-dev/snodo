@@ -54,6 +54,12 @@ from typing import Any, Dict, List, Optional
 import typer
 
 
+def _recon_model_names(recon_cfg):
+    from snodo.infrastructure.config import ReconConfig
+
+    return ReconConfig.model_validate(recon_cfg).model_names()
+
+
 def register(app: typer.Typer) -> None:
     """Register top-level CLI commands onto app (called by discovery loop)."""
 
@@ -122,7 +128,7 @@ def build_survey_judge(project_root: Path, agent_mode):
     mgr = ConfigManager()
     recon_cfg = mgr.load().get("llm", {}).get("recon", {})
     lanes = resolve_recon_agents(
-        recon_models=recon_cfg.get("models", []),
+        recon_models=_recon_model_names(recon_cfg),
         recon_default_n=recon_cfg.get("num_agents", 1),
     )
 

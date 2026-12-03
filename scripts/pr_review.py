@@ -62,15 +62,15 @@ Diff:{notice}
 
 def _load_recon_models() -> list[str]:
     import yaml
-    from snodo.infrastructure.config import resolve_home
+    from snodo.infrastructure.config import ReconConfig
+    from snodo.infrastructure.paths import resolve_home
 
     path = resolve_home() / "config.yml"
     if not path.exists():
         return []
     data = yaml.safe_load(path.read_text()) or {}
     recon = data.get("llm", {}).get("recon", {}) if isinstance(data, dict) else {}
-    models = recon.get("models", []) if isinstance(recon, dict) else []
-    return [str(model) for model in models]
+    return ReconConfig.model_validate(recon if isinstance(recon, dict) else {}).model_names()
 
 
 def run_recon(question: str, repo: str, pr: int) -> list[dict[str, Any]]:

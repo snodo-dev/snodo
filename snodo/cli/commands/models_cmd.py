@@ -853,9 +853,9 @@ def _configured_models() -> list[tuple[str, str]]:
     for role, section in role_models:
         model = section.get("model") if isinstance(section, dict) else None
         configured.append((role, model or default_model))
-
     recon = llm.get("recon", {})
-    recon_models = recon.get("models", []) if isinstance(recon, dict) else []
+    from snodo.infrastructure.config import ReconConfig
+    recon_models = ReconConfig.model_validate(recon if isinstance(recon, dict) else {}).model_names()
     if recon_models:
         configured.extend(("recon", model) for model in recon_models if model)
     else:

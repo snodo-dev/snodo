@@ -572,3 +572,46 @@ def test_invalid_validator_model_candidate_is_rejected_naming_field(models):
         )
         with pytest.raises(ConfigLoadError, match="models"):
             load_llm_config(config_dir=tmpdir)
+
+
+@pytest.mark.parametrize("section", ["coder", "recon"])
+def test_coder_and_recon_candidate_models_load_and_read_helpers(section):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text(
+            f"llm:\n  {section}:\n    models:\n"
+            "      - first/model\n"
+            "      - model: second/model\n        note: fast and local\n"
+            "      - model: first/model\n        note: later note\n"
+        )
+        config = load_llm_config(config_dir=tmpdir)
+        role = getattr(config, section)
+
+    assert role.model_names() == ["first/model", "second/model"]
+    assert role.model_notes() == {"second/model": "fast and local", "first/model": "later note"}
+    if section == "recon":
+        from snodo.recon import resolve_recon_agents
+        assert resolve_recon_agents(recon_models=role.model_names(), recon_default_n=2) == [
+            ["first/model"], ["second/model"]
+        ]
+
+
+@pytest.mark.parametrize("section", ["coder", "recon"])
+@pytest.mark.parametrize("models", [[{"model": ""}], [{"model": "valid/model", "unexpected": "value"}]])
+def test_coder_and_recon_reject_invalid_candidate_objects(section, models):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text(
+            yaml.safe_dump({"llm": {section: {"models": models}}})
+        )
+        with pytest.raises(ConfigLoadError, match="models"):
+            load_llm_config(config_dir=tmpdir)
+
+
+@pytest.mark.parametrize("section", ["coder", "recon"])
+def test_coder_and_recon_string_candidates_keep_names_unchanged(section):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text(
+            f"llm:\n  {section}:\n    models: [first/model, second/model, first/model]\n"
+        )
+        role = getattr(load_llm_config(config_dir=tmpdir), section)
+    assert role.model_names() == ["first/model", "second/model"]
+    assert role.model_notes() == {}
