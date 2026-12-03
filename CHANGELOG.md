@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add the `guard()` wrapper to run pre- and post-execution validators around an async call. Fixes #1426
+
 - Configure @snodo/guard ES module builds and publish metadata. Fixes #1425
 
 - Add a bounded-concurrency @snodo/guard validator quorum runner for text subjects. Fixes #1424
