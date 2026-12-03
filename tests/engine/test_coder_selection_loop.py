@@ -1,4 +1,6 @@
 """The engine binds the selected model when it builds its coder."""
+from types import SimpleNamespace
+
 import pytest
 
 from snodo.compiler.models import Mode, Protocol, Validator
@@ -8,46 +10,143 @@ from snodo.infrastructure.config import CoderConfig, LlmConfig
 
 @pytest.fixture
 def loop_setup(tmp_path, monkeypatch):
+    import sys
+
     import snodo.coders
     import snodo.infrastructure.config as config
-    import snodo.coder_model_selection as selection
+    import snodo.model_selection_config as model_selection_config
 
     calls = []
-    monkeypatch.setattr(config, "load_llm_config", lambda: LlmConfig(coder=CoderConfig(model="base", models=["base", "other"])))
-    # Install a hermetic chooser stand-in regardless of test order.
-    monkeypatch.setattr(selection, "select_coder_model", lambda root, task, candidates, default, explicit_model=None, progress=None: (calls.append((root, task, candidates, default, explicit_model)) or (explicit_model or "other")))
+    chooser_calls = []
+    progress_lines = []
+    candidates = ["base", "other"]
+    monkeypatch.setattr(
+        config,
+        "load_llm_config",
+        lambda: LlmConfig(coder=CoderConfig(model="base", models=candidates)),
+    )
+    policy = SimpleNamespace(selector="jev", objective="balanced", applied_to=["coder"], scorer="off")
+    monkeypatch.setattr(
+        model_selection_config,
+        "load_protocol",
+        lambda path: SimpleNamespace(model_selection=policy),
+    )
+    monkeypatch.setattr(
+        "snodo.config.ConfigManager.get_model_selection", lambda self: None
+    )
+    chooser_choice = SimpleNamespace(model="other", probability=0.8, decided_by="jev")
+    monkeypatch.setitem(sys.modules, "snodo_validator_tool_jev", SimpleNamespace())
+    monkeypatch.setitem(
+        sys.modules,
+        "snodo_validator_tool_jev.selector",
+        SimpleNamespace(
+            choose_model=lambda models, objective, task, **kwargs: (
+                chooser_calls.append((list(models), objective, task)) or chooser_choice
+            )
+        ),
+    )
     from snodo.coders.mock import MockAdapter
-    monkeypatch.setattr(snodo.coders, "get_coder", lambda name, **kwargs: (calls.append((name, kwargs["model"])) or MockAdapter()))
-    monkeypatch.setattr(snodo.coders, "resolve_coder_name", lambda **kwargs: "litellm")
 
-    def protocol(mode_model=None):
-        config = {"model": mode_model} if mode_model else {}
+    monkeypatch.setattr(
+        snodo.coders,
+        "get_coder",
+        lambda name, **kwargs: (calls.append((name, kwargs["model"])) or MockAdapter()),
+    )
+    monkeypatch.setattr(snodo.coders, "resolve_coder_name", lambda **kwargs: "litellm")
+    monkeypatch.setattr(
+        "snodo.engine.loop.ProgressRenderer",
+        lambda: progress_lines.append,
+        raising=False,
+    )
+
+    def protocol(mode_model=None, selection=True):
+        mode_config = {"model": mode_model} if mode_model else {}
         return Protocol(
-            protocol_id="selection-test", name="Selection task", initial_mode="work",
-            modes=[Mode(mode_id="work", name="Work", coder_config=config)],
+            protocol_id="selection-test",
+            name="Selection task",
+            initial_mode="work",
+            modes=[Mode(mode_id="work", name="Work", coder_config=mode_config)],
             validators=[Validator(validator_id="security", validator_type="security", criteria=["check"])],
+            model_selection={"selector": "jev", "objective": "balanced", "applied_to": ["coder"]} if selection else None,
         )
 
-    def build(*, model=None, mode_model=None):
-        return build_protocol_graph(protocol(mode_model), project_root=str(tmp_path), model=model,
-                                    workspace_mcp=object(), git_mcp=object(), shell_mcp=object())
+    def build(*, model=None, mode_model=None, selection=True):
+        return build_protocol_graph(
+            protocol(mode_model, selection),
+            project_root=str(tmp_path),
+            model=model,
+            workspace_mcp=object(),
+            git_mcp=object(),
+            shell_mcp=object(),
+        )
 
-    return calls, build
+    return calls, chooser_calls, build, candidates, progress_lines
 
 
 def test_build_uses_selected_model(loop_setup):
-    calls, build = loop_setup
+    calls, chooser, build, _, _ = loop_setup
     build()
     assert calls[-1] == ("litellm", "other")
+    assert len(chooser) == 1
 
 
 def test_explicit_model_wins(loop_setup):
-    calls, build = loop_setup
+    calls, chooser, build, _, _ = loop_setup
     build(model="cli-choice")
     assert calls[-1] == ("litellm", "cli-choice")
+    assert not chooser
 
 
 def test_mode_model_wins(loop_setup):
-    calls, build = loop_setup
+    calls, chooser, build, _, _ = loop_setup
     build(mode_model="mode-choice")
     assert calls[-1] == ("litellm", "mode-choice")
+    assert not chooser
+
+
+def test_without_model_selection_keeps_configured_default(loop_setup, monkeypatch):
+    calls, chooser, build, _, _ = loop_setup
+    monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: None)
+    build(selection=False)
+    assert calls[-1] == ("litellm", "base")
+    assert not chooser
+
+
+def test_undecided_chooser_falls_back_and_continues(loop_setup, monkeypatch, capsys):
+    calls, chooser, build, _, _ = loop_setup
+    monkeypatch.setitem(
+        __import__("sys").modules,
+        "snodo_validator_tool_jev.selector",
+        SimpleNamespace(choose_model=lambda *args, **kwargs: SimpleNamespace(decided_by="default", model="base", probability=0.0)),
+    )
+    build()
+    assert calls[-1] == ("litellm", "base")
+    assert len(chooser) == 0
+    assert capsys.readouterr().err.count("Warning: Jev model selection could not decide") == 1
+
+
+def test_retry_build_selects_once(loop_setup):
+    _, chooser, build, _, _ = loop_setup
+    build()
+    assert len(chooser) == 1
+
+
+def test_provider_prefixed_candidate_reaches_lookup_unchanged(loop_setup, monkeypatch, capsys):
+    import sys
+
+    calls, chooser, build, candidates, progress = loop_setup
+    chosen = "opencode-cli/provider/model"
+    candidates[:] = ["base", chosen]
+    monkeypatch.setitem(
+        sys.modules,
+        "snodo_validator_tool_jev.selector",
+        SimpleNamespace(
+            choose_model=lambda models, objective, task, **kwargs: SimpleNamespace(
+                model=chosen, probability=0.8, decided_by="jev"
+            )
+        ),
+    )
+    build()
+    assert calls[-1] == ("litellm", chosen)
+    assert chooser == []
+    assert f"model selected {chosen}" in capsys.readouterr().out
