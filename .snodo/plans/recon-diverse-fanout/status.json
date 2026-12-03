@@ -13,7 +13,7 @@
       "spec_hash": "3b1099ecc44a32b3"
     },
     "3.1_fanout-warning-matches-ranking": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "683324007e285d37"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/recon-diverse-fanout/integration",
-    "base_sha": "59d88fd629f209fbf07ac731347ceaacb1c7801c"
+    "base_sha": "bd53aa23df0f5023ed475f0844661f81a53198f8"
   }
 }
