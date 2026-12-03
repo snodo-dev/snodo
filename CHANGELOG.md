@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add a bounded-concurrency @snodo/guard validator quorum runner for text subjects. Fixes #1424
+
 - Add a fail-closed single-completion judge to @snodo/guard. Fixes #1423
 
 - Load tool-free protocol validators and disagreement policy in @snodo/guard. Fixes #1422
