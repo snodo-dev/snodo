@@ -1332,11 +1332,18 @@ def build_protocol_graph(
         initial_mode_obj = protocol.get_mode(protocol.initial_mode)
         mode_coder = getattr(initial_mode_obj, "coder", None) if initial_mode_obj else None
         mode_coder_config = getattr(initial_mode_obj, "coder_config", {}) if initial_mode_obj else {}
-        resolved_model = (
-            model
-            or (mode_coder_config.get("model") if mode_coder_config else None)
-            or llm_cfg.coder.model
-            or DEFAULT_MODEL
+        default_model = llm_cfg.coder.model or DEFAULT_MODEL
+        explicit_model = model or (mode_coder_config.get("model") if mode_coder_config else None)
+        from snodo.coder_model_selection import select_coder_model
+        from snodo.engine.progress import ProgressRenderer
+
+        resolved_model = select_coder_model(
+            project_root,
+            getattr(protocol, "description", None) or getattr(protocol, "name", ""),
+            llm_cfg.coder,
+            default_model,
+            explicit_model=explicit_model,
+            progress=ProgressRenderer(),
         )
         resolved_name = resolve_coder_name(
             model=resolved_model,
@@ -1354,6 +1361,7 @@ def build_protocol_graph(
         }
         if mode_coder_config:
             coder_kwargs.update(mode_coder_config)
+        coder_kwargs.pop("model", None)
         # The pairing of coder and settings is decided HERE, so an explicitly
         # configured setting the chosen coder cannot honour is named now, not
         # after a run has shown it had no effect (Fixes #311).

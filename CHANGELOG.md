@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Apply Jev coder-model selection when building the engine coder. Fixes #1403
+
 - Report configured coder candidates and Jev selection eligibility in `snodo models --check`. Fixes #1404
 
 - Pass recon candidate notes and catalog descriptions to Jev. Fixes #1402
