@@ -1,0 +1,26 @@
+intent: When recon fans out to several agents, let Jev choose which configured recon
+  models run, ranking the whole llm.recon.models pool and taking the top N, for both
+  the CLI and the MCP recon tool. Today the first N of the configured list always
+  run and the rest are unused.
+name: jev-recon-fanout-ranking
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_selector-returns-ranking
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_recon-fanout-selection
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_cli-recon-fanout
+  - 3.2_mcp-recon-fanout
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_recon-fanout-docs

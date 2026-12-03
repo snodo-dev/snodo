@@ -1,0 +1,34 @@
+{
+  "tasks": {
+    "1.1_selector-returns-ranking": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c09131ebec0c6d9a"
+    },
+    "2.1_recon-fanout-selection": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "659db71befdfee7c"
+    },
+    "3.1_cli-recon-fanout": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c2a1b2f3706a5c57"
+    },
+    "3.2_mcp-recon-fanout": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2a6f053d73a9e329"
+    },
+    "4.1_recon-fanout-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9befa3ec55f7f253"
+    }
+  }
+}
