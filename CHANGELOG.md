@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Defer the configured-order recon fan-out warning until after Jev selection, so it describes the models actually dispatched. Fixes #1417
 - Use diverse Jev-ranked models for recon fan-out lanes. Fixes #1416
 - Add a helper to pick diverse recon models. Fixes #1415
 

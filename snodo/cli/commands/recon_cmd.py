@@ -141,6 +141,7 @@ def recon_command(args) -> int:
             requested_n=num_agents,
             recon_models=recon_models,
             recon_default_n=recon_default_n,
+            warn_unused=False,
         )
 
     from snodo.recon_model_selection import select_recon_model, record_recon_shadow
@@ -148,6 +149,14 @@ def recon_command(args) -> int:
         project_root, query, lanes, explicit_agents=bool(explicit_models),
         recon_pool=recon_models,
     )
+    if not explicit_models and not selection_metadata.get("fanout_ranked"):
+        n = num_agents or recon_default_n or 1
+        if len(recon_models) > n and len(lanes) > 1:
+            print(
+                f"Warning: num_agents={n} uses the first {n} recon model(s); unused: "
+                f"{', '.join(recon_models[n:])}. Use num_agents=1 to try the whole list in order.",
+                file=sys.stderr,
+            )
 
     mgr = ReconManager(project_root)
     recon_id = mgr.submit(
