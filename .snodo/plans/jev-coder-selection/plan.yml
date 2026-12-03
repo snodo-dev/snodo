@@ -19,6 +19,7 @@ waves:
   tasks:
   - 3.1_recon-selection-notes
   - 3.2_models-check-coder
+  - 3.3_coder-selection-loop
 - depends_on:
   - 3
   id: 4
