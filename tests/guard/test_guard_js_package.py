@@ -10,7 +10,7 @@ PACKAGE_DIR = Path(__file__).resolve().parents[2] / "packages" / "snodo-guard"
 def test_guard_package_node_tests_pass() -> None:
     """Run Node's built-in test runner and surface all output on failure."""
     result = subprocess.run(
-        ["node", "--test", "test/"],
+        ["node", "--test", "test/*.test.ts"],
         cwd=PACKAGE_DIR,
         capture_output=True,
         text=True,
