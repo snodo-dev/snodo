@@ -1,13 +1,13 @@
 {
   "tasks": {
     "1.1_policy-conformance-fixtures": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c5c9921685b8ebb2"
     },
     "1.2_guard-example-protocol": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "65e6b5addeceaa29"
@@ -16,10 +16,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "128106ffe430a459"
+      "spec_hash": "8cfe4df993570cf9"
     },
     "1.4_guard-package-skeleton": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "393ca51d9751cb6a"
@@ -78,5 +78,9 @@
       "depth": 0,
       "spec_hash": "d0fa60329b2a4622"
     }
+  },
+  "integration": {
+    "branch": "plan/snodo-guard-package/integration",
+    "base_sha": "5f6d16373e049e4cc4c4638db81ff4faa1056f77"
   }
 }
