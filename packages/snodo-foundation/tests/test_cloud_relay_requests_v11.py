@@ -85,7 +85,7 @@ def make_relay(http, entries=None, **kw):
     return CloudRelay(
         {},
         registry=lambda: (
-            [{"hostname": "api", "port": 8080}] if entries is None else entries
+            [{"hostname": "api", "port": 8080, "transport": "ws"}] if entries is None else entries
         ),
         http_client=http,
         machine="m",

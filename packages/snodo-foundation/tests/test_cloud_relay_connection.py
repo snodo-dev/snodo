@@ -57,7 +57,7 @@ def test_hello_reannounced_after_idle_registry_change():
     async def scenario():
         task = asyncio.create_task(relay._connection())
         await asyncio.sleep(.01)
-        entries.append([{"hostname": "api.test", "port": 1234}])
+        entries.append([{"hostname": "api.test", "port": 1234, "transport": "ws"}])
         await asyncio.sleep(.3)
         task.cancel()
         try:
