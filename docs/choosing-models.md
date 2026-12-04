@@ -6,13 +6,19 @@ An orchestrator should discover and resolve a model before proposing a change.
 The normal plan path uses the model configured for the project; choosing a
 different model for one run is an explicit exception.
 
-Run `snodo models --check` before a run to make a small, billed provider canary
-using each role's request shape. Validator, recon, and LiteLLM coder checks
-continue for a second turn when the model returns a tool call; the canary feeds
-back a short tool result. A failure reports the turn that failed, while a first
-turn without a tool call is reported as successful with the second turn skipped.
-Classifier checks are single-turn. This is a smoke test, not a guarantee that a
-model will complete every task.
+Run `snodo models --check` before a run to check configured role models and,
+when Jev selection is enabled, Jev connectivity. Provider-backed models get a
+small, billed canary using that role's request shape. Validator, recon, and
+LiteLLM coder checks continue for a second turn when the model returns a tool
+call; the canary feeds back a short tool result. A failure reports the turn that
+failed, while a first turn without a tool call is reported as successful with the
+second turn skipped. Classifier checks are single-turn. Subprocess coder models
+are checked for their required executable; OpenCode CLI models get a short
+prompt, while other subprocess coders are reported as not applicable for provider
+canaries. The Jev check reports its configured activities and connectivity
+result; if `coder` is an activity, it also lists the distinct configured coder
+candidates and says whether coder selection can run (at least two are needed).
+This is a smoke test, not a guarantee that a model will complete every task.
 
 ## Benchmark one model
 
@@ -211,6 +217,27 @@ receives the model's models.dev description line.
 With `scorer: shadow`, `snodo models shadow-report` includes a coder activity
 after coder records exist. The scorer abstains until every candidate has at
 least 10 recorded calls. Selection audit records are not available yet.
+
+## Select validator models with Jev
+
+Set `model_selection.applied_to` to include `validators` and configure at least
+two distinct entries in `llm.validator.models`; otherwise Jev selection is
+skipped. Jev chooses separately for each eligible validator and task from that
+candidate list. Candidate entries may be model names or mappings with `model`
+and an optional `note`; Jev receives the note when present, or the model's
+models.dev description line otherwise.
+
+Selection applies only when the validator has no model pinned on its protocol
+entry and no authorized `set_model` override for that validator. Precedence is:
+authorized `set_model` override, validator-pinned model, Jev selection,
+`llm.validator.model`, then the usual top-level model default. If Jev cannot
+decide, Snodo uses the configured validator model (or top-level default) and
+prints one warning per validation pass. This selector fallback is distinct from
+operational model fallback: `llm.validator.fallback` switches to ordered
+alternatives only after an operational call failure exhausts retries, not when a
+validator returns an unfavorable verdict. See [validator model fallbacks in the
+configuration reference](configuration.md#validator-model-fallbacks) for that
+runtime behavior.
 
 ## Select recon models with Jev
 
