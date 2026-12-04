@@ -85,7 +85,7 @@
       "spec_hash": "bcdc1fd3a9d460f1"
     },
     "6.2_guard-types-compile": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "873177540586d249"
@@ -99,6 +99,6 @@
   },
   "integration": {
     "branch": "plan/snodo-guard-package/integration",
-    "base_sha": "d0edc77b8acc32d1231a94c2f4f9abf0433ae005"
+    "base_sha": "5a9c7381b03e8f7f3abf1d0d1bada942c754887c"
   }
 }
