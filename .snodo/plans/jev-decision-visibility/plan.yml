@@ -1,0 +1,26 @@
+intent: 'Jev chooses models by how well each candidate fits a task, but today an operator
+  cannot see how it judged. In a recent run all six validator roles chose the same
+  cheap model with a probability between 0.39 and 0.48 across eleven candidates, round
+  after round, and the shadow log keeps only the chosen model and its probability,
+  not the distribution or the size of the task text Jev saw. A probe in the TypeSafe
+  playground showed Jev does separate easy and hard tasks, and its response also carries
+  a separate confidence value that snodo drops. For validators the text Jev sees is
+  the ticket spec plus the validator criteria, so the pick may track ticket size and
+  not the validator''s real workload. The aim is visibility: record the full probability
+  map, the confidence and the task text size in the shadow record, show the runner-up
+  in the progress line, and let the shadow report show how picks vary with task size,
+  so a later decision on notes or on what task text to send rests on data.'
+name: jev-decision-visibility
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_jev-choice-keeps-confidence
+  - 1.2_shadow-row-distribution
+  - 1.3_check-lists-candidates-without-notes
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_pass-distribution-and-show-runner-up
+  - 2.2_shadow-report-spread

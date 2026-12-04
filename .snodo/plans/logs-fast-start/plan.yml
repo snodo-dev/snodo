@@ -1,0 +1,26 @@
+intent: 'Following a plan run with snodo logs and the watch option should show something
+  within a second or two, even when the project has hundreds of old job folders. Today
+  the command printed nothing for about nine minutes with roughly 800 job folders.
+  A recon of the cause (three agents, two converged, no timings yet) points at work
+  done before the first line is printed: reading the job status, loading the plan,
+  re-verifying the plan against workspace configuration for every task, and looking
+  up the child jobs of the plan run by scanning every job folder, reconciling process
+  state and rewriting state files, up to three times, and again on every one second
+  poll while watching. The log file is also not opened before the first print. The
+  fix should make the first line appear immediately, make each lookup cost in proportion
+  to the plan''s own jobs, stop writing state while merely displaying, and keep the
+  watch loop cheap.'
+name: logs-fast-start
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_logs-first-line
+  - 1.2_verify-plan-workspace-once
+  - 1.3_child-jobs-cost-by-plan
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_watch-poll-cheap
+  - 2.2_logs-first-line-regression

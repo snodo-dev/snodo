@@ -1,0 +1,34 @@
+{
+  "tasks": {
+    "1.1_jev-choice-keeps-confidence": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5c4ddcbb30ab3da6"
+    },
+    "1.2_shadow-row-distribution": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a015488bbff7490f"
+    },
+    "1.3_check-lists-candidates-without-notes": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f1e4adf1c87c9523"
+    },
+    "2.1_pass-distribution-and-show-runner-up": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "05e527b5e76492aa"
+    },
+    "2.2_shadow-report-spread": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c9dc5dde286791df"
+    }
+  }
+}

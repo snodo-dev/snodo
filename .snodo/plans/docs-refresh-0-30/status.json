@@ -1,0 +1,40 @@
+{
+  "tasks": {
+    "1.1_protocol-model-selection-active": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8364695f3ebf2172"
+    },
+    "1.2_whats-new-0-30": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ed40b5d7cf9a1cd0"
+    },
+    "1.3_typesafe-decide-coder": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c564c632b9c056a2"
+    },
+    "1.4_models-guide-validators": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0c444516358076ca"
+    },
+    "1.5_following-a-run-progress": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c5b26fffc545edfe"
+    },
+    "1.6_logs-dashboard-reference": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "dfc82db46b7a765e"
+    }
+  }
+}

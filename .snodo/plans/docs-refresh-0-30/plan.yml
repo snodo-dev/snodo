@@ -1,0 +1,22 @@
+intent: 'The documentation lags behind version 0.30. A recon of the docs found statements
+  that are now wrong or missing: the protocol page still says model selection is not
+  used yet although it is active for recon, the coder and validators; the configuration
+  page and the protocol page disagree on which activities the selection applies to;
+  the what''s new page has no 0.30 section; the typesafe-decide page does not mention
+  coder selection; the models guide does not cover validator selection or what the
+  models check command checks; the page on following a run does not show the validator
+  model progress lines or the Jev probability; and the command reference and machine
+  interface pages lack entries for the logs command with its json mode and for the
+  web dashboard. The aim is that a new reader gets an accurate picture of 0.30 from
+  the docs alone.'
+name: docs-refresh-0-30
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_protocol-model-selection-active
+  - 1.2_whats-new-0-30
+  - 1.3_typesafe-decide-coder
+  - 1.4_models-guide-validators
+  - 1.5_following-a-run-progress
+  - 1.6_logs-dashboard-reference
