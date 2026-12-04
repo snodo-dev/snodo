@@ -19,7 +19,7 @@
       "spec_hash": "638a6739e7337702"
     },
     "2.1_watch-poll-cheap": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8d3b64d3301c06e4"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/logs-fast-start/integration",
-    "base_sha": "436e68f4f02889ac8ac811e097650f74fd40e96b"
+    "base_sha": "e38a554332d114fe7939abd0b0f0c0789f5199e6"
   }
 }
