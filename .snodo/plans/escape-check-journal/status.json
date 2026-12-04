@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_journal-own-ref-moves": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "86e4d8abc2553dfd"
+    }
+  }
+}

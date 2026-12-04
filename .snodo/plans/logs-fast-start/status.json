@@ -1,19 +1,19 @@
 {
   "tasks": {
     "1.1_logs-first-line": {
-      "status": "pending",
+      "status": "errored",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "82796eabad823553"
     },
     "1.2_verify-plan-workspace-once": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "39c98766e83f044d"
     },
     "1.3_child-jobs-cost-by-plan": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8b4411b5f4a3e053"
@@ -30,5 +30,9 @@
       "depth": 0,
       "spec_hash": "ef3cde087e974cb9"
     }
+  },
+  "integration": {
+    "branch": "plan/logs-fast-start/integration",
+    "base_sha": "cf2d19ba4b062a2736c1e3ce4e39da5c341492a8"
   }
 }
