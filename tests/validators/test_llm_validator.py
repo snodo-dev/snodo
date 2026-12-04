@@ -3004,3 +3004,33 @@ def test_runner_fallback_switch_emits_one_sanitized_validator_progress_line():
     instance._on_model_switch("primary", "backup", "RateLimitError")
 
     assert lines == ["    security: validator model switch primary -> backup (RateLimitError)"]
+
+
+def test_plan_validator_turn_telemetry_uses_existing_task_state(tmp_path, monkeypatch):
+    task_id = "1.1_queue-release-guidance"
+    task_state = tmp_path / ".snodo" / "tasks" / task_id / "state.json"
+    task_state.parent.mkdir(parents=True)
+    task_state.write_text("{}")
+    monkeypatch.setenv("SNODO_PROJECT_ROOT", str(tmp_path))
+
+    validator = LLMValidator(Validator(
+        validator_id="adr", validator_type="architecture", criteria=[],
+    ))
+    validator._job_id = "sess_20261011_prod_6eb59b"
+    validator._task_id = task_id
+    validator._emit_turn_telemetry(
+        turn_index=1, tool="read_file", target_path="docs/decisions/034.md",
+        read_hit=False, tokens_in=12, tokens_out=4, elapsed_ms=25,
+    )
+
+    import json
+    state = json.loads(task_state.read_text())
+    record = state["tool_telemetry"][0]
+    assert record["validator_id"] == "adr"
+    assert record["task_ref"] == task_id
+    assert record["turn_index"] == 1
+    assert record["tool"] == "read_file"
+    assert record["target_path"] == "docs/decisions/034.md"
+    assert record["tokens_in"] == 12
+    assert record["tokens_out"] == 4
+    assert record["elapsed_ms"] == 25

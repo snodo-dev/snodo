@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Keep per-turn validator telemetry in plan and queue task state. Fixes #1459
+
 - Organise queues by release target and recommend running one queue at a time. Fixes #1458
 
 - Add a 0.30 What's New guide covering Jev model selection, model checks and shadow reports, validator progress, and recon fan-out, with diverse recon selection marked for 0.30.1. Fixes #1452
