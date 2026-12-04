@@ -18,7 +18,7 @@ function that routes judge prompts through your existing model gateway.
 
 ## Write a protocol
 
-Start with [`examples/guard/protocol.yml`](../examples/guard/protocol.yml), which
+Start with [`examples/guard/protocol.yml`](https://github.com/snodo-dev/snodo/blob/main/examples/guard/protocol.yml), which
 checks business-card requests and answers. The guard reads the top-level
 `validators` and `disagreement_policy`; each validator must declare
 `evaluation_phase` (`pre_execute` or `post_execute`), `validator_id`, `criteria`,
