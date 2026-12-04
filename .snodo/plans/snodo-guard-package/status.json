@@ -55,13 +55,13 @@
       "spec_hash": "90bf28fe14adfd12"
     },
     "4.1_ts-guard-wrapper": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3335eac52115e1f5"
     },
     "4.2_guard-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5de411fe0c2db265"
@@ -81,6 +81,6 @@
   },
   "integration": {
     "branch": "plan/snodo-guard-package/integration",
-    "base_sha": "0470868b0a71950bf400ac506a8d77a8bc347286"
+    "base_sha": "18f5c3a91455bca0082ede99750b609212a82782"
   }
 }
