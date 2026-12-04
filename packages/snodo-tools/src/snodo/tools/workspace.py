@@ -48,6 +48,7 @@ _MAX_SEARCH_LINE_CHARS = 1000
 # a real corpus while passing against a fixture nobody checked against reality.
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 _KEY_VALUE_RE = re.compile(r"^([A-Za-z][A-Za-z0-9 _./-]{0,40}):\s*(\S.*?)\s*$")
+_STATUS_FIELD_RE = re.compile(r"^(?:[-*]\s*)?\*\*Status:?[ *]*\*\*:?\s*(\S.*?)\s*$", re.IGNORECASE)
 
 
 def _parse_document(text: str) -> Tuple[str, List[str], Optional[str], bool]:
@@ -98,6 +99,13 @@ def _parse_document(text: str) -> Tuple[str, List[str], Optional[str], bool]:
         if in_status and raw.strip():
             status = raw.strip()
             break
+
+    if status is None:
+        for raw in lines:
+            match = _STATUS_FIELD_RE.match(raw.strip())
+            if match:
+                status = match.group(1).strip()
+                break
 
     return title, fields, status, capped
 

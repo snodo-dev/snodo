@@ -162,3 +162,34 @@ def test_large_status_directory_still_states_truncation(workspace, tmp_path):
     assert len(out) <= _MAX_SUMMARY_CHARS + 150
     assert "[truncated:" in out
     assert "Accepted" in out
+
+
+def test_bold_status_fields_are_indexed(workspace, tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "bullet.md").write_text(
+        "---\nstatus: Accepted\n---\n# Bullet status\n- **Status**: Accepted\n"
+    )
+    (docs / "inline.md").write_text(
+        "# Inline status\n\n**Status:** Superseded\n## Context\nIgnore this body.\n"
+    )
+
+    out = workspace.summarize_directory("docs")
+
+    assert "  Accepted" in out
+    assert "  Superseded" in out
+    assert "Ignore this body" not in out
+
+
+def test_decisions_corpus_fits_and_indexes_every_status(workspace):
+    from pathlib import Path
+
+    decisions = Path(__file__).resolve().parents[2] / "docs" / "decisions"
+    workspace = WorkspaceMCP(str(decisions.parents[1]))
+    out = workspace.summarize_directory("docs/decisions")
+    documents = [path for path in decisions.iterdir() if path.is_file() and not path.name.startswith(".")]
+
+    assert "[truncated:" not in out
+    assert len([line for line in out.splitlines() if line.startswith("docs/decisions/")]) == len(documents)
+    assert "Accepted" in out
+    assert "Superseded" in out
