@@ -1,13 +1,13 @@
 {
   "tasks": {
     "1.1_validator-turn-telemetry-kept": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f5965ebae36f1fcd"
     },
     "1.2_decision-index-complete": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c87ac126fa24021e"
@@ -16,19 +16,23 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "111564037f1f9a70"
+      "spec_hash": "97237ed9b5282367"
     },
     "1.4_validator-shortlist-opt-in-and-key": {
-      "status": "pending",
+      "status": "errored",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "5800a58e6d21b3a6"
+      "spec_hash": "1c5a436dbec29ab3"
     },
     "2.1_judge-starts-from-shortlist": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "61bd1ae37cdd073d"
+      "spec_hash": "3a04a673f90726e2"
     }
+  },
+  "integration": {
+    "branch": "plan/adr-speed/integration",
+    "base_sha": "7a40a058e8bf14a500da958e5d6575ab210c0b74"
   }
 }
