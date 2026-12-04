@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Guard fast startup of plan logs with hundreds of historical job folders. Fixes #1449
+
 - Type the @snodo/guard timer without Node or DOM typings and align pre-execution results with the wrapper output type. Fixes #1434
 - Print an immediate, flushed announcement when following a plan run, before slow status and child-job lookups. Fixes #1435
 - Resolve workspace roots and glob matches once per plan verification, reusing them across task specs. Fixes #1440
