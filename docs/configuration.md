@@ -63,8 +63,10 @@ Snodo user-config settings; current callers do not read them.
 
 Set `model_selection` once at the top level of `~/.snodo/config.yml`, alongside
 `llm` and `model`. The selector accepts `jev`; objectives are `quality`,
-`success_rate`, `cost`, `speed`, or `balanced`; activities include `recon`,
-`coder`, and `validators`; and scorers are `off` or `shadow`.
+`success_rate`, `cost`, `speed`, or `balanced`; `applied_to` accepts `recon`,
+`adr`, `acceptance`, `coder`, and `validators`; and scorers are `off` or
+`shadow`. Selection currently takes effect for `recon`, `coder`, and
+`validators`; `adr` and `acceptance` are accepted but not wired.
 
 ```yaml
 model_selection:
