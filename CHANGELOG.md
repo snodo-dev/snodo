@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Rank relevant decision records against task specs using a bounded in-memory FTS shortlist. Fixes #1463
+
 - Show every directory document in the bounded decision index and include record status. Fixes #1460
 
 - Keep per-turn validator telemetry in plan and queue task state. Fixes #1459
