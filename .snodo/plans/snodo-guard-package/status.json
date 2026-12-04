@@ -67,7 +67,7 @@
       "spec_hash": "5de411fe0c2db265"
     },
     "5.1_guard-release-wiring": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c1a3f39fe5d74ef4"
@@ -76,11 +76,11 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "d0fa60329b2a4622"
+      "spec_hash": "8c224118d142f8fb"
     }
   },
   "integration": {
     "branch": "plan/snodo-guard-package/integration",
-    "base_sha": "18f5c3a91455bca0082ede99750b609212a82782"
+    "base_sha": "6bb652b6ca9880cefeabf544ca4a05b75a5281f9"
   }
 }
