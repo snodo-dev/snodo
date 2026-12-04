@@ -37,7 +37,7 @@ _SEARCH_PRUNED_DIRS = frozenset({".git", ".snodo"})
 # response in one turn, so each record stays small and the response says
 # plainly when it stopped early rather than silently returning a prefix.
 _MAX_SUMMARY_FILES = 200
-_MAX_SUMMARY_CHARS = 8000
+_MAX_SUMMARY_CHARS = 12000
 _MAX_LEADING_FIELDS = 6
 _MAX_TITLE_CHARS = 160
 _MAX_SEARCH_LINE_CHARS = 1000
@@ -50,10 +50,10 @@ _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 _KEY_VALUE_RE = re.compile(r"^([A-Za-z][A-Za-z0-9 _./-]{0,40}):\s*(\S.*?)\s*$")
 
 
-def _parse_document(text: str) -> Tuple[str, List[str], bool]:
+def _parse_document(text: str) -> Tuple[str, List[str], Optional[str], bool]:
     """Extract a document's title and leading key-value lines.
 
-    Returns ``(title, fields, capped)`` where ``title`` is the first heading,
+    Returns ``(title, fields, status, capped)`` where ``title`` is the first heading,
     ``fields`` are the contiguous "Key: value" lines before the first
     subheading (blank lines between them are transparent), and ``capped`` says
     the field cap was reached. A document with no heading and no leading
@@ -86,7 +86,20 @@ def _parse_document(text: str) -> Tuple[str, List[str], bool]:
             continue
         break  # first non-key-value content ends the leading block
 
-    return title, fields, capped
+    status: Optional[str] = None
+    in_status = False
+    for raw in lines:
+        heading = _HEADING_RE.match(raw)
+        if heading:
+            if in_status:
+                break
+            in_status = heading.group(1) == "##" and heading.group(2).strip().casefold() == "status"
+            continue
+        if in_status and raw.strip():
+            status = raw.strip()
+            break
+
+    return title, fields, status, capped
 
 
 class PathValidationError(Exception):
@@ -636,12 +649,14 @@ class WorkspaceMCP:
                 # A file that is not readable UTF-8 text is not a document
                 # this tool can summarize; it is not an error either.
                 continue
-            title, fields, capped = _parse_document(text)
+            title, fields, status, capped = _parse_document(text)
             rel_path = item.relative_to(self.project_root).as_posix()
             block = [rel_path]
             if title:
                 block.append(f"  # {title}")
             block.extend(f"  {field}" for field in fields)
+            if status:
+                block.append(f"  {status}")
             if capped:
                 block.append("  ...")
             record = "\n".join(block)

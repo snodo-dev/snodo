@@ -13,6 +13,7 @@ from snodo.tools.workspace import (
     WorkspaceMCP,
     _MAX_LEADING_FIELDS,
     _MAX_SUMMARY_FILES,
+    _MAX_SUMMARY_CHARS,
 )
 
 
@@ -131,3 +132,33 @@ def test_no_documents_reported_for_empty_directory(workspace, tmp_path):
     out = workspace.summarize_directory("docs")
 
     assert "No documents found" in out
+
+
+def test_status_section_first_nonempty_line_is_indexed(workspace, tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "record.md").write_text(
+        "# Decision\n\n## Context\nBody must stay out.\n"
+        "## Status\n\nSuperseded by 0099\nLater status text\n"
+    )
+
+    out = workspace.summarize_directory("docs")
+
+    assert "  Superseded by 0099" in out
+    assert "Body must stay out" not in out
+    assert "Later status text" not in out
+
+
+def test_large_status_directory_still_states_truncation(workspace, tmp_path):
+    docs = tmp_path / "docs" / "decisions"
+    docs.mkdir(parents=True)
+    for i in range(_MAX_SUMMARY_FILES + 20):
+        (docs / f"{i:04d}-decision.md").write_text(
+            f"# Decision {i}\n\n## Status\nAccepted\n"
+        )
+
+    out = workspace.summarize_directory("docs/decisions")
+
+    assert len(out) <= _MAX_SUMMARY_CHARS + 150
+    assert "[truncated:" in out
+    assert "Accepted" in out

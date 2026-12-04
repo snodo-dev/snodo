@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Show every directory document in the bounded decision index and include record status. Fixes #1460
+
 - Keep per-turn validator telemetry in plan and queue task state. Fixes #1459
 
 - Organise queues by release target and recommend running one queue at a time. Fixes #1458
