@@ -46,8 +46,12 @@ continues to work. `snodo models --check` reports whether Jev is enabled and
 whether it responds. Model selection is configured once in user config; a
 project may override it with a whole `model_selection` block in
 `.snodo/protocol.yml`, with no field-by-field merge. Model selection is wired
-for recon and validators. Validator candidates are described to Jev by their
-configured note, when present, or otherwise by catalog text. When the scorer is
+for recon, validators, and coders. For coder selection, configure
+`coder` in `model_selection.applied_to`; Jev chooses from `llm.coder.models`
+once per task, and that choice stays in effect across retries. See the
+[Model selection configuration](configuration.md#model-selection) for details.
+Validator candidates are described to Jev by their configured note, when present,
+or otherwise by catalog text. When the scorer is
 `shadow`, validator decisions are logged alongside scorer comparisons in the
 project's `.snodo/model_selection_shadow.jsonl`; inspect them with
 `snodo models shadow-report --activity validators`. The selected-model progress
