@@ -14,16 +14,20 @@ work is still wanted.
    Use the plan's own evidence to decide whether its intent is still wanted,
    whether its work was completed another way, and whether a failed outcome
    can be corrected. Do not infer intent from age or queue status alone.
-2. Give every plan one disposition: **keep** it as valid work; **fix** its
+2. For each inherited plan, read its intent and issue references, then check
+   `main` history for commits that fix those issues (for example, search the
+   issue number with fix or close wording). Treat plans whose issues are fixed
+   or superseded as removable.
+3. Give every plan one disposition: **keep** it as valid work; **fix** its
    plan/spec or prerequisites because the work is still wanted; or **retire**
    it because the work is no longer wanted or its result is already present
    another way. Resolve uncertain intent with the human rather than guessing.
-3. Retire a queued plan with `queue_remove`. This removes only its queue entry;
-   its plan and task records stay on disk, and it can rejoin by passing
-   `validate_plan` again. Keep a note of the plan and evidence for the review.
-   For a kept or fixed plan, make the needed plan/spec correction and call
-   `validate_plan` to check it; validation may put an unqueued plan at the back
-   of `default`.
+4. Retire a queued plan with `queue_remove`; a plan that is still running
+   cannot be removed. This removes only its queue entry; its plan and task
+   records stay on disk, and it can rejoin by passing `validate_plan` again.
+   Keep a note of the plan and evidence for the review. For a kept or fixed
+   plan, make the needed plan/spec correction and call `validate_plan` to check
+   it; validation may put an unqueued plan at the back of `default`.
 
 ## Shape queues, then validate
 
