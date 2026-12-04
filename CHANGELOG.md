@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add a 0.30 What's New guide covering Jev model selection, model checks and shadow reports, validator progress, and recon fan-out, with diverse recon selection marked for 0.30.1. Fixes #1452
+
 - Reuse plan child-job snapshots between watch polls while keeping elapsed times current. Fixes #1450
 
 - Guard fast startup of plan logs with hundreds of historical job folders. Fixes #1449

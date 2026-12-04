@@ -1,5 +1,13 @@
 # What is new
 
+## 0.30
+
+### Model selection
+
+Jev can choose models for eligible validators, coders, and recon runs. Configure model selection in user configuration, with a project's protocol taking precedence; `snodo models --check` checks Jev when enabled. The `snodo models shadow-report` command summarizes Jev and scorer comparisons, and validator progress output names the selected model and includes Jev's probability when available. See the [model selection guide](choosing-models.md), [configuration reference](configuration.md#model-selection), [command reference](command-reference.md#work-and-planning), and [Jev guide](typesafe-decide.md).
+
+For recon fan-out, Jev ranks the candidate pool and chooses models for the agents. The diverse fan-out rule—never running the same underlying model twice and preferring different model families—is arriving in **0.30.1**. See [select recon models with Jev](choosing-models.md#select-recon-models-with-jev).
+
 ## 0.29
 
 ### The web dashboard
