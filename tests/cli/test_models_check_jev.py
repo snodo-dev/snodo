@@ -135,3 +135,31 @@ def test_models_check_unreadable_coder_config_is_nonfatal(monkeypatch, capsys):
     result = models_check.check_configured_models(lambda: [], lambda *a, **k: None)
     assert result == 0
     assert "coder candidates: none" in capsys.readouterr().out
+
+
+def test_models_check_lists_candidates_without_notes(monkeypatch, capsys):
+    _enable_jev(monkeypatch, lambda *args: SimpleNamespace(decided_by="jev", reason=""), ["validators", "coder", "recon"])
+
+    class Candidates:
+        def __init__(self, models):
+            self.models = models
+
+        def model_names(self):
+            return [name for name, _note in self.models]
+
+        def model_notes(self):
+            return {name: note for name, note in self.models if note}
+
+    config = SimpleNamespace(
+        validator=Candidates([("validator/no-note", None), ("validator/noted", "careful reviewer")]),
+        coder=Candidates([("coder/no-note", None), ("coder/noted", "fast coder")]),
+        recon=Candidates([("recon/no-note", None), ("recon/noted", "strong search")]),
+    )
+    monkeypatch.setattr("snodo.infrastructure.config.load_llm_config", lambda: config)
+
+    result = models_check.check_configured_models(lambda: [], lambda *a, **k: None)
+    output = capsys.readouterr().out
+    assert result == 0
+    assert "validators candidates without notes: validator/no-note" in output
+    assert "coder candidates without notes: coder/no-note" in output
+    assert "recon candidates without notes: recon/no-note" in output

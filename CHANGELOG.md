@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- List Jev selection candidates without notes in `snodo models --check`. Fixes #1442
+
 - Rewrite relative TypeScript import extensions in the @snodo/guard build so emitted files load in Node. Fixes #1433
 
 - Add a runnable guard example app with deterministic allow/block coverage. Fixes #1432

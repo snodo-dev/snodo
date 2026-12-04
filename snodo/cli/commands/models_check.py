@@ -294,12 +294,18 @@ def check_configured_models(
     if jev_result is not None:
         healthy, activities, reason = jev_result
         label = ", ".join(activities) if activities else "no activities"
-        coder_detail = ""
-        if "coder" in activities:
-            candidates = _jev_coder_candidates()
-            candidate_label = ", ".join(candidates) if candidates else "none"
-            selection_status = "will run" if len(candidates) >= 2 else "will be skipped (fewer than two distinct candidates)"
-            coder_detail = f"; coder candidates: {candidate_label}; coder selection {selection_status}"
+        candidate_details = []
+        for activity in ("validators", "coder", "recon"):
+            if activity not in activities:
+                continue
+            candidates, without_notes = _jev_activity_candidates(activity)
+            if activity == "coder":
+                candidate_label = ", ".join(candidates) if candidates else "none"
+                selection_status = "will run" if len(candidates) >= 2 else "will be skipped (fewer than two distinct candidates)"
+                candidate_details.append(f"coder candidates: {candidate_label}; coder selection {selection_status}")
+            if without_notes:
+                candidate_details.append(f"{activity} candidates without notes: {', '.join(without_notes)}")
+        coder_detail = f"; {'; '.join(candidate_details)}" if candidate_details else ""
         if healthy:
             print(f"  OK       Jev model selector ({label}){coder_detail}")
         elif healthy is None:
@@ -310,15 +316,23 @@ def check_configured_models(
     return 1 if failed_models or (jev_result is not None and jev_result[0] is False) else 0
 
 
-def _jev_coder_candidates():
-    """Return distinct configured coder models without making check fail."""
+def _jev_activity_candidates(activity: str):
+    """Return configured candidates and those lacking explicit notes, best-effort."""
     try:
         from snodo.infrastructure.config import load_llm_config
 
-        return list(dict.fromkeys(load_llm_config().coder.model_names()))
+        config = getattr(load_llm_config(), {"validators": "validator"}.get(activity, activity))
+        candidates = list(dict.fromkeys(config.model_names()))
+        notes = config.model_notes() if hasattr(config, "model_notes") else {}
+        return candidates, [model for model in candidates if not notes.get(model, "").strip()]
     except Exception as error:
-        _logger.warning("Could not read coder model candidates for Jev check: %s", error)
-        return []
+        _logger.warning("Could not read %s model candidates for Jev check: %s", activity, error)
+        return [], []
+
+
+def _jev_coder_candidates():
+    """Return distinct configured coder models without making check fail."""
+    return _jev_activity_candidates("coder")[0]
 
 
 def _check_jev_selection():
