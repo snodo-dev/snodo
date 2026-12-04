@@ -1,5 +1,8 @@
 import type { GuardValidator } from "./config.ts";
 
+declare function setTimeout(callback: () => void, timeoutMs: number): number;
+declare function clearTimeout(timer: number): void;
+
 export type JudgeSeverity = "pass" | "warn" | "blocker";
 export type JudgeSubjectKind = "request" | "response";
 

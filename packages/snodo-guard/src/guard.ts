@@ -62,7 +62,7 @@ export function guard<Input extends string, Output>(
       protocol.pre_execute.validators, protocol.pre_execute.policy, input, "request", options.complete, undefined,
       { concurrency: options.concurrency, timeoutMs: options.timeoutMs, onResult: options.onResult, quorum_threshold: protocol.pre_execute.quorum_threshold },
     );
-    const preResult = resultFor<Input>("pre_execute", pre);
+    const preResult = resultFor<Output>("pre_execute", pre);
     if (!preResult.allowed) return preResult;
 
     const output = await fn(input);
