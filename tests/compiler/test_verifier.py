@@ -1190,3 +1190,49 @@ def test_plan_malformed_intent_ref_reports_parse_error_without_crashing(tmp_path
     result = verify_plan(plan, workspace_root=tmp_path)
     assert any("Invalid intent_ref" in error for error in result.errors)
     assert not any("Intent not found" in error for error in result.errors)
+
+
+def test_verify_plan_resolves_workspace_roots_once_for_multiple_tasks(tmp_path, monkeypatch):
+    import snodo.infrastructure.worktree as worktree
+
+    root = tmp_path / "repo"
+    plan_dir = root / ".snodo" / "plans" / "plan"
+    plan_dir.mkdir(parents=True)
+    for wave_id, task_ids in ((1, ("task-1", "task-2")), (2, ("task-3",))):
+        wave_dir = plan_dir / f"wave_{wave_id}"
+        wave_dir.mkdir()
+        for task_id in task_ids:
+            (wave_dir / f"{task_id}_task.md").write_text(
+                "Use the existing contract in `src/missing.py`.\n", encoding="utf-8"
+            )
+    plan = Plan.from_dict({
+        "name": "test",
+        "intent": "test intent",
+        "waves": [
+            {"id": 1, "tasks": ["task-1", "task-2"]},
+            {"id": 2, "tasks": ["task-3"]},
+        ],
+    })
+    lookups = []
+    original_workspace_roots = worktree.workspace_roots
+
+    def count_workspace_roots(project_root):
+        lookups.append(project_root)
+        return original_workspace_roots(project_root)
+
+    monkeypatch.setattr(worktree, "workspace_roots", count_workspace_roots)
+
+    result = verify_plan(plan, plan_dir=plan_dir, workspace_root=root)
+
+    assert lookups == [str(root)]
+    assert result.passed is False
+    assert result.errors == [
+        "Missing referenced path in spec task-1: src/missing.py",
+        "Missing referenced path in spec task-2: src/missing.py",
+        "Missing referenced path in spec task-3: src/missing.py",
+    ]
+    assert result.warnings == [
+        "Possible same-wave file overlap in wave 1: tasks 'task-1' and 'task-2' "
+        "both cite 'src/missing.py'. This is based on plan-time citations and may "
+        "not reflect the files either task will actually change."
+    ]
