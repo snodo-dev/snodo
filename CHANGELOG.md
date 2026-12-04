@@ -10,6 +10,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 - Read plan child jobs without reconciling or rewriting job state in the listing path. Fixes #1445
+- Avoid reconciling job state while reading plan child jobs; discover children in one directory pass. Fixes #1444
 
 - Rewrite relative TypeScript import extensions in the @snodo/guard build so emitted files load in Node. Fixes #1433
 
