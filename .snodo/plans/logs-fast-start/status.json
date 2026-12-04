@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/logs-fast-start/integration",
-    "base_sha": "d6f8be494e1b223d438a46ad53c9822174ea116a"
+    "base_sha": "436e68f4f02889ac8ac811e097650f74fd40e96b"
   }
 }
