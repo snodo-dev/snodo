@@ -4,13 +4,17 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "cf4b18c3dae21593"
+      "spec_hash": "fc7fbfed637b145a"
     },
     "1.2_triage-check-issues-and-removal": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "449904c59e5dd5ce"
     }
+  },
+  "integration": {
+    "branch": "plan/queue-release-guidance/integration",
+    "base_sha": "0e03fd3a152564f6ee5b2d1cbd9c8140ffc1dd94"
   }
 }
