@@ -1,0 +1,25 @@
+intent: 'The ADR pre-execute validator is the largest single validator cost: across
+  92 recent jobs it used 33 percent of all model time and 46 percent of all input
+  tokens, about half of validator time. Every pass starts from a full walk of the
+  decision records, one file read at a time, and each turn resends the whole transcript.
+  The goal is that the ADR validator starts from a ranked in-memory shortlist of the
+  records most likely to matter for the task, keeps every tool and every criterion
+  it has today so it can still look at anything, sees a complete index of the records,
+  and that per-turn validator cost can be measured again. Quality of verdicts must
+  not drop, nothing is persisted, and no state, status, severity, halt type or audit
+  event is added. A later plan decides turn budgets and criteria trimming from the
+  numbers this plan makes visible.'
+name: adr-speed
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_validator-turn-telemetry-kept
+  - 1.2_decision-index-complete
+  - 1.3_decision-shortlist-ranker
+  - 1.4_validator-shortlist-opt-in-and-key
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_judge-starts-from-shortlist

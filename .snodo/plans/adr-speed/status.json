@@ -1,0 +1,34 @@
+{
+  "tasks": {
+    "1.1_validator-turn-telemetry-kept": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f5965ebae36f1fcd"
+    },
+    "1.2_decision-index-complete": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c87ac126fa24021e"
+    },
+    "1.3_decision-shortlist-ranker": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "111564037f1f9a70"
+    },
+    "1.4_validator-shortlist-opt-in-and-key": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5800a58e6d21b3a6"
+    },
+    "2.1_judge-starts-from-shortlist": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "61bd1ae37cdd073d"
+    }
+  }
+}
