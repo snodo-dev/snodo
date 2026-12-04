@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Resolve workspace roots and glob matches once per plan verification, reusing them across task specs. Fixes #1440
+
 - Rewrite relative TypeScript import extensions in the @snodo/guard build so emitted files load in Node. Fixes #1433
 
 - Add a runnable guard example app with deterministic allow/block coverage. Fixes #1432

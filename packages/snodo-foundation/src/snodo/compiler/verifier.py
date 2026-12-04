@@ -601,9 +601,11 @@ def verify_plan(
             _spec_overlap_paths,
             check_spec_paths_exist,
             planned_spec_paths,
+            workspace_roots,
         )
 
         root = workspace_root or plan_dir.parents[2]
+        resolved_workspace_roots = None
         ordered_tasks = [task_id for wave in plan.waves for task_id in wave.tasks]
         creators: Dict[str, int] = {}
         for position, task_id in enumerate(ordered_tasks):
@@ -627,7 +629,11 @@ def verify_plan(
                 for path in _spec_overlap_paths(spec):
                     cited_by_path.setdefault(path, []).append(task_id)
                 created_by_task = set(planned_spec_paths(spec))
-                missing_paths = check_spec_paths_exist(str(root), spec)
+                if resolved_workspace_roots is None:
+                    resolved_workspace_roots = workspace_roots(str(root))
+                missing_paths = check_spec_paths_exist(
+                    str(root), spec, resolved_roots=resolved_workspace_roots
+                )
                 for path in missing_paths:
                     if path not in earlier_created and path not in created_by_task:
                         creator_position = creators.get(path)
