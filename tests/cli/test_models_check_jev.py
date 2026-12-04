@@ -160,6 +160,15 @@ def test_models_check_lists_candidates_without_notes(monkeypatch, capsys):
     result = models_check.check_configured_models(lambda: [], lambda *a, **k: None)
     output = capsys.readouterr().out
     assert result == 0
-    assert "validators candidates without notes: validator/no-note" in output
-    assert "coder candidates without notes: coder/no-note" in output
-    assert "recon candidates without notes: recon/no-note" in output
+    note_lines = [line for line in output.splitlines() if "candidates without notes:" in line]
+    assert any("validators candidates without notes: validator/no-note" in line for line in note_lines)
+    assert any("coder candidates without notes: coder/no-note" in line for line in note_lines)
+    assert any("recon candidates without notes: recon/no-note" in line for line in note_lines)
+    for activity, noted_model in (
+        ("validators", "validator/noted"),
+        ("coder", "coder/noted"),
+        ("recon", "recon/noted"),
+    ):
+        line = next(line for line in note_lines if f"{activity} candidates without notes:" in line)
+        listed = line.split(f"{activity} candidates without notes: ", 1)[1].split(";", 1)[0]
+        assert noted_model not in listed
