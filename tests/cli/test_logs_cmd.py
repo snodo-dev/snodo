@@ -1290,3 +1290,38 @@ def test_plan_watch_prints_before_child_job_lookup(capsys):
                 assert logs_command(SimpleNamespace(composite_id="j_plan_early", watch=True)) == 0
 
         assert seen == ["Following plan run j_plan_early ..."]
+
+
+def test_watch_reuses_child_lookup_between_unchanged_polls(capsys, monkeypatch):
+    """A quiet watch refreshes child rows less often than its one-second poll."""
+    clock = _install_fake_clock(monkeypatch, stop_after=12)
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        _plan_watch_tree(tmp_dir)
+        with patch("snodo.infrastructure.paths.require_project_root", return_value=tmp_dir):
+            from snodo.jobs import JobManager
+
+            lookups = {"count": 0}
+
+            def get_status(_jid):
+                return {
+                    "status": "running", "job_type": "plan", "started_at": 900.0,
+                    "task": {"plan_name": "wave"},
+                }
+
+            def list_jobs():
+                lookups["count"] += 1
+                return _running_child_rows(round(clock["now"] - 950.0, 1))
+
+            with patch.object(JobManager, "get_status", side_effect=get_status), \
+                 patch.object(JobManager, "list_jobs", side_effect=list_jobs), \
+                 patch("snodo.engine.progress.color_enabled", return_value=True):
+                assert logs_command(SimpleNamespace(
+                    composite_id="j_plan_hb", watch=True,
+                )) == 0
+
+    out = capsys.readouterr().out
+    assert lookups["count"] == 6  # initial snapshot plus every second poll
+    heartbeats = [line for line in _strip_ansi(out).splitlines() if "no status change" in line]
+    assert any("plan 1:45" in line for line in heartbeats), heartbeats
+    assert any("plan 1:50" in line for line in heartbeats), heartbeats

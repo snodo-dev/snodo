@@ -495,6 +495,19 @@ def _show_plan_job(project_root: str, job_id: str, args) -> int:
         # one of the same run repaints it in place with the newer numbers.
         watch_renderer(" · ".join(parts))
 
+    status_path = Path(project_root) / ".snodo" / "plans" / plan_name / "status.json"
+
+    def _status_signature():
+        try:
+            stat = status_path.stat()
+            return stat.st_mtime_ns, stat.st_size
+        except OSError:
+            return None
+
+    cached_signature = _status_signature()
+    polls_since_child_lookup = 0
+    child_lookup_interval = 2
+
     try:
         while True:
             _drain_own()
@@ -506,7 +519,22 @@ def _show_plan_job(project_root: str, job_id: str, args) -> int:
                 continue
 
             current_plan_status = current_job.get("status", "unknown")
-            children = _fetch_child_jobs()
+            signature = _status_signature()
+            polls_since_child_lookup += 1
+            if (current_plan_status in TERMINAL_STATUSES or signature != cached_signature
+                    or polls_since_child_lookup >= child_lookup_interval):
+                children = _fetch_child_jobs()
+                child_jobs = children
+                cached_signature = signature
+                polls_since_child_lookup = 0
+            else:
+                # Durations are presentation data, not lookup state. Keep them
+                # current while reusing the child rows between status refreshes.
+                now = time.time()
+                children = [dict(child) for child in child_jobs]
+                for child in children:
+                    if child.get("status") not in TERMINAL_STATUSES and child.get("created_at") is not None:
+                        child["duration_seconds"] = max(0.0, now - child["created_at"])
             status_changed = False
 
             for cj in children:
