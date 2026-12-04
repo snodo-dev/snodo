@@ -36,3 +36,14 @@ waves:
   tasks:
   - 5.1_guard-release-wiring
   - 5.2_guard-example-app
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_guard-emit-node-loadable
+  - 6.2_guard-types-compile
+- depends_on:
+  - 6
+  id: 7
+  tasks:
+  - 7.1_guard-built-example-check
