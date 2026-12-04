@@ -1,0 +1,18 @@
+intent: 'The queue guide explains how to validate and run queues but not how an operator
+  can organise them over time. One working pattern has emerged: name each queue after
+  the release it targets (for example a version number followed by a short theme),
+  put the plans for that release in it, keep a queue empty of plans that are finished
+  or no longer relevant, and start file-disjoint queues in parallel while keeping
+  plans that touch the same files in one queue in order. Triage of inherited plans
+  also lacks the step of checking whether the plan''s issues are already fixed on
+  the main branch before removing it from a queue, and of saying that removing a plan
+  from a queue keeps its plan records. The guide topics for queues and for queue triage
+  should say these things so an orchestrator following the guide organises work the
+  same way.'
+name: queue-release-guidance
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_queues-by-release-target
+  - 1.2_triage-check-issues-and-removal
