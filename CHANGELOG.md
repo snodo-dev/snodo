@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add a runnable guard example app with deterministic allow/block coverage. Fixes #1432
+
 - Synchronize and validate the @snodo/guard npm package version as part of releases. Fixes #1428
 
 - Document the @snodo/guard package for Node.js and Cloudflare Worker apps. Fixes #1427
