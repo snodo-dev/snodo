@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Build @snodo/guard and run its example from the compiled package in regression tests. Fixes #1441
+
 - Type the @snodo/guard timer without Node or DOM typings and align pre-execution results with the wrapper output type. Fixes #1434
 
 - Rewrite relative TypeScript import extensions in the @snodo/guard build so emitted files load in Node. Fixes #1433
