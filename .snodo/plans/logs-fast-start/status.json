@@ -22,10 +22,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "d2673f8b4360c3f1"
+      "spec_hash": "8d3b64d3301c06e4"
     },
     "2.2_logs-first-line-regression": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ef3cde087e974cb9"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/logs-fast-start/integration",
-    "base_sha": "34362358e1411ead2a49aa8bdff61e27608dc4ae"
+    "base_sha": "d6f8be494e1b223d438a46ad53c9822174ea116a"
   }
 }
