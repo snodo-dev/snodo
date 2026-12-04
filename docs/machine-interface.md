@@ -336,14 +336,15 @@ represented by `null`, including `difference` when either side is missing.
 
 Schema: `snodo.logs.v1`
 
-JSON is supported for recon IDs (`rec_...`) and job IDs (`j_...`), including plan
-jobs. Task IDs, plan names, `--watch`, unknown IDs, and calls outside a Snodo
-project return the uniform error object below. Recon payloads have `kind: "recon"`
-and agent records; job payloads have `kind: "job"`, raw per-call usage records,
-and a `by_role` summary with `role`, `calls`, `input_tokens`, `output_tokens`,
-`model_time_seconds`, and `output_tokens_per_second`. Job totals contain
-`input_tokens`, `output_tokens`, `model_call_time_seconds`, and `calls`. A job
-with no usage has empty `usage` and `by_role` arrays and zero totals.
+JSON is supported for recon IDs (`rec_...`) and job IDs (`j_...`), including plan-run
+jobs. Task IDs, unresolved plan names, `--watch`, unknown IDs, and calls outside
+a Snodo project return the uniform error object below. Recon payloads have
+`kind: "recon"` and agent records; job payloads have `kind: "job"`, raw per-call
+usage records, and a `by_role` summary with `role`, `calls`, `input_tokens`,
+`output_tokens`, `model_time_seconds`, and `output_tokens_per_second`. Job totals
+contain `input_tokens`, `output_tokens`, `model_call_time_seconds`, and `calls`.
+A job with no usage has empty `usage` and `by_role` arrays and zero totals. The
+command rejects combining `--json` with `--watch`.
 
 | Field | Type | Meaning |
 |-------|------|---------|

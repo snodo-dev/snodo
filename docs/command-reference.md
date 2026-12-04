@@ -248,7 +248,7 @@ are used as described above. See [CLI recon](decompose-and-recon.md#cli-recon).
 | Command | Arguments and options |
 |---|---|
 | `snodo status` | `--json` |
-| `snodo logs` | `<composite_id>`, `--watch`/`-w`, `--json` |
+| `snodo logs` | `<composite_id>` (job `j_...` or recon `rec_...` ID), `--watch`/`-w`, `--json` (recon/job records only; incompatible with `--watch`) |
 | `snodo runs` | `--json`, `--send` |
 | `snodo meta` | `<composite_id>`, `--json` |
 | `snodo job list` | — |
@@ -276,9 +276,11 @@ are used as described above. See [CLI recon](decompose-and-recon.md#cli-recon).
 | `snodo agent memory` | `<agent_id>` |
 | `snodo agent reset` | `<agent_id>` |
 | `snodo agent rotate` | `<agent_id>` |
-| `snodo dashboard` | `--web`, `--cli`, `--port`, `--root` |
+| `snodo dashboard` | `--web`/`--cli` (default `--cli`), `--port` (web only; default first free port from 44331), repeatable `--root PATH` (web only; project scan root) |
 
-`snodo logs <id> --json` prints machine-readable output for recon and job IDs; see the [machine interface page](machine-interface.md) for the exact fields. It cannot be combined with `--watch`.
+`snodo logs <id> --json` emits the `snodo.logs.v1` object for recon (`rec_...`) and job (`j_...`) IDs, including plan-run jobs resolved as jobs. It cannot be combined with `--watch`; task IDs and unresolved plan names do not have a JSON payload. See the [machine interface page](machine-interface.md#snodo-logs-id-json) for the exact fields.
+
+`snodo dashboard` opens the terminal UI by default. Use `--web` to launch the local web dashboard; pass `--port` to select its port and repeat `--root PATH` to configure project scan roots. These options are invalid with `--cli`.
 
 For a live job, the cloud live view at the configured cloud liveness/app URL
 with `?task_ref=<task_ref>` shows task status and progress when cloud sync is
