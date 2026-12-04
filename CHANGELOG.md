@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Keep Jev confidence in model choices when it is a finite number. Fixes #1436
+
 - Rewrite relative TypeScript import extensions in the @snodo/guard build so emitted files load in Node. Fixes #1433
 
 - Add a runnable guard example app with deterministic allow/block coverage. Fixes #1432
