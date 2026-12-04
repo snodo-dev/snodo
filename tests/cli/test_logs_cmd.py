@@ -868,7 +868,7 @@ def test_watch_updates_elapsed_with_no_status_change(capsys, monkeypatch):
     assert "\x1b[1A" in out, out
     # Alive without being a busy repaint: the status block is not reprinted,
     # only the one heartbeat line moves.
-    assert out.count("Following plan run j_plan_hb") == 1
+    assert out.count("Following plan run j_plan_hb") == 2
     assert "Intent: A long wave" in _strip_ansi(out)
 
 
@@ -1020,7 +1020,7 @@ def test_watch_non_tty_never_repaints(capsys, monkeypatch):
     assert "no status change" not in out, out
     # Exactly what it emits today: the opening snapshot, and nothing further
     # while no status changes.
-    assert out.count("Following plan run j_plan_hb") == 1
+    assert out.count("Following plan run j_plan_hb") == 2
     assert out.count("1.1_a") == 1
     assert "1.1_a: running" in out
 
@@ -1263,3 +1263,30 @@ def test_recon_usage_summary_skips_malformed_records_and_shows_unknown_values(ca
     assert "model-a: 8 | 3 | 1.0s | 3.0 C" in output
     assert "unknown: n/a | n/a | n/a | n/a" in output
     assert "total: 8 | 3 | 1.0s |" in output
+
+
+def test_plan_watch_prints_before_child_job_lookup(capsys):
+    """The watch announces itself before a potentially slow child scan."""
+    import json
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        job_dir = Path(tmp_dir) / ".snodo" / "jobs" / "j_plan_early"
+        job_dir.mkdir(parents=True)
+        (job_dir / "task.json").write_text(json.dumps({"plan_name": "early"}))
+        (job_dir / "state.json").write_text(json.dumps({"status": "completed", "job_type": "plan"}))
+        (job_dir / "stdout.log").write_text("")
+        (Path(tmp_dir) / ".snodo" / "plans" / "early").mkdir(parents=True)
+        seen = []
+
+        with patch("snodo.infrastructure.paths.require_project_root", return_value=tmp_dir):
+            def slow_children(*args, **kwargs):
+                seen.append(capsys.readouterr().out.splitlines()[0])
+                return None, {}
+
+            with patch("snodo.jobs.index_plan_jobs", side_effect=slow_children), \
+                 patch("snodo.jobs.JobManager.get_status", return_value={
+                     "status": "completed", "job_type": "plan", "task": {"plan_name": "early"},
+                 }):
+                assert logs_command(SimpleNamespace(composite_id="j_plan_early", watch=True)) == 0
+
+        assert seen == ["Following plan run j_plan_early ..."]

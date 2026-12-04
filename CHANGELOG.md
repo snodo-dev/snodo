@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Print an immediate, flushed announcement when following a plan run, before slow status and child-job lookups. Fixes #1435
+
 - Rewrite relative TypeScript import extensions in the @snodo/guard build so emitted files load in Node. Fixes #1433
 
 - Add a runnable guard example app with deterministic allow/block coverage. Fixes #1432
