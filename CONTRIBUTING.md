@@ -213,3 +213,6 @@ uv run python scripts/enforce_patch_coverage.py
 ## Code of conduct
 
 This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md).
+
+The `@snodo/guard` package version is synchronized from the root Python version
+by `make sync-versions`; maintainers publish it to npm separately after release.

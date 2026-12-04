@@ -36,6 +36,7 @@ sync-versions:
 		pyproject.toml packages/*/pyproject.toml
 	rm -f pyproject.toml.bak packages/*/pyproject.toml.bak
 	uv lock
+	uv run python scripts/guard_package_release.py --sync --version "$(V)"
 	@echo "Done — all packages at v$(V)"
 
 bump:
@@ -84,6 +85,8 @@ release:
 		exit 1; \
 	}
 	$(MAKE) bump PART=$(PART)
+	cd packages/snodo-guard && npm run build
+	uv run python scripts/guard_package_release.py --check
 	@V=$$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml) && \
 	  uv run python scripts/prepare_release_documents.py --version "$$V" --part "$(PART)" || { \
 		echo "Release document preparation failed; refusing to commit or tag."; exit 1; \

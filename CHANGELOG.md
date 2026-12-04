@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Synchronize and validate the @snodo/guard npm package version as part of releases. Fixes #1428
+
 - Document the @snodo/guard package for Node.js and Cloudflare Worker apps. Fixes #1427
 
 - Add the `guard()` wrapper to run pre- and post-execution validators around an async call. Fixes #1426
