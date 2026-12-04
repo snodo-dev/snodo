@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Skip pre-existing job folders when reading a plan run’s children, without opening their task specs. Fixes #1447
 - Read plan child jobs without reconciling or rewriting job state in the listing path. Fixes #1445
 - Avoid reconciling job state while reading plan child jobs; discover children in one directory pass. Fixes #1444
 

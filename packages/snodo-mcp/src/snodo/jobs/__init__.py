@@ -469,10 +469,21 @@ class JobManager:
         if not self.jobs_dir.exists():
             return children
 
+        # A child cannot exist before its parent started. Directory metadata is
+        # cheap to read and lets us avoid opening task.json for older jobs.
+        parent_started_at = None
+        try:
+            parent_state = self._load_state(self._job_dir(parent_job_id))
+            parent_started_at = parent_state.get("started_at")
+        except (JobError, json.JSONDecodeError):
+            pass
+
         for entry in self.jobs_dir.iterdir():
             if not entry.is_dir() or not entry.name.startswith("j_"):
                 continue
             try:
+                if parent_started_at is not None and entry.stat().st_mtime < parent_started_at:
+                    continue
                 task = self._load_task(entry)
                 if task.get("parent_job") != parent_job_id:
                     continue
