@@ -1,0 +1,15 @@
+intent: When a plan runs from a queue, nothing shows an operator which queue it belongs
+  to, except the plan start record in the audit log. The cloud liveness snapshot has
+  an optional queue field on each plan in its V6 shape, but the snapshot builder never
+  fills it, so the cloud dashboard can show no queue for a running plan unless it
+  reads the audit stream. The local web dashboard does not show the queue either.
+  A plan running from a queue should show its queue name in the liveness snapshot
+  and in the local dashboard, so an operator running several release queues in parallel
+  can see which plan belongs to which.
+name: queue-visibility
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_liveness-plan-queue
+  - 1.2_dashboard-shows-queue
