@@ -462,10 +462,25 @@ class JobManager:
         Each child task job spawned by a plan carries ``parent_job`` pointing
         to the orchestrating plan job.
         """
-        children = [
-            j for j in self.list_jobs()
-            if j.get("parent_job") == parent_job_id
-        ]
+        # Parentage lives in task.json, so discover it in one directory pass.
+        # Do not use list_jobs(): its reconciliation probes processes and may
+        # rewrite state for unrelated jobs merely because they were displayed.
+        children = []
+        if not self.jobs_dir.exists():
+            return children
+
+        for entry in self.jobs_dir.iterdir():
+            if not entry.is_dir() or not entry.name.startswith("j_"):
+                continue
+            try:
+                task = self._load_task(entry)
+                if task.get("parent_job") != parent_job_id:
+                    continue
+                state = self._load_state(entry)
+                children.append(self._summarize_job(entry.name, state, task))
+            except (JobError, json.JSONDecodeError):
+                continue
+
         children.sort(key=lambda j: j.get("created_at", 0))
         return children
 

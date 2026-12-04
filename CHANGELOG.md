@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Avoid reconciling job state while reading plan child jobs; discover children in one directory pass. Fixes #1444
+
 - Rewrite relative TypeScript import extensions in the @snodo/guard build so emitted files load in Node. Fixes #1433
 
 - Add a runnable guard example app with deterministic allow/block coverage. Fixes #1432
