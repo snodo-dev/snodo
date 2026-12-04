@@ -12,6 +12,9 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Type the @snodo/guard timer without Node or DOM typings and align pre-execution results with the wrapper output type. Fixes #1434
 - Print an immediate, flushed announcement when following a plan run, before slow status and child-job lookups. Fixes #1435
 - Resolve workspace roots and glob matches once per plan verification, reusing them across task specs. Fixes #1440
+- Skip pre-existing job folders when reading a plan run’s children, without opening their task specs. Fixes #1447
+- Read plan child jobs without reconciling or rewriting job state in the listing path. Fixes #1445
+- Avoid reconciling job state while reading plan child jobs; discover children in one directory pass. Fixes #1444
 
 - Rewrite relative TypeScript import extensions in the @snodo/guard build so emitted files load in Node. Fixes #1433
 

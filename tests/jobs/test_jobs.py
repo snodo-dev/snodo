@@ -357,6 +357,45 @@ class TestSubmit:
         assert [c["id"] for c in children] == [id1, id2]
         assert [c["task_ref"] for c in children] == ["1.1_core", "1.2_views"]
 
+    def test_get_child_jobs_skips_older_folders_without_writing_state(
+        self, manager, sample_task_args
+    ):
+        parent_dir = manager.jobs_dir / "j_plan01"
+        parent_dir.mkdir()
+        parent_state = {
+            "status": "running", "pid": 99999999, "created_at": 200,
+            "started_at": 200, "completed_at": None, "exit_code": None,
+        }
+        (parent_dir / "state.json").write_text(json.dumps(parent_state))
+
+        old_dir = manager.jobs_dir / "j_old"
+        old_dir.mkdir()
+        old_state = {"status": "running", "pid": 99999998, "created_at": 100}
+        (old_dir / "state.json").write_text(json.dumps(old_state))
+        task_path = old_dir / "task.json"
+        task_path.write_text(json.dumps({**sample_task_args, "parent_job": "j_plan01"}))
+        os.utime(old_dir, (100, 100))
+
+        before = {
+            path: path.read_bytes()
+            for path in manager.jobs_dir.rglob("state.json")
+        }
+        original_load_task = manager._load_task
+        opened = []
+
+        def recording_load_task(job_dir):
+            opened.append(job_dir.name)
+            return original_load_task(job_dir)
+
+        with patch.object(manager, "_load_task", side_effect=recording_load_task):
+            assert manager.get_child_jobs("j_plan01") == []
+
+        assert "j_old" not in opened
+        assert {
+            path: path.read_bytes()
+            for path in manager.jobs_dir.rglob("state.json")
+        } == before
+
     @patch("snodo.jobs.runner.spawn_background")
     def test_submit_refused_when_worktree_cannot_be_created(self, mock_spawn, manager, sample_task_args):
         """A background job whose worktree cannot be created is refused up front.
