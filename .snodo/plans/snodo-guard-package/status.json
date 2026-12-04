@@ -81,6 +81,6 @@
   },
   "integration": {
     "branch": "plan/snodo-guard-package/integration",
-    "base_sha": "6bb652b6ca9880cefeabf544ca4a05b75a5281f9"
+    "base_sha": "3686129d198879fe6d1bd76f0096d03eabe64870"
   }
 }
