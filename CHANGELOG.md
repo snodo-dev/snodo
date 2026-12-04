@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Rewrite relative TypeScript import extensions in the @snodo/guard build so emitted files load in Node. Fixes #1433
+
 - Add a runnable guard example app with deterministic allow/block coverage. Fixes #1432
 
 - Synchronize and validate the @snodo/guard npm package version as part of releases. Fixes #1428
