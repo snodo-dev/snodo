@@ -1292,6 +1292,51 @@ def test_plan_watch_prints_before_child_job_lookup(capsys):
         assert seen == ["Following plan run j_plan_early ..."]
 
 
+def test_watch_refreshes_child_lookup_when_plan_status_changes(capsys, monkeypatch):
+    """A status-file change refreshes child rows before the interval expires."""
+    from snodo.cli.commands import logs_cmd as logs_module
+
+    clock = {"now": 1000.0, "polls": 0}
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        _plan_watch_tree(tmp_dir)
+        status_path = Path(tmp_dir) / ".snodo" / "plans" / "wave" / "status.json"
+
+        def fake_sleep(_secs):
+            clock["polls"] += 1
+            clock["now"] += 1.0
+            if clock["polls"] == 1:
+                status_path.write_text('{"tasks":{"1.1_a":{"status":"blocked"}}}')
+            if clock["polls"] >= 3:
+                raise KeyboardInterrupt
+
+        monkeypatch.setattr(logs_module, "time", SimpleNamespace(
+            time=lambda: clock["now"], sleep=fake_sleep,
+        ))
+        with patch("snodo.infrastructure.paths.require_project_root", return_value=tmp_dir):
+            from snodo.jobs import JobManager
+
+            lookups = {"count": 0}
+
+            def get_status(_jid):
+                return {"status": "running", "job_type": "plan", "started_at": 900.0,
+                        "task": {"plan_name": "wave"}}
+
+            def list_jobs():
+                lookups["count"] += 1
+                state = "blocked" if clock["polls"] == 1 else "running"
+                return [{"id": "j_child_hb", "status": state, "task_ref": "1.1_a",
+                         "created_at": 950, "duration_seconds": 50}]
+
+            with patch.object(JobManager, "get_status", side_effect=get_status), \
+                 patch.object(JobManager, "list_jobs", side_effect=list_jobs), \
+                 patch("snodo.engine.progress.color_enabled", return_value=False):
+                assert logs_command(SimpleNamespace(composite_id="j_plan_hb", watch=True)) == 0
+
+    assert lookups["count"] == 2  # initial snapshot plus immediate status-change refresh
+    out = capsys.readouterr().out
+    assert "[1.1_a] blocked (job j_child_hb)" in out or "[1.1_a] blocked\n" in out
+
+
 def test_watch_reuses_child_lookup_between_unchanged_polls(capsys, monkeypatch):
     """A quiet watch refreshes child rows less often than its one-second poll."""
     clock = _install_fake_clock(monkeypatch, stop_after=12)
