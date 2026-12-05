@@ -915,3 +915,70 @@ def test_checkout_snapshot_fingerprints_duplicate_porcelain_path_from_disk(tmp_p
     compared = compare_checkout_snapshot(baseline.snapshot)
     assert compared.available
     assert ".snodo/plans/demo/plan.yml" in compared.changed_paths
+
+
+@pytest.mark.parametrize("journal_mode", ["after", "before", "missing"])
+def test_escape_detector_honors_only_recent_journaled_branch_moves(
+    tmp_path, sample_protocol, journal_mode
+):
+    from snodo.engine.loop import GraphBuilder
+    from snodo.infrastructure.branch_move_journal import record_move
+    from snodo.tools.git import GitMCP
+
+    root = (tmp_path / "project").resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    _git(root, "init", "-b", "main")
+    _git(root, "config", "user.email", "test@example.com")
+    _git(root, "config", "user.name", "Test")
+    (root / "base.txt").write_text("base")
+    _git(root, "add", "base.txt")
+    _git(root, "commit", "-m", "initial")
+    external = (tmp_path / "external-checkout").resolve()
+    _git(root, "worktree", "add", "-b", "operator-branch", str(external))
+    builder = GraphBuilder(sample_protocol)
+    mcp = GitMCP(str(root))
+    try:
+        if journal_mode == "before":
+            record_move(root, "operator-branch", _git(external, "rev-parse", "HEAD"))
+        before = builder._repo_ref_snapshot(mcp)
+        (external / "escape.txt").write_text("escaped")
+        _git(external, "add", "escape.txt")
+        _git(external, "commit", "-m", "external change")
+        if journal_mode == "after":
+            record_move(root, "operator-branch", _git(external, "rev-parse", "HEAD"))
+        result = builder._escaped_repo_commit(mcp, before, Task(id="task", spec=""))
+        if journal_mode == "after":
+            assert result is None
+        else:
+            assert result is not None
+            assert "operator-branch" in result
+    finally:
+        mcp.repo.close()
+
+
+def test_escape_detector_ignores_journaled_snodo_branch_move(tmp_path, sample_protocol):
+    from snodo.engine.loop import GraphBuilder
+    from snodo.infrastructure.branch_move_journal import record_move
+    from snodo.tools.git import GitMCP
+
+    root = (tmp_path / "project").resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    _git(root, "init", "-b", "main")
+    _git(root, "config", "user.email", "test@example.com")
+    _git(root, "config", "user.name", "Test")
+    (root / "base.txt").write_text("base")
+    _git(root, "add", "base.txt")
+    _git(root, "commit", "-m", "initial")
+    external = (tmp_path / "external-checkout").resolve()
+    _git(root, "worktree", "add", "-b", "operator-branch", str(external))
+    builder = GraphBuilder(sample_protocol)
+    mcp = GitMCP(str(root))
+    try:
+        before = builder._repo_ref_snapshot(mcp)
+        (external / "delivery.txt").write_text("delivered")
+        _git(external, "add", "delivery.txt")
+        _git(external, "commit", "-m", "snodo delivery")
+        record_move(root, "operator-branch", _git(external, "rev-parse", "HEAD"))
+        assert builder._escaped_repo_commit(mcp, before, Task(id="task", spec="")) is None
+    finally:
+        mcp.repo.close()

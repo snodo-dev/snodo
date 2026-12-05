@@ -4,6 +4,7 @@ FILE: snodo/engine/nodes/executor.py
 """
 
 import logging
+import time
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Union
 from snodo.core.interfaces import Task, TaskSpec, ExecutionError, NoFileOperationsError
@@ -26,6 +27,14 @@ from snodo.engine.checkout_snapshot import (
 )
 
 _logger = logging.getLogger(__name__)
+
+
+class _RepoRefSnapshot(dict):
+    """Ref heads captured with the time at which the snapshot began."""
+
+    def __init__(self, refs: Dict[str, str], since: float) -> None:
+        super().__init__(refs)
+        self.since = since
 
 
 def _is_real_findings(obj: Any) -> bool:
@@ -228,8 +237,10 @@ class ExecutorMixin:
         """Snapshot local refs before a coder run, best-effort."""
         if git_mcp is None:
             return {}
+        since = time.time()
         try:
-            return {head.name: head.commit.hexsha for head in git_mcp.repo.heads}
+            refs = {head.name: head.commit.hexsha for head in git_mcp.repo.heads}
+            return _RepoRefSnapshot(refs, since)
         except Exception as e:
             _logger.debug("Could not snapshot repository refs: %s", e)
             return {}
@@ -246,6 +257,15 @@ class ExecutorMixin:
                 head.name
                 for head in repo.heads
                 if before.get(head.name) != head.commit.hexsha
+            ]
+            from snodo.infrastructure.branch_move_journal import is_snodo_move
+
+            since = getattr(before, "since", float("inf"))
+            changed = [
+                ref for ref in changed
+                if not is_snodo_move(
+                    git_mcp.project_root, ref, repo.heads[ref].commit.hexsha, since
+                )
             ]
             task_prefix = self._task_branch_prefix() + "/"
             changed = [

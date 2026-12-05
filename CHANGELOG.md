@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Ignore journaled snodo branch deliveries during workspace escape ref checks. Fixes #1474
+
 - Record each successful local merge delivery that moves its target branch, so escape checks can identify snodo-owned moves. Fixes #1472
 
 - Add a small persisted journal of snodo-owned branch moves in the Git common directory. Fixes #1471
