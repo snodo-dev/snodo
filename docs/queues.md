@@ -17,10 +17,13 @@ as `1.2-auth` or `1.2-docs`. Keep plans for one release in that release’s queu
 and remove finished or no longer relevant plans with `queue_remove`. Run one
 queue at a time: wait for it to stop before starting the next. Although one
 `queue_run` can run several queues (starting one runner per queue), use that
-capability only with care. A delivery into the operator’s checked-out `main`
-branch by one run, or an operator commit while a job runs, moves `main` and trips
-the workspace-escape check of every other running coder. Do not commit or edit
-plan files in the checkout while any job runs.
+capability only with care. Adding, editing, and committing authored files for
+other plans while a job runs is fine; the workspace-escape check ignores those files and operator commits
+touching only such files (or generated `.snodo` state). Avoid editing the running
+plan’s own files, `.snodo/protocol.yml`, or source files in the checkout: those
+remain watched. A delivery into the checked-out `main` by one run moves `HEAD`
+with source changes and can trip another running coder. See [ADR 066]
+(decisions/066-operator-owned-plan-files-are-not-workspace-escapes.md).
 
 For `push_branch` and `change_request` delivery, one successful queue run is
 delivered as a single unit. Snodo keeps a `queue/<name>/integration` branch,

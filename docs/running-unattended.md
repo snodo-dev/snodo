@@ -36,6 +36,14 @@ Snodo's execution loop and validators decide whether work passes. Treat
 each run as a job with an outcome to inspect, not as a single call that
 completes the intent.
 
+While a job runs, adding, editing, and committing authored files for other plans
+is fine: the workspace-escape check ignores those files and operator commits
+touching only such files (or generated `.snodo` state). Avoid editing the running
+plan’s own files, `.snodo/protocol.yml`, or source files in the checkout; those
+remain watched. A delivery into the checked-out `main` by one run moves `HEAD`
+with source changes and can trip another running coder. See [ADR 066]
+(decisions/066-operator-owned-plan-files-are-not-workspace-escapes.md).
+
 Whenever you start or report progress on an asynchronous job, give the operator
 the copy-ready `snodo logs <job_id> --watch` command with its real job id; it runs
 from the project folder (see [following a run](following-a-run.md)).
