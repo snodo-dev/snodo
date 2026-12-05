@@ -7,25 +7,25 @@
       "spec_hash": "38972d05d12b0ed8"
     },
     "2.1_worktree-records-moves": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "7d36509f2b210403"
     },
     "2.2_merge-command-records-moves": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6ccdeb223c2478e8"
     },
     "2.3_ref-check-honours-journal": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "40b02292c43b3194"
     },
     "2.4_checkout-check-honours-journal": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d67b1e1cb114a89d"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/escape-check-journal/integration",
-    "base_sha": "3e8d35b535b80ff7457c9d14cb8bd678679ba209"
+    "base_sha": "a1678bf17f1309513f1f37050bd39ebdf1eef15a"
   }
 }
