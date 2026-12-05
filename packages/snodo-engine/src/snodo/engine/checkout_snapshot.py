@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import time
+import re
+
+import yaml
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,6 +22,7 @@ class CheckoutSnapshot:
     fingerprints: dict[str, str]
     truncated: bool = False
     taken_at: float = 0.0
+    running_plan: str | None = None
 
 
 @dataclass(frozen=True)
@@ -32,18 +36,46 @@ class SnapshotResult:
     truncated: bool = False
 
 
-def _excluded(name: str) -> bool:
+def _excluded(name: str, running_plan: str | None = None) -> bool:
     """Ignore generated state under .snodo; retain only authored definitions."""
     if not name.startswith(".snodo/"):
         return False
     parts = name.split("/")
     if len(parts) == 2 and parts[1] == "protocol.yml":
         return False
-    if len(parts) == 4 and parts[1] == "plans" and parts[3] == "plan.yml":
-        return False
-    if len(parts) >= 5 and parts[1] == "plans" and parts[3].startswith("wave_"):
-        return False
+    if len(parts) >= 4 and parts[1] == "plans":
+        if running_plan is not None and parts[2] != running_plan:
+            return True
+        if len(parts) == 4 and parts[3] == "plan.yml":
+            return False
+        if len(parts) >= 5 and parts[3].startswith("wave_"):
+            return False
     return True
+
+
+def _resolve_plan_directory(root: Path, plan_name: str | None) -> str | None:
+    """Resolve the unique directory declaring plan_name; invalid/ambiguous is unknown."""
+    if not isinstance(plan_name, str) or not plan_name.strip():
+        return None
+    matches: list[str] = []
+    try:
+        for directory in (root / ".snodo" / "plans").iterdir():
+            if not directory.is_dir() or not (directory / "plan.yml").is_file():
+                continue
+            try:
+                data = yaml.safe_load((directory / "plan.yml").read_text(encoding="utf-8"))
+            except (OSError, yaml.YAMLError):
+                continue
+            if isinstance(data, dict) and data.get("name") == plan_name:
+                matches.append(directory.name)
+    except OSError:
+        return None
+    if len(matches) != 1:
+        return None
+    candidate = matches[0]
+    if candidate in {".", ".."} or "/" in candidate or "\\" in candidate:
+        return None
+    return candidate
 
 
 def _primary_root(path: Path) -> Path:
@@ -56,7 +88,7 @@ def _primary_root(path: Path) -> Path:
     raise RuntimeError("Git did not report a primary checkout")
 
 
-def _state(root: Path, max_paths: int) -> tuple[str, dict[str, str], bool]:
+def _state(root: Path, max_paths: int, running_plan: str | None = None) -> tuple[str, dict[str, str], bool]:
     repo = open_repo(str(root), search_parent_directories=False)
     head = repo.head.commit.hexsha
     raw = repo.git.status("--porcelain=v1", "-z", "--untracked-files=all")
@@ -72,7 +104,7 @@ def _state(root: Path, max_paths: int) -> tuple[str, dict[str, str], bool]:
         if record[:2].strip() in {"R", "C"} and i < len(fields):
             paths.add(fields[i])
             i += 1
-    names = sorted(name for name in paths if not _excluded(name))
+    names = sorted(name for name in paths if not _excluded(name, running_plan))
     truncated = len(names) > max_paths
     fingerprints: dict[str, str] = {}
     for name in names[:max_paths]:
@@ -89,14 +121,15 @@ def _state(root: Path, max_paths: int) -> tuple[str, dict[str, str], bool]:
     return head, fingerprints, truncated
 
 
-def take_checkout_snapshot(path: str | Path, *, max_paths: int = 1000) -> SnapshotResult:
+def take_checkout_snapshot(path: str | Path, *, max_paths: int = 1000, plan_name: str | None = None) -> SnapshotResult:
     """Capture HEAD and content fingerprints for changed paths in the primary checkout."""
     try:
         if max_paths < 0:
             raise ValueError("max_paths must be non-negative")
         root = _primary_root(Path(path).resolve())
-        head, fingerprints, truncated = _state(root, max_paths)
-        return SnapshotResult(snapshot=CheckoutSnapshot(root, head, fingerprints, truncated, time.time()), truncated=truncated)
+        running_plan = _resolve_plan_directory(root, plan_name)
+        head, fingerprints, truncated = _state(root, max_paths, running_plan)
+        return SnapshotResult(snapshot=CheckoutSnapshot(root, head, fingerprints, truncated, time.time(), running_plan), truncated=truncated)
     except (OSError, GitCommandError, GitCommandNotFound, InvalidGitRepositoryError, RuntimeError, ValueError) as exc:
         return SnapshotResult(available=False, reason=str(exc))
 
@@ -106,7 +139,7 @@ def compare_checkout_snapshot(snapshot: CheckoutSnapshot, *, max_paths: int = 10
     try:
         if max_paths < 0:
             raise ValueError("max_paths must be non-negative")
-        head, current, current_truncated = _state(snapshot.root, max_paths=max(max_paths, len(snapshot.fingerprints)) + 1)
+        head, current, current_truncated = _state(snapshot.root, max_paths=max(max_paths, len(snapshot.fingerprints)) + 1, running_plan=snapshot.running_plan)
         names = set(snapshot.fingerprints) | set(current)
         changed = sorted(name for name in names if snapshot.fingerprints.get(name) != current.get(name))
         if head != snapshot.head:

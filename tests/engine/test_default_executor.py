@@ -799,7 +799,7 @@ def test_checkout_snapshot_unavailable_halts_before_dispatch(tmp_path, sample_pr
     (root / "base").write_text("base")
     _git(root, "add", "base")
     _git(root, "commit", "-m", "initial")
-    monkeypatch.setattr("snodo.engine.nodes.executor.take_checkout_snapshot", lambda path: SnapshotResult(available=False, reason="test unavailable"))
+    monkeypatch.setattr("snodo.engine.nodes.executor.take_checkout_snapshot", lambda path, **kwargs: SnapshotResult(available=False, reason="test unavailable"))
     builder = GraphBuilder(sample_protocol)
     builder._project_root = str(root)
     with pytest.raises(ExecutionError, match="Could not examine the operator checkout"):
@@ -982,3 +982,25 @@ def test_escape_detector_ignores_journaled_snodo_branch_move(tmp_path, sample_pr
         assert builder._escaped_repo_commit(mcp, before, Task(id="task", spec="")) is None
     finally:
         mcp.repo.close()
+
+
+def test_default_executor_passes_running_plan_to_checkout_snapshot(sample_protocol, sample_task, mock_token, monkeypatch):
+    from snodo.coders.subprocess_adapter import SubprocessCoderAdapter
+    from snodo.engine.checkout_snapshot import CheckoutSnapshot, SnapshotResult
+    from pathlib import Path
+
+    class HostCoder(SubprocessCoderAdapter):
+        def _build_argv(self, prompt, project_root, model): return []
+        def implement(self, spec): return type("Artifact", (), {"files": [], "findings": ["finding"]})()
+
+    seen = {}
+    def snapshot(path, **kwargs):
+        seen.update(kwargs)
+        return SnapshotResult(snapshot=CheckoutSnapshot(Path("/primary"), "head", {}))
+    monkeypatch.setattr("snodo.engine.nodes.executor.take_checkout_snapshot", snapshot)
+    monkeypatch.setattr("snodo.engine.nodes.executor.compare_checkout_snapshot", lambda baseline: SnapshotResult())
+    task = Task(id="task", spec="test", plan_name="declared-plan")
+    builder = GraphBuilder(sample_protocol)
+    builder._project_root = "/primary"
+    builder._default_executor(task, mock_token, HostCoder(workspace="/isolated"), MagicMock(project_root="/isolated"), None)
+    assert seen["plan_name"] == "declared-plan"

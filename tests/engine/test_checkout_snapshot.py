@@ -194,3 +194,57 @@ def test_detached_head_move_is_not_excused_by_journal(tmp_path):
 
 def git_output(root: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def test_named_plan_snapshot_ignores_other_plan_authored_files(tmp_path):
+    root = repo(tmp_path)
+    plans = root / ".snodo/plans"
+    own = plans / "directory-own"
+    other = plans / "other"
+    for directory, declared in ((own, "declared-own"), (other, "other")):
+        wave = directory / "wave_1"
+        wave.mkdir(parents=True)
+        (directory / "plan.yml").write_text(f"name: {declared}\n")
+        (wave / "spec.yml").write_text("tasks: []\n")
+    protocol = root / ".snodo/protocol.yml"
+    protocol.write_text("version: 1\n")
+    baseline = take_checkout_snapshot(root, plan_name="declared-own").snapshot
+    assert baseline and baseline.running_plan == "directory-own"
+    (plans / "new-plan").mkdir()
+    (plans / "new-plan/plan.yml").write_text("name: new\n")
+    (other / "wave_1/spec.yml").write_text("tasks: [other]\n")
+    assert changes(root, baseline) == ()
+    (own / "wave_1/spec.yml").write_text("tasks: [own]\n")
+    assert changes(root, baseline) == (".snodo/plans/directory-own/wave_1/spec.yml",)
+    protocol.write_text("version: 2\n")
+    assert changes(root, baseline) == (".snodo/plans/directory-own/wave_1/spec.yml", ".snodo/protocol.yml")
+    (root / "tracked").write_text("source changed")
+    assert "tracked" in changes(root, baseline)
+
+
+def test_unknown_plan_watches_all_plans_and_parent_reference_is_unknown(tmp_path):
+    root = repo(tmp_path)
+    plan = root / ".snodo/plans/x"
+    (plan / "wave_1").mkdir(parents=True)
+    (plan / "plan.yml").write_text("name: x\n")
+    spec = plan / "wave_1/spec.yml"
+    spec.write_text("tasks: []\n")
+    baseline = take_checkout_snapshot(root, plan_name="../x").snapshot
+    assert baseline and baseline.running_plan is None
+    spec.write_text("tasks: [changed]\n")
+    assert changes(root, baseline) == (".snodo/plans/x/wave_1/spec.yml",)
+
+
+def test_plan_prefix_sibling_is_ignored_without_hiding_running_plan(tmp_path):
+    root = repo(tmp_path)
+    for name in ("x", "x2"):
+        directory = root / ".snodo/plans" / name
+        (directory / "wave_1").mkdir(parents=True)
+        (directory / "plan.yml").write_text(f"name: {name}\n")
+        (directory / "wave_1/spec.yml").write_text("tasks: []\n")
+    baseline = take_checkout_snapshot(root, plan_name="x").snapshot
+    assert baseline and baseline.running_plan == "x"
+    (root / ".snodo/plans/x2/wave_1/spec.yml").write_text("ignored sibling\n")
+    assert changes(root, baseline) == ()
+    (root / ".snodo/plans/x/wave_1/spec.yml").write_text("own changed\n")
+    assert changes(root, baseline) == (".snodo/plans/x/wave_1/spec.yml",)

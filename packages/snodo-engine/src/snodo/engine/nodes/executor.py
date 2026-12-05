@@ -322,7 +322,7 @@ class ExecutorMixin:
         workspace = getattr(workspace_mcp, "project_root", None) if workspace_mcp else None
         if not primary or not workspace or Path(primary).resolve() == Path(workspace).resolve():
             return None
-        result = take_checkout_snapshot(primary)
+        result = take_checkout_snapshot(primary, plan_name=getattr(getattr(self, "_active_task", None), "plan_name", None))
         if not result.available or result.snapshot is None:
             raise ExecutionError(f"Could not examine the operator checkout: {result.reason or 'snapshot unavailable'}")
         if result.snapshot.root == Path(workspace).resolve():
@@ -355,6 +355,7 @@ class ExecutorMixin:
     ) -> List[str]:
         """Dispatch coder, apply its file operations and commit the artifacts."""
         artifacts = []
+        self._active_task = task
         self._prepare_coder(coder, workspace_mcp, task)
         run_project_context = dict(project_context or {})
         run_project_context.setdefault("task_id", task.id)

@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Ignore authored files of other plans when checking a host coder run for operator checkout changes. Fixes #1490
 - Clarify that operator-owned files of other plans are not workspace escapes, amending ADR 058's 2026-10-30 clarification. Fixes #1488
 - Have MCP blocked-plan guidance and CLI messages share accurate per-wave delivery and queue-held judgement. Fixes #1487
 - Explain when completed plan waves are delivered in ordinary and queue runs, including blocked-plan reruns. Fixes #1486
