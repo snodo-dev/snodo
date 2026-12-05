@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from dataclasses import dataclass
 from typing import Callable, Iterable, Mapping
@@ -19,6 +20,7 @@ class ModelChoice:
     probability: float | None
     reason: str
     probabilities: dict[str, float] | None = None
+    confidence: float | None = None
 
 
 _MAX_DESCRIPTION_CHARS = 500
@@ -127,7 +129,13 @@ def choose_model(
             and not isinstance(value, bool)
             and isinstance(value, (int, float))
         }
-        return ModelChoice(chosen, "jev", float(probability), "", candidate_probabilities)
+        confidence = answer.get("confidence")
+        if (isinstance(confidence, bool) or not isinstance(confidence, (int, float))
+                or not math.isfinite(confidence)):
+            confidence = None
+        else:
+            confidence = float(confidence)
+        return ModelChoice(chosen, "jev", float(probability), "", candidate_probabilities, confidence)
     except httpx.TimeoutException:
         return fallback("error: request timed out. Check the endpoint or increase timeout_seconds")
     except httpx.HTTPStatusError as exc:

@@ -27,8 +27,36 @@ def test_jev_choice_and_probability(monkeypatch):
     choice = choose_model(["a", "b"], "quality", "task details")
     assert (choice.model, choice.decided_by, choice.probability, choice.reason) == ("b", "jev", 0.8, "")
     assert choice.probabilities == {"a": 0.2, "b": 0.8}
+    assert choice.confidence is None
     assert captured["json"]["questions"]["model"]["criteria"] == {"a": "a", "b": "b"}
     assert "highest-quality" in captured["json"]["questions"]["model"]["instructions"]
+
+
+def test_jev_confidence_is_kept(monkeypatch):
+    monkeypatch.setenv("TYPESAFE_API_KEY", "private-key")
+    payload = {"answers": {"model": {
+        "choice": "b", "probabilities": {"b": 0.8}, "confidence": 0.23,
+    }}}
+    monkeypatch.setattr("snodo_validator_tool_jev.httpx.post", lambda *a, **k: Response(payload))
+
+    choice = choose_model(["a", "b"], "quality", "task")
+
+    assert choice.model == "b"
+    assert choice.confidence == 0.23
+
+
+@pytest.mark.parametrize("confidence", [True, "0.23\ninjected", {}, float("nan"), float("inf")])
+def test_invalid_jev_confidence_is_empty(monkeypatch, confidence):
+    monkeypatch.setenv("TYPESAFE_API_KEY", "private-key")
+    payload = {"answers": {"model": {
+        "choice": "b", "probabilities": {"b": 0.8}, "confidence": confidence,
+    }}}
+    monkeypatch.setattr("snodo_validator_tool_jev.httpx.post", lambda *a, **k: Response(payload))
+
+    choice = choose_model(["a", "b"], "quality", "task")
+
+    assert choice.model == "b"
+    assert choice.confidence is None
 
 
 def test_invalid_non_winner_probabilities_are_dropped(monkeypatch):
