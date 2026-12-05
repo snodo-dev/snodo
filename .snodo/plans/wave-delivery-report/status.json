@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/wave-delivery-report/integration",
-    "base_sha": "6dc6f8e6c7c9f8d46d3c951bb7d5511dce8e86d0"
+    "base_sha": "8c0088678e7904ff9959052964e0fee13705eb6a"
   }
 }
