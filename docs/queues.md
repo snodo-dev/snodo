@@ -24,11 +24,17 @@ plan files in the checkout while any job runs.
 
 For `push_branch` and `change_request` delivery, one successful queue run is
 delivered as a single unit. Snodo keeps a `queue/<name>/integration` branch,
-merges each completed plan into it, and pushes or opens one request after all
-plans in the run succeed. An interrupted or partial run keeps that branch for
-the next run to resume. `--non-blocking` runs that skip a failed plan do not
-deliver; rerun after resolving or removing the failure. With `local_merge`,
-each plan continues to merge directly into the base branch.
+merges each completed plan into it, and pushes or opens one request at the queue
+boundary after all plans in the run succeed. An interrupted or partial run keeps
+that branch for the next run to resume. `--non-blocking` runs that skip a failed
+plan do not deliver; rerun after resolving or removing the failure. With
+`local_merge`, each plan continues to merge directly into the base branch.
+
+This queue boundary is different from an ordinary plan run, which delivers to
+the base (or push destination) after each fully completed wave, even if a later
+wave is blocked. Inside a queue, that per-wave delivery callback is disabled;
+completed plan work stays on the queue integration branch until queue delivery.
+For ordinary-run details, see [Following a plan run](following-a-plan-run.md#plan-integration-and-delivery).
 
 If queue delivery fails, the queue run exits non-zero and keeps its integration
 branch and worktree for resolution and a later run.

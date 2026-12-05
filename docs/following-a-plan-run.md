@@ -105,21 +105,37 @@ text output only when requested with `--token-stats`; JSON usage fields are
 unaffected. See [Following a run](following-a-run.md#end-of-run-usage-summary)
 for an example.
 
+## Plan integration and delivery
+
 Plan tasks use a plan-owned integration branch. Passing tasks merge into it
-before their wave is complete, so dependent waves see earlier changes. After
-every wave succeeds in an unfiltered run, the runner delivers that branch using
-the active mode's `execution.delivery` setting:
+before their wave is complete, so dependent waves see earlier changes. In an
+ordinary plan run, Snodo delivers the integration head after each fully
+completed wave; it does not wait for every wave in the plan to succeed. Between
+waves, it merges the current base branch into the retained integration branch
+before starting the next wave.
 
-- **`local_merge`:** merge the integration branch into the base branch, then
-  remove the integration branch and its linked worktree.
-- **`push_branch`:** push the integration branch to the configured delivery
-  remote; the branch and its linked worktree remain available locally.
-- **`change_request`:** push the integration branch and open one change request
-  into the base branch; the branch and its linked worktree remain available
-  locally.
+Delivery follows the active mode's `execution.delivery` setting:
 
-A failed, partial, stopped, or `--wave`-filtered run does not deliver the
-integration branch; it remains available for the next run to resume. If delivery
-itself fails, the run exits non-zero and keeps the branch and linked worktree for
-resolution. A successful push or change-request delivery also keeps both locally;
-only a successful local merge removes the integration branch and worktree.
+- **`local_merge`:** merge the integration head into the base branch after each
+  completed wave. The integration branch and linked worktree are retained for
+  later waves and reruns; the next wave uses the updated base.
+- **`push_branch`:** push the integration branch after each completed wave to
+  the configured delivery remote; the branch and linked worktree remain
+  available locally.
+- **`change_request`:** push the integration branch after each completed wave
+  and open a change request into the base branch; the branch and linked
+  worktree remain available locally.
+
+If a later wave is blocked, earlier completed waves stay delivered, while work
+in the blocked or unfinished wave remains only on the integration branch. A
+later run resumes from that same branch and delivers newly completed waves;
+it does not re-deliver a wave already reflected in the base (or an identical
+revision already pushed in `push_branch` mode). A `--wave`-filtered run can
+deliver a completed selected wave, but does not deliver other waves. If a wave
+delivery fails, the run exits non-zero and keeps the integration branch and
+linked worktree for resolution.
+
+Inside a queue run, per-wave delivery is switched off: completed plan work is
+merged into the queue integration branch and delivered at the queue boundary
+for push-based modes. See [Keep queues moving](queues.md#organise-queues-by-release)
+for how queue-boundary delivery differs from ordinary per-wave delivery.

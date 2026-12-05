@@ -511,20 +511,32 @@ fall back to 900 and valid values are clamped to at least one second). Terminal
 
 ## Environment variables
 
-Plan delivery happens once, after every wave in an unfiltered plan run has
-completed successfully. It follows `execution.delivery` for the active mode:
-`local_merge` merges the plan integration branch into the base branch and then
-removes its branch and linked worktree. `push_branch` pushes that branch, and
-`change_request` pushes it and opens one change request titled for the plan;
-both push-based modes leave the integration branch and worktree in place. A
-queue run using `push_branch` or
-`change_request` instead merges its completed plans into a persistent
-`queue/<name>/integration` branch and delivers that branch once when every plan
-in the run succeeds. Partial and skipped runs leave it for a later run to
-resume. Queue runs using `local_merge` retain per-plan merges to the base.
-Failed, stopped, partial, or `--wave`-filtered plan runs do not deliver the plan
-branch, leaving it for the next run. A plan delivery failure makes the run exit
-non-zero and leaves the integration branch and worktree in place.
+For an ordinary plan run, Snodo delivers the plan integration branch after
+each fully completed wave, not just once after the whole plan succeeds. Passing
+tasks merge into that branch; after delivery, the branch and linked worktree
+remain in place, and the current base branch is merged into the integration
+branch before the next wave. This lets a later wave build on both the plan's
+earlier work and intervening base-branch changes. If a wave is blocked or
+unfinished, it is not delivered; earlier completed waves remain delivered and
+the integration branch keeps the plan work for a later run to resume. A rerun
+continues on that branch and does not repeat a delivery already reflected in
+the base (or, for `push_branch`, already pushed at the same revision).
+
+Delivery follows `execution.delivery` for the active mode: `local_merge` merges
+the completed wave's integration head into the base branch; `push_branch` pushes
+the integration branch; and `change_request` pushes it and opens a change
+request titled for the plan. The
+two push-based modes retain the branch and worktree. A delivery failure makes
+the run exit non-zero and leaves the integration branch and worktree in place.
+
+Queue runs using `push_branch` or `change_request` do not deliver at each plan
+wave. They merge completed plans into a persistent
+`queue/<name>/integration` branch and deliver that branch at the queue boundary,
+once the queue run's plans have succeeded. An interrupted, partial, or
+non-blocking run that skips a failed plan leaves it for a later run to resume;
+queue runs using `local_merge` retain per-plan merges to the base. See
+[Keep queues moving](queues.md#organise-queues-by-release) for the queue delivery
+boundary alongside ordinary per-wave delivery.
 
 These variables affect run behavior or identify the context of a run. The
 `SNODO_*` variables below are read by Snodo; variables such as `ANTHROPIC_API_KEY`
