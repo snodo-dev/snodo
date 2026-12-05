@@ -15,9 +15,17 @@ EXAMPLE = ROOT / "examples" / "guard" / "app.mjs"
 
 def test_guard_build_and_example_run() -> None:
     """Compile into an isolated directory and verify all example outcomes."""
-    compiler = shutil.which("tsc")
+    package_compiler = PACKAGE_DIR / "node_modules" / ".bin" / "tsc"
+    compiler = (
+        str(package_compiler)
+        if package_compiler.is_file()
+        else shutil.which("tsc")
+    )
     if compiler is None:
-        pytest.skip("TypeScript compiler (tsc) is not available")
+        pytest.skip(
+            "TypeScript compiler (tsc) not found in "
+            f"{package_compiler} or PATH"
+        )
 
     with tempfile.TemporaryDirectory(prefix="snodo-guard-build-") as temporary_dir:
         output_dir = Path(temporary_dir) / "dist"
