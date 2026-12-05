@@ -2,6 +2,7 @@
 
 import json
 
+import pytest
 from typer.testing import CliRunner
 
 from snodo.cli.main import app
@@ -137,3 +138,64 @@ def test_queue_remove_reports_unqueued_and_running_plans(tmp_path, monkeypatch):
     assert running.exit_code == 1
     assert json.loads(running.stdout)["error"] == "Cannot remove plan while it is running: busy"
     assert QueueStore(root).list_queues() == {"default": ["busy"]}
+
+
+@pytest.mark.parametrize("concurrency", [1, 2])
+def test_queue_run_passes_token_stats_to_each_plan(tmp_path, monkeypatch, concurrency):
+    from types import SimpleNamespace
+
+    from snodo.cli.commands.queue_run_cmd import _run_queue
+
+    root = _project(tmp_path, monkeypatch)
+    (root / ".snodo" / "plans").mkdir()
+    monkeypatch.setattr(
+        "snodo.infrastructure.state.read_state",
+        lambda _root: SimpleNamespace(current_mode=None),
+    )
+
+    class Store:
+        plans = ["first", "second"]
+
+        def list_queues(self):
+            return {"default": list(self.plans)}
+
+        def remove(self, plan):
+            self.plans.remove(plan)
+
+    seen = []
+
+    def run_plan(args):
+        seen.append(args)
+        return 0
+
+    result = _run_queue(
+        Store(), "default", root, run_plan,
+        lambda **kwargs: SimpleNamespace(**kwargs),
+        ".snodo/protocol.yml", False, True, concurrency,
+        token_stats=True,
+    )
+
+    assert result == 0
+    assert [args.plan for args in seen] == ["first", "second"]
+    assert all(args.token_stats for args in seen)
+
+
+def test_queue_run_token_stats_is_opt_in(tmp_path, monkeypatch):
+    import snodo.cli.commands.queue_run_cmd as queue_run_cmd
+
+    _project(tmp_path, monkeypatch)
+    passed = []
+    monkeypatch.setattr(
+        queue_run_cmd, "_queue_run",
+        lambda *args: passed.append(args[-1]) or 0,
+    )
+
+    runner = CliRunner()
+    without_flag = runner.invoke(app, ["queue", "run"])
+    with_flag = runner.invoke(app, ["queue", "run", "--token-stats"])
+
+    assert without_flag.exit_code == 0, without_flag.output
+    assert with_flag.exit_code == 0, with_flag.output
+    assert "Usage:" not in without_flag.output
+    assert "Usage:" not in with_flag.output
+    assert passed == [False, True]

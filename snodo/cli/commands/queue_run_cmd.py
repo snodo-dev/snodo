@@ -33,9 +33,10 @@ def queue_run(
     ),
     protocol: str = typer.Option(".snodo/protocol.yml", "--protocol", help="Protocol file"),
     mock: bool = typer.Option(False, "--mock", help="Use mock coder"),
+    token_stats: bool = typer.Option(False, "--token-stats", help="Print token usage tables"),
 ):
     """Run queued plans until each queue is empty or blocked."""
-    return _queue_run(queues, all_queues, non_blocking, parallel_run, protocol, mock)
+    return _queue_run(queues, all_queues, non_blocking, parallel_run, protocol, mock, token_stats)
 
 
 def _queue_run(
@@ -45,6 +46,7 @@ def _queue_run(
     parallel_run: int | None = None,
     protocol: str = ".snodo/protocol.yml",
     mock: bool = False,
+    token_stats: bool = False,
 ) -> int:
     from snodo.cli.commands import load_protocol
     from snodo.cli.commands.plan_run import _run_plan
@@ -87,7 +89,7 @@ def _queue_run(
             with store.lock(queue_name):
                 return _run_queue(store, queue_name, project_root, _run_plan, RunArgs,
                                   protocol, mock, skip_blocked, concurrency,
-                                  protocol_config=protocol_obj)
+                                  protocol_config=protocol_obj, token_stats=token_stats)
         except QueueError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
@@ -106,7 +108,8 @@ def _queue_run(
 
 
 def _run_queue(store, queue_name, project_root, run_plan, run_args, protocol, mock,
-               non_blocking: bool, concurrency: int, protocol_config=None) -> int:
+               non_blocking: bool, concurrency: int, protocol_config=None,
+               token_stats: bool = False) -> int:
     """Run one locked queue, retaining skipped plans in their original positions."""
     initial = store.list_queues().get(queue_name, [])
     queue_branch = None
@@ -158,7 +161,7 @@ def _run_queue(store, queue_name, project_root, run_plan, run_args, protocol, mo
                 break
             code = run_plan(run_args(
                 plan=plan, protocol=protocol, mock=mock,
-                trigger="queue", queue=queue_name,
+                trigger="queue", queue=queue_name, token_stats=token_stats,
             ))
             if code == 0:
                 store.remove(plan)
@@ -182,7 +185,7 @@ def _run_queue(store, queue_name, project_root, run_plan, run_args, protocol, mo
             futures = {
                 pool.submit(run_plan, run_args(
                     plan=plan, protocol=protocol, mock=mock,
-                    trigger="queue", queue=queue_name,
+                    trigger="queue", queue=queue_name, token_stats=token_stats,
                 )): plan
                 for plan in batch
             }

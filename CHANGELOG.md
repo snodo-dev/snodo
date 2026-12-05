@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add opt-in `--token-stats` to `snodo queue run` and forward it to every plan run. Fixes #1479
 - Show plan-run intent only once when runner stdout already contains its header. Fixes #1478
 
 
