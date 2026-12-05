@@ -1,0 +1,25 @@
+intent: 'A plan or queue run prints a lot an operator does not need: usage tables
+  after every task, a plan total and again in the job log, and plan headers that repeat.
+  When a wave is blocked by a wave-scoped validator the output gives only a count,
+  not the reason. Make the output readable: usage tables only when asked with --token-stats,
+  each plan header printed once and only for plans that have work, and the reason
+  for a wave-scope block shown.'
+name: run-output-cleanup
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_token-stats-for-run-and-plan-run
+  - 1.2_logs-watch-prints-plan-lines-once
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_token-stats-for-queue-run
+  - 2.2_token-stats-for-logs
+  - 2.3_wave-block-shows-reason
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_queue-prints-header-only-for-plans-with-work

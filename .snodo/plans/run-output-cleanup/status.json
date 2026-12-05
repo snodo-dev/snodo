@@ -1,0 +1,40 @@
+{
+  "tasks": {
+    "1.1_token-stats-for-run-and-plan-run": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f938eef16efc3bd4"
+    },
+    "1.2_logs-watch-prints-plan-lines-once": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "dcc2a54d7bc1b974"
+    },
+    "2.1_token-stats-for-queue-run": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3b46c18b0b3c5c0e"
+    },
+    "2.2_token-stats-for-logs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1afe808dfa1532c1"
+    },
+    "2.3_wave-block-shows-reason": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "023b14ce57279b01"
+    },
+    "3.1_queue-prints-header-only-for-plans-with-work": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d4ecbdbb82a91d0b"
+    }
+  }
+}
