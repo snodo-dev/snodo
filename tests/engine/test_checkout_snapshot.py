@@ -151,3 +151,46 @@ def test_protocol_definition_is_watched(tmp_path):
     assert baseline
     protocol.write_text("version: 2")
     assert changes(root, baseline) == (".snodo/protocol.yml",)
+
+
+def test_journaled_branch_head_move_is_ignored_but_content_is_not(tmp_path):
+    from snodo.infrastructure.branch_move_journal import record_move
+
+    root = repo(tmp_path)
+    baseline = take_checkout_snapshot(root).snapshot
+    assert baseline
+    (root / "tracked").write_text("delivered")
+    git(root, "add", "tracked")
+    git(root, "commit", "-m", "snodo delivery")
+    record_move(root, git_output(root, "symbolic-ref", "--short", "HEAD"), git_output(root, "rev-parse", "HEAD"))
+    (root / "tracked").write_text("additional uncommitted edit")
+    assert changes(root, baseline) == ("tracked",)
+
+
+def test_plain_branch_head_move_is_reported(tmp_path):
+    root = repo(tmp_path)
+    baseline = take_checkout_snapshot(root).snapshot
+    assert baseline
+    (root / "next").write_text("plain commit")
+    git(root, "add", "next")
+    git(root, "commit", "-m", "plain commit")
+    assert changes(root, baseline) == ("<HEAD>",)
+
+
+def test_detached_head_move_is_not_excused_by_journal(tmp_path):
+    from snodo.infrastructure.branch_move_journal import record_move
+
+    root = repo(tmp_path)
+    baseline = take_checkout_snapshot(root).snapshot
+    assert baseline
+    (root / "next").write_text("detached commit")
+    git(root, "add", "next")
+    git(root, "commit", "-m", "detached commit")
+    head = git_output(root, "rev-parse", "HEAD")
+    record_move(root, "master", head)
+    git(root, "checkout", "--detach", "HEAD")
+    assert changes(root, baseline) == ("<HEAD>",)
+
+
+def git_output(root: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True).stdout.strip()

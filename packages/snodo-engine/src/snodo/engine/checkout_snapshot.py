@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +18,7 @@ class CheckoutSnapshot:
     head: str
     fingerprints: dict[str, str]
     truncated: bool = False
+    taken_at: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -94,7 +96,7 @@ def take_checkout_snapshot(path: str | Path, *, max_paths: int = 1000) -> Snapsh
             raise ValueError("max_paths must be non-negative")
         root = _primary_root(Path(path).resolve())
         head, fingerprints, truncated = _state(root, max_paths)
-        return SnapshotResult(snapshot=CheckoutSnapshot(root, head, fingerprints, truncated), truncated=truncated)
+        return SnapshotResult(snapshot=CheckoutSnapshot(root, head, fingerprints, truncated, time.time()), truncated=truncated)
     except (OSError, GitCommandError, GitCommandNotFound, InvalidGitRepositoryError, RuntimeError, ValueError) as exc:
         return SnapshotResult(available=False, reason=str(exc))
 
@@ -108,7 +110,19 @@ def compare_checkout_snapshot(snapshot: CheckoutSnapshot, *, max_paths: int = 10
         names = set(snapshot.fingerprints) | set(current)
         changed = sorted(name for name in names if snapshot.fingerprints.get(name) != current.get(name))
         if head != snapshot.head:
-            changed.append("<HEAD>")
+            repo = open_repo(str(snapshot.root), search_parent_directories=False)
+            journaled_move = False
+            if not repo.head.is_detached:
+                from snodo.infrastructure.branch_move_journal import is_snodo_move
+
+                journaled_move = is_snodo_move(
+                    snapshot.root,
+                    repo.active_branch.name,
+                    head,
+                    snapshot.taken_at,
+                )
+            if not journaled_move:
+                changed.append("<HEAD>")
             changed.sort()
         capped = snapshot.truncated or current_truncated or len(changed) > max_paths
         return SnapshotResult(changed_paths=tuple(changed[:max_paths]), truncated=capped)

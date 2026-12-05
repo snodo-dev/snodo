@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Ignore journaled snodo checkout branch moves in checkout snapshots while retaining content and detached-HEAD detection. Fixes #1475
+
 - Ignore journaled snodo branch deliveries during workspace escape ref checks. Fixes #1474
 
 - Record each successful local merge delivery that moves its target branch, so escape checks can identify snodo-owned moves. Fixes #1472
