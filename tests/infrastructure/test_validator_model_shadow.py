@@ -14,6 +14,8 @@ def record(tmp_path, *, history=HISTORY, choice="model-a", decided_by="jev"):
     return record_validator_shadow(
         tmp_path, "subject-1", "validator-1", "quality", CANDIDATES,
         choice, decided_by, 0.8, history,
+        jev_probabilities={"model-a": 0.7, "model-b": 0.3},
+        jev_confidence=0.7, task_text_length=456,
     )
 
 
@@ -24,8 +26,11 @@ def test_records_scorer_choice_and_subject_without_task_text(tmp_path):
     assert row["activity"] == "validators"
     assert row["subject_id"] == "subject-1:validator-1"
     assert row["scorer_pick"] == "model-a"
+    assert row["jev_probabilities"] == {"model-a": 0.7, "model-b": 0.3}
+    assert row["jev_confidence"] == 0.7
+    assert row["task_text_length"] == 456
     assert row["agreement"] == "agree"
-    assert "task" not in path.read_text()
+    assert "secret task text" not in path.read_text()
 
 
 def test_records_abstention_reason_and_default_fallback(tmp_path):

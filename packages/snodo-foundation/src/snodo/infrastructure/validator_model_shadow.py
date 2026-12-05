@@ -33,6 +33,9 @@ def record_validator_shadow(
     jev_decided_by: str,
     jev_probability: float | None,
     history: Sequence[ModelStats],
+    jev_probabilities: dict[str, float] | None = None,
+    jev_confidence: float | None = None,
+    task_text_length: int | None = None,
 ) -> bool:
     """Score validator candidates and append one local shadow record."""
     try:
@@ -49,6 +52,9 @@ def record_validator_shadow(
                 "candidates": list(candidates),
                 "jev_pick": jev_pick,
                 "jev_probability": jev_probability,
+                "jev_probabilities": jev_probabilities,
+                "jev_confidence": jev_confidence,
+                "task_text_length": task_text_length,
                 "jev_decided_by": jev_decided_by,
                 "scorer_pick": scored.pick,
                 "scorer_abstained": scored.abstained,
