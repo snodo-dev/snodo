@@ -13,13 +13,13 @@
       "spec_hash": "c87ac126fa24021e"
     },
     "1.3_decision-shortlist-ranker": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "97237ed9b5282367"
     },
     "1.4_validator-shortlist-opt-in-and-key": {
-      "status": "errored",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1c5a436dbec29ab3"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/adr-speed/integration",
-    "base_sha": "7a40a058e8bf14a500da958e5d6575ab210c0b74"
+    "base_sha": "ea7185fc9ef8f902bbefd887871b0a02e5c29a6e"
   }
 }
