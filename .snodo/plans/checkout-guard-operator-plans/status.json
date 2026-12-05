@@ -1,0 +1,28 @@
+{
+  "tasks": {
+    "1.1_adr-operator-owned-plan-files": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1882245dec16d794"
+    },
+    "1.2_ignore-other-plans-authored-files": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "42862f7b8fd6fab0"
+    },
+    "2.1_operator-commits-of-other-plans-are-not-escapes": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0fcaa66d75e1c585"
+    },
+    "2.2_queues-docs-narrowed-rule": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a9cab11b70c6b694"
+    }
+  }
+}

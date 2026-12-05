@@ -1,0 +1,16 @@
+intent: An operator can add, edit or commit other plans while a job runs without tripping
+  the workspace-escape check of running coders, while edits to the running plan, protocol.yml
+  and source files stay detected.
+name: checkout-guard-operator-plans
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_adr-operator-owned-plan-files
+  - 1.2_ignore-other-plans-authored-files
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_operator-commits-of-other-plans-are-not-escapes
+  - 2.2_queues-docs-narrowed-rule
