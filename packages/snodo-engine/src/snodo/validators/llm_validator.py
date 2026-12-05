@@ -416,9 +416,30 @@ class LLMValidator(ValidatorBase):
         # judge may still call it — e.g. against another ref — but it never
         # has to, because the change is already in the prompt.
         change = ensure_change_context(context)
+        shortlist = []
+        directory = getattr(context, "decision_shortlist_path", None)
+        limit = getattr(context, "decision_shortlist_limit", None)
+        if directory and limit and workspace is not None:
+            try:
+                from snodo.validators.decision_shortlist import rank_decision_records
+
+                shortlist = rank_decision_records(context.task.spec, workspace, directory)[:limit]
+            except Exception:
+                _logger.debug("Decision shortlist ranking failed", exc_info=True)
+                shortlist = []
         system_prompt = self._build_tool_loop_prompt(
             context, active_names, total_turns=tool_turns,
         )
+        if shortlist:
+            section = ["\n## Suggested Decision Records\n",
+                       "Suggestions ranked against the task; check them against the full set.\n"]
+            for record in shortlist:
+                section.append(
+                    f"- {record.get('path', '')} — {record.get('title', '')} "
+                    f"(status: {record.get('status', '')})\n"
+                    f"  Decision: {record.get('excerpt', '')}\n"
+                )
+            system_prompt += "".join(section)
         # Append outside the overridable prompt builder so acceptance and any
         # other submit_verdict judge receive the same binding in both phases.
         system_prompt += subject_instruction(context.task.id)
@@ -447,6 +468,7 @@ class LLMValidator(ValidatorBase):
         examination: List[str] = []
         if change is not None and change.readable and change.diff.strip():
             examination.append(f"prompt: preloaded diff {change.label}")
+        examination.extend(f"prompt: preloaded decision record {item['path']}" for item in shortlist)
 
         # turns_used is what max_tool_turns bounds — it only advances on a
         # turn that made some kind of progress. A turn whose only tool calls

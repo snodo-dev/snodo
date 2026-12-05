@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Start ADR validator judges with an opt-in ranked decision shortlist while retaining full directory access. Fixes #1466
+
 - Add opt-in per-validator decision shortlist settings to the verdict cache key while preserving existing keys when unset. Fixes #1464
 
 - Rank relevant decision records against task specs using a bounded in-memory FTS shortlist. Fixes #1463
