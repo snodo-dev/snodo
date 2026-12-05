@@ -242,7 +242,7 @@ def test_plan_run_prints_job_usage_after_progress(plan_project_env, capsys, monk
     ]}))
 
     with patch("snodo.cli.commands.run_cmd._execute_task", return_value=0):
-        result = _run_plan(_make_plan_args(plan_name))
+        result = _run_plan(_make_plan_args(plan_name, token_stats=True))
 
     assert result == 0
     out = capsys.readouterr().out
@@ -256,13 +256,14 @@ def test_plan_run_prints_job_usage_after_progress(plan_project_env, capsys, monk
 def test_plan_run_without_job_usage_keeps_progress_and_exit_code(
     plan_project_env, capsys, monkeypatch
 ):
+    import json
     planner = PlannerMCP(plan_project_env)
     plan_name, _, _ = _create_mock_plan(planner, "no_usage_plan")
     job_id = "j_nousage"
     monkeypatch.setenv("SNODO_JOB_ID", job_id)
     state_path = plan_project_env / ".snodo" / "jobs" / job_id / "state.json"
     state_path.parent.mkdir(parents=True)
-    state_path.write_text('{"usage": []}')
+    state_path.write_text(json.dumps({"usage": [{"role": "coder", "input_tokens": 1, "output_tokens": 1}]}))
 
     with patch("snodo.cli.commands.run_cmd._execute_task", return_value=0):
         result = _run_plan(_make_plan_args(plan_name))
@@ -271,6 +272,7 @@ def test_plan_run_without_job_usage_keeps_progress_and_exit_code(
     out = capsys.readouterr().out
     assert "Plan progress: 2/2 completed" in out
     assert "Usage: role | input tokens" not in out
+    assert "coder: 1 | 1" not in out
 
 
 def test_plan_run_usage_does_not_change_failure_exit_code(plan_project_env, capsys, monkeypatch):
@@ -287,7 +289,7 @@ def test_plan_run_usage_does_not_change_failure_exit_code(plan_project_env, caps
     ]}))
 
     with patch("snodo.cli.commands.run_cmd._execute_task", return_value=1):
-        result = _run_plan(_make_plan_args(plan_name))
+        result = _run_plan(_make_plan_args(plan_name, token_stats=True))
 
     assert result == 1
     out = capsys.readouterr().out

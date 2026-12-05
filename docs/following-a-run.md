@@ -80,8 +80,10 @@ can therefore have token and duration data without a monetary cost. Check
 
 ### End-of-run usage summary
 
-Task runs and plan runs print a compact usage table at the end of the run, and
-`snodo logs <job_id>` appends the same table after its text output finishes. The
+Task runs and plan runs print compact usage tables only when invoked with
+`--token-stats` (for example, `snodo run --token-stats` or
+`snodo plan run <name> --token-stats`). Plan runs then show per-task tables and a
+plan total. `snodo logs <job_id>` appends the same table after its text output finishes. The
 rows come from the job's per-call usage records, including failed attempts; they
 are grouped by role: `coder`, each validator's id, and `classifier`. A run with
 no usage records prints no table. Columns are input tokens, output tokens, model

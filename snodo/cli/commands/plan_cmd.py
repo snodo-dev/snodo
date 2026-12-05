@@ -126,6 +126,7 @@ def plan_run(
     fresh_start: bool = exec_option("fresh_start"),
     no_isolation: bool = exec_option("no_isolation"),
     fixture: Optional[str] = exec_option("fixture"),
+    token_stats: bool = exec_option("token_stats"),
 ):
     """Execute a plan's tasks through the protocol loop."""
     from snodo.cli.commands.run_cmd import RunArgs
@@ -136,6 +137,7 @@ def plan_run(
         verbose=verbose, mock=mock,
         fresh_start=fresh_start,
         retain_worktree=retain_worktree, no_isolation=no_isolation, fixture=fixture,
+        token_stats=token_stats,
     )
     return _plan_run(args)
 

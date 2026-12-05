@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Print task and plan usage tables only when requested with `--token-stats`. Fixes #1477
+
 - Ignore journaled snodo checkout branch moves in checkout snapshots while retaining content and detached-HEAD detection. Fixes #1475
 
 - Ignore journaled snodo branch deliveries during workspace escape ref checks. Fixes #1474

@@ -92,6 +92,8 @@ def _build_execution_options() -> dict:
                                         help="Keep the task worktree regardless of outcome"),
         "fixture": typer.Option(None, "--fixture",
                                  help="Run a plan from an external benchmark fixture repository"),
+        "token_stats": typer.Option(False, "--token-stats",
+                                    help="Print token usage tables"),
     }
 
 
@@ -123,6 +125,7 @@ class RunArgs:
     fresh_start: bool = False
     no_isolation: bool = False
     fixture: Optional[str] = None
+    token_stats: bool = False
     audit_log: Optional[Any] = None
     session_manager: Optional[Any] = None
     trigger: str = "cli"
@@ -180,6 +183,7 @@ def register(app: typer.Typer) -> None:
         fresh_start: bool = _execution_option("fresh_start"),
         no_isolation: bool = _execution_option("no_isolation"),
         fixture: Optional[str] = _execution_option("fixture"),
+        token_stats: bool = _execution_option("token_stats"),
     ):
         """Execute a task through the protocol."""
         args = RunArgs(
@@ -190,7 +194,7 @@ def register(app: typer.Typer) -> None:
             append_spec=append_spec, replace_spec=replace_spec,
             retain_worktree=retain_worktree, no_isolation=no_isolation,
             fresh_start=fresh_start,
-            fixture=fixture,
+            fixture=fixture, token_stats=token_stats,
         )
         return run_command(args)
 
@@ -998,8 +1002,9 @@ def _execute_task(args, protocol: Protocol, task: Task, model: str) -> int:
             )
 
         result = _report_closure(closure_tree, final_state, session_id=session_id)
-        from snodo.task_usage_summary import print_task_usage_summary
-        print_task_usage_summary(project_root, task.id, time.monotonic() - task_started_at)
+        if getattr(args, "token_stats", False):
+            from snodo.task_usage_summary import print_task_usage_summary
+            print_task_usage_summary(project_root, task.id, time.monotonic() - task_started_at)
 
         halt_payload = _find_terminal_halt_payload(closure_tree, final_state)
         should_deliver = _should_auto_merge(

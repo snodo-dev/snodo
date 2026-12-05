@@ -1269,7 +1269,7 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
 
         _print_plan_progress(planner, args.plan)
         job_id = os.environ.get("SNODO_JOB_ID")
-        if job_id:
+        if job_id and getattr(args, "token_stats", False):
             state_path = Path(project_root) / ".snodo" / "jobs" / job_id / "state.json"
             try:
                 job_state = json.loads(state_path.read_text())
