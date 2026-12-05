@@ -24,7 +24,9 @@ def test_coder_scorer_abstains_for_unknown_quality_and_selects_with_ten_calls():
 def test_records_coder_decision_with_expected_fields(tmp_path):
     history = [ModelStats("model-a", 12, 10), ModelStats("model-b", 12, 8)]
     assert record_coder_shadow(
-        tmp_path, "task-1", "quality", CANDIDATES, "model-a", "jev", 0.8, history
+        tmp_path, "task-1", "quality", CANDIDATES, "model-a", "jev", 0.8, history,
+        jev_probabilities={"model-a": 0.6, "model-b": 0.4},
+        jev_confidence=0.6, task_text_length=789,
     )
     [row] = read_records(tmp_path / ".snodo/model_selection_shadow.jsonl")
     assert row["activity"] == "coder"
@@ -34,6 +36,9 @@ def test_records_coder_decision_with_expected_fields(tmp_path):
     assert row["jev_pick"] == "model-a"
     assert row["jev_decided_by"] == "jev"
     assert row["jev_probability"] == 0.8
+    assert row["jev_probabilities"] == {"model-a": 0.6, "model-b": 0.4}
+    assert row["jev_confidence"] == 0.6
+    assert row["task_text_length"] == 789
     assert row["scorer_pick"] == "model-a"
     assert row["scorer_abstained"] is False
     assert row["scorer_reason"] == ""

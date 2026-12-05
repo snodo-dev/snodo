@@ -30,6 +30,9 @@ def record_coder_shadow(
     decided_by: str,
     probability: float | None,
     history: Sequence[ModelStats],
+    jev_probabilities: dict[str, float] | None = None,
+    jev_confidence: float | None = None,
+    task_text_length: int | None = None,
 ) -> bool:
     """Score coder candidates and append one local shadow record."""
     try:
@@ -46,6 +49,9 @@ def record_coder_shadow(
                 "candidates": list(candidates),
                 "jev_pick": jev_pick,
                 "jev_probability": probability,
+                "jev_probabilities": jev_probabilities,
+                "jev_confidence": jev_confidence,
+                "task_text_length": task_text_length,
                 "jev_decided_by": decided_by,
                 "scorer_pick": scored.pick,
                 "scorer_abstained": scored.abstained,
