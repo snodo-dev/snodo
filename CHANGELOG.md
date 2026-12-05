@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Have MCP blocked-plan guidance and CLI messages share accurate per-wave delivery and queue-held judgement. Fixes #1487
 - Explain when completed plan waves are delivered in ordinary and queue runs, including blocked-plan reruns. Fixes #1486
 - Report blocked-plan delivery per completed wave and explain queue-held delivery. Fixes #1485
 

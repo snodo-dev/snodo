@@ -42,3 +42,65 @@ def test_plan_guidance_markers_remain_present():
         ("docs/running-unattended.md", 'topic="automation"'),
     ):
         assert marker in (ROOT / path).read_text(encoding="utf-8")
+
+
+def test_blocked_plan_instruction_reports_delivery_per_wave(tmp_path, monkeypatch):
+    import subprocess
+    from types import SimpleNamespace
+
+    from snodo.mcp.plan_handlers import PlanToolHandler
+
+    def git(*args):
+        return subprocess.run(["git", "-C", str(tmp_path), *args], check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    git("init", "-b", "main")
+    git("config", "user.email", "test@example.com")
+    git("config", "user.name", "Test")
+    (tmp_path / "file").write_text("base\n")
+    git("add", "file")
+    git("commit", "-m", "base")
+    git("branch", "integration")
+    git("checkout", "integration")
+    (tmp_path / "file").write_text("wave one\n")
+    git("commit", "-am", "task wave-one-task")
+    wave_one = git("rev-parse", "HEAD")
+    git("checkout", "main")
+    git("merge", "--ff-only", wave_one)
+    git("checkout", "integration")
+    (tmp_path / "file").write_text("wave two\n")
+    git("commit", "-am", "task wave-two-task")
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "status.json").write_text('{"integration": {"branch": "integration"}}')
+    monkeypatch.delenv("SNODO_QUEUE_INTEGRATION_BRANCH", raising=False)
+    handler = PlanToolHandler(SimpleNamespace(planner=SimpleNamespace(
+        plans_dir=tmp_path, project_root=str(tmp_path),
+    )))
+
+    instruction = handler._blocked_plan_instruction("p", {"waves": [
+        {"id": "1", "tasks": ["wave-one-task"]},
+        {"id": "2", "tasks": ["wave-two-task"]},
+    ]}, {"blocked": "blocked", "wave-one-task": "completed",
+         "wave-two-task": "completed"})
+
+    assert "delivered to the base branch: 1" in instruction
+    assert "not delivered: 2" in instruction
+    assert instruction.count("Completed waves") == 1
+
+
+def test_blocked_plan_instruction_reports_queue_held_waves(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from snodo.mcp.plan_handlers import PlanToolHandler
+
+    monkeypatch.setenv("SNODO_QUEUE_INTEGRATION_BRANCH", "queue/integration")
+    handler = PlanToolHandler(SimpleNamespace(planner=SimpleNamespace(
+        plans_dir=tmp_path, project_root=str(tmp_path),
+    )))
+
+    instruction = handler._blocked_plan_instruction(
+        "p", {"waves": [{"id": "1", "tasks": ["done"]}]},
+        {"blocked": "blocked", "done": "completed"},
+    )
+
+    assert "held on the integration branch until the queue succeeds" in instruction

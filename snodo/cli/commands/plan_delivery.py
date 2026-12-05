@@ -1,7 +1,8 @@
 """Delivery helpers for plan integration branches."""
 
-import os
 import sys
+
+from snodo.infrastructure.plan_delivery_judgement import completed_wave_delivery_message
 
 from snodo.cli.commands.run_merge import _deliver_plan_integration
 from snodo.core.interfaces import Task
@@ -56,30 +57,6 @@ def deliver_healthy_plan_wave(project_root, integration_branch, plan_name,
     return bool(result)
 
 
-def judge_completed_plan_waves(project_root, plan_data, completed_waves, integration_branch):
-    """Return completed wave IDs partitioned by whether their work reached base."""
-    from snodo.tools.git import resolve_base_branch
-
-    delivered, undelivered = [], []
-    try:
-        with open_repo(str(project_root)) as repo:
-            base_ref = resolve_base_branch(str(project_root))
-            base_sha = repo.commit(base_ref).hexsha
-            commits = list(repo.iter_commits(integration_branch)) if integration_branch else []
-            for wave_id in completed_waves:
-                wave = next((w for w in plan_data.get("waves", []) if str(w.get("id")) == wave_id), {})
-                task_ids = [str(task) for task in wave.get("tasks", [])]
-                own = [commit for commit in commits if any(task in commit.message for task in task_ids)]
-                reached = bool(own) and all(
-                    repo.git.merge_base(commit.hexsha, base_sha) == commit.hexsha
-                    for commit in own
-                )
-                (delivered if reached else undelivered).append(wave_id)
-    except Exception:
-        undelivered.extend(wave for wave in completed_waves if wave not in undelivered)
-    return delivered, undelivered
-
-
 def print_blocked_plan_outcome(project_root, plan_name, plan_data, statuses,
                                integration_branch):
     """Print actionable blocked-plan guidance using current Git delivery state."""
@@ -97,16 +74,9 @@ def print_blocked_plan_outcome(project_root, plan_name, plan_data, statuses,
             for entry in [statuses.get(task_id)]
         )
     ]
-    if os.environ.get("SNODO_QUEUE_INTEGRATION_BRANCH"):
-        delivery_message = "held on the integration branch until the queue succeeds"
-    else:
-        delivered_waves, undelivered_waves = judge_completed_plan_waves(
-            project_root, plan_data, completed_waves, integration_branch
-        )
-        delivery_message = (
-            f"delivered to the base branch: {', '.join(delivered_waves) or 'none'}; "
-            f"not delivered: {', '.join(undelivered_waves) or 'none'}"
-        )
+    delivery_message = completed_wave_delivery_message(
+        project_root, plan_data, completed_waves, integration_branch,
+    )
     print(
         f"Plan unfinished: blocked task(s) {', '.join(blocked)}. "
         f"Completed waves {delivery_message}. Fix the blocked task forward "

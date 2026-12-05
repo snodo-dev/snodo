@@ -113,43 +113,26 @@ class PlanToolHandler:
         completed = sorted(
             task for task, status in statuses.items() if status == "completed"
         )
-        delivered: list[str] = []
-        not_delivered: list[str] = []
-        try:
-            from snodo.tools.git import open_repo, resolve_base_branch
+        from snodo.infrastructure.plan_delivery_judgement import completed_wave_delivery_message
 
-            status_file = self._planner.plans_dir / plan_name / "status.json"
+        completed_waves = [
+            str(wave.get("id")) for wave in plan_data.get("waves", [])
+            if any(task in completed for task in wave.get("tasks", []))
+        ]
+        integration_branch = None
+        status_file = self._planner.plans_dir / plan_name / "status.json"
+        try:
             status_data = json.loads(status_file.read_text()) if status_file.exists() else {}
             integration_branch = (status_data.get("integration") or {}).get("branch")
-            with open_repo(str(self._planner.project_root)) as repo:
-                base = resolve_base_branch(str(self._planner.project_root))
-                base_commit = repo.commit(base)
-                integration = repo.commit(integration_branch) if integration_branch in repo.heads else None
-                for wave in plan_data.get("waves", []):
-                    wave_tasks = [t for t in wave.get("tasks", []) if t in completed]
-                    if not wave_tasks:
-                        continue
-                    # A wave is delivered once its current integration head is
-                    # contained in the configured base branch history.
-                    is_delivered = (
-                        integration is None
-                        or repo.git.merge_base(
-                            "--is-ancestor", integration.hexsha, base_commit.hexsha,
-                            with_exceptions=False,
-                        ) == 0
-                    )
-                    (delivered if is_delivered else not_delivered).append(str(wave.get("id")))
-        except Exception:
-            not_delivered = [
-                str(wave.get("id")) for wave in plan_data.get("waves", [])
-                if any(task in completed for task in wave.get("tasks", []))
-            ]
+        except (OSError, json.JSONDecodeError):
+            pass
+        delivery_message = completed_wave_delivery_message(
+            self._planner.project_root, plan_data, completed_waves, integration_branch,
+        )
 
-        delivered_text = ", ".join(delivered) or "none"
-        pending_text = ", ".join(not_delivered) or "none"
         return (
-            f"Plan unfinished: blocked task(s) {', '.join(blocked)}. Completed waves "
-            f"delivered to the base branch: {delivered_text}; not delivered: {pending_text}. "
+            f"Plan unfinished: blocked task(s) {', '.join(blocked)}. "
+            f"Completed waves {delivery_message}. "
             "Fix the blocked task forward within this plan: call "
             "generate_spec with replace=true for the task, then run that wave. "
             "This gives the task a fresh retry budget; editing the spec file "
