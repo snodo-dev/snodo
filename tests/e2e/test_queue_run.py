@@ -127,9 +127,12 @@ def test_parallel_run_without_non_blocking_runs_one_plan_at_a_time(snodo_cli):
     assert run.returncode == 0, run.stdout + run.stderr
     assert "requires --non-blocking; running one plan at a time" in run.stdout
     assert _queues(snodo_cli)["default"] == []
-    # "second" is already complete, so the runner drains it without printing a
-    # plan header; running one plan at a time is asserted by the note above.
+    # "second" is already complete, so only the unfinished plan gets a header.
+    assert run.stdout.count("Plan:") == 1
     assert "Plan: first" in run.stdout
+    assert "Intent: first" in run.stdout
+    assert "Plan: second" not in run.stdout
+    assert "[1.1_first] completed" in run.stdout
 
 
 def test_second_queue_run_is_refused_while_queue_is_locked(snodo_cli):

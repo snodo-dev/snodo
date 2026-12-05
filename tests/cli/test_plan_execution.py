@@ -1261,6 +1261,25 @@ def test_blocked_task_at_max_retries_not_reexecuted(plan_project_env, capsys):
     assert status["tasks"]["task_1_1"]["status"] == "blocked"
 
 
+def test_finished_queue_plan_suppresses_header_but_direct_run_keeps_it(
+    plan_project_env, capsys
+):
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_mock_plan(planner, "finished_queue_plan")
+    planner.update_status(plan_name, "task_1_1", "completed")
+    planner.update_status(plan_name, "task_2_1", "completed")
+
+    assert _run_plan(_make_plan_args(plan_name, trigger="queue")) == 0
+    queue_output = capsys.readouterr().out
+    assert f"Plan: {plan_name}" not in queue_output
+    assert "Intent: Build feature plan" not in queue_output
+
+    assert _run_plan(_make_plan_args(plan_name, trigger="cli")) == 0
+    direct_output = capsys.readouterr().out
+    assert f"Plan: {plan_name}" in direct_output
+    assert "Intent: Build feature plan" in direct_output
+
+
 def test_completed_task_still_skipped(plan_project_env, capsys):
     """A completed task is still skipped on re-run."""
     planner = PlannerMCP(plan_project_env)

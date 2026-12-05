@@ -1188,16 +1188,23 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
                 "mode": active_mode,
             })
 
-        if fixture_identity:
-            print(f"Benchmark fixture: {fixture_identity}")
-        print(f"Plan: {plan_data.get('name', args.plan)}")
-        print(f"Intent: {plan_data.get('intent', 'N/A')}")
-        print()
-
         all_waves = plan_data.get("waves", [])
         waves = filter_plan_waves(all_waves, getattr(args, "wave", None))
         if waves is None:
             return 1
+
+        # Queue runs drain already-finished plans without repeating their headers.
+        # Direct plan runs retain the historical header even when nothing remains.
+        if trigger != "queue" or any(
+            not _task_completed(status_data.get("tasks", {}), str(task_id))
+            for wave in waves
+            for task_id in wave.get("tasks", [])
+        ):
+            if fixture_identity:
+                print(f"Benchmark fixture: {fixture_identity}")
+            print(f"Plan: {plan_data.get('name', args.plan)}")
+            print(f"Intent: {plan_data.get('intent', 'N/A')}")
+            print()
 
         from snodo.infrastructure.config import load_llm_config
 

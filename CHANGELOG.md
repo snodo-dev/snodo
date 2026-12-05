@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Suppress plan headers for already-finished plans during queue runs. Fixes #1482
 - Show blocking wave-scoped validator ids and justifications when a plan wave is blocked. Fixes #1481
 - Make `snodo logs` print the job usage table only when requested with `--token-stats`, without changing JSON usage fields. Fixes #1480
 - Add opt-in `--token-stats` to `snodo queue run` and forward it to every plan run. Fixes #1479
