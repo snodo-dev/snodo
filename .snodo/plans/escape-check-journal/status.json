@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_journal-own-ref-moves": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "38972d05d12b0ed8"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/escape-check-journal/integration",
-    "base_sha": "e898cf5be0e6ac53b24c255547988e693b7883df"
+    "base_sha": "3e8d35b535b80ff7457c9d14cb8bd678679ba209"
   }
 }
