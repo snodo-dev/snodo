@@ -69,3 +69,4 @@ Snodo design decisions extracted from the development audit log and `.snodo/boot
 | [063](063-validator-fallback-on-operational-failure.md) | Validator fallback only on operational failure | 2026-11-16 | Validator model fallback policy (Fixes #1290) |
 | [064](064-intake-proposes-decision-records-from-code.md) | Intake proposes decision records from code | 2026-11-18 | `snodo intake --generate-adr` (Fixes #1303) |
 | [065](065-guard-package-contract.md) | TypeScript guard package contract | 2026-12-03 | @snodo/guard contract (Fixes #1419) |
+| [066](066-operator-owned-plan-files-are-not-workspace-escapes.md) | Operator-owned plan files are not workspace escapes | 2026-12-05 | Amends ADR 058 clarification (2026-10-30); Fixes #1488 |
