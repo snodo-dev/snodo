@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 - Explain when completed plan waves are delivered in ordinary and queue runs, including blocked-plan reruns. Fixes #1486
+- Report blocked-plan delivery per completed wave and explain queue-held delivery. Fixes #1485
 
 - Point getting-started guidance to the automation topic for the standing order when available. Fixes #1484
 - Put the keep-alive standing order first in the unattended automation guide, with recurring running-job polls and heartbeat guidance. Fixes #1483
