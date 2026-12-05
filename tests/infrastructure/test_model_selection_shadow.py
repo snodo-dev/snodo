@@ -85,3 +85,41 @@ def test_summary_includes_decisions_and_abstain_reasons():
 def test_summary_without_abstentions_has_empty_reason_mapping():
     summary = summarize("recon", records=[record(), record(scorer_reason="irrelevant")])
     assert summary["abstain_reasons"] == {}
+
+
+def test_optional_jev_distribution_fields_are_validated_and_task_is_not_stored(tmp_path):
+    path = tmp_path / "log.jsonl"
+    assert append_record(record(
+        jev_probabilities={"a": 0.55, "b": 0.45},
+        jev_confidence=0.55,
+        task_text_length=123,
+        task="private task text",
+    ), path)
+    [row] = read_records(path)
+    assert row["jev_probabilities"] == {"a": 0.55, "b": 0.45}
+    assert row["jev_confidence"] == 0.55
+    assert row["task_text_length"] == 123
+    assert "task" not in row
+    assert "private task text" not in path.read_text()
+
+
+def test_malformed_optional_fields_are_omitted_and_legacy_row_shape_is_unchanged(tmp_path):
+    path = tmp_path / "log.jsonl"
+    assert append_record(record(
+        jev_probabilities={"a": "likely", "b": False},
+        jev_confidence=True,
+        task_text_length=-1,
+    ), path)
+    [row] = read_records(path)
+    assert not {"jev_probabilities", "jev_confidence", "task_text_length"} & row.keys()
+
+    old_path = tmp_path / "old.jsonl"
+    assert append_record(record(), old_path)
+    expected = {
+        key: record()[key]
+        for key in ("ts", "activity", "subject_id", "objective", "candidates", "jev_pick",
+                    "jev_probability", "jev_decided_by", "scorer_pick", "scorer_abstained",
+                    "scorer_reason")
+    }
+    expected["agreement"] = "agree"
+    assert old_path.read_text() == json.dumps(expected, ensure_ascii=False, separators=(",", ":")) + "\n"

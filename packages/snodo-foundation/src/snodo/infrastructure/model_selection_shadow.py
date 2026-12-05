@@ -35,6 +35,23 @@ def append_record(
     try:
         row = {key: record[key] for key in _FIELDS if key != "agreement"}
         row["agreement"] = _agreement(row)
+        probabilities = record.get("jev_probabilities")
+        if (
+            isinstance(probabilities, dict)
+            and all(
+                isinstance(candidate, str)
+                and isinstance(probability, (int, float))
+                and not isinstance(probability, bool)
+                for candidate, probability in probabilities.items()
+            )
+        ):
+            row["jev_probabilities"] = probabilities
+        confidence = record.get("jev_confidence")
+        if isinstance(confidence, (int, float)) and not isinstance(confidence, bool):
+            row["jev_confidence"] = confidence
+        task_text_length = record.get("task_text_length")
+        if isinstance(task_text_length, int) and not isinstance(task_text_length, bool) and task_text_length >= 0:
+            row["task_text_length"] = task_text_length
         if row["jev_decided_by"] not in ("jev", "default"):
             return False
         if not isinstance(row["scorer_abstained"], bool):
