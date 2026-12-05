@@ -13,7 +13,7 @@
       "spec_hash": "dcc2a54d7bc1b974"
     },
     "2.1_token-stats-for-queue-run": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3b46c18b0b3c5c0e"
@@ -22,10 +22,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "1afe808dfa1532c1"
+      "spec_hash": "2186adca02e6a911"
     },
     "2.3_wave-block-shows-reason": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "023b14ce57279b01"
@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/run-output-cleanup/integration",
-    "base_sha": "244226d87af94e3896c36d394716df28287db92f"
+    "base_sha": "6a4208debd51257dbc580d623c27f5ce87d1b1ca"
   }
 }
