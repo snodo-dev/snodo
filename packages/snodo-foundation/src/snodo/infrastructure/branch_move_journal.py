@@ -11,8 +11,6 @@ import fcntl
 import json
 import logging
 import os
-import shutil
-import subprocess
 import tempfile
 import time
 from pathlib import Path
@@ -25,20 +23,24 @@ _JOURNAL_NAME = "snodo-branch-move-journal.jsonl"
 
 def _journal_path(project_root: str | Path) -> Path:
     root = Path(project_root).resolve()
-    git_executable = shutil.which("git")
-    if git_executable is None:
-        raise FileNotFoundError("git executable not found")
-    result = subprocess.run(
-        [git_executable, "rev-parse", "--git-common-dir"],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    common = Path(result.stdout.strip())
-    if not common.is_absolute():
-        common = root / common
-    return common.resolve() / _JOURNAL_NAME
+    git_entry = root / ".git"
+    if git_entry.is_dir():
+        git_dir = git_entry.resolve()
+    else:
+        marker = git_entry.read_text(encoding="utf-8").strip()
+        if not marker.startswith("gitdir:"):
+            raise ValueError("invalid .git file")
+        git_dir = Path(marker.partition(":")[2].strip())
+        if not git_dir.is_absolute():
+            git_dir = root / git_dir
+        git_dir = git_dir.resolve()
+    common_dir_file = git_dir / "commondir"
+    if common_dir_file.is_file():
+        common_dir = Path(common_dir_file.read_text(encoding="utf-8").strip())
+        if not common_dir.is_absolute():
+            common_dir = git_dir / common_dir
+        git_dir = common_dir.resolve()
+    return git_dir / _JOURNAL_NAME
 
 
 def _read_entries(path: Path) -> list[dict[str, Any]]:
