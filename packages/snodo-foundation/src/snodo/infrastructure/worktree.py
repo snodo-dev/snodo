@@ -842,15 +842,33 @@ def merge_task_branch(
     Raises:
         GitError: on any other git failure.
     """
-    from snodo.tools.git import GitMCP, MergeConflictError
+    from snodo.tools.git import (
+        GitMCP, MergeConflictError, open_repo, resolve_base_branch,
+    )
 
     with merge_lock(project_root):
         git = GitMCP(project_root)
+        base_branch = target_ref or resolve_base_branch(project_root)
         try:
-            git.merge_branch(branch, base=target_ref)
-            return "merged", []
+            with open_repo(project_root) as repo:
+                previous_head = repo.commit(base_branch).hexsha
+        except Exception:
+            previous_head = ""
+        try:
+            git.merge_branch(branch, base=base_branch)
         except MergeConflictError as e:
             return "conflict", getattr(e, "conflicting_paths", [])
+
+        try:
+            with open_repo(project_root) as repo:
+                head_sha = repo.commit(base_branch).hexsha
+            if previous_head and head_sha and head_sha != previous_head:
+                from snodo.infrastructure.branch_move_journal import record_move
+
+                record_move(project_root, base_branch, head_sha)
+        except Exception:  # noqa: BLE001 — recording must never fail delivery
+            _logger.debug("Could not record merged branch move", exc_info=True)
+        return "merged", []
 
 
 def delete_task_branch(project_root: str, branch: str) -> None:

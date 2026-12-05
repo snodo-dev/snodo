@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Record each successful local merge delivery that moves its target branch, so escape checks can identify snodo-owned moves. Fixes #1472
+
 - Add a small persisted journal of snodo-owned branch moves in the Git common directory. Fixes #1471
 
 - Show candidate wins, mean top probability, and Jev picks by task-text-size bucket in shadow reports. Fixes #1469

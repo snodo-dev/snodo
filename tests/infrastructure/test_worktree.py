@@ -825,3 +825,73 @@ def test_planned_spec_paths_recognizes_path_on_following_line():
 
 def test_planned_spec_paths_recognizes_creation_bullet_with_path_after():
     assert planned_spec_paths("- Create the command module\n  at `src/commands/new.py`.") == ["src/commands/new.py"]
+
+
+def test_merge_task_branch_records_new_base_head(repo):
+    from snodo.infrastructure.branch_move_journal import is_snodo_move
+
+    branch = task_branch_name("task_journal", "journal feature")
+    subprocess.run(["git", "checkout", "-qb", branch], cwd=repo, check=True)
+    (repo / "journal.txt").write_text("feature\n")
+    subprocess.run(["git", "add", "journal.txt"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "feature"], cwd=repo, check=True)
+    subprocess.run(["git", "checkout", "-q", "main"], cwd=repo, check=True)
+
+    assert merge_task_branch(str(repo), branch) == ("merged", [])
+    head_sha = subprocess.check_output(
+        ["git", "rev-parse", "main"], cwd=repo, text=True,
+    ).strip()
+
+    assert is_snodo_move(str(repo), "main", head_sha, since=0)
+
+
+def test_merge_task_branch_does_not_record_noop_or_failure(repo, monkeypatch):
+    from snodo.infrastructure import branch_move_journal
+    from snodo.tools.git import GitError
+
+    recorded = []
+    monkeypatch.setattr(branch_move_journal, "record_move", lambda *args: recorded.append(args))
+    assert merge_task_branch(str(repo), "main") == ("merged", [])
+    assert recorded == []
+
+    with pytest.raises(GitError):
+        merge_task_branch(str(repo), "task/does-not-exist")
+    assert recorded == []
+
+
+def test_merge_task_branch_records_while_merge_lock_is_held(repo, monkeypatch):
+    from snodo.infrastructure import branch_move_journal
+    from snodo.infrastructure.worktree import merge_lock
+
+    branch = task_branch_name("task_locked_record", "locked record")
+    subprocess.run(["git", "checkout", "-qb", branch], cwd=repo, check=True)
+    (repo / "locked.txt").write_text("feature\n")
+    subprocess.run(["git", "add", "locked.txt"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "feature"], cwd=repo, check=True)
+    subprocess.run(["git", "checkout", "-q", "main"], cwd=repo, check=True)
+    observed = []
+
+    def record(*args):
+        observed.append(merge_lock(str(repo)).is_locked)
+
+    monkeypatch.setattr(branch_move_journal, "record_move", record)
+    assert merge_task_branch(str(repo), branch) == ("merged", [])
+    assert observed == [True]
+
+
+def test_branch_journal_write_failure_does_not_fail_delivery(repo, monkeypatch):
+    from snodo.infrastructure import branch_move_journal
+
+    branch = task_branch_name("task_journal_failure", "journal failure")
+    subprocess.run(["git", "checkout", "-qb", branch], cwd=repo, check=True)
+    (repo / "journal-failure.txt").write_text("feature\n")
+    subprocess.run(["git", "add", "journal-failure.txt"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "feature"], cwd=repo, check=True)
+    subprocess.run(["git", "checkout", "-q", "main"], cwd=repo, check=True)
+    monkeypatch.setattr(
+        branch_move_journal, "record_move",
+        lambda *args: (_ for _ in ()).throw(OSError("journal unavailable")),
+    )
+
+    assert merge_task_branch(str(repo), branch) == ("merged", [])
+    assert (repo / "journal-failure.txt").exists()
