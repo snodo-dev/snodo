@@ -1,13 +1,13 @@
 {
   "tasks": {
     "1.1_liveness-plan-queue": {
-      "status": "errored",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "919538196ecb8579"
     },
     "1.2_dashboard-shows-queue": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "50f1056a79d72d26"
@@ -15,6 +15,6 @@
   },
   "integration": {
     "branch": "plan/queue-visibility/integration",
-    "base_sha": "34531a14be343d1d3f186b9bd1fcbde496571150"
+    "base_sha": "2b89c4f4e472aa0725bb2b6da857a45e5d5cfac0"
   }
 }
