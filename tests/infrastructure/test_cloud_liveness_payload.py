@@ -179,3 +179,29 @@ def test_small_liveness_row_list_is_preserved():
     ]
 
     assert cloud_liveness._prioritize_liveness_rows(rows) == [rows[1], rows[0]]
+
+
+def test_running_plan_includes_queue_only_when_latest_start_was_queued(tmp_path):
+    root = tmp_path / "project"
+    plan = root / ".snodo" / "plans" / "in_play"
+    _write(plan / "status.json", {"tasks": {"1.1": "in_progress"}})
+    audit = root / ".snodo" / "audit.log"
+    audit.parent.mkdir(parents=True, exist_ok=True)
+    audit.write_text("\n".join(json.dumps({
+        "event_type": "plan_run", "data": {
+            "plan_name": "in_play", "trigger": "queue", "queue": "nightly",
+        },
+    }) for _ in [0]))
+
+    snapshot = cloud_liveness.build_liveness_snapshot("sess", str(root))
+
+    assert snapshot is not None
+    assert snapshot["plans"][0]["queue"] == "nightly"
+    TypeAdapter(cloud_liveness.LivenessSnapshotV6).validate_python(snapshot)
+
+    audit.write_text(json.dumps({"event_type": "plan_run", "data": {
+        "plan_name": "in_play", "trigger": "cli",
+    }}))
+    snapshot = cloud_liveness.build_liveness_snapshot("sess", str(root))
+    assert snapshot is not None
+    assert "queue" not in snapshot["plans"][0]

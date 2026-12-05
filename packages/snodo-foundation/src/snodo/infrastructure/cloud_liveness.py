@@ -635,7 +635,13 @@ def _post_snapshot(
         wire_snapshot = (
             snapshot if getattr(lease, "interface_version", None) is not None
             and lease.interface_version >= 6
-            else {key: value for key, value in snapshot.items() if key != "recons"}
+            else {
+                **{key: value for key, value in snapshot.items() if key != "recons"},
+                "plans": [
+                    {key: value for key, value in plan.items() if key != "queue"}
+                    for plan in snapshot.get("plans", [])
+                ],
+            }
         )
         if (project_root and (getattr(lease, "interface_version", None) or 0) >= 9
                 and _sync_gate_open(config)):
@@ -728,6 +734,11 @@ def build_liveness_snapshot(
     recons = _collect_recons(root / ".snodo" / "recons", time.time())
     plans, tallied_refs, detailed_refs, tallied_job_ids, nested_job_ids = \
         _collect_plans(root, task_rows, job_rows)
+    queue_by_plan = _queue_by_running_plan(root / ".snodo" / "audit.log")
+    for plan in plans:
+        queue = queue_by_plan.get(plan["name"])
+        if queue:
+            plan["queue"] = queue
     last_event = _last_audit_event(root / ".snodo" / "audit.log")
     last_activity_at = _last_activity_at(root, last_event)
 
@@ -783,6 +794,34 @@ def build_liveness_snapshot(
         "snapshot_at": _now_iso(),
     }
     return snapshot
+
+
+def _queue_by_running_plan(audit_path: Path) -> dict[str, str]:
+    """Return queue attribution from each plan's latest start record."""
+    if not audit_path.is_file():
+        return {}
+    queues: dict[str, str] = {}
+    try:
+        with audit_path.open(encoding="utf-8") as stream:
+            for line in stream:
+                try:
+                    event = json.loads(line)
+                except (json.JSONDecodeError, TypeError):
+                    continue
+                if event.get("event_type") != "plan_run":
+                    continue
+                data = event.get("data") or {}
+                plan = data.get("plan_name") or data.get("name")
+                if not plan:
+                    continue
+                queue = data.get("queue") if data.get("trigger") == "queue" else None
+                if queue:
+                    queues[str(plan)] = str(queue)
+                else:
+                    queues.pop(str(plan), None)
+    except OSError:
+        return {}
+    return queues
 
 
 def _collect_recons(recons_dir: Path, now: float) -> list[LivenessRecon]:

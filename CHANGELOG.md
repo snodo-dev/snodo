@@ -41,6 +41,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Read plan child jobs without reconciling or rewriting job state in the listing path. Fixes #1445
 - Avoid reconciling job state while reading plan child jobs; discover children in one directory pass. Fixes #1444
 - Keep Jev confidence in model choices when it is a finite number. Fixes #1436
+- Include the active queue name on V6 liveness plan rows, while withholding it from older leases. Fixes #1438
 
 - Rewrite relative TypeScript import extensions in the @snodo/guard build so emitted files load in Node. Fixes #1433
 
