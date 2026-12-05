@@ -137,11 +137,14 @@ Keep dependent plans in one queue, producer before consumer; plans touching the
 same files also belong in one queue, in dependency order. Shared files such as a
 changelog can still conflict when plans merge; resolve an unmerged result with
 a corrective plan. Only tasks inside one wave always run in parallel. For plans
-and queues, start one queue, wait for it to stop, then start the next. A delivery
-into the operator’s checked-out `main` branch by one run, or an operator commit
-while a job runs, moves `main` and trips the workspace-escape check of any other
-running coder. Do not commit or edit plan files in the checkout while any job
-runs.
+and queues, start one queue, wait for it to stop, then start the next. Adding,
+editing, and committing authored files for other plans while a job runs is fine:
+the workspace-escape check ignores those files and operator commits touching
+only such files (or generated `.snodo` state). Avoid editing the running plan’s
+own files, `.snodo/protocol.yml`, or source files in the checkout; those remain
+watched. A delivery into the operator’s checked-out `main` by one run moves
+`HEAD` with source changes and can trip another running coder. See [ADR 066]
+(decisions/066-operator-owned-plan-files-are-not-workspace-escapes.md).
 
 Running several queues in one `queue_run` is supported: it starts one runner
 per queue, and cross-queue runners proceed independently rather than waiting for
