@@ -839,6 +839,43 @@ def test_wave_validation_block_shows_validator_reason(plan_project_env, capsys):
     assert "architecture: The module boundaries are not specified." in err
 
 
+
+def test_wave_validation_pass_does_not_show_block_reason(plan_project_env, capsys):
+    from snodo.core.interfaces import ValidatorResult
+
+    protocol_path = plan_project_env / ".snodo" / "protocol.yml"
+    protocol_path.write_text(protocol_path.read_text().replace(
+        'validators: ["quality"]', 'validators: ["quality", "architecture"]',
+    ).replace(
+        'disagreement_policy: "unanimous"',
+        '  - validator_id: "architecture"\n'
+        '    validator_type: "quality"\n'
+        '    scope: "wave"\n'
+        '    evaluation_phase: "pre_execute"\n'
+        '    criteria: ["Check architecture"]\n'
+        'disagreement_policy: "unanimous"',
+    ))
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_mock_plan(planner, "wave_validator_pass_plan")
+    args = SimpleNamespace(
+        protocol=".snodo/protocol.yml", model=None, plan=plan_name, wave="1",
+        mock=True, interactive=False, no_isolation=True,
+    )
+
+    with patch(
+        "snodo.engine.validators.ValidatorRunner.run",
+        return_value=[ValidatorResult(
+            validator_id="architecture", severity="pass",
+            justification="Architecture is sufficiently specified.",
+        )],
+    ):
+        assert _run_plan(args) == 0
+
+    output = capsys.readouterr()
+    assert "architecture: Architecture is sufficiently specified." not in output.out
+    assert "architecture: Architecture is sufficiently specified." not in output.err
+
+
 def test_plan_dependency_blocking_fails(plan_project_env, capsys):
     """Failure mode: wave 2 blocked because wave 1 is incomplete/failed returns exit code 1."""
     planner = PlannerMCP(plan_project_env)
