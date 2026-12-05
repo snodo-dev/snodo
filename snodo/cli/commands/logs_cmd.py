@@ -390,6 +390,11 @@ def _show_plan_job(project_root: str, job_id: str, args) -> int:
         if child_jobs:
             print("Output is produced by child task jobs.\n")
             _print_status_view(tasks_status, child_jobs)
+            # The plan job can still own its runner header (and other output),
+            # even when task details are written by child jobs. Replay it so
+            # suppressing the framing intent never makes the intent disappear.
+            if initial_log:
+                _stream_job_stdout(project_root, job_id, args)
             _print_child_log_hints(child_jobs)
         else:
             # No children: the run's output is the plan job's own stdout.

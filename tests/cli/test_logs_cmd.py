@@ -373,7 +373,9 @@ def test_plan_job_without_watch_explains_output_in_children(capsys):
         plan_job_dir.mkdir(parents=True)
         (plan_job_dir / "task.json").write_text(json.dumps({"plan_name": "auth_plan"}))
         (plan_job_dir / "state.json").write_text(json.dumps({"status": "completed", "job_type": "plan"}))
-        (plan_job_dir / "stdout.log").write_text("")
+        (plan_job_dir / "stdout.log").write_text(
+            "Plan: auth_plan\nIntent: Implement OAuth\n"
+        )
 
         child_dir = jobs_dir / "j_token_task"
         child_dir.mkdir(parents=True)
@@ -395,6 +397,8 @@ def test_plan_job_without_watch_explains_output_in_children(capsys):
             out = capsys.readouterr().out
             assert "Job j_plan_auth is a plan run" in out
             assert "Output is produced by child task jobs" in out
+            assert out.count("Plan: auth_plan") == 1, out
+            assert out.count("Intent: Implement OAuth") == 1, out
             assert "1.1_tokens" in out
             assert "j_token_task" in out
             # A completed child needs no look, so it grows no per-child hint —
