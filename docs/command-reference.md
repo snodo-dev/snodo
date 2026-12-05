@@ -248,7 +248,7 @@ are used as described above. See [CLI recon](decompose-and-recon.md#cli-recon).
 | Command | Arguments and options |
 |---|---|
 | `snodo status` | `--json` |
-| `snodo logs` | `<composite_id>` (job `j_...` or recon `rec_...` ID), `--watch`/`-w`, `--json` (recon/job records only; incompatible with `--watch`) |
+| `snodo logs` | `<composite_id>` (job `j_...` or recon `rec_...` ID), `--watch`/`-w`, `--json` (recon/job records only; incompatible with `--watch`), `--token-stats` (print job usage table) |
 | `snodo runs` | `--json`, `--send` |
 | `snodo meta` | `<composite_id>`, `--json` |
 | `snodo job list` | — |
