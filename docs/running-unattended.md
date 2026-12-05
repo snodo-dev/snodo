@@ -1,6 +1,8 @@
 <!-- snodo-guide topic="automation" summary="Intent-to-merged-work orchestration for long unattended runs" section="# Running Snodo unattended" -->
 # Running Snodo unattended
 
+Keep both timers armed for as long as any work runs, queues, or waits.
+
 ## Keep the orchestration alive — standing order
 
 For as long as any work runs, queues, or waits, keep both timers armed. Use
