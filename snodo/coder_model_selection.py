@@ -45,8 +45,20 @@ def select_coder_model(
         if choice.decided_by != "default" and choice.model in candidates:
             chosen = choice.model
             if progress:
+                probability_suffix = (
+                    f", p={choice.probability:.2f}"
+                    if getattr(choice, "probability", None) is not None
+                    else ""
+                )
+                probabilities = getattr(choice, "probabilities", None)
+                runner_up_suffix = ""
+                if isinstance(probabilities, dict):
+                    ranked = sorted(probabilities.items(), key=lambda item: item[1], reverse=True)
+                    runner_up = next((item for item in ranked if item[0] != chosen), None)
+                    if runner_up is not None:
+                        runner_up_suffix = f", runner_up={runner_up[0]} (p={runner_up[1]:.2f})"
                 progress(
-                    f"model selected {chosen} (decided_by=jev, p={choice.probability:.2f})"
+                    f"model selected {chosen} (decided_by=jev{probability_suffix}{runner_up_suffix})"
                 )
         else:
             chosen = default_model
@@ -72,6 +84,9 @@ def select_coder_model(
                 getattr(choice, "decided_by", "default"),
                 getattr(choice, "probability", None),
                 history,
+                getattr(choice, "probabilities", None),
+                getattr(choice, "confidence", None),
+                len(task_text),
             )
         except Exception:  # noqa: S110 — shadow work is best-effort
             pass

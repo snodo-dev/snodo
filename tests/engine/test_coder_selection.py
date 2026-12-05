@@ -131,3 +131,30 @@ def test_notes_and_catalog_descriptions_reach_chooser(tmp_path, monkeypatch):
     chooser(monkeypatch, choose)
     assert select_coder_model(tmp_path, "task", config, "alpha") == "beta"
     assert received == {"alpha": "note alpha", "beta": "catalog beta"}
+
+
+def test_shadow_records_distribution_confidence_and_task_text_length(tmp_path, monkeypatch):
+    policy(monkeypatch, scorer="shadow")
+    probabilities = {"beta": 0.71, "alpha": 0.29}
+    chooser(monkeypatch, lambda *_args, **_kwargs: SimpleNamespace(
+        model="beta", decided_by="jev", probability=0.71,
+        probabilities=probabilities, confidence=0.88,
+    ))
+    calls = []
+    shadow = types.ModuleType("snodo.infrastructure.coder_model_shadow")
+    shadow.read_coder_history = lambda *_args: []
+    shadow.record_coder_shadow = lambda *args: calls.append(args)
+    monkeypatch.setitem(sys.modules, shadow.__name__, shadow)
+    select_coder_model(tmp_path, "task text", Candidates(), "alpha")
+    assert calls[0][8:] == (probabilities, 0.88, len("task text"))
+
+
+def test_coder_progress_shows_runner_up(tmp_path, monkeypatch):
+    policy(monkeypatch)
+    chooser(monkeypatch, lambda *_args, **_kwargs: SimpleNamespace(
+        model="beta", decided_by="jev", probability=0.71,
+        probabilities={"beta": 0.71, "alpha": 0.29},
+    ))
+    messages = []
+    select_coder_model(tmp_path, "task", Candidates(), "alpha", progress=messages.append)
+    assert messages == ["model selected beta (decided_by=jev, p=0.71, runner_up=alpha (p=0.29))"]

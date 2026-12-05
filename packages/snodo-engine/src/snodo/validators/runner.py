@@ -684,16 +684,17 @@ def run_validators(
                 descriptions[model] = notes.get(model) or describe(model)
             except Exception:
                 descriptions[model] = notes.get(model)
-        def choose(v: Validator) -> Tuple[str, Any]:
+        def choose(v: Validator) -> Tuple[str, Any, int]:
             from snodo_validator_tool_jev.selector import choose_model
             task_spec = task.root_spec or task.spec
             task_text = f"{task_spec}\n\nValidator criteria ({v.validator_id}):\n" + "\n".join(v.criteria or [])
-            return v.validator_id, choose_model(candidates, selection.objective, task_text, descriptions=descriptions)
+            choice = choose_model(candidates, selection.objective, task_text, descriptions=descriptions)
+            return v.validator_id, choice, len(task_text)
         with ThreadPoolExecutor(max_workers=max(1, min(len(eligible), 8))) as chooser_pool:
             choice_futures = [chooser_pool.submit(choose, v) for v in eligible]
             for future in as_completed(choice_futures):
                 try:
-                    vid, choice = future.result()
+                    vid, choice, task_text_length = future.result()
                     if shadow_enabled:
                         try:
                             from snodo.infrastructure.validator_model_shadow import record_validator_shadow
@@ -703,6 +704,9 @@ def run_validators(
                                 choice.model if choice.model in candidates else None,
                                 choice.decided_by, getattr(choice, "probability", None),
                                 shadow_history,
+                                getattr(choice, "probabilities", None),
+                                getattr(choice, "confidence", None),
+                                task_text_length,
                             )
                         except Exception:  # noqa: S110 — shadow recording is intentionally silent
                             pass
@@ -711,7 +715,14 @@ def run_validators(
                         if progress_sink is not None:
                             probability = getattr(choice, "probability", None)
                             probability_suffix = f", p={probability:.2f}" if probability is not None else ""
-                            progress_sink(f"    {vid}: model selected {choice.model} (decided_by={choice.decided_by}{probability_suffix})")
+                            probabilities = getattr(choice, "probabilities", None)
+                            runner_up_suffix = ""
+                            if isinstance(probabilities, dict):
+                                ranked = sorted(probabilities.items(), key=lambda item: item[1], reverse=True)
+                                runner_up = next((item for item in ranked if item[0] != choice.model), None)
+                                if runner_up is not None:
+                                    runner_up_suffix = f", runner_up={runner_up[0]} (p={runner_up[1]:.2f})"
+                            progress_sink(f"    {vid}: model selected {choice.model} (decided_by={choice.decided_by}{probability_suffix}{runner_up_suffix})")
                     else:
                         selection_failures = True
                 except Exception:

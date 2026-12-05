@@ -229,3 +229,29 @@ def test_shadow_recorder_failure_does_not_change_selection(monkeypatch):
     monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda root: (SimpleNamespace(selector="jev", applied_to=["validators"], objective="quality", scorer="shadow"), None))
     contexts = _run([Validator(validator_id="a", validator_type="x")])
     assert contexts[0][1] == "candidate/a"
+
+
+def test_shadow_records_distribution_confidence_and_task_text_length(monkeypatch):
+    probabilities = {"candidate/a": 0.52, "candidate/b": 0.31, DEFAULT: 0.17}
+    _install(monkeypatch, lambda *args, **kwargs: SimpleNamespace(
+        model="candidate/a", decided_by="jev", probability=0.52,
+        probabilities=probabilities, confidence=0.81,
+    ))
+    from snodo.infrastructure import validator_model_shadow as shadow
+    records = []
+    monkeypatch.setattr(shadow, "read_validator_history", lambda *args: [])
+    monkeypatch.setattr(shadow, "record_validator_shadow", lambda *args: records.append(args))
+    monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda root: (SimpleNamespace(**vars(_policy()), scorer="shadow"), None))
+    _run([Validator(validator_id="a", validator_type="x", criteria=["criterion"])])
+    assert records[0][9:] == (probabilities, 0.81, len("root spec\n\nValidator criteria (a):\ncriterion"))
+
+
+def test_selected_progress_shows_runner_up(monkeypatch):
+    probabilities = {"candidate/a": 0.52, "candidate/b": 0.31, DEFAULT: 0.17}
+    _install(monkeypatch, lambda *args, **kwargs: SimpleNamespace(
+        model="candidate/a", decided_by="jev", probability=0.52,
+        probabilities=probabilities,
+    ))
+    progress = []
+    _run([Validator(validator_id="a", validator_type="x")], progress=progress.append)
+    assert any("p=0.52, runner_up=candidate/b (p=0.31)" in line for line in progress)
