@@ -1,13 +1,13 @@
 {
   "tasks": {
     "1.1_token-stats-for-run-and-plan-run": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f938eef16efc3bd4"
     },
     "1.2_logs-watch-prints-plan-lines-once": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "dcc2a54d7bc1b974"
@@ -36,5 +36,9 @@
       "depth": 0,
       "spec_hash": "d4ecbdbb82a91d0b"
     }
+  },
+  "integration": {
+    "branch": "plan/run-output-cleanup/integration",
+    "base_sha": "244226d87af94e3896c36d394716df28287db92f"
   }
 }
