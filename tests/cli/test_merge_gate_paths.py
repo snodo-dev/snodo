@@ -685,3 +685,23 @@ def test_fast_path_merge_accepts_recovery_subtask_verification(tmp_path):
     ) is True
     with Repo(str(tmp_path / "remote.git")) as remote:
         assert remote.commit(branch).hexsha == commit
+
+
+def test_plan_record_commit_is_journaled_and_noop_is_not(tmp_path):
+    from git import Repo
+    from snodo.cli.commands.run_merge import _commit_plan_record
+    from snodo.infrastructure.branch_move_journal import is_snodo_move
+
+    project, _base = _repository(tmp_path)
+    plan_dir = project / ".snodo" / "plans" / "record-me"
+    plan_dir.mkdir(parents=True)
+    (plan_dir / "plan.yml").write_text("name: record-me\n")
+
+    _commit_plan_record(str(project), "record-me")
+    with Repo(str(project)) as repo:
+        first_head = repo.head.commit.hexsha
+        assert is_snodo_move(str(project), "main", first_head, since=0)
+
+    _commit_plan_record(str(project), "record-me")
+    with Repo(str(project)) as repo:
+        assert repo.head.commit.hexsha == first_head
