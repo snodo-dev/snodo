@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Point getting-started guidance to the automation topic for the standing order when available. Fixes #1484
 - Put the keep-alive standing order first in the unattended automation guide, with recurring running-job polls and heartbeat guidance. Fixes #1483
 - Suppress plan headers for already-finished plans during queue runs. Fixes #1482
 - Show blocking wave-scoped validator ids and justifications when a plan wave is blocked. Fixes #1481

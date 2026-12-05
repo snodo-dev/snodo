@@ -5,8 +5,10 @@ import subprocess
 
 import pytest
 
+from snodo.mcp import guide as guide_module
 from snodo.mcp.guide import guide_text
 from snodo.mcp.server import ProtocolMCPServer
+from snodo.mcp.tools import TOOL_REGISTRY
 from snodo.mcp.transport import _build_instructions
 from snodo.protocols import template_protocol
 
@@ -89,3 +91,14 @@ def test_surface_contains_canonical_plan_guidance(surfaces, surface):
 @pytest.mark.parametrize("phrase", FORBIDDEN_GUIDANCE)
 def test_surface_omits_drifted_plan_guidance(surfaces, surface, phrase):
     assert phrase not in surfaces[surface].lower()
+
+
+def test_getting_started_points_to_automation_only_when_topic_is_available(monkeypatch):
+    with_automation = guide_text(str(ROOT), set(TOOL_REGISTRY))
+    assert "- `automation` —" in with_automation
+    assert "standing order" in with_automation
+
+    monkeypatch.setattr(guide_module, "guide_menu", lambda *_args: "- `planning` — Plans")
+    without_automation = guide_text(str(ROOT), set())
+    assert "`automation`" not in without_automation
+    assert "standing order" not in without_automation
