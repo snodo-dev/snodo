@@ -169,26 +169,33 @@ def _plan_task_ids(project_root: str, plan_name: str) -> set[str]:
 def _commit_plan_record(project_root: str, plan_name: str) -> None:
     """Commit only this plan's changed record directory without touching the index."""
     from git import Repo
+    from snodo.infrastructure.worktree import merge_lock
 
     record_path = Path(".snodo") / "plans" / plan_name
     try:
-        with Repo(project_root) as repo:
-            if not (Path(project_root) / record_path).is_dir():
-                return
-            with tempfile.NamedTemporaryFile(prefix="snodo-plan-index-") as index:
-                env = {**os.environ, "GIT_INDEX_FILE": index.name}
-                repo.git.read_tree("HEAD", env=env)
-                repo.git.add("--", record_path.as_posix(), env=env)
-                tree = repo.git.write_tree(env=env)
-                head = repo.head.commit.hexsha
-                if tree == repo.git.rev_parse(f"{head}^{{tree}}"):
+        with merge_lock(project_root):
+            with Repo(project_root) as repo:
+                if not (Path(project_root) / record_path).is_dir():
                     return
-                commit = repo.git.commit_tree(
-                    tree, "-p", head, m="chore: record plan " + plan_name,
-                    env=env,
-                ).strip()
-                repo.git.update_ref("HEAD", commit, head)
-                repo.git.reset("-q", "HEAD", "--", record_path.as_posix())
+                with tempfile.NamedTemporaryFile(prefix="snodo-plan-index-") as index:
+                    env = {**os.environ, "GIT_INDEX_FILE": index.name}
+                    repo.git.read_tree("HEAD", env=env)
+                    repo.git.add("--", record_path.as_posix(), env=env)
+                    tree = repo.git.write_tree(env=env)
+                    head = repo.head.commit.hexsha
+                    if tree == repo.git.rev_parse(f"{head}^{{tree}}"):
+                        return
+                    commit = repo.git.commit_tree(
+                        tree, "-p", head, m="chore: record plan " + plan_name,
+                        env=env,
+                    ).strip()
+                    repo.git.update_ref("HEAD", commit, head)
+                    try:
+                        from snodo.infrastructure.branch_move_journal import record_move
+                        record_move(project_root, repo.active_branch.name, commit)
+                    except Exception as journal_exc:
+                        _logger.debug("Could not record plan-record branch move: %s", journal_exc)
+                    repo.git.reset("-q", "HEAD", "--", record_path.as_posix())
     except Exception as exc:
         print(
             f"Could not commit records for plan {plan_name}: {exc}",
