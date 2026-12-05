@@ -1,0 +1,10 @@
+intent: 'An orchestrator that reads the snodo guide meets the keep-alive standing
+  order first: two timers, a 3 to 4 minute running-jobs poll and a 15 minute heartbeat,
+  so it never goes quiet while work runs.'
+name: automation-guide-standing-order
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_standing-order-first-in-automation-guide
+  - 1.2_getting-started-points-at-standing-order

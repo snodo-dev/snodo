@@ -1,0 +1,16 @@
+{
+  "tasks": {
+    "1.1_standing-order-first-in-automation-guide": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f237c5ca06a87ed0"
+    },
+    "1.2_getting-started-points-at-standing-order": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0a9902c569cb1991"
+    }
+  }
+}
