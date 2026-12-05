@@ -7,7 +7,9 @@ waves:
   id: 1
   tasks:
   - 1.1_journal-own-ref-moves
-- id: 2
+- depends_on:
+  - 1
+  id: 2
   tasks:
   - 2.1_worktree-records-moves
   - 2.2_merge-command-records-moves
