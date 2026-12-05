@@ -7,7 +7,7 @@
       "spec_hash": "a5a6b68663900820"
     },
     "1.2_ignore-other-plans-authored-files": {
-      "status": "errored",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ed6a30e437748be3"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/checkout-guard-operator-plans/integration",
-    "base_sha": "cbdce02f009c30326f8f84df800e2587363d75cf"
+    "base_sha": "1c8024edcfc15794004b180abc266711ead52ecc"
   }
 }
