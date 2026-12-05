@@ -411,6 +411,8 @@ validators:
 | `check_tool_access` | bool | no | When true, refuse rather than pass criteria requiring a capability outside the validator's declared tools (default `false`) |
 | `model` | string or null | no | Validator-specific LLM model override; otherwise falls back to coder model / `default_model` |
 | `max_tool_turns` | int or null | no | Read-tool-loop turn budget override (1–200); otherwise uses configured `llm.validator.max_tool_turns` |
+| `decision_shortlist_path` | string or null | no | Directory of decision records to rank; opt-in only |
+| `decision_shortlist_limit` | int or null | no | Maximum shortlist size (1–100); used with `decision_shortlist_path` |
 | `validator_tools` | list | no | Opt this LLM validator into plugin-provided tools by name, optionally `{name: ..., options: {...}}`; absent or empty preserves current behavior. Tool availability is resolved at runtime. |
 | `judges_spec` | bool | no | Whether critique is about spec wording and may feed the spec-authoring rewriter (default `false`) |
 

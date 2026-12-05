@@ -82,6 +82,8 @@ def compute_verdict_question(
     subject: str,
     max_tokens: Any,
     max_tool_turns: Any,
+    decision_shortlist_path: Any = None,
+    decision_shortlist_limit: Any = None,
     subject_kind: str = "",
     subject_id: str = "",
 ) -> Dict[str, Any]:
@@ -91,7 +93,7 @@ def compute_verdict_question(
     whose question it was, while the digests let an operator compare inputs.
     Even a tree's base ref is hashed, not copied into the audit trail.
     """
-    return {
+    question = {
         "validator_id": validator_id,
         "validator_type": validator_type,
         "criteria_digest": question_key({"criteria": list(criteria or [])}),
@@ -109,6 +111,10 @@ def compute_verdict_question(
         "max_tokens": max_tokens,
         "max_tool_turns": max_tool_turns,
     }
+    if decision_shortlist_path is not None or decision_shortlist_limit is not None:
+        question["decision_shortlist_path"] = decision_shortlist_path
+        question["decision_shortlist_limit"] = decision_shortlist_limit
+    return question
 
 
 def compute_verdict_key(**kwargs: Any) -> str:

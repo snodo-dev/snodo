@@ -527,6 +527,35 @@
             "title": "Criteria",
             "type": "array"
           },
+          "decision_shortlist_limit": {
+            "anyOf": [
+              {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional maximum number of decision records in this validator's shortlist (1\u2013100).",
+            "title": "Decision Shortlist Limit"
+          },
+          "decision_shortlist_path": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional directory of decision records to rank for this validator.",
+            "title": "Decision Shortlist Path"
+          },
           "evaluation_phase": {
             "default": "pre_execute",
             "description": "When to run this validator (e.g., pre_execute, post_execute)",

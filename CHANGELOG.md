@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add opt-in per-validator decision shortlist settings to the verdict cache key while preserving existing keys when unset. Fixes #1464
+
 - Rank relevant decision records against task specs using a bounded in-memory FTS shortlist. Fixes #1463
 
 - Show every directory document in the bounded decision index and include record status. Fixes #1460

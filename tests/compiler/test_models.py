@@ -516,6 +516,21 @@ def test_validator_default_severity_cap():
     assert v.severity_cap is None
 
 
+def test_validator_decision_shortlist_is_optional_and_validated():
+    validator = Validator(validator_id="v1", validator_type="security")
+    assert validator.decision_shortlist_path is None
+    assert validator.decision_shortlist_limit is None
+    configured = Validator(validator_id="v1", validator_type="security", decision_shortlist_path="docs/decisions", decision_shortlist_limit=10)
+    assert configured.decision_shortlist_path == "docs/decisions"
+    assert configured.decision_shortlist_limit == 10
+    for value in ("", "   "):
+        with pytest.raises(ValidationError, match="decision_shortlist_path"):
+            Validator(validator_id="v1", validator_type="security", decision_shortlist_path=value)
+    for value in (0, 101):
+        with pytest.raises(ValidationError, match="decision_shortlist_limit"):
+            Validator(validator_id="v1", validator_type="security", decision_shortlist_limit=value)
+
+
 def test_validator_default_max_tool_turns_is_none():
     """Validator carries no reading-budget override by default; the engine
     falls back to the configured llm.validator.max_tool_turns."""

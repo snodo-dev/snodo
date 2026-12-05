@@ -256,6 +256,8 @@ class Validator(BaseModel):
                     "validator. Falls back to the configured llm.validator "
                     "max_tool_turns if not set."
     )
+    decision_shortlist_path: Optional[str] = Field(default=None, exclude_if=lambda value: value is None, min_length=1, description="Optional directory of decision records to rank for this validator.")
+    decision_shortlist_limit: Optional[int] = Field(default=None, exclude_if=lambda value: value is None, ge=1, le=100, description="Optional maximum number of decision records in this validator's shortlist (1–100).")
     validator_tools: List[Union[str, ValidatorToolConfig]] = Field(
         default_factory=list,
         exclude_if=lambda value: not value,
@@ -308,6 +310,13 @@ class Validator(BaseModel):
                     f"Validators may never use write/exec/mutating tools."
                 )
         return v
+
+    @field_validator("decision_shortlist_path")
+    @classmethod
+    def validate_decision_shortlist_path(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and not value.strip():
+            raise ValueError("decision_shortlist_path cannot be empty")
+        return value
 
     @field_validator("validator_tools")
     @classmethod
