@@ -31,7 +31,7 @@
       "spec_hash": "023b14ce57279b01"
     },
     "3.1_queue-prints-header-only-for-plans-with-work": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d4ecbdbb82a91d0b"
@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/run-output-cleanup/integration",
-    "base_sha": "b14715973b91ce2ac99798aab26e6431f8d7cd97"
+    "base_sha": "170a212761e01b6c0f2a2e0aaa9ea72231bf7293"
   }
 }
