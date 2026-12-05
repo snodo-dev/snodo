@@ -13,7 +13,7 @@
       "spec_hash": "7d36509f2b210403"
     },
     "2.2_merge-command-records-moves": {
-      "status": "blocked",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6ccdeb223c2478e8"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/escape-check-journal/integration",
-    "base_sha": "a1678bf17f1309513f1f37050bd39ebdf1eef15a"
+    "base_sha": "b5293d4127cde22c4427751e62fa94a736adfcac"
   }
 }
