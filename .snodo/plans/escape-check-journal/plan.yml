@@ -7,3 +7,9 @@ waves:
   id: 1
   tasks:
   - 1.1_journal-own-ref-moves
+- id: 2
+  tasks:
+  - 2.1_worktree-records-moves
+  - 2.2_merge-command-records-moves
+  - 2.3_ref-check-honours-journal
+  - 2.4_checkout-check-honours-journal
