@@ -68,6 +68,22 @@ def _documented_pages() -> set[str]:
     return pages
 
 
+def test_served_automation_topic_leads_with_keep_alive_standing_order():
+    topic = "automation"
+    served = next(
+        guide_text(str(ROOT), exposed, topic)
+        for exposed in _mode_exposures().values()
+        if topic in guide_topics(str(ROOT))
+        and topic in _served_topics(guide_menu(str(ROOT), exposed))
+    )
+    assert served.index("## Keep the orchestration alive — standing order") < served.index(
+        "## Notify the operator"
+    )
+    standing_order = served.split("## Notify the operator", 1)[0]
+    assert "every 3 to 4 minutes" in standing_order
+    assert "every 15 minutes" in standing_order
+
+
 def test_served_topic_links_resolve_to_documentation_pages():
     pages = _documented_pages()
     docs = ROOT / "docs"

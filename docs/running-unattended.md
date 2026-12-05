@@ -1,6 +1,32 @@
 <!-- snodo-guide topic="automation" summary="Intent-to-merged-work orchestration for long unattended runs" section="# Running Snodo unattended" -->
 # Running Snodo unattended
 
+## Keep the orchestration alive — standing order
+
+For as long as any work runs, queues, or waits, keep both timers armed. Use
+whatever scheduler the client provides. A recurring schedule often has an
+interval floor (one hour is common), too coarse for these timers; the dependable
+form is a one-shot delayed message to the agent's own session that schedules
+its successor each time it fires. Notifications are operator-facing signals,
+not agent wake-ups, and never replace these timers.
+
+- **Running-jobs poll — every 3 to 4 minutes.** Inspect the job and ticket
+  running right now. Report only what changed since the previous poll: a ticket
+  landed, a ticket started, a retry began, a block, or a failure. Say nothing
+  when nothing changed. As tickets land and new ones start, follow whichever
+  ticket is running. At the end of every poll, re-arm it while any job runs.
+- **Heartbeat — every 15 minutes.** Its one question is whether work has come
+  to a full stop. If a job runs and no poll is armed, re-arm the poll. If
+  nothing runs and nothing is blocked, start the next ready work, one queue at
+  a time. If nothing runs because a person has to act, say once, in one line,
+  what is waiting on them. Re-arm the heartbeat every time; stop it only after
+  explicitly telling the operator that there is a full stop and why.
+
+When a job ends, act on it in that same poll: read the halt payload for a
+failure, do the completion steps for a success, then start the next ready work.
+Never infer completion from a start response or validation pass. The terminal
+status, exit code, task statuses, and needed logs are the evidence to act on.
+
 This guide is for an orchestrator that takes a stream of intents and keeps
 turning them into judged, recorded work without a person watching every tool
 call. Group work into plans. A plan is one clear intention. Waves group its tasks: tasks in a wave run in parallel, and waves run in series. Queues group and schedule plans. Dispatch a single task only for a true one-off with no related work. A plan with one task in one wave adds nothing. See [the one modelling rule](authoring-a-plan.md#1-the-one-modelling-rule).
@@ -152,17 +178,6 @@ Plan and job vocabularies are different. Job status is `queued`, `running`,
 `in_progress`, `completed`, `blocked`, `errored`, or `unmerged`. A finished job with exit code 0 is a success, even if an earlier task attempt halted; a retry that resolves the halt does not change that result. A job that fails or ends unmerged keeps its halt as the reason.
 A finished job is not necessarily a successful plan: inspect its `exit_code`, logs, and task
 statuses. `get_plan` can be read while a run is in progress as well as after.
-
-## Keep the orchestration alive
-
-`watch_job` is the live path for job progress; it does not keep an unattended
-agent alive. Keep the agent's own watch/action loop running, handle terminal
-results, and schedule its next action. Notifications are operator-facing
-signals, not agent wake-ups.
-
-Never infer completion from the `run_plan` response or from a validation pass.
-The job's terminal status, exit code, plan task statuses, and any needed logs
-are the evidence to act on.
 
 ## Route outcomes without bypassing judgement
 
