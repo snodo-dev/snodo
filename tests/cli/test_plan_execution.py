@@ -804,6 +804,20 @@ def test_plan_missing_spec_file_fails(plan_project_env, capsys):
 
 
 def test_wave_validation_block_shows_validator_reason(plan_project_env, capsys):
+    from snodo.core.interfaces import ValidatorResult
+
+    protocol_path = plan_project_env / ".snodo" / "protocol.yml"
+    protocol_path.write_text(protocol_path.read_text().replace(
+        'validators: ["quality"]', 'validators: ["quality", "architecture"]',
+    ).replace(
+        'disagreement_policy: "unanimous"',
+        '  - validator_id: "architecture"\n'
+        '    validator_type: "quality"\n'
+        '    scope: "wave"\n'
+        '    evaluation_phase: "pre_execute"\n'
+        '    criteria: ["Check architecture"]\n'
+        'disagreement_policy: "unanimous"',
+    ))
     planner = PlannerMCP(plan_project_env)
     plan_name, _, _ = _create_mock_plan(planner, "wave_validator_block_plan")
     args = SimpleNamespace(
@@ -812,11 +826,11 @@ def test_wave_validation_block_shows_validator_reason(plan_project_env, capsys):
     )
 
     with patch(
-        "snodo.cli.commands.plan_run._evaluate_wave_validators",
-        side_effect=RuntimeError(
-            "Wave 1 blocked by wave-scoped validators: 1 blocker(s) present\n"
-            "  architecture: The module boundaries are not specified."
-        ),
+        "snodo.engine.validators.ValidatorRunner.run",
+        return_value=[ValidatorResult(
+            validator_id="architecture", severity="blocker",
+            justification="The module boundaries are not specified.",
+        )],
     ):
         assert _run_plan(args) == 1
 
