@@ -803,6 +803,28 @@ def test_plan_missing_spec_file_fails(plan_project_env, capsys):
     assert "Missing spec: task_1_1" in err
 
 
+def test_wave_validation_block_shows_validator_reason(plan_project_env, capsys):
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_mock_plan(planner, "wave_validator_block_plan")
+    args = SimpleNamespace(
+        protocol=".snodo/protocol.yml", model=None, plan=plan_name, wave="1",
+        mock=True, interactive=False, no_isolation=True,
+    )
+
+    with patch(
+        "snodo.cli.commands.plan_run._evaluate_wave_validators",
+        side_effect=RuntimeError(
+            "Wave 1 blocked by wave-scoped validators: 1 blocker(s) present\n"
+            "  architecture: The module boundaries are not specified."
+        ),
+    ):
+        assert _run_plan(args) == 1
+
+    err = capsys.readouterr().err
+    assert "Wave 1: blocked by wave-scoped validation:" in err
+    assert "architecture: The module boundaries are not specified." in err
+
+
 def test_plan_dependency_blocking_fails(plan_project_env, capsys):
     """Failure mode: wave 2 blocked because wave 1 is incomplete/failed returns exit code 1."""
     planner = PlannerMCP(plan_project_env)

@@ -150,8 +150,19 @@ def _evaluate_wave_validators(protocol, mode_id: str, wave_id, specs: list, mock
         task_ref=wave_task.id,
     )
     if decision.action == PolicyAction.HALT:
+        blockers = [
+            result for result in results
+            if result.severity == "blocker" or getattr(result, "error", False)
+        ]
+        details = "\n".join(
+            f"  {result.validator_id}: {result.justification[:300]}"
+            for result in blockers
+        )
+        reason = f"{decision.justification}"
+        if details:
+            reason = f"{reason}\n{details}"
         raise RuntimeError(
-            f"Wave {wave_id} blocked by wave-scoped validators: {decision.justification}"
+            f"Wave {wave_id} blocked by wave-scoped validators: {reason}"
         )
     return {result.validator_id: result.model_dump() for result in results}
 
