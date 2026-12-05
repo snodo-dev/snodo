@@ -248,3 +248,79 @@ def test_plan_prefix_sibling_is_ignored_without_hiding_running_plan(tmp_path):
     assert changes(root, baseline) == ()
     (root / ".snodo/plans/x/wave_1/spec.yml").write_text("own changed\n")
     assert changes(root, baseline) == (".snodo/plans/x/wave_1/spec.yml",)
+
+
+def test_commit_of_other_plan_files_is_not_a_head_escape(tmp_path):
+    root = repo(tmp_path)
+    for name, declared in (("running", "running"), ("other", "other")):
+        plan = root / ".snodo/plans" / name
+        (plan / "wave_1").mkdir(parents=True)
+        (plan / "plan.yml").write_text(f"name: {declared}\n")
+        (plan / "wave_1/spec.yml").write_text("tasks: []\n")
+    baseline = take_checkout_snapshot(root, plan_name="running").snapshot
+    assert baseline
+    git(root, "add", ".snodo/plans/other")
+    git(root, "commit", "-m", "operator plan")
+    assert changes(root, baseline) == ()
+
+
+def test_commit_of_other_plan_and_source_is_a_head_escape(tmp_path):
+    root = repo(tmp_path)
+    for name, declared in (("running", "running"), ("other", "other")):
+        plan = root / ".snodo/plans" / name
+        (plan / "wave_1").mkdir(parents=True)
+        (plan / "plan.yml").write_text(f"name: {declared}\n")
+        (plan / "wave_1/spec.yml").write_text("tasks: []\n")
+    baseline = take_checkout_snapshot(root, plan_name="running").snapshot
+    assert baseline
+    git(root, "add", ".snodo/plans/other")
+    (root / "source.py").write_text("source\n")
+    git(root, "add", "source.py")
+    git(root, "commit", "-m", "operator changes")
+    assert "<HEAD>" in changes(root, baseline)
+
+
+def test_commit_touching_running_plan_wave_is_a_head_escape(tmp_path):
+    root = repo(tmp_path)
+    running = root / ".snodo/plans/running"
+    other = root / ".snodo/plans/other"
+    for plan, name in ((running, "running"), (other, "other")):
+        (plan / "wave_1").mkdir(parents=True)
+        (plan / "plan.yml").write_text(f"name: {name}\n")
+        (plan / "wave_1/spec.yml").write_text("tasks: []\n")
+    baseline = take_checkout_snapshot(root, plan_name="running").snapshot
+    assert baseline
+    git(root, "add", ".snodo/plans/running/wave_1/spec.yml")
+    git(root, "commit", "-m", "change running plan")
+    assert "<HEAD>" in changes(root, baseline)
+
+
+def test_undeterminable_head_diff_is_a_head_escape(tmp_path, monkeypatch):
+    from git import GitCommandError
+    from snodo.engine import checkout_snapshot
+
+    root = repo(tmp_path)
+    baseline = take_checkout_snapshot(root).snapshot
+    assert baseline
+    (root / "next").write_text("commit\n")
+    git(root, "add", "next")
+    git(root, "commit", "-m", "commit")
+    original_open_repo = checkout_snapshot.open_repo
+
+    class RepoProxy:
+        def __init__(self, wrapped):
+            self._wrapped = wrapped
+            self.head = wrapped.head
+            self.git = self
+
+        def status(self, *args, **kwargs):
+            return self._wrapped.git.status(*args, **kwargs)
+
+        def diff(self, *args, **kwargs):
+            raise GitCommandError("diff", 1)
+
+        def __getattr__(self, name):
+            return getattr(self._wrapped, name)
+
+    monkeypatch.setattr(checkout_snapshot, "open_repo", lambda *a, **kw: RepoProxy(original_open_repo(*a, **kw)))
+    assert "<HEAD>" in changes(root, baseline)

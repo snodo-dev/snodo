@@ -133,6 +133,18 @@ def take_checkout_snapshot(path: str | Path, *, max_paths: int = 1000, plan_name
         return SnapshotResult(available=False, reason=str(exc))
 
 
+def _head_move_is_operator_owned(repo, old_head: str, new_head: str, running_plan: str | None) -> bool:
+    """Whether all committed paths in an unjournaled HEAD move are operator owned."""
+    try:
+        output = repo.git.diff("--name-only", "-z", old_head, new_head, "--")
+    except (GitCommandError, GitCommandNotFound):
+        return False
+    paths = output.split("\0")
+    if paths and paths[-1] == "":
+        paths.pop()
+    return bool(paths) and all(_excluded(path, running_plan) for path in paths)
+
+
 def compare_checkout_snapshot(snapshot: CheckoutSnapshot, *, max_paths: int = 1000) -> SnapshotResult:
     """Return sorted paths whose content differs from the captured baseline."""
     try:
@@ -153,7 +165,9 @@ def compare_checkout_snapshot(snapshot: CheckoutSnapshot, *, max_paths: int = 10
                     head,
                     snapshot.taken_at,
                 )
-            if not journaled_move:
+            if not journaled_move and not _head_move_is_operator_owned(
+                repo, snapshot.head, head, snapshot.running_plan
+            ):
                 changed.append("<HEAD>")
             changed.sort()
         capped = snapshot.truncated or current_truncated or len(changed) > max_paths
