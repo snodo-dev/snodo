@@ -879,7 +879,7 @@ def test_plan_watch_prints_quiet_own_log_line_once(capsys, monkeypatch):
     with tempfile.TemporaryDirectory() as tmp_dir:
         _plan_watch_tree(tmp_dir)
         log_path = Path(tmp_dir) / ".snodo" / "jobs" / "j_plan_hb" / "stdout.log"
-        log_path.write_text("Plan: provider-comes-from-the-declaration\n")
+        log_path.write_text("Plan: provider-comes-from-the-declaration\nIntent: A long wave\n")
 
         with patch("snodo.infrastructure.paths.require_project_root", return_value=tmp_dir):
             from snodo.jobs import JobManager
@@ -902,6 +902,7 @@ def test_plan_watch_prints_quiet_own_log_line_once(capsys, monkeypatch):
 
     out = capsys.readouterr().out
     assert out.count("Plan: provider-comes-from-the-declaration") == 1, out
+    assert out.count("Intent: A long wave") == 1, out
     assert out.count("no status change") >= 2, out
 
 

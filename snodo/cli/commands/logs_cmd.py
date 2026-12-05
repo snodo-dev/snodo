@@ -264,6 +264,15 @@ def _show_plan_job(project_root: str, job_id: str, args) -> int:
     intent = plan_data.get("intent", "") if isinstance(plan_data, dict) else ""
     waves = plan_data.get("waves", []) if isinstance(plan_data, dict) else []
 
+    # The plan runner writes its own header to stdout. Do not print a second
+    # intent copy as logs-view framing; older logs still use plan.yml intent.
+    try:
+        initial_log_path = mgr._job_dir(job_id) / "stdout.log"
+        initial_log = initial_log_path.read_text(errors="replace") if initial_log_path.exists() else ""
+    except Exception:
+        initial_log = ""
+    runner_has_intent_header = any(line.startswith("Intent:") for line in initial_log.splitlines())
+
     def _get_plan_tasks() -> dict:
         if planner and plan_name:
             try:
@@ -376,7 +385,7 @@ def _show_plan_job(project_root: str, job_id: str, args) -> int:
     # child jobs; the summary is printed either way, as framing.
     if not watch:
         print(f"Job {job_id} is a plan run (plan: {plan_name or 'unnamed'}, status: {cur_status}).")
-        if intent:
+        if intent and not runner_has_intent_header:
             print(f"Intent: {intent}")
         if child_jobs:
             print("Output is produced by child task jobs.\n")
@@ -390,7 +399,7 @@ def _show_plan_job(project_root: str, job_id: str, args) -> int:
         return job_status.get("exit_code", 0) or 0
 
     print(f"Following plan run {job_id} (plan: {plan_name or 'unnamed'})")
-    if intent:
+    if intent and not runner_has_intent_header:
         print(f"Intent: {intent}")
     print()
 

@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Show plan-run intent only once when runner stdout already contains its header. Fixes #1478
+
 
 - Print task and plan usage tables only when requested with `--token-stats`. Fixes #1477
 
