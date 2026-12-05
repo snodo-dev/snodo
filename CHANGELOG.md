@@ -9,7 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-- Record the plan-record commit as an operator branch move for concurrent escape checks. Fixes #1473
+- Record the plan-record commit as an operator branch move for concurrent escape checks. Fixes #1476
 
 - Record each successful local merge delivery that moves its target branch, so escape checks can identify snodo-owned moves. Fixes #1472
 

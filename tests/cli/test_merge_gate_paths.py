@@ -103,6 +103,9 @@ def test_task_branch_merge_requires_exact_commit_verification(tmp_path, scope):
     with Repo(str(project)) as repo:
         target = integration_branch if plan_name else "main"
         assert "task.txt" in repo.git.ls_tree("-r", target)
+        merged_head = repo.commit(target).hexsha
+    from snodo.infrastructure.branch_move_journal import is_snodo_move
+    assert is_snodo_move(str(project), target, merged_head, since=0)
 
 
 def test_replaced_plan_spec_merges_recorded_worktree_branch_with_its_verification(tmp_path):
@@ -702,6 +705,50 @@ def test_plan_record_commit_is_journaled_and_noop_is_not(tmp_path):
         first_head = repo.head.commit.hexsha
         assert is_snodo_move(str(project), "main", first_head, since=0)
 
+    from snodo.infrastructure.branch_move_journal import _journal_path
+    journal = _journal_path(project)
+    entries_before = journal.read_text().splitlines()
     _commit_plan_record(str(project), "record-me")
     with Repo(str(project)) as repo:
         assert repo.head.commit.hexsha == first_head
+    assert journal.read_text().splitlines() == entries_before
+
+
+def test_plan_record_commit_failure_does_not_journal_or_fail(tmp_path, monkeypatch):
+    from git import Repo
+    import snodo.cli.commands.run_merge as run_merge
+    from snodo.infrastructure.branch_move_journal import _journal_path
+
+    project, _base = _repository(tmp_path)
+    plan_dir = project / ".snodo" / "plans" / "record-failure"
+    plan_dir.mkdir(parents=True)
+    (plan_dir / "plan.yml").write_text("name: record-failure\n")
+    journal = _journal_path(project)
+    before = journal.read_text() if journal.exists() else ""
+    def fail_index(*_args, **_kwargs):
+        raise RuntimeError("simulated plan record commit failure")
+
+    monkeypatch.setattr(run_merge.tempfile, "NamedTemporaryFile", fail_index)
+    run_merge._commit_plan_record(str(project), "record-failure")
+    with Repo(str(project)) as repo:
+        assert repo.head.commit.message.strip() == "base"
+    assert (journal.read_text() if journal.exists() else "") == before
+
+
+def test_unwritable_branch_move_journal_does_not_fail_plan_record_commit(tmp_path, monkeypatch):
+    from git import Repo
+    import snodo.infrastructure.branch_move_journal as journal
+    from snodo.cli.commands.run_merge import _commit_plan_record
+
+    project, _base = _repository(tmp_path)
+    plan_dir = project / ".snodo" / "plans" / "journal-unwritable"
+    plan_dir.mkdir(parents=True)
+    (plan_dir / "plan.yml").write_text("name: journal-unwritable\n")
+
+    def fail_record(*_args, **_kwargs):
+        raise OSError("journal is unwritable")
+
+    monkeypatch.setattr(journal, "record_move", fail_record)
+    _commit_plan_record(str(project), "journal-unwritable")
+    with Repo(str(project)) as repo:
+        assert repo.head.commit.message.strip() == "chore: record plan journal-unwritable"
