@@ -1,16 +1,16 @@
 {
   "tasks": {
     "1.1_adr-operator-owned-plan-files": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a5a6b68663900820"
     },
     "1.2_ignore-other-plans-authored-files": {
-      "status": "pending",
+      "status": "errored",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "8d229dc2e183c5d9"
+      "spec_hash": "ed6a30e437748be3"
     },
     "2.1_operator-commits-of-other-plans-are-not-escapes": {
       "status": "pending",
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/checkout-guard-operator-plans/integration",
-    "base_sha": "2067420c5dd76de0dcad6a2f717007bc06e7aca9"
+    "base_sha": "cbdce02f009c30326f8f84df800e2587363d75cf"
   }
 }
