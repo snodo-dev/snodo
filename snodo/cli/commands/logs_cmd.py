@@ -6,6 +6,7 @@ FILE: snodo/cli/commands/logs_cmd.py
 import logging
 import sys
 import time
+from time import perf_counter as _perf_counter
 from pathlib import Path
 from types import SimpleNamespace
 import typer
@@ -209,34 +210,48 @@ def _show_plan_job(project_root: str, job_id: str, args) -> int:
     from snodo.engine.progress import format_duration
     import json
 
-    mgr = JobManager(project_root)
     watch = getattr(args, "watch", False)
+    if watch:
+        print(f"Following plan run {job_id} ...", flush=True)
 
+    lookup_started = _perf_counter()
+    mgr = JobManager(project_root)
+    _logger.debug("Plan watch lookup JobManager: %.3fs", _perf_counter() - lookup_started)
+
+    lookup_started = _perf_counter()
     try:
         job_status = mgr.get_status(job_id)
     except Exception as e:
+        _logger.debug("Plan watch lookup initial job status: %.3fs", _perf_counter() - lookup_started)
         print(f"Error: Could not get status for job {job_id}: {e}", file=sys.stderr)
         return 1
 
+    _logger.debug("Plan watch lookup initial job status: %.3fs", _perf_counter() - lookup_started)
     task_data = job_status.get("task", {}) if isinstance(job_status.get("task"), dict) else {}
     plan_name = task_data.get("plan_name") or job_status.get("plan") or ""
 
     planner = None
     try:
         from snodo.mcp.planner import PlannerMCP
+        lookup_started = _perf_counter()
         planner = PlannerMCP(project_root)
+        _logger.debug("Plan watch lookup planner initialization: %.3fs", _perf_counter() - lookup_started)
     except Exception as e:
         _logger.debug("PlannerMCP unavailable: %s", e)
 
     plan_data = {}
     if planner and plan_name:
+        lookup_started = _perf_counter()
         try:
             plan_obj = planner.get_plan(plan_name)
             plan_data = plan_obj.to_dict() if hasattr(plan_obj, "to_dict") else plan_obj
         except Exception as e:
             _logger.debug("Could not get plan from planner: %s", e)
+        finally:
+            _logger.debug("Plan watch lookup plan definition: %.3fs", _perf_counter() - lookup_started)
 
     if not plan_data and plan_name:
+        lookup_started = _perf_counter()
         plan_file = Path(project_root) / ".snodo" / "plans" / plan_name / "plan.yml"
         if plan_file.exists():
             import yaml
@@ -244,6 +259,7 @@ def _show_plan_job(project_root: str, job_id: str, args) -> int:
                 plan_data = yaml.safe_load(plan_file.read_text()) or {}
             except Exception as e:
                 _logger.debug("Could not read plan.yml: %s", e)
+        _logger.debug("Plan watch lookup plan.yml fallback: %.3fs", _perf_counter() - lookup_started)
 
     intent = plan_data.get("intent", "") if isinstance(plan_data, dict) else ""
     waves = plan_data.get("waves", []) if isinstance(plan_data, dict) else []
@@ -343,8 +359,12 @@ def _show_plan_job(project_root: str, job_id: str, args) -> int:
             print()
 
     cur_status = job_status.get("status", "unknown")
+    lookup_started = _perf_counter()
     child_jobs = _fetch_child_jobs()
+    _logger.debug("Plan watch lookup child jobs: %.3fs", _perf_counter() - lookup_started)
+    lookup_started = _perf_counter()
     tasks_status = _get_plan_tasks()
+    _logger.debug("Plan watch lookup task status: %.3fs", _perf_counter() - lookup_started)
 
     # Establish which shape this plan run has rather than assuming it. A plan
     # that ran its tasks in-process wrote the whole run — validator turns, tool
@@ -475,6 +495,19 @@ def _show_plan_job(project_root: str, job_id: str, args) -> int:
         # one of the same run repaints it in place with the newer numbers.
         watch_renderer(" · ".join(parts))
 
+    status_path = Path(project_root) / ".snodo" / "plans" / plan_name / "status.json"
+
+    def _status_signature():
+        try:
+            stat = status_path.stat()
+            return stat.st_mtime_ns, stat.st_size
+        except OSError:
+            return None
+
+    cached_signature = _status_signature()
+    polls_since_child_lookup = 0
+    child_lookup_interval = 2
+
     try:
         while True:
             _drain_own()
@@ -486,7 +519,22 @@ def _show_plan_job(project_root: str, job_id: str, args) -> int:
                 continue
 
             current_plan_status = current_job.get("status", "unknown")
-            children = _fetch_child_jobs()
+            signature = _status_signature()
+            polls_since_child_lookup += 1
+            if (current_plan_status in TERMINAL_STATUSES or signature != cached_signature
+                    or polls_since_child_lookup >= child_lookup_interval):
+                children = _fetch_child_jobs()
+                child_jobs = children
+                cached_signature = signature
+                polls_since_child_lookup = 0
+            else:
+                # Durations are presentation data, not lookup state. Keep them
+                # current while reusing the child rows between status refreshes.
+                now = time.time()
+                children = [dict(child) for child in child_jobs]
+                for child in children:
+                    if child.get("status") not in TERMINAL_STATUSES and child.get("created_at") is not None:
+                        child["duration_seconds"] = max(0.0, now - child["created_at"])
             status_changed = False
 
             for cj in children:

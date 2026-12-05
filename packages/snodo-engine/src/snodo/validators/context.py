@@ -35,6 +35,8 @@ class ValidatorContext:
     phase: str = ""
     max_tokens: Optional[int] = None
     max_tool_turns: Optional[int] = None
+    decision_shortlist_path: Optional[str] = None
+    decision_shortlist_limit: Optional[int] = None
     job_id: str = ""
     task_id: str = ""
     #: Ongoing-work narration: called with a single string (a tool turn, or a

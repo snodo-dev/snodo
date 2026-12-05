@@ -91,6 +91,26 @@ class TestToolTelemetrySink:
         assert data["tool_telemetry"][0]["tool"] == "read_files"
         assert data["tool_telemetry"][1]["tool"] == "submit_files"
 
+    def test_plan_task_ref_resolves_existing_human_readable_state(self, tmp_path, monkeypatch):
+        from snodo.infrastructure.tool_telemetry import persist_tool_telemetry
+
+        task_id = "1.1_queue-release-guidance"
+        state_path = tmp_path / ".snodo" / "tasks" / task_id / "state.json"
+        state_path.parent.mkdir(parents=True)
+        state_path.write_text("{}")
+        monkeypatch.setenv("SNODO_PROJECT_ROOT", str(tmp_path))
+
+        persist_tool_telemetry(
+            "sess_20261011_prod_6eb59b",
+            {"task_ref": task_id, "role": "validator", "turn_index": 1},
+        )
+
+        state = json.loads(state_path.read_text())
+        assert state["tool_telemetry"] == [
+            {"task_ref": task_id, "role": "validator", "turn_index": 1}
+        ]
+        assert not (tmp_path / ".snodo" / "jobs" / "sess_20261011_prod_6eb59b").exists()
+
     def test_unknown_job_is_noop(self, tmp_path, monkeypatch):
         from snodo.infrastructure.tool_telemetry import persist_tool_telemetry
 

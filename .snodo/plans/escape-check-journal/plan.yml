@@ -1,0 +1,9 @@
+intent: Make the workspace-escape check tell snodo's own delivery moves of the operator's
+  branch apart from a coder's, so one plan run delivering into main no longer halts
+  another running coder.
+name: escape-check-journal
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_journal-own-ref-moves

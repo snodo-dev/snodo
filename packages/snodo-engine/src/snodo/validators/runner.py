@@ -346,6 +346,8 @@ def dispatch_validator(
                     subject_id=subject_id,
                     max_tokens=getattr(context, "max_tokens", None),
                     max_tool_turns=getattr(context, "max_tool_turns", None),
+                    decision_shortlist_path=getattr(context, "decision_shortlist_path", None),
+                    decision_shortlist_limit=getattr(context, "decision_shortlist_limit", None),
                 )
                 key = question_key(question)
                 cached = cache.get(key)
@@ -775,6 +777,8 @@ def run_validators(
                 futures[executor.submit(_completion_binding_error, v, effective_model)] = v.validator_id
                 continue
             ctx.max_tool_turns = v.max_tool_turns or _vcfg.max_tool_turns
+            ctx.decision_shortlist_path = v.decision_shortlist_path
+            ctx.decision_shortlist_limit = v.decision_shortlist_limit
             future = executor.submit(_dispatch_with_progress, v, ctx)
             futures[future] = v.validator_id
 

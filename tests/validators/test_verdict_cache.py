@@ -366,6 +366,18 @@ def test_changing_the_model_invalidates(tmp_path):
     assert second[0].reused is False
 
 
+def test_decision_shortlist_settings_key_only_when_configured():
+    args = dict(validator_id="v", validator_type="security", criteria=["safe"], tools=[], model="m", protocol_id="p", protocol_version="1", mode_id="mode", phase="pre_execute", subject="subject", max_tokens=100, max_tool_turns=2)
+    unset = compute_verdict_question(**args)
+    # This fixed pre-shortlist digest guards compatibility with existing cache entries.
+    assert question_key(unset) == "419cdcbabd0bbcbb8c46034f415cbaeb15b75725f5f202697630c16c4d8810d5"
+    assert "decision_shortlist_path" not in unset
+    assert "decision_shortlist_limit" not in unset
+    one = compute_verdict_question(**args, decision_shortlist_path="docs/decisions", decision_shortlist_limit=5)
+    two = compute_verdict_question(**args, decision_shortlist_path="docs/decisions", decision_shortlist_limit=6)
+    assert question_key(one) != question_key(two)
+
+
 def test_changing_the_validator_max_tool_turns_invalidates(tmp_path):
     """A validator's own reading-budget override participates in the key
     exactly like the engine-configured default did before it existed."""

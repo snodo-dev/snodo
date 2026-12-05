@@ -116,7 +116,7 @@ payloads, environment references, and the test command.
 | `global_constraints` | list[Constraint] | no | Protocol-wide constraints (see Constraints) |
 | `execution` | ExecutionConfig | no | Execution and recovery configuration (see Execution configuration) |
 | `queue` | QueueConfig | no | Default behaviour for queue runs (see Queue configuration) |
-| `model_selection` | ModelSelectionConfig | no | Optional model selector configuration; accepted but not used yet |
+| `model_selection` | ModelSelectionConfig | no | Optional model selector configuration; `applied_to` accepts `recon`, `adr`, `acceptance`, `coder`, and `validators`. Selection currently takes effect for `recon`, `coder`, and `validators`. |
 | `protected_paths` | list[string] | no | Repository-relative paths a task must not change; shown to CLI coders before execution as guidance, then checked after execution against task-branch changes since the common ancestor with the base branch |
 | `write_allowed_prefixes` | list[string] | no | Project-relative prefixes writable through MCP `write`; default `[".snodo/"]` |
 | `exclusive_tools` | set[string] | no | Tools that must be exclusive to one mode; always includes `approve` and `merge` |
@@ -177,7 +177,7 @@ The protocol's top-level `queue` field defaults to `non_blocking: false` and
 
 ## Model selection configuration
 
-The optional top-level `model_selection` key is accepted but not used yet; omitting it preserves current behavior. It configures the future selector (`selector: jev`), objective (`quality`, `success_rate`, `cost`, `speed`, or `balanced`; default `balanced`), activities (`recon`, `adr`, `acceptance`, `coder`, `validators`; default empty), and scorer (`off` or `shadow`; default `off`).
+The optional top-level `model_selection` key configures model selection; omitting it preserves the configured model behavior. It configures the selector (`selector: jev`), objective (`quality`, `success_rate`, `cost`, `speed`, or `balanced`; default `balanced`), activities (`applied_to`: `recon`, `adr`, `acceptance`, `coder`, or `validators`; default empty), and scorer (`off` or `shadow`; default `off`). All five activity names are accepted, but selection currently takes effect only for `recon`, `coder`, and `validators`; `adr` and `acceptance` are accepted but not wired. A project `.snodo/protocol.yml` `model_selection` block replaces the user-level block as a whole; its fields are not merged individually.
 
 ## Modules
 
@@ -411,6 +411,8 @@ validators:
 | `check_tool_access` | bool | no | When true, refuse rather than pass criteria requiring a capability outside the validator's declared tools (default `false`) |
 | `model` | string or null | no | Validator-specific LLM model override; otherwise falls back to coder model / `default_model` |
 | `max_tool_turns` | int or null | no | Read-tool-loop turn budget override (1–200); otherwise uses configured `llm.validator.max_tool_turns` |
+| `decision_shortlist_path` | string or null | no | Directory of decision records to rank; opt-in only |
+| `decision_shortlist_limit` | int or null | no | Maximum shortlist size (1–100); used with `decision_shortlist_path` |
 | `validator_tools` | list | no | Opt this LLM validator into plugin-provided tools by name, optionally `{name: ..., options: {...}}`; absent or empty preserves current behavior. Tool availability is resolved at runtime. |
 | `judges_spec` | bool | no | Whether critique is about spec wording and may feed the spec-authoring rewriter (default `false`) |
 

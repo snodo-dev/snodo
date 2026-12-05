@@ -868,7 +868,7 @@ def test_watch_updates_elapsed_with_no_status_change(capsys, monkeypatch):
     assert "\x1b[1A" in out, out
     # Alive without being a busy repaint: the status block is not reprinted,
     # only the one heartbeat line moves.
-    assert out.count("Following plan run j_plan_hb") == 1
+    assert out.count("Following plan run j_plan_hb") == 2
     assert "Intent: A long wave" in _strip_ansi(out)
 
 
@@ -1020,7 +1020,7 @@ def test_watch_non_tty_never_repaints(capsys, monkeypatch):
     assert "no status change" not in out, out
     # Exactly what it emits today: the opening snapshot, and nothing further
     # while no status changes.
-    assert out.count("Following plan run j_plan_hb") == 1
+    assert out.count("Following plan run j_plan_hb") == 2
     assert out.count("1.1_a") == 1
     assert "1.1_a: running" in out
 
@@ -1263,3 +1263,110 @@ def test_recon_usage_summary_skips_malformed_records_and_shows_unknown_values(ca
     assert "model-a: 8 | 3 | 1.0s | 3.0 C" in output
     assert "unknown: n/a | n/a | n/a | n/a" in output
     assert "total: 8 | 3 | 1.0s |" in output
+
+
+def test_plan_watch_prints_before_child_job_lookup(capsys):
+    """The watch announces itself before a potentially slow child scan."""
+    import json
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        job_dir = Path(tmp_dir) / ".snodo" / "jobs" / "j_plan_early"
+        job_dir.mkdir(parents=True)
+        (job_dir / "task.json").write_text(json.dumps({"plan_name": "early"}))
+        (job_dir / "state.json").write_text(json.dumps({"status": "completed", "job_type": "plan"}))
+        (job_dir / "stdout.log").write_text("")
+        (Path(tmp_dir) / ".snodo" / "plans" / "early").mkdir(parents=True)
+        seen = []
+
+        with patch("snodo.infrastructure.paths.require_project_root", return_value=tmp_dir):
+            def slow_children(*args, **kwargs):
+                seen.append(capsys.readouterr().out.splitlines()[0])
+                return None, {}
+
+            with patch("snodo.jobs.index_plan_jobs", side_effect=slow_children), \
+                 patch("snodo.jobs.JobManager.get_status", return_value={
+                     "status": "completed", "job_type": "plan", "task": {"plan_name": "early"},
+                 }):
+                assert logs_command(SimpleNamespace(composite_id="j_plan_early", watch=True)) == 0
+
+        assert seen == ["Following plan run j_plan_early ..."]
+
+
+def test_watch_refreshes_child_lookup_when_plan_status_changes(capsys, monkeypatch):
+    """A status-file change refreshes child rows before the interval expires."""
+    from snodo.cli.commands import logs_cmd as logs_module
+
+    clock = {"now": 1000.0, "polls": 0}
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        _plan_watch_tree(tmp_dir)
+        status_path = Path(tmp_dir) / ".snodo" / "plans" / "wave" / "status.json"
+
+        def fake_sleep(_secs):
+            clock["polls"] += 1
+            clock["now"] += 1.0
+            if clock["polls"] == 1:
+                status_path.write_text('{"tasks":{"1.1_a":{"status":"blocked"}}}')
+            if clock["polls"] >= 3:
+                raise KeyboardInterrupt
+
+        monkeypatch.setattr(logs_module, "time", SimpleNamespace(
+            time=lambda: clock["now"], sleep=fake_sleep,
+        ))
+        with patch("snodo.infrastructure.paths.require_project_root", return_value=tmp_dir):
+            from snodo.jobs import JobManager
+
+            lookups = {"count": 0}
+
+            def get_status(_jid):
+                return {"status": "running", "job_type": "plan", "started_at": 900.0,
+                        "task": {"plan_name": "wave"}}
+
+            def list_jobs():
+                lookups["count"] += 1
+                state = "blocked" if clock["polls"] == 1 else "running"
+                return [{"id": "j_child_hb", "status": state, "task_ref": "1.1_a",
+                         "created_at": 950, "duration_seconds": 50}]
+
+            with patch.object(JobManager, "get_status", side_effect=get_status), \
+                 patch.object(JobManager, "list_jobs", side_effect=list_jobs), \
+                 patch("snodo.engine.progress.color_enabled", return_value=False):
+                assert logs_command(SimpleNamespace(composite_id="j_plan_hb", watch=True)) == 0
+
+    assert lookups["count"] == 2  # initial snapshot plus immediate status-change refresh
+    out = capsys.readouterr().out
+    assert "[1.1_a] blocked (job j_child_hb)" in out or "[1.1_a] blocked\n" in out
+
+
+def test_watch_reuses_child_lookup_between_unchanged_polls(capsys, monkeypatch):
+    """A quiet watch refreshes child rows less often than its one-second poll."""
+    clock = _install_fake_clock(monkeypatch, stop_after=12)
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        _plan_watch_tree(tmp_dir)
+        with patch("snodo.infrastructure.paths.require_project_root", return_value=tmp_dir):
+            from snodo.jobs import JobManager
+
+            lookups = {"count": 0}
+
+            def get_status(_jid):
+                return {
+                    "status": "running", "job_type": "plan", "started_at": 900.0,
+                    "task": {"plan_name": "wave"},
+                }
+
+            def list_jobs():
+                lookups["count"] += 1
+                return _running_child_rows(round(clock["now"] - 950.0, 1))
+
+            with patch.object(JobManager, "get_status", side_effect=get_status), \
+                 patch.object(JobManager, "list_jobs", side_effect=list_jobs), \
+                 patch("snodo.engine.progress.color_enabled", return_value=True):
+                assert logs_command(SimpleNamespace(
+                    composite_id="j_plan_hb", watch=True,
+                )) == 0
+
+    out = capsys.readouterr().out
+    assert lookups["count"] == 6  # initial snapshot plus every second poll
+    heartbeats = [line for line in _strip_ansi(out).splitlines() if "no status change" in line]
+    assert any("plan 1:45" in line for line in heartbeats), heartbeats
+    assert any("plan 1:50" in line for line in heartbeats), heartbeats

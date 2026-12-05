@@ -161,8 +161,17 @@ def persist_tool_telemetry(target_id: str, record: dict) -> None:
     task_id = None
     if target_id and target_id.startswith("task_"):
         task_id = target_id
-    elif record.get("task_ref") and record.get("task_ref") != "unknown" and str(record.get("task_ref")).startswith("task_"):
-        task_id = str(record["task_ref"])
+    elif record.get("task_ref") and record.get("task_ref") != "unknown":
+        task_ref = str(record["task_ref"])
+        if task_ref.startswith("task_"):
+            task_id = task_ref
+        else:
+            # Plan/queue task IDs can be human-readable rather than ``task_``
+            # IDs. Resolve these only when their state file already exists;
+            # don't attribute child-task telemetry to the enclosing job.
+            task_state = Path(project_root) / ".snodo" / "tasks" / task_ref / "state.json"
+            if Path(task_ref).name == task_ref and task_state.is_file():
+                task_id = task_ref
 
     if not job_id and not task_id:
         _record_drop("no_target_id", target_id, record, "No resolvable job_id or task_id", project_root=project_root)

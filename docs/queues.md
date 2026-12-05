@@ -10,6 +10,18 @@ there is nothing runnable; it does not wait for a future fix or for more plans.
 Group work into plans. A plan is one clear intention. Waves group its tasks: tasks in a wave run in parallel, and waves run in series. Queues group and schedule plans. Dispatch a single task only for a true one-off with no related work. A plan with one task in one wave adds nothing. See [the one modelling rule](authoring-a-plan.md#1-the-one-modelling-rule).
 A queue is a scheduler for plans, not a wrapper for one task or one plan.
 
+## Organise queues by release
+
+Name each queue for its target release followed by a short hyphenated theme, such
+as `1.2-auth` or `1.2-docs`. Keep plans for one release in that release’s queue,
+and remove finished or no longer relevant plans with `queue_remove`. Run one
+queue at a time: wait for it to stop before starting the next. Although one
+`queue_run` can run several queues (starting one runner per queue), use that
+capability only with care. A delivery into the operator’s checked-out `main`
+branch by one run, or an operator commit while a job runs, moves `main` and trips
+the workspace-escape check of every other running coder. Do not commit or edit
+plan files in the checkout while any job runs.
+
 For `push_branch` and `change_request` delivery, one successful queue run is
 delivered as a single unit. Snodo keeps a `queue/<name>/integration` branch,
 merges each completed plan into it, and pushes or opens one request after all
@@ -51,9 +63,9 @@ more work:
   in a different queue. Keep the dependency in one queue and order its plans
   producer first; do not rely on two queues finishing in a particular order.
 - **Cross-queue file overlap:** `cross_queue_warnings` names queues that cite
-  the same path. Treat it as a coordination risk: combine related work in one
-  ordered queue, or ensure genuinely independent changes will not conflict
-  before running those queues together.
+  the same path. Put plans touching the same files in one queue, in dependency
+  order. Shared files such as the changelog can still conflict when plans merge;
+  resolve that with a corrective plan. Run queues one at a time by default.
 - **Runner active:** `runner_active` means that queue already has a runner.
   Follow its `job_id` with `watch_job`; do not start another run for that queue.
   A lock report is not a substitute for checking the job's terminal result.
@@ -112,25 +124,32 @@ wrong and changing it will not erase or misrepresent prior evidence.
 
 ## Choose safe lanes
 
-Keep dependent plans in one queue, producer before consumer. Run independent
-work in separate queues, which can be started together with one `queue_run`
-for several queues. Cross-queue runners proceed independently; do not assume
-one queue completes before another. Check `queue_validate` warnings and avoid
-concurrent file overlap that could turn into an unmerged result.
+Keep dependent plans in one queue, producer before consumer; plans touching the
+same files also belong in one queue, in dependency order. Shared files such as a
+changelog can still conflict when plans merge; resolve an unmerged result with
+a corrective plan. Only tasks inside one wave always run in parallel. For plans
+and queues, start one queue, wait for it to stop, then start the next. A delivery
+into the operator’s checked-out `main` branch by one run, or an operator commit
+while a job runs, moves `main` and trips the workspace-escape check of any other
+running coder. Do not commit or edit plan files in the checkout while any job
+runs.
 
-Plans, and tasks in the same wave, can run at the same time without tripping
-the workspace-escape check because branches managed by the engine are ignored.
-Moving an operator branch such as `main` is still treated as an escape.
+Running several queues in one `queue_run` is supported: it starts one runner
+per queue, and cross-queue runners proceed independently rather than waiting for
+one another. Parallel queues that collide at merge can surface as `unmerged`;
+this capability carries the main-movement risk above, so it is not the default.
 
 `--non-blocking` leaves a blocked, errored, or unmerged plan in place and lets
 later plans in that queue run. Use it only when every later plan is independent
 of every plan it might pass: these must be independent plans, and leaving the
 stopped change behind must be acceptable. `--parallel-run N` is safe only
 together with `--non-blocking`, and only when up to N plans in that same queue
-are mutually independent with no ordering or file conflict. These options
-relax FIFO; they are unsafe for
-producer/consumer work, shared files, or any queue where later work assumes the
-front plan succeeded. Strict FIFO, one plan at a time, is the default.
+are mutually independent with no ordering or file conflict. These options relax
+FIFO within one queue only. `--parallel-run N` runs plans at the same time and
+carries the same main-movement risk; use it only for plans whose delivery does
+not move the checked-out branch. They are unsafe for producer/consumer work,
+shared files, or any queue where later work assumes the front plan succeeded.
+Strict FIFO, one plan at a time, is the default.
 
 ## Stop and leave a human a useful note
 
@@ -141,20 +160,19 @@ safe. Also stop when the work is complete or no queue is runnable and there is
 no justified next plan. Do not keep nudging or retrying forever. Leave a concise
 note with the queue and plan, job IDs, last status/reason and relevant logs,
 what landed or remains unmerged, what you tried, and the precise human decision or repair needed.
-Independent, safe queues may continue while one is parked.
+After a queue is parked, start the next queue only once its runner has stopped;
+do not run other queues concurrently by default.
 
 ## Example: one overnight session
 
 At 22:00, validate `default` and `docs`: `default` contains an API plan then a
 dependent client plan, while `docs` has independent work. Keep the dependent
-pair in `default`, check overlap warnings, and start both lanes in one
-`queue_run`. Watch each returned job and keep the separate
-10-minute self-check scheduled. At 23:10, the API plan is `blocked`; read its
-halt and logs, prepare a focused corrective plan, and `queue_move` it to the
-front of `default`. The docs runner has exited cleanly, so validate `docs` and
-start it again if it has more runnable plans. Re-run `queue_run` for the
-corrected `default` lane; when it exits, validate and nudge it again so the
-client plan can proceed after its dependency. If the correction instead needs
+pair in `default`, check overlap warnings, and start only `default`. Watch its
+job and keep the separate 10-minute self-check scheduled. At 23:10, the API
+plan is `blocked`; read its halt and logs, prepare a focused corrective plan,
+and `queue_move` it to the front of `default`. Re-run `default`; when it exits,
+validate and nudge it again so the client plan can proceed after its dependency.
+Once `default` has stopped, validate and start `docs`. If the correction needs
 human authorization or a conflict cannot be safely resolved, leave `default`
-parked with the note above, continue only safe independent work, and report
-what the morning operator must decide.
+parked with the note above, then run `docs` only after the first runner stops,
+and report what the morning operator must decide.

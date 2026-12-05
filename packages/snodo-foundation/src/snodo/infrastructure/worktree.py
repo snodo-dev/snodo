@@ -470,6 +470,7 @@ def check_spec_paths_exist(
     project_root: str,
     spec: str,
     worktree: Optional[str] = None,
+    resolved_roots: Optional[List[Path]] = None,
 ) -> List[str]:
     """Return spec-referenced paths that do NOT exist in the worktree.
 
@@ -479,7 +480,7 @@ def check_spec_paths_exist(
     (issue #93). This is a warning, not a halt: specs legitimately name paths
     that are meant to be created, and only the operator can tell the two apart.
     """
-    roots = workspace_roots(project_root)
+    roots = resolved_roots if resolved_roots is not None else workspace_roots(project_root)
     if worktree:
         project_path = Path(project_root).resolve()
         roots = [Path(worktree) / root.resolve().relative_to(project_path) for root in roots]

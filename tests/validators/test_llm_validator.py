@@ -11,6 +11,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from snodo.compiler.models import Validator
+from snodo.validators.context import ValidatorContext
 from snodo.core.interfaces import Task
 from snodo.validators.llm_validator import LLMValidator
 
@@ -821,6 +822,77 @@ class TestPostExecuteToolLoop:
             tools=["read_file", "read_file_lines", "list_files",
                    "git_show", "git_log", "read_diff_between_refs"],
         )
+
+    def test_decision_shortlist_is_in_first_prompt_and_examined(self, security_validator, monkeypatch):
+        records = [{"path": "docs/decisions/ADR-1.md", "title": "# Session design",
+                    "status": "Accepted", "excerpt": "Use short-lived sessions."}]
+        rank = MagicMock(return_value=records)
+        monkeypatch.setattr("snodo.validators.decision_shortlist.rank_decision_records", rank)
+        completion = MagicMock()
+        response = MagicMock()
+        response.choices = [MagicMock()]
+        call = MagicMock()
+        call.id = "verdict"
+        call.function.name = "submit_verdict"
+        call.function.arguments = '{"task_id":"t1","severity":"pass","justification":"checked"}'
+        response.choices[0].message.content = None
+        response.choices[0].message.tool_calls = [call]
+        completion.return_value = response
+        validator = LLMValidator(self._make_post_validator(security_validator), completion)
+        context = self._make_post_context(completion, MagicMock(), MagicMock())
+        context.decision_shortlist_path = "docs/decisions"
+        context.decision_shortlist_limit = 3
+
+        result = validator.evaluate(context)
+
+        first_message = completion.call_args.kwargs["messages"][0]["content"]
+        assert "## Suggested Decision Records" in first_message
+        assert "docs/decisions/ADR-1.md" in first_message
+        assert "Use short-lived sessions." in first_message
+        assert "full set" in first_message
+        assert any("preloaded decision record docs/decisions/ADR-1.md" in item for item in result.examined)
+        rank.assert_called_once_with(context.task.spec, context.workspace_mcp, "docs/decisions")
+
+    def test_shortlist_disabled_or_empty_preserves_prompt(self, security_validator, monkeypatch):
+        validator = LLMValidator(self._make_post_validator(security_validator), _make_completion_fn())
+        context = self._make_post_context(validator._completion_fn, MagicMock(), MagicMock())
+        baseline = validator._build_tool_loop_prompt(context, {"read_file"})
+        context.decision_shortlist_path = "docs/decisions"
+        context.decision_shortlist_limit = 3
+        monkeypatch.setattr("snodo.validators.decision_shortlist.rank_decision_records", lambda *args: [])
+        validator._completion_fn.side_effect = lambda **kwargs: _make_llm_response("pass", "ok")
+        # Capture the actual first user message via a tool-loop request.
+        validator.evaluate(context)
+        actual = validator._completion_fn.call_args.kwargs["messages"][0]["content"]
+        assert "Suggested Decision Records" not in actual
+        # Ranking empty does not modify the ordinary prompt builder's bytes.
+        assert baseline == validator._build_tool_loop_prompt(context, {"read_file"})
+
+    def test_shortlist_ranking_failure_does_not_fail_validator(self, security_validator, monkeypatch):
+        monkeypatch.setattr(
+            "snodo.validators.decision_shortlist.rank_decision_records",
+            lambda *args: (_ for _ in ()).throw(RuntimeError("ranking failed")),
+        )
+        completion = MagicMock()
+        response = MagicMock()
+        response.choices = [MagicMock()]
+        call = MagicMock()
+        call.id = "verdict"
+        call.function.name = "submit_verdict"
+        call.function.arguments = '{"task_id":"t1","severity":"pass","justification":"ok"}'
+        response.choices[0].message.content = None
+        response.choices[0].message.tool_calls = [call]
+        completion.return_value = response
+        validator = LLMValidator(self._make_post_validator(security_validator), completion)
+        context = self._make_post_context(completion, MagicMock(), MagicMock())
+        context.decision_shortlist_path = "docs/decisions"
+        context.decision_shortlist_limit = 3
+
+        result = validator.evaluate(context)
+
+        assert result.error is False
+        assert result.severity == "pass"
+        assert "Suggested Decision Records" not in completion.call_args.kwargs["messages"][0]["content"]
 
     def test_declared_tool_failure_is_validator_error_not_model_verdict(self, security_validator):
         completion_fn = MagicMock()
@@ -2438,8 +2510,6 @@ class TestPreExecuteRegression:
 
     def test_pre_execute_uses_single_completion(self, security_validator, task):
         """Pre-execute phase should NOT use tool loop, just single completion."""
-        from snodo.validators.context import ValidatorContext
-
         mock_workspace = MagicMock()
         mock_git = MagicMock()
 
@@ -2473,8 +2543,6 @@ class TestPreExecuteRegression:
 
     def test_no_mcp_falls_back_to_single_completion(self, security_validator, task):
         """If workspace_mcp or git_mcp is None, fall back to single-completion."""
-        from snodo.validators.context import ValidatorContext
-
         resp = MagicMock()
         resp.choices = [MagicMock()]
         resp.choices[0].message.content = json.dumps({
@@ -2619,8 +2687,6 @@ class TestPhaseAwarePrompt:
 
     def test_single_completion_prompt_includes_phase(self, security_validator, task):
         """The single-completion path also states the phase when one is known."""
-        from snodo.validators.context import ValidatorContext
-
         completion_fn = _make_completion_fn("pass", "OK")
         validator = LLMValidator(security_validator, completion_fn)
 
@@ -3004,3 +3070,33 @@ def test_runner_fallback_switch_emits_one_sanitized_validator_progress_line():
     instance._on_model_switch("primary", "backup", "RateLimitError")
 
     assert lines == ["    security: validator model switch primary -> backup (RateLimitError)"]
+
+
+def test_plan_validator_turn_telemetry_uses_existing_task_state(tmp_path, monkeypatch):
+    task_id = "1.1_queue-release-guidance"
+    task_state = tmp_path / ".snodo" / "tasks" / task_id / "state.json"
+    task_state.parent.mkdir(parents=True)
+    task_state.write_text("{}")
+    monkeypatch.setenv("SNODO_PROJECT_ROOT", str(tmp_path))
+
+    validator = LLMValidator(Validator(
+        validator_id="adr", validator_type="architecture", criteria=[],
+    ))
+    validator._job_id = "sess_20261011_prod_6eb59b"
+    validator._task_id = task_id
+    validator._emit_turn_telemetry(
+        turn_index=1, tool="read_file", target_path="docs/decisions/034.md",
+        read_hit=False, tokens_in=12, tokens_out=4, elapsed_ms=25,
+    )
+
+    import json
+    state = json.loads(task_state.read_text())
+    record = state["tool_telemetry"][0]
+    assert record["validator_id"] == "adr"
+    assert record["task_ref"] == task_id
+    assert record["turn_index"] == 1
+    assert record["tool"] == "read_file"
+    assert record["target_path"] == "docs/decisions/034.md"
+    assert record["tokens_in"] == 12
+    assert record["tokens_out"] == 4
+    assert record["elapsed_ms"] == 25

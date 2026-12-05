@@ -1,34 +1,38 @@
 {
   "tasks": {
     "1.1_logs-first-line": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "82796eabad823553"
     },
     "1.2_verify-plan-workspace-once": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "39c98766e83f044d"
+      "spec_hash": "d3b75ce39a4e41c6"
     },
     "1.3_child-jobs-cost-by-plan": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "8b4411b5f4a3e053"
+      "spec_hash": "638a6739e7337702"
     },
     "2.1_watch-poll-cheap": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "d2673f8b4360c3f1"
+      "spec_hash": "8d3b64d3301c06e4"
     },
     "2.2_logs-first-line-regression": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ef3cde087e974cb9"
     }
+  },
+  "integration": {
+    "branch": "plan/logs-fast-start/integration",
+    "base_sha": "e38a554332d114fe7939abd0b0f0c0789f5199e6"
   }
 }

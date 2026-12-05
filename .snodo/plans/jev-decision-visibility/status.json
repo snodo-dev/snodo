@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_jev-choice-keeps-confidence": {
-      "status": "pending",
+      "status": "errored",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5c4ddcbb30ab3da6"
@@ -10,10 +10,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "a015488bbff7490f"
+      "spec_hash": "0dc7252e0d8035f2"
     },
     "1.3_check-lists-candidates-without-notes": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f1e4adf1c87c9523"
@@ -30,5 +30,9 @@
       "depth": 0,
       "spec_hash": "c9dc5dde286791df"
     }
+  },
+  "integration": {
+    "branch": "plan/jev-decision-visibility/integration",
+    "base_sha": "a85ecf54b9400596ca6a9afb1fdec444183d3248"
   }
 }

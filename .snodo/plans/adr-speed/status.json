@@ -1,0 +1,38 @@
+{
+  "tasks": {
+    "1.1_validator-turn-telemetry-kept": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f5965ebae36f1fcd"
+    },
+    "1.2_decision-index-complete": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c87ac126fa24021e"
+    },
+    "1.3_decision-shortlist-ranker": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "97237ed9b5282367"
+    },
+    "1.4_validator-shortlist-opt-in-and-key": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1c5a436dbec29ab3"
+    },
+    "2.1_judge-starts-from-shortlist": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3a04a673f90726e2"
+    }
+  },
+  "integration": {
+    "branch": "plan/adr-speed/integration",
+    "base_sha": "fed40fc96ed75d707da1bcc17765357115974935"
+  }
+}

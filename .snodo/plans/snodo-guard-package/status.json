@@ -94,11 +94,11 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "dbcf9a5c1e7ba1df"
+      "spec_hash": "8a828a7bfe82591b"
     }
   },
   "integration": {
     "branch": "plan/snodo-guard-package/integration",
-    "base_sha": "5a9c7381b03e8f7f3abf1d0d1bada942c754887c"
+    "base_sha": "cf2d19ba4b062a2736c1e3ce4e39da5c341492a8"
   }
 }

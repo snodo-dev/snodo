@@ -10,7 +10,30 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 - List Jev selection candidates without notes in `snodo models --check`. Fixes #1442
+- Start ADR validator judges with an opt-in ranked decision shortlist while retaining full directory access. Fixes #1466
+
+- Add opt-in per-validator decision shortlist settings to the verdict cache key while preserving existing keys when unset. Fixes #1464
+
+- Rank relevant decision records against task specs using a bounded in-memory FTS shortlist. Fixes #1463
+
+- Show every directory document in the bounded decision index and include record status. Fixes #1460
+
+- Keep per-turn validator telemetry in plan and queue task state. Fixes #1459
+
+- Organise queues by release target and recommend running one queue at a time. Fixes #1458
+
+- Add a 0.30 What's New guide covering Jev model selection, model checks and shadow reports, validator progress, and recon fan-out, with diverse recon selection marked for 0.30.1. Fixes #1452
+
+- Reuse plan child-job snapshots between watch polls while keeping elapsed times current. Fixes #1450
+
+- Guard fast startup of plan logs with hundreds of historical job folders. Fixes #1449
+
 - Type the @snodo/guard timer without Node or DOM typings and align pre-execution results with the wrapper output type. Fixes #1434
+- Print an immediate, flushed announcement when following a plan run, before slow status and child-job lookups. Fixes #1435
+- Resolve workspace roots and glob matches once per plan verification, reusing them across task specs. Fixes #1440
+- Skip pre-existing job folders when reading a plan run’s children, without opening their task specs. Fixes #1447
+- Read plan child jobs without reconciling or rewriting job state in the listing path. Fixes #1445
+- Avoid reconciling job state while reading plan child jobs; discover children in one directory pass. Fixes #1444
 
 - Rewrite relative TypeScript import extensions in the @snodo/guard build so emitted files load in Node. Fixes #1433
 

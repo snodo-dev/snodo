@@ -28,6 +28,21 @@ The MCP Apps panel is an optional extra, rendered only by some hosts; other
 hosts, including Claude Desktop and relayed sessions, may return only the text
 snapshot. Do not depend on the panel.
 
+While validator models are being selected, the live output can include a line
+like this (the validator id and model are run-specific):
+
+```text
+    tests: model selected openai/gpt-4.1-mini (decided_by=jev, p=0.82)
+```
+
+`decided_by=jev` identifies the selector that chose the model. `p` is the
+selector’s probability for that choice: in this example, it assigns an 82%
+probability to this model being the best fit among the candidates, not an
+82% chance that the validator will pass. The line appears when a selector makes
+a non-default choice and reports a probability; it is progress output, not a
+run status. You can also follow activity in the [web dashboard](web-dashboard.md),
+started with `snodo dashboard --web`.
+
 The cloud live-view host follows the configured cloud liveness/app URL; it is
 not the MCP server's host. Cloud live view requires cloud sync configuration
 and a task reference.
