@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from snodo.dashboard.providers import DashboardDataProvider
-from snodo.dashboard.liveness import tail_audit_events
 from snodo.web.recon_runs import project_recon_runs
 
 WINDOW_SECONDS = 24 * 60 * 60
+_AUDIT_TAIL_BYTES = 256 * 1024
 
 
 def _timestamp(value: Any) -> float | None:
@@ -23,6 +25,46 @@ def _timestamp(value: Any) -> float | None:
         except ValueError:
             return None
     return None
+
+
+def _queue_by_plan(root: Path) -> dict[str, str]:
+    """Read queue origins from a bounded, lock-free audit-log tail."""
+    path = root / ".snodo" / "audit.log"
+    queues: dict[str, str] = {}
+    try:
+        with path.open("rb") as stream:
+            stream.seek(0, os.SEEK_END)
+            size = stream.tell()
+            window = min(size, _AUDIT_TAIL_BYTES)
+            stream.seek(size - window)
+            if window < size:
+                stream.readline()  # Discard a possibly partial first record.
+            raw = stream.read()
+    except OSError:
+        return queues
+
+    lines = raw.splitlines()
+    if raw and not raw.endswith(b"\n"):
+        lines = lines[:-1]  # Ignore a record still being appended.
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        if not isinstance(event, dict) or event.get("event_type") != "plan_run":
+            continue
+        data = event.get("data") or {}
+        if not isinstance(data, dict):
+            continue
+        name = data.get("plan_name") or data.get("name")
+        if not name:
+            continue
+        queue = data.get("queue") if data.get("trigger") == "queue" else None
+        if queue:
+            queues[str(name)] = str(queue)
+        else:
+            queues.pop(str(name), None)
+    return queues
 
 
 def _now_timestamp(now: datetime | float) -> float:
@@ -49,22 +91,7 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
         plans_dir = root / ".snodo" / "plans"
         plan_dirs = {path.name: path for path in plans_dir.iterdir() if path.is_dir()} if plans_dir.exists() else {}
 
-        # Use the dashboard's bounded, lock-free audit tail. Apply events in
-        # order so a later non-queue plan_run clears an older queue label.
-        queues_by_plan: dict[str, str] = {}
-        audit_events, _ = tail_audit_events(root / ".snodo" / "audit.log")
-        for event in audit_events:
-            if event.get("event_type") != "plan_run":
-                continue
-            data = event.get("data") or {}
-            plan_name = data.get("plan_name") or data.get("name")
-            if not plan_name:
-                continue
-            queue = data.get("queue") if data.get("trigger") == "queue" else None
-            if queue:
-                queues_by_plan[str(plan_name)] = str(queue)
-            else:
-                queues_by_plan.pop(str(plan_name), None)
+        queues_by_plan = _queue_by_plan(root)
 
         # Preflight the records because the recon reader intentionally skips
         # individual unreadable files. In the tree, unreadable recon storage
