@@ -16,11 +16,11 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "94a1067cb1e77a93"
+      "spec_hash": "e40cc1335cf75a41"
     }
   },
   "integration": {
     "branch": "plan/wave-delivery-report/integration",
-    "base_sha": "8c0088678e7904ff9959052964e0fee13705eb6a"
+    "base_sha": "d2c12d392a7a39b83f1e51b02eab9aff28e756bf"
   }
 }
