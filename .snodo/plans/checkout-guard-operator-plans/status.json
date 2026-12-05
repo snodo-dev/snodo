@@ -13,13 +13,13 @@
       "spec_hash": "ed6a30e437748be3"
     },
     "2.1_operator-commits-of-other-plans-are-not-escapes": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "0fcaa66d75e1c585"
     },
     "2.2_queues-docs-narrowed-rule": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a9cab11b70c6b694"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/checkout-guard-operator-plans/integration",
-    "base_sha": "1c8024edcfc15794004b180abc266711ead52ecc"
+    "base_sha": "22333c321abf840514499d852589b1759f1bf22f"
   }
 }
