@@ -1,0 +1,22 @@
+{
+  "tasks": {
+    "1.1_blocked-plan-message-judges-each-wave": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5799a1d9c630c49d"
+    },
+    "1.2_docs-describe-when-delivery-happens": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "19ff3a237fd7f228"
+    },
+    "2.1_mcp-blocked-plan-instruction-judges-each-wave": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "57afdf83c6a9ee7f"
+    }
+  }
+}

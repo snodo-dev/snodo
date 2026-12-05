@@ -1,0 +1,15 @@
+intent: When a plan blocks, the output tells the operator truthfully which completed
+  waves are on the base branch and which are held until the queue or plan finishes,
+  and the docs describe when delivery happens.
+name: wave-delivery-report
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_blocked-plan-message-judges-each-wave
+  - 1.2_docs-describe-when-delivery-happens
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_mcp-blocked-plan-instruction-judges-each-wave
