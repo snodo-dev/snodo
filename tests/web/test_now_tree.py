@@ -116,3 +116,26 @@ def test_stale_recon_is_recent_signal_but_not_working(tmp_path: Path) -> None:
     assert result["liveness"] == "reporting_not_progressing"
     assert result["last_activity"] == NOW - 2 * 3600
     assert result["plans"] == []
+
+
+def test_queue_label_comes_from_latest_plan_run_record(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _plan(root, "queued", {"a": "in_progress"}, [["a"]], NOW - 10)
+    _plan(root, "ordinary", {"b": "in_progress"}, [["b"]], NOW - 20)
+    audit = root / ".snodo" / "audit.log"
+    audit.parent.mkdir(parents=True, exist_ok=True)
+    audit.write_text(
+        json.dumps({"event_type": "plan_run", "data": {
+            "plan_name": "queued", "trigger": "queue", "queue": "overnight"
+        }}) + "\n"
+        + json.dumps({"event_type": "plan_run", "data": {
+            "plan_name": "ordinary", "trigger": "cli"
+        }}) + "\n",
+        encoding="utf-8",
+    )
+
+    result = project_now_tree(root, NOW)
+    rows = {plan["name"]: plan for plan in result["plans"]}
+
+    assert rows["queued"]["queue_label"] == "via queue overnight"
+    assert "queue_label" not in rows["ordinary"]

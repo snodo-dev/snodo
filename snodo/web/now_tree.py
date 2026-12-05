@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from snodo.dashboard.providers import DashboardDataProvider
+from snodo.dashboard.liveness import tail_audit_events
 from snodo.web.recon_runs import project_recon_runs
 
 WINDOW_SECONDS = 24 * 60 * 60
@@ -47,6 +48,23 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
         jobs = provider.get_jobs("")
         plans_dir = root / ".snodo" / "plans"
         plan_dirs = {path.name: path for path in plans_dir.iterdir() if path.is_dir()} if plans_dir.exists() else {}
+
+        # Use the dashboard's bounded, lock-free audit tail. Apply events in
+        # order so a later non-queue plan_run clears an older queue label.
+        queues_by_plan: dict[str, str] = {}
+        audit_events, _ = tail_audit_events(root / ".snodo" / "audit.log")
+        for event in audit_events:
+            if event.get("event_type") != "plan_run":
+                continue
+            data = event.get("data") or {}
+            plan_name = data.get("plan_name") or data.get("name")
+            if not plan_name:
+                continue
+            queue = data.get("queue") if data.get("trigger") == "queue" else None
+            if queue:
+                queues_by_plan[str(plan_name)] = str(queue)
+            else:
+                queues_by_plan.pop(str(plan_name), None)
 
         # Preflight the records because the recon reader intentionally skips
         # individual unreadable files. In the tree, unreadable recon storage
@@ -124,8 +142,11 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
             current_wave = next((i for i, wave in enumerate(plan.get("waves") or [], 1)
                                  if any(plan_tasks.get(str(t), "pending") != "completed" for t in wave.get("tasks", []))),
                                 len(waves) if waves else 0)
-            recent_plans.append({"name": name, "current_wave": current_wave, "total_waves": len(waves),
-                                 "last_activity": last, "waves": waves})
+            row = {"name": name, "current_wave": current_wave, "total_waves": len(waves),
+                   "last_activity": last, "waves": waves}
+            if queue := queues_by_plan.get(name):
+                row["queue_label"] = f"via queue {queue}"
+            recent_plans.append(row)
 
         outside = []
         planned_ids = {str(task.get("task_id") or "") for task in tasks}
