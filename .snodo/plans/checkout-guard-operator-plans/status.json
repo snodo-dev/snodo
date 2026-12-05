@@ -4,13 +4,13 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "1882245dec16d794"
+      "spec_hash": "a5a6b68663900820"
     },
     "1.2_ignore-other-plans-authored-files": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "42862f7b8fd6fab0"
+      "spec_hash": "8d229dc2e183c5d9"
     },
     "2.1_operator-commits-of-other-plans-are-not-escapes": {
       "status": "pending",
@@ -24,5 +24,9 @@
       "depth": 0,
       "spec_hash": "a9cab11b70c6b694"
     }
+  },
+  "integration": {
+    "branch": "plan/checkout-guard-operator-plans/integration",
+    "base_sha": "2067420c5dd76de0dcad6a2f717007bc06e7aca9"
   }
 }
