@@ -19,7 +19,7 @@
       "spec_hash": "3b46c18b0b3c5c0e"
     },
     "2.2_token-stats-for-logs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "2186adca02e6a911"
@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/run-output-cleanup/integration",
-    "base_sha": "6a4208debd51257dbc580d623c27f5ce87d1b1ca"
+    "base_sha": "b14715973b91ce2ac99798aab26e6431f8d7cd97"
   }
 }
