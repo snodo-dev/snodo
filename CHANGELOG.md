@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Make `snodo logs` print the job usage table only when requested with `--token-stats`, without changing JSON usage fields. Fixes #1480
 - Add opt-in `--token-stats` to `snodo queue run` and forward it to every plan run. Fixes #1479
 - Show plan-run intent only once when runner stdout already contains its header. Fixes #1478
 

@@ -132,7 +132,9 @@ def test_task_job_text_logs_end_with_ordered_usage_including_failed_calls(capsys
         (job_dir / "stdout.log").write_text("job output\n")
 
         with patch("snodo.infrastructure.paths.require_project_root", return_value=tmp_dir):
-            assert logs_command(SimpleNamespace(composite_id="j_usage", watch=False)) == 0
+            assert logs_command(SimpleNamespace(
+                composite_id="j_usage", watch=False, token_stats=True,
+            )) == 0
 
     out = capsys.readouterr().out
     assert out.startswith("job output\n")
@@ -142,6 +144,53 @@ def test_task_job_text_logs_end_with_ordered_usage_including_failed_calls(capsys
         "coder: 20 | 4 | 2.0s | 2.0 C\n"
         "total: 35 | 7 | 3.5s | 2.0 C\n"
     )
+
+
+def test_task_job_usage_table_is_off_by_default(capsys):
+    import json
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        job_dir = Path(tmp_dir) / ".snodo" / "jobs" / "j_usage_default"
+        job_dir.mkdir(parents=True)
+        (job_dir / "task.json").write_text(json.dumps({"task_id": "1.1_usage"}))
+        (job_dir / "state.json").write_text(json.dumps({
+            "status": "completed",
+            "usage": [{"role": "coder", "input_tokens": 10, "output_tokens": 2}],
+        }))
+        (job_dir / "stdout.log").write_text("job output\n")
+
+        with patch("snodo.infrastructure.paths.require_project_root", return_value=tmp_dir):
+            assert logs_command(SimpleNamespace(
+                composite_id="j_usage_default", watch=False,
+            )) == 0
+
+    out = capsys.readouterr().out
+    assert out == "job output\n"
+    assert "Usage:" not in out
+
+
+def test_job_json_keeps_usage_fields_with_token_stats_flag_states(capsys):
+    import json
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        job_dir = Path(tmp_dir) / ".snodo" / "jobs" / "j_json_usage"
+        job_dir.mkdir(parents=True)
+        (job_dir / "task.json").write_text(json.dumps({"task_id": "1.1_usage"}))
+        (job_dir / "state.json").write_text(json.dumps({
+            "status": "completed",
+            "usage": [{"role": "coder", "input_tokens": 10, "output_tokens": 2}],
+        }))
+        (job_dir / "stdout.log").write_text("job output\n")
+
+        for token_stats in (False, True):
+            with patch("snodo.infrastructure.paths.require_project_root", return_value=tmp_dir):
+                assert logs_command(SimpleNamespace(
+                    composite_id="j_json_usage", json=True, token_stats=token_stats,
+                )) == 0
+            payload = json.loads(capsys.readouterr().out)
+            assert payload["usage"][0]["role"] == "coder"
+            assert payload["totals"]["input_tokens"] == 10
+            assert payload["by_role"][0]["output_tokens"] == 2
 
 
 def test_task_job_without_usage_has_no_usage_table(capsys):

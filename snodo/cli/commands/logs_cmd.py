@@ -55,9 +55,13 @@ def register(app: typer.Typer) -> None:
         composite_id: str = typer.Argument(..., help="Job ID (j_xxx) or Recon ID (rec_xxx)"),
         watch: bool = typer.Option(False, "--watch", "-w", help="Follow job logs or recon results until they finish"),
         json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
+        token_stats: bool = typer.Option(False, "--token-stats", help="Print job token usage summary"),
     ):
         """Show output for a job or recon by ID."""
-        args = SimpleNamespace(composite_id=composite_id, watch=watch, json=json_output)
+        args = SimpleNamespace(
+            composite_id=composite_id, watch=watch, json=json_output,
+            token_stats=token_stats,
+        )
         return logs_command(args)
 
 
@@ -693,7 +697,8 @@ def _show_job(project_root: str, job_id: str, args) -> int:
             state_data = json.loads(state_file.read_text())
     except Exception as e:
         _logger.debug("Could not refresh state.json for usage: %s", e)
-    _print_job_usage(state_data)
+    if bool(getattr(args, "token_stats", False)):
+        _print_job_usage(state_data)
     return result
 
 

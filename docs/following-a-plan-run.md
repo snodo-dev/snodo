@@ -100,8 +100,9 @@ every task completed or that every change merged.
 At the end of the plan run, Snodo prints a usage table from the plan job's
 per-call records, including failed attempts, when records exist. It groups
 rows by role (`coder`, each validator id, and `classifier`); with no records, no
-table is printed. `snodo logs <job_id>` also appends the job usage table after
-its text output. See [Following a run](following-a-run.md#end-of-run-usage-summary)
+table is printed. `snodo logs <job_id>` prints the job usage table after its
+text output only when requested with `--token-stats`; JSON usage fields are
+unaffected. See [Following a run](following-a-run.md#end-of-run-usage-summary)
 for an example.
 
 Plan tasks use a plan-owned integration branch. Passing tasks merge into it
