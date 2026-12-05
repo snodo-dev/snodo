@@ -91,7 +91,7 @@
       "spec_hash": "873177540586d249"
     },
     "7.1_guard-built-example-check": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8a828a7bfe82591b"
@@ -99,6 +99,6 @@
   },
   "integration": {
     "branch": "plan/snodo-guard-package/integration",
-    "base_sha": "bd46f638468e4e60a92db2908033d70f5704310b"
+    "base_sha": "f1216c73ad76cc5d1dddb680c764ead3b0cca701"
   }
 }
