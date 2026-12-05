@@ -11,6 +11,7 @@ import fcntl
 import json
 import logging
 import os
+import shutil
 import subprocess
 import tempfile
 import time
@@ -24,8 +25,11 @@ _JOURNAL_NAME = "snodo-branch-move-journal.jsonl"
 
 def _journal_path(project_root: str | Path) -> Path:
     root = Path(project_root).resolve()
+    git_executable = shutil.which("git")
+    if git_executable is None:
+        raise FileNotFoundError("git executable not found")
     result = subprocess.run(
-        ["git", "rev-parse", "--git-common-dir"],
+        [git_executable, "rev-parse", "--git-common-dir"],
         cwd=root,
         capture_output=True,
         text=True,
