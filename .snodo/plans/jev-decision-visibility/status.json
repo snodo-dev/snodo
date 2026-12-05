@@ -19,13 +19,13 @@
       "spec_hash": "f1e4adf1c87c9523"
     },
     "2.1_pass-distribution-and-show-runner-up": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "05e527b5e76492aa"
     },
     "2.2_shadow-report-spread": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c23083611fd6f729"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/jev-decision-visibility/integration",
-    "base_sha": "23fc7895cbf1b0dee36c2f8492ca6e12655d4bdd"
+    "base_sha": "2d8eb2fca2b842a1c024b2fab63e89ad5024baeb"
   }
 }
