@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Preserve Jev candidate probabilities, confidence, and task-text length in validator and coder shadow rows without storing task text. Fixes #1467
+
 - List Jev selection candidates without notes in `snodo models --check`. Fixes #1442
 - Start ADR validator judges with an opt-in ranked decision shortlist while retaining full directory access. Fixes #1466
 
