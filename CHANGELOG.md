@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add a small persisted journal of snodo-owned branch moves in the Git common directory. Fixes #1471
+
 - Show candidate wins, mean top probability, and Jev picks by task-text-size bucket in shadow reports. Fixes #1469
 
 - Show the Jev runner-up and pass distributions, confidence, and task-text lengths to shadow records for validator and coder selections. Fixes #1468
