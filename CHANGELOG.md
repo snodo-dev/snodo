@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Show candidate wins, mean top probability, and Jev picks by task-text-size bucket in shadow reports. Fixes #1469
+
 - Show the Jev runner-up and pass distributions, confidence, and task-text lengths to shadow records for validator and coder selections. Fixes #1468
 
 - Preserve Jev candidate probabilities, confidence, and task-text length in validator and coder shadow rows without storing task text. Fixes #1467

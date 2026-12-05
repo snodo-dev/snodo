@@ -123,3 +123,20 @@ def test_malformed_optional_fields_are_omitted_and_legacy_row_shape_is_unchanged
     }
     expected["agreement"] = "agree"
     assert old_path.read_text() == json.dumps(expected, ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
+def test_summary_reports_candidate_confidence_and_task_size_buckets():
+    rows = [
+        record(jev_pick="a", jev_probability=0.7, jev_probabilities={"a": 0.7, "b": 0.3}, task_text_length=100),
+        record(jev_pick="b", jev_probability=0.8, jev_probabilities={"a": 0.2, "b": 0.8}, task_text_length=600),
+        record(jev_pick="a", jev_probability=0.9, task_text_length=1500),
+        record(jev_pick="legacy", jev_probability=0.6),
+    ]
+    summary = summarize("recon", records=rows)
+    assert summary["candidate_wins"] == {"a": 2, "b": 1, "legacy": 1}
+    assert summary["mean_top_probability"] == 0.75
+    assert summary["task_size_buckets"] == {
+        "0-499": {"decisions": 1, "winners": {"a": 1}, "mean_top_probability": 0.7},
+        "500-999": {"decisions": 1, "winners": {"b": 1}, "mean_top_probability": 0.8},
+        "1000-1999": {"decisions": 1, "winners": {"a": 1}, "mean_top_probability": 0.9},
+    }

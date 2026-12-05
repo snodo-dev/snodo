@@ -60,9 +60,12 @@ def test_shadow_report_json_payload(tmp_path, capsys):
     payload = json.loads(capsys.readouterr().out)
     assert payload["schema"] == "snodo.models.shadow-report.v1"
     assert payload["ok"] is True
-    assert set(payload) == {"schema", "ok", "activity", "decisions", "agreement_counts", "agreement_rate", "abstain_reasons", "models"}
+    assert set(payload) == {"schema", "ok", "activity", "decisions", "agreement_counts", "agreement_rate", "abstain_reasons", "models", "candidate_wins", "mean_top_probability", "task_size_buckets"}
     assert payload["agreement_rate"] == 0.5
     assert [row["model"] for row in payload["models"]] == ["a-model", "b-model", "z-model"]
+    assert payload["candidate_wins"] == {"z-model": 1, "a-model": 1}
+    assert payload["mean_top_probability"] is None
+    assert payload["task_size_buckets"] == {}
 
 
 def test_shadow_report_json_empty_and_unknown_activity(tmp_path, capsys):
@@ -181,3 +184,18 @@ def test_shadow_report_includes_coder_text_and_json_activity(tmp_path, capsys):
     assert [row["activity"] for row in payload["activities"]] == [
         "recon", "coder", "validators",
     ]
+
+
+def test_shadow_report_prints_task_size_columns_when_fields_exist(tmp_path, capsys):
+    path = tmp_path / "shadow.jsonl"
+    rows = [
+        {**_row("recon", "m1", "m1", "agree"), "jev_probabilities": {"m1": 0.8, "m2": 0.2}, "jev_probability": 0.8, "task_text_length": 120},
+        {**_row("recon", "m2", "m2", "agree"), "jev_probabilities": {"m1": 0.3, "m2": 0.7}, "jev_probability": 0.7, "task_text_length": 700},
+    ]
+    path.write_text("\n".join(json.dumps(row) for row in rows))
+    assert models_shadow_report.models_shadow_report_command("recon", path) == 0
+    output = capsys.readouterr().out
+    assert "Candidate wins" in output
+    assert "Mean top probability: 75.0%" in output
+    assert "Picks by task text size" in output
+    assert "0-499" in output and "500-999" in output

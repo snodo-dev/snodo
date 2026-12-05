@@ -88,6 +88,9 @@ def _report_payload(activity: str, records: list) -> dict:
         "agreement_rate": report["agreement_rate"],
         "abstain_reasons": report["abstain_reasons"],
         "models": model_rows,
+        "candidate_wins": report["candidate_wins"],
+        "mean_top_probability": report["mean_top_probability"],
+        "task_size_buckets": report["task_size_buckets"],
     }
 
 
@@ -112,6 +115,17 @@ def _print_activity_report(activity: str, report: dict) -> int:
     _table("Model picks", ("Model", "Jev picks", "Scorer picks"), [
         (row["model"], row["jev_picks"], row["scorer_picks"]) for row in model_rows
     ])
+    _table("Candidate wins", ("Model", "Wins"), sorted(report["candidate_wins"].items()))
+    mean_probability = report["mean_top_probability"]
+    print(f"Mean top probability: {mean_probability:.1%}" if mean_probability is not None else "Mean top probability: unavailable")
+    buckets = report["task_size_buckets"]
+    if buckets:
+        bucket_rows = []
+        for bucket, values in buckets.items():
+            probability = values["mean_top_probability"]
+            winners = ", ".join(f"{model}: {count}" for model, count in sorted(values["winners"].items()))
+            bucket_rows.append((bucket, values["decisions"], winners or "—", f"{probability:.1%}" if probability is not None else "—"))
+        _table("Picks by task text size", ("Characters", "Decisions", "Winners", "Mean top probability"), bucket_rows)
     reasons = report["abstain_reasons"]
     if reasons:
         _table("Scorer abstain reasons", ("Reason", "Count"), sorted(reasons.items()))

@@ -103,6 +103,31 @@ def summarize(activity: str, records: Iterable[dict[str, Any]] | None = None,
                   if r.get("jev_decided_by") == "jev" and r.get("jev_pick") is not None)
     scorer = Counter(r["scorer_pick"] for r in selected
                      if r.get("scorer_pick") is not None)
+    top_probabilities = []
+    size_buckets: dict[str, dict[str, Any]] = {}
+    for row in selected:
+        probabilities = row.get("jev_probabilities")
+        top_probability = (
+            max(probabilities.values())
+            if isinstance(probabilities, dict) and probabilities
+            and all(isinstance(value, (int, float)) and not isinstance(value, bool)
+                    for value in probabilities.values())
+            else row.get("jev_probability")
+        )
+        if isinstance(top_probability, (int, float)) and not isinstance(top_probability, bool):
+            top_probabilities.append(float(top_probability))
+        length = row.get("task_text_length")
+        winner = row.get("jev_pick")
+        if isinstance(length, int) and not isinstance(length, bool) and length >= 0 and winner is not None:
+            bucket = _task_size_bucket(length)
+            aggregate = size_buckets.setdefault(bucket, {"decisions": 0, "winners": {}, "mean_top_probability": None, "_probabilities": []})
+            aggregate["decisions"] += 1
+            aggregate["winners"][winner] = aggregate["winners"].get(winner, 0) + 1
+            if isinstance(top_probability, (int, float)) and not isinstance(top_probability, bool):
+                aggregate["_probabilities"].append(float(top_probability))
+    for aggregate in size_buckets.values():
+        values = aggregate.pop("_probabilities")
+        aggregate["mean_top_probability"] = sum(values) / len(values) if values else None
     abstain_reasons = Counter(
         r.get("scorer_reason") or "unspecified"
         for r in selected
@@ -116,4 +141,18 @@ def summarize(activity: str, records: Iterable[dict[str, Any]] | None = None,
         "agreement_rate": counts["agree"] / comparisons if comparisons else None,
         "jev_picks": dict(jev),
         "scorer_picks": dict(scorer),
+        "candidate_wins": dict(jev),
+        "mean_top_probability": sum(top_probabilities) / len(top_probabilities) if top_probabilities else None,
+        "task_size_buckets": size_buckets,
     }
+
+
+def _task_size_bucket(length: int) -> str:
+    """Return a stable, human-readable bucket for task text size."""
+    if length < 500:
+        return "0-499"
+    if length < 1000:
+        return "500-999"
+    if length < 2000:
+        return "1000-1999"
+    return "2000+"
