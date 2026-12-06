@@ -78,5 +78,6 @@ experiments/results/
 # sdist staging left behind by a failed uv build
 /snodo-[0-9]*/
 
-# @snodo/guard build output
+# @snodo/guard build output and installed dependencies
 /packages/snodo-guard/dist/
+/packages/snodo-guard/node_modules/
