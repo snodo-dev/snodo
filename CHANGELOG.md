@@ -8,6 +8,15 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document the npm release path for @snodo/guard: trusted publisher setup, first publish, and recovery steps if publishing is missed or fails. Fixes #1497
+- Record every operator branch move made by the merge command, including the plan-record commit after delivery, without letting journaling failures fail the merge. Fixes #1473
+- Show the queue that started each plan as a read-only label in the local dashboard's Now view. Fixes #1470
+- Add a queue-triage step for checking inherited plans' referenced issues against main history before removing them. Fixes #1457
+- Add `snodo logs` (with JSON output) and `snodo dashboard` (with its web option) to the command reference, and a logs JSON section to the machine interface page. Fixes #1456
+- Document the live validator model-selection progress line, including decided_by and probability, in the following-a-run guide. Fixes #1455
+- Extend the models guide with validator selection: eligible validators, the minimum candidate list, override precedence, fallback order, and what `snodo models --check` verifies. Fixes #1454
+- Document coder model selection on the typesafe-decide integration page. Fixes #1453
+- Correct the protocol and configuration docs that said model selection is not used yet. Fixes #1451
 - Add npm discovery keywords and links to the @snodo/guard documentation and issue tracker. Fixes #1501
 - Install the @snodo/guard package from its lockfile in both release workflows. Fixes #1500
 - Track the @snodo/guard package LICENSE and npm lockfile, and ignore its node_modules. Fixes #1499
