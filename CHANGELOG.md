@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Publish @snodo/guard to npm with provenance from the release workflow. Fixes #1495
 - Archive the stale engine-isolation-and-retry-recovery plan, whose three fixes (#909, #910, #911) already landed through other plans. Fixes #1494
 - Enable the decision shortlist on the repository's own adr validator so it ranks `docs/decisions` records instead of reading them all. Fixes #1493
 - Clarify that other plans may be authored and committed while jobs run, while the running plan, protocol, and source files remain watched. Fixes #1492

@@ -68,3 +68,37 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}
+
+  publish-npm:
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    # npm matches trusted publishers by workflow file name; keep this file name
+    # in step with the registration on npm.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeba8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Install recent npm
+        run: npm install --global npm@11.5.1
+      - name: Install dependencies
+        working-directory: packages/snodo-guard
+        run: npm install
+      - name: Build guard package
+        working-directory: packages/snodo-guard
+        run: npm run build
+      - name: Publish to npm
+        env:
+          RELEASE_VERSION: ${{ github.ref_name }}
+        run: |
+          VERSION="${RELEASE_VERSION#v}"
+          if npm view "@snodo/guard@${VERSION}" version >/dev/null 2>&1; then
+            echo "@snodo/guard@${VERSION} is already published; skipping."
+            exit 0
+          fi
+          npm publish packages/snodo-guard --access public --provenance
