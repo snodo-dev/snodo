@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add a README to the published @snodo/guard npm package. Fixes #1498
 - Build @snodo/guard and run an npm publish dry run in the release dry-run workflow. Fixes #1496
 - Publish @snodo/guard to npm with provenance from the release workflow. Fixes #1495
 - Archive the stale engine-isolation-and-retry-recovery plan, whose three fixes (#909, #910, #911) already landed through other plans. Fixes #1494
