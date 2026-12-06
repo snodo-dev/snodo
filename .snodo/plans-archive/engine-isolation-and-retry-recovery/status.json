@@ -13,10 +13,13 @@
       "spec_hash": "8108b176b9a8d844"
     },
     "3.1_spec_replacement_unblocks_task": {
-      "status": "in_progress",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "cba1c82cbe5c7322"
+      "spec_hash": "cba1c82cbe5c7322",
+      "completed_by": "Ylli (via Claude orchestrator)",
+      "completed_at": "2026-12-06T14:21:28.032983+00:00",
+      "judged": false
     }
   },
   "integration": {
