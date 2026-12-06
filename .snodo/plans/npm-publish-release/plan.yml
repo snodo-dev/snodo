@@ -1,9 +1,10 @@
 intent: The release workflow publishes the six Python packages to PyPI on a version
   tag but nothing publishes the @snodo/guard npm package, so a user cannot install
   it. The maintainer decided the package is published from the GitHub release workflow
-  with provenance, under the @snodo npm scope which he owns. The first publish needs
-  an npm access token stored as a repository secret; after that a trusted publisher
-  can replace the token. Publishing must build the package first, because the package's
+  with provenance, under the @snodo npm scope which he owns. The first version (0.30.0)
+  was published by hand; the release workflow is registered as the package's npm trusted
+  publisher, so CI publishes without a token or repository secret. Publishing must build
+  the package first, because the package's
   built output is not committed, and a failure of the npm step must not undo or fail
   the PyPI release.
 name: npm-publish-release

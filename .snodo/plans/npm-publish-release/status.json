@@ -4,19 +4,19 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "d5923f6f2f8eb772"
+      "spec_hash": "c4464f47a8bd7caa"
     },
     "1.2_release-dry-run-npm": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "68f53a9c464348a6"
+      "spec_hash": "ef2e83232d4d916a"
     },
     "1.3_guard-publish-docs": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "1ed4b6fe43f7d371"
+      "spec_hash": "eb229968e2b2c32f"
     }
   }
 }
