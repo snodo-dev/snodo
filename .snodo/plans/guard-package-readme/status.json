@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_guard-readme": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6300ba808a9a1b8e"
@@ -10,19 +10,23 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "6b9cf82919914ae2"
+      "spec_hash": "c7a001f823d7fe09"
     },
     "2.1_release-installs-from-lockfile": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "913d69317b410b37"
+      "spec_hash": "87259ee0fad0dd8a"
     },
     "2.2_guard-package-metadata": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "d2912c103d48d29c"
+      "spec_hash": "9e9a16a3e0941da1"
     }
+  },
+  "integration": {
+    "branch": "plan/guard-package-readme/integration",
+    "base_sha": "757ca184ab3f9462fe192d4363f4887a30346322"
   }
 }
