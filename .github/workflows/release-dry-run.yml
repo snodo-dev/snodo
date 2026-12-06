@@ -28,8 +28,9 @@ jobs:
           git config --global init.defaultBranch main
       - name: Install dependencies
         run: uv sync --all-extras
-      # Keep the checks through the build step in sync with release.yml. Tag validation is not
-      # applicable here because this workflow runs against a branch commit.
+      # Keep the checks through the Python build in sync with release.yml. Tag validation is not
+      # applicable here because this workflow runs against a branch commit. The guard npm dry run
+      # below mirrors the release workflow npm publish job without trusted-publisher credentials.
       - name: Test suite
         run: uv run pytest tests/ -q -n auto --timeout=60
       - name: Lint (ruff)
@@ -46,3 +47,16 @@ jobs:
         run: uv run python scripts/enforce_cloud_schema.py
       - name: Build all packages
         run: uv build --all-packages
+      - uses: actions/setup-node@49933ea5288caeba8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Install recent npm
+        run: npm install --global npm@11.5.1
+      - name: Install guard dependencies
+        working-directory: packages/snodo-guard
+        run: npm install --no-package-lock
+      - name: Build guard package
+        working-directory: packages/snodo-guard
+        run: npm run build
+      - name: Dry run guard npm publish
+        run: npm publish ./packages/snodo-guard --access public --dry-run --force
