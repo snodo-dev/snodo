@@ -88,7 +88,7 @@ jobs:
         run: npm install --global npm@11.5.1
       - name: Install dependencies
         working-directory: packages/snodo-guard
-        run: npm install
+        run: npm ci
       - name: Build guard package
         working-directory: packages/snodo-guard
         run: npm run build

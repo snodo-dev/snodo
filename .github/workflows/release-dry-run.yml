@@ -54,7 +54,7 @@ jobs:
         run: npm install --global npm@11.5.1
       - name: Install guard dependencies
         working-directory: packages/snodo-guard
-        run: npm install --no-package-lock
+        run: npm ci
       - name: Build guard package
         working-directory: packages/snodo-guard
         run: npm run build
