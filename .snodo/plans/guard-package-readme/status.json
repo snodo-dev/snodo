@@ -1,0 +1,28 @@
+{
+  "tasks": {
+    "1.1_guard-readme": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6300ba808a9a1b8e"
+    },
+    "1.2_guard-package-hygiene": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6b9cf82919914ae2"
+    },
+    "2.1_release-installs-from-lockfile": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "913d69317b410b37"
+    },
+    "2.2_guard-package-metadata": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d2912c103d48d29c"
+    }
+  }
+}

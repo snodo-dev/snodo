@@ -1,0 +1,20 @@
+intent: The @snodo/guard page on npm shows no README, because the package has no README
+  and no tracked LICENSE, so a visitor cannot tell what it is or how to use it. The
+  package's lockfile is not tracked and its node_modules folder is not ignored, so
+  the release job installs whatever versions resolve on the day instead of the versions
+  tested. This plan gives the package a README, a tracked LICENSE, a tracked lockfile
+  that the release workflows install from, an ignored node_modules, and discoverability
+  metadata, so the next published version presents itself properly.
+name: guard-package-readme
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_guard-readme
+  - 1.2_guard-package-hygiene
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_release-installs-from-lockfile
+  - 2.2_guard-package-metadata
