@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Enable the decision shortlist on the repository's own adr validator so it ranks `docs/decisions` records instead of reading them all. Fixes #1493
 - Clarify that other plans may be authored and committed while jobs run, while the running plan, protocol, and source files remain watched. Fixes #1492
 - Allow unjournaled HEAD moves that only change operator-owned files of other plans or generated `.snodo` state. Fixes #1491
 - Ignore authored files of other plans when checking a host coder run for operator checkout changes. Fixes #1490

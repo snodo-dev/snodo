@@ -73,6 +73,8 @@ validators:
     validator_type: "architecture"
     evaluation_phase: "pre_execute"
     check_tool_access: true
+    decision_shortlist_path: "docs/decisions"
+    decision_shortlist_limit: 8
     tools:
       - "read_file"
       - "list_files"
