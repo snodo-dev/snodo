@@ -22,5 +22,16 @@
   },
   "devDependencies": {
     "typescript": "^5.8.3"
+  },
+  "keywords": [
+    "guardrails",
+    "validators",
+    "LLM",
+    "agents",
+    "protocol"
+  ],
+  "homepage": "https://github.com/snodo-dev/snodo/blob/main/docs/guard.md",
+  "bugs": {
+    "url": "https://github.com/snodo-dev/snodo/issues"
   }
 }

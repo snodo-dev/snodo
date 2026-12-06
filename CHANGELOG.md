@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add npm discovery keywords and links to the @snodo/guard documentation and issue tracker. Fixes #1501
 - Install the @snodo/guard package from its lockfile in both release workflows. Fixes #1500
 - Track the @snodo/guard package LICENSE and npm lockfile, and ignore its node_modules. Fixes #1499
 - Add a README to the published @snodo/guard npm package. Fixes #1498
