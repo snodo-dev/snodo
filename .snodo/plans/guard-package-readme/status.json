@@ -13,13 +13,13 @@
       "spec_hash": "c7a001f823d7fe09"
     },
     "2.1_release-installs-from-lockfile": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "87259ee0fad0dd8a"
     },
     "2.2_guard-package-metadata": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9e9a16a3e0941da1"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/guard-package-readme/integration",
-    "base_sha": "e000d048d315f45ced2d9faf9be0ea79c360545d"
+    "base_sha": "c4bf826d5072e1c9eff9112e45c2e112cf64248d"
   }
 }
