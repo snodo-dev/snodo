@@ -7,7 +7,7 @@
       "spec_hash": "6300ba808a9a1b8e"
     },
     "1.2_guard-package-hygiene": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c7a001f823d7fe09"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/guard-package-readme/integration",
-    "base_sha": "757ca184ab3f9462fe192d4363f4887a30346322"
+    "base_sha": "e000d048d315f45ced2d9faf9be0ea79c360545d"
   }
 }
