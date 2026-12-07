@@ -1015,3 +1015,12 @@ def test_old_style_plan_dict_is_unaffected():
         "intent": "Legacy intent",
         "waves": [{"id": 1, "depends_on": [], "tasks": ["task-1"]}],
     }
+
+
+def test_validator_reasoning_effort_defaults_and_validates():
+    validator = Validator(validator_id="v1", validator_type="architecture")
+    assert validator.reasoning_effort is None
+    for effort in ("low", "medium", "high"):
+        assert Validator(validator_id="v1", validator_type="architecture", reasoning_effort=effort).reasoning_effort == effort
+    with pytest.raises(ValidationError):
+        Validator(validator_id="v1", validator_type="architecture", reasoning_effort="extreme")

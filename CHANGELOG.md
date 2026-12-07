@@ -8,6 +8,17 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add optional `reasoning_effort` configuration for LLM validators and per-validator overrides. Fixes #1520
+- Honour decision shortlist limits up to eight records, with fuller excerpts for the top three within an 8,000-character budget. Fixes #1519
+- Recognize repeated summarize_directory calls for the same normalized path and point to the earlier result. Fixes #1505
+- Invite validator tool loops to batch independent reads in a single turn. Fixes #1504
+- Add a read-only ADR validator speed report for usage records, including validation turns, timing, context growth, and provider/model breakdowns. Fixes #1503
+
+- Check that every SHA-pinned GitHub Action exists upstream before release tagging. Fixes #1517
+
+- Add a local workflow-lint command that uses the zizmor version pinned in CI, with authenticated online audits when possible. Fixes #1516
+
+- Add a focused post-bump test runner for version-sensitive release checks. Fixes #1515
 
 - Add Plans and History summary widgets to the terminal dashboard. Fixes #1514
 

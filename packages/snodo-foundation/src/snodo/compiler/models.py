@@ -243,6 +243,11 @@ class Validator(BaseModel):
             "wave containing the task; outside a plan, the task is its own wave."
         ),
     )
+    reasoning_effort: Optional[Literal["low", "medium", "high"]] = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Optional provider reasoning effort for this validator (low, medium, high).",
+    )
     model: Optional[str] = Field(
         default=None,
         description="Optional LLM model override for this validator. "

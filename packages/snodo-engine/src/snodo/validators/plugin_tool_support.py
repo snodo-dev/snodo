@@ -9,6 +9,12 @@ from typing import Any, Mapping
 from snodo.validators.tool_registry import ValidatorToolContext, _default_registry
 
 
+BATCHED_READ_INSTRUCTION = (
+    "When several reads are independent, request them together in one turn; "
+    "read one at a time only when the next read depends on the last result.\n"
+)
+
+
 def configured_tools(validator_spec: Any) -> dict[str, Mapping[str, Any]]:
     """Return configured plugin tool names and their options."""
     configured: dict[str, Mapping[str, Any]] = {}

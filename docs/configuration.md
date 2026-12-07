@@ -247,7 +247,10 @@ errors and does not set task recovery or task retry limits. See the
 
 The `llm` section is optional and validated against a strict schema: unknown
 keys are errors. Role models fall back to top-level `model`. A protocol
-validator's own `model` setting takes precedence over the configured role model.
+validator's own `model` setting takes precedence over the configured role model. Its
+optional `reasoning_effort` setting overrides the role-level setting. Per-validator
+reasoning effort is passed to the provider only when set; providers which do not
+support it may ignore it.
 
 | Key | Default | Description |
 |---|---:|---|
@@ -265,6 +268,7 @@ validator's own `model` setting takes precedence over the configured role model.
 | `llm.validator.fallback` | `[]` | Ordered fallback models for validator and classifier calls. |
 | `llm.validator.max_tokens` | `1500` | Validator completion token budget; minimum 1. |
 | `llm.validator.max_tool_turns` | `6` | Validator read-tool turn limit (1–200). |
+| `llm.validator.reasoning_effort` | unset | Optional reasoning effort (`low`, `medium`, or `high`); passed to the provider only when set, and providers that do not support it may ignore it. |
 | `llm.validator_llm.model` | unset | Legacy-compatible validator role model; falls back to `model`. |
 | `llm.classifier.model` | unset | Classifier model; falls back to `model`. |
 | `llm.classifier.max_tokens` | `500` | Classifier completion token budget; minimum 1. |

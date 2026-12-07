@@ -853,6 +853,20 @@ class TestPostExecuteToolLoop:
         assert any("preloaded decision record docs/decisions/ADR-1.md" in item for item in result.examined)
         rank.assert_called_once_with(context.task.spec, context.workspace_mcp, "docs/decisions")
 
+    def test_tool_loop_prompt_invites_batched_independent_reads(self, security_validator):
+        validator = LLMValidator(self._make_post_validator(security_validator), _make_completion_fn())
+        context = self._make_post_context(validator._completion_fn, MagicMock(), MagicMock())
+
+        prompt = validator._build_tool_loop_prompt(context, {"read_file"})
+        instruction = (
+            "When several reads are independent, request them together in one turn; "
+            "read one at a time only when the next read depends on the last result."
+        )
+
+        assert instruction in prompt
+        assert prompt.count(instruction) == 1
+        assert prompt.index(instruction) > prompt.index("## Instructions")
+
     def test_shortlist_disabled_or_empty_preserves_prompt(self, security_validator, monkeypatch):
         validator = LLMValidator(self._make_post_validator(security_validator), _make_completion_fn())
         context = self._make_post_context(validator._completion_fn, MagicMock(), MagicMock())

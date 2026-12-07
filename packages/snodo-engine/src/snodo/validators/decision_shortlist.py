@@ -7,9 +7,10 @@ from typing import Any, Dict, List
 _MAX_RECORDS = 200
 _MAX_RECORD_CHARS = 100_000
 _MAX_RECORD_SIZE = 10_000
-_MAX_RESULTS = 5
+_MAX_RESULTS = 8
+_MAX_TOP_EXCERPT_CHARS = 1_200
 _MAX_EXCERPT_CHARS = 500
-_MAX_TOTAL_CHARS = 2_500
+_MAX_TOTAL_CHARS = 8_000
 _TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
 _DECISION_RE = re.compile(r"^#{1,6}\s+Decision\s*$", re.IGNORECASE | re.MULTILINE)
 _HEADING_RE = re.compile(r"^#{1,6}\s+", re.MULTILINE)
@@ -52,7 +53,7 @@ def _sections(text: str):
 
 
 def rank_decision_records(spec_text: str, workspace: Any, directory: str) -> List[Dict[str, str]]:
-    """Return up to five records ranked against *spec_text*, or [] on failure.
+    """Return up to eight records ranked against *spec_text*, or [] on failure.
 
     The workspace is accessed only through its read/list methods. The FTS index
     is temporary and in-memory; failures intentionally leave the caller's
@@ -75,7 +76,7 @@ def rank_decision_records(spec_text: str, workspace: Any, directory: str) -> Lis
             text = text[:remaining]
             consumed += len(text)
             title, status, decision = _sections(text)
-            rows.append((path, title, status, decision[:_MAX_EXCERPT_CHARS], text))
+            rows.append((path, title, status, decision, text))
         for path, title, status, excerpt, text in rows:
             connection.execute("INSERT INTO records VALUES (?, ?, ?, ?)", (path, title, status, text))
         ranked = connection.execute(
@@ -85,9 +86,10 @@ def rank_decision_records(spec_text: str, workspace: Any, directory: str) -> Lis
         ).fetchall()
         result: List[Dict[str, str]] = []
         total = 0
-        for path, title, status, _indexed, _score in ranked:
+        for rank, (path, title, status, _indexed, _score) in enumerate(ranked):
             row = next((entry for entry in rows if entry[0] == path), None)
-            excerpt = row[3] if row else ""
+            excerpt_limit = _MAX_TOP_EXCERPT_CHARS if rank < 3 else _MAX_EXCERPT_CHARS
+            excerpt = row[3][:excerpt_limit] if row else ""
             item = {"path": path, "title": title, "status": status, "excerpt": excerpt}
             size = sum(len(value) for value in item.values())
             if total + size > _MAX_TOTAL_CHARS:

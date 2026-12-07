@@ -615,3 +615,25 @@ def test_coder_and_recon_string_candidates_keep_names_unchanged(section):
         role = getattr(load_llm_config(config_dir=tmpdir), section)
     assert role.model_names() == ["first/model", "second/model"]
     assert role.model_notes() == {}
+
+
+@pytest.mark.parametrize("effort", ["low", "medium", "high"])
+def test_validator_reasoning_effort_config_round_trips(effort):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text(f"llm:\n  validator:\n    reasoning_effort: {effort}\n")
+        assert load_llm_config(config_dir=tmpdir).validator.reasoning_effort == effort
+
+
+def test_validator_reasoning_effort_defaults_to_unset():
+    from snodo.infrastructure.config import ValidatorConfig
+
+    assert ValidatorConfig().reasoning_effort is None
+
+
+def test_invalid_validator_reasoning_effort_names_allowed_values():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text("llm:\n  validator:\n    reasoning_effort: extreme\n")
+        with pytest.raises(ConfigLoadError) as error:
+            load_llm_config(config_dir=tmpdir)
+    message = str(error.value)
+    assert "low" in message and "medium" in message and "high" in message

@@ -1,31 +1,31 @@
 {
   "tasks": {
     "1.1_adr-speed-report": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "538bf35c5f2227fd"
     },
     "1.2_batched-reads-instruction": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ab86fe1c36147160"
     },
     "1.3_summary-repeat-recognition": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a7ad3a8b276af84a"
     },
     "1.4_shortlist-limit-and-excerpts": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5fb6cdd6c1f7b13a"
     },
     "2.1_reasoning-effort-config-key": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d39ed36ed71085df"
@@ -42,5 +42,9 @@
       "depth": 0,
       "spec_hash": "10d111deb6a2e900"
     }
+  },
+  "integration": {
+    "branch": "plan/adr-speed-2/integration",
+    "base_sha": "f2b0a1af6cdee1abfdeee188d30281df52a95ec9"
   }
 }

@@ -129,6 +129,28 @@ def test_read_memory_tracker_list_files_dedup():
     assert tracker.check_read("list_files", {"path": "./src/"}) == 1
 
 
+def test_read_memory_tracker_summarize_directory_dedup():
+    """Repeated directory summaries dedupe by normalized path."""
+    from snodo.coders.litellm import ReadMemoryTracker
+
+    tracker = ReadMemoryTracker()
+    assert tracker.check_read("summarize_directory", {"directory": "src"}) is None
+    tracker.record_read("summarize_directory", {"directory": "src"}, turn_idx=4)
+
+    assert tracker.check_read("summarize_directory", {"directory": "src"}) == 4
+    assert tracker.check_read("summarize_directory", {"directory": "./src/"}) == 4
+    assert tracker.check_read("summarize_directory", {"directory": "other"}) is None
+
+
+def test_summarize_directory_repeat_pointer_matches_listing_style():
+    """Summary repeats use the existing directory listing pointer wording."""
+    msg = format_repeat_read_response("summarize_directory", {"directory": "src"}, 4)
+    assert msg == (
+        "Directory 'src' was already listed using summarize_directory in Turn 4. "
+        "Refer to the tool response from Turn 4 for its contents."
+    )
+
+
 def test_repeated_identical_search_does_not_repeat():
     """A search_string call repeated across turns dedupes, regardless of how the
     optional default `directory` is spelled (Fixes #184)."""
