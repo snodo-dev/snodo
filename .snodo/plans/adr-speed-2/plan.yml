@@ -1,0 +1,36 @@
+intent: 'The pre-execute ADR validator is the largest validator cost. Usage records
+  for the last 14 days show 6,132 ADR calls and about 71,000 seconds of model time;
+  a validation takes a median of 20 turns, the context grows about 3,500 tokens a
+  turn (each read_file result stays in the transcript) and ends at 60,000 to 100,000
+  tokens, and turns beyond 30 account for half the time. The judge loop handles several
+  tool calls in one response but nothing asks the model to batch independent reads,
+  summarize_directory repeats are not recognised as repeats, the shortlist is capped
+  at 5 records of 500 characters even though the protocol asks for 8, and there is
+  no way to ask a validator for lower reasoning effort. This plan makes the cheap,
+  verdict-neutral changes first: a report that reproduces these measurements so each
+  change can be judged, an instruction that invites batched reads for every tool-using
+  validator, repeat recognition for summarize_directory, a shortlist that honours
+  its configured limit with fuller excerpts for the top records, and an optional per-validator
+  reasoning-effort setting that stays unset until an operator turns it on. Nothing
+  changes a verdict rule, and no state, status, severity, halt type or audit event
+  is added. llm_validator.py is on the file-length baseline, so no task may grow it.'
+name: adr-speed-2
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_adr-speed-report
+  - 1.2_batched-reads-instruction
+  - 1.3_summary-repeat-recognition
+  - 1.4_shortlist-limit-and-excerpts
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_reasoning-effort-config-key
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_send-reasoning-effort
+  - 3.2_long-context-benchmark

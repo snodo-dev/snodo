@@ -1,0 +1,46 @@
+{
+  "tasks": {
+    "1.1_adr-speed-report": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "538bf35c5f2227fd"
+    },
+    "1.2_batched-reads-instruction": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ab86fe1c36147160"
+    },
+    "1.3_summary-repeat-recognition": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a7ad3a8b276af84a"
+    },
+    "1.4_shortlist-limit-and-excerpts": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5fb6cdd6c1f7b13a"
+    },
+    "2.1_reasoning-effort-config-key": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d39ed36ed71085df"
+    },
+    "3.1_send-reasoning-effort": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "acff0821735c4c04"
+    },
+    "3.2_long-context-benchmark": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "10d111deb6a2e900"
+    }
+  }
+}
