@@ -1,13 +1,13 @@
 {
   "tasks": {
     "1.1_usage-stats-aggregation": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c34039b6fe7da9b6"
     },
     "1.2_usage-stats-table": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9307b672ea136ada"
@@ -30,5 +30,9 @@
       "depth": 0,
       "spec_hash": "3afd12ffa76a3bd4"
     }
+  },
+  "integration": {
+    "branch": "plan/models-usage-stats/integration",
+    "base_sha": "eb3e8658816e4d8cec890a39e895d614bcec6749"
   }
 }
