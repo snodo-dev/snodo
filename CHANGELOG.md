@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add a stable in-flight plan tree with glyph-coded task progress, validator detail, and filtering. Fixes #1512
+
 - Add theme-aware terminal dashboard state and metric tiles with in-place updates and optional sparklines. Fixes #1511
 
 - Add JSON-friendly dashboard delivery and gate history summaries using the web dashboard metrics. Fixes #1509
