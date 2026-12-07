@@ -34,6 +34,7 @@ def register(app: typer.Typer) -> None:
             False, "--benchmark",
             help="Time a fixed prompt against the selected model; use --benchmark <provider>/<model>. Calls may be billed or use a subscription.",
         ),
+        context_tokens: Optional[int] = typer.Option(None, "--context-tokens", min=1, help="Prepend a deterministic context of 1,000–200,000 estimated tokens."),
         benchmark_runs: int = typer.Option(
             1, "--benchmark-runs", min=1, max=_MAX_BENCHMARK_RUNS,
             help=f"Number of sequential benchmark calls (1-{_MAX_BENCHMARK_RUNS}).",
@@ -76,6 +77,7 @@ def register(app: typer.Typer) -> None:
             benchmark=benchmark,
             benchmark_model=benchmark_model,
             benchmark_runs=benchmark_runs,
+            context_tokens=context_tokens,
             set_baseline=set_baseline,
             compare=compare,
             benchmark_run=benchmark_run,
@@ -1199,6 +1201,17 @@ def models_benchmark_command(args) -> int:
         return 1
 
     prompt = _load_benchmark_prompt()
+    context_tokens = getattr(args, "context_tokens", None)
+    if context_tokens is not None and not 1000 <= context_tokens <= 200000:
+        message = "--context-tokens must be between 1,000 and 200,000."
+        if getattr(args, "json", False):
+            from snodo.cli.json_output import emit_error
+            return emit_error("models-benchmark", message, 1)
+        print(message, file=sys.stderr)
+        return 1
+    if context_tokens is not None:
+        from snodo.cli.commands.models_benchmark_context import make_context_prefix
+        prompt = make_context_prefix(model, context_tokens) + prompt
     runs = getattr(args, "benchmark_runs", 1)
     if runs < 1 or runs > _MAX_BENCHMARK_RUNS:
         if getattr(args, "json", False):
@@ -1216,12 +1229,17 @@ def models_benchmark_command(args) -> int:
 
     json_mode = getattr(args, "json", False)
     if not json_mode:
-        _print_benchmark_intent(model, prompt, runs)
+        _print_benchmark_intent(model, prompt, runs * (2 if context_tokens is not None else 1))
+        if context_tokens is not None:
+            print(f"  context: approximately {context_tokens:,} tokens; each route runs cold then cache-warm")
     results = []
     samples = []
-    for run_number in range(1, runs + 1):
+    call_count = runs * (2 if context_tokens is not None else 1)
+    for run_number in range(1, call_count + 1):
         try:
             result = _run_benchmark_call(model, prompt)
+            if context_tokens is not None:
+                result["context_pass"] = "cold" if run_number % 2 else "cache-warm"
             results.append(result)
             samples.append({"run": run_number, "ok": True, **result})
         except Exception as e:
@@ -1242,7 +1260,10 @@ def models_benchmark_command(args) -> int:
         from snodo.cli.json_output import emit_json
         return emit_json(_benchmark_json_payload(model, prompt, samples, runs))
 
-    if runs == 1:
+    if context_tokens is not None:
+        from snodo.cli.commands.models_benchmark_context import print_context_results
+        print_context_results(model, results)
+    elif runs == 1:
         _print_benchmark_report(model, prompt, results[0])
     else:
         _print_benchmark_distribution(model, prompt, results, runs)

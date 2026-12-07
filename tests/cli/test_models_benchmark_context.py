@@ -1,0 +1,95 @@
+"""Tests for opt-in long-context benchmark support."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from snodo.cli.commands.models_benchmark_context import make_context_prefix, print_context_results
+
+
+def _counter(model, text):
+    return len(text.split())
+
+
+def test_context_prefix_is_deterministic_and_near_target():
+    first = make_context_prefix("fake/model", 1000, _counter)
+    second = make_context_prefix("fake/model", 1000, _counter)
+    assert first == second
+    assert abs(_counter("fake/model", first) - 1000) <= 100
+
+
+def test_unset_context_does_not_change_prompt():
+    from snodo.cli.commands.models_cmd import _load_benchmark_prompt
+    assert _load_benchmark_prompt().startswith("Write a Python implementation")
+
+
+def test_context_results_report_each_metric(capsys):
+    result = {
+        "context_pass": "cold", "time_to_first_token": 1.25,
+        "wall_seconds": 4.5, "overall_tok_per_sec": 20.0, "prompt_tokens": 1200,
+    }
+    print_context_results("fake/model", [result, {**result, "context_pass": "cache-warm"}])
+    output = capsys.readouterr().out
+    assert "cold" in output and "cache-warm" in output
+    assert "1.25s" in output and "4.50s" in output and "20.0 output tok/s" in output
+    assert "provider input tokens 1200" in output
+
+
+def _benchmark_args(context_tokens=None):
+    return SimpleNamespace(
+        provider="fake", benchmark_model=None, id=None, id_contains=None,
+        benchmark_runs=1, context_tokens=context_tokens, json=False,
+    )
+
+
+def _prepare_command(monkeypatch, calls):
+    from snodo.cli.commands import models_benchmark_name, models_cmd
+    monkeypatch.setattr(models_benchmark_name, "resolve_benchmark_name", lambda args: ("fake", None))
+    monkeypatch.setattr(models_benchmark_name, "select_benchmark_model", lambda *args: "fake/model")
+    monkeypatch.setattr(models_cmd, "_load_benchmark_prompt", lambda: "original prompt")
+    def capture(model, prompt):
+        calls.append((model, prompt))
+        return {
+            "time_to_first_token": 0.5, "wall_seconds": 1.0,
+            "overall_tok_per_sec": 10.0, "prompt_tokens": 1001,
+            "output_tokens": 10, "counts_basis": "provider-reported usage",
+            "decode_tok_per_sec": 10.0, "reasoning_tokens": None, "answer_tokens": None,
+            "time_to_first_answer_token": 0.5,
+        }
+    monkeypatch.setattr(models_cmd, "_run_benchmark_call", capture)
+
+
+def test_context_option_runs_two_identical_prefix_calls(monkeypatch, capsys):
+    from snodo.cli.commands.models_cmd import models_benchmark_command
+    calls = []
+    _prepare_command(monkeypatch, calls)
+    monkeypatch.setattr(
+        "snodo.cli.commands.models_benchmark_context.make_context_prefix",
+        lambda model, n: "fixed filler ",
+    )
+    assert models_benchmark_command(_benchmark_args(1000)) == 0
+    assert len(calls) == 2
+    assert calls[0] == calls[1]
+    output = capsys.readouterr().out
+    assert "cold" in output and "cache-warm" in output
+    assert "provider input tokens 1001" in output
+
+
+@pytest.mark.parametrize("value", [999, 200001])
+def test_context_option_rejects_out_of_range(monkeypatch, capsys, value):
+    from snodo.cli.commands.models_cmd import models_benchmark_command
+    calls = []
+    _prepare_command(monkeypatch, calls)
+    assert models_benchmark_command(_benchmark_args(value)) == 1
+    assert not calls
+    assert "between 1,000 and 200,000" in capsys.readouterr().err
+
+
+def test_unset_context_sends_original_prompt(monkeypatch, capsys):
+    from snodo.cli.commands.models_cmd import models_benchmark_command
+    calls = []
+    _prepare_command(monkeypatch, calls)
+    assert models_benchmark_command(_benchmark_args()) == 0
+    assert len(calls) == 1
+    assert calls[0][1] == "original prompt"
+    capsys.readouterr()
