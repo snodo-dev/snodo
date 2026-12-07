@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add a focused post-bump test runner for version-sensitive release checks. Fixes #1515
+
 - Add JSON-friendly dashboard delivery and gate history summaries using the web dashboard metrics. Fixes #1509
 
 - Add plain dashboard snapshots for in-flight plans, validator progress, waiting tasks, and recent outcomes. Fixes #1508
