@@ -5,7 +5,10 @@ from typing import Any, Optional
 
 def resolve_reasoning_effort(validator: Any, global_value: Any) -> Optional[str]:
     """Prefer the validator override; otherwise use the global validator setting."""
-    return getattr(validator, "reasoning_effort", None) or global_value
+    override = getattr(validator, "reasoning_effort", None)
+    return override if override in {"low", "medium", "high"} else (
+        global_value if global_value in {"low", "medium", "high"} else None
+    )
 
 
 def provider_request_params(model: str, effort: Optional[str]) -> dict[str, str]:
