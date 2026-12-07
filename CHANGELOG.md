@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add a responsive terminal dashboard Now view for current work, operator waits, and recent outcomes. Fixes #1530
 - Add `snodo dashboard --json` to print one versioned snapshot without starting an interface. Fixes #1529
 - Assemble a versioned, JSON-friendly dashboard snapshot with lazy Textual imports. Fixes #1528
 
