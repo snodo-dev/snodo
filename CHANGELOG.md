@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add `snodo models --usage-stats` with role/window filters and machine-readable JSON output. Fixes #1525
 - Render model usage statistics as an aligned, readable summary and route table. Fixes #1524
 - Add stable JSON-friendly model usage statistics aggregation for validator records. Fixes #1523
 - Add a synthetic ADR-judge model benchmark fixture, request tool definition, and verdict scoring. Fixes #1521

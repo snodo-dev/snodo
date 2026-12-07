@@ -50,7 +50,7 @@ def _empty(root, days, role):
     from snodo.cli.json_output import schema_name
 
     return {
-        "schema": schema_name("models usage-stats"),
+        "schema": schema_name("models-usage-stats"),
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "window_days": days, "role": role, "empty": True,
         "overall": {"calls": 0, "input_tokens": 0, "cache_hit_pct": 0.0, "model_seconds": 0.0},
@@ -136,7 +136,7 @@ def build_usage_stats(project_root, days=14, role="validator:adr"):
                        "output_tokens_per_second": round(output / route_seconds, 1) if route_seconds else 0.0,
                        "time_share_pct": round(route_seconds / total_seconds * 100, 1) if total_seconds else 0.0})
     routes.sort(key=lambda item: item["time_share_pct"], reverse=True)
-    return {"schema": schema_name("models usage-stats"), "generated_at": datetime.now(timezone.utc).isoformat(),
+    return {"schema": schema_name("models-usage-stats"), "generated_at": datetime.now(timezone.utc).isoformat(),
             "window_days": days, "role": role, "empty": False,
             "overall": {"calls": len(matches), "input_tokens": round(total_input),
                         "cache_hit_pct": round(sum(_number(r, "cache_read_tokens") for r in matches) / total_input * 100, 1) if total_input else 0.0,
