@@ -20,14 +20,14 @@ def build_snapshot(project_root: str | Path, provider=None) -> dict:
         "waiting": None, "outcomes": None, "plans": None,
         "history": None, "notes": [],
     }
-    plans = _section(result, "plans", provider.get_plans, [])
-    liveness = _section(result, "liveness", provider.get_liveness_snapshot, {})
+    plans = _section(result, "plans", provider.get_plans)
+    liveness = _section(result, "liveness", provider.get_liveness_snapshot)
     if plans is not None and liveness is not None:
         result["header"] = _section(
             result, "header", lambda: snapshot_tiles.header_state(liveness))
         result["tiles"] = _section(
             result, "tiles", lambda: snapshot_tiles.metric_tiles(liveness, plans))
-        jobs = _section(result, "jobs", lambda: provider.get_jobs(""), [])
+        jobs = _section(result, "jobs", lambda: provider.get_jobs(""))
         if jobs is not None:
             run_data = _section(result, "runs", lambda: snapshot_runs.build_run_snapshot(
                 liveness, plans, jobs, {}, datetime.now(timezone.utc).timestamp()))

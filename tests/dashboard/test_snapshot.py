@@ -36,3 +36,15 @@ def test_failed_builder_is_none_and_reported(tmp_path, monkeypatch):
 def test_snapshot_import_does_not_require_textual():
     code = "import sys; sys.modules['textual'] = None; import snodo.dashboard.snapshot"
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def test_failed_liveness_section_does_not_report_idle_state(tmp_path, monkeypatch):
+    def fail(*args, **kwargs):
+        raise OSError("unreadable")
+
+    monkeypatch.setattr("snodo.dashboard.snapshot.DashboardDataProvider.get_liveness_snapshot", fail)
+    snapshot = build_snapshot(tmp_path)
+    assert snapshot["header"] is None
+    assert snapshot["tiles"] is None
+    assert snapshot["in_flight"] is None
+    assert any(note.startswith("liveness section failed:") for note in snapshot["notes"])
