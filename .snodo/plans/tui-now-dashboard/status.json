@@ -1,19 +1,19 @@
 {
   "tasks": {
     "1.1_snapshot-state-tiles": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3a43eab73eed1398"
     },
     "1.2_snapshot-runs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d41161c1a5cbf7c4"
     },
     "1.3_snapshot-history": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "eab96410deeb5c6f"
@@ -102,5 +102,9 @@
       "depth": 0,
       "spec_hash": "d876129c3b0295a3"
     }
+  },
+  "integration": {
+    "branch": "plan/tui-now-dashboard/integration",
+    "base_sha": "4da5571b9df81a7eb5f2282ceed9bfe727f2c288"
   }
 }
