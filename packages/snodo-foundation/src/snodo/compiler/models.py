@@ -245,6 +245,7 @@ class Validator(BaseModel):
     )
     reasoning_effort: Optional[Literal["low", "medium", "high"]] = Field(
         default=None,
+        exclude_if=lambda value: value is None,
         description="Optional provider reasoning effort for this validator (low, medium, high).",
     )
     model: Optional[str] = Field(
