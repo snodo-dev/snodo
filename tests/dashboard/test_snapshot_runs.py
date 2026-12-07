@@ -1,0 +1,62 @@
+"""Tests for plain dashboard run snapshots."""
+
+from snodo.dashboard.snapshot_runs import build_run_snapshot, parse_validator_progress
+
+
+NOW = 1_700_000_100.0
+
+
+def test_running_plan_with_validator_progress_and_queue():
+    result = build_run_snapshot(
+        {"runs_all": [{"kind": "task", "run_id": "a", "status": "running",
+                       "started_at": NOW - 20, "phase": "validate", "description": "Build it"}],
+         "tail_events": [{"event_type": "plan_run", "data": {
+             "plan_name": "release", "trigger": "queue", "queue": "nightly"}}]},
+        [{"name": "release", "waves": [{"tasks": ["a", "b"]}],
+          "tasks": {"a": "in_progress", "b": "pending"}}],
+        [{"job_id": "job-1", "task_ref": "a", "started_at": NOW - 20}],
+        {"job-1": "    lint: model selected gpt-4 (decided_by=score, p=0.91, runner_up=claude (p=0.80))\n"
+                   "    lint: started (model gpt-4)\n    lint: finished\n"}, NOW,
+    )
+    plan = result["in_flight"][0]
+    assert plan["queue"] == "nightly"
+    assert plan["elapsed_seconds"] == 20
+    assert [segment["status"] for segment in plan["segments"]] == ["in_progress", "pending"]
+    assert plan["tasks"][0]["phase"] == "validate"
+    assert plan["tasks"][0]["validators"] == [{
+        "validator_id": "lint", "model": "gpt-4", "decided_by": "score",
+        "probability": 0.91, "runner_up": "claude", "state": "done",
+    }]
+
+
+def test_plan_without_validator_lines_has_no_entries():
+    result = build_run_snapshot({"runs_all": []}, [{"name": "p", "waves": [],
+                                "tasks": {"t": "queued"}}], [], {}, NOW)
+    assert result["in_flight"][0]["tasks"][0]["validators"] == []
+
+
+def test_truncated_log_keeps_unavailable_fields_none():
+    parsed = parse_validator_progress("    qa: started (model local)\n    partial tail")
+    assert parsed == [{"validator_id": "qa", "model": "local", "decided_by": None,
+                       "probability": None, "runner_up": None, "state": "running"}]
+
+
+def test_empty_project():
+    assert build_run_snapshot({}, [], [], {}, NOW) == {
+        "in_flight": [], "waiting": [], "outcomes": []}
+
+
+def test_waiting_and_recent_outcomes_use_recorded_values():
+    result = build_run_snapshot({
+        "attention": {"awaiting": [{"task_ref": "p:a", "awaits": "authorization", "waited_seconds": 35}]},
+        "runs_all": [
+            {"kind": "task", "run_id": "old", "status": "failed", "started_at": 10,
+             "duration_seconds": 8, "cost_total": 1.5, "completed_at": 18, "validator_id": "guard"},
+            {"kind": "task", "run_id": "new", "status": "completed", "started_at": 20,
+             "duration_seconds": 4, "cost_total": None, "completed_at": 24},
+        ]}, [], [], {}, NOW)
+    assert result["waiting"] == [{"task_id": "p:a", "label": "authorization", "waited_seconds": 35.0}]
+    assert [row["task_id"] for row in result["outcomes"]] == ["new", "old"]
+    assert result["outcomes"][1]["outcome"] == "failed"
+    assert result["outcomes"][1]["validator"] == "guard"
+    assert result["outcomes"][1]["cost"] == 1.5

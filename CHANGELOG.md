@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+- Add plain dashboard snapshots for in-flight plans, validator progress, waiting tasks, and recent outcomes. Fixes #1508
 - Add a plain dashboard snapshot builder for computed header state and metric tiles. Fixes #1507
 
 ## [0.31.0] — 2026-12-06
