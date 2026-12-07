@@ -19,31 +19,31 @@
       "spec_hash": "eab96410deeb5c6f"
     },
     "2.1_snapshot-assembly": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ad0bd8343992fd7c"
     },
     "2.2_widget-tiles": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b5fd5abacb7ab766"
     },
     "2.3_widget-flight": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e933f9b2f7a4ad54"
     },
     "2.4_widget-outcomes-waiting": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e65b20399a3a9f60"
     },
     "2.5_widget-plans-history": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "86fd491076d85f00"
@@ -105,6 +105,6 @@
   },
   "integration": {
     "branch": "plan/tui-now-dashboard/integration",
-    "base_sha": "4da5571b9df81a7eb5f2282ceed9bfe727f2c288"
+    "base_sha": "aa3ecbccc24cb5d77caff5aa7b3e0c51caf53d08"
   }
 }
