@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add a local workflow-lint command that uses the zizmor version pinned in CI, with authenticated online audits when possible. Fixes #1516
+
 - Add a focused post-bump test runner for version-sensitive release checks. Fixes #1515
 
 - Add JSON-friendly dashboard delivery and gate history summaries using the web dashboard metrics. Fixes #1509
