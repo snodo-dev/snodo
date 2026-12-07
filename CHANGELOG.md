@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add a plain dashboard snapshot builder for computed header state and metric tiles. Fixes #1507
 
 ## [0.31.0] — 2026-12-06
 - Document the npm release path for @snodo/guard: trusted publisher setup, first publish, and recovery steps if publishing is missed or fails. Fixes #1497
