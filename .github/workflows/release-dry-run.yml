@@ -52,7 +52,8 @@ jobs:
           node-version: 22
           package-manager-cache: false
       - name: Install recent npm
-        run: npm install --global npm@11.5.1
+        # Exact pin: npm trusted publishing needs npm >= 11.5.1, and Node 22 ships an older npm.
+        run: npm install --global npm@11.5.1  # zizmor: ignore[adhoc-packages]
       - name: Install guard dependencies
         working-directory: packages/snodo-guard
         run: npm ci
