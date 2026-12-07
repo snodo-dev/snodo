@@ -25,7 +25,7 @@
       "spec_hash": "5fb6cdd6c1f7b13a"
     },
     "2.1_reasoning-effort-config-key": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d39ed36ed71085df"
@@ -45,6 +45,6 @@
   },
   "integration": {
     "branch": "plan/adr-speed-2/integration",
-    "base_sha": "5c28d5d2405006fd11a927c6d11e676d50cedf81"
+    "base_sha": "f2b0a1af6cdee1abfdeee188d30281df52a95ec9"
   }
 }
