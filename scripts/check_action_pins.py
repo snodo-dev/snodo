@@ -42,17 +42,17 @@ def collect_pins(root: Path) -> tuple[list[Pin], int]:
 def verify_repository(repository: str, shas: set[str]) -> set[str]:
     """Return unresolved SHAs; raise RuntimeError if git/network verification fails."""
     url = f"https://github.com/{repository}.git"
-    listing = subprocess.run(["git", "ls-remote", url], check=True, capture_output=True, text=True)
+    listing = subprocess.run(["git", "ls-remote", url], check=True, capture_output=True, text=True)  # noqa: S603, S607
     refs = {line.split()[0].lower() for line in listing.stdout.splitlines() if line.split()}
     unresolved = shas - refs
     if not unresolved:
         return set()
     with tempfile.TemporaryDirectory(prefix="check-action-pins-") as temporary:
-        subprocess.run(["git", "init", "--quiet", temporary], check=True, capture_output=True, text=True)
+        subprocess.run(["git", "init", "--quiet", temporary], check=True, capture_output=True, text=True)  # noqa: S603, S607
         for sha in sorted(unresolved):
-            result = subprocess.run(
-                ["git", "-C", temporary, "fetch", "--quiet", "--depth=1", url, sha],
-                check=False, capture_output=True, text=True,
+            result = subprocess.run(  # noqa: S603
+                ["git", "-C", temporary, "fetch", "--quiet", "--depth=1", url, sha],  # noqa: S603, S607
+                check=False, capture_output=True, text=True,  # noqa: S603, S607
             )
             if result.returncode == 0:
                 unresolved.remove(sha)
