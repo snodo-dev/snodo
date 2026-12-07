@@ -1,0 +1,50 @@
+intent: 'The terminal dashboard (`snodo dashboard --cli`) does not refresh on its
+  own, has no queue or phase view, shows validator model choices only as raw log text,
+  and is split across Cockpit, Sessions, Plans, Protocol and Settings screens that
+  read as a pile of tables. An operator watching a run wants one calm screen that
+  answers what is running now, how far along it is, what needs them and what just
+  finished. This plan rebuilds the terminal dashboard as a Now-first screen: a state
+  chip, four metric tiles, the in-flight plan tree with phase and per-validator model
+  lines, a waiting-on-you strip and a recent-outcomes table, with Plans and History
+  as the only other tabs, refreshing every couple of seconds with freeze, theme, open-in-browser,
+  filter and help keys. The data comes from a versioned JSON snapshot (`snodo dashboard
+  --json`) so the screen, its tests and any future client read one document. It stays
+  in Python and Textual and adds no state, status, severity, halt type or audit event.'
+name: tui-now-dashboard
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_snapshot-state-tiles
+  - 1.2_snapshot-runs
+  - 1.3_snapshot-history
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_snapshot-assembly
+  - 2.2_widget-tiles
+  - 2.3_widget-flight
+  - 2.4_widget-outcomes-waiting
+  - 2.5_widget-plans-history
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_dashboard-json-flag
+  - 3.2_now-view
+  - 3.3_dashboard-theme
+  - 3.4_dashboard-help
+  - 3.5_dashboard-browser-link
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_dashboard-shell
+  - 4.2_terminal-dashboard-docs
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_remove-old-screens
+  - 5.2_docs-cleanup

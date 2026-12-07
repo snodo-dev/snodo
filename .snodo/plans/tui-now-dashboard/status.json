@@ -1,0 +1,106 @@
+{
+  "tasks": {
+    "1.1_snapshot-state-tiles": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3a43eab73eed1398"
+    },
+    "1.2_snapshot-runs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d41161c1a5cbf7c4"
+    },
+    "1.3_snapshot-history": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "eab96410deeb5c6f"
+    },
+    "2.1_snapshot-assembly": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ad0bd8343992fd7c"
+    },
+    "2.2_widget-tiles": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b5fd5abacb7ab766"
+    },
+    "2.3_widget-flight": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e933f9b2f7a4ad54"
+    },
+    "2.4_widget-outcomes-waiting": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e65b20399a3a9f60"
+    },
+    "2.5_widget-plans-history": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "86fd491076d85f00"
+    },
+    "3.1_dashboard-json-flag": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "beb3f2c1947ff9a1"
+    },
+    "3.2_now-view": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "034cd41ef6e9dab4"
+    },
+    "3.3_dashboard-theme": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "572253f89865ff23"
+    },
+    "3.4_dashboard-help": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9f2fe1cf24b4cbdb"
+    },
+    "3.5_dashboard-browser-link": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0abd6b7e37399888"
+    },
+    "4.1_dashboard-shell": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "488eeb9d112c16ce"
+    },
+    "4.2_terminal-dashboard-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "12c2f1dfc4644e9b"
+    },
+    "5.1_remove-old-screens": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "30d51c47e551e965"
+    },
+    "5.2_docs-cleanup": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d876129c3b0295a3"
+    }
+  }
+}
