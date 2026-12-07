@@ -49,31 +49,31 @@
       "spec_hash": "86fd491076d85f00"
     },
     "3.1_dashboard-json-flag": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "beb3f2c1947ff9a1"
     },
     "3.2_now-view": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "034cd41ef6e9dab4"
     },
     "3.3_dashboard-theme": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "572253f89865ff23"
     },
     "3.4_dashboard-help": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9f2fe1cf24b4cbdb"
     },
     "3.5_dashboard-browser-link": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "0abd6b7e37399888"
@@ -105,6 +105,6 @@
   },
   "integration": {
     "branch": "plan/tui-now-dashboard/integration",
-    "base_sha": "4291a6e5851f746db4295889a9533fa80a78c50b"
+    "base_sha": "8a8479e7655a9b3cfe381661389bd1f0c9ad72b8"
   }
 }
