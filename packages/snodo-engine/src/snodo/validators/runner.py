@@ -33,6 +33,7 @@ from snodo.validators.change import build_change_context
 from snodo.validators.context import ValidatorContext
 from snodo.validators.verdict_cache import compute_verdict_question, question_key
 from snodo.validators.verdict_reuse import reused_result
+from snodo.validators import reasoning_effort
 
 logger = logging.getLogger(__name__)
 
@@ -347,7 +348,7 @@ def dispatch_validator(
                     max_tokens=getattr(context, "max_tokens", None),
                     max_tool_turns=getattr(context, "max_tool_turns", None),
                     decision_shortlist_path=getattr(context, "decision_shortlist_path", None),
-                    decision_shortlist_limit=getattr(context, "decision_shortlist_limit", None),
+                    decision_shortlist_limit=getattr(context, "decision_shortlist_limit", None), reasoning_effort=reasoning_effort.resolve_reasoning_effort(v, getattr(context, "reasoning_effort", None)),
                 )
                 key = question_key(question)
                 cached = cache.get(key)
@@ -596,7 +597,7 @@ def run_validators(
 
     # Build each fallback independently so provider binding and task headers
     # use the model actually requested, including for per-validator overrides.
-    fallback_models = list(getattr(_vcfg, "fallback", None) or [])
+    context.reasoning_effort, fallback_models = _vcfg.reasoning_effort, list(getattr(_vcfg, "fallback", None) or [])
     base_completion = getattr(completion_fn, "func", None)
     model_alternatives = []
     if fallback_models and base_completion is not None:
@@ -787,7 +788,7 @@ def run_validators(
             if completion_fn is not None and effective_model != default_model and ctx.completion_fn is None:
                 futures[executor.submit(_completion_binding_error, v, effective_model)] = v.validator_id
                 continue
-            ctx.max_tool_turns = v.max_tool_turns or _vcfg.max_tool_turns
+            ctx.max_tool_turns, ctx.reasoning_effort = v.max_tool_turns or _vcfg.max_tool_turns, reasoning_effort.resolve_reasoning_effort(v, _vcfg.reasoning_effort)
             ctx.decision_shortlist_path = v.decision_shortlist_path
             ctx.decision_shortlist_limit = v.decision_shortlist_limit
             future = executor.submit(_dispatch_with_progress, v, ctx)
@@ -951,7 +952,7 @@ def run_validators(
                 verdict_sink(v.validator_id, result)
             results_by_id[v.validator_id] = result
             continue
-        ctx.max_tool_turns = v.max_tool_turns or _vcfg.max_tool_turns
+        ctx.max_tool_turns, ctx.reasoning_effort = v.max_tool_turns or _vcfg.max_tool_turns, reasoning_effort.resolve_reasoning_effort(v, _vcfg.reasoning_effort)
         try:
             result = dispatch_fn(v, ctx, reg)
         except Exception as e:  # noqa: BLE001

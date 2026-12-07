@@ -65,6 +65,7 @@ from snodo.validators.plugin_tool_support import (
 )
 from snodo.validators.registry import _default_registry
 from snodo.validators.verdict_subject import reject_wrong_subject, subject_instruction
+from snodo.validators import reasoning_effort
 from snodo.infrastructure.config import DEFAULT_MODEL
 from snodo.coders.litellm import ReadMemoryTracker, _normalize_path_arg, format_repeat_read_response
 from snodo.validators.llm_provider_errors import (
@@ -271,7 +272,7 @@ class LLMValidator(ValidatorBase):
             if ctx_tokens is not None:
                 self.completion_tokens = ctx_tokens
             self._job_id = getattr(context, "job_id", "") or ""
-            self._task_id = getattr(context, "task_id", "") or ""
+            self._task_id, self._reasoning_effort = getattr(context, "task_id", "") or "", getattr(context, "reasoning_effort", None)
             self._depth = getattr(context.task, "depth", 0) or 0
             self._attempt = (getattr(context.task, "depth", 0) or 0) + 1
 
@@ -518,6 +519,7 @@ class LLMValidator(ValidatorBase):
                     "messages": messages,
                     "tools": turn_tools,
                     "max_tokens": completion_tokens,
+                    **reasoning_effort.provider_request_params(self.model, getattr(self, "_reasoning_effort", None)),
                     "metadata": {
                         "job_id": self._job_id or "unknown",
                         "task_id": self._task_id or "unknown",
@@ -1255,7 +1257,7 @@ class LLMValidator(ValidatorBase):
             # reaches litellm.
             "_configured_model": self.model,
             "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": self.completion_tokens,
+            "max_tokens": self.completion_tokens, **reasoning_effort.provider_request_params(self.model, getattr(self, "_reasoning_effort", None)),
             "metadata": {
                 "job_id": self._job_id or "unknown", "task_id": self._task_id or "unknown",
                 "role": f"validator:{self.validator_spec.validator_id}",
@@ -1289,7 +1291,7 @@ class LLMValidator(ValidatorBase):
             "_configured_model": self.model,
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": self.completion_tokens,
-            "response_format": ValidatorResult,
+            "response_format": ValidatorResult, **reasoning_effort.provider_request_params(self.model, getattr(self, "_reasoning_effort", None)),
             "metadata": {
                 "job_id": self._job_id or "unknown", "task_id": self._task_id or "unknown",
                 "role": f"validator:{self.validator_spec.validator_id}",

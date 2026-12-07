@@ -86,6 +86,7 @@ def compute_verdict_question(
     decision_shortlist_limit: Any = None,
     subject_kind: str = "",
     subject_id: str = "",
+    reasoning_effort: Any = None,
 ) -> Dict[str, Any]:
     """Describe exactly the keyed question without persisting sensitive inputs.
 
@@ -111,6 +112,8 @@ def compute_verdict_question(
         "max_tokens": max_tokens,
         "max_tool_turns": max_tool_turns,
     }
+    if reasoning_effort is not None:
+        question["reasoning_effort"] = reasoning_effort
     if decision_shortlist_path is not None or decision_shortlist_limit is not None:
         question["decision_shortlist_path"] = decision_shortlist_path
         question["decision_shortlist_limit"] = decision_shortlist_limit

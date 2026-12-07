@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Send configured validator reasoning effort to supported provider routes and distinguish it in verdict-cache keys. Fixes #1536
 - Open the local web dashboard from the terminal dashboard and stop it on exit. Fixes #1533
 - Add a friendly keyboard and terminology help overlay to the terminal dashboard. Fixes #1532
 - Add switchable dark and light terminal dashboard themes with a teal accent. Fixes #1531
