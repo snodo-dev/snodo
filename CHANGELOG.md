@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add a read-only ADR validator speed report for usage records, including validation turns, timing, context growth, and provider/model breakdowns. Fixes #1503
 
 ## [0.31.0] — 2026-12-06
 - Document the npm release path for @snodo/guard: trusted publisher setup, first publish, and recovery steps if publishing is missed or fails. Fixes #1497
