@@ -8,7 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
-- Honour decision shortlist limits up to eight records, with fuller excerpts for the top three within an 8,000-character budget. Fixes #1506
+- Honour decision shortlist limits up to eight records, with fuller excerpts for the top three within an 8,000-character budget. Fixes #1519
 - Recognize repeated summarize_directory calls for the same normalized path and point to the earlier result. Fixes #1505
 - Invite validator tool loops to batch independent reads in a single turn. Fixes #1504
 - Add a read-only ADR validator speed report for usage records, including validation turns, timing, context growth, and provider/model breakdowns. Fixes #1503
