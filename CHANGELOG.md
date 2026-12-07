@@ -12,6 +12,17 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Invite validator tool loops to batch independent reads in a single turn. Fixes #1504
 - Add a read-only ADR validator speed report for usage records, including validation turns, timing, context growth, and provider/model breakdowns. Fixes #1503
 
+- Check that every SHA-pinned GitHub Action exists upstream before release tagging. Fixes #1517
+
+- Add a local workflow-lint command that uses the zizmor version pinned in CI, with authenticated online audits when possible. Fixes #1516
+
+- Add a focused post-bump test runner for version-sensitive release checks. Fixes #1515
+
+- Add JSON-friendly dashboard delivery and gate history summaries using the web dashboard metrics. Fixes #1509
+
+- Add plain dashboard snapshots for in-flight plans, validator progress, waiting tasks, and recent outcomes. Fixes #1508
+- Add a plain dashboard snapshot builder for computed header state and metric tiles. Fixes #1507
+
 ## [0.31.0] — 2026-12-06
 - Document the npm release path for @snodo/guard: trusted publisher setup, first publish, and recovery steps if publishing is missed or fails. Fixes #1497
 - Record every operator branch move made by the merge command, including the plan-record commit after delivery, without letting journaling failures fail the merge. Fixes #1473

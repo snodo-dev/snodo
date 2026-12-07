@@ -1,19 +1,19 @@
 {
   "tasks": {
     "1.1_post-bump-version-tests": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "edcade0b835a4ccb"
     },
     "1.2_workflow-lint-script": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "4b6209948b475799"
     },
     "1.3_action-pin-check": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "67cd2088db295510"
@@ -24,5 +24,9 @@
       "depth": 0,
       "spec_hash": "c241c3dfe8006069"
     }
+  },
+  "integration": {
+    "branch": "plan/release-postbump-checks/integration",
+    "base_sha": "be7f5843bb9ef678970edabc0db820f233522599"
   }
 }
