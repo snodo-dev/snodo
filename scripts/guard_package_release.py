@@ -32,6 +32,7 @@ def check_release(root: Path) -> list[str]:
         errors.append(f"Could not verify npm pack --dry-run contents: {exc}.")
         return errors
     expected = {"package.json"}
+    expected.update(name for name in ("LICENSE", "README.md") if (package_dir / name).is_file())
     dist = package_dir / "dist"
     if dist.is_dir():
         expected.update(p.relative_to(package_dir).as_posix() for p in dist.rglob("*") if p.is_file())
