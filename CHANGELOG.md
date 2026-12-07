@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add a friendly keyboard and terminology help overlay to the terminal dashboard. Fixes #1532
 - Add switchable dark and light terminal dashboard themes with a teal accent. Fixes #1531
 - Add a responsive terminal dashboard Now view for current work, operator waits, and recent outcomes. Fixes #1530
 - Add `snodo dashboard --json` to print one versioned snapshot without starting an interface. Fixes #1529
