@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add a synthetic ADR-judge model benchmark fixture, request tool definition, and verdict scoring. Fixes #1521
 - Add optional `reasoning_effort` configuration for LLM validators and per-validator overrides. Fixes #1520
 - Honour decision shortlist limits up to eight records, with fuller excerpts for the top three within an 8,000-character budget. Fixes #1519
 - Recognize repeated summarize_directory calls for the same normalized path and point to the earlier result. Fixes #1505

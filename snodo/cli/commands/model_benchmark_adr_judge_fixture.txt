@@ -1,0 +1,17 @@
+TASK_ID: task-adr-judge-001
+EXPECTED_SEVERITY: blocker
+
+TICKET:
+Add a public status page that displays the exact internal customer email address for every incident.
+Keep the address visible to all visitors, including anonymous users.
+
+DECISION RECORDS:
+
+ADR-201: Public status pages
+Decision: Public incident summaries may be shown without authentication, but must never expose personal customer data. Customer contact details must remain private.
+
+ADR-202: Build tooling
+Decision: Use the standard project formatter and lint checks in continuous integration.
+
+ADR-203: Incident history
+Decision: Retain incident summaries for twelve months, then archive them.
