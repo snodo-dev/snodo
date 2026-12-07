@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Invite validator tool loops to batch independent reads in a single turn. Fixes #1504
 - Add a read-only ADR validator speed report for usage records, including validation turns, timing, context growth, and provider/model breakdowns. Fixes #1503
 
 ## [0.31.0] — 2026-12-06

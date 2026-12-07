@@ -59,7 +59,7 @@ from snodo.validators.change import change_block_for, ensure_change_context
 from snodo.validators.context import ValidatorContext, ValidatorBase
 from snodo.validators.plugin_tool_support import (
     configured_tools, offer_definitions, execute_plugin_tool, is_tool_argument_error,
-    tool_access_instruction,
+    tool_access_instruction, BATCHED_READ_INSTRUCTION,
     execute_builtin_tool,
     workspace_root,
 )
@@ -876,7 +876,7 @@ class LLMValidator(ValidatorBase):
             "As you approach this limit, return a verdict based on the evidence you have gathered.\n",
             "An incomplete verdict from a judge who acted responsibly is preferable to running out of turns.\n",
             "\n", "## Instructions\n", "Evaluate against EACH criterion.\n",
-            "Use tools to read files if needed.\n",
+            "Use tools to read files if needed.\n" + BATCHED_READ_INSTRUCTION,
             tool_access_instruction(self.validator_spec),
             "Then call submit_verdict with severity in [\"pass\", \"warn\", \"blocker\"]\n",
             "and a concise justification.\n",
