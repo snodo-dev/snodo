@@ -51,6 +51,6 @@
   },
   "integration": {
     "branch": "plan/adr-speed-2/integration",
-    "base_sha": "96d2cae4814b3de37b37f04d8011360d92c77b4e"
+    "base_sha": "0a2ce49c709f7732bbba503d9d9c066ec968eb8c"
   }
 }
