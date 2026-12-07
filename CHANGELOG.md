@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add JSON-friendly dashboard delivery and gate history summaries using the web dashboard metrics. Fixes #1509
+
 - Add plain dashboard snapshots for in-flight plans, validator progress, waiting tasks, and recent outcomes. Fixes #1508
 - Add a plain dashboard snapshot builder for computed header state and metric tiles. Fixes #1507
 
