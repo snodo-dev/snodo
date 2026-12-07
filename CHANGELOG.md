@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+## [0.31.0] — 2026-12-06
 - Document the npm release path for @snodo/guard: trusted publisher setup, first publish, and recovery steps if publishing is missed or fails. Fixes #1497
 - Record every operator branch move made by the merge command, including the plan-record commit after delivery, without letting journaling failures fail the merge. Fixes #1473
 - Show the queue that started each plan as a read-only label in the local dashboard's Now view. Fixes #1470
