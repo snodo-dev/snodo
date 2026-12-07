@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_adr-judge-fixture-and-scoring": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "05ce7d438af0ffbe"
@@ -12,5 +12,9 @@
       "depth": 0,
       "spec_hash": "db71bb20933b262a"
     }
+  },
+  "integration": {
+    "branch": "plan/adr-judge-benchmark/integration",
+    "base_sha": "5c1704039219417ff45c7495ee405cb74df4d467"
   }
 }
