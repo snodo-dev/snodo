@@ -64,8 +64,7 @@ from snodo.validators.plugin_tool_support import (
     workspace_root,
 )
 from snodo.validators.registry import _default_registry
-from snodo.validators.verdict_subject import reject_wrong_subject, subject_instruction
-from snodo.validators import reasoning_effort
+from snodo.validators import reasoning_effort, verdict_subject
 from snodo.infrastructure.config import DEFAULT_MODEL
 from snodo.coders.litellm import ReadMemoryTracker, _normalize_path_arg, format_repeat_read_response
 from snodo.validators.llm_provider_errors import (
@@ -443,7 +442,7 @@ class LLMValidator(ValidatorBase):
             system_prompt += "".join(section)
         # Append outside the overridable prompt builder so acceptance and any
         # other submit_verdict judge receive the same binding in both phases.
-        system_prompt += subject_instruction(context.task.id)
+        system_prompt += verdict_subject.subject_instruction(context.task.id)
         if missing_plugins:
             system_prompt += (
                 "\nUnavailable configured validator plugin tools (not installed): "
@@ -518,8 +517,7 @@ class LLMValidator(ValidatorBase):
                     "_configured_model": self.model,
                     "messages": messages,
                     "tools": turn_tools,
-                    "max_tokens": completion_tokens,
-                    **reasoning_effort.provider_request_params(self.model, getattr(self, "_reasoning_effort", None)),
+                    "max_tokens": completion_tokens, **reasoning_effort.provider_request_params(self.model, getattr(self, "_reasoning_effort", None)),
                     "metadata": {
                         "job_id": self._job_id or "unknown",
                         "task_id": self._task_id or "unknown",
@@ -1028,7 +1026,7 @@ class LLMValidator(ValidatorBase):
                     self.validator_spec.validator_id, type(e).__name__, e,
                 )
                 return None
-            rejection = reject_wrong_subject(args, expected_task_id, self.validator_spec.validator_id)
+            rejection = verdict_subject.reject_wrong_subject(args, expected_task_id, self.validator_spec.validator_id)
             if rejection is not None:
                 _logger.warning("Validator %s: %s", self.validator_spec.validator_id, rejection.justification)
                 return rejection

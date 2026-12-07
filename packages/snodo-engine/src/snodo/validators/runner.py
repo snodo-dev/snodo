@@ -789,8 +789,7 @@ def run_validators(
                 futures[executor.submit(_completion_binding_error, v, effective_model)] = v.validator_id
                 continue
             ctx.max_tool_turns, ctx.reasoning_effort = v.max_tool_turns or _vcfg.max_tool_turns, reasoning_effort.resolve_reasoning_effort(v, getattr(_vcfg, "reasoning_effort", None))
-            ctx.decision_shortlist_path = v.decision_shortlist_path
-            ctx.decision_shortlist_limit = v.decision_shortlist_limit
+            ctx.decision_shortlist_path, ctx.decision_shortlist_limit = v.decision_shortlist_path, v.decision_shortlist_limit
             future = executor.submit(_dispatch_with_progress, v, ctx)
             futures[future] = v.validator_id
 
