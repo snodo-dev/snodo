@@ -1,0 +1,23 @@
+intent: A release is tagged only after checks that the tag run will repeat have passed
+  on the bumped tree. Today make release runs the gate before the version bump, so
+  a test that depends on the workspace version, a workflow lint finding, or a mistyped
+  action pin is found only after the tag is pushed (v0.29.0 and v0.31.0 both failed
+  this way, and 0.31.0 needed its tag moved). This plan adds three small checks, a
+  bounded set of version-sensitive tests, the workflow lint with the version pinned
+  in ci.yml, and a check that every pinned action SHA resolves, and runs them in make
+  release after the bump and before the commit and tag. No state, status, severity,
+  halt type or audit event is added; the checks fail closed with a clear message and
+  leave the uncommitted bump exactly as the existing release recipe already describes.
+name: release-postbump-checks
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_post-bump-version-tests
+  - 1.2_workflow-lint-script
+  - 1.3_action-pin-check
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_release-recipe-wiring
