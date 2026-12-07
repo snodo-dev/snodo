@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Recognize repeated summarize_directory calls for the same normalized path and point to the earlier result. Fixes #1505
 - Invite validator tool loops to batch independent reads in a single turn. Fixes #1504
 - Add a read-only ADR validator speed report for usage records, including validation turns, timing, context growth, and provider/model breakdowns. Fixes #1503
 

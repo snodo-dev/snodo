@@ -66,6 +66,7 @@ _READ_TOOLS = frozenset({
     "read_lines",
     "list_files",
     "list_directory",
+    "summarize_directory",
     "ls",
     "git_show",
     "read_diff_between_refs",
@@ -136,7 +137,7 @@ class ReadMemoryTracker:
                         return turn_idx
 
         # 4. Directory listing check
-        if tool_name in ("list_files", "list_directory", "ls"):
+        if tool_name in ("list_files", "list_directory", "summarize_directory", "ls"):
             dir_path = _normalize_path_arg(args, self._project_root) or "."
             if dir_path in self.dir_listings:
                 return self.dir_listings[dir_path]
@@ -167,7 +168,7 @@ class ReadMemoryTracker:
                     self.file_ranges[path] = []
                 self.file_ranges[path].append((req_start, req_end, turn_idx))
 
-        if tool_name in ("list_files", "list_directory", "ls"):
+        if tool_name in ("list_files", "list_directory", "summarize_directory", "ls"):
             dir_path = _normalize_path_arg(args, self._project_root) or "."
             if dir_path not in self.dir_listings:
                 self.dir_listings[dir_path] = turn_idx
@@ -252,7 +253,7 @@ def format_repeat_read_response(tool_name: str, args: Dict[str, Any], prev_turn:
                 f"File '{target}' ({range_str}) was already fetched using {tool_name} in Turn {prev_turn}. "
                 f"Refer to the tool response from Turn {prev_turn} for its content."
             )
-    if tool_name in ("list_files", "list_directory", "ls"):
+    if tool_name in ("list_files", "list_directory", "summarize_directory", "ls"):
         dir_name = target or "."
         return (
             f"Directory '{dir_name}' was already listed using {tool_name} in Turn {prev_turn}. "
