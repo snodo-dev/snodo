@@ -332,6 +332,30 @@ represented by `null`, including `difference` when either side is missing.
 | `justifications` | object | `{baseline, candidate}` justification values |
 | `metrics` | object | metric pairs for `elapsed_seconds`, `input_tokens`, `output_tokens`, and `cost`; each has `baseline`, `candidate`, and `difference`, all `number \| null` |
 
+### `snodo dashboard --json`
+
+Schema: `snodo.dashboard.v1`
+
+Prints one snapshot of the current project and exits without starting the terminal
+or web interface. The option cannot be combined with `--web`, `--port`, or
+`--root`. Sections unavailable because their source data could not be read are
+`null`; `notes` explains unavailable sections and known omissions. `notes` is
+always an array and may be empty.
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `schema` | string | `snodo.dashboard.v1` |
+| `generated_at` | string | UTC timestamp when the snapshot was assembled |
+| `project` | string | project display name |
+| `header` | object \| null | dashboard header state |
+| `tiles` | array \| null | dashboard metric tiles |
+| `in_flight` | array \| null | plans and tasks currently in progress |
+| `waiting` | array \| null | tasks waiting to run |
+| `outcomes` | array \| null | recent task outcomes |
+| `plans` | array \| null | plan summaries |
+| `history` | object \| null | delivery and gate history summaries |
+| `notes` | array | explanations of unavailable data or omitted details |
+
 ### `snodo logs <id> --json`
 
 Schema: `snodo.logs.v1`

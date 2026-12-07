@@ -10,3 +10,4 @@ def test_command_reference_lists_dashboard_modes() -> None:
 
     assert "`--web`" in dashboard_row
     assert "`--cli`" in dashboard_row
+    assert "`--json`" in dashboard_row

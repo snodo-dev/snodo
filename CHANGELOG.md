@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add `snodo dashboard --json` to print one versioned snapshot without starting an interface. Fixes #1529
 - Assemble a versioned, JSON-friendly dashboard snapshot with lazy Textual imports. Fixes #1528
 
 - Render model usage statistics as an aligned, readable summary and route table. Fixes #1524

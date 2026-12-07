@@ -127,6 +127,7 @@ layers =
     snodo.agents
 ignore_imports =
     snodo.cli.commands.dashboard_cmd -> snodo.dashboard.app
+    snodo.cli.commands.dashboard_cmd -> snodo.dashboard.snapshot
     snodo.web.flow -> snodo.dashboard.providers
     snodo.web.gates -> snodo.dashboard.providers
     snodo.web.now_tree -> snodo.dashboard.providers
