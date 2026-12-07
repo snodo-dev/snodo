@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add theme-aware terminal dashboard state and metric tiles with in-place updates and optional sparklines. Fixes #1511
+
 - Add JSON-friendly dashboard delivery and gate history summaries using the web dashboard metrics. Fixes #1509
 
 - Add plain dashboard snapshots for in-flight plans, validator progress, waiting tasks, and recent outcomes. Fixes #1508
