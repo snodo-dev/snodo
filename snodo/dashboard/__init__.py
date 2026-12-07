@@ -1,10 +1,15 @@
-"""Snodo TUI Dashboard - Real-time observability.
+"""Snodo TUI Dashboard - Real-time observability."""
 
-FILE: snodo/dashboard/__init__.py (Task 5.3)
+from typing import TYPE_CHECKING
 
-Like k9s for AI-SDLC. Shows active jobs, agents, plans, PRs, and events.
-"""
-
-from snodo.dashboard.app import SnodoDashboard
+if TYPE_CHECKING:
+    from snodo.dashboard.app import SnodoDashboard
 
 __all__ = ["SnodoDashboard"]
+
+
+def __getattr__(name: str):
+    if name == "SnodoDashboard":
+        from snodo.dashboard.app import SnodoDashboard
+        return SnodoDashboard
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

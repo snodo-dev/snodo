@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Assemble a versioned, JSON-friendly dashboard snapshot with lazy Textual imports. Fixes #1528
+
 - Render model usage statistics as an aligned, readable summary and route table. Fixes #1524
 - Add stable JSON-friendly model usage statistics aggregation for validator records. Fixes #1523
 - Add a synthetic ADR-judge model benchmark fixture, request tool definition, and verdict scoring. Fixes #1521
