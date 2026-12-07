@@ -19,7 +19,7 @@
       "spec_hash": "67cd2088db295510"
     },
     "2.1_release-recipe-wiring": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c241c3dfe8006069"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/release-postbump-checks/integration",
-    "base_sha": "be7f5843bb9ef678970edabc0db820f233522599"
+    "base_sha": "bdb61c4d999064729d615809c76c921aba97c142"
   }
 }
