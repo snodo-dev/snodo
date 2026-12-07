@@ -19,10 +19,10 @@
       "spec_hash": "eab96410deeb5c6f"
     },
     "2.1_snapshot-assembly": {
-      "status": "blocked",
+      "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "ad0bd8343992fd7c"
+      "spec_hash": "17bf4ff1e48b8580"
     },
     "2.2_widget-tiles": {
       "status": "completed",
@@ -105,6 +105,6 @@
   },
   "integration": {
     "branch": "plan/tui-now-dashboard/integration",
-    "base_sha": "aa3ecbccc24cb5d77caff5aa7b3e0c51caf53d08"
+    "base_sha": "bdb61c4d999064729d615809c76c921aba97c142"
   }
 }

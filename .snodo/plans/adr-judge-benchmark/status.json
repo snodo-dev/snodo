@@ -1,0 +1,16 @@
+{
+  "tasks": {
+    "1.1_adr-judge-fixture-and-scoring": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "05ce7d438af0ffbe"
+    },
+    "2.1_adr-judge-benchmark-option": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "db71bb20933b262a"
+    }
+  }
+}

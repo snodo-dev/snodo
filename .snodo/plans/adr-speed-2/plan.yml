@@ -34,3 +34,4 @@ waves:
   tasks:
   - 3.1_send-reasoning-effort
   - 3.2_long-context-benchmark
+  - 3.3_register-reasoning-effort-config

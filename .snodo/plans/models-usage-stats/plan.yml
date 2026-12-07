@@ -1,0 +1,24 @@
+intent: 'Operators compare model routes by running scripts/adr_speed_report.py, a
+  script that prints a plain text report of validator usage (calls, tokens, cache
+  hits, turns per validation, time per route) and has no machine-readable output.
+  The numbers belong in the product: `snodo models --usage-stats --days N` should
+  print the same facts as a clear table, and `--json` should emit one stable document
+  that scripts, the dashboard and future tooling can read. This plan moves the aggregation
+  into its own module with a stable JSON shape, keeps the script as a thin wrapper
+  so its tests keep passing, and then wires the new flags into the models command
+  with a readable table. It changes no validator, config key or protocol behaviour
+  and adds no state, status, severity, halt type or audit event.'
+name: models-usage-stats
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_usage-stats-aggregation
+  - 1.2_usage-stats-table
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_models-usage-stats-flag
+  - 2.2_report-script-wrapper
+  - 2.3_usage-stats-docs

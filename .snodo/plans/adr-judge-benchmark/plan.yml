@@ -1,0 +1,23 @@
+intent: 'Give snodo models --benchmark a realistic ADR-judge workload, so a route
+  can be compared on the work the ADR validator actually does: read a ticket, a decision
+  shortlist and a few decision records, then submit a verdict. Today the benchmark
+  times a short generic prompt, and the replay-a-completed-task benchmark has never
+  run successfully for the owner, so there is no working way to see whether a faster
+  or cheaper route still judges correctly. The new workload is self-contained: a fixed
+  synthetic fixture with a known expected verdict, no replay of past tasks, no network
+  beyond the model call. It reports the usual speed numbers plus whether the model
+  submitted a well-formed verdict that matches the expected one, and it combines with
+  the --context-tokens option from adr-speed-2 task 3.2. It must add no new state,
+  status, severity, halt type or audit event, and it builds on adr-speed-2, so it
+  runs after that plan.'
+name: adr-judge-benchmark
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_adr-judge-fixture-and-scoring
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_adr-judge-benchmark-option
