@@ -67,20 +67,26 @@ def test_sql_and_fts_operators_are_search_text():
     assert shortlist.rank_decision_records("'; DROP TABLE records; OR * NEAR(", ws, ".") == []
 
 
-def test_result_count_is_bounded():
+def test_result_count_honours_eight_record_limit():
     ws = Workspace({f"{i:03}.md": record("A", "shared term") for i in range(12)})
-    assert len(shortlist.rank_decision_records("shared term", ws, ".")) <= shortlist._MAX_RESULTS
+    result = shortlist.rank_decision_records("shared term", ws, ".")
+    assert len(result) == shortlist._MAX_RESULTS == 8
 
 
-def test_excerpt_length_is_bounded():
-    ws = Workspace({"a.md": record("A", "needle " + "padding " * 300)})
+def test_excerpt_limits_depend_on_rank():
+    decision = "needle " + "x" * 1_300
+    ws = Workspace({f"{i:03}.md": record(f"Record {i}", decision) for i in range(8)})
     result = shortlist.rank_decision_records("needle", ws, ".")
-    assert result and len(result[0]["excerpt"]) <= shortlist._MAX_EXCERPT_CHARS
+    assert len(result) == 8
+    assert [len(item["excerpt"]) for item in result[:3]] == [1_200] * 3
+    assert [len(item["excerpt"]) for item in result[3:]] == [500] * 5
 
 
 def test_total_result_size_is_bounded():
-    ws = Workspace({f"{i}.md": record("T" * 150, "shared " + "x" * 500) for i in range(12)})
+    ws = Workspace({f"{i}" + "p" * 900 + ".md": record("Record", "shared " + "x" * 1_200) for i in range(12)})
     result = shortlist.rank_decision_records("shared", ws, ".")
+    total = sum(sum(map(len, item.values())) for item in result)
     assert result
-    assert len(result) < shortlist._MAX_RESULTS
-    assert sum(sum(map(len, item.values())) for item in result) <= shortlist._MAX_TOTAL_CHARS
+    assert len(result) < shortlist._MAX_RESULTS  # the full eight-record payload exceeds the budget
+    assert total <= shortlist._MAX_TOTAL_CHARS == 8_000
+    assert total > shortlist._MAX_TOTAL_CHARS - 2_000
