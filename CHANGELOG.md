@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Add a recent outcomes table and operator waiting strip to the terminal dashboard. Fixes #1513
+
 - Add a stable in-flight plan tree with glyph-coded task progress, validator detail, and filtering. Fixes #1512
 
 - Add theme-aware terminal dashboard state and metric tiles with in-place updates and optional sparklines. Fixes #1511
