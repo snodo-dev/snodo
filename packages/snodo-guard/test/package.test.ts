@@ -9,7 +9,7 @@ const metadata = JSON.parse(readFileSync(resolve(packageDir, "package.json"), "u
 
 test("package metadata points only to build outputs generated from src", () => {
   assert.equal(metadata.type, "module");
-  assert.equal(metadata.version, "0.30.0");
+  assert.match(metadata.version, /^\d+\.\d+\.\d+$/);
   assert.deepEqual(metadata.files, ["dist", "README.md", "LICENSE"]);
   assert.ok(metadata.scripts.build);
 

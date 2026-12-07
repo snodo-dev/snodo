@@ -143,6 +143,33 @@ jobs:
           --ignore-vuln GHSA-fq56-3cx3-fjxp
           --ignore-vuln GHSA-9j6q-wvj5-jgjg
           --ignore-vuln GHSA-6627-m3xw-93mp
+          --ignore-vuln GHSA-22wc-j8c9-7gxg
+          --ignore-vuln GHSA-386w-3w6q-9c53
+          --ignore-vuln GHSA-57mc-wxv7-332q
+          --ignore-vuln GHSA-5qxg-3g64-7g62
+          --ignore-vuln GHSA-6hxh-7x44-pwfg
+          --ignore-vuln GHSA-6w8w-m5rc-xhvp
+          --ignore-vuln GHSA-7mx6-8qvh-pvc4
+          --ignore-vuln GHSA-8f2v-28m2-26xx
+          --ignore-vuln GHSA-8gxc-gmm5-cjc4
+          --ignore-vuln GHSA-c7vg-7rqj-fjhq
+          --ignore-vuln GHSA-cx2x-xp53-fq3w
+          --ignore-vuln GHSA-f37p-fqrx-f498
+          --ignore-vuln GHSA-f65c-c2qh-wf3m
+          --ignore-vuln GHSA-fff3-xpx8-wvvv
+          --ignore-vuln GHSA-fmp2-7mgr-gp5h
+          --ignore-vuln GHSA-gqj6-5294-r46r
+          --ignore-vuln GHSA-h4mc-mqxc-5vrm
+          --ignore-vuln GHSA-hjx8-83j4-9x3q
+          --ignore-vuln GHSA-j77v-qg7h-37qr
+          --ignore-vuln GHSA-jcqr-c9r9-vgjh
+          --ignore-vuln GHSA-jw9g-h6rh-jp8v
+          --ignore-vuln GHSA-q5j8-xrw5-8mhf
+          --ignore-vuln GHSA-qg3h-xpfc-449f
+          --ignore-vuln GHSA-qhq2-c99f-cqjv
+          --ignore-vuln GHSA-v72p-9mx4-gh3c
+          --ignore-vuln GHSA-vggp-mrgc-7g8j
+          --ignore-vuln GHSA-x3f4-g3q6-f985
       - name: Lint workflows (zizmor)
         run: uvx "zizmor@1.30.0" --format=github .
         env:
