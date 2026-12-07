@@ -11,7 +11,7 @@ current code defaults.
 
 import sys
 import warnings
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
@@ -38,6 +38,7 @@ _CODER_SILENCE_TIMEOUT_SECONDS_DEFAULT = 600
 _CODER_CONCURRENCY_DEFAULT = 1
 _VALIDATOR_MAX_TOKENS_DEFAULT = 1500
 _VALIDATOR_MAX_TOOL_TURNS_DEFAULT = 6
+ReasoningEffort = Literal["low", "medium", "high"]
 _RECON_MAX_TOKENS_DEFAULT = 16000
 _RECON_MAX_TOOL_TURNS_DEFAULT = 40
 _RECON_DEADLINE_SECONDS_DEFAULT = 300
@@ -103,6 +104,9 @@ class ValidatorConfig(ModelCandidateAccessors, BaseModel):
 
     max_tokens: int = Field(default=_VALIDATOR_MAX_TOKENS_DEFAULT, ge=1)
     max_tool_turns: int = Field(default=_VALIDATOR_MAX_TOOL_TURNS_DEFAULT, ge=1, le=200)
+    reasoning_effort: Optional[ReasoningEffort] = Field(
+        default=None, description="Optional provider reasoning effort (low, medium, high)."
+    )
     model: Optional[str] = Field(default=None, description="Validator LLM model. None = use default_model.")
     models: list[
         Annotated[str, StringConstraints(min_length=1)] | ValidatorModelCandidate

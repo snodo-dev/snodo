@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add optional `reasoning_effort` configuration for LLM validators and per-validator overrides. Fixes #1520
 - Honour decision shortlist limits up to eight records, with fuller excerpts for the top three within an 8,000-character budget. Fixes #1519
 - Recognize repeated summarize_directory calls for the same normalized path and point to the earlier result. Fixes #1505
 - Invite validator tool loops to batch independent reads in a single turn. Fixes #1504
