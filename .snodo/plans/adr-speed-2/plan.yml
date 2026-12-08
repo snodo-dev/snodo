@@ -28,6 +28,7 @@ waves:
   id: 2
   tasks:
   - 2.1_reasoning-effort-config-key
+  - 2.2_split-models-cmd
 - depends_on:
   - 2
   id: 3

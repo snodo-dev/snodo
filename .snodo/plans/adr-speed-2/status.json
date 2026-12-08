@@ -43,14 +43,20 @@
       "spec_hash": "10d111deb6a2e900"
     },
     "3.3_register-reasoning-effort-config": {
-      "status": "pending",
+      "status": "errored",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c5ddc6647b3595f2"
+    },
+    "2.2_split-models-cmd": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7c3147f4faac5927"
     }
   },
   "integration": {
     "branch": "plan/adr-speed-2/integration",
-    "base_sha": "0000f771a085eae24712e018b143ce038bf7fa4a"
+    "base_sha": "36ae8e514839e85ae074d1306b44a06e7d531172"
   }
 }
