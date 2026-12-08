@@ -77,23 +77,48 @@ def test_exact_hyphens_in_query():
     assert r.status == "exact"
 
 
+def test_openrouter_id_full_name_and_bare_name_resolve():
+    model = _mi(
+        "openrouter",
+        "openrouter/anthropic/claude-sonnet-4-20250514",
+        id="anthropic/claude-sonnet-4-20250514",
+    )
+    for query in (
+        "anthropic/claude-sonnet-4-20250514",
+        "openrouter/anthropic/claude-sonnet-4-20250514",
+        "claude-sonnet-4-20250514",
+    ):
+        r = resolve_model(query, [model])
+        assert r.status == "exact"
+        assert r.match == model
+
+
 # === Ambiguous ===
 
 def test_ambiguous_returns_all_candidates():
     candidates = [
         _mi("anthropic", "claude-sonnet-4-20250514"),
-        _mi("openrouter", "anthropic/claude-sonnet-4-20250514"),
+        _mi(
+            "openrouter",
+            "openrouter/anthropic/claude-sonnet-4-20250514",
+            id="anthropic/claude-sonnet-4-20250514",
+        ),
     ]
     r = resolve_model("sonnet", candidates)
     assert r.status == "ambiguous"
     assert r.match is None
     assert len(r.candidates) == 2
+    assert [candidate.provider for candidate in r.candidates] == ["anthropic", "openrouter"]
 
 
 def test_ambiguous_gemini_across_providers():
     candidates = [
         _mi("google", "gemini/gemini-2.0-flash-exp"),
-        _mi("openrouter", "google/gemini-2.0-flash-exp"),
+        _mi(
+            "openrouter",
+            "openrouter/google/gemini-2.0-flash-exp",
+            id="google/gemini-2.0-flash-exp",
+        ),
     ]
     r = resolve_model("gemini", candidates)
     assert r.status == "ambiguous"
