@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add `snodo models --benchmark --workload adr-judge` to compare model routes on a scored ADR-judge workload. Fixes #1548
 - Keep `scripts/adr_speed_report.py` as a thin wrapper over the shared model usage statistics implementation. Fixes #1547
 
 - Register `llm.validator.reasoning_effort` with `snodo config get/set`, including validation and clearing. Fixes #1543

@@ -16,6 +16,7 @@ def _run_benchmark_call(
     prompt: str,
     completion_fn: Optional[Any] = None,
     token_counter_fn: Optional[Any] = None,
+    request: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Send the prompt once and measure what came back.
 
@@ -43,10 +44,12 @@ def _run_benchmark_call(
 
     kwargs: Dict[str, Any] = {
         "model": litellm_model,
-        "messages": [{"role": "user", "content": prompt}],
+        "messages": request[0] if request is not None else [{"role": "user", "content": prompt}],
         "stream": True,
         "stream_options": {"include_usage": True},
     }
+    if request is not None and request[1]:
+        kwargs["tools"] = request[1]
     api_key = ConfigManager().get_key_for_model(model)
     if api_key:
         kwargs["api_key"] = api_key
@@ -61,6 +64,7 @@ def _run_benchmark_call(
     ttft: Optional[float] = None
     answer_start: Optional[float] = None
     text_parts: list = []
+    tool_calls: dict[int, dict[str, Any]] = {}
     usage: Any = None
 
     for chunk in completion_fn(**kwargs):
@@ -70,6 +74,13 @@ def _run_benchmark_call(
             delta = chunk.choices[0].delta
             content = getattr(delta, "content", None)
             reasoning = getattr(delta, "reasoning_content", None)
+            for call in getattr(delta, "tool_calls", None) or []:
+                index = getattr(call, "index", 0)
+                entry = tool_calls.setdefault(index, {"type": "function", "function": {"name": "", "arguments": ""}})
+                function = getattr(call, "function", None)
+                if function is not None:
+                    entry["function"]["name"] += getattr(function, "name", None) or ""
+                    entry["function"]["arguments"] += getattr(function, "arguments", None) or ""
         except (AttributeError, IndexError) as e:
             _logger.debug("Skipping chunk without a content delta: %s", e)
         if reasoning:
@@ -125,7 +136,7 @@ def _run_benchmark_call(
     if ttft is not None and wall > ttft and output_tokens > 1:
         decode_rate = (output_tokens - 1) / (wall - ttft)
 
-    return {
+    result = {
         "output_tokens": output_tokens,
         "prompt_tokens": prompt_tokens,
         "counts_basis": counts_basis,
@@ -137,6 +148,9 @@ def _run_benchmark_call(
         "decode_tok_per_sec": decode_rate,
         "overall_tok_per_sec": overall_rate,
     }
+    if tool_calls:
+        result["tool_calls"] = [tool_calls[index] for index in sorted(tool_calls)]
+    return result
 
 
 def _benchmark_json_payload(

@@ -83,6 +83,9 @@ def register(app: typer.Typer) -> None:
             "--benchmark",
             help="Time a fixed prompt against the selected model; use --benchmark <provider>/<model>. Calls may be billed or use a subscription.",
         ),
+        benchmark_workload: str = typer.Option(
+            "default", "--workload", help="Benchmark workload: default or adr-judge"
+        ),
         context_tokens: Optional[int] = typer.Option(
             None,
             "--context-tokens",
@@ -212,6 +215,7 @@ def register(app: typer.Typer) -> None:
             benchmark=benchmark,
             benchmark_model=benchmark_model,
             benchmark_runs=benchmark_runs,
+            benchmark_workload=benchmark_workload,
             context_tokens=context_tokens,
             set_baseline=set_baseline,
             compare=compare,
@@ -1048,6 +1052,12 @@ def models_benchmark_command(args) -> int:
         return 1
 
     prompt = _load_benchmark_prompt()
+    from snodo.cli.commands.models_benchmark_workload import (
+        prepare_benchmark, print_verdicts, reject_unknown_workload, verdict,
+    )
+    selected_workload = getattr(args, "benchmark_workload", "default")
+    if reject_unknown_workload(selected_workload):
+        return 1
     context_tokens = getattr(args, "context_tokens", None)
     if context_tokens is not None and not 1000 <= context_tokens <= 200000:
         message = "--context-tokens must be between 1,000 and 200,000."
@@ -1077,10 +1087,13 @@ def models_benchmark_command(args) -> int:
         )
         return 1
 
+    request, attempted_runs = prepare_benchmark(
+        selected_workload, prompt, context_tokens or 0, runs
+    )
     json_mode = getattr(args, "json", False)
     if not json_mode:
         _print_benchmark_intent(
-            model, prompt, runs * (2 if context_tokens is not None else 1)
+            model, prompt, attempted_runs
         )
         if context_tokens is not None:
             print(
@@ -1088,29 +1101,36 @@ def models_benchmark_command(args) -> int:
             )
     results = []
     samples = []
-    call_count = runs * (2 if context_tokens is not None else 1)
+    call_count = attempted_runs
     for run_number in range(1, call_count + 1):
         try:
-            result = _run_benchmark_call(model, prompt)
+            result = (
+                _run_benchmark_call(model, prompt, request=request)
+                if selected_workload != "default"
+                else _run_benchmark_call(model, prompt)
+            )
+            outcome = verdict(result, request[2])
+            if outcome is not None:
+                result["verdict"] = outcome
             if context_tokens is not None:
                 result["context_pass"] = "cold" if run_number % 2 else "cache-warm"
             results.append(result)
             samples.append({"run": run_number, "ok": True, **result})
         except Exception as e:
             samples.append({"run": run_number, "ok": False, "error": str(e)})
-            if runs == 1:
+            if attempted_runs == 1:
                 print(f"Benchmark call failed: {e}", file=sys.stderr)
             else:
-                print(f"Benchmark run {run_number}/{runs} failed: {e}", file=sys.stderr)
+                print(f"Benchmark run {run_number}/{attempted_runs} failed: {e}", file=sys.stderr)
 
     if not results:
         if json_mode:
             from snodo.cli.json_output import emit_json
 
             emit_json(
-                _benchmark_json_payload(model, prompt, samples, runs), exit_code=1
+                _benchmark_json_payload(model, prompt, samples, attempted_runs), exit_code=1
             )
-        print(f"All {runs} benchmark run(s) failed.", file=sys.stderr)
+        print(f"All {attempted_runs} benchmark run(s) failed.", file=sys.stderr)
         return 1
 
     if json_mode:
@@ -1122,8 +1142,9 @@ def models_benchmark_command(args) -> int:
         from snodo.cli.commands.models_benchmark_context import print_context_results
 
         print_context_results(model, results)
-    elif runs == 1:
+    elif attempted_runs == 1:
         _print_benchmark_report(model, prompt, results[0])
     else:
-        _print_benchmark_distribution(model, prompt, results, runs)
+        _print_benchmark_distribution(model, prompt, results, attempted_runs)
+    print_verdicts(selected_workload, results, attempted_runs == 1)
     return 0
