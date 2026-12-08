@@ -10,6 +10,12 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 - Report non-blocking queue continuation and plan delivery failures accurately. Fixes #1557
 - Clarify benchmark cost notices for hosted and self-hosted model routes. Fixes #1555
+- Document OpenRouter provider catalog merging, discovered model names, suffixes, listing, and benchmarking. Fixes #1561
+- Use merged user-configured providers in MCP model listing and resolution. Fixes #1560
+- Verify OpenRouter benchmark selection and model checks use the prefixed discovered name. Fixes #1559
+- Verify OpenRouter model resolution for vendor-prefixed ids, full names, and bare names. Fixes #1558
+- Prefix discovered OpenRouter model names for LiteLLM while preserving catalog ids and metadata. Fixes #1550
+- Inherit omitted built-in provider settings while preserving explicit credential removal. Fixes #1549
 - Retry failed notification targets up to three times with short waits when `delivery_strategy` is `backoff`. Fixes #1553
 - Honour notification delivery strategies `all`, `first`, and `none`, with `backoff` using first-success fallback. Fixes #1552
 - Add `notifications.delivery_strategy` configuration with `all`, `first`, `backoff`, and `none` values. Fixes #1551

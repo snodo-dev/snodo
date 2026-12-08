@@ -1,40 +1,44 @@
 {
   "tasks": {
     "1.1_provider-field-merge": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "83d8744973be61d8"
+      "spec_hash": "be19138a6befdb26"
     },
     "1.2_openrouter-discovery-names": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a7b1b9cf93806ed5"
     },
     "2.1_resolver-openrouter-names": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "dab94f5f8276fbf3"
     },
     "2.2_benchmark-and-check-openrouter-names": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1bd52f06f326d75d"
     },
     "2.3_mcp-handlers-merged-providers": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "bba51fcca05703c8"
     },
     "3.1_openrouter-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "67e9485cad778eef"
     }
+  },
+  "integration": {
+    "branch": "plan/openrouter-provider-names-and-merge/integration",
+    "base_sha": "ddcddf62363badf6c2ebe5b3e60ba2fe00acbf2d"
   }
 }

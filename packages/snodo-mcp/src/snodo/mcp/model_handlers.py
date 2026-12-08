@@ -8,7 +8,6 @@ isolate model discovery and resolution tool handling.
 
 from typing import Any, Dict
 
-from snodo.infrastructure.config import DEFAULT_PROVIDER_CATALOG
 from snodo.infrastructure.model_discovery import discover_models
 from snodo.infrastructure.model_resolver import resolve_model
 
@@ -18,7 +17,9 @@ class ModelToolHandler:
 
     def _get_models(self, provider: str = "") -> list:
         """Discover models, optionally filtered to one provider."""
-        providers = dict(DEFAULT_PROVIDER_CATALOG)
+        from snodo.config import ConfigManager
+
+        providers = ConfigManager().get_providers()
         if provider:
             providers = {provider: providers[provider]} if provider in providers else {}
 
@@ -57,7 +58,9 @@ class ModelToolHandler:
         if not query:
             raise MCPError("resolve_model requires query")
 
-        providers = dict(DEFAULT_PROVIDER_CATALOG)
+        from snodo.config import ConfigManager
+
+        providers = ConfigManager().get_providers()
         models = discover_models(providers)
         result = resolve_model(query, models)
 

@@ -128,3 +128,57 @@ class TestResolveModel:
         ]):
             with pytest.raises(MCPError, match="out of range"):
                 handler.handle_resolve_model({"query": "gemini", "index": 5})
+
+
+class TestConfiguredProviders:
+    @pytest.fixture
+    def providers(self):
+        return {
+            "anthropic": object(),
+            "custom": object(),
+        }
+
+    def test_list_models_includes_custom_provider(self, handler, providers):
+        models = [
+            _make_model("anthropic", "claude-sonnet-4-20250514"),
+            _make_model("custom", "custom/model-v1"),
+        ]
+        with (
+            patch("snodo.config.ConfigManager.get_providers", return_value=providers),
+            _patch_discover(models),
+        ):
+            result = handler.handle_list_models({})
+
+        assert {model["provider"] for model in result["models"]} == {"anthropic", "custom"}
+
+    def test_list_models_filters_custom_provider(self, handler, providers):
+        models = [
+            _make_model("anthropic", "claude-sonnet-4-20250514"),
+            _make_model("custom", "custom/model-v1"),
+        ]
+        with (
+            patch("snodo.config.ConfigManager.get_providers", return_value=providers),
+            _patch_discover(models),
+        ):
+            result = handler.handle_list_models({"provider": "custom"})
+
+        assert [model["provider"] for model in result["models"]] == ["custom"]
+
+    def test_list_models_unknown_provider_returns_empty(self, handler, providers):
+        with (
+            patch("snodo.config.ConfigManager.get_providers", return_value=providers),
+            _patch_discover([]),
+        ):
+            result = handler.handle_list_models({"provider": "unknown"})
+
+        assert result["models"] == []
+
+    def test_resolve_model_custom_provider(self, handler, providers):
+        with (
+            patch("snodo.config.ConfigManager.get_providers", return_value=providers),
+            _patch_discover([_make_model("custom", "custom/model-v1")]),
+        ):
+            result = handler.handle_resolve_model({"query": "custom/model-v1"})
+
+        assert result["status"] == "exact"
+        assert result["model"]["provider"] == "custom"

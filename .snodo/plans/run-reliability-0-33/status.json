@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_benchmark-cost-wording": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "2dae257cbe24a44b"
@@ -10,10 +10,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "8a74cdb2969bbd90"
+      "spec_hash": "3b17863cc2856c50"
     },
     "1.3_queue-failure-messages": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1a47ebcbc96c1688"
@@ -30,5 +30,9 @@
       "depth": 0,
       "spec_hash": "835b1d68cc41dfec"
     }
+  },
+  "integration": {
+    "branch": "plan/run-reliability-0-33/integration",
+    "base_sha": "62d4f0d8e99c00a03eddd6eb17775db31c9e50ad"
   }
 }
