@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Give an LLM validator one fresh attempt after a transient operational error or missing verdict. Fixes #1562
 - Explain that long-context benchmarks ignore `--benchmark-runs` and make one cold and one cache-warm call. Fixes #1556
 - Report non-blocking queue continuation and plan delivery failures accurately. Fixes #1557
 - Clarify benchmark cost notices for hosted and self-hosted model routes. Fixes #1555

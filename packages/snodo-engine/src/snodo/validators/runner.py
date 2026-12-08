@@ -34,6 +34,7 @@ from snodo.validators.context import ValidatorContext
 from snodo.validators.verdict_cache import compute_verdict_question, question_key
 from snodo.validators.verdict_reuse import reused_result
 from snodo.validators import reasoning_effort
+from snodo.validators.attempt_retry import configure_validator_fallback, retry_once
 
 logger = logging.getLogger(__name__)
 
@@ -370,23 +371,21 @@ def dispatch_validator(
     return result
 
 
-def _configure_validator_fallback(instance: Any, validator: Validator, context: ValidatorContext) -> None:
-    """Attach configured alternatives and a sanitized switch notice to LLM judges."""
-    from snodo.validators.llm_validator import LLMValidator
-
-    if not isinstance(instance, LLMValidator):
-        return
-    alternatives = getattr(context, "model_alternatives", ())
-    if alternatives:
-        instance._alternatives = list(alternatives)
-        progress = getattr(context, "progress_callback", None)
-        if progress is not None:
-            instance._on_model_switch = lambda failed, tried, reason: progress(
-                f"    {validator.validator_id}: validator model switch {failed} -> {tried} ({reason})"
-            )
-
-
 def _evaluate_validator(
+    v: Validator, context: ValidatorContext, reg: Any
+) -> ValidatorResult:
+    """Evaluate a judge and allow one bounded retry for operational LLM errors."""
+    result = _evaluate_validator_once(v, context, reg)
+    from snodo.validators.llm_validator import LLMValidator
+    if v.validator_type in LLMValidator.HANDLED_TYPES:
+        return retry_once(
+            result, lambda: _evaluate_validator_once(v, context, reg),
+            v.validator_id, getattr(context, "progress_callback", None),
+        )
+    return result
+
+
+def _evaluate_validator_once(
     v: Validator, context: ValidatorContext, reg: Any
 ) -> ValidatorResult:
     """Evaluate *v* with no cache in the way (the judge itself)."""
@@ -397,7 +396,7 @@ def _evaluate_validator(
     if cls is not None:
         try:
             instance = cls(validator_spec=v)
-            _configure_validator_fallback(instance, v, context)
+            configure_validator_fallback(instance, v, context)
             result = instance.evaluate(context)
         except Exception as e:  # noqa: BLE001 — validator isolation boundary
             # Isolation must not destroy the cause: the halt will say
@@ -423,7 +422,7 @@ def _evaluate_validator(
 
         try:
             instance = LLMValidator(validator_spec=v)
-            _configure_validator_fallback(instance, v, context)
+            configure_validator_fallback(instance, v, context)
             result = instance.evaluate(context)
         except Exception as e:  # noqa: BLE001
             logger.warning(
