@@ -104,7 +104,7 @@ class TestDiscoverOpenRouter:
         mock_resp = MagicMock()
         mock_resp.json.return_value = {
             "data": [
-                {"id": "openai/gpt-4o", "name": "GPT-4o"},
+                {"id": "openai/gpt-4o", "name": "GPT-4o", "context_length": 128000},
                 {"id": "anthropic/claude-sonnet-4-20250514", "extra": "ignored"},
             ]
         }
@@ -117,10 +117,57 @@ class TestDiscoverOpenRouter:
         assert len(results) == 2
         assert results[0].provider == "openrouter"
         assert results[0].id == "openai/gpt-4o"
-        assert results[1].full_string == "anthropic/claude-sonnet-4-20250514"
+        assert results[0].full_string == "openrouter/openai/gpt-4o"
+        assert results[0].display_name == "GPT-4o"
+        assert results[0].context_window == 128000
+        assert results[1].full_string == "openrouter/anthropic/claude-sonnet-4-20250514"
+        assert results[1].display_name == "anthropic/claude-sonnet-4-20250514"
+        assert results[1].context_window == 0
 
         call_kwargs = mock_get.call_args[1]
         assert call_kwargs["headers"]["Authorization"] == "Bearer sk-or-test"
+
+    def test_vendor_name_does_not_collide_with_other_provider(self, openrouter_cfg):
+        response = MagicMock()
+        response.json.return_value = {"data": [{"id": "anthropic/model-x"}]}
+        response.raise_for_status.return_value = None
+
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "sk-or-test"}):
+            with patch("httpx.get", return_value=response):
+                result = _discover_openrouter(openrouter_cfg)[0]
+
+        assert result.id == "anthropic/model-x"
+        assert result.full_string == "openrouter/anthropic/model-x"
+        assert result.full_string != "anthropic/model-x"
+
+    @pytest.mark.parametrize("suffix", [":free", ":nitro"])
+    def test_variant_suffix_is_preserved(self, openrouter_cfg, suffix):
+        model_id = f"vendor/model{suffix}"
+        response = MagicMock()
+        response.json.return_value = {"data": [{"id": model_id, "name": f"Model {suffix}"}]}
+        response.raise_for_status.return_value = None
+
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "sk-or-test"}):
+            with patch("httpx.get", return_value=response):
+                result = _discover_openrouter(openrouter_cfg)[0]
+
+        assert result.id == model_id
+        assert result.full_string == f"openrouter/{model_id}"
+        assert result.display_name == f"Model {suffix}"
+
+    @pytest.mark.parametrize("context_length", ["unknown", None, 12.5])
+    def test_invalid_context_length_defaults_to_zero(self, openrouter_cfg, context_length):
+        response = MagicMock()
+        response.json.return_value = {
+            "data": [{"id": "vendor/model", "context_length": context_length}]
+        }
+        response.raise_for_status.return_value = None
+
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "sk-or-test"}):
+            with patch("httpx.get", return_value=response):
+                result = _discover_openrouter(openrouter_cfg)[0]
+
+        assert result.context_window == 0
 
 
 class TestDiscoverGoogle:

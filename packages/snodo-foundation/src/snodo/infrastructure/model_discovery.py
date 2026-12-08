@@ -108,7 +108,7 @@ def _discover_anthropic(pc: ProviderConfig) -> List[ModelInfo]:
 
 
 def _discover_openrouter(pc: ProviderConfig) -> List[ModelInfo]:
-    """GET /models with Bearer auth. data[].id — extra fields ignored."""
+    """GET /models with Bearer auth and preserve LiteLLM-compatible names."""
     import httpx
 
     api_key = _resolve_api_key("openrouter", pc)
@@ -131,10 +131,18 @@ def _discover_openrouter(pc: ProviderConfig) -> List[ModelInfo]:
     for item in data.get("data", []):
         mid = item.get("id", "")
         if mid:
+            context_length = item.get("context_length", 0)
+            context_window = (
+                context_length
+                if isinstance(context_length, int) and not isinstance(context_length, bool)
+                else 0
+            )
             results.append(ModelInfo(
                 provider="openrouter",
                 id=mid,
-                full_string=mid,
+                full_string=f"openrouter/{mid}",
+                display_name=item.get("name") or mid,
+                context_window=context_window,
             ))
     return results
 
