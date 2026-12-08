@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Verify OpenRouter benchmark selection and model checks use the prefixed discovered name. Fixes #1559
 - Verify OpenRouter model resolution for vendor-prefixed ids, full names, and bare names. Fixes #1558
 - Prefix discovered OpenRouter model names for LiteLLM while preserving catalog ids and metadata. Fixes #1550
 - Inherit omitted built-in provider settings while preserving explicit credential removal. Fixes #1549
