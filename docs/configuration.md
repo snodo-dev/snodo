@@ -438,8 +438,15 @@ checkout folder, and include the runner hostname.
 | Key | Default | Description |
 |---|---|---|
 | `notifications.targets` | `[]` | Destinations. Supported `type` values are `ntfy`, `webhook`, `slack`, `discord`, and `teams`. |
+| `notifications.delivery_strategy` | `all` | Choose whether delivery goes to every target, stops at the first target that accepts the message, retries a target before falling back, or is disabled. |
 | `notifications.events` | `job_finished`, `task_halted`, `authorization_needed`, `job_silent` | Event names to deliver; set a subset to filter. |
 | `notifications.silence_threshold_seconds` | `900` | Log-silence interval before a `job_silent` notification; invalid values use 900 and values are clamped to at least 1 second. |
+
+`notifications.delivery_strategy` accepts `all`, `first`, `backoff`, or `none`.
+`all` sends to every target; `first` tries targets in order until one accepts the
+message; `backoff` does the same, retrying each failing target twice after waits
+of 1 and 2 seconds before moving on; `none` disables delivery. An unknown value
+behaves as `all`.
 
 Each completion message uses an icon to summarize the situation. When validator
 findings are present, a Blocked message lists the most severe findings, each

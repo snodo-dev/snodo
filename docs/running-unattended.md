@@ -93,6 +93,25 @@ notifications:
   silence_threshold_seconds: 900
 ```
 
+To use a primary destination and a fallback, set `first`; Snodo tries targets in
+order and stops when one accepts the message:
+
+```yaml
+notifications:
+  targets:
+    - type: ntfy
+      name: phone
+      url: env:SNODO_NTFY_URL
+    - type: webhook
+      name: team-chat
+      url: env:SNODO_GENERIC_WEBHOOK
+  delivery_strategy: first
+```
+
+Choose `all` when every destination should receive each message, `first` when
+ordered fallback is enough, `backoff` when a failing destination should be
+retried before fallback, and `none` to turn delivery off.
+
 Targets may be `webhook`, `ntfy`, `slack`, `discord` or `teams`; an optional
 `token` is sent as a bearer authorization header. For Power Automate triggers
 configured to accept anonymous calls, leave `token` unset. `events` can select

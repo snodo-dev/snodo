@@ -1,5 +1,11 @@
 # What is new
 
+## 0.33
+
+### Notification delivery
+
+Choose whether job notifications go to every configured destination, stop after the first successful destination, retry before falling back, or remain disabled. See [running unattended](running-unattended.md#notify-the-operator) and the [configuration reference](configuration.md#notifications).
+
 ## 0.32
 
 ### Comparing model routes

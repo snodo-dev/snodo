@@ -103,7 +103,7 @@ keys are supported by the setter; edit other settings, including cloud and
 notification targets, in `~/.snodo/config.yml`. See the
 [configuration reference](configuration.md). `snodo cloud schema --json`
 prints the generated cloud interface schema. `snodo config --notify-test` sends
-a test to every valid notification target.
+a test to every valid notification target, regardless of the delivery strategy.
 `snodo protocol schema --json` prints the generated, versioned JSON Schema for
 protocol authoring without reading the project's protocol file.
 `snodo protocol diff` compares `.snodo/protocol.yml` with its recorded shipped
@@ -291,7 +291,7 @@ failed. It shows each agent's progress lines (reads and failovers) as they
 happen, then prints each agent's answer once as it arrives. Press Ctrl-C to
 detach without stopping the recon. `watch_job` is an optional MCP Apps enhancement and
 returns a plain-text snapshot to hosts that do not render Apps. Job
-notifications are configured in `~/.snodo/config.yml` and tested with `snodo config --notify-test`.
+notifications are configured in `~/.snodo/config.yml` and tested with `snodo config --notify-test`, which sends to every configured target regardless of the delivery strategy.
 The hidden `snodo notify test` command is deprecated in v0.18.0 and prints a
 migration notice; use `snodo config --notify-test` instead. `snodo readiness`
 is likewise a deprecated alias for `snodo ready` in v0.18.0.

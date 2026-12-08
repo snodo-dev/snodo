@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document notification delivery strategies, selection guidance, and all-target notification tests. Fixes #1554
 - Retry failed notification targets up to three times with short waits when `delivery_strategy` is `backoff`. Fixes #1553
 - Honour notification delivery strategies `all`, `first`, and `none`, with `backoff` using first-success fallback. Fixes #1552
 - Add `notifications.delivery_strategy` configuration with `all`, `first`, `backoff`, and `none` values. Fixes #1551
