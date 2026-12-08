@@ -13,19 +13,19 @@
       "spec_hash": "a7b1b9cf93806ed5"
     },
     "2.1_resolver-openrouter-names": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "dab94f5f8276fbf3"
     },
     "2.2_benchmark-and-check-openrouter-names": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1bd52f06f326d75d"
     },
     "2.3_mcp-handlers-merged-providers": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "bba51fcca05703c8"
@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/openrouter-provider-names-and-merge/integration",
-    "base_sha": "1abb56de83a793f13ecb581e806cf24b98e1fb77"
+    "base_sha": "af7779ccdce0ad64be4af2d4e9f03d58f79c869d"
   }
 }
