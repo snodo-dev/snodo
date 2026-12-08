@@ -303,6 +303,51 @@ def test_filtering_deduplication_and_delivery_failure_are_best_effort(tmp_path, 
         httpd.shutdown()
 
 
+
+def test_notify_delivery_strategies(tmp_path, monkeypatch, caplog):
+    targets = [{"type": "webhook", "url": f"https://target-{index}.invalid"} for index in range(3)]
+    sent = []
+
+    def exercise(strategy, failures=()):
+        sent.clear()
+        monkeypatch.setattr(notifications, "_settings", lambda: {
+            "targets": targets, "events": ["job_finished"], "delivery_strategy": strategy,
+        })
+        monkeypatch.setattr(notifications, "_claim", lambda *_args: True)
+
+        def deliver(target, _payload):
+            index = targets.index(target)
+            sent.append(index)
+            if index in failures:
+                raise RuntimeError("private endpoint detail")
+
+        monkeypatch.setattr(notifications, "send", deliver)
+        notifications._notify(tmp_path, f"event-{strategy}-{failures}", "job_finished", "done", {})
+        return sent.copy()
+
+    assert exercise("all", failures=(1,)) == [0, 1, 2]
+    assert exercise("first") == [0]
+    assert exercise("first", failures=(0,)) == [0, 1]
+    assert exercise("first", failures=(0, 1, 2)) == [0, 1, 2]
+    assert exercise("none") == []
+    assert exercise("unknown", failures=(1,)) == [0, 1, 2]
+    assert exercise("backoff", failures=(0,)) == [0, 1]
+    assert all("private endpoint detail" not in record.message for record in caplog.records)
+
+
+def test_notify_test_targets_ignores_delivery_strategy(monkeypatch):
+    for strategy in ("first", "none"):
+        sent = []
+        monkeypatch.setattr(notifications, "_settings", lambda strategy=strategy: {
+            "delivery_strategy": strategy,
+            "targets": [{"type": "webhook", "name": str(index), "url": f"https://target-{index}.invalid"}
+                        for index in range(3)],
+        })
+        monkeypatch.setattr(notifications, "send", lambda target, _event: sent.append(target["name"]))
+        assert notifications.test_targets() == [("0", True), ("1", True), ("2", True)]
+        assert sent == ["0", "1", "2"]
+
+
 def test_silence_threshold_fires_once_and_ends_on_completion(tmp_path, monkeypatch):
     root = tmp_path
     job_id = "j_test"

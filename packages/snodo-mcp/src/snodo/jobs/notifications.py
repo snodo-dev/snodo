@@ -232,6 +232,11 @@ def _notify(root: Path, event_id: str, event_type: str, message: str, details: d
     settings = _settings()
     if event_type not in settings.get("events", sorted(EVENTS)):
         return
+    strategy = settings.get("delivery_strategy")
+    if not isinstance(strategy, str) or strategy not in {"all", "first", "backoff", "none"}:
+        strategy = "all"
+    if strategy == "none":
+        return
     targets = _targets(settings)
     if not targets or not _claim(root / ".snodo" / "notifications" / "sent", event_id):
         return
@@ -241,6 +246,9 @@ def _notify(root: Path, event_id: str, event_type: str, message: str, details: d
             send(target, payload)
         except Exception:  # endpoint errors may include credentials
             logger.warning("Notification delivery failed for configured target %d", index)
+        else:
+            if strategy in {"first", "backoff"}:
+                break
 
 
 def _job_message(root: Path, job_id: str, task: dict, happened: str) -> tuple[str, dict]:
