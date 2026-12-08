@@ -1,13 +1,13 @@
 {
   "tasks": {
     "1.1_provider-field-merge": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "be19138a6befdb26"
     },
     "1.2_openrouter-discovery-names": {
-      "status": "errored",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a7b1b9cf93806ed5"
@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/openrouter-provider-names-and-merge/integration",
-    "base_sha": "43fb7d97ce0edcaea11af24c737d408a7602ab91"
+    "base_sha": "1abb56de83a793f13ecb581e806cf24b98e1fb77"
   }
 }
