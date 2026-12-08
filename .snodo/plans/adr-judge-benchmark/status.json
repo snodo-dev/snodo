@@ -15,6 +15,6 @@
   },
   "integration": {
     "branch": "plan/adr-judge-benchmark/integration",
-    "base_sha": "ac5af0f1d036438f6a5b06747c924e6b716aac14"
+    "base_sha": "73957a639575d66a6e06ae99fe54a9489e58252b"
   }
 }
