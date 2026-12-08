@@ -1,0 +1,193 @@
+"""Now-first read-only terminal dashboard shell."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from pathlib import Path
+from typing import Optional
+
+from textual import work
+from textual.app import App, ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical
+from textual.screen import ModalScreen
+from textual.widgets import Footer, Input, Static, TabbedContent, TabPane
+
+from snodo.dashboard.browser_link import BrowserLink
+from snodo.dashboard.help_overlay import HelpScreen
+from snodo.dashboard.now_view import NowView
+from snodo.dashboard.snapshot import build_snapshot
+from snodo.dashboard.theme import register_themes, switch_theme
+from snodo.dashboard.widgets.summary import HistoryView, PlansTable
+from snodo.dashboard.widgets.tile import StateChip
+
+
+class FilterScreen(ModalScreen[str | None]):
+    """Small filter prompt returning the entered query."""
+
+    BINDINGS = [("escape", "cancel", "Cancel")]
+
+    DEFAULT_CSS = """
+    FilterScreen { align: center middle; background: $background 80%; }
+    #filter-dialog { width: 60; height: auto; padding: 1 2; border: round $primary; background: $surface; }
+    """
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="filter-dialog"):
+            yield Static("Filter plans and outcomes")
+            yield Input(placeholder="Type to filter…", id="dashboard-filter")
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        self.dismiss(event.value)
+
+    def action_cancel(self) -> None:
+        self.dismiss(None)
+
+
+class NowApp(App[None]):
+    """Live, read-only Now / Plans / History terminal dashboard."""
+
+    TITLE = "Snodo"
+    CSS = """
+    Screen { layout: vertical; }
+    #dashboard-header { height: 3; padding: 0 1; background: $surface; }
+    #project-name { width: 1fr; height: 3; content-align: right middle; color: $text-muted; }
+    TabbedContent { height: 1fr; }
+    TabPane { padding: 0 1; }
+    #plans-table { height: 1fr; }
+    #history-view { height: 1fr; overflow-y: auto; }
+    #dashboard-status { height: 1; padding: 0 1; color: $text-muted; background: $surface; }
+    """
+    BINDINGS = [
+        Binding("1", "tab('now')", "Now", priority=True),
+        Binding("2", "tab('plans')", "Plans", priority=True),
+        Binding("3", "tab('history')", "History", priority=True),
+        Binding("r", "refresh", "Refresh", priority=True),
+        Binding("space", "freeze", "Freeze", priority=True),
+        Binding("t", "theme", "Theme", priority=True),
+        Binding("b", "browser", "Web", priority=True),
+        Binding("/", "filter", "Filter", priority=True),
+        Binding("?", "help", "Help", priority=True),
+        Binding("q", "quit", "Quit", priority=True),
+    ]
+
+    def __init__(self, project_root: Optional[str] = None, **kwargs):
+        super().__init__(**kwargs)
+        if project_root is None:
+            from snodo.infrastructure.paths import resolve_project_root
+            project_root = str(resolve_project_root() or Path.cwd())
+        self.project_root = project_root
+        self.browser_link = BrowserLink()
+        self.snapshot: dict = {}
+        self.frozen = False
+        self._refreshing = False
+        self._failure_notified = False
+        self._filter_text = ""
+        register_themes(self)
+
+    def compose(self) -> ComposeResult:
+        with Horizontal(id="dashboard-header"):
+            yield StateChip(id="state-chip")
+            yield Static(Path(self.project_root).name or self.project_root, id="project-name")
+        with TabbedContent(initial="now", id="dashboard-tabs"):
+            with TabPane("Now", id="now"):
+                yield NowView()
+            with TabPane("Plans", id="plans"):
+                yield PlansTable(id="plans-table")
+            with TabPane("History", id="history"):
+                yield HistoryView(id="history-view")
+        yield Static("Starting…", id="dashboard-status")
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self._request_snapshot()
+        self.set_interval(2, self._request_snapshot)
+
+    @work(thread=True, exclusive=True, group="snapshot")
+    def _request_snapshot(self) -> None:
+        if self._refreshing:
+            return
+        self._refreshing = True
+        try:
+            snapshot = build_snapshot(self.project_root)
+        except Exception as exc:
+            self.call_from_thread(self._snapshot_failed, exc)
+        else:
+            self.call_from_thread(self._snapshot_ready, snapshot)
+        finally:
+            self._refreshing = False
+
+    def _snapshot_failed(self, exc: Exception) -> None:
+        if not self._failure_notified:
+            self.notify(f"Dashboard refresh failed: {exc}", severity="error")
+            self._failure_notified = True
+
+    def _snapshot_ready(self, snapshot: dict) -> None:
+        self.snapshot = snapshot
+        self._failure_notified = False
+        if not self.frozen:
+            self._apply_snapshot(snapshot)
+        else:
+            self._update_status()
+
+    def _apply_snapshot(self, snapshot: dict) -> None:
+        self.query_one("#state-chip", StateChip).update(snapshot.get("header") or {})
+        self.query_one(NowView).apply(snapshot)
+        self.query_one("#plans-table", PlansTable).update(snapshot.get("plans") or [])
+        self.query_one("#plans-table", PlansTable).filter(self._filter_text)
+        self.query_one("#history-view", HistoryView).update(snapshot.get("history") or {})
+        generated = snapshot.get("generated_at")
+        age = "just now"
+        if generated:
+            try:
+                seconds = max(0, int((datetime.now().astimezone() - datetime.fromisoformat(generated).astimezone()).total_seconds()))
+                age = f"{seconds}s ago"
+            except (TypeError, ValueError):
+                pass
+        state = " · frozen" if self.frozen else ""
+        self.query_one("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1/2/3 tabs  r refresh  space freeze  ? help  q quit")
+
+    def _update_status(self) -> None:
+        status = self.query_one("#dashboard-status", Static)
+        text = status.render().plain.replace(" · frozen", "")
+        if self.frozen:
+            text = text.replace("  ·  1/2/3", " · frozen  ·  1/2/3")
+        status.update(text)
+
+    def action_tab(self, tab_id: str) -> None:
+        self.query_one("#dashboard-tabs", TabbedContent).active = tab_id
+
+    def action_refresh(self) -> None:
+        self._request_snapshot()
+
+    def action_freeze(self) -> None:
+        self.frozen = not self.frozen
+        if not self.frozen:
+            self._apply_snapshot(self.snapshot)
+        else:
+            self._update_status()
+
+    def action_theme(self) -> None:
+        switch_theme(self)
+
+    def action_browser(self) -> None:
+        error = self.browser_link.open()
+        if error:
+            self.notify(error, severity="error")
+
+    def action_filter(self) -> None:
+        self.push_screen(FilterScreen(), self._filter_result)
+
+    def _filter_result(self, value: str | None) -> None:
+        if value is None:
+            return
+        self._filter_text = value
+        self.query_one(NowView).set_filter(value)
+        self.query_one("#plans-table", PlansTable).filter(value)
+
+    def action_help(self) -> None:
+        self.push_screen(HelpScreen())
+
+    def action_quit(self) -> None:
+        self.browser_link.stop()
+        self.exit()

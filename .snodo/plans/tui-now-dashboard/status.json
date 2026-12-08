@@ -79,7 +79,7 @@
       "spec_hash": "0abd6b7e37399888"
     },
     "4.1_dashboard-shell": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "068b369ab26f6139"
@@ -91,13 +91,13 @@
       "spec_hash": "12c2f1dfc4644e9b"
     },
     "5.1_remove-old-screens": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "30d51c47e551e965"
     },
     "5.2_docs-cleanup": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d876129c3b0295a3"
@@ -105,6 +105,6 @@
   },
   "integration": {
     "branch": "plan/tui-now-dashboard/integration",
-    "base_sha": "81c53af55eb4a00393af5dd72128e70137bdb8e0"
+    "base_sha": "99e727e558ce675829d48af8adb4c0c1d95df628"
   }
 }

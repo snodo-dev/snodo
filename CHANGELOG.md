@@ -10,6 +10,12 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 - Add `--context-tokens` to `snodo models --benchmark` for cold-prefill and cache-warm measurements. Fixes #1537
 - Send configured validator reasoning effort to supported provider routes and distinguish it in verdict-cache keys. Fixes #1536
+- Align dashboard documentation with the Now-first terminal interface. Fixes #1541
+- Remove the legacy terminal dashboard panels and screens. Fixes #1540
+- Launch a Now-first terminal dashboard with live refresh, tab navigation, and a frozen display. Fixes #1539
+- Document the terminal dashboard screen, themes, and keyboard controls. Fixes #1535
+- Document validator usage statistics in the model guide and command reference. Fixes #1527
+- Add `snodo models --usage-stats` with role/window filters and machine-readable JSON output. Fixes #1525
 - Open the local web dashboard from the terminal dashboard and stop it on exit. Fixes #1533
 - Add a friendly keyboard and terminology help overlay to the terminal dashboard. Fixes #1532
 - Add switchable dark and light terminal dashboard themes with a teal accent. Fixes #1531

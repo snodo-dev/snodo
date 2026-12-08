@@ -94,6 +94,30 @@ that those measurements were scored.
 A different coder harness makes token counts not comparable. A candidate that
 does not complete is still shown in the comparison.
 
+## Reading validator usage
+
+Run the report for the last two weeks with:
+
+```sh
+snodo models --usage-stats --days 14 --json
+```
+
+The default role is `validator:adr`; add `--role <role>` to inspect another
+recorded role. In the route table, calls counts recorded model calls and
+validations counts completed validation groups. Turns is the median number of
+calls in a validation, and seconds per validation is the median elapsed time.
+Output tokens per second describes the route's generation speed. Share of total
+model time shows how much recorded model time belongs to that route. Cache hit
+rate is the percentage of input tokens served from cache. The long-validation
+share is the percentage of model time spent in validations longer than 30 turns.
+
+Compare the same served model across routes to see how its observed use varies.
+Watch the long-validation time share before and after a change to see whether
+those lengthy validations are taking more or less of the model-time budget.
+
+JSON output has these top-level keys: `schema`, `generated_at`, `window_days`,
+`role`, `empty`, `overall`, `validations`, and `routes`.
+
 ## Benchmark one validator
 
 1. Choose a task with a recorded baseline. For this walkthrough, use plan

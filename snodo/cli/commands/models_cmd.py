@@ -27,6 +27,9 @@ def register(app: typer.Typer) -> None:
         provider: Optional[str] = typer.Option(None, "--provider", "-p", help="Provider to list models for"),
         flush: bool = typer.Option(False, "--flush", help="Ignore cache and refetch"),
         stats: bool = typer.Option(False, "--stats", help="Report actual model and coder usage from project records"),
+        usage_stats: bool = typer.Option(False, "--usage-stats", help="Report validator usage, timing, and cache behaviour from project records"),
+        days: Optional[int] = typer.Option(None, "--days", min=1, help="Usage-statistics window in days (default: 14)"),
+        role: Optional[str] = typer.Option(None, "--role", help="Usage-statistics role (default: validator:adr)"),
         provenance: bool = typer.Option(False, "--provenance", help="Show requested versus served models from recent runs"),
         provenance_limit: int = typer.Option(20, "--provenance-limit", min=1, help="Maximum recent provenance records to show"),
         check: bool = typer.Option(False, "--check", "--validate", help="Make one cheap live call against each configured model"),
@@ -63,7 +66,22 @@ def register(app: typer.Typer) -> None:
         ),
         activity: Optional[str] = typer.Option(None, "--activity", help="Activity for shadow-report (defaults to all recorded activities)"),
     ):
-        """List configured providers and their models."""
+        """List configured providers and their models, or report local usage statistics."""
+        if usage_stats:
+            if benchmark or check or stats or provenance:
+                print("Error: --usage-stats cannot be combined with --benchmark, --check, --stats, or --provenance", file=sys.stderr)
+                raise typer.Exit(code=1)
+            from snodo.cli.commands.models_usage_stats import build_usage_stats
+            from snodo.cli.commands.models_usage_stats_table import render_usage_stats
+            result = build_usage_stats(resolve_project_root(), days=days or 14, role=role or "validator:adr")
+            if json:
+                from snodo.cli.json_output import emit_json
+                return emit_json(result)
+            print(render_usage_stats(result))
+            return 0
+        if days is not None or role is not None:
+            print("Error: --days and --role require --usage-stats", file=sys.stderr)
+            raise typer.Exit(code=1)
         if benchmark_model == "shadow-report":
             from snodo.cli.commands.models_shadow_report import models_shadow_report_command
             return models_shadow_report_command(activity, json_output=json)

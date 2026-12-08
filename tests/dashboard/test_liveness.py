@@ -709,88 +709,8 @@ def _cockpit_fixture(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_cockpit_panes_render_liveness_from_fixture_state(tmp_path, monkeypatch):
-    """The Tasks and Jobs panes render the liveness facts with no engine running."""
-    import asyncio
-
-    from snodo.dashboard.app import SnodoDashboard
-    from snodo.dashboard.panels.cockpit import CockpitScreen
-
-    project = _cockpit_fixture(tmp_path, monkeypatch)
-
-    async def _run():
-        app = SnodoDashboard(project_root=str(project))
-        async with app.run_test() as pilot:
-            await pilot.pause()
-            assert isinstance(app.screen, CockpitScreen)
-            await pilot.pause(0.2)
-            tasks = app.screen.query_one("#tasks-table")
-            jobs = app.screen.query_one("#jobs-table")
-            assert [c.label.plain for c in tasks.columns.values()] == [
-                "Task ID", "Wave", "Status", "Phase", "Started", "Ran", "Last", "Cost",
-            ]
-            assert [c.label.plain for c in jobs.columns.values()] == [
-                "Job ID", "Task", "Status", "Phase", "Started", "Ran", "Last", "Cost",
-            ]
-            assert tasks.row_count == 1
-            assert jobs.row_count == 1
-            task_row = tasks.get_row(next(iter(tasks.rows)))
-            job_row = jobs.get_row(next(iter(jobs.rows)))
-            provider = app.screen.provider
-            t_run = provider.get_task_liveness("task_alpha")
-            j_run = provider.get_job_liveness("j_alpha")
-            # Columns: ID=0, Wave=1, Status=2, Phase=3, Started=4, Ran=5, Last=6, Cost=7
-            assert task_row[2] == "in_progress"  # Status: live pid, so not stale
-            assert task_row[3] == "execute"  # Phase
-            assert task_row[4] == _stamp(t_run.started_at)  # Started
-            assert task_row[5].startswith("15m")  # Ran: live, so timed so far
-            assert _stamp(t_run.last_moved()) in task_row[6]  # Last moved
-            assert "$0.0300" in task_row[7]  # Cost
-            # Jobs table: ID=0, Task=1 — the owning task is a visible column,
-            # qualified by its plan: a job belonging to a plan says so here.
-            assert job_row[1] == "main:task_alpha"  # Task
-            assert job_row[3] == "execute"  # Phase
-            assert job_row[4] == _stamp(j_run.started_at)  # Started
-            assert _stamp(j_run.last_moved()) in job_row[6]  # Last moved
-            assert "$0.1000" in job_row[7]  # Cost
-            # every cell must parse as rich markup (what DataTable does at render)
-            from rich.text import Text
-            for table in (tasks, jobs):
-                for rk in table.rows:
-                    for cell in table.get_row(rk):
-                        Text.from_markup(str(cell), end="")
-
-    asyncio.run(_run())
 
 
-def test_cockpit_marks_stale_running_task_not_live(tmp_path, monkeypatch):
-    """A finished task whose state file still says running is named stale."""
-    import asyncio
-
-    from snodo.dashboard.app import SnodoDashboard
-    from snodo.dashboard.panels.cockpit import CockpitScreen
-
-    project = _cockpit_fixture(tmp_path, monkeypatch)
-    now = time.time()
-    # Rewrite the task as days-old finished work that was never marked complete.
-    _write_task_state(project, "task_alpha", {
-        "task_id": "task_alpha", "description": "old work", "status": "running",
-        "started_at": now - 3 * 86400, "pid": 999_999_999, "usage": [],
-    })
-
-    async def _run():
-        app = SnodoDashboard(project_root=str(project))
-        async with app.run_test() as pilot:
-            await pilot.pause()
-            assert isinstance(app.screen, CockpitScreen)
-            await pilot.pause(0.2)
-            tasks = app.screen.query_one("#tasks-table")
-            assert tasks.row_count == 1
-            task_row = tasks.get_row(next(iter(tasks.rows)))
-            # After adding Wave column, Status is at index 2 (was index 1)
-            assert task_row[2] == "[bold red]stale[/]"
-
-    asyncio.run(_run())
 
 
 # ---------------------------------------------------------------------------
@@ -812,121 +732,14 @@ def _log_plain(log_pane):
     return "\n".join(strip.text for strip in log_pane.lines)
 
 
-def test_cursor_move_does_not_parse_whole_audit_log(tmp_path, monkeypatch):
-    """Moving the cursor performs no read whose cost grows with the audit
-    log's size: the Live Log reads a bounded tail and never constructs an
-    AuditLog (which would parse and hash-verify every event)."""
-    import asyncio
-    from unittest.mock import patch
-
-    from snodo.dashboard.app import SnodoDashboard
-    from snodo.dashboard.panels.cockpit import CockpitScreen
-
-    project = _cockpit_fixture(tmp_path, monkeypatch)
-    _grow_audit_log(project, 5000)
-
-    async def _run():
-        app = SnodoDashboard(project_root=str(project))
-        async with app.run_test() as pilot:
-            await pilot.pause()
-            screen = app.screen
-            assert isinstance(screen, CockpitScreen)
-            await pilot.pause(0.2)
-
-            with patch("snodo.dashboard.providers.AuditLog") as mock_auditlog:
-                mock_auditlog.side_effect = AssertionError(
-                    "a cursor move must not construct an AuditLog"
-                )
-                # A job selected: re-reads only a bounded job-log tail.
-                screen._update_live_log(screen.selected_session, screen.selected_task, screen.selected_job)
-                await pilot.pause()
-                # No job selected: re-reads only the audit tail.
-                screen._update_live_log(screen.selected_session, screen.selected_task, None)
-                await pilot.pause()
-
-            mock_auditlog.assert_not_called()
-
-    asyncio.run(_run())
 
 
-def test_cockpit_jobs_pane_lists_jobs_from_multiple_tasks(tmp_path, monkeypatch):
-    """The Jobs pane lists every job with its owning task visible on each row,
-    not only the currently selected task's jobs."""
-    import asyncio
-
-    from snodo.dashboard.app import SnodoDashboard
-    from snodo.dashboard.panels.cockpit import CockpitScreen
-
-    project = _cockpit_fixture(tmp_path, monkeypatch)  # has j_alpha -> task_alpha
-    _write_job_state(project, "j_beta", {
-        "status": "completed", "pid": None, "created_at": 5.0,
-        "started_at": time.time() - 100, "completed_at": time.time() - 50, "usage": [],
-    }, task_id="task_beta")
-
-    async def _run():
-        app = SnodoDashboard(project_root=str(project))
-        async with app.run_test() as pilot:
-            await pilot.pause()
-            screen = app.screen
-            assert isinstance(screen, CockpitScreen)
-            await pilot.pause(0.2)
-            jobs = screen.query_one("#jobs-table")
-            rows = [jobs.get_row(rk) for rk in jobs.rows]
-            # Job ID=0, Task=1 — jobs from two tasks, each row names its task:
-            # the planned one qualified by its plan, the unplanned one bare.
-            assert {r[0]: r[1] for r in rows} == {"j_alpha": "main:task_alpha", "j_beta": "task_beta"}
-
-    asyncio.run(_run())
 
 
-def test_cockpit_renders_ansi_without_literal_escapes(tmp_path, monkeypatch):
-    """ANSI-coloured job output renders as styled text, not literal
-    ``[1;31m`` / ``[0m`` sequences."""
-    import asyncio
-
-    from snodo.dashboard.app import SnodoDashboard
-    from snodo.dashboard.panels.cockpit import CockpitScreen
-
-    project = _cockpit_fixture(tmp_path, monkeypatch)
-    (project / ".snodo" / "jobs" / "j_alpha" / "stdout.log").write_text(
-        "\x1b[1;31mred error text\x1b[0m and plain\nsecond line\n"
-    )
-
-    async def _run():
-        app = SnodoDashboard(project_root=str(project))
-        async with app.run_test() as pilot:
-            await pilot.pause()
-            screen = app.screen
-            assert isinstance(screen, CockpitScreen)
-            await pilot.pause(0.2)
-            rendered = _log_plain(screen.query_one("#log-pane"))
-            assert "red error text" in rendered
-            assert "second line" in rendered
-            assert "\x1b" not in rendered
-            assert "[1;31m" not in rendered
-            assert "[0m" not in rendered
-
-    asyncio.run(_run())
 
 
-def test_ansi_to_text_decodes_escapes_into_styles():
-    from rich.text import Text
-
-    from snodo.dashboard.panels.cockpit import _ansi_to_text
-
-    text = _ansi_to_text("\x1b[1;31mred\x1b[0m plain")
-    assert isinstance(text, Text)
-    assert text.plain == "red plain"
-    assert "\x1b" not in text.plain and "[1;31m" not in text.plain
-    assert text.spans  # the colour survived as a style, not as literal text
 
 
-def test_ansi_to_text_keeps_square_brackets_literal():
-    """Job output that merely looks like Rich markup is rendered as itself."""
-    from snodo.dashboard.panels.cockpit import _ansi_to_text
-
-    text = _ansi_to_text("[1;31m] not markup, and [/red] not a close tag")
-    assert text.plain == "[1;31m] not markup, and [/red] not a close tag"
 
 
 # ---------------------------------------------------------------------------
@@ -959,41 +772,8 @@ def _timing_project(tmp_path, monkeypatch, plan_tasks, states):
     return tmp_path
 
 
-def test_flatten_orders_recently_started_first_and_keeps_children_under_parent():
-    """The newest work leads the pane; a child never escapes its parent."""
-    from snodo.dashboard.panels.cockpit import _flatten_tasks
-
-    now = 1_700_000_000.0
-    started = {
-        "root_old": now - 7200,
-        "root_new": now - 60,
-        "child_of_old": now - 30,  # newer than both roots, still a child
-        "root_no_start": None,
-    }
-    tasks = [
-        {"task_ref": "p:root_old", "task_id": "root_old", "parent_task_ref": None, "depth": 0},
-        {"task_ref": "p:root_new", "task_id": "root_new", "parent_task_ref": None, "depth": 0},
-        {"task_ref": "p:root_no_start", "task_id": "root_no_start", "parent_task_ref": None, "depth": 0},
-        {"task_ref": "p:child_of_old", "task_id": "child_of_old", "parent_task_ref": "p:root_old", "depth": 1},
-    ]
-    flat = _flatten_tasks(tasks, started_of=lambda t: started.get(t["task_id"]))
-    assert [t["task_ref"] for t in flat] == [
-        "p:root_new",
-        "p:root_old",
-        "p:child_of_old",
-        "p:root_no_start",  # no started_at: rendered, but last
-    ]
 
 
-def test_flatten_without_timing_keeps_disk_order():
-    """Ordering is opt-in: with no start supplied the tree is walked as before."""
-    from snodo.dashboard.panels.cockpit import _flatten_tasks
-
-    tasks = [
-        {"task_ref": "p:b", "task_id": "b", "parent_task_ref": None, "depth": 0},
-        {"task_ref": "p:a", "task_id": "a", "parent_task_ref": None, "depth": 0},
-    ]
-    assert [t["task_ref"] for t in _flatten_tasks(tasks)] == ["p:b", "p:a"]
 
 
 def test_fmt_when_answers_when_not_how_long():
@@ -1005,101 +785,8 @@ def test_fmt_when_answers_when_not_how_long():
     assert fmt_when(None, now) == "—"
 
 
-def test_cockpit_orders_tasks_by_recent_start_and_renders_a_start_less_one(tmp_path, monkeypatch):
-    """End to end: the pane leads with the newest run, keeps a child under its
-    parent, and still lists — last — a record that never recorded a start."""
-    import asyncio
-
-    from snodo.dashboard.app import SnodoDashboard
-
-    now = float(int(time.time()))
-    project = _timing_project(
-        tmp_path, monkeypatch,
-        plan_tasks={
-            "root_old": {"status": "completed", "parent_task_ref": None, "depth": 0},
-            "root_new": {"status": "completed", "parent_task_ref": None, "depth": 0},
-            "child_of_old": {"status": "completed", "parent_task_ref": "main:root_old", "depth": 1},
-            "root_no_start": {"status": "completed", "parent_task_ref": None, "depth": 0},
-        },
-        states={
-            "root_old": {"task_id": "root_old", "status": "completed", "started_at": now - 7200,
-                         "usage": [{"timestamp": now - 7000, "role": "coder", "cost": 0.1}]},
-            "root_new": {"task_id": "root_new", "status": "completed", "started_at": now - 120,
-                         "usage": [{"timestamp": now - 60, "role": "coder", "cost": 0.2}]},
-            # Started most recently of all, yet it must not leave its parent.
-            "child_of_old": {"task_id": "child_of_old", "status": "completed", "started_at": now - 30,
-                             "usage": [{"timestamp": now - 20, "role": "coder", "cost": 0.05}]},
-            # root_no_start has no state.json: it is on disk as a plan record only.
-        },
-    )
-
-    async def _run():
-        app = SnodoDashboard(project_root=str(project))
-        async with app.run_test() as pilot:
-            await pilot.pause()
-            await pilot.pause(0.2)
-            tasks = app.screen.query_one("#tasks-table")
-            rows = [tasks.get_row(rk) for rk in tasks.rows]
-            ids = [r[0] for r in rows]
-            assert ids == ["root_new", "root_old", "  ↳ child_of_old", "root_no_start"]
-            # a finished record is dimmed, not left claiming to be current
-            assert rows[0][2] == "[dim]completed[/dim]"
-            # The newest root: an hour of work, then two minutes of silence.
-            assert rows[0][4] == _stamp(now - 120)
-            assert rows[0][5] == "1m00s"  # terminal: start to its last sign of life
-            assert _stamp(now - 60) in rows[0][6]
-            # The start-less record renders — dashes, not a crash, not an absence.
-            assert rows[3][2:] == ["completed", "—", "—", "—", "—", "—"]
-
-    asyncio.run(_run())
 
 
-def test_cockpit_orders_jobs_by_recent_start_with_start_less_job_last(tmp_path, monkeypatch):
-    """The Jobs pane reads the same way: newest first, a job with no start last."""
-    import asyncio
-
-    from snodo.dashboard.app import SnodoDashboard
-
-    now = float(int(time.time()))
-    project = _cockpit_fixture(tmp_path, monkeypatch)  # task_alpha + j_alpha (running)
-    # A task of its own: task_alpha's audit trail must not leak into its timing.
-    _write_job_state(project, "j_old", {
-        "status": "completed", "pid": None, "started_at": now - 3600,
-        "completed_at": now - 3000,
-        "usage": [{"timestamp": now - 3000, "role": "coder", "cost": 0.4}],
-    }, task_id="task_other")
-    _write_job_state(project, "j_no_start", {
-        "status": "completed", "pid": None,
-        "usage": [{"timestamp": now - 10, "role": "coder", "cost": 0.1}],
-    }, task_id="task_other")
-    # A job the liveness reader never names (not "j_*"): its own timing must
-    # still reach the pane, from the record the job list already carries.
-    legacy = project / ".snodo" / "jobs" / "job_legacy"
-    legacy.mkdir()
-    (legacy / "task.json").write_text(json.dumps({"task_id": "task_other"}))
-    (legacy / "state.json").write_text(json.dumps({
-        "status": "completed", "started_at": now - 1800, "completed_at": now - 1200,
-    }))
-
-    async def _run():
-        app = SnodoDashboard(project_root=str(project))
-        async with app.run_test() as pilot:
-            await pilot.pause()
-            await pilot.pause(0.2)
-            jobs = app.screen.query_one("#jobs-table")
-            rows = [jobs.get_row(rk) for rk in jobs.rows]
-            assert [r[0] for r in rows] == ["j_alpha", "job_legacy", "j_old", "j_no_start"]
-            # job_legacy: started half an hour ago, ran ten minutes, per its record
-            assert rows[1][4] == _stamp(now - 1800)
-            assert rows[1][5] == "10m00s"
-            # j_old ran an hour ago for ten minutes, last heard from at its end.
-            assert rows[2][4] == _stamp(now - 3600)
-            assert rows[2][5] == "10m00s"
-            assert _stamp(now - 3000) in rows[2][6]
-            # The job that never recorded a start still shows, with the dash.
-            assert rows[3][4] == "—"
-
-    asyncio.run(_run())
 
 
 # ---------------------------------------------------------------------------
@@ -1178,38 +865,3 @@ def test_cost_rollup_splits_outcomes_and_names_the_uncounted(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_live_log_can_be_copied_without_writing_to_the_project(tmp_path, monkeypatch):
-    """A reader can obtain the Live Log's text from the app's clipboard, and
-    the copy puts nothing on disk — the dashboard stays an observer."""
-    import asyncio
-
-    from snodo.dashboard.app import SnodoDashboard
-    from snodo.dashboard.panels.cockpit import CockpitScreen
-
-    project = _cockpit_fixture(tmp_path, monkeypatch)
-
-    def _snapshot():
-        out = {}
-        for dirpath, _, files in os.walk(project / ".snodo"):
-            for name in files:
-                p = os.path.join(dirpath, name)
-                with open(p, "rb") as fh:
-                    out[p] = (os.path.getmtime(p), fh.read())
-        return out
-
-    async def _run():
-        app = SnodoDashboard(project_root=str(project))
-        async with app.run_test() as pilot:
-            await pilot.pause()
-            screen = app.screen
-            assert isinstance(screen, CockpitScreen)
-            await pilot.pause(0.3)
-            assert "building" in _log_plain(screen.query_one("#log-pane"))
-
-            before = _snapshot()
-            await pilot.press("c")
-            await pilot.pause(0.1)
-            assert "building" in app.clipboard
-            assert before == _snapshot()
-
-    asyncio.run(_run())
