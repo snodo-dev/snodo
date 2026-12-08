@@ -135,3 +135,57 @@ class TestDashboardDataProvider:
         assert {job["job_id"]: job["task_ref"] for job in jobs} == {
             "job_a1": "task_a", "job_b1": "task_b", "job_b2": "task_b",
         }
+
+
+class TestDashboardCliCommand:
+    """The CLI validates project state and reports dashboard launch failures."""
+
+    def test_cli_dashboard_command_launches_app(self, tmp_path, monkeypatch):
+        from snodo.cli.commands import dashboard_cmd
+
+        (tmp_path / ".snodo").mkdir()
+        monkeypatch.chdir(tmp_path)
+        launched = []
+        monkeypatch.setattr("snodo.dashboard.app.run_dashboard", lambda *, project_root: launched.append(project_root))
+
+        assert dashboard_cmd.dashboard_command(object()) == 0
+        assert launched == [str(tmp_path)]
+
+    def test_no_snodo_dir_returns_error(self, tmp_path, monkeypatch, capsys):
+        from snodo.cli.commands.dashboard_cmd import dashboard_command
+
+        monkeypatch.chdir(tmp_path)
+        assert dashboard_command(object()) == 1
+        assert "Not a snodo project" in capsys.readouterr().err
+
+    @pytest.mark.parametrize("failure", [ImportError("missing textual"), RuntimeError("broken")])
+    def test_handles_dashboard_launch_errors(self, tmp_path, monkeypatch, capsys, failure):
+        from snodo.cli.commands import dashboard_cmd
+
+        (tmp_path / ".snodo").mkdir()
+        monkeypatch.chdir(tmp_path)
+
+        def fail(**kwargs):
+            raise failure
+
+        monkeypatch.setattr("snodo.dashboard.app.run_dashboard", fail)
+        assert dashboard_cmd.dashboard_command(object()) == 1
+        assert "Error: Dashboard" in capsys.readouterr().err
+
+    def test_cli_dashboard_command(self, tmp_path, monkeypatch):
+        from snodo.cli.main import main
+
+        (tmp_path / ".snodo").mkdir()
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr("snodo.dashboard.app.run_dashboard", lambda **kwargs: None)
+        assert main(argv=["dashboard", "--cli"]) == 0
+
+    def test_snop_entry_calls_dashboard_and_propagates_exit_code(self, monkeypatch):
+        from snodo.cli.commands import dashboard_cmd
+
+        called = []
+        monkeypatch.setattr(dashboard_cmd, "dashboard_command", lambda args: called.append(args) or 7)
+        with pytest.raises(SystemExit) as exc_info:
+            dashboard_cmd.snop_entry()
+        assert exc_info.value.code == 7
+        assert len(called) == 1
