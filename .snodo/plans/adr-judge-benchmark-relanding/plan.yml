@@ -1,0 +1,16 @@
+intent: 'Re-land the ADR-judge benchmark workload (snodo models --benchmark with a
+  realistic ADR judging task) on top of current main. Wave 1 of the earlier plan adr-judge-benchmark
+  (fixture and scoring) is already on main. Its wave 2 task finished and passed the
+  gate, but the plan could not be delivered because snodo/cli/commands/models_cmd.py
+  was over the file-length limit and has since been split, moving benchmark helpers
+  into snodo/cli/commands/models_support.py. The finished work is preserved as commit
+  9ab43ac6 (about 180 lines: a new models_benchmark_workload.py module, the option
+  wiring in models_cmd.py, tests, a docs line and a changelog line). This plan brings
+  that work onto main''s current layout without changing its behaviour, and it must
+  add no new state, status, severity, halt type or audit event.'
+name: adr-judge-benchmark-relanding
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_reland-adr-judge-benchmark-option
