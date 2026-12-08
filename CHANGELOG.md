@@ -33,7 +33,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Add stable JSON-friendly model usage statistics aggregation for validator records. Fixes #1523
 - Add a synthetic ADR-judge model benchmark fixture, request tool definition, and verdict scoring. Fixes #1521
 - Add optional `reasoning_effort` configuration for LLM validators and per-validator overrides. Fixes #1520
-- Honour decision shortlist limits up to eight records, with fuller excerpts for the top three within an 8,000-character budget. Fixes #1519
+- Honour decision shortlist limits up to eight records, with fuller excerpts for the top three within an 8,000-character budget. Fixes #1519 (duplicate of #1506)
 - Recognize repeated summarize_directory calls for the same normalized path and point to the earlier result. Fixes #1505
 - Invite validator tool loops to batch independent reads in a single turn. Fixes #1504
 - Add a read-only ADR validator speed report for usage records, including validation turns, timing, context growth, and provider/model breakdowns. Fixes #1503
