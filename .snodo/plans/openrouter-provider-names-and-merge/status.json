@@ -4,10 +4,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "83d8744973be61d8"
+      "spec_hash": "be19138a6befdb26"
     },
     "1.2_openrouter-discovery-names": {
-      "status": "pending",
+      "status": "errored",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a7b1b9cf93806ed5"
@@ -36,5 +36,9 @@
       "depth": 0,
       "spec_hash": "67e9485cad778eef"
     }
+  },
+  "integration": {
+    "branch": "plan/openrouter-provider-names-and-merge/integration",
+    "base_sha": "43fb7d97ce0edcaea11af24c737d408a7602ab91"
   }
 }

@@ -19,7 +19,7 @@
       "spec_hash": "168ca0c1b225f872"
     },
     "4.1_strategy-docs": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ba9edbf89c79ad84"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/notification-delivery-strategy/integration",
-    "base_sha": "e1ff0ec6231bcfc8403897e7e42a25089002c7a5"
+    "base_sha": "f762938cbcc1334f30726ce67e475571c1acc352"
   }
 }
