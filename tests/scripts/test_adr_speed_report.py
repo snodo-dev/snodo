@@ -9,7 +9,18 @@ spec.loader.exec_module(report)
 
 
 def _record(t, *, role="validator:adr", job="j", task="t", provider="p", model="m", inp=100, out=10, duration=1000):
-    return {"timestamp": t, "role": role, "job_id": job, "task_id": task, "provider": provider, "served_model": model, "input_tokens": inp, "output_tokens": out, "cache_read_tokens": 50, "duration_ms": duration}
+    return {
+        "timestamp": t,
+        "role": role,
+        "job_id": job,
+        "task_id": task,
+        "provider": provider,
+        "served_model": model,
+        "input_tokens": inp,
+        "output_tokens": out,
+        "cache_read_tokens": 50,
+        "duration_ms": duration,
+    }
 
 
 def _state(root, kind, name, usage):
@@ -18,39 +29,34 @@ def _state(root, kind, name, usage):
     (path / "state.json").write_text(json.dumps({"usage": usage}))
 
 
-def test_deduplication_split_stats_and_model_table(tmp_path):
+def test_main_renders_deduplicated_validation_stats_and_route_names(tmp_path, capsys):
     calls = [_record(i * 301, inp=10 + i, duration=1000 * (i + 1)) for i in range(4)]
+    calls += [_record("not-a-timestamp"), _record(1204, role="coder")]
     _state(tmp_path, "jobs", "j", calls)
     _state(tmp_path, "tasks", "t", calls[:1])
-    records = report.load_records(tmp_path)
-    assert len(records) == 4
-    selected, groups = report.analyze(records)
-    assert len(groups) == 4
-    # Four single-call validations: median and nearest-rank p90 are both checked.
-    assert report._median([len(g) for g in groups]) == 1
-    assert report._percentile([len(g) for g in groups], .9) == 1
-    text = report.render(selected, groups, "validator:adr")
-    assert "Overall" in text and "By provider and served model" in text
-    assert "p | m | 4 | 4 | 1" in text
+
+    assert report.main(["--root", str(tmp_path), "--days", "14", "--role", "validator:adr"]) == 0
+
+    output = capsys.readouterr().out
+    assert "p/m" in output
+    assert "Validations" in output
+    assert any(line.strip().endswith("4") and line.strip().startswith("Calls") for line in output.splitlines())
+    assert any(line.strip().endswith("4") and line.strip().startswith("Validations") for line in output.splitlines())
+    assert "Turns median / p90" in output
 
 
-def test_gap_is_only_split_when_over_300_seconds():
-    records = [_record(0), _record(300), _record(601)]
-    for r in records:
-        r["_timestamp"] = float(r["timestamp"])
-    _, groups = report.analyze(records)
-    assert [len(g) for g in groups] == [2, 1]
+def test_main_json_reports_aggregated_stats(tmp_path, capsys):
+    _state(tmp_path, "jobs", "j", [_record(0), _record(301)])
+
+    assert report.main(["--root", str(tmp_path), "--json", "--days", "1"]) == 0
+
+    stats = json.loads(capsys.readouterr().out)
+    assert stats["overall"]["calls"] == 2
+    assert stats["validations"]["count"] == 2
+    assert stats["routes"][0]["provider"] == "p"
 
 
-def test_role_days_filters_and_empty_case():
-    records = [_record(0), _record(100000), _record(100000, role="coder")]
-    for r in records:
-        r["_timestamp"] = float(r["timestamp"])
-    selected, groups = report.analyze(records, days=1)
-    assert len(selected) == 1 and len(groups) == 1
-    assert report.render([], [], "validator:adr").startswith("No usage records")
+def test_main_empty_project_prints_friendly_sentence(tmp_path, capsys):
+    assert report.main(["--root", str(tmp_path)]) == 0
 
-
-def test_median_and_p90_values():
-    assert report._median([1, 2, 3, 4]) == 2.5
-    assert report._percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], .9) == 9
+    assert "No usage records matched validator:adr" in capsys.readouterr().out

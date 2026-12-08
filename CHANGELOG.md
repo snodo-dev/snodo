@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Keep `scripts/adr_speed_report.py` as a thin wrapper over the shared model usage statistics implementation. Fixes #1547
+
 - Register `llm.validator.reasoning_effort` with `snodo config get/set`, including validation and clearing. Fixes #1543
 - Split model benchmark call helpers into a focused module without changing behavior. Fixes #1546
 - Add `--context-tokens` to `snodo models --benchmark` for cold-prefill and cache-warm measurements. Fixes #1537
