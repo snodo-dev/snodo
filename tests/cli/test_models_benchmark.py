@@ -260,6 +260,16 @@ def test_prompt_identity_names_the_exact_prompt():
     assert digest in ident
 
 
+def test_prompt_identity_shortens_a_long_opening_line():
+    """A padded long-context prompt is one huge line; the notice shows a short preview."""
+    prompt = "A careful review records the relevant facts. " * 3000
+    ident = _benchmark_prompt_identity(prompt)
+    assert len(ident) < 200
+    assert "..." in ident
+    assert f"{len(prompt)} chars" in ident
+    assert f"~{len(prompt) // 6} tokens" in ident
+
+
 # ---------------------------------------------------------------------------
 # 3. Measurement: token basis, timing, two rates
 # ---------------------------------------------------------------------------

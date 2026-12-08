@@ -38,7 +38,7 @@ stderr. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check.
 | `snodo session delete` | `<session_id>` |
 | `snodo session prune` | `--days` |
 | `snodo models shadow-report` | `--activity <name>` (omit to report all recorded activities), `--json` |
-| `snodo models` | `--provider`/`-p`, `--authenticate`, `--flush`, `--stats`, `--provenance`, `--provenance-limit`, `--check`, `--benchmark[=<provider>/<model>]`, `--benchmark-runs`, `--set-baseline`, `--compare`, `--benchmark-run`, `--validator`, `--model`, `--plan`, `--task`/`--task-id`, `--job`, `--json`, `--id`, `--id-contains`, `--max-output-cost`, `--min-output-cost`, `--max-input-cost`, `--min-context`, `--usage-stats`, `--days`, `--role`; `--check` checks Jev when enabled by the project protocol or user config, and reports when Jev is not enabled |
+| `snodo models` | `--provider`/`-p`, `--authenticate`, `--flush`, `--stats`, `--provenance`, `--provenance-limit`, `--check`, `--benchmark[=<provider>/<model>]`, `--benchmark-runs`, `--context-tokens`, `--workload`, `--set-baseline`, `--compare`, `--benchmark-run`, `--validator`, `--model`, `--plan`, `--task`/`--task-id`, `--job`, `--json`, `--id`, `--id-contains`, `--max-output-cost`, `--min-output-cost`, `--max-input-cost`, `--min-context`, `--usage-stats`, `--days`, `--role`; `--check` checks Jev when enabled by the project protocol or user config, and reports when Jev is not enabled |
 | `snodo cloud connect` | `<api_key>` |
 | `snodo cloud login` | `--no-browser` |
 | `snodo cloud logout` | — |
@@ -56,7 +56,7 @@ Run `snodo models shadow-report` to report Jev/scorer agreement for every activi
 
 For a ChatGPT subscription, configure `auth: chatgpt-oauth` and run `snodo models --provider chatgpt --authenticate` to sign in; see the [ChatGPT provider guide](providers/chatgpt.md).
 
-Benchmark one model by its fully qualified name with `snodo models --benchmark <provider>/<model>`; for example, `snodo models --benchmark openai/gpt-4o`. This is equivalent to `snodo models --provider <provider> --id <model> --benchmark`. The benchmark reports measurements for the selected model; benchmark results can be compared with stored task baselines using `snodo models --compare` (with `--plan` and `--task`).
+Benchmark one model by its fully qualified name with `snodo models --benchmark <provider>/<model>`; for example, `snodo models --benchmark openai/gpt-4o`. This is equivalent to `snodo models --provider <provider> --id <model> --benchmark`. The benchmark reports measurements for the selected model; benchmark results can be compared with stored task baselines using `snodo models --compare` (with `--plan` and `--task`). Add `--context-tokens N` to benchmark a long prompt (cold, then cache-warm) and `--workload adr-judge` to benchmark a scored ADR-judge task; see [choosing models](choosing-models.md). `snodo models --usage-stats [--days N] [--role <role>] [--json]` reports recorded validator usage per route.
 
 Before `snodo models --set-baseline --plan <plan> --task <task>`, the live
 plan must be in `.snodo/plans/<plan>/` and have a completed recorded task run

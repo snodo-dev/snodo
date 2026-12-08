@@ -1,5 +1,11 @@
 # What is new
 
+## 0.32
+
+### Comparing model routes
+
+`snodo models --usage-stats` reports how each recorded route performed (calls, turns per validation, time, cache hits); add `--json` for a stable document. `snodo models --benchmark` takes `--context-tokens N` to measure long prompts cold and cache-warm, and `--workload adr-judge` to score a route on a realistic ADR validation. `llm.validator.reasoning_effort` sets a lower reasoning effort for validators when you choose to; it stays unset by default.
+
 ## 0.30
 
 ### Model selection

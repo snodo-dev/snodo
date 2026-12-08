@@ -268,7 +268,7 @@ support it may ignore it.
 | `llm.validator.fallback` | `[]` | Ordered fallback models for validator and classifier calls. |
 | `llm.validator.max_tokens` | `1500` | Validator completion token budget; minimum 1. |
 | `llm.validator.max_tool_turns` | `6` | Validator read-tool turn limit (1–200). |
-| `llm.validator.reasoning_effort` | unset | Optional reasoning effort (`low`, `medium`, or `high`); passed to the provider only when set, and providers that do not support it may ignore it. |
+| `llm.validator.reasoning_effort` | unset | Optional reasoning effort (`low`, `medium`, or `high`); passed to the provider only when set, and providers that do not support it may ignore it. Set it with `snodo config set llm.validator.reasoning_effort low`; clear it with `snodo config set llm.validator.reasoning_effort ""`. |
 | `llm.validator_llm.model` | unset | Legacy-compatible validator role model; falls back to `model`. |
 | `llm.classifier.model` | unset | Classifier model; falls back to `model`. |
 | `llm.classifier.max_tokens` | `500` | Classifier completion token budget; minimum 1. |

@@ -210,6 +210,14 @@ def _load_benchmark_prompt() -> str:
     return raw.lstrip("\n")
 
 
+_PROMPT_PREVIEW_CHARS = 60
+# Rough size for the long padded benchmark prompts only: the padding sentence
+# measured about 6.1 characters per token (59,632 provider tokens for 364,735
+# characters), so 6 gives an estimate within a few percent. The "~" says so.
+_PROMPT_CHARS_PER_TOKEN = 6
+_PROMPT_ESTIMATE_MIN_CHARS = 4000
+
+
 def _benchmark_prompt_identity(prompt: str) -> str:
     """Return a short, stable identity for a prompt: length and content hash."""
 
@@ -217,7 +225,12 @@ def _benchmark_prompt_identity(prompt: str) -> str:
     first_line = next(
         (line.strip() for line in prompt.splitlines() if line.strip()), ""
     )
-    return f"{first_line!r} ({len(prompt)} chars, sha256:{digest})"
+    if len(first_line) > _PROMPT_PREVIEW_CHARS:
+        first_line = first_line[:_PROMPT_PREVIEW_CHARS].rstrip() + "..."
+    tokens = ""
+    if len(prompt) >= _PROMPT_ESTIMATE_MIN_CHARS:
+        tokens = f", ~{len(prompt) // _PROMPT_CHARS_PER_TOKEN} tokens"
+    return f"{first_line!r} ({len(prompt)} chars{tokens}, sha256:{digest})"
 
 
 def _print_benchmark_intent(model: str, prompt: str, runs: int) -> None:
