@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Split model benchmark call helpers into a focused module without changing behavior. Fixes #1546
 - Add `--context-tokens` to `snodo models --benchmark` for cold-prefill and cache-warm measurements. Fixes #1537
 - Send configured validator reasoning effort to supported provider routes and distinguish it in verdict-cache keys. Fixes #1536
 - Align dashboard documentation with the Now-first terminal interface. Fixes #1541

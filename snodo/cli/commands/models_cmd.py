@@ -13,7 +13,24 @@ from types import SimpleNamespace
 from typing import Any, Dict, Optional, Tuple
 import typer
 from snodo.infrastructure.paths import resolve_home, resolve_project_root
-from snodo.cli.commands.models_providers import _configured_provider_names, _list_providers
+from snodo.cli.commands.models_providers import (
+    _configured_provider_names,
+    _list_providers,
+)
+from snodo.cli.commands.models_support import (
+    _run_benchmark_call,
+    _benchmark_json_payload,
+    _lookup_price,  # noqa: F401 - compatibility import path
+    _format_context,  # noqa: F401 - compatibility import path
+    _lookup_context,  # noqa: F401 - compatibility import path
+    _apply_discrete_filters,
+    _print_model_table,  # noqa: F401 - compatibility import path
+    _SMALL_SAMPLE_THRESHOLD,
+    _benchmark_prompt_identity,  # noqa: F401 - compatibility import path
+    _print_benchmark_intent,
+    _print_benchmark_report,
+    _print_benchmark_distribution,
+)
 
 _logger = logging.getLogger(__name__)
 _MAX_BENCHMARK_RUNS = 10
@@ -24,58 +41,155 @@ def register(app: typer.Typer) -> None:
 
     @app.command()
     def models(
-        provider: Optional[str] = typer.Option(None, "--provider", "-p", help="Provider to list models for"),
+        provider: Optional[str] = typer.Option(
+            None, "--provider", "-p", help="Provider to list models for"
+        ),
         flush: bool = typer.Option(False, "--flush", help="Ignore cache and refetch"),
-        stats: bool = typer.Option(False, "--stats", help="Report actual model and coder usage from project records"),
-        usage_stats: bool = typer.Option(False, "--usage-stats", help="Report validator usage, timing, and cache behaviour from project records"),
-        days: Optional[int] = typer.Option(None, "--days", min=1, help="Usage-statistics window in days (default: 14)"),
-        role: Optional[str] = typer.Option(None, "--role", help="Usage-statistics role (default: validator:adr)"),
-        provenance: bool = typer.Option(False, "--provenance", help="Show requested versus served models from recent runs"),
-        provenance_limit: int = typer.Option(20, "--provenance-limit", min=1, help="Maximum recent provenance records to show"),
-        check: bool = typer.Option(False, "--check", "--validate", help="Make one cheap live call against each configured model"),
+        stats: bool = typer.Option(
+            False,
+            "--stats",
+            help="Report actual model and coder usage from project records",
+        ),
+        usage_stats: bool = typer.Option(
+            False,
+            "--usage-stats",
+            help="Report validator usage, timing, and cache behaviour from project records",
+        ),
+        days: Optional[int] = typer.Option(
+            None, "--days", min=1, help="Usage-statistics window in days (default: 14)"
+        ),
+        role: Optional[str] = typer.Option(
+            None, "--role", help="Usage-statistics role (default: validator:adr)"
+        ),
+        provenance: bool = typer.Option(
+            False,
+            "--provenance",
+            help="Show requested versus served models from recent runs",
+        ),
+        provenance_limit: int = typer.Option(
+            20,
+            "--provenance-limit",
+            min=1,
+            help="Maximum recent provenance records to show",
+        ),
+        check: bool = typer.Option(
+            False,
+            "--check",
+            "--validate",
+            help="Make one cheap live call against each configured model",
+        ),
         benchmark: bool = typer.Option(
-            False, "--benchmark",
+            False,
+            "--benchmark",
             help="Time a fixed prompt against the selected model; use --benchmark <provider>/<model>. Calls may be billed or use a subscription.",
         ),
-        context_tokens: Optional[int] = typer.Option(None, "--context-tokens", min=1, help="Prepend a deterministic context of 1,000–200,000 estimated tokens."),
+        context_tokens: Optional[int] = typer.Option(
+            None,
+            "--context-tokens",
+            min=1,
+            help="Prepend a deterministic context of 1,000–200,000 estimated tokens.",
+        ),
         benchmark_runs: int = typer.Option(
-            1, "--benchmark-runs", min=1, max=_MAX_BENCHMARK_RUNS,
+            1,
+            "--benchmark-runs",
+            min=1,
+            max=_MAX_BENCHMARK_RUNS,
             help=f"Number of sequential benchmark calls (1-{_MAX_BENCHMARK_RUNS}).",
         ),
         set_baseline: bool = typer.Option(
-            False, "--set-baseline",
+            False,
+            "--set-baseline",
             help="Capture a completed task solution as its local plan/task baseline.",
         ),
-        compare: bool = typer.Option(False, "--compare", help="Compare a candidate job with a stored task baseline"),
-        benchmark_run: bool = typer.Option(False, "--benchmark-run", help="Run a baselined task with a selected model, without merging"),
-        model: Optional[str] = typer.Option(None, "--model", help="Model for --benchmark-run"),
-        validator: Optional[str] = typer.Option(None, "--validator", help="Replay only this validator for --benchmark-run"),
-        plan: Optional[str] = typer.Option(None, "--plan", help="Plan owning the baseline task (--set-baseline / --compare)"),
-        task: Optional[str] = typer.Option(None, "--task", "--task-id", help="Plan task id (--set-baseline / --compare)"),
-        job: Optional[str] = typer.Option(None, "--job", help="Candidate job id for --compare (latest matching job by default)"),
-        authenticate: bool = typer.Option(False, "--authenticate", help="Sign in to an OAuth provider (OAuth providers only)"),
+        compare: bool = typer.Option(
+            False,
+            "--compare",
+            help="Compare a candidate job with a stored task baseline",
+        ),
+        benchmark_run: bool = typer.Option(
+            False,
+            "--benchmark-run",
+            help="Run a baselined task with a selected model, without merging",
+        ),
+        model: Optional[str] = typer.Option(
+            None, "--model", help="Model for --benchmark-run"
+        ),
+        validator: Optional[str] = typer.Option(
+            None, "--validator", help="Replay only this validator for --benchmark-run"
+        ),
+        plan: Optional[str] = typer.Option(
+            None,
+            "--plan",
+            help="Plan owning the baseline task (--set-baseline / --compare)",
+        ),
+        task: Optional[str] = typer.Option(
+            None,
+            "--task",
+            "--task-id",
+            help="Plan task id (--set-baseline / --compare)",
+        ),
+        job: Optional[str] = typer.Option(
+            None,
+            "--job",
+            help="Candidate job id for --compare (latest matching job by default)",
+        ),
+        authenticate: bool = typer.Option(
+            False,
+            "--authenticate",
+            help="Sign in to an OAuth provider (OAuth providers only)",
+        ),
         json: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
         id: Optional[str] = typer.Option(None, "--id", help="Exact model id"),
-        id_contains: Optional[str] = typer.Option(None, "--id-contains", help="Substring on id/display_name (case-insensitive)"),
-        max_output_cost: Optional[float] = typer.Option(None, "--max-output-cost", help="Output cost/1M <= value. Excludes unknown costs."),
-        min_output_cost: Optional[float] = typer.Option(None, "--min-output-cost", help="Output cost/1M >= value. Excludes unknown costs."),
-        max_input_cost: Optional[float] = typer.Option(None, "--max-input-cost", help="Input cost/1M <= value. Excludes unknown costs."),
-        min_context: Optional[int] = typer.Option(None, "--min-context", help="Context window >= value. Excludes context==0."),
-        benchmark_model: Optional[str] = typer.Argument(
-            None, help="Optional provider/model value for --benchmark (or shadow-report)",
+        id_contains: Optional[str] = typer.Option(
+            None,
+            "--id-contains",
+            help="Substring on id/display_name (case-insensitive)",
         ),
-        activity: Optional[str] = typer.Option(None, "--activity", help="Activity for shadow-report (defaults to all recorded activities)"),
+        max_output_cost: Optional[float] = typer.Option(
+            None,
+            "--max-output-cost",
+            help="Output cost/1M <= value. Excludes unknown costs.",
+        ),
+        min_output_cost: Optional[float] = typer.Option(
+            None,
+            "--min-output-cost",
+            help="Output cost/1M >= value. Excludes unknown costs.",
+        ),
+        max_input_cost: Optional[float] = typer.Option(
+            None,
+            "--max-input-cost",
+            help="Input cost/1M <= value. Excludes unknown costs.",
+        ),
+        min_context: Optional[int] = typer.Option(
+            None, "--min-context", help="Context window >= value. Excludes context==0."
+        ),
+        benchmark_model: Optional[str] = typer.Argument(
+            None,
+            help="Optional provider/model value for --benchmark (or shadow-report)",
+        ),
+        activity: Optional[str] = typer.Option(
+            None,
+            "--activity",
+            help="Activity for shadow-report (defaults to all recorded activities)",
+        ),
     ):
         """List configured providers and their models, or report local usage statistics."""
         if usage_stats:
             if benchmark or check or stats or provenance:
-                print("Error: --usage-stats cannot be combined with --benchmark, --check, --stats, or --provenance", file=sys.stderr)
+                print(
+                    "Error: --usage-stats cannot be combined with --benchmark, --check, --stats, or --provenance",
+                    file=sys.stderr,
+                )
                 raise typer.Exit(code=1)
             from snodo.cli.commands.models_usage_stats import build_usage_stats
             from snodo.cli.commands.models_usage_stats_table import render_usage_stats
-            result = build_usage_stats(resolve_project_root(), days=days or 14, role=role or "validator:adr")
+
+            result = build_usage_stats(
+                resolve_project_root(), days=days or 14, role=role or "validator:adr"
+            )
             if json:
                 from snodo.cli.json_output import emit_json
+
                 return emit_json(result)
             print(render_usage_stats(result))
             return 0
@@ -83,7 +197,10 @@ def register(app: typer.Typer) -> None:
             print("Error: --days and --role require --usage-stats", file=sys.stderr)
             raise typer.Exit(code=1)
         if benchmark_model == "shadow-report":
-            from snodo.cli.commands.models_shadow_report import models_shadow_report_command
+            from snodo.cli.commands.models_shadow_report import (
+                models_shadow_report_command,
+            )
+
             return models_shadow_report_command(activity, json_output=json)
         args = SimpleNamespace(
             provider=provider,
@@ -117,7 +234,6 @@ def register(app: typer.Typer) -> None:
         if result and benchmark_model is not None:
             raise typer.Exit(code=result)
         return result
-
 
 
 _CACHE_TTL = 24 * 3600
@@ -161,12 +277,14 @@ def models_command(args) -> int:
 
     if getattr(args, "authenticate", False):
         from snodo.cli.commands.models_authenticate import models_authenticate_command
+
         return models_authenticate_command(args)
     if getattr(args, "set_baseline", False):
         return models_set_baseline_command(args)
 
     if getattr(args, "benchmark_run", False):
         from snodo.cli.commands.models_benchmark import models_benchmark_run_command
+
         return models_benchmark_run_command(args)
 
     if getattr(args, "stats", False):
@@ -183,6 +301,7 @@ def models_command(args) -> int:
 
     if getattr(args, "compare", False):
         from snodo.cli.commands.plan_compare import compare_models_command
+
         return compare_models_command(args)
 
     provider_name = getattr(args, "provider", None)
@@ -197,50 +316,60 @@ def models_command(args) -> int:
     min_context = getattr(args, "min_context", None)
 
     from snodo.config import ConfigManager
+
     mgr = ConfigManager()
     providers = mgr.get_providers()
 
     if not provider_name:
         if getattr(args, "json", False):
             from snodo.cli.json_output import emit_json, schema_name
-            return emit_json({
-                "schema": schema_name("models"),
-                "ok": True,
-                "provider": None,
-                "models": [],
-                "providers": _configured_provider_names(providers),
-            })
+
+            return emit_json(
+                {
+                    "schema": schema_name("models"),
+                    "ok": True,
+                    "provider": None,
+                    "models": [],
+                    "providers": _configured_provider_names(providers),
+                }
+            )
         return _list_providers(providers)
 
     pc = providers.get(provider_name)
     if not pc:
         if getattr(args, "json", False):
             from snodo.cli.json_output import emit_error
+
             return emit_error("models", f"Provider not configured: {provider_name}", 1)
         print(f"Provider not configured: {provider_name}", file=sys.stderr)
-        print(f"  Configured: {', '.join(sorted(providers.keys()))}",
-              file=sys.stderr)
+        print(f"  Configured: {', '.join(sorted(providers.keys()))}", file=sys.stderr)
         return 1
 
     models = _get_models(provider_name, pc, force_refresh=flush)
     if not models:
         if getattr(args, "json", False):
             from snodo.cli.json_output import emit_json, schema_name
-            return emit_json({
-                "schema": schema_name("models"), "ok": True,
-                "provider": provider_name, "models": [],
-            })
+
+            return emit_json(
+                {
+                    "schema": schema_name("models"),
+                    "ok": True,
+                    "provider": provider_name,
+                    "models": [],
+                }
+            )
         print(f"No models discovered for {provider_name}")
         return 0
 
     # Apply filters
-    if (model_id is not None or
-        id_contains is not None or
-        max_output_cost is not None or
-        min_output_cost is not None or
-        max_input_cost is not None or
-        min_context is not None):
-
+    if (
+        model_id is not None
+        or id_contains is not None
+        or max_output_cost is not None
+        or min_output_cost is not None
+        or max_input_cost is not None
+        or min_context is not None
+    ):
         models = _apply_discrete_filters(
             models,
             model_id=model_id,
@@ -253,19 +382,29 @@ def models_command(args) -> int:
         if not models:
             if getattr(args, "json", False):
                 from snodo.cli.json_output import emit_json, schema_name
-                return emit_json({
-                    "schema": schema_name("models"), "ok": True,
-                    "provider": provider_name, "models": [],
-                })
+
+                return emit_json(
+                    {
+                        "schema": schema_name("models"),
+                        "ok": True,
+                        "provider": provider_name,
+                        "models": [],
+                    }
+                )
             print("No models matched the specified filters.")
             return 0
 
     if getattr(args, "json", False):
         from snodo.cli.json_output import emit_json, schema_name
-        return emit_json({
-            "schema": schema_name("models"), "ok": True,
-            "provider": provider_name, "models": models,
-        })
+
+        return emit_json(
+            {
+                "schema": schema_name("models"),
+                "ok": True,
+                "provider": provider_name,
+                "models": models,
+            }
+        )
 
     _print_model_table(provider_name, models)
     print()
@@ -279,7 +418,11 @@ def _get_models(provider_name: str, pc, force_refresh: bool = False) -> list:
         if cached is not None:
             return cached
 
-    from snodo.infrastructure.model_discovery import _DISCOVERY_DISPATCH, _discover_openai_compatible
+    from snodo.infrastructure.model_discovery import (
+        _DISCOVERY_DISPATCH,
+        _discover_openai_compatible,
+    )
+
     discover = _DISCOVERY_DISPATCH.get(provider_name)
 
     try:
@@ -296,150 +439,6 @@ def _get_models(provider_name: str, pc, force_refresh: bool = False) -> list:
     return serialized
 
 
-def _lookup_price(full_string: str) -> tuple:
-    """Return (input_cost_per_1M, output_cost_per_1M) or ("unknown", "unknown").
-
-    The catalog publishes dollars per million tokens; the litellm fallback
-    publishes dollars per token.  ``cost_unit`` from the lookup tells the two
-    apart, so a number is never scaled by the wrong factor.  A model that
-    resolved but publishes no price prints "none published"; a model that did
-    not resolve at all prints "unknown".
-    """
-    from snodo.infrastructure.model_catalog import lookup as catalog_lookup
-    meta = catalog_lookup(full_string)
-    inp = meta.get("input_cost")
-    outp = meta.get("output_cost")
-    unit = meta.get("cost_unit", "per_1m")
-    found = meta.get("found", False)
-
-    def _fmt(val) -> str:
-        if not isinstance(val, (int, float)):
-            return "none published" if found else "unknown"
-        if unit == "per_token":
-            return f"${float(val) * 1_000_000:.2f}"
-        return f"${float(val):.2f}"
-
-    return _fmt(inp), _fmt(outp)
-
-
-def _format_context(ctx: int) -> str:
-    """Render a token count in K/M, keeping the exact value available.
-
-    ``1048576`` -> ``1M``, ``262144`` -> ``256K``, ``8192`` -> ``8K``.
-    """
-    if ctx >= 1024 * 1024:
-        return f"{ctx / (1024 * 1024):.0f}M"
-    if ctx >= 1024:
-        return f"{ctx / 1024:.0f}K"
-    return str(ctx)
-
-
-def _lookup_context(full_string: str) -> str:
-    """Return context window as a K/M string, or '—' if unknown."""
-    from snodo.infrastructure.model_catalog import lookup as catalog_lookup
-    meta = catalog_lookup(full_string)
-    ctx = meta.get("context", 0)
-    return _format_context(int(ctx)) if ctx else "—"
-
-
-def _apply_discrete_filters(
-    models: list,
-    model_id: Optional[str] = None,
-    id_contains: Optional[str] = None,
-    max_output_cost: Optional[float] = None,
-    min_output_cost: Optional[float] = None,
-    max_input_cost: Optional[float] = None,
-    min_context: Optional[int] = None,
-) -> list:
-    """Filter models using discrete shell-safe criteria combined with AND."""
-    filtered = []
-    for m in models:
-        # 1. Exact ID and ID / display name substring checks
-        if model_id is not None and m.get("id") != model_id:
-            continue
-        if id_contains:
-            mid = str(m.get("id", "")).lower()
-            disp = str(m.get("display_name", "")).lower()
-            query = id_contains.lower()
-            if query not in mid and query not in disp:
-                continue
-
-        # Helper to get cost per 1M tokens
-        def get_cost_per_1m(cost_type: str) -> Optional[float]:
-            try:
-                import litellm
-                # litellm prints a 'Provider List' banner to stdout whenever it cannot
-                # name a provider. Snodo asks it about models it deliberately routes
-                # itself, so that is the normal case, not an error worth printing.
-                litellm.suppress_debug_info = True
-                info = litellm.model_cost.get(m.get("full_string", ""))
-                if info:
-                    val = info.get(f"{cost_type}_cost_per_token")
-                    if val is not None:
-                        return float(val) * 1_000_000
-            except Exception as e:
-                _logger.debug("Could not look up cost for %s: %s", m.get("full_string", ""), e)
-            return None
-
-        # 2. Max output cost (excludes unknown output cost)
-        if max_output_cost is not None:
-            out_cost = get_cost_per_1m("output")
-            if out_cost is None or out_cost > max_output_cost:
-                continue
-
-        # 3. Min output cost (excludes unknown output cost)
-        if min_output_cost is not None:
-            out_cost = get_cost_per_1m("output")
-            if out_cost is None or out_cost < min_output_cost:
-                continue
-
-        # 4. Max input cost (excludes unknown input cost)
-        if max_input_cost is not None:
-            in_cost = get_cost_per_1m("input")
-            if in_cost is None or in_cost > max_input_cost:
-                continue
-
-        # 5. Min context (excludes context_window == 0)
-        if min_context is not None:
-            ctx = m.get("context_window", 0)
-            try:
-                ctx_val = int(ctx) if ctx is not None else 0
-            except (ValueError, TypeError):
-                ctx_val = 0
-            if ctx_val == 0 or ctx_val < min_context:
-                continue
-
-        filtered.append(m)
-    return filtered
-
-
-def _print_model_table(provider: str, models: list) -> None:
-    """Print a formatted table of models with cost."""
-    # Compute column widths
-    col_model = max(max(len(m.get("id", "")) for m in models) + len(provider) + 1, 40)
-    col_ctx = 10
-    col_cost = 22
-
-    header = (
-        f" {'MODEL':<{col_model}}  {'CONTEXT':>{col_ctx}}  {'COST in/out (per 1M)':<{col_cost}}"
-    )
-    print()
-    print(f"Provider: {provider}")
-    print("-" * len(header))
-    print(header)
-    print("-" * len(header))
-
-    for m in models:
-        mid = m.get("full_string", m.get("id", ""))
-        ctx_str = _lookup_context(mid)
-        inp, outp = _lookup_price(m.get("full_string", ""))
-        cost_str = f"{inp} / {outp}"
-        print(f" {mid:<{col_model}}  {ctx_str:>{col_ctx}}  {cost_str:<{col_cost}}")
-
-
-_SMALL_SAMPLE_THRESHOLD = 10
-
-
 def _parse_timestamp(val: Any) -> Optional[float]:
     """Parse numeric epoch or ISO timestamp string into epoch float."""
     if val is None:
@@ -454,13 +453,16 @@ def _parse_timestamp(val: Any) -> Optional[float]:
             pass
         try:
             from datetime import datetime
+
             return datetime.fromisoformat(val).timestamp()
         except Exception:
             return None
     return None
 
 
-def _estimate_call_cost(model: str, prompt_tokens: Any, completion_tokens: Any) -> Optional[float]:
+def _estimate_call_cost(
+    model: str, prompt_tokens: Any, completion_tokens: Any
+) -> Optional[float]:
     """Derive estimated cost from catalog for unpriced recorded calls without making network calls."""
     if prompt_tokens is None and completion_tokens is None:
         return None
@@ -475,6 +477,7 @@ def _estimate_call_cost(model: str, prompt_tokens: Any, completion_tokens: Any) 
 
     try:
         from snodo.infrastructure import model_catalog
+
         orig_fetch = getattr(model_catalog, "_fetch_catalog", None)
         try:
             if orig_fetch is not None:
@@ -516,6 +519,7 @@ def _model_matches_provider(model: str, provider: str) -> bool:
         return True
     try:
         from snodo.config import ConfigManager
+
         detected = ConfigManager._provider_for_model(model)
         if detected and detected.lower() == prov_lower:
             return True
@@ -538,7 +542,8 @@ def _collect_project_stats(
 
     try:
         job_entries = [
-            d for d in sorted(jobs_dir.iterdir())
+            d
+            for d in sorted(jobs_dir.iterdir())
             if d.is_dir() and (d.name.startswith("j_") or (d / "state.json").exists())
         ]
     except Exception as e:
@@ -583,13 +588,19 @@ def _collect_project_stats(
             coder = str(task.get("model") or "unknown").strip()
 
         status = str(state.get("status") or "unknown").strip().lower()
-        is_completed = (status == "completed")
+        is_completed = status == "completed"
 
-        started_at = _parse_timestamp(state.get("started_at") or state.get("created_at"))
+        started_at = _parse_timestamp(
+            state.get("started_at") or state.get("created_at")
+        )
         completed_at = _parse_timestamp(state.get("completed_at"))
 
         duration = None
-        if started_at is not None and completed_at is not None and completed_at >= started_at:
+        if (
+            started_at is not None
+            and completed_at is not None
+            and completed_at >= started_at
+        ):
             duration = completed_at - started_at
         elif state.get("duration_seconds") is not None:
             try:
@@ -597,11 +608,14 @@ def _collect_project_stats(
             except (ValueError, TypeError):
                 duration = None
 
-        c_entry = coder_stats.setdefault(coder, {
-            "total_jobs": 0,
-            "completed_jobs": 0,
-            "durations": [],
-        })
+        c_entry = coder_stats.setdefault(
+            coder,
+            {
+                "total_jobs": 0,
+                "completed_jobs": 0,
+                "durations": [],
+            },
+        )
         c_entry["total_jobs"] += 1
         if is_completed:
             c_entry["completed_jobs"] += 1
@@ -618,19 +632,22 @@ def _collect_project_stats(
             if provider_filter and not _model_matches_provider(model, provider_filter):
                 continue
 
-            m_entry = model_stats.setdefault(model, {
-                "calls": 0,
-                "output_tokens": 0,
-                "rate_tokens": 0,
-                "rate_duration_ms": 0.0,
-                "durations_ms": [],
-                "roles": set(),
-                "measured_cost": 0.0,
-                "measured_calls": 0,
-                "estimated_cost": 0.0,
-                "estimated_calls": 0,
-                "unpriced_calls": 0,
-            })
+            m_entry = model_stats.setdefault(
+                model,
+                {
+                    "calls": 0,
+                    "output_tokens": 0,
+                    "rate_tokens": 0,
+                    "rate_duration_ms": 0.0,
+                    "durations_ms": [],
+                    "roles": set(),
+                    "measured_cost": 0.0,
+                    "measured_calls": 0,
+                    "estimated_cost": 0.0,
+                    "estimated_calls": 0,
+                    "unpriced_calls": 0,
+                },
+            )
 
             m_entry["calls"] += 1
 
@@ -713,7 +730,18 @@ def _print_model_stats_table(model_stats: dict) -> None:
 
         roles_str = ", ".join(sorted(m["roles"])) if m["roles"] else "—"
 
-        rows.append((model, str(calls), out_tokens, rate_str, dur_str, cost_str, roles_str, calls))
+        rows.append(
+            (
+                model,
+                str(calls),
+                out_tokens,
+                rate_str,
+                dur_str,
+                cost_str,
+                roles_str,
+                calls,
+            )
+        )
 
     rows.sort(key=lambda r: -r[7])
 
@@ -773,9 +801,7 @@ def _print_coder_stats_table(coder_stats: dict) -> None:
     col_comp = max(max(len(r[2]) for r in rows), len("COMPLETED"))
     col_dur = max(max(len(r[3]) for r in rows), len("TYPICAL DURATION"))
 
-    header = (
-        f" {'CODER':<{col_coder}}  {'JOBS':>{col_jobs}}  {'COMPLETED':<{col_comp}}  {'TYPICAL DURATION':>{col_dur}}"
-    )
+    header = f" {'CODER':<{col_coder}}  {'JOBS':>{col_jobs}}  {'COMPLETED':<{col_comp}}  {'TYPICAL DURATION':>{col_dur}}"
     print("-" * len(header))
     print(header)
     print("-" * len(header))
@@ -787,7 +813,10 @@ def _print_coder_stats_table(coder_stats: dict) -> None:
 
 def models_provenance_command(args) -> int:
     """Delegate provenance reporting while preserving the existing import path."""
-    from snodo.cli.commands.models_provenance import models_provenance_command as command
+    from snodo.cli.commands.models_provenance import (
+        models_provenance_command as command,
+    )
+
     return command(args)
 
 
@@ -818,7 +847,9 @@ def models_stats_command(args) -> int:
     )
     if total_jobs == 0:
         if getattr(args, "json", False):
-            return _emit_models_stats_json(args, model_stats, coder_stats, total_jobs, root)
+            return _emit_models_stats_json(
+                args, model_stats, coder_stats, total_jobs, root
+            )
         print("No jobs recorded for this project.")
         return 0
 
@@ -843,15 +874,17 @@ def _emit_models_stats_json(args, model_stats, coder_stats, total_jobs, root) ->
             **values,
             "roles": sorted(values.get("roles", set())),
         }
-    return emit_json({
-        "schema": schema_name("models-stats"),
-        "ok": True,
-        "project_root": str(root) if root is not None else None,
-        "provider": getattr(args, "provider", None),
-        "total_jobs": total_jobs,
-        "models": models,
-        "coders": coder_stats or {},
-    })
+    return emit_json(
+        {
+            "schema": schema_name("models-stats"),
+            "ok": True,
+            "project_root": str(root) if root is not None else None,
+            "provider": getattr(args, "provider", None),
+            "total_jobs": total_jobs,
+            "models": models,
+            "coders": coder_stats or {},
+        }
+    )
 
 
 def _configured_models() -> list[tuple[str, str]]:
@@ -875,7 +908,10 @@ def _configured_models() -> list[tuple[str, str]]:
         configured.append((role, model or default_model))
     recon = llm.get("recon", {})
     from snodo.infrastructure.config import ReconConfig
-    recon_models = ReconConfig.model_validate(recon if isinstance(recon, dict) else {}).model_names()
+
+    recon_models = ReconConfig.model_validate(
+        recon if isinstance(recon, dict) else {}
+    ).model_names()
     if recon_models:
         configured.extend(("recon", model) for model in recon_models if model)
     else:
@@ -889,24 +925,32 @@ def _configured_models() -> list[tuple[str, str]]:
     ]
 
 
-def _run_canary_call(model: str, completion_fn: Optional[Any] = None, role: str = "validator") -> None:
+def _run_canary_call(
+    model: str, completion_fn: Optional[Any] = None, role: str = "validator"
+) -> None:
     from snodo.cli.commands.models_check import run_canary_call
+
     return run_canary_call(model, completion_fn, role=role)
 
 
 def _subprocess_coder_for_model(model: str) -> Optional[tuple[str, Any]]:
     from snodo.cli.commands.models_check import _subprocess_coder_for_model
+
     coder_name = _subprocess_coder_for_model(model)
     return (coder_name, None) if coder_name is not None else None
 
 
 def models_check_command(args) -> int:
     from snodo.cli.commands.models_check import check_configured_models
+
     return check_configured_models(_configured_models, _run_canary_call)
 
 
 def models_set_baseline_command(args) -> int:
-    from snodo.cli.commands.models_baseline import models_set_baseline_command as command
+    from snodo.cli.commands.models_baseline import (
+        models_set_baseline_command as command,
+    )
+
     return command(args)
 
 
@@ -930,6 +974,7 @@ def models_set_baseline_command(args) -> int:
 # ``--benchmark`` flag and is never touched by listing, ``--stats`` or any
 # other path — the gate and the test suite never issue it.
 
+
 _BENCHMARK_PROMPT_PATH = Path(__file__).parent / "model_benchmark_prompt.txt"
 _BENCHMARK_PROMPT_MARKER = "#--- benchmark prompt below this line ---"
 
@@ -951,256 +996,36 @@ def _load_benchmark_prompt() -> str:
     return raw.lstrip("\n")
 
 
-def _benchmark_prompt_identity(prompt: str) -> str:
-    """Return a short, stable identity for a prompt: length and content hash."""
-    import hashlib
-    digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:12]
-    first_line = next(
-        (line.strip() for line in prompt.splitlines() if line.strip()), ""
-    )
-    return f"{first_line!r} ({len(prompt)} chars, sha256:{digest})"
-
-
 def _select_benchmark_model(provider_name: str, args) -> Optional[str]:
     """Compatibility wrapper for benchmark model selection."""
     from snodo.cli.commands.models_benchmark_name import select_benchmark_model
+
     return select_benchmark_model(
         provider_name, args, _get_models, _apply_discrete_filters
     )
 
 
-def _print_benchmark_intent(model: str, prompt: str, runs: int) -> None:
-    """Say what is about to be spent, before it is spent."""
-    print(f"About to benchmark one model with one fixed prompt ({runs} run(s)).")
-    print(f"  model:  {model}")
-    print(f"  prompt: {_benchmark_prompt_identity(prompt)}")
-    print(f"  source: {_BENCHMARK_PROMPT_PATH}")
-    from snodo.cli.commands.models_benchmark_wording import benchmark_cost_message
-    print(f"  {benchmark_cost_message(model, runs)}")
-    print()
-
-
-def _run_benchmark_call(
-    model: str,
-    prompt: str,
-    completion_fn: Optional[Any] = None,
-    token_counter_fn: Optional[Any] = None,
-) -> Dict[str, Any]:
-    """Send the prompt once and measure what came back.
-
-    Streaming is used so time to first token is observable. Two rates are
-    returned on purpose: a model that streams fast after a slow start is a
-    different proposition for a coder than for a validator, and a single figure
-    would hide that. ``decode_tok_per_sec`` measures the stream after the first
-    token; ``overall_tok_per_sec`` measures everything the caller waited for.
-
-    Token counts prefer the provider's reported usage; when a provider reports
-    none, a local tokenizer stands in and the basis says so, because dividing
-    one provider's count by another's timing would be a comparison of
-    accounting systems rather than of speed.
-    """
-    import litellm
-    from snodo.config import ConfigManager
-
-    if completion_fn is None:
-        completion_fn = litellm.completion
-    if token_counter_fn is None:
-        token_counter_fn = litellm.token_counter
-
-    litellm.drop_params = True
-    litellm_model = ConfigManager.resolve_litellm_model(model)
-
-    kwargs: Dict[str, Any] = {
-        "model": litellm_model,
-        "messages": [{"role": "user", "content": prompt}],
-        "stream": True,
-        "stream_options": {"include_usage": True},
-    }
-    api_key = ConfigManager().get_key_for_model(model)
-    if api_key:
-        kwargs["api_key"] = api_key
-    api_base = ConfigManager.resolve_api_base(model)
-    if api_base:
-        kwargs["api_base"] = api_base
-    extra_headers = ConfigManager.resolve_extra_headers(model)
-    if extra_headers:
-        kwargs["extra_headers"] = extra_headers
-
-    start = time.perf_counter()
-    ttft: Optional[float] = None
-    answer_start: Optional[float] = None
-    text_parts: list = []
-    usage: Any = None
-
-    for chunk in completion_fn(**kwargs):
-        content = None
-        reasoning = None
-        try:
-            delta = chunk.choices[0].delta
-            content = getattr(delta, "content", None)
-            reasoning = getattr(delta, "reasoning_content", None)
-        except (AttributeError, IndexError) as e:
-            _logger.debug("Skipping chunk without a content delta: %s", e)
-        if reasoning:
-            if ttft is None:
-                ttft = time.perf_counter() - start
-        if content:
-            if ttft is None:
-                ttft = time.perf_counter() - start
-            if answer_start is None:
-                answer_start = time.perf_counter() - start
-            text_parts.append(content)
-        chunk_usage = getattr(chunk, "usage", None)
-        if chunk_usage is not None:
-            usage = chunk_usage
-    wall = time.perf_counter() - start
-    text = "".join(text_parts)
-
-    output_tokens: Optional[int] = None
-    prompt_tokens: Optional[int] = None
-    reasoning_tokens: Optional[int] = None
-    if usage is not None:
-        ct = getattr(usage, "completion_tokens", None)
-        if ct is None:
-            ct = getattr(usage, "output_tokens", None)
-        pt = getattr(usage, "prompt_tokens", None)
-        if pt is None:
-            pt = getattr(usage, "input_tokens", None)
-        if isinstance(ct, int):
-            output_tokens = ct
-        if isinstance(pt, int):
-            prompt_tokens = pt
-        details = getattr(usage, "completion_tokens_details", None)
-        rt = getattr(details, "reasoning_tokens", None)
-        if isinstance(rt, int):
-            reasoning_tokens = rt
-
-    if output_tokens is not None:
-        counts_basis = "provider-reported usage"
-    else:
-        output_tokens = int(token_counter_fn(model=litellm_model, text=text))
-        counts_basis = "local tokenizer estimate (provider reported no usage)"
-    if prompt_tokens is None:
-        prompt_tokens = int(token_counter_fn(model=litellm_model, text=prompt))
-
-    answer_tokens = (
-        max(0, output_tokens - reasoning_tokens)
-        if reasoning_tokens is not None else None
-    )
-
-    overall_rate = output_tokens / wall if wall > 0 and output_tokens else None
-    decode_rate = None
-    if ttft is not None and wall > ttft and output_tokens > 1:
-        decode_rate = (output_tokens - 1) / (wall - ttft)
-
-    return {
-        "output_tokens": output_tokens,
-        "prompt_tokens": prompt_tokens,
-        "counts_basis": counts_basis,
-        "time_to_first_token": ttft,
-        "time_to_first_answer_token": answer_start,
-        "wall_seconds": wall,
-        "reasoning_tokens": reasoning_tokens,
-        "answer_tokens": answer_tokens,
-        "decode_tok_per_sec": decode_rate,
-        "overall_tok_per_sec": overall_rate,
-    }
-
-
-def _print_benchmark_report(model: str, prompt: str, result: Dict[str, Any]) -> None:
-    from .models_benchmark_report import print_benchmark_report
-    print_benchmark_report(model, prompt, result, _benchmark_prompt_identity, _BENCHMARK_PROMPT_PATH)
-
-
-def _print_benchmark_distribution(
-    model: str,
-    prompt: str,
-    results: list,
-    attempted_runs: int,
-) -> None:
-    """Print statistics over successful runs without averaging output lengths."""
-    def _stats(key: str) -> Optional[Tuple[float, float]]:
-        values = [r[key] for r in results if r.get(key) is not None]
-        if not values:
-            return None
-        return statistics.median(values), statistics.mean(values)
-
-    def _format_stats(stats: Optional[Tuple[float, float]], suffix: str) -> str:
-        if stats is None:
-            return "n/a"
-        median, mean = stats
-        return f"median {median:.2f}{suffix}, mean {mean:.2f}{suffix}"
-
-    print(f"Benchmark result: {model}")
-    print(f"  runs         {len(results)} succeeded / {attempted_runs} attempted")
-    print(f"  prompt       {_benchmark_prompt_identity(prompt)}")
-    print(f"  prompt file  {_BENCHMARK_PROMPT_PATH}")
-    print("  statistics   successful runs only; output lengths are not averaged")
-    print(f"  timing       first token {_format_stats(_stats('time_to_first_token'), 's')}")
-    print(
-        f"  throughput   decode "
-        f"{_format_stats(_stats('decode_tok_per_sec'), ' output tok/s')}"
-    )
-    print(
-        f"               overall "
-        f"{_format_stats(_stats('overall_tok_per_sec'), ' output tok/s')}"
-    )
-
-
-def _benchmark_json_payload(
-    model: str,
-    prompt: str,
-    samples: list,
-    attempted_runs: int,
-) -> dict:
-    """Build the stable machine payload without changing benchmark arithmetic."""
-    successful = [sample for sample in samples if sample.get("ok")]
-
-    def _distribution(key: str) -> Optional[dict]:
-        values = [sample[key] for sample in successful if sample.get(key) is not None]
-        if not values:
-            return None
-        return {"median": statistics.median(values), "mean": statistics.mean(values)}
-
-    import hashlib
-    from snodo.version import __version__
-    return {
-        "schema": "snodo.models-benchmark.v1",
-        "ok": bool(successful),
-        "model": model,
-        "snodo_version": __version__,
-        "prompt": {
-            "file": str(_BENCHMARK_PROMPT_PATH),
-            "chars": len(prompt),
-            "sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
-        },
-        "attempted_runs": attempted_runs,
-        "succeeded_runs": len(successful),
-        "samples": samples,
-        "statistics": {
-            "time_to_first_token": _distribution("time_to_first_token"),
-            "decode_tok_per_sec": _distribution("decode_tok_per_sec"),
-            "overall_tok_per_sec": _distribution("overall_tok_per_sec"),
-        },
-    }
-
-
 def models_benchmark_command(args) -> int:
     """Benchmark one fixed prompt against one model selected by the model flags."""
     from snodo.cli.commands.models_benchmark_name import resolve_benchmark_name
+
     try:
         provider_name, _ = resolve_benchmark_name(args)
     except ValueError as exc:
         message = str(exc)
         if getattr(args, "json", False):
             from snodo.cli.json_output import emit_error
+
             return emit_error("models-benchmark", message, 1)
         print(message, file=sys.stderr)
         return 1
     if not provider_name:
         if getattr(args, "json", False):
             from snodo.cli.json_output import emit_error
-            return emit_error("models-benchmark", "--benchmark requires --provider=<name>", 1)
+
+            return emit_error(
+                "models-benchmark", "--benchmark requires --provider=<name>", 1
+            )
         print(
             "--benchmark requires --provider=<name> (and, when a provider has "
             "more than one model, --id=<exact-id> or --id-contains=<substring>).",
@@ -1209,13 +1034,17 @@ def models_benchmark_command(args) -> int:
         return 1
 
     from snodo.cli.commands.models_benchmark_name import select_benchmark_model
+
     model = select_benchmark_model(
         provider_name, args, _get_models, _apply_discrete_filters
     )
     if model is None:
         if getattr(args, "json", False):
             from snodo.cli.json_output import emit_error
-            return emit_error("models-benchmark", "Could not select exactly one benchmark model", 1)
+
+            return emit_error(
+                "models-benchmark", "Could not select exactly one benchmark model", 1
+            )
         return 1
 
     prompt = _load_benchmark_prompt()
@@ -1224,16 +1053,19 @@ def models_benchmark_command(args) -> int:
         message = "--context-tokens must be between 1,000 and 200,000."
         if getattr(args, "json", False):
             from snodo.cli.json_output import emit_error
+
             return emit_error("models-benchmark", message, 1)
         print(message, file=sys.stderr)
         return 1
     if context_tokens is not None:
         from snodo.cli.commands.models_benchmark_context import make_context_prefix
+
         prompt = make_context_prefix(model, context_tokens) + prompt
     runs = getattr(args, "benchmark_runs", 1)
     if runs < 1 or runs > _MAX_BENCHMARK_RUNS:
         if getattr(args, "json", False):
             from snodo.cli.json_output import emit_error
+
             return emit_error(
                 "models-benchmark",
                 f"--benchmark-runs must be between 1 and {_MAX_BENCHMARK_RUNS}.",
@@ -1247,9 +1079,13 @@ def models_benchmark_command(args) -> int:
 
     json_mode = getattr(args, "json", False)
     if not json_mode:
-        _print_benchmark_intent(model, prompt, runs * (2 if context_tokens is not None else 1))
+        _print_benchmark_intent(
+            model, prompt, runs * (2 if context_tokens is not None else 1)
+        )
         if context_tokens is not None:
-            print(f"  context: approximately {context_tokens:,} tokens; each route runs cold then cache-warm")
+            print(
+                f"  context: approximately {context_tokens:,} tokens; each route runs cold then cache-warm"
+            )
     results = []
     samples = []
     call_count = runs * (2 if context_tokens is not None else 1)
@@ -1270,16 +1106,21 @@ def models_benchmark_command(args) -> int:
     if not results:
         if json_mode:
             from snodo.cli.json_output import emit_json
-            emit_json(_benchmark_json_payload(model, prompt, samples, runs), exit_code=1)
+
+            emit_json(
+                _benchmark_json_payload(model, prompt, samples, runs), exit_code=1
+            )
         print(f"All {runs} benchmark run(s) failed.", file=sys.stderr)
         return 1
 
     if json_mode:
         from snodo.cli.json_output import emit_json
+
         return emit_json(_benchmark_json_payload(model, prompt, samples, runs))
 
     if context_tokens is not None:
         from snodo.cli.commands.models_benchmark_context import print_context_results
+
         print_context_results(model, results)
     elif runs == 1:
         _print_benchmark_report(model, prompt, results[0])
