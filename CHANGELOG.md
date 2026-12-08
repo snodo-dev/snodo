@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Align dashboard documentation with the Now-first terminal interface. Fixes #1541
 - Remove the legacy terminal dashboard panels and screens. Fixes #1540
 - Launch a Now-first terminal dashboard with live refresh, tab navigation, and a frozen display. Fixes #1539
 - Document the terminal dashboard screen, themes, and keyboard controls. Fixes #1535

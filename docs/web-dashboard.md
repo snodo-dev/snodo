@@ -146,3 +146,5 @@ folder and from Git. When the records cannot support a figure, it appears as
 Use `--port` to choose the web server port; by default, the dashboard
 uses the first free port from 44331 upward, so the address stays predictable. The terminal
 dashboard remains available with the `--cli` option on `snodo dashboard`.
+
+For the terminal interface, see the [terminal dashboard guide](terminal-dashboard.md).
