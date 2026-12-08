@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 - Document the terminal dashboard screen, themes, and keyboard controls. Fixes #1535
+- Document validator usage statistics in the model guide and command reference. Fixes #1527
+- Add `snodo models --usage-stats` with role/window filters and machine-readable JSON output. Fixes #1525
 - Open the local web dashboard from the terminal dashboard and stop it on exit. Fixes #1533
 - Add a friendly keyboard and terminology help overlay to the terminal dashboard. Fixes #1532
 - Add switchable dark and light terminal dashboard themes with a teal accent. Fixes #1531

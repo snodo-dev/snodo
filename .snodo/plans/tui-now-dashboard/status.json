@@ -82,10 +82,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "488eeb9d112c16ce"
+      "spec_hash": "068b369ab26f6139"
     },
     "4.2_terminal-dashboard-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "12c2f1dfc4644e9b"
@@ -105,6 +105,6 @@
   },
   "integration": {
     "branch": "plan/tui-now-dashboard/integration",
-    "base_sha": "8a8479e7655a9b3cfe381661389bd1f0c9ad72b8"
+    "base_sha": "81c53af55eb4a00393af5dd72128e70137bdb8e0"
   }
 }
