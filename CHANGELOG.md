@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Explain that long-context benchmarks ignore `--benchmark-runs` and make one cold and one cache-warm call. Fixes #1556
 - Report non-blocking queue continuation and plan delivery failures accurately. Fixes #1557
 - Clarify benchmark cost notices for hosted and self-hosted model routes. Fixes #1555
 - Document OpenRouter provider catalog merging, discovered model names, suffixes, listing, and benchmarking. Fixes #1561

@@ -488,7 +488,7 @@ def test_benchmark_intent_says_it_will_spend(monkeypatch, capsys):
     )
     assert models_benchmark_command(args) == 1
     captured = capsys.readouterr()
-    assert "real, billed API call" in captured.out
+    assert "real API call(s); hosted providers may bill for them" in captured.out
     assert "openai/gpt-4o" in captured.out
     assert "FIFO queue" in captured.out
     assert "Benchmark call failed" in captured.err
@@ -710,7 +710,7 @@ def test_benchmark_cost_wording_keeps_api_key_message(monkeypatch, capsys):
         "snodo.config.ConfigManager.provider_uses_oauth", lambda self, provider: False,
     )
     models_cmd._print_benchmark_intent("openai/gpt-4o", "prompt", 3)
-    assert "This makes 3 real, billed API call(s)." in capsys.readouterr().out
+    assert "This makes 3 real API call(s); hosted providers may bill for them." in capsys.readouterr().out
 
 
 def test_benchmark_help_does_not_claim_all_calls_are_billed():

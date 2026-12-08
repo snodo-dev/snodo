@@ -93,3 +93,31 @@ def test_unset_context_sends_original_prompt(monkeypatch, capsys):
     assert len(calls) == 1
     assert calls[0][1] == "original prompt"
     capsys.readouterr()
+
+
+def test_context_runs_note_only_when_run_count_is_ignored(monkeypatch, capsys):
+    from snodo.cli.commands.models_cmd import models_benchmark_command
+
+    for context_tokens, runs, expected in [(1000, 3, True), (1000, 1, False), (None, 3, False)]:
+        calls = []
+        _prepare_command(monkeypatch, calls)
+        args = _benchmark_args(context_tokens)
+        args.benchmark_runs = runs
+        assert models_benchmark_command(args) == 0
+        captured = capsys.readouterr()
+        note = "Long-context benchmark makes two calls (one cold and one cache-warm); --benchmark-runs is ignored."
+        assert (note in captured.err) is expected
+
+
+def test_context_runs_note_is_omitted_from_json(monkeypatch, capsys):
+    from snodo.cli.commands.models_cmd import models_benchmark_command
+
+    calls = []
+    _prepare_command(monkeypatch, calls)
+    args = _benchmark_args(1000)
+    args.benchmark_runs = 3
+    args.json = True
+    assert models_benchmark_command(args) == 0
+    captured = capsys.readouterr()
+    assert "--benchmark-runs is ignored" not in captured.out
+    assert "--benchmark-runs is ignored" not in captured.err

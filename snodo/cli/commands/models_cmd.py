@@ -1091,6 +1091,12 @@ def models_benchmark_command(args) -> int:
         selected_workload, prompt, context_tokens or 0, runs
     )
     json_mode = getattr(args, "json", False)
+    if context_tokens is not None and runs > 1 and not json_mode:
+        print(
+            "Long-context benchmark makes two calls (one cold and one cache-warm); "
+            "--benchmark-runs is ignored.",
+            file=sys.stderr,
+        )
     if not json_mode:
         _print_benchmark_intent(
             model, prompt, attempted_runs
