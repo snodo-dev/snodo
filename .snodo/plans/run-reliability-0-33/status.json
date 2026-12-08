@@ -7,7 +7,7 @@
       "spec_hash": "2dae257cbe24a44b"
     },
     "1.2_benchmark-runs-note": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3b17863cc2856c50"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/run-reliability-0-33/integration",
-    "base_sha": "62d4f0d8e99c00a03eddd6eb17775db31c9e50ad"
+    "base_sha": "8985de019b0e90f7a6a3a779f70e10d52a59ae37"
   }
 }
