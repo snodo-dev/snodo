@@ -1,0 +1,40 @@
+{
+  "tasks": {
+    "1.1_completion-usage": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "67204bd1fbf2180e"
+    },
+    "1.2_http-event-sink": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "084f62cc573d97d6"
+    },
+    "1.3_adr-065-events-amendment": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6a531cfc56de1a6d"
+    },
+    "2.1_guard-events": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "00f753b7fe1db929"
+    },
+    "3.1_guard-events-guide": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8bc901f57f7ea950"
+    },
+    "3.2_guard-readme-whats-new": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e5058b2883db6f1c"
+    }
+  }
+}

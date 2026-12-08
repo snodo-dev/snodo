@@ -1,0 +1,26 @@
+intent: 'Let a service that wraps its model calls with @snodo/guard see and ship what
+  the guard did: which validators ran, with which model, how long, at what token usage
+  and cost, and what the verdict was. The package emits a structured event per guarded
+  phase and offers an opt-in batched HTTP sink that never blocks or fails the guarded
+  call and sends no request or response text unless asked. Any receiving service,
+  snodo cloud included, is out of scope here. The package adds no outcome vocabulary
+  of its own.'
+name: guard-events-and-sink
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_completion-usage
+  - 1.2_http-event-sink
+  - 1.3_adr-065-events-amendment
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_guard-events
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_guard-events-guide
+  - 3.2_guard-readme-whats-new
