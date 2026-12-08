@@ -6,6 +6,10 @@
 
 OpenRouter provider settings now inherit built-in catalog values field by field, so an explicit provider block can stay small. Discovered models use names in the form `openrouter/<vendor>/<model>`, including variant suffixes. The MCP `list_models` and `resolve_model` tools use these merged providers and names. See the [OpenRouter guide](providers/openrouter.md).
 
+### Notification delivery
+
+Choose whether job notifications go to every configured destination, stop after the first successful destination, retry before falling back, or remain disabled. See [running unattended](running-unattended.md#notify-the-operator) and the [configuration reference](configuration.md#notifications).
+
 ## 0.32
 
 ### Comparing model routes

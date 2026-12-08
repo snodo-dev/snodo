@@ -18,6 +18,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Verify OpenRouter model resolution for vendor-prefixed ids, full names, and bare names. Fixes #1558
 - Prefix discovered OpenRouter model names for LiteLLM while preserving catalog ids and metadata. Fixes #1550
 - Inherit omitted built-in provider settings while preserving explicit credential removal. Fixes #1549
+- Document notification delivery strategies, selection guidance, and all-target notification tests. Fixes #1554
 - Retry failed notification targets up to three times with short waits when `delivery_strategy` is `backoff`. Fixes #1553
 - Honour notification delivery strategies `all`, `first`, and `none`, with `backoff` using first-success fallback. Fixes #1552
 - Add `notifications.delivery_strategy` configuration with `all`, `first`, `backoff`, and `none` values. Fixes #1551
