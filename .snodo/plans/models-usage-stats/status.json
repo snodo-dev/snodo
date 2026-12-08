@@ -19,7 +19,7 @@
       "spec_hash": "fb292733950424b1"
     },
     "2.2_report-script-wrapper": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a168f3a1b0c74cf3"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/models-usage-stats/integration",
-    "base_sha": "3a7bb6507bc193885963605515ad7357fe7e6ea7"
+    "base_sha": "a320da034ac1aeb46d28cfbf1060395917cf2f9d"
   }
 }
