@@ -105,6 +105,6 @@
   },
   "integration": {
     "branch": "plan/tui-now-dashboard/integration",
-    "base_sha": "c45f47f1286e2ad467a116d3d81ff33c3ba90f89"
+    "base_sha": "db695517eabeb0a271e8ff93cc32f4099cd5c102"
   }
 }
