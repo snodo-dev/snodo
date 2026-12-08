@@ -34,7 +34,11 @@ from snodo.validators.context import ValidatorContext
 from snodo.validators.verdict_cache import compute_verdict_question, question_key
 from snodo.validators.verdict_reuse import reused_result
 from snodo.validators import reasoning_effort
-from snodo.validators.attempt_retry import configure_validator_fallback, retry_once
+from snodo.validators.attempt_retry import (
+    LLM_JUDGE_TYPES, configure_validator_fallback, retry_once,
+)
+
+_configure_validator_fallback = configure_validator_fallback
 
 logger = logging.getLogger(__name__)
 
@@ -376,8 +380,7 @@ def _evaluate_validator(
 ) -> ValidatorResult:
     """Evaluate a judge and allow one bounded retry for operational LLM errors."""
     result = _evaluate_validator_once(v, context, reg)
-    from snodo.validators.llm_validator import LLMValidator
-    if v.validator_type in LLMValidator.HANDLED_TYPES:
+    if v.validator_type in LLM_JUDGE_TYPES:
         return retry_once(
             result, lambda: _evaluate_validator_once(v, context, reg),
             v.validator_id, getattr(context, "progress_callback", None),
