@@ -596,6 +596,24 @@
             "description": "Optional LLM model override for this validator. Falls back to coder model / default_model if not set.",
             "title": "Model"
           },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional provider reasoning effort for this validator (low, medium, high).",
+            "title": "Reasoning Effort"
+          },
           "scope": {
             "default": "task",
             "description": "Unit this validator judges. A wave-scoped validator judges the wave containing the task; outside a plan, the task is its own wave.",

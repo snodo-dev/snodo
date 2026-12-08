@@ -406,6 +406,7 @@ _LLM_SETTABLE_KEYS = {
     "validator.fallback": list,
     "validator.max_tokens": int,
     "validator.max_tool_turns": int,
+    "validator.reasoning_effort": str,
     "classifier.model": str,
     "classifier.max_tokens": int,
     "classifier.temperature": float,
@@ -441,6 +442,16 @@ def _set_llm_value(mgr: ConfigManager, subkey: str, value: str) -> int:
         return 1
 
     value_type = _LLM_SETTABLE_KEYS[subkey]
+    if subkey == "validator.reasoning_effort":
+        if value == "":
+            config = mgr.load()
+            config.get("llm", {}).get("validator", {}).pop("reasoning_effort", None)
+            mgr.save(config)
+            print(f"Unset llm.{subkey}")
+            return 0
+        if value not in {"low", "medium", "high"}:
+            print(f"Error: llm.{subkey} must be one of: low, medium, high", file=sys.stderr)
+            return 1
     if value_type is list:
         parsed: object = [item.strip() for item in value.split(",") if item.strip()]
         if not parsed and (subkey != "validator.fallback" or value.strip()):
@@ -495,6 +506,9 @@ def _get_llm_value(subkey: str) -> int:
         # Named a sub-model (e.g. "wave"), not a value.
         print(f"Error: Unknown llm key: llm.{subkey}", file=sys.stderr)
         print(f"Valid: {', '.join(sorted(_LLM_SETTABLE_KEYS))}", file=sys.stderr)
+        return 1
+    if subkey == "validator.reasoning_effort" and value is None:
+        print(f"Not set: llm.{subkey}", file=sys.stderr)
         return 1
     if isinstance(value, list):
         print(", ".join(str(v) for v in value))

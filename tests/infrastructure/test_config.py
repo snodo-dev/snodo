@@ -476,10 +476,11 @@ def test_every_settable_llm_key_survives_the_cli_and_loads():
     from snodo.config import ConfigManager
 
     sample_values = {int: "2", float: "0.5", list: "a,b"}
+    key_samples = {"validator.reasoning_effort": "low"}
     with tempfile.TemporaryDirectory() as tmpdir:
         mgr = ConfigManager(config_dir=Path(tmpdir))
         for key, value_type in _LLM_SETTABLE_KEYS.items():
-            value = sample_values.get(value_type, "some/model")
+            value = key_samples.get(key, sample_values.get(value_type, "some/model"))
             assert _set_llm_value(mgr, key, value) == 0, f"config set llm.{key} failed"
             load_llm_config(config_dir=tmpdir)  # must not raise
 
