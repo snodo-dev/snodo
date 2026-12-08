@@ -7,7 +7,7 @@
       "spec_hash": "537b5e4ad2d268b2"
     },
     "2.1_strategy-dispatch": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9e9067632dc0e6b0"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/notification-delivery-strategy/integration",
-    "base_sha": "43fb7d97ce0edcaea11af24c737d408a7602ab91"
+    "base_sha": "aa5096eb49785d37252faa6deee9418c657b4125"
   }
 }
