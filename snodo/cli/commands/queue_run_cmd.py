@@ -167,7 +167,13 @@ def _run_queue(store, queue_name, project_root, run_plan, run_args, protocol, mo
                 store.remove(plan)
                 continue
             task, reason = _failure_detail(project_root, plan)
-            print(f"Queue '{queue_name}' stopped at plan '{plan}', task '{task}': {reason}")
+            if non_blocking:
+                print(
+                    f"Queue '{queue_name}' plan '{plan}' did not finish; "
+                    f"continuing with the next plan, task '{task}': {reason}"
+                )
+            else:
+                print(f"Queue '{queue_name}' stopped at plan '{plan}', task '{task}': {reason}")
             failed = True
             if not non_blocking:
                 break
@@ -196,7 +202,13 @@ def _run_queue(store, queue_name, project_root, run_plan, run_args, protocol, mo
                 store.remove(plan)
             else:
                 task, reason = _failure_detail(project_root, plan)
-                print(f"Queue '{queue_name}' stopped at plan '{plan}', task '{task}': {reason}")
+                if non_blocking:
+                    print(
+                        f"Queue '{queue_name}' plan '{plan}' did not finish; "
+                        f"continuing with the next plan, task '{task}': {reason}"
+                    )
+                else:
+                    print(f"Queue '{queue_name}' stopped at plan '{plan}', task '{task}': {reason}")
                 failed = True
                 if not non_blocking:
                     stop_after_batch = True
@@ -277,6 +289,12 @@ def _failure_detail(project_root: Path, plan: str) -> tuple[str, str]:
             state = value.get("status") if isinstance(value, dict) else value
             if state != "completed":
                 return task, f"{state or 'not completed'} (plan runner exited unsuccessfully)"
+        if tasks:
+            return (
+                "(plan)",
+                "all tasks completed but plan delivery did not finish; "
+                f"check `snodo plan status {plan}` and the delivery refusal text printed above",
+            )
     except (OSError, ValueError, TypeError, AttributeError):
         pass
     return "(plan)", "plan runner exited unsuccessfully"

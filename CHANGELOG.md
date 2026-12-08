@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Report non-blocking queue continuation and plan delivery failures accurately. Fixes #1557
 - Clarify benchmark cost notices for hosted and self-hosted model routes. Fixes #1555
 - Retry failed notification targets up to three times with short waits when `delivery_strategy` is `backoff`. Fixes #1553
 - Honour notification delivery strategies `all`, `first`, and `none`, with `backoff` using first-success fallback. Fixes #1552
