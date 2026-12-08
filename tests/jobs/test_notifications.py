@@ -331,8 +331,83 @@ def test_notify_delivery_strategies(tmp_path, monkeypatch, caplog):
     assert exercise("first", failures=(0, 1, 2)) == [0, 1, 2]
     assert exercise("none") == []
     assert exercise("unknown", failures=(1,)) == [0, 1, 2]
-    assert exercise("backoff", failures=(0,)) == [0, 1]
+    assert exercise("backoff", failures=(0,)) == [0, 0, 0, 1]
     assert all("private endpoint detail" not in record.message for record in caplog.records)
+
+
+def test_backoff_retries_target_until_success_then_stops(tmp_path, monkeypatch):
+    targets = [
+        {"type": "webhook", "url": "https://private.example/first", "token": "private-token"},
+        {"type": "webhook", "url": "https://later.example/hook"},
+    ]
+    attempts = []
+    waits = []
+    monkeypatch.setattr(notifications, "_settings", lambda: {
+        "targets": targets, "events": ["job_finished"], "delivery_strategy": "backoff",
+    })
+    monkeypatch.setattr(notifications, "_targets", lambda _settings: targets)
+    monkeypatch.setattr(notifications, "_claim", lambda *_args: True)
+
+    def deliver(target, _payload):
+        attempts.append(target)
+        if target is targets[0] and attempts.count(targets[0]) < 3:
+            raise RuntimeError("https://private.example/first private-token")
+
+    monkeypatch.setattr(notifications, "send", deliver)
+    monkeypatch.setattr(notifications, "_sleep", waits.append)
+    notifications._notify(tmp_path, "backoff-success", "job_finished", "done", {})
+
+    assert attempts == [targets[0]] * 3
+    assert waits == [1, 2]
+
+
+def test_backoff_exhaustion_waits_then_tries_next_target(tmp_path, monkeypatch, caplog):
+    targets = [
+        {"type": "webhook", "url": "https://private.example/first", "token": "private-token"},
+        {"type": "webhook", "url": "https://later.example/hook"},
+    ]
+    attempts = []
+    waits = []
+    monkeypatch.setattr(notifications, "_settings", lambda: {
+        "targets": targets, "events": ["job_finished"], "delivery_strategy": "backoff",
+    })
+    monkeypatch.setattr(notifications, "_targets", lambda _settings: targets)
+    monkeypatch.setattr(notifications, "_claim", lambda *_args: True)
+
+    def fail_first(target, _payload):
+        attempts.append(target)
+        if target["url"] == targets[0]["url"]:
+            raise RuntimeError("https://private.example/first private-token")
+
+    monkeypatch.setattr(notifications, "send", fail_first)
+    monkeypatch.setattr(notifications, "_sleep", waits.append)
+    notifications._notify(tmp_path, "backoff-exhausted", "job_finished", "done", {})
+
+    assert attempts == [targets[0]] * 3 + [targets[1]]
+    assert waits == [1, 2]
+    output = "\n".join(record.getMessage() for record in caplog.records)
+    assert "https://private.example/first" not in output
+    assert "private-token" not in output
+    assert "target 1 on attempt 1" in output
+    assert "target 1 on attempt 3" in output
+
+
+def test_backoff_first_attempt_success_does_not_wait(tmp_path, monkeypatch):
+    target = {"type": "webhook", "url": "https://target.example/hook"}
+    attempts = []
+    waits = []
+    monkeypatch.setattr(notifications, "_settings", lambda: {
+        "targets": [target], "events": ["job_finished"], "delivery_strategy": "backoff",
+    })
+    monkeypatch.setattr(notifications, "_targets", lambda _settings: [target])
+    monkeypatch.setattr(notifications, "_claim", lambda *_args: True)
+    monkeypatch.setattr(notifications, "send", lambda *_args: attempts.append(target))
+    monkeypatch.setattr(notifications, "_sleep", waits.append)
+
+    notifications._notify(tmp_path, "backoff-immediate-success", "job_finished", "done", {})
+
+    assert attempts == [target]
+    assert waits == []
 
 
 def test_notify_test_targets_ignores_delivery_strategy(monkeypatch):

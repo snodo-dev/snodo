@@ -29,6 +29,9 @@ EVENT_ICONS = {
     "job_silent": "⏳",
 }
 _DELIVERY_TIMEOUT = 2
+_BACKOFF_MAX_ATTEMPTS = 3
+_BACKOFF_RETRY_WAITS = (1, 2)
+_sleep = time.sleep
 _POLL_SECONDS = 0.1
 _MISSING_REFERENCES: set[str] = set()
 
@@ -242,12 +245,24 @@ def _notify(root: Path, event_id: str, event_type: str, message: str, details: d
         return
     payload = {"event": event_type, "message": message, **details}
     for index, target in enumerate(targets, 1):
-        try:
-            send(target, payload)
-        except Exception:  # endpoint errors may include credentials
-            logger.warning("Notification delivery failed for configured target %d", index)
-        else:
-            if strategy in {"first", "backoff"}:
+        attempts = _BACKOFF_MAX_ATTEMPTS if strategy == "backoff" else 1
+        for attempt in range(1, attempts + 1):
+            try:
+                send(target, payload)
+            except Exception:  # endpoint errors may include credentials
+                if strategy == "backoff":
+                    logger.warning(
+                        "Notification delivery failed for configured target %d on attempt %d",
+                        index,
+                        attempt,
+                    )
+                    if attempt < attempts:
+                        _sleep(_BACKOFF_RETRY_WAITS[attempt - 1])
+                else:
+                    logger.warning("Notification delivery failed for configured target %d", index)
+            else:
+                if strategy in {"first", "backoff"}:
+                    return
                 break
 
 
