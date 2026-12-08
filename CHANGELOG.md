@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add `notifications.delivery_strategy` configuration with `all`, `first`, `backoff`, and `none` values. Fixes #1551
 
 ## [0.32.0] — 2026-12-08
 - Show a 60-character preview and an estimated token count in the `snodo models --benchmark` prompt notice instead of the whole prompt, and document `--context-tokens`, `--workload` and `--usage-stats`.

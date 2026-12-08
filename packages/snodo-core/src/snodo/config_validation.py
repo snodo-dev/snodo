@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr, ValidationError, model_validator
@@ -77,6 +77,7 @@ class _Notifications(_StrictModel):
     targets: list[_NotificationTarget] = []
     events: list[StrictStr] = ["job_finished", "task_halted", "authorization_needed", "job_silent"]
     silence_threshold_seconds: StrictInt = 900
+    delivery_strategy: Literal["all", "first", "backoff", "none"] = "all"
 
 
 class _Root(_StrictModel):

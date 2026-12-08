@@ -1,7 +1,7 @@
 """Read-only validation of the user configuration file."""
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, ValidationError, model_validator
@@ -48,6 +48,7 @@ class _NotificationsConfig(BaseModel):
     targets: list[dict[str, Any]] = Field(default_factory=list)
     events: list[str] = Field(default_factory=list)
     silence_threshold_seconds: int = Field(default=900, ge=1)
+    delivery_strategy: Literal["all", "first", "backoff", "none"] = "all"
 
 
 class _ProviderConfig(ProviderConfig):
