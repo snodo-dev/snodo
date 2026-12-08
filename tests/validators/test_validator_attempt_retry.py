@@ -48,6 +48,7 @@ def test_deterministic_errors_do_not_retry():
 
 
 def test_verdictless_run_retries_and_non_llm_error_does_not(monkeypatch):
+    monkeypatch.setattr(attempt_retry, "sleep", lambda _: None)
     verdictless = _result(True, "Validator did not return a verdict after 2 turns")
     assert retry_once(verdictless, lambda: _result(False, "ok", "pass"), "judge", None).severity == "pass"
 
