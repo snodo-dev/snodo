@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_strategy-config-key": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "537b5e4ad2d268b2"
@@ -24,5 +24,9 @@
       "depth": 0,
       "spec_hash": "ba9edbf89c79ad84"
     }
+  },
+  "integration": {
+    "branch": "plan/notification-delivery-strategy/integration",
+    "base_sha": "43fb7d97ce0edcaea11af24c737d408a7602ab91"
   }
 }
