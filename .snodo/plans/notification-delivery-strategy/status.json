@@ -13,7 +13,7 @@
       "spec_hash": "9e9067632dc0e6b0"
     },
     "3.1_strategy-backoff": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "168ca0c1b225f872"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/notification-delivery-strategy/integration",
-    "base_sha": "aa5096eb49785d37252faa6deee9418c657b4125"
+    "base_sha": "e1ff0ec6231bcfc8403897e7e42a25089002c7a5"
   }
 }
