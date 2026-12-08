@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+## [0.32.0] — 2026-12-08
 - Show a 60-character preview and an estimated token count in the `snodo models --benchmark` prompt notice instead of the whole prompt, and document `--context-tokens`, `--workload` and `--usage-stats`.
 - Add `snodo models --benchmark --workload adr-judge` to compare model routes on a scored ADR-judge workload. Fixes #1548
 - Keep `scripts/adr_speed_report.py` as a thin wrapper over the shared model usage statistics implementation. Fixes #1547
