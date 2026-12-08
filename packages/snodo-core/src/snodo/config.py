@@ -377,7 +377,19 @@ class ConfigManager:
         if isinstance(providers_raw, dict):
             for name, raw in providers_raw.items():
                 if isinstance(raw, dict):
-                    result[name] = ProviderConfig(**raw)
+                    catalog = DEFAULT_PROVIDER_CATALOG.get(name)
+                    if catalog is None:
+                        result[name] = ProviderConfig(**raw)
+                        continue
+
+                    merged = catalog.model_dump()
+                    merged.update(raw)
+                    if raw.get("auth"):
+                        # OAuth providers must not inherit API-key credentials.
+                        for field in ("api_key", "api_key_env", "api_key_ref"):
+                            if field not in raw:
+                                merged[field] = ""
+                    result[name] = ProviderConfig(**merged)
 
         # Merge in defaults for providers not in config
         for name, pc in DEFAULT_PROVIDER_CATALOG.items():
@@ -814,6 +826,10 @@ class ConfigManager:
                 present = [field for field in fields if field in entry]
                 for field in present:
                     self.remove_value(("providers", provider, field))
+                if present and provider in DEFAULT_PROVIDER_CATALOG:
+                    # An explicit empty value prevents catalog credential
+                    # inheritance while keeping the file readable by older versions.
+                    self.set_value(("providers", provider, "api_key_env"), "")
                 return bool(present)
         return False
 
