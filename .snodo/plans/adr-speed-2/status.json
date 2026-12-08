@@ -31,26 +31,26 @@
       "spec_hash": "d39ed36ed71085df"
     },
     "3.1_send-reasoning-effort": {
-      "status": "blocked",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "acff0821735c4c04"
     },
     "3.2_long-context-benchmark": {
-      "status": "blocked",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "10d111deb6a2e900"
     },
     "3.3_register-reasoning-effort-config": {
-      "status": "blocked",
+      "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "6f659f849f699f9a"
+      "spec_hash": "c5ddc6647b3595f2"
     }
   },
   "integration": {
     "branch": "plan/adr-speed-2/integration",
-    "base_sha": "58f16ca4074193ca27a2213be35f4eb967edc664"
+    "base_sha": "0000f771a085eae24712e018b143ce038bf7fa4a"
   }
 }
