@@ -133,8 +133,10 @@ For step-by-step setup, see the guides for [Cloudflare](providers/cloudflare.md)
 Each entry under `providers` is keyed by a provider name. Built-in entries are
 `anthropic`, `openai`, `openrouter`, `google`, `cloudflare`, and `deepseek`;
 unlisted entries can configure custom/OpenAI-compatible providers. For a
-built-in provider, omitted settings inherit the catalog values; for a custom
-provider, the defaults are empty strings and an empty `extra_headers` map.
+built-in provider, omitted settings inherit the catalog values. Each field you
+write replaces that field’s built-in value, while fields you leave out keep their
+catalog values. For a custom provider, the defaults are empty strings and an
+empty `extra_headers` map.
 
 | Provider key | Default | Description |
 |---|---|---|

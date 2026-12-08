@@ -1,5 +1,11 @@
 # What is new
 
+## 0.33
+
+### OpenRouter
+
+OpenRouter provider settings now inherit built-in catalog values field by field, so an explicit provider block can stay small. Discovered models use names in the form `openrouter/<vendor>/<model>`, including variant suffixes. The MCP `list_models` and `resolve_model` tools use these merged providers and names. See the [OpenRouter guide](providers/openrouter.md).
+
 ## 0.32
 
 ### Comparing model routes

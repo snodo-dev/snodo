@@ -27,7 +27,13 @@ List models available from the provider with:
 snodo models --provider openrouter
 ```
 
-Use a listed ID for each role you configure. For example:
+Benchmark a named model with the `--benchmark` option and a full model name:
+
+```sh
+snodo models --benchmark openrouter/anthropic/claude-3.5-sonnet
+```
+
+OpenRouter variant suffixes such as `:free` and `:nitro` are preserved in the model ID and name. Use a listed ID for each role you configure. For example:
 
 ```yaml
 llm:

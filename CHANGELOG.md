@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document OpenRouter provider catalog merging, discovered model names, suffixes, listing, and benchmarking. Fixes #1561
 - Use merged user-configured providers in MCP model listing and resolution. Fixes #1560
 - Verify OpenRouter benchmark selection and model checks use the prefixed discovered name. Fixes #1559
 - Verify OpenRouter model resolution for vendor-prefixed ids, full names, and bare names. Fixes #1558
