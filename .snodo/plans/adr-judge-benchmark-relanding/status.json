@@ -1,10 +1,14 @@
 {
   "tasks": {
     "1.1_reland-adr-judge-benchmark-option": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d1e0eebb33904df4"
     }
+  },
+  "integration": {
+    "branch": "plan/adr-judge-benchmark-relanding/integration",
+    "base_sha": "b090b7023b0f4db478bde1c768fed968e550a8ba"
   }
 }
