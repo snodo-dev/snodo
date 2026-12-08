@@ -31,7 +31,7 @@
       "spec_hash": "bba51fcca05703c8"
     },
     "3.1_openrouter-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "67e9485cad778eef"
@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/openrouter-provider-names-and-merge/integration",
-    "base_sha": "af7779ccdce0ad64be4af2d4e9f03d58f79c869d"
+    "base_sha": "ddcddf62363badf6c2ebe5b3e60ba2fe00acbf2d"
   }
 }
