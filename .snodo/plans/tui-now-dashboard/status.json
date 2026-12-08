@@ -79,7 +79,7 @@
       "spec_hash": "0abd6b7e37399888"
     },
     "4.1_dashboard-shell": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "068b369ab26f6139"
@@ -105,6 +105,6 @@
   },
   "integration": {
     "branch": "plan/tui-now-dashboard/integration",
-    "base_sha": "50541f79b0b0a4076c42e338367b50b549e9f5b5"
+    "base_sha": "5554ae4fefd3eff6fc8a100c80aa2d5e335d1c07"
   }
 }
