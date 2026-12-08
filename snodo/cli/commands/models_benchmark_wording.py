@@ -8,4 +8,4 @@ def benchmark_cost_message(model: str, runs: int) -> str:
 
     if ConfigManager().provider_uses_oauth(provider):
         return f"These {runs} call(s) use your provider subscription; they are not billed per API call."
-    return f"This makes {runs} real, billed API call(s)."
+    return f"This makes {runs} real API call(s); hosted providers may bill for them."
