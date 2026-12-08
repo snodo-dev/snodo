@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/notification-delivery-strategy/integration",
-    "base_sha": "f762938cbcc1334f30726ce67e475571c1acc352"
+    "base_sha": "161b0e2bb30c7c2dfc2274514df02b3fc621458b"
   }
 }
