@@ -73,5 +73,7 @@ def run_dashboard(project_root: Optional[str] = None):
     Args:
         project_root: Project root directory (defaults to cwd)
     """
-    app = SnodoDashboard(project_root=project_root)
+    from snodo.dashboard.now_app import NowApp
+
+    app = NowApp(project_root=project_root)
     app.run()

@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Launch a Now-first terminal dashboard with live refresh, tab navigation, and a frozen display. Fixes #1539
 - Document the terminal dashboard screen, themes, and keyboard controls. Fixes #1535
 - Document validator usage statistics in the model guide and command reference. Fixes #1527
 - Add `snodo models --usage-stats` with role/window filters and machine-readable JSON output. Fixes #1525

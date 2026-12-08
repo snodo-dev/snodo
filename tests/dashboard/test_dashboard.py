@@ -209,8 +209,8 @@ class TestRunDashboard:
     """Tests for run_dashboard entry point."""
 
     def test_run_dashboard_creates_and_runs_app(self):
-        """run_dashboard should create SnodoDashboard and call run()."""
-        with patch("snodo.dashboard.app.SnodoDashboard") as MockApp:
+        """run_dashboard should create NowApp and call run()."""
+        with patch("snodo.dashboard.now_app.NowApp") as MockApp:
             from snodo.dashboard.app import run_dashboard
             run_dashboard("/tmp/test")
 
@@ -219,7 +219,7 @@ class TestRunDashboard:
 
     def test_run_dashboard_default_project_root(self):
         """run_dashboard should pass None when no project_root given."""
-        with patch("snodo.dashboard.app.SnodoDashboard") as MockApp:
+        with patch("snodo.dashboard.now_app.NowApp") as MockApp:
             from snodo.dashboard.app import run_dashboard
             run_dashboard()
 
