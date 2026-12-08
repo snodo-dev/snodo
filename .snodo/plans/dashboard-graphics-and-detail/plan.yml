@@ -1,0 +1,23 @@
+intent: 'Bring the terminal dashboard''s Now tab closer to its design: real numbers
+  and a sparkline in the Landed, First try and Cost tiles, coloured segment bars on
+  the plan rows, and an `o` key that opens the selected task''s details with its live
+  log. The plan adds no new state, status, severity, halt type or audit event, and
+  leaves the `snodo dashboard --json` shape unchanged.'
+name: dashboard-graphics-and-detail
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_tile-metrics-data
+  - 1.2_colored-segment-bars
+  - 1.3_task-detail-screen
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_open-key-wiring
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_dashboard-docs

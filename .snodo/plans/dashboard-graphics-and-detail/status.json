@@ -1,0 +1,34 @@
+{
+  "tasks": {
+    "1.1_tile-metrics-data": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7722fc8e3a848e34"
+    },
+    "1.2_colored-segment-bars": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "77ae0de83453eee3"
+    },
+    "1.3_task-detail-screen": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d7c387a951c597d9"
+    },
+    "2.1_open-key-wiring": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "11ecfcbb7b40b9d9"
+    },
+    "3.1_dashboard-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "993104642c9dcc68"
+    }
+  }
+}
