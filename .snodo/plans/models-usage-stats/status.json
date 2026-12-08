@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/models-usage-stats/integration",
-    "base_sha": "9099cb9feefd856105255f92d2752b250673f865"
+    "base_sha": "bfb009866e89ddfc603a72037ed8e27570dfc0c7"
   }
 }
