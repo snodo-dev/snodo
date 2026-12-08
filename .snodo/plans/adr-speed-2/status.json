@@ -46,15 +46,15 @@
       "status": "errored",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "c5ddc6647b3595f2"
+      "spec_hash": "739d31dfa590c1e4"
     },
     "2.2_split-models-cmd": {
       "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "7c3147f4faac5927",
-      "completed_by": "orchestrator (on Ylli's standing instruction to fix forward)",
-      "completed_at": "2026-12-08T03:33:45.847922+00:00",
+      "completed_by": "orchestrator (fix-forward)",
+      "completed_at": "2026-12-08T03:47:50.664769+00:00",
       "judged": false
     }
   },
