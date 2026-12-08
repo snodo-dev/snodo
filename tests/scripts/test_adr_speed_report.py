@@ -60,3 +60,38 @@ def test_main_empty_project_prints_friendly_sentence(tmp_path, capsys):
     assert report.main(["--root", str(tmp_path)]) == 0
 
     assert "No usage records matched validator:adr" in capsys.readouterr().out
+
+
+def test_gap_is_only_split_when_over_300_seconds(tmp_path, capsys):
+    _state(tmp_path, "jobs", "j", [_record(0), _record(300, inp=101), _record(601, inp=102)])
+
+    assert report.main(["--root", str(tmp_path), "--json"]) == 0
+
+    stats = json.loads(capsys.readouterr().out)
+    assert stats["validations"]["count"] == 2
+    assert stats["validations"]["turns_median"] == 1.5
+
+
+def test_role_days_filters_and_empty_case(tmp_path, capsys):
+    _state(tmp_path, "jobs", "j", [
+        _record(0),
+        _record(100000, inp=101),
+        _record(100000, role="coder", inp=102),
+    ])
+
+    assert report.main(["--root", str(tmp_path), "--days", "1", "--role", "validator:adr", "--json"]) == 0
+
+    stats = json.loads(capsys.readouterr().out)
+    assert stats["overall"]["calls"] == 1
+    assert stats["role"] == "validator:adr"
+    assert stats["window_days"] == 1
+
+
+def test_median_and_p90_values(tmp_path, capsys):
+    _state(tmp_path, "jobs", "j", [_record(i * 301, inp=100 + i) for i in range(10)])
+
+    assert report.main(["--root", str(tmp_path), "--json"]) == 0
+
+    validations = json.loads(capsys.readouterr().out)["validations"]
+    assert validations["turns_median"] == 1
+    assert validations["turns_p90"] == 1
