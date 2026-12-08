@@ -46,17 +46,20 @@
       "status": "errored",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "c5ddc6647b3595f2"
+      "spec_hash": "739d31dfa590c1e4"
     },
     "2.2_split-models-cmd": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "7c3147f4faac5927"
+      "spec_hash": "7c3147f4faac5927",
+      "completed_by": "orchestrator (fix-forward)",
+      "completed_at": "2026-12-08T03:47:50.664769+00:00",
+      "judged": false
     }
   },
   "integration": {
     "branch": "plan/adr-speed-2/integration",
-    "base_sha": "36ae8e514839e85ae074d1306b44a06e7d531172"
+    "base_sha": "281595cc6e97b021716b3dd54a370d4cf34db437"
   }
 }

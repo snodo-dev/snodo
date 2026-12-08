@@ -19,7 +19,7 @@
       "spec_hash": "fb292733950424b1"
     },
     "2.2_report-script-wrapper": {
-      "status": "errored",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "015e071180baf637"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/models-usage-stats/integration",
-    "base_sha": "9099cb9feefd856105255f92d2752b250673f865"
+    "base_sha": "ff4ff8fecaa3ca5ef45ef8298b83f7e21f3a1132"
   }
 }
