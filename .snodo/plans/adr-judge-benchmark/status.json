@@ -7,7 +7,7 @@
       "spec_hash": "05ce7d438af0ffbe"
     },
     "2.1_adr-judge-benchmark-option": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "db71bb20933b262a"
@@ -15,6 +15,6 @@
   },
   "integration": {
     "branch": "plan/adr-judge-benchmark/integration",
-    "base_sha": "5c1704039219417ff45c7495ee405cb74df4d467"
+    "base_sha": "ac5af0f1d036438f6a5b06747c924e6b716aac14"
   }
 }

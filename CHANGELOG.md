@@ -10,6 +10,13 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 - Document validator usage statistics in the model guide and command reference. Fixes #1527
 - Add `snodo models --usage-stats` with role/window filters and machine-readable JSON output. Fixes #1525
+- Open the local web dashboard from the terminal dashboard and stop it on exit. Fixes #1533
+- Add a friendly keyboard and terminology help overlay to the terminal dashboard. Fixes #1532
+- Add switchable dark and light terminal dashboard themes with a teal accent. Fixes #1531
+- Add a responsive terminal dashboard Now view for current work, operator waits, and recent outcomes. Fixes #1530
+- Add `snodo dashboard --json` to print one versioned snapshot without starting an interface. Fixes #1529
+- Assemble a versioned, JSON-friendly dashboard snapshot with lazy Textual imports. Fixes #1528
+
 - Render model usage statistics as an aligned, readable summary and route table. Fixes #1524
 - Add stable JSON-friendly model usage statistics aggregation for validator records. Fixes #1523
 - Add a synthetic ADR-judge model benchmark fixture, request tool definition, and verdict scoring. Fixes #1521

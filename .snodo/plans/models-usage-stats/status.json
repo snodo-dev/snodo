@@ -13,19 +13,19 @@
       "spec_hash": "9307b672ea136ada"
     },
     "2.1_models-usage-stats-flag": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "fb292733950424b1"
     },
     "2.2_report-script-wrapper": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "015e071180baf637"
     },
     "2.3_usage-stats-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3afd12ffa76a3bd4"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/models-usage-stats/integration",
-    "base_sha": "eb3e8658816e4d8cec890a39e895d614bcec6749"
+    "base_sha": "3f5f6d513cdb36e82e50decddf1a70c6d9ba7448"
   }
 }

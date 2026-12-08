@@ -19,7 +19,7 @@
       "spec_hash": "eab96410deeb5c6f"
     },
     "2.1_snapshot-assembly": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "17bf4ff1e48b8580"
@@ -49,31 +49,31 @@
       "spec_hash": "86fd491076d85f00"
     },
     "3.1_dashboard-json-flag": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "beb3f2c1947ff9a1"
     },
     "3.2_now-view": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "034cd41ef6e9dab4"
     },
     "3.3_dashboard-theme": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "572253f89865ff23"
     },
     "3.4_dashboard-help": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9f2fe1cf24b4cbdb"
     },
     "3.5_dashboard-browser-link": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "0abd6b7e37399888"
@@ -82,10 +82,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "488eeb9d112c16ce"
+      "spec_hash": "068b369ab26f6139"
     },
     "4.2_terminal-dashboard-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "12c2f1dfc4644e9b"
@@ -105,6 +105,6 @@
   },
   "integration": {
     "branch": "plan/tui-now-dashboard/integration",
-    "base_sha": "bdb61c4d999064729d615809c76c921aba97c142"
+    "base_sha": "81c53af55eb4a00393af5dd72128e70137bdb8e0"
   }
 }
