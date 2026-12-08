@@ -1,0 +1,24 @@
+intent: 'Make the OpenRouter provider work the way its documentation says: a provider
+  block in config.yml adds to the built-in catalog entry instead of replacing it,
+  discovered OpenRouter models carry a name that can be passed straight to LiteLLM,
+  and the commands and MCP tools that list, check or benchmark models agree on that
+  name. The plan adds no new state, status, severity, halt type or audit event.'
+name: openrouter-provider-names-and-merge
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_provider-field-merge
+  - 1.2_openrouter-discovery-names
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_resolver-openrouter-names
+  - 2.2_benchmark-and-check-openrouter-names
+  - 2.3_mcp-handlers-merged-providers
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_openrouter-docs

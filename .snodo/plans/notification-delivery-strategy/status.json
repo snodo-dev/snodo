@@ -1,0 +1,28 @@
+{
+  "tasks": {
+    "1.1_strategy-config-key": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "537b5e4ad2d268b2"
+    },
+    "2.1_strategy-dispatch": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9e9067632dc0e6b0"
+    },
+    "3.1_strategy-backoff": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "168ca0c1b225f872"
+    },
+    "4.1_strategy-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ba9edbf89c79ad84"
+    }
+  }
+}

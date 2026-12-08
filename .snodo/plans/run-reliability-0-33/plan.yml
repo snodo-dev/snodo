@@ -1,0 +1,24 @@
+intent: 'Remove the rough edges seen while running the 0.32 queues: benchmark notices
+  that say the wrong thing, queue messages that report failure on delivered plans,
+  validators that halt a task on a passing blip, plan delivery refused for the engine''s
+  own merge commit, and recovery rounds that chase a check nothing runs. Every task
+  keeps the closed state machine: no new state, status, severity, halt type or audit
+  event.'
+name: run-reliability-0-33
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_benchmark-cost-wording
+  - 1.2_benchmark-runs-note
+  - 1.3_queue-failure-messages
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_validator-attempt-retry
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_plan-delivery-merge-commit

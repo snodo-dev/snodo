@@ -1,0 +1,25 @@
+intent: 'Let an operator choose how notification targets are used: all of them (today''s
+  behaviour and the default), only the first one that accepts the message, the first
+  one with short retries, or none. The plan adds one optional configuration key and
+  no new state, status, severity, halt type, event name or audit event.'
+name: notification-delivery-strategy
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_strategy-config-key
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_strategy-dispatch
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_strategy-backoff
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_strategy-docs

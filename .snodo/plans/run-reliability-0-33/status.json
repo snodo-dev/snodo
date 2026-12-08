@@ -1,0 +1,34 @@
+{
+  "tasks": {
+    "1.1_benchmark-cost-wording": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2dae257cbe24a44b"
+    },
+    "1.2_benchmark-runs-note": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8a74cdb2969bbd90"
+    },
+    "1.3_queue-failure-messages": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1a47ebcbc96c1688"
+    },
+    "2.1_validator-attempt-retry": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3cee7c8f83f79b2b"
+    },
+    "3.1_plan-delivery-merge-commit": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "835b1d68cc41dfec"
+    }
+  }
+}
