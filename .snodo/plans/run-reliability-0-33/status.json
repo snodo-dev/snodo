@@ -25,7 +25,7 @@
       "spec_hash": "3cee7c8f83f79b2b"
     },
     "3.1_plan-delivery-merge-commit": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "835b1d68cc41dfec"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/run-reliability-0-33/integration",
-    "base_sha": "52a71a46b8aa94331fed74163b69f94441adf2fa"
+    "base_sha": "599e262ab1156b61be12b551fd7baf1c712cf913"
   }
 }
