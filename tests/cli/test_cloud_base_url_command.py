@@ -1,5 +1,6 @@
 """Tests for setting and resolving cloud deployment URLs."""
 
+import pytest
 import yaml
 from snodo.cli.commands.cloud_base_url_cmd import cloud_set_base_url_command
 
@@ -100,7 +101,8 @@ def test_changed_url_dry_run_does_not_change_state(tmp_path, monkeypatch, capsys
     _seed_cloud_state(tmp_path)
     before = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
     assert cloud_set_base_url_command("https://new.example", dry_run=True, resend_history=True) == 0
-    assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == before
+    after = {path.name: path.read_bytes() for path in tmp_path.iterdir() if path.name != ".serve_registry.lock"}
+    assert after == before
     output = capsys.readouterr().out
     assert "Would clear" in output and "Would reset" in output and "connect <key>" in output
 
@@ -113,3 +115,61 @@ def test_unchanged_url_leaves_cloud_state_alone(tmp_path, monkeypatch, capsys):
     assert cloud_set_base_url_command("https://same.example/") == 0
     assert {name: (tmp_path / name).read_bytes() for name in before} == before
     assert "left stored cloud state alone" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("pids", [[123], [123, 456, 789]])
+def test_changed_url_reports_running_serve_processes_without_touching_them(
+    tmp_path, monkeypatch, capsys, pids
+):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text("cloud:\n  base_url: https://old.example\n")
+    from snodo.infrastructure import serve_registry
+
+    calls = []
+    monkeypatch.setattr(
+        serve_registry,
+        "list_serve_processes",
+        lambda: calls.append("listed") or [{"pid": pid} for pid in pids],
+    )
+    assert cloud_set_base_url_command("https://new.example") == 0
+    output = capsys.readouterr().out
+    assert all(f"pid {pid}" in output for pid in pids)
+    assert "old URLs until restarted" in output
+    assert calls == ["listed"]
+
+
+def test_changed_url_reports_no_running_serve_process(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text("cloud:\n  base_url: https://old.example\n")
+    from snodo.infrastructure import serve_registry
+
+    monkeypatch.setattr(serve_registry, "list_serve_processes", lambda: [])
+    assert cloud_set_base_url_command("https://new.example") == 0
+    assert "No running snodo serve process was found." in capsys.readouterr().out
+
+
+def test_changed_url_dry_run_says_serve_process_list_would_be_shown(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text("cloud:\n  base_url: https://old.example\n")
+    from snodo.infrastructure import serve_registry
+
+    monkeypatch.setattr(serve_registry, "list_serve_processes", lambda: [{"pid": 321}])
+    assert cloud_set_base_url_command("https://new.example", dry_run=True) == 0
+    output = capsys.readouterr().out
+    assert "Would show snodo serve processes" in output and "pid 321" in output
+
+
+def test_unchanged_url_does_not_list_serve_processes(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text("cloud:\n  base_url: https://same.example\n")
+    from snodo.infrastructure import serve_registry
+
+    def unexpected():
+        raise AssertionError("serve registry must not be consulted")
+
+    monkeypatch.setattr(serve_registry, "list_serve_processes", unexpected)
+    assert cloud_set_base_url_command("https://same.example") == 0
+    output = capsys.readouterr().out
+    assert "serve process" not in output

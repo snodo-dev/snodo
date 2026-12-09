@@ -86,6 +86,17 @@ def cloud_set_base_url_command(
     resolved = resolve_cloud_urls(config)
     changed_server = previous_ingest_url != resolved["ingest"]["url"]
     if changed_server:
+        from snodo.infrastructure.serve_registry import list_serve_processes
+
+        serve_processes = list_serve_processes()
+        if serve_processes:
+            prefix = "Would show" if dry_run else "Running"
+            print(f"{prefix} snodo serve processes (pid):")
+            for process in serve_processes:
+                print(f"  pid {process['pid']}")
+            print("They keep serving links for the old URLs until restarted.")
+        else:
+            print("No running snodo serve process was found.")
         if dry_run:
             print("Would clear stored cloud sign-in, including the registered client id (tokens will not be revoked at the old server)." if not keep_oauth else "Would keep the stored cloud sign-in.")
             print("Would clear all recorded cloud sync refusals.")
