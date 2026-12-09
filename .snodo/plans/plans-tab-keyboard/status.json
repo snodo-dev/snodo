@@ -7,7 +7,7 @@
       "spec_hash": "1723ed3df988d7ef"
     },
     "2.1_plans-tab-takes-focus": {
-      "status": "pending",
+      "status": "errored",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "95e216e4d7ddaf94"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/plans-tab-keyboard/integration",
-    "base_sha": "8faab6388b7f7b6461ca7ac1e422fcf07328a41c"
+    "base_sha": "743b9ac1eef4871170024027a674e25bc5d322e0"
   }
 }
