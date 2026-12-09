@@ -13,7 +13,7 @@
       "spec_hash": "05e62d3a34e67ac6"
     },
     "2.1_now-recent-activity-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "805a3a356af42307"
@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/now-recent-activity/integration",
-    "base_sha": "ec06c84202418e65ee8b0f1082541541111fa65f"
+    "base_sha": "06267b35f7980337a583a3110bbf810cdc711421"
   }
 }
