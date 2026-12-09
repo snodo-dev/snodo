@@ -23,6 +23,7 @@ from typing import Optional
 import typer
 
 from snodo.cli.commands import load_protocol
+from snodo.cli.commands.serve_tunnel_url import get_cloud_tunnel_api_url as _get_cloud_tunnel_api_url
 from snodo.cli.commands.serve_tunnel_output import (
     forward_child_line as _forward_child_line,
     tunnel_secret_values as _tunnel_secret_values,
@@ -497,19 +498,6 @@ def _warn_if_unservable_hostname(hostname: str) -> bool:
     print(f"    snodo serve --tunnel --delete --hostname {host}", file=sys.stderr)
     print("    snodo serve --tunnel", file=sys.stderr)
     return True
-
-
-def _get_cloud_tunnel_api_url() -> str:
-    """Read the tunnel worker's base URL from ~/.snodo/config.yml.
-
-    Distinct from ``cloud.api_url`` (the audit ingest base): the tunnel
-    worker is a separate worker on a separate host, so tunnel requests
-    must never inherit the ingest base. Configs predating the split
-    resolve to the default tunnel host.
-    """
-    from snodo.config import ConfigManager, get_cloud_tunnel_url
-
-    return get_cloud_tunnel_url(ConfigManager().load())
 
 
 def _get_snodo_api_key() -> str:
