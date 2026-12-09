@@ -13,7 +13,7 @@
       "spec_hash": "d9392419278c2e4f"
     },
     "3.1_gate_detail_screen": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "22c57b276fa08fed"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/gate-tab-actionable/integration",
-    "base_sha": "80718bcb2b2ff1abb59b1d636b8aca538d9e06be"
+    "base_sha": "d8944f6c555d4eea1730351959917d68a4a4c585"
   }
 }
