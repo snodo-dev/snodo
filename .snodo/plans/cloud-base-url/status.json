@@ -63,6 +63,6 @@
   },
   "integration": {
     "branch": "plan/cloud-base-url/integration",
-    "base_sha": "7a12f10e75a034fafdb8926396d1dd1bda0a01c3"
+    "base_sha": "ed127ddd9ce70e524e9cfa84c81d1eec3ae5de7e"
   }
 }
