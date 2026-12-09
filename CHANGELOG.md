@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Include task statuses, waves, delivery, queue, and updated time in terminal dashboard plan rows. Fixes #1584
 - Resolve task detail logs to their owning standalone or queue job and stream `snodo logs <job> --watch`. Fixes #1583
 - Format First try and Cost values in terminal dashboard tiles for at-a-glance readability. Fixes #1582
 - Document the terminal dashboard tile figures, plan status segments, and task detail screen with its live log. Fixes #1581

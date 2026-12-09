@@ -6,6 +6,7 @@ from pathlib import Path
 from snodo.cli.json_output import schema_name
 from snodo.dashboard import snapshot_history, snapshot_metrics, snapshot_runs, snapshot_tiles
 from snodo.dashboard.providers import DashboardDataProvider
+from snodo.dashboard.snapshot_plans import build_plan_rows
 
 
 def build_snapshot(project_root: str | Path, provider=None) -> dict:
@@ -36,15 +37,7 @@ def build_snapshot(project_root: str | Path, provider=None) -> dict:
                 result["in_flight"] = run_data["in_flight"]
                 result["waiting"] = run_data["waiting"]
                 result["outcomes"] = run_data["outcomes"]
-        result["plans"] = [{
-            "name": plan.get("name", ""), "intent": plan.get("intent", ""),
-            "tasks_total": len(plan.get("tasks") or {}),
-            "tasks_completed": sum(s == "completed" for s in (plan.get("tasks") or {}).values()),
-            "running": any(s in {"in_progress", "running"} for s in (plan.get("tasks") or {}).values()),
-            "delivery": None, "updated_at": None,
-        } for plan in plans]
-        if plans:
-            result["notes"].append("Plan delivery and updated time are unavailable.")
+        result["plans"] = build_plan_rows(root, plans)
     history = {}
     for key, builder in (
         ("delivery", lambda: snapshot_history.delivery_summary(root, 30)),
