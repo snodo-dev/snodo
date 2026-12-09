@@ -37,13 +37,13 @@
       "spec_hash": "5586eb6fad4db5e7"
     },
     "4.1_set-base-url-state-reset": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "19a0cc049350cd47"
     },
     "4.2_cloud-status-urls": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9b377fe7a16b5a63"
@@ -63,6 +63,6 @@
   },
   "integration": {
     "branch": "plan/cloud-base-url/integration",
-    "base_sha": "ee6b6b820c994d183fc08af3a6c389131531ba86"
+    "base_sha": "0874bb0dd3b41e0229e30e6666dd8517dbeb5cfe"
   }
 }
