@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Populate terminal dashboard 24-hour landed, first-try, hourly, and cost tiles from bounded project records. Fixes #1576
 
 ## [0.33.0] — 2026-12-08
 - Add a visitor-facing business-card assistant walkthrough to the guard guide. Fixes #1575

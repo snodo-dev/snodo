@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from snodo.cli.json_output import schema_name
-from snodo.dashboard import snapshot_history, snapshot_runs, snapshot_tiles
+from snodo.dashboard import snapshot_history, snapshot_metrics, snapshot_runs, snapshot_tiles
 from snodo.dashboard.providers import DashboardDataProvider
 
 
@@ -25,8 +25,9 @@ def build_snapshot(project_root: str | Path, provider=None) -> dict:
     if plans is not None and liveness is not None:
         result["header"] = _section(
             result, "header", lambda: snapshot_tiles.header_state(liveness))
+        metrics = _section(result, "tile_metrics", lambda: snapshot_metrics.snapshot_metrics(root))
         result["tiles"] = _section(
-            result, "tiles", lambda: snapshot_tiles.metric_tiles(liveness, plans))
+            result, "tiles", lambda: snapshot_tiles.metric_tiles(liveness, plans, metrics))
         jobs = _section(result, "jobs", lambda: provider.get_jobs(""))
         if jobs is not None:
             run_data = _section(result, "runs", lambda: snapshot_runs.build_run_snapshot(
