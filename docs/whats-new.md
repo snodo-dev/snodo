@@ -6,6 +6,10 @@
 
 Configure a deployment with `snodo cloud set-base-url`, inspect per-service URLs and their source with `snodo cloud status`, and see which services need explicit URLs on a custom deployment. Changing the ingest server clears stored sign-in and sync refusals while preserving cursors by default. See [self-hosted cloud configuration](configuration.md#self-hosted-cloud) and the [command reference](command-reference.md#project-configuration-and-services).
 
+### Cloud URL resolution and sign-in
+
+`cloud.base_url` supplies the shared base for services without their own URL. On a custom deployment, models, tunnel and OAuth metadata need explicit URLs, and sign-in still uses the fixed `mcp-auth.snodo.dev` redirect. `snodo cloud status` shows each service URL and source; changing ingest clears saved sign-in and refusals while keeping sync cursors. See [self-hosted cloud configuration](configuration.md#self-hosted-cloud) and [cloud URL commands](command-reference.md#project-configuration-and-services).
+
 ### OpenRouter
 
 OpenRouter provider settings now inherit built-in catalog values field by field, so an explicit provider block can stay small. Discovered models use names in the form `openrouter/<vendor>/<model>`, including variant suffixes. The MCP `list_models` and `resolve_model` tools use these merged providers and names. See the [OpenRouter guide](providers/openrouter.md).
