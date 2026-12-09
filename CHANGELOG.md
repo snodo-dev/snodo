@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Cover live Plans snapshot loading, keyboard expansion, intent overlay, and refresh persistence with a Textual pilot test. Fixes #1595
 - Focus the Plans table when its tab becomes active and keep refresh callbacks safe behind overlays. Fixes #1608
 - Keep expanded Plans wave and task rows under their parent rows. Fixes #1615
 - Document the Now tab activity window, ordering, live In flight count, Plans tab, and recon table controls. Fixes #1614
