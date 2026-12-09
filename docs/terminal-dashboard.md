@@ -69,11 +69,18 @@ where recorded.
 ## Stats
 
 Stats summarizes recorded model usage for a selectable 7-, 30-, or 90-day window;
-press `w` to cycle through it. The headline shows calls, input and output tokens,
-cache hit rate, and cost. **Daily tokens** charts input and output tokens per day.
-**By model** lists calls, tokens, cache hit rate, output tokens per second,
-average call duration, first-token timing, cost, landed tasks, and first-try rate.
-First-token timing is **not recorded** for normal model calls.
+press `w` to cycle through 7, 30, and 90 days. The headline shows calls, input
+and output tokens, cache hit rate, and cost. **Daily tokens** charts input and
+output tokens per day. **By model** is an aligned table. **Calls** is the number
+of model calls; **Input** and **Output** are their respective token totals;
+**Cache hit** is the share of input tokens served from cache, normalized across
+providers; **Tokens/s** is output-token throughput; **Avg call** is average call
+duration; **First token** is time to first token and shows a dash because it is
+not recorded for normal model calls; **Cost** is recorded cost; **Landed** is
+the number of landed tasks attributed to that model from coder records; and
+**First try** is the share of those landed tasks completed without a send-back.
+Tasks without a coder record are left out of **Landed** and **First try** and are
+included in the table's unattributed-task note.
 
 ## Keys
 

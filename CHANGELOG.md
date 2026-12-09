@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Explain the readable dashboard Stats table, cache-hit figures, and landed-task attribution. Fixes #1601
 - Attribute landed tasks from timestamp-bounded job usage records, including plan-qualified task ids. Fixes #1600
 - Render terminal Stats with aligned daily token figures and a right-aligned per-model table. Fixes #1599
 - Normalize model and total cache hit rates across provider token-reporting styles. Fixes #1598

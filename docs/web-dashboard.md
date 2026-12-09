@@ -101,10 +101,17 @@ The dashboard has five views:
   measure.
 - **Stats** summarizes recorded model usage for 7, 30, or 90 days. Five cards
   show calls, input tokens, output tokens, cache hit rate, and cost. The **Daily
-  tokens** chart shows input and output tokens by day, and the **By model** table
-  includes usage, performance, first-token timing, cost, landed work, and first-try
-  rate. First-token timing is not recorded for normal model calls. The read-only
-  endpoint is `GET /api/stats?days=7|30|90`.
+  tokens** chart shows input and output tokens by day. In **By model**, **Calls**
+  is the number of model calls; **Input** and **Output** are their token totals;
+  **Cache hit** is the share of input tokens served from cache, normalized across
+  providers; **Tokens/s** is output-token throughput; **Avg call** is average call
+  duration; **First token** is time to first token and shows a dash because it is
+  not recorded for normal model calls; **Cost** is recorded cost; **Landed** is
+  the number of landed tasks attributed to that model from coder records; and
+  **First try** is the share of those landed tasks completed without a send-back.
+  Tasks without a coder record are left out of **Landed** and **First try** and
+  are included in the table's unattributed-task note. The read-only endpoint is
+  `GET /api/stats?days=7|30|90`.
 - **Gates** aggregates validator send-backs and retry outcomes across projects for a
   selectable 7-, 21-, or 30-day window (21 days by default). Its summary reports
   tasks sent back and those that landed after a retry. **What the validators
