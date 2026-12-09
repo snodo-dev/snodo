@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Draw dashboard plan progress as theme-colored task segments with a bounded fallback and plan-state dot. Fixes #1577
 - Populate terminal dashboard 24-hour landed, first-try, hourly, and cost tiles from bounded project records. Fixes #1576
 
 ## [0.33.0] — 2026-12-08

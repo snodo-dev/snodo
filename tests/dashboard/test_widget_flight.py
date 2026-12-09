@@ -43,3 +43,46 @@ def test_flight_updates_add_remove_selection_and_filter():
             assert "task:build:alpha" not in tree._row_keys
 
     asyncio.run(run())
+
+
+def test_segment_bar_renders_status_glyphs_with_theme_colors():
+    from snodo.dashboard.theme import DARK_THEME, LIGHT_THEME
+    from snodo.dashboard.widgets.flight import _bar
+
+    statuses = ["completed", "running", "failed", "blocked", "errored", "pending"]
+    segments = [{"status": status} for status in statuses]
+    for theme_name in (DARK_THEME, LIGHT_THEME):
+        app = _Host()
+        from snodo.dashboard.theme import register_themes
+        register_themes(app)
+        app.theme = theme_name
+        theme = app.current_theme
+        rendered = _bar(segments, theme)
+        assert rendered.plain == "■▶✗✗✗□"
+        expected = [theme.success, theme.warning, theme.error, theme.error, theme.error,
+                    theme.variables["text-muted"]]
+        assert [rendered.spans[index].style for index in range(6)] == expected
+
+
+def test_segment_bar_caps_many_tasks_and_keeps_proportional_statuses():
+    from snodo.dashboard.widgets.flight import _MAX_SEGMENTS, _bar
+
+    segments = [{"status": "completed"} for _ in range(80)]
+    segments[40] = {"status": "failed"}
+    rendered = _bar(segments)
+    assert len(rendered.plain) == _MAX_SEGMENTS
+    assert "✗" in rendered.plain
+
+
+def test_refresh_preserves_selected_row_when_rows_are_added():
+    async def run():
+        app = _Host()
+        async with app.run_test():
+            tree = app.query_one(FlightTree)
+            tree.update([_plan([_task("alpha"), _task("beta")])])
+            tree.move_cursor(row=2, animate=False)
+            selected_key = tree._row_locations.get_key(tree.cursor_row)
+            tree.update([_plan([_task("alpha"), _task("beta"), _task("gamma")])])
+            assert tree._row_locations.get_key(tree.cursor_row) == selected_key
+
+    asyncio.run(run())

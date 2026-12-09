@@ -6,7 +6,8 @@ from typing import Any
 
 from textual.coordinate import Coordinate
 from textual.message import Message
-from textual.widgets import DataTable, Static
+from rich.text import Text
+from textual.widgets import DataTable
 
 
 _GLYPHS = {
@@ -14,26 +15,6 @@ _GLYPHS = {
     "pending": "·", "queued": "…", "failed": "✗", "errored": "✗",
     "blocked": "!", "cancelled": "−", "unmerged": "◇",
 }
-
-
-class SegmentedBar(Static):
-    """A compact, glyph-coded status segment for each task."""
-
-    DEFAULT_CSS = "SegmentedBar { color: $text; height: 1; }"
-
-    def __init__(self, segments: list[dict[str, Any]] | None = None, **kwargs: Any):
-        super().__init__(**kwargs)
-        self.segments = segments or []
-        self.update(self._render_segments())
-
-    def set_segments(self, segments: list[dict[str, Any]]) -> None:
-        self.segments = segments
-        self.update(self._render_segments())
-
-    def _render_segments(self) -> str:
-        return "[dim][" + "[/][text]".join(
-            _GLYPHS.get(str(segment.get("status", "")), "?") for segment in self.segments
-        ) + "][/]" if self.segments else "—"
 
 
 class FlightTree(DataTable):
@@ -79,7 +60,14 @@ class FlightTree(DataTable):
             name = str(plan.get("name", ""))
             plan_key = f"plan:{name}"
             tasks = plan.get("tasks", [])
-            plan_line = [name, str(plan.get("queue") or "—"), _elapsed(plan.get("elapsed_seconds")), _bar(plan.get("segments", []))]
+            segments = plan.get("segments", [])
+            theme = self.app.current_theme if self.is_mounted else None
+            plan_status = str(plan.get("status") or _overall_status(segments))
+            plan_line = [
+                _plan_name(name, plan_status, theme), str(plan.get("queue") or "—"),
+                _elapsed(plan.get("elapsed_seconds")),
+                _bar(segments, theme, plan.get("completed"), plan.get("total")),
+            ]
             desired[plan_key] = (plan_line, None)
             for task in tasks:
                 task_id = str(task.get("id", ""))
@@ -102,8 +90,8 @@ class FlightTree(DataTable):
                         [f"    {text}", "", "", ""], None)
         if query:
             matched_plans = {key.split(":", 1)[1] for key, (cells, _) in desired.items()
-                             if key.startswith("plan:") and query in " ".join(cells).casefold()}
-            matched = {key for key, (cells, _) in desired.items() if query in " ".join(cells).casefold()}
+                             if key.startswith("plan:") and query in " ".join(cell.plain if isinstance(cell, Text) else str(cell) for cell in cells).casefold()}
+            matched = {key for key, (cells, _) in desired.items() if query in " ".join(cell.plain if isinstance(cell, Text) else str(cell) for cell in cells).casefold()}
             for key in list(desired):
                 plan_name = key.split(":")[1] if ":" in key else ""
                 if key not in matched and plan_name not in matched_plans:
@@ -135,5 +123,58 @@ def _elapsed(seconds: Any) -> str:
     return f"{value // 60}:{value % 60:02d}"
 
 
-def _bar(segments: list[dict[str, Any]]) -> str:
-    return "[" + "".join(_GLYPHS.get(str(item.get("status", "")), "?") for item in segments) + "]" if segments else "—"
+
+_STATUS_STYLE = {
+    "completed": ("■", "success"), "running": ("▶", "warning"),
+    "in_progress": ("▶", "warning"), "pending": ("□", "text-muted"),
+    "queued": ("□", "text-muted"), "failed": ("✗", "error"),
+    "blocked": ("✗", "error"), "errored": ("✗", "error"),
+}
+_MAX_SEGMENTS = 24
+
+
+def _theme_color(theme: Any, color_name: str) -> str:
+    if theme is None:
+        return {"success": "green", "warning": "yellow", "error": "red", "text-muted": "grey50"}.get(color_name, "white")
+    attribute = "foreground" if color_name == "text-muted" else color_name
+    color = getattr(theme, attribute, None)
+    if color_name == "text-muted":
+        color = getattr(theme, "variables", {}).get("text-muted", color)
+    return str(color or "white")
+
+
+def _overall_status(segments: list[dict[str, Any]]) -> str:
+    statuses = [str(item.get("status", "pending")) for item in segments]
+    for status in ("failed", "errored", "blocked", "running", "in_progress", "pending", "queued"):
+        if status in statuses:
+            return status
+    return "completed" if statuses else "pending"
+
+
+def _plan_name(name: str, status: str, theme: Any) -> Text:
+    color_name = _STATUS_STYLE.get(status.casefold(), ("•", "text-muted"))[1]
+    return Text.assemble(("● ", _theme_color(theme, color_name)), (name, "default"))
+
+
+def _bar(segments: list[dict[str, Any]], theme: Any = None, completed: Any = None, total: Any = None) -> Text:
+    """Render task statuses as colored glyphs, bounding very long plans."""
+    if not segments:
+        return Text("—", style="dim")
+    drawn = segments
+    if len(segments) > _MAX_SEGMENTS:
+        buckets = []
+        priority = {"failed": 5, "errored": 5, "blocked": 5, "running": 4, "in_progress": 4,
+                    "pending": 2, "queued": 2, "completed": 1}
+        for index in range(_MAX_SEGMENTS):
+            start = index * len(segments) // _MAX_SEGMENTS
+            end = (index + 1) * len(segments) // _MAX_SEGMENTS
+            buckets.append(max(segments[start:end], key=lambda item: priority.get(str(item.get("status", "")), 3)))
+        drawn = buckets
+    result = Text()
+    for segment in drawn:
+        status = str(segment.get("status", "")).casefold()
+        glyph, color_name = _STATUS_STYLE.get(status, ("?", "text-muted"))
+        result.append(glyph, style=_theme_color(theme, color_name))
+    if completed is not None and total is not None:
+        result.append(f" {completed}/{total}")
+    return result
