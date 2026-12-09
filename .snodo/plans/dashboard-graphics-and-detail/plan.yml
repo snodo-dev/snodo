@@ -16,6 +16,7 @@ waves:
   id: 2
   tasks:
   - 2.1_open-key-wiring
+  - 2.2_help-overlay-open-key
 - depends_on:
   - 2
   id: 3

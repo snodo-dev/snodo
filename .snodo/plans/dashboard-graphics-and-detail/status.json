@@ -22,17 +22,23 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "11ecfcbb7b40b9d9"
+      "spec_hash": "498ef0607f78e841"
     },
     "3.1_dashboard-docs": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "993104642c9dcc68"
+    },
+    "2.2_help-overlay-open-key": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c5ed77f932c65614"
     }
   },
   "integration": {
     "branch": "plan/dashboard-graphics-and-detail/integration",
-    "base_sha": "288a750b4f025b40d55771f80447282a4dabcf28"
+    "base_sha": "5f9a7677a00f2a26c9e1a9d27f831e35178d7a3b"
   }
 }
