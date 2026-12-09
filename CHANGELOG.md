@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add explicit helpers to clear all cloud sync refusals or reset cursors when changing cloud servers. Fixes #1567
 - Stop tunnel provisioning and deletion on custom deployments when `cloud.tunnel_api_url` is unset. Fixes #1566
 - Require `cloud.models_url` for snodo-cloud models on custom deployments instead of falling back to the public gateway. Fixes #1565
 - Add `cloud.base_url` and a unified cloud service URL resolver with source labels. Fixes #1564
