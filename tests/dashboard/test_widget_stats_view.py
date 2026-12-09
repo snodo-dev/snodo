@@ -9,7 +9,7 @@ class StatsApp(App):
         yield StatsView()
 
 
-def test_stats_view_renders_summary_daily_model_table_and_notes():
+def test_render_stats_totals_chart_table_formats_and_notes():
     async def check():
         async with StatsApp().run_test() as pilot:
             view = pilot.app.query_one(StatsView)
@@ -43,14 +43,16 @@ def test_stats_view_renders_summary_daily_model_table_and_notes():
     asyncio.run(check())
 
 
-def test_stats_view_empty_window_and_missing_cache_rate():
+def test_render_stats_missing_values_and_empty_window():
     async def check():
         async with StatsApp().run_test() as pilot:
             view = pilot.app.query_one(StatsView)
-            view.update_data({"window_days": 30, "totals": {}, "models": [], "by_day": [], "notes": []})
+            view.update_data({"window_days": 30, "totals": {}, "models": [{"model": "empty"}], "by_day": [], "notes": []})
             assert "— cache hit rate" in str(pilot.app.query_one("#stats-summary", Static).render().plain)
             assert "No model usage recorded in the last 30 days." in str(
                 pilot.app.query_one("#stats-daily", Static).render().plain)
+            table = pilot.app.query_one("#stats-models", DataTable)
+            assert tuple(cell.plain for cell in table.get_row_at(0)[1:]) == ("—",) * 10
     import asyncio
     asyncio.run(check())
 
