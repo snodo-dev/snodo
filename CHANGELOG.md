@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+## [0.33.0] — 2026-12-08
 - Add a visitor-facing business-card assistant walkthrough to the guard guide. Fixes #1575
 - Publish the guard package to npm from its folder path in the release workflow, so npm no longer reads it as a GitHub repository. Fixes #1574
 - Document `cloud.base_url`, service URL resolution, self-hosted requirements, and cloud state changes. Fixes #1573
