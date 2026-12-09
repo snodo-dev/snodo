@@ -159,6 +159,9 @@ def cloud_login_command(*, no_browser: bool = False) -> int:
         cloud = config.get("cloud", {}) if isinstance(config, dict) else {}
         previous = load_oauth_state()
         client = CloudOAuthClient(config)
+        if getattr(client, "metadata_url", True) is None:
+            print("Cloud sign-in is not configured: set `cloud.oauth_metadata_url` with `snodo cloud set-base-url --oauth-metadata-url <url>`.", file=sys.stderr)
+            return 1
         client.discover()
         client_name = client.client_name
         client_id = previous.client_id
@@ -275,14 +278,20 @@ def _format_oauth_expiry(
 def cloud_disconnect_command() -> int:
     """Clear cloud API key and OAuth login, and disable sync."""
     from snodo.config import ConfigManager
-    from snodo.infrastructure.cloud_oauth_store import clear_oauth_state
+    from snodo.infrastructure.cloud_oauth_store import clear_oauth_state, load_oauth_state
 
+    oauth_state = load_oauth_state()
     mgr = ConfigManager()
     mgr.set_value(("cloud", "api_key"), "")
     mgr.set_value(("cloud", "sync_enabled"), False)
     clear_oauth_state()
 
     print("Disconnected from snodo cloud.")
+    if oauth_state.has_refresh_token():
+        config = mgr.load()
+        from snodo.infrastructure.cloud_oauth_client import CloudOAuthClient
+        if getattr(CloudOAuthClient(config), "metadata_url", True) is None:
+            print("Cloud token revocation was skipped because no sign-in server is configured.")
     return 0
 
 
@@ -295,22 +304,28 @@ def cloud_logout_command() -> int:
     state = load_oauth_state()
     revoked = False
     revoke_attempted = False
+    skipped_unconfigured = False
     if state.has_refresh_token() and state.client_id:
-        revoke_attempted = True
         try:
             config = ConfigManager().load()
             client = CloudOAuthClient(config)
-            metadata = client.discover()
-            if metadata.revocation_endpoint:
-                client.revoke(state.client_id, state.refresh_token)
-                revoked = True
+            if getattr(client, "metadata_url", True) is None:
+                skipped_unconfigured = True
+            else:
+                revoke_attempted = True
+                metadata = client.discover()
+                if metadata.revocation_endpoint:
+                    client.revoke(state.client_id, state.refresh_token)
+                    revoked = True
         except Exception:
             print("Cloud token revocation failed; local sign-out is complete.")
             clear_oauth_state()
             return 0
     clear_oauth_state()
     print("Signed out of snodo cloud.")
-    if revoke_attempted and not revoked:
+    if skipped_unconfigured:
+        print("Cloud token revocation was skipped because no sign-in server is configured.")
+    elif revoke_attempted and not revoked:
         print("Cloud token revocation was unavailable or failed; local sign-out is complete.")
     return 0
 

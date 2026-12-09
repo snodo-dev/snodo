@@ -47,8 +47,10 @@ When only `cloud.api_url` is set, the mint host is derived by replacing its
 `api` hostname label with `app` (or retaining a single-host custom/local host).
 
 For OAuth login, Snodo discovers the HTTPS authorization, token, registration,
-and optional revocation endpoints from `cloud.oauth_metadata_url` (default
-`https://mcp-auth.snodo.dev/.well-known/oauth-authorization-server`). Login
+and optional revocation endpoints from `cloud.oauth_metadata_url`. The default
+`https://mcp-auth.snodo.dev/.well-known/oauth-authorization-server` applies only
+to the default deployment; on a custom deployment without this setting, no
+discovery happens and login stops with a message. Login
 registers a public client, starts an authorization-code flow with PKCE S256,
 and receives the authorization code through a one-shot localhost callback. The
 code and verifier go only to the discovered token endpoint; refresh and

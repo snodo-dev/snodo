@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 
 import httpx
 
-from snodo.config import get_cloud_oauth_metadata_url
+from snodo.cloud_urls import resolve_cloud_urls
 
 USER_AGENT = "snodo/0.19.3"
 _REQUIRED_ENDPOINTS = (
@@ -69,7 +69,7 @@ class CloudOAuthClient:
         version: str = "0.19.3",
         hostname: str | None = None,
     ) -> None:
-        self.metadata_url = get_cloud_oauth_metadata_url(config or {})
+        self.metadata_url = resolve_cloud_urls(config or {})["oauth_metadata"]["url"]
         self.http = http_client or httpx.Client(timeout=15.0)
         self.user_agent = f"snodo/{version}"
         from snodo.infrastructure.cloud_credentials import cloud_device_name
@@ -82,6 +82,8 @@ class CloudOAuthClient:
         return {"User-Agent": self.user_agent, "X-Snodo-Device": self.hostname}
 
     def discover(self) -> OAuthMetadata:
+        if self.metadata_url is None:
+            raise CloudOAuthError("No cloud sign-in server is configured")
         if not self.metadata_url.startswith("https://"):
             raise CloudOAuthError("OAuth metadata URL must use HTTPS")
         payload = self._json_request("GET", self.metadata_url)
