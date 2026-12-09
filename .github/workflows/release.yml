@@ -103,4 +103,4 @@ jobs:
             echo "@snodo/guard@${VERSION} is already published; skipping."
             exit 0
           fi
-          npm publish packages/snodo-guard --access public --provenance
+          npm publish ./packages/snodo-guard --access public --provenance
