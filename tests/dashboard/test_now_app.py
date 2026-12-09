@@ -387,3 +387,46 @@ def test_gate_tab_focuses_table_and_a_toggles_all_rows(tmp_path):
             await pilot.pause()
             assert table.row_count == 1
     asyncio.run(run())
+
+
+def test_gate_detail_open_and_escape_restores_selected_row(tmp_path):
+    from snodo.dashboard.gate_detail import GateDetailScreen
+
+    async def run():
+        records = [
+            {"time": "2026-12-09T10:00:00Z", "task_id": "open", "plan": "p", "resolution": "needs_action"},
+            {"time": "2026-12-09T09:00:00Z", "task_id": "other", "plan": "q", "resolution": "needs_action"},
+        ]
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app._snapshot_ready({**_snapshot(), "history": {"gates": {"records": records}}})
+            await pilot.press("4")
+            table = app.query_one("#gate-table")
+            table.move_cursor(row=1, animate=False)
+            selected = app.query_one("#history-view").selected_key()
+            await pilot.press("enter")
+            await pilot.pause()
+            assert isinstance(app.screen, GateDetailScreen)
+            await pilot.press("escape")
+            await pilot.pause()
+            assert table.has_focus
+            assert app.query_one("#history-view").selected_key() == selected
+    asyncio.run(run())
+
+
+def test_gate_open_does_nothing_while_overlay_is_open(tmp_path):
+    from snodo.dashboard.plan_intent import PlanIntentScreen
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("2")
+            app.push_screen(PlanIntentScreen({"name": "overlay"}))
+            await pilot.pause()
+            overlay = app.screen
+            await pilot.press("4", "o")
+            await pilot.pause()
+            assert app.screen is overlay
+    asyncio.run(run())

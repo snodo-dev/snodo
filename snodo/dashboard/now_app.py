@@ -18,6 +18,7 @@ from snodo.dashboard.help_overlay import HelpScreen
 from snodo.dashboard.now_view import NowView
 from snodo.dashboard.snapshot import build_snapshot
 from snodo.dashboard.task_detail import TaskDetailScreen
+from snodo.dashboard.gate_detail import GateDetailScreen
 from snodo.dashboard.recon_detail import ReconDetailScreen
 from snodo.dashboard.widgets.recons import ReconsTable
 from snodo.dashboard.plan_intent import PlanIntentScreen
@@ -315,7 +316,16 @@ class NowApp(App[None]):
         else:
             recons.focus()
 
+    def on_key(self, event) -> None:
+        if event.key == "enter" and self.screen is self.screen_stack[0]:
+            tabs = self._dashboard_query("#dashboard-tabs", TabbedContent)
+            if tabs.active == "gate":
+                event.stop()
+                self.action_open_task()
+
     def action_open_task(self) -> None:
+        if self.screen is not self.screen_stack[0]:
+            return
         tabs = self.query_one("#dashboard-tabs", TabbedContent)
         if tabs.active == "plans":
             table = self.query_one("#plans-table", PlansTable)
@@ -327,7 +337,11 @@ class NowApp(App[None]):
             self.push_screen(PlanIntentScreen(plan), lambda _: self._restore_plan_focus(row_key))
             return
         if tabs.active == "gate":
-            self.query_one("#dashboard-status", Static).update("Open is available on the Now and Plans tabs")
+            view = self.query_one("#history-view", GateView)
+            key = view.selected_key()
+            record = next((item for item in view._records if f"{item.get('plan') or item.get('plan_name') or ''}:{item.get('task_id') or item.get('task') or ''}" == key), None)
+            if record is not None:
+                self.push_screen(GateDetailScreen(self.project_root, record), lambda _: self._restore_gate_focus(key))
             return
         if tabs.active != "now":
             return
@@ -385,6 +399,16 @@ class NowApp(App[None]):
             key = str(getattr(row_key, "value", row_key))
             if key in table._keys:
                 table.move_cursor(row=table.get_row_index(table._keys[key]), animate=False)
+        table.focus()
+
+    def _restore_gate_focus(self, row_key: str | None) -> None:
+        table = self.query_one("#gate-table")
+        if row_key is not None:
+            for index in range(table.row_count):
+                cell = table.coordinate_to_cell_key((index, 0))
+                if cell is not None and str(getattr(cell.row_key, "value", cell.row_key)) == row_key:
+                    table.move_cursor(row=index, animate=False)
+                    break
         table.focus()
 
     def action_refresh(self) -> None:

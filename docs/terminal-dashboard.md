@@ -73,9 +73,12 @@ page when the terminal is too small to show all of its content.
 
 ## Gate
 
-Gate summarizes validator send-backs and retry outcomes: validator send-back
-counts and the newest send-back records with their task, validator, and outcome
-where recorded.
+Gate leads with the number of send-backs that still need action and defaults
+to showing open items; press `a` to include resolved and obsolete records. Select
+a send-back and press `Enter` or `o` to open its detail: the resolution headline,
+newest-first blocked attempts with validator messages, current task status and
+branch, and copyable commands for logs or Git inspection. Press `Escape` to
+return to the same row.
 
 ## Stats
 
@@ -105,8 +108,8 @@ included in the table's unattributed-task note.
 | `w` | Cycle the 7d/30d/90d window on Delivery or Stats |
 | `↑` / `↓` | Move the selection |
 | `c` | Move focus to the recons table in Now |
-| `o` | Open task or recon details in Now, or plan intent in Plans |
-| `Enter` | Expand a plan or wave in Plans; open task details on a task row in Now |
+| `o` | Open task or recon details in Now, plan intent in Plans, or a send-back in Gate |
+| `Enter` | Expand Plans rows; open task details in Now or a send-back in Gate |
 | `/` | Filter rows |
 | `Space` | Freeze or resume display updates |
 | `r` | Refresh the snapshot |

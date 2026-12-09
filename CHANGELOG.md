@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Open Gate send-backs to inspect their resolution, blocked attempts, validator messages, task state, branch, and follow-up commands. Fixes #1622
 - Lead the Gate tab with actionable send-backs, default to open items, and toggle resolved records with `a`. Fixes #1621
 - Classify gate send-backs by actionable resolution and preserve open items in dashboard history. Fixes #1617
 - Compose the Delivery tab as a scrollable page with a lead summary, six metric cards, daily and weekly charts, and a window hint. Fixes #1620
