@@ -48,3 +48,4 @@ def test_operations_are_safe_for_missing_and_empty_files(tmp_path):
     assert reset_all_cursors(path) == {"count": 0, "sessions": []}
     path.write_text("")
     assert clear_all_refusals(path) == {"count": 0, "sessions": []}
+    assert reset_all_cursors(path) == {"count": 0, "sessions": []}
