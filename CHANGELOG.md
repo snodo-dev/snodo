@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Render terminal Stats with aligned daily token figures and a right-aligned per-model table. Fixes #1599
 - Normalize model and total cache hit rates across provider token-reporting styles. Fixes #1598
 - Hide unknown task phases in the terminal Now view and task detail header. Fixes #1597
 - Format long elapsed times as hours, minutes, and seconds in the terminal Now view. Fixes #1596
