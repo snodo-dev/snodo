@@ -61,13 +61,15 @@ open the plan's intent, shown as Markdown in the overlay.
 
 ## Delivery
 
-Delivery summarizes a selectable 7-, 30-, or 90-day window. Press `w` to cycle
-through the windows. Its five figures are **Flow velocity** (landed work), **Flow
-time** (time from start to landed), **Flow efficiency** (share of flow time not
-spent on rework), **Flow load** (items started but not landed), and **Flow
-distribution** (the mix of work types that landed). The **Landed per day** chart
-shows daily landed counts; **Velocity by week** shows weekly landed counts by
-work type.
+Delivery reads as a scrollable page for a selectable 7-, 30-, or 90-day window.
+The lead sentence summarizes landed work, typical flow time, and first-try rate.
+A row of six cards shows **Landed**, **Typical flow time**, **First try**,
+**Efficiency** (share of flow time not spent on rework), **Flow load** (tasks
+started and not landed), and **Not in main yet** (plans not merged into main).
+Below the cards, **Landed per day** charts daily landed counts, followed by
+**Velocity by week**, a weekly work-type chart with a legend. The dim hint shows
+the current window; press `w` to cycle through 7, 30, and 90 days. Scroll the
+page when the terminal is too small to show all of its content.
 
 ## Gate
 

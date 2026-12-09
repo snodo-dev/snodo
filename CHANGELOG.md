@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Compose the Delivery tab as a scrollable page with a lead summary, six metric cards, daily and weekly charts, and a window hint. Fixes #1620
 - Add theme-aware Delivery charts for daily landings and stacked weekly velocity. Fixes #1619
 
 - Add responsive Delivery headline cards with plain-language notes distinguishing flow load from plans not merged into main. Fixes #1618

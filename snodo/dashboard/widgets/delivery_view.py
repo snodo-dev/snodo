@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from textual.app import ComposeResult
+from textual.containers import VerticalScroll
 from textual.widgets import Static
+
+from snodo.dashboard.widgets.delivery_cards import DeliveryCards
+from snodo.dashboard.widgets.delivery_charts import LandedPerDay, VelocityByWeek
 
 
 _TYPES = ("feature", "defect", "debt", "risk", "unclassified")
@@ -29,22 +34,30 @@ def _rate(value: Any) -> str:
         return "n/a"
 
 
-def render_delivery(data: dict[str, Any]) -> str:
-    """Return readable dashboard text for a ``build_delivery`` result."""
+def _lead_sentence(data: dict[str, Any]) -> str:
     totals = data.get("totals") or {}
     days = data.get("window_days", 7)
     projects = data.get("projects") or []
     landed = totals.get("landed", "n/a")
-    summary = f"{landed} tasks landed in the last {days} days across {len(projects)} projects."
     median = totals.get("median_flow_seconds")
     first_try = totals.get("first_try_rate")
     if median is not None:
-        summary += f" A typical task takes about {_duration(median)}"
+        summary = f"{landed} tasks landed in the last {days} days, typically in {_duration(median)}"
         if first_try is not None:
-            summary += f" and {_rate(first_try)} landed on the first try"
-        summary += "."
-    elif first_try is not None:
-        summary += f" {_rate(first_try)} landed on the first try."
+            summary += f", {_rate(first_try)} on the first try"
+        return summary + "."
+    if first_try is not None:
+        return f"{landed} tasks landed in the last {days} days, {_rate(first_try)} on the first try."
+    return f"{landed} tasks landed in the last {days} days across {len(projects)} projects."
+
+
+def render_delivery(data: dict[str, Any]) -> str:
+    """Return readable dashboard text for a ``build_delivery`` result."""
+    totals = data.get("totals") or {}
+    days = data.get("window_days", 7)
+    landed = totals.get("landed", "n/a")
+    median = totals.get("median_flow_seconds")
+    summary = _lead_sentence(data)
     lines = [f"Delivery · {days}d", summary]
     not_main = totals.get("plans_not_in_main", 0)
     if not_main:
@@ -86,10 +99,38 @@ def render_delivery(data: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-class DeliveryView(Static):
-    """Static terminal widget consuming plain delivery data."""
+class DeliveryView(VerticalScroll):
+    """Scrollable composition of the terminal dashboard's Delivery widgets."""
 
-    DEFAULT_CSS = "DeliveryView { height: 1fr; overflow-y: auto; }"
+    DEFAULT_CSS = "DeliveryView { height: 1fr; } DeliveryView #delivery-hint { color: $text-muted; }"
+
+    def compose(self) -> ComposeResult:
+        yield Static("", id="delivery-lead")
+        yield DeliveryCards(id="delivery-cards")
+        yield Static("Landed per day", classes="delivery-section-title")
+        yield LandedPerDay(id="delivery-landed-chart")
+        yield Static("Velocity by week", classes="delivery-section-title")
+        yield VelocityByWeek(id="delivery-velocity-chart")
+        yield Static("", id="delivery-hint")
+        yield Static("", id="delivery-loading")
+
+    def update(self, content: Any) -> None:
+        """Show a transient loading message in place of the composed content."""
+        if not self.is_mounted:
+            return
+        for widget in self.children:
+            widget.display = widget.id == "delivery-loading"
+        self.query_one("#delivery-loading", Static).update(str(content))
 
     def update_data(self, data: dict[str, Any]) -> None:
-        self.update(render_delivery(data))
+        """Populate the lead, cards, charts, and window hint in place."""
+        if not self.is_mounted:
+            return
+        for widget in self.children:
+            widget.display = widget.id != "delivery-loading"
+        self.query_one("#delivery-lead", Static).update(_lead_sentence(data))
+        self.query_one("#delivery-cards", DeliveryCards).update_data(data)
+        self.query_one("#delivery-landed-chart", LandedPerDay).update_data(data)
+        self.query_one("#delivery-velocity-chart", VelocityByWeek).update_data(data)
+        days = data.get("window_days", 7)
+        self.query_one("#delivery-hint", Static).update(f"{days} days · press w for 30 and 90")

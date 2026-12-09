@@ -14,7 +14,7 @@ def test_delivery_renders_headline_cards_and_charts():
         },
         "by_day": [{"date": "2026-12-08", "landed": 3}],
     })
-    assert "3 tasks landed in the last 7 days across 1 projects." in text
+    assert "3 tasks landed in the last 7 days, typically in 2 min, 67% on the first try." in text
     for label in ("Flow velocity", "Flow time", "Flow efficiency", "Flow load", "Flow distribution"):
         assert label in text
     assert "Landed per day" in text and "12-08" in text
