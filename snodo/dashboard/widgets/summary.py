@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 from rich.text import Text
@@ -11,6 +12,27 @@ from textual.widgets import DataTable, Static
 
 def _dash() -> Text:
     return Text("—", style="dim")
+
+
+def _relative_age(value: Any) -> str | Text:
+    if not value:
+        return _dash()
+    try:
+        updated = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if updated.tzinfo is None:
+            updated = updated.replace(tzinfo=timezone.utc)
+        seconds = max(0, (datetime.now(timezone.utc) - updated.astimezone(timezone.utc)).total_seconds())
+    except (TypeError, ValueError):
+        return _dash()
+    if seconds < 60:
+        return "just now"
+    if seconds < 3600:
+        return f"{int(seconds // 60)}m ago"
+    if seconds < 86400:
+        return f"{int(seconds // 3600)}h ago"
+    if seconds <= 30 * 86400:
+        return f"{int(seconds // 86400)}d ago"
+    return updated.strftime("%b %-d")
 
 
 class PlansTable(DataTable):
@@ -26,7 +48,7 @@ class PlansTable(DataTable):
 
     def on_mount(self) -> None:
         if not self._columns_ready:
-            self.add_columns("Plan", "Progress", "Delivery", "Last updated")
+            self.add_columns("Plan", "Progress", "Delivery", "Queue", "Last updated")
             self._columns_ready = True
 
     def update(self, plans: list[dict[str, Any]]) -> None:  # type: ignore[override]
@@ -42,18 +64,28 @@ class PlansTable(DataTable):
         desired: dict[str, list[Any]] = {}
         for plan in self._plans:
             name = str(plan.get("name") or "")
-            tasks = plan.get("tasks") or {}
-            if isinstance(tasks, dict):
-                total = len(tasks)
-                done = sum(status in ("completed", "merged") for status in tasks.values())
+            tasks = plan.get("tasks")
+            if tasks is not None:
+                tasks = tasks or {}
+                if isinstance(tasks, dict):
+                    total = len(tasks)
+                    done = sum(status in ("completed", "merged") for status in tasks.values())
+                else:
+                    total = len(tasks)
+                    done = sum(task.get("status") in ("completed", "merged") for task in tasks)
             else:
-                total = len(tasks)
-                done = sum(task.get("status") in ("completed", "merged") for task in tasks)
+                total = int(plan.get("tasks_total") or 0)
+                done = int(plan.get("tasks_completed") or 0)
             fraction = f"{done}/{total}"
             bar = "━" * min(10, round(done / total * 10)) + "─" * (10 - min(10, round(done / total * 10))) if total else "──────────"
             progress = f"{bar} {fraction}"
-            cells = [name or _dash(), progress, plan.get("delivery") or _dash(), plan.get("last_updated") or _dash()]
-            if self._filter and self._filter not in " ".join(str(cell) for cell in cells).casefold():
+            delivery_labels = {"in_main": "in main", "not_in_main": "not in main"}
+            delivery = delivery_labels.get(plan.get("delivery"), _dash())
+            queue = plan.get("queue") or _dash()
+            age = _relative_age(plan.get("updated_at") or plan.get("last_updated"))
+            cells = [name or _dash(), progress, delivery, queue, age]
+            visible = " ".join(cell.plain if isinstance(cell, Text) else str(cell) for cell in cells)
+            if self._filter and self._filter not in visible.casefold():
                 continue
             desired[name] = cells
         for key in list(self._keys):

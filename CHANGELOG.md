@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Show plan progress counts, readable delivery, queue, and relative update age in the terminal Plans table. Fixes #1586
 - Add a bounded read-only model usage, performance, and landed-work stats builder for dashboards. Fixes #1585
 - Include task statuses, waves, delivery, queue, and updated time in terminal dashboard plan rows. Fixes #1584
 - Resolve task detail logs to their owning standalone or queue job and stream `snodo logs <job> --watch`. Fixes #1583
