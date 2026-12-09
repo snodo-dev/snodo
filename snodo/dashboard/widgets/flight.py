@@ -10,6 +10,9 @@ from rich.text import Text
 from textual.widgets import DataTable
 
 
+_UNKNOWN_PHASE = "unknown"
+
+
 _GLYPHS = {
     "completed": "✓", "running": "▶", "in_progress": "▶",
     "pending": "·", "queued": "…", "failed": "✗", "errored": "✗",
@@ -74,16 +77,17 @@ class FlightTree(DataTable):
                 task_id = str(task.get("id", ""))
                 key = f"task:{name}:{task_id}"
                 status = str(task.get("status", ""))
+                phase = _display_phase(task.get("phase"))
                 details = "  ".join(filter(None, [
                     f"wave {task['wave']}" if task.get("wave") is not None else None,
-                    str(task.get("phase") or ""), str(task.get("note") or ""),
+                    phase, str(task.get("note") or ""),
                 ]))
                 cells = [f"  {_GLYPHS.get(status, '?')} {task_id}", status,
                          _elapsed(task.get("elapsed_seconds")), details or "—"]
                 facts = {
                     "status": status,
                     "wave": str(task.get("wave") if task.get("wave") is not None else "—"),
-                    "phase": str(task.get("phase") or "—"),
+                    "phase": phase or "—",
                     "elapsed": _elapsed(task.get("elapsed_seconds")),
                     "validator_summary": ", ".join(
                         str(item.get("validator_id", "")) for item in task.get("validators", [])
@@ -125,6 +129,12 @@ class FlightTree(DataTable):
                 self._task_ids[key] = task_id
         if selected_key is not None and str(getattr(selected_key, "value", selected_key)) in self._row_keys:
             self.move_cursor(row=self.get_row_index(self._row_keys[str(getattr(selected_key, "value", selected_key))]), animate=False)
+
+
+def _display_phase(value: Any) -> str | None:
+    """Return a known phase for display, omitting empty and unknown values."""
+    phase = str(value or "")
+    return None if not phase.strip() or phase.casefold() == _UNKNOWN_PHASE else phase
 
 
 def _elapsed(seconds: Any) -> str:

@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Hide unknown task phases in the terminal Now view and task detail header. Fixes #1597
 - Format long elapsed times as hours, minutes, and seconds in the terminal Now view. Fixes #1596
 - Document the dashboard Plans, Delivery, Gate and Stats views and task log. Fixes #1593
 - Add a terminal Stats tab for token usage and model performance. Fixes #1592

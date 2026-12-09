@@ -108,3 +108,31 @@ def test_elapsed_formats_seconds_as_clock_time(seconds, expected):
     from snodo.dashboard.widgets.flight import _elapsed
 
     assert _elapsed(seconds) == expected
+
+
+@pytest.mark.parametrize(
+    ("phase", "note", "expected_detail", "expected_fact"),
+    [
+        ("unknown", None, "wave 1", "—"),
+        ("CoDiNg", None, "wave 1  CoDiNg", "CoDiNg"),
+        ("unknown", "waiting for input", "wave 1  waiting for input", "—"),
+        ("", None, "wave 1", "—"),
+        ("UNKNOWN", None, "wave 1", "—"),
+    ],
+)
+def test_flight_hides_unknown_or_empty_phases_but_preserves_details(
+    phase, note, expected_detail, expected_fact
+):
+    async def run():
+        app = _Host()
+        async with app.run_test():
+            tree = app.query_one(FlightTree)
+            task = _task("alpha")
+            task.update(phase=phase, note=note)
+            tree.update([_plan([task])])
+            row = tree.get_row(tree._row_keys["task:build:alpha"])
+            facts = tree._task_ids["task:build:alpha"][2]
+            assert row[3] == expected_detail
+            assert facts["phase"] == expected_fact
+
+    asyncio.run(run())
