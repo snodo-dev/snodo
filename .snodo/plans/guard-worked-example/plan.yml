@@ -1,0 +1,11 @@
+intent: 'The guard documentation gains a worked example of a visitor-facing business-card
+  assistant: how one check runs, what the judge is given, what happens to an injection
+  attempt, and how the answer is checked against the owner''s published material.
+  It stays generic, names no customer or product, and adds no new state, status, severity,
+  halt type or audit event.'
+name: guard-worked-example
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_guard-worked-example-docs
