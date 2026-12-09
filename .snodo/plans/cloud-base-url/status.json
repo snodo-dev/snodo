@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_base-url-resolution": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1c8cb90073682413"
@@ -60,5 +60,9 @@
       "depth": 0,
       "spec_hash": "3e4e1de9c8f9fe57"
     }
+  },
+  "integration": {
+    "branch": "plan/cloud-base-url/integration",
+    "base_sha": "10695ea640300fe2fb59937c7930c2e5edeb5027"
   }
 }
