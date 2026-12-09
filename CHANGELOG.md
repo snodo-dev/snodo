@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Resolve task detail logs to their owning standalone or queue job and stream `snodo logs <job> --watch`. Fixes #1583
 - Format First try and Cost values in terminal dashboard tiles for at-a-glance readability. Fixes #1582
 - Document the terminal dashboard tile figures, plan status segments, and task detail screen with its live log. Fixes #1581
 - List `o` in terminal dashboard help and clarify that Enter opens task details on a task row. Fixes #1580

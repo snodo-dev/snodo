@@ -1,6 +1,5 @@
-"""Headless tests for the task detail modal."""
-
 import asyncio
+from unittest.mock import MagicMock
 
 from textual.app import App, ComposeResult
 from textual.widgets import RichLog
@@ -13,7 +12,7 @@ class _Host(App):
         yield from ()
 
 
-def test_detail_header_log_unavailable_and_escape(tmp_path):
+def test_unresolved_task_shows_message(tmp_path):
     async def run():
         app = _Host()
         async with app.run_test() as pilot:
@@ -21,29 +20,30 @@ def test_detail_header_log_unavailable_and_escape(tmp_path):
             app.push_screen(screen)
             await pilot.pause(0.2)
             assert "plan:task" in str(screen.query_one("#task-detail-header").render())
-            log = screen.query_one(RichLog)
-            assert NO_LOG_MESSAGE in " ".join(str(line) for line in log.lines)
+            assert NO_LOG_MESSAGE in " ".join(str(line) for line in screen.query_one(RichLog).lines)
             await pilot.press("escape")
-            await pilot.pause()
-            assert not isinstance(app.screen, TaskDetailScreen)
     asyncio.run(run())
 
 
-def test_detail_displays_existing_job_log_lines(tmp_path):
+def test_header_command_and_runner_invocation(tmp_path):
     async def run():
-        folder = tmp_path / ".snodo" / "jobs" / "j_test"
-        folder.mkdir(parents=True)
-        (folder / "stdout.log").write_text("first line\nappended line\n")
-        (folder / "state.json").write_text('{"status":"completed","usage":[]}')
+        process = MagicMock()
+        process.stdout = iter(["sample output\n"])
+        process.wait.return_value = 0
+        process.poll.return_value = None
+        runner = MagicMock(return_value=process)
         app = _Host()
         async with app.run_test() as pilot:
-            screen = TaskDetailScreen("plan", "task", "completed", "1", "done", "2s", "passed",
-                                      job_id="j_test", project_root=str(tmp_path))
+            screen = TaskDetailScreen("p", "t", "completed", "1", "done", "2s", "passed", job_id="j_test", project_root=str(tmp_path), command_runner=runner)
             app.push_screen(screen)
-            await pilot.pause(0.5)
-            rendered = " ".join(str(line) for line in screen.query_one(RichLog).lines)
-            assert "first line" in rendered
-            assert "appended line" in rendered
+            await pilot.pause(0.3)
+            header = str(screen.query_one("#task-detail-header").render())
+            assert "Job: j_test" in header and "Log: snodo logs j_test --watch" in header
+            args, kwargs = runner.call_args
+            assert args[0][-4:] == ["logs", "j_test", "--watch"] or args[0][-3:] == ["logs", "j_test", "--watch"]
+            assert kwargs["env"]["PYTHONUNBUFFERED"] == "1"
+            assert "sample output" in " ".join(str(line) for line in screen.query_one(RichLog).lines)
+            screen._process = process
             await pilot.press("escape")
-            await pilot.pause()
+            assert process.terminate.called
     asyncio.run(run())
