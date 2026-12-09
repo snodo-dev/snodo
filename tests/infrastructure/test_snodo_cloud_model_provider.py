@@ -47,3 +47,32 @@ def test_models_url_is_accepted_by_both_strict_config_schemas(tmp_path, monkeypa
     sys.modules[spec.name] = core_validation
     spec.loader.exec_module(core_validation)
     assert core_validation._Root.model_validate({"cloud": {"models_url": "https://gateway.example/v1"}})
+
+
+def test_custom_deployment_requires_models_url_before_request(tmp_path, monkeypatch):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    manager = ConfigManager()
+    manager.set_value(("cloud", "base_url"), "https://self-hosted.example")
+
+    # Provider listing remains available although the provider has no endpoint.
+    provider = manager.get_providers()["snodo-cloud"]
+    assert provider.base_url == ""
+    assert provider.models_endpoint == ""
+
+    requests = []
+    import litellm
+
+    monkeypatch.setattr(litellm, "completion", lambda **kwargs: requests.append(kwargs))
+    try:
+        ConfigManager.resolve_api_base("snodo-cloud/model-id")
+    except ValueError as exc:
+        assert "cloud.models_url" in str(exc)
+        assert "snodo cloud set-base-url --models-url <url>" in str(exc)
+    else:
+        raise AssertionError("expected missing cloud.models_url to fail")
+    assert requests == []
+
+
+def test_default_deployment_uses_default_models_url(tmp_path, monkeypatch):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    assert ConfigManager.resolve_api_base("snodo-cloud/model-id") == DEFAULT_CLOUD_MODELS_URL

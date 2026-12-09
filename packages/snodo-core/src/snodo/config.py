@@ -402,10 +402,12 @@ class ConfigManager:
             if name not in result:
                 result[name] = pc
         if "snodo-cloud" not in result:
-            base = _cloud_url(config, "models_url", DEFAULT_CLOUD_MODELS_URL)
+            from snodo.cloud_urls import resolve_cloud_urls
+
+            base = resolve_cloud_urls(config)["models"]["url"]
             result["snodo-cloud"] = ProviderConfig(
-                models_endpoint=base.rstrip("/") + "/models",
-                base_url=base,
+                models_endpoint=(base.rstrip("/") + "/models") if base else "",
+                base_url=base or "",
                 litellm_provider="openai",
                 catalog_provider="snodo-cloud",
             )
@@ -426,10 +428,15 @@ class ConfigManager:
         if provider is None:
             return None
         if provider == "snodo-cloud":
-            config = ConfigManager().load()
-            cloud = config.get("cloud", {})
-            configured = cloud.get("models_url") if isinstance(cloud, dict) else None
-            return (configured.strip() if isinstance(configured, str) and configured.strip() else DEFAULT_CLOUD_MODELS_URL)
+            from snodo.cloud_urls import resolve_cloud_urls
+
+            base = resolve_cloud_urls(ConfigManager().load())["models"]["url"]
+            if base is None:
+                raise ValueError(
+                    "snodo-cloud models require cloud.models_url on a custom deployment; "
+                    "set it with `snodo cloud set-base-url --models-url <url>`."
+                )
+            return base
         pc = ConfigManager().get_providers().get(provider)
         if pc and pc.base_url:
             if ConfigManager._model_route(model, pc) == "anthropic":
