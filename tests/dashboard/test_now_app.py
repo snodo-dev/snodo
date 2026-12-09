@@ -253,14 +253,52 @@ def test_open_recon_from_recons_table(tmp_path):
                 "age": "1m", "summary": "A question",
             }]})
             table = app.query_one("#now-recons", ReconsTable)
-            table.focus()
             table.move_cursor(row=0, animate=False)
-            await pilot.press("o")
+            await pilot.press("c", "o")
             await pilot.pause()
             assert isinstance(app.screen, ReconDetailScreen)
             assert app.screen.recon_id == "recon-a"
             await pilot.press("escape")
             await pilot.pause()
             assert table.has_focus
+
+    asyncio.run(run())
+
+
+def test_recons_binding_toggles_focus_and_reports_empty(tmp_path):
+    from textual.widgets import Static
+    from snodo.dashboard.widgets.recons import ReconsTable
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app._snapshot_ready({**_snapshot(), "recons": [{
+                "id": "recon-a", "status": "complete", "agent_count": 1, "agents_done": 1,
+                "age": "1m", "summary": "A question",
+            }]})
+            table = app.query_one("#now-recons", ReconsTable)
+            await pilot.press("c")
+            await pilot.pause()
+            assert table.has_focus
+            await pilot.press("c")
+            await pilot.pause()
+            assert app.query_one("#now-flight").has_focus
+            app._snapshot_ready({**_snapshot(), "recons": []})
+            await pilot.press("c")
+            await pilot.pause()
+            assert app.query_one("#dashboard-status", Static).render().plain == "No recons to show"
+
+    asyncio.run(run())
+
+
+def test_recons_binding_does_nothing_off_now_tab(tmp_path):
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("2", "c")
+            await pilot.pause()
+            assert app.query_one("#dashboard-tabs", TabbedContent).active == "plans"
 
     asyncio.run(run())

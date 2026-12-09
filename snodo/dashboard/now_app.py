@@ -72,6 +72,7 @@ class NowApp(App[None]):
         Binding("5", "tab('stats')", "Stats", priority=True),
         Binding("w", "window", "Window", priority=True),
         Binding("o", "open_task", "Open", priority=True),
+        Binding("c", "recons", "Recons", priority=True),
         Binding("r", "refresh", "Refresh", priority=True),
         Binding("space", "freeze", "Freeze", priority=True),
         Binding("t", "theme", "Theme", priority=True),
@@ -169,7 +170,7 @@ class NowApp(App[None]):
             except (TypeError, ValueError):
                 pass
         state = " · frozen" if self.frozen else ""
-        self.query_one("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1-5 tabs  r refresh  space freeze  ? help  q quit")
+        self.query_one("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1-5 tabs  c recons  o open  r refresh  space freeze  ? help  q quit")
 
     def _update_status(self) -> None:
         status = self.query_one("#dashboard-status", Static)
@@ -266,6 +267,18 @@ class NowApp(App[None]):
     def _delivery_failed(self, request_id: int, message: str) -> None:
         if request_id == self._delivery_request_id and self.query_one("#dashboard-tabs", TabbedContent).active == "delivery":
             self.query_one("#delivery-view", DeliveryView).update(f"Delivery data unavailable: {message}")
+
+    def action_recons(self) -> None:
+        if self.query_one("#dashboard-tabs", TabbedContent).active != "now":
+            return
+        recons = self.query_one("#now-recons", ReconsTable)
+        if not recons.row_count:
+            self.query_one("#dashboard-status", Static).update("No recons to show")
+            return
+        if recons.has_focus:
+            self.query_one("#now-flight").focus()
+        else:
+            recons.focus()
 
     def action_open_task(self) -> None:
         tabs = self.query_one("#dashboard-tabs", TabbedContent)

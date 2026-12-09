@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Toggle focus to the Now-tab Recons table with `c` and open the selected recon with `o`. Fixes #1613
 - Follow running recon logs in the detail view, refresh agent answers as they complete, and show recon age in clock format. Fixes #1612
 - Populate the Now-tab recons table Age and Query columns from snapshot data. Fixes #1611
 - Count only live runs in the dashboard header and In flight tile. Fixes #1610
