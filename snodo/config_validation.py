@@ -20,6 +20,7 @@ class _EngineConfig(BaseModel):
 class _CloudConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     api_key: str = ""
+    base_url: str = ""
     api_url: str = "https://api.snodo.dev"
     models_url: str = "https://models.snodo.dev/v1"
     tunnel_api_url: str = "https://app.snodo.dev"

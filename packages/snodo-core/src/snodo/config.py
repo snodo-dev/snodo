@@ -188,7 +188,13 @@ def get_cloud_ingest_url(config: dict) -> str:
 
     ``cloud_sync`` appends ``/i/{jti}`` to this value.
     """
-    return _cloud_url(config, "api_url", DEFAULT_CLOUD_API_URL)
+    cloud = config.get("cloud") if isinstance(config, dict) else None
+    if isinstance(cloud, dict):
+        for key in ("api_url", "base_url"):
+            value = cloud.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return DEFAULT_CLOUD_API_URL
 
 
 def get_cloud_oauth_metadata_url(config: dict) -> str:

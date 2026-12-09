@@ -23,6 +23,7 @@ class _ProviderModelRoute(_StrictModel):
 
 class _Provider(_StrictModel):
     api_key: StrictStr = ""
+    base_url: StrictStr = ""
     api_key_env: StrictStr = ""
     api_key_ref: StrictStr = ""
     models_endpoint: StrictStr = ""
