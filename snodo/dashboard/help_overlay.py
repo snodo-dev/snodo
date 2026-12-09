@@ -33,7 +33,8 @@ class HelpScreen(ModalScreen[None]):
                 yield Static(
                     "[bold]1 / 2 / 3[/]  Now / Plans / History\n"
                     "[bold]↑ / ↓[/]  Move selection\n"
-                    "[bold]Enter[/]  Open selected row\n"
+                    "[bold]Enter[/]  Open task details on a task row\n"
+                    "[bold]o[/]  Open task details and live log\n"
                     "[bold]/[/]  Filter",
                     classes="help-column help-copy",
                 )
