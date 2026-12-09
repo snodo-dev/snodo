@@ -1,0 +1,21 @@
+intent: 'Make the terminal dashboard''s Now tab show current work only: plans and
+  tasks with activity in the last 24 hours (or running right now), most recently active
+  first, and an In flight tile and header that count only work that is really running.
+  Old unfinished plans and stale run records stop showing up there. The plan adds
+  no new state, status, severity, halt type or audit event; `snodo dashboard --json`
+  keeps every existing key.'
+name: now-recent-activity
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_in-flight-recent-only
+  - 1.2_in-flight-tile-counts-running
+  - 1.3_recons-table-age-and-query
+  - 1.4_recon-live-log
+  - 1.5_focus-and-open-recon
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_now-recent-activity-docs

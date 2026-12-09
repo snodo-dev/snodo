@@ -1,0 +1,44 @@
+{
+  "tasks": {
+    "1.1_in-flight-recent-only": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c65e0e1427028468"
+    },
+    "1.2_in-flight-tile-counts-running": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "05e62d3a34e67ac6"
+    },
+    "2.1_now-recent-activity-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "805a3a356af42307"
+    },
+    "1.3_recons-table-age-and-query": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4f7c5e74d79f7f50"
+    },
+    "1.4_recon-live-log": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3a5e29d117eddecd"
+    },
+    "1.5_focus-and-open-recon": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b69fd84a62f042c2"
+    }
+  },
+  "integration": {
+    "branch": "plan/now-recent-activity/integration",
+    "base_sha": "ec06c84202418e65ee8b0f1082541541111fa65f"
+  }
+}
