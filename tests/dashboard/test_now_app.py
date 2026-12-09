@@ -119,7 +119,7 @@ def test_open_non_task_hints_and_other_tab_ignores_o(tmp_path):
             tree.focus()
             await pilot.press("o")
             await pilot.pause()
-            assert "Select a task row, then press o" in app.query_one("#dashboard-status", Static).render().plain
+            assert "Select a task or recon row, then press o" in app.query_one("#dashboard-status", Static).render().plain
             assert app.screen is app.screen_stack[0]
             await pilot.press("3")
             await pilot.press("o")
@@ -237,4 +237,30 @@ def test_stats_window_cycles_only_on_stats_tab(tmp_path):
                 await pilot.pause()
                 assert app._stats_days == expected
                 await pilot.press("1")
+    asyncio.run(run())
+
+
+def test_open_recon_from_recons_table(tmp_path):
+    from snodo.dashboard.recon_detail import ReconDetailScreen
+    from snodo.dashboard.widgets.recons import ReconsTable
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app._snapshot_ready({**_snapshot(), "recons": [{
+                "id": "recon-a", "status": "complete", "agent_count": 1, "agents_done": 1,
+                "age": "1m", "summary": "A question",
+            }]})
+            table = app.query_one("#now-recons", ReconsTable)
+            table.focus()
+            table.move_cursor(row=0, animate=False)
+            await pilot.press("o")
+            await pilot.pause()
+            assert isinstance(app.screen, ReconDetailScreen)
+            assert app.screen.recon_id == "recon-a"
+            await pilot.press("escape")
+            await pilot.pause()
+            assert table.has_focus
+
     asyncio.run(run())

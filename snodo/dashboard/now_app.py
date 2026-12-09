@@ -18,6 +18,8 @@ from snodo.dashboard.help_overlay import HelpScreen
 from snodo.dashboard.now_view import NowView
 from snodo.dashboard.snapshot import build_snapshot
 from snodo.dashboard.task_detail import TaskDetailScreen
+from snodo.dashboard.recon_detail import ReconDetailScreen
+from snodo.dashboard.widgets.recons import ReconsTable
 from snodo.dashboard.plan_intent import PlanIntentScreen
 from snodo.dashboard.theme import register_themes, switch_theme
 from snodo.dashboard.widgets.summary import HistoryView, PlansTable
@@ -281,6 +283,12 @@ class NowApp(App[None]):
             return
         if tabs.active != "now":
             return
+        recons = self.query_one("#now-recons", ReconsTable)
+        recon_id = recons.selected_recon_id
+        if recon_id is not None and recons.has_focus:
+            row_key = recons._row_locations.get_key(recons.cursor_row)
+            self.push_screen(ReconDetailScreen(recon_id, self.project_root), lambda _: self._restore_recon_focus(row_key))
+            return
         tree = self.query_one("#now-flight")
         if tree.cursor_row is None:
             self._task_hint()
@@ -294,7 +302,7 @@ class NowApp(App[None]):
         self._open_task(plan, task_id, facts)
 
     def _task_hint(self) -> None:
-        self.query_one("#dashboard-status", Static).update("Select a task row, then press o")
+        self.query_one("#dashboard-status", Static).update("Select a task or recon row, then press o")
 
     def on_now_view_task_selected(self, message: NowView.TaskSelected) -> None:
         if self.query_one("#dashboard-tabs", TabbedContent).active == "now":
@@ -316,6 +324,12 @@ class NowApp(App[None]):
             if key in tree._row_keys:
                 tree.move_cursor(row=tree.get_row_index(tree._row_keys[key]), animate=False)
         tree.focus()
+
+    def _restore_recon_focus(self, row_key) -> None:
+        table = self.query_one("#now-recons", ReconsTable)
+        if row_key is not None and str(getattr(row_key, "value", row_key)) in table._row_keys:
+            table.move_cursor(row=table.get_row_index(table._row_keys[str(getattr(row_key, "value", row_key))]), animate=False)
+        table.focus()
 
     def _restore_plan_focus(self, row_key) -> None:
         table = self.query_one("#plans-table", PlansTable)

@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Open a recon from the Now tab and read its question and agent answers as Markdown. Fixes #1605
 - Show running and recently finished recons in the Now tab table. Fixes #1604
 - Render plan intent as scrollable Markdown in the Plans overlay. Fixes #1603
 - Show running and recently finished recon rows in the local dashboard snapshot. Fixes #1602
