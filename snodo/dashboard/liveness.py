@@ -798,6 +798,9 @@ def in_place_blind(row: RunRow, now: float) -> bool:
 #: for this long; a finished run whose state.json was never updated does.
 _STALE_AFTER_SECONDS = 600.0
 
+#: A bare pid may have been reused after a long-lived task record was abandoned.
+_BARE_PID_TRUST_SECONDS = 24 * 60 * 60.0
+
 
 def is_stale(
     row: RunRow,
@@ -807,13 +810,12 @@ def is_stale(
 
     A task's ``state.json`` keeps ``status: running`` after its run ends, so
     days-old finished work would otherwise appear live. A record is current
-    when either of these holds:
-
-    - its pid is alive (a live process is the strongest signal — a foreground
-      run records the engine's own pid at start, a background job the
-      wrapper's),
-    - it has had a sign of life (audit event or usage record) within the last
-      ``_STALE_AFTER_SECONDS``.
+    when its recorded process identity matches, or when a bare pid belongs to
+    a recently started record (within ``_BARE_PID_TRUST_SECONDS``). Older
+    records without process identity do not trust pid existence because the
+    operating system may have reused that pid. A recent sign of life (audit
+    event or usage record) also keeps a record current, within
+    ``_STALE_AFTER_SECONDS``.
 
     A record that meets neither is stale and must be named stale rather than
     presented as running. The active session's ``current_task`` is deliberately
@@ -831,7 +833,11 @@ def is_stale(
         )
         if identity_matches is True:
             return False
-    elif row.alive() is True:
+    elif (
+        row.started_at is not None
+        and now - row.started_at <= _BARE_PID_TRUST_SECONDS
+        and row.alive() is True
+    ):
         return False
     idle = row.idle_seconds(now)
     if idle is not None and idle < _STALE_AFTER_SECONDS:

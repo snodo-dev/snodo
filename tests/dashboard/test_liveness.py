@@ -41,6 +41,7 @@ from snodo.dashboard.liveness import (
     tail_audit_events,
 )
 from snodo.dashboard.providers import DashboardDataProvider
+from snodo.dashboard.snapshot_tiles import header_state
 
 
 def _stamp(ts: float) -> str:
@@ -477,17 +478,30 @@ def test_recent_silent_running_task_is_not_stale(project):
     assert is_stale(row, snap["now"]) is False
 
 
-def test_live_pid_beats_a_silent_state_file(project):
-    """A live pid is the strongest signal: a running process is not stale."""
+def test_bare_pid_only_keeps_a_recently_started_run_live(project):
+    """A bare pid can be reused, so age limits its liveness evidence."""
     now = time.time()
     _write_task_state(project, "task_alpha", {
-        "task_id": "task_alpha", "status": "running", "started_at": now - 3 * 86400,
+        "task_id": "task_alpha", "status": "running", "started_at": now - 3600,
         "pid": os.getpid(), "usage": [],
     })
     snap = collect_snapshot(str(project))
     row = {r.run_id: r for r in snap["runs"]}["task_alpha"]
     assert row.alive() is True
     assert is_stale(row, snap["now"]) is False
+
+
+def test_old_bare_live_pid_does_not_count_in_header(project, monkeypatch):
+    now = time.time()
+    monkeypatch.setattr(liveness, "pid_alive", lambda _pid: True)
+    _write_task_state(project, "task_alpha", {
+        "task_id": "task_alpha", "status": "running", "started_at": now - 30 * 86400,
+        "pid": 83078, "usage": [],
+    })
+    snap = collect_snapshot(str(project), now=now)
+    row = next(r for r in snap["runs_all"] if r.run_id == "task_alpha")
+    assert is_stale(row, now) is True
+    assert header_state(snap) == {"label": "Idle", "detail": "No tasks are running"}
 
 
 def test_reused_pid_with_old_activity_is_stale(project, monkeypatch):
@@ -510,6 +524,7 @@ def test_recorded_process_identity_and_legacy_pid_are_live(project, monkeypatch)
     })
     identity_row = next(r for r in collect_snapshot(str(project), now=now)["runs"]
                         if r.run_id == "j_live_identity")
+    identity_row.started_at = now - 30 * 86400
     assert is_stale(identity_row, now) is False
 
     monkeypatch.setattr(liveness, "process_identity_matches", lambda *args: None)
