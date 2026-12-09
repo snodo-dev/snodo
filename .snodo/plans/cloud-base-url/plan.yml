@@ -1,0 +1,39 @@
+intent: A self-hosted Snodo Cloud should be reachable by setting one base URL. Every
+  cloud service URL resolves from its explicit override if set, otherwise from the
+  base, and once the deployment is custom no service silently falls back to a snodo.dev
+  host. One command, snodo cloud set-base-url, sets and checks the URLs, shows what
+  each service resolves to, clears sign-in and refusal state tied to the old server,
+  and names running processes that need a restart. No new state, status, severity,
+  halt type or audit event.
+intent_ref: int_bf7353
+name: cloud-base-url
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_base-url-resolution
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_models-url-no-fallback
+  - 2.2_tunnel-url-no-fallback
+  - 2.3_oauth-url-no-fallback
+  - 2.4_sync-state-reset
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_set-base-url-command
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_set-base-url-state-reset
+  - 4.2_cloud-status-urls
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_restart-hint
+  - 5.2_base-url-docs

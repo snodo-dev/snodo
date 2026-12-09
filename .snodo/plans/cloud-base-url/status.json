@@ -1,0 +1,64 @@
+{
+  "tasks": {
+    "1.1_base-url-resolution": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1c8cb90073682413"
+    },
+    "2.1_models-url-no-fallback": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "36b642049a6434b5"
+    },
+    "2.2_tunnel-url-no-fallback": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b6835b0c97e15dd0"
+    },
+    "2.3_oauth-url-no-fallback": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4b3238a027b8f475"
+    },
+    "2.4_sync-state-reset": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7e0d240a5e7962e2"
+    },
+    "3.1_set-base-url-command": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d540052d253b641d"
+    },
+    "4.1_set-base-url-state-reset": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "19a0cc049350cd47"
+    },
+    "4.2_cloud-status-urls": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9b377fe7a16b5a63"
+    },
+    "5.1_restart-hint": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "23140981ad2c1df4"
+    },
+    "5.2_base-url-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3e4e1de9c8f9fe57"
+    }
+  }
+}
