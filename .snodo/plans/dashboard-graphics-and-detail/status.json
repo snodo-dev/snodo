@@ -19,7 +19,7 @@
       "spec_hash": "d7c387a951c597d9"
     },
     "2.1_open-key-wiring": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "498ef0607f78e841"
@@ -31,7 +31,7 @@
       "spec_hash": "993104642c9dcc68"
     },
     "2.2_help-overlay-open-key": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c5ed77f932c65614"
@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/dashboard-graphics-and-detail/integration",
-    "base_sha": "825974f04018b4839270559a8ad5a2ab9391e1a1"
+    "base_sha": "afb086fe6f5185bde2ef7d51ea5dc3236052021a"
   }
 }
