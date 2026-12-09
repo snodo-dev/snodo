@@ -19,7 +19,7 @@
       "spec_hash": "b6835b0c97e15dd0"
     },
     "2.3_oauth-url-no-fallback": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "63626881ca10c4a4"
@@ -63,6 +63,6 @@
   },
   "integration": {
     "branch": "plan/cloud-base-url/integration",
-    "base_sha": "520031e3dfa658c74d5fb185db709a9e30e99697"
+    "base_sha": "1cb9ecb1b87cf206bba21926312d98ec85333b07"
   }
 }
