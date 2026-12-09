@@ -25,7 +25,7 @@
       "spec_hash": "7fe5ff9e08309537"
     },
     "4.1_recons-markdown-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d36a9f4f9576a793"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/now-recons-and-markdown/integration",
-    "base_sha": "105e705ced141382cea38bce6aa88e4bb8597f97"
+    "base_sha": "70cfc99729c2a734e69c67fb311151168ad2b082"
   }
 }
