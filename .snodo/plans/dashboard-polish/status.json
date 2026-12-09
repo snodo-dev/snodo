@@ -55,7 +55,7 @@
       "spec_hash": "a78f7e9dfe033d90"
     },
     "4.1_plan-intent-overlay": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5c6d3f87f2910f3e"
@@ -75,6 +75,6 @@
   },
   "integration": {
     "branch": "plan/dashboard-polish/integration",
-    "base_sha": "e2aa024dc750c189bb49e2dd33ede0e742fd510a"
+    "base_sha": "72b748e43af642320163c1177c093b4bea36768b"
   }
 }
