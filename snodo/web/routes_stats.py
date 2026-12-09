@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
+from importlib import import_module
 from typing import Any
 
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
-from snodo.dashboard.snapshot_stats import merge_model_stats, model_stats
+
+
+def model_stats(project_path: Any, window_days: int) -> dict[str, Any]:
+    """Load the dashboard stats builder only when the Stats view is requested."""
+    return import_module("snodo.dashboard.snapshot_stats").model_stats(project_path, window_days)
+
+
+def merge_model_stats(parts: list[dict[str, Any]]) -> dict[str, Any]:
+    """Load and call the dashboard stats merger without a layer import edge."""
+    return import_module("snodo.dashboard.snapshot_stats").merge_model_stats(parts)
 
 
 async def handler(request: Any) -> JSONResponse:
