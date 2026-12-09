@@ -1,0 +1,14 @@
+{
+  "tasks": {
+    "1.1_bare_pid_needs_recent_start": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7dea3d07a4a13e6a"
+    }
+  },
+  "integration": {
+    "branch": "plan/in-flight-live-truth/integration",
+    "base_sha": "876d5e2c3f8606811265fb39dd01bd0692eb7c4b"
+  }
+}

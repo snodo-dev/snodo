@@ -1,0 +1,11 @@
+intent: The terminal dashboard header and In flight tile report only tasks that are
+  really running. A task record from weeks ago that still says running no longer counts
+  as live just because its old process id happens to be alive again on the machine;
+  a bare process id is trusted only for a recently started record. No new state, status,
+  severity, halt type or audit event.
+name: in-flight-live-truth
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_bare_pid_needs_recent_start
