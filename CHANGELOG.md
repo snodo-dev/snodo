@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document the dashboard Plans, Delivery, Gate and Stats views and task log. Fixes #1593
 - Add a terminal Stats tab for token usage and model performance. Fixes #1592
 - Open a plan’s full intent from the terminal Plans tab with `o`. Fixes #1591
 - Add a terminal Delivery tab mirroring web delivery metrics and charts. Fixes #1590

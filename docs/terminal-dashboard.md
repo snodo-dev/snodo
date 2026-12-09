@@ -22,7 +22,8 @@ The four tiles show:
 A dash and an explanatory note appear when a figure is unavailable. Landed and
 cost figures need complete 24-hour history within the bounded reads; the first-
 try figure needs recorded attempt history. The landed sparkline also has 24
-points and is unavailable with the landed history.
+points and is unavailable with the landed history. First try is rounded to two
+decimal places and shown with `%`; Cost is rounded to two decimal places.
 
 The in-flight tree lists plans and their tasks. Each plan bar has one segment per
 task (very long bars are compressed to at most 24 segments), followed by the
@@ -40,14 +41,39 @@ filter the in-flight and recent-outcome rows.
 
 ## Plans
 
-Plans lists plan progress, delivery status, and the last-updated time. Progress
-shows completed tasks against the plan's task count. Use `/` to filter the list.
+Plans is a table with **Plan**, **Progress**, **Delivery**, **Queue**, and **Last
+updated** columns. Progress shows completed tasks against the total. Delivery
+shows whether the plan is **in main** or **not in main**; the queue column shows
+the queue associated with the plan. For a finished plan, its queue is inferred
+from when it ran. Updated is shown as a relative age when available. Use `/` to
+filter. Select a plan and press `Enter` to expand its waves; press `Enter` on a
+wave to expand its tasks and statuses. Press `o` on a plan, wave, or task row to
+open the plan's intent.
 
-## History
+## Delivery
 
-History summarizes delivery and validation records: landed work, typical flow
-time, first-try rate, and efficiency; validator send-back counts; and the newest
-send-back records with their task, validator, and outcome where recorded.
+Delivery summarizes a selectable 7-, 30-, or 90-day window. Press `w` to cycle
+through the windows. Its five figures are **Flow velocity** (landed work), **Flow
+time** (time from start to landed), **Flow efficiency** (share of flow time not
+spent on rework), **Flow load** (items started but not landed), and **Flow
+distribution** (the mix of work types that landed). The **Landed per day** chart
+shows daily landed counts; **Velocity by week** shows weekly landed counts by
+work type.
+
+## Gate
+
+Gate summarizes validator send-backs and retry outcomes: validator send-back
+counts and the newest send-back records with their task, validator, and outcome
+where recorded.
+
+## Stats
+
+Stats summarizes recorded model usage for a selectable 7-, 30-, or 90-day window;
+press `w` to cycle through it. The headline shows calls, input and output tokens,
+cache hit rate, and cost. **Daily tokens** charts input and output tokens per day.
+**By model** lists calls, tokens, cache hit rate, output tokens per second,
+average call duration, first-token timing, cost, landed tasks, and first-try rate.
+First-token timing is **not recorded** for normal model calls.
 
 ## Keys
 
@@ -55,10 +81,13 @@ send-back records with their task, validator, and outcome where recorded.
 |-----|--------|
 | `1` | Show Now |
 | `2` | Show Plans |
-| `3` | Show History |
+| `3` | Show Delivery |
+| `4` | Show Gate |
+| `5` | Show Stats |
+| `w` | Cycle the 7d/30d/90d window on Delivery or Stats |
 | `↑` / `↓` | Move the selection |
-| `o` | Open task details for the selected task row in Now |
-| `Enter` | Open task details when a task row is selected in Now |
+| `o` | Open task details in Now or plan intent in Plans |
+| `Enter` | Expand a plan or wave in Plans; open task details on a task row in Now |
 | `/` | Filter rows |
 | `Space` | Freeze or resume display updates |
 | `r` | Refresh the snapshot |
@@ -67,13 +96,10 @@ send-back records with their task, validator, and outcome where recorded.
 | `?` | Show help |
 | `q` | Quit |
 
-In Now, select a task row and press `o` or `Enter` to open its detail screen.
-The screen shows the plan and task IDs, status, wave, phase, elapsed time,
-validators and job ID, plus recorded usage when available. Its log follows the
-job output live and can be scrolled with `↑` and `↓`. If no log appears, the
-screen says that no log is available and notes that the task may be running in
-the foreground. Press `Escape` to close the detail screen and return to the
-selected task row.
+In Now, select a task row and press `o` to open its detail screen. It shows the
+task facts, job, and recorded usage when available, then follows the job log
+using `snodo logs <job> --watch`; queue tasks are resolved to their owning job.
+Scroll the log with `↑` and `↓`. Press `Escape` to return to the selected task.
 
 The dashboard starts with the dark theme. Press `t` to switch to the light theme;
 press it again to return to dark.

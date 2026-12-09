@@ -4,6 +4,8 @@
 
 ### Dashboard
 
+The terminal dashboard now includes Plans, Delivery, Gate, and Stats views, with expandable plan waves and tasks, plan intent, and task logs that follow their owning jobs. The web dashboard also includes model usage and performance statistics. See the [terminal dashboard guide](terminal-dashboard.md) and [web dashboard guide](web-dashboard.md).
+
 The terminal dashboard tiles show in-flight tasks, landed tasks and hourly counts for the last 24 hours, first-try rate, and recorded cost. Plan bars use colored task-status segments, and `o` or `Enter` opens a selected task's details and live log in Now. See the [terminal dashboard guide](terminal-dashboard.md).
 
 ### Self-hosted cloud URLs

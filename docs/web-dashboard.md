@@ -99,6 +99,12 @@ The dashboard has five views:
   excluded; a task that lands on its first try counts as fully efficient. This
   is a rework measure, not the Flow Framework's active-time-over-total-time
   measure.
+- **Stats** summarizes recorded model usage for 7, 30, or 90 days. Five cards
+  show calls, input tokens, output tokens, cache hit rate, and cost. The **Daily
+  tokens** chart shows input and output tokens by day, and the **By model** table
+  includes usage, performance, first-token timing, cost, landed work, and first-try
+  rate. First-token timing is not recorded for normal model calls. The read-only
+  endpoint is `GET /api/stats?days=7|30|90`.
 - **Gates** aggregates validator send-backs and retry outcomes across projects for a
   selectable 7-, 21-, or 30-day window (21 days by default). Its summary reports
   tasks sent back and those that landed after a retry. **What the validators
