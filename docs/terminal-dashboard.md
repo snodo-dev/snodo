@@ -25,9 +25,11 @@ try figure needs recorded attempt history. The landed sparkline also has 24
 points and is unavailable with the landed history. First try is rounded to two
 decimal places and shown with `%`; Cost is rounded to two decimal places.
 
-The in-flight tree lists plans and their tasks. Each plan bar has one segment per
-task (very long bars are compressed to at most 24 segments), followed by the
-completed/total count. A green filled square means completed, a yellow play
+The in-flight tree lists plans with a task running now or with activity in the
+last 24 hours, ordered by most recent activity first. Older unfinished plans are
+available on the Plans tab. The **In flight** count reflects tasks running now.
+Each plan bar has one segment per task (very long bars are compressed to at most
+24 segments), followed by the completed/total count. A green filled square means completed, a yellow play
 triangle means running, a dim outlined square means pending or queued, and a red
 cross means failed, blocked, or errored. Unknown statuses use a dim question
 mark. The plan name has a colored status dot. Task rows include status, elapsed
@@ -38,9 +40,9 @@ when available, and the validator state.
 The recons table lists recon work that is running and recons that finished in the
 last 24 hours. Its **Recon** column shows the recon id, **Status** its current
 state, **Agents** the completed and total agent answers, **Age** the elapsed age,
-and **Query** the recon summary. Select a recon row and press `o` to open its
-question and agent answers as Markdown. To follow a running recon's log from a
-terminal, run `snodo logs <recon_id> --watch`.
+and **Query** the recon summary. Press `c` to move focus to the recons table.
+Select a recon row and press `o` to open its detail view, which follows the recon
+with a live log and shows its question and agent answers as Markdown.
 
 The waiting strip lists tasks that are waiting to run. Recent outcomes lists
 recent task results, including their status and available details. Use `/` to
@@ -100,6 +102,7 @@ included in the table's unattributed-task note.
 | `5` | Show Stats |
 | `w` | Cycle the 7d/30d/90d window on Delivery or Stats |
 | `↑` / `↓` | Move the selection |
+| `c` | Move focus to the recons table in Now |
 | `o` | Open task or recon details in Now, or plan intent in Plans |
 | `Enter` | Expand a plan or wave in Plans; open task details on a task row in Now |
 | `/` | Filter rows |
