@@ -13,10 +13,10 @@ from snodo.web import routes_gates
 def test_builder_combines_and_tags_project_records(monkeypatch) -> None:
     records = {
         "/one": [
-            {"task": "a", "plan": "p", "validator": "v", "outcome": "landed_after_retry", "when": "2026-11-13T00:00:00+00:00"},
+            {"task": "a", "plan": "p", "validator": "v", "outcome": "landed_after_retry", "resolution": "landed_after_retry", "when": "2026-11-13T00:00:00+00:00"},
         ],
         "/two": [
-            {"task": "b", "plan": "q", "validator": "v", "outcome": "not_landed", "when": "2026-11-14T00:00:00+00:00"},
+            {"task": "b", "plan": "q", "validator": "v", "outcome": "not_landed", "resolution": "needs_action", "when": "2026-11-14T00:00:00+00:00"},
         ],
     }
     monkeypatch.setattr(routes_gates, "gate_records", lambda path, _days, _now: records[str(path)])
@@ -28,10 +28,12 @@ def test_builder_combines_and_tags_project_records(monkeypatch) -> None:
     assert [row["project"] for row in result["records"]] == ["two", "one"]
     assert result["sent_back"] == 2
     assert result["landed_after_retry"] == 1
+    assert result["needs_action"] == 1
+    assert result["records"][0]["resolution"] == "needs_action"
     assert result["by_validator"] == [{"validator": "v", "count": 2}]
     assert result["by_project"] == [
-        {"name": "one", "sent_back": 1, "landed_after_retry": 1},
-        {"name": "two", "sent_back": 1, "landed_after_retry": 0},
+        {"name": "one", "sent_back": 1, "landed_after_retry": 1, "needs_action": 0},
+        {"name": "two", "sent_back": 1, "landed_after_retry": 0, "needs_action": 1},
     ]
 
 

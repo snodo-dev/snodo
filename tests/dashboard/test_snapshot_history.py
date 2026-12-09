@@ -51,10 +51,12 @@ def test_landed_task_and_send_back_match_web_metrics(tmp_path):
     assert delivery["first_try_rate"] == 0
     assert delivery["landed_by_day"][-1] == {"date": "2024-01-03", "landed": 1}
     assert gates["sent_back"] == gates["landed_after_retry"] == 1
+    assert gates["needs_action"] == 0
     assert gates["by_validator"] == [{"validator": "lint", "count": 1}]
     assert gates["records"] == [{
         "time": "2024-01-02T12:00:00+00:00", "task_id": "t1", "plan": "p",
         "stopping_validator": "lint", "outcome": "landed_after_retry",
+        "resolution": "landed_after_retry",
     }]
 
 
@@ -67,3 +69,20 @@ def test_missing_and_unreadable_sources_are_not_zero(tmp_path, monkeypatch):
     assert delivery_summary(tmp_path, 7, NOW)["note"]
     assert gates_summary(tmp_path, 7, NOW)["sent_back"] is None
     assert gates_summary(tmp_path, 7, NOW)["note"]
+
+
+def test_gates_summary_keeps_all_actionable_and_only_twenty_resolved(tmp_path, monkeypatch):
+    (tmp_path / ".snodo").mkdir()
+    rows = [{
+        "task": "old-action", "plan": "p", "validator": "v", "outcome": "not_landed",
+        "resolution": "needs_action", "when": "2024-01-01T00:00:00+00:00",
+    }]
+    rows.extend({
+        "task": str(index), "plan": "p", "validator": "v", "outcome": "landed_after_retry",
+        "resolution": "landed_after_retry", "when": f"2024-01-02T00:{index:02d}:00+00:00",
+    } for index in range(25))
+    monkeypatch.setattr("snodo.dashboard.snapshot_history.gate_records", lambda *_args: rows)
+    result = gates_summary(tmp_path, 7, NOW)
+    assert result["needs_action"] == 1
+    assert len(result["records"]) == 21
+    assert "old-action" in [record["task_id"] for record in result["records"]]

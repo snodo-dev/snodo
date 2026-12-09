@@ -33,7 +33,7 @@ def test_retry_completed_is_landed(tmp_path):
     records = gate_records(_project(tmp_path), 7, NOW)
     assert records == [{
         "task": "task-a", "plan": "plan-a", "validator": "lint",
-        "outcome": "landed_after_retry", "when": NOW.isoformat(),
+        "outcome": "landed_after_retry", "resolution": "landed_after_retry", "when": NOW.isoformat(),
     }]
 
 
@@ -67,6 +67,7 @@ def test_summary_groups_validator_and_unknown(tmp_path):
     assert summarize_gates(records) == {
         "sent_back": 2,
         "landed_after_retry": 2,
+        "needs_action": 0,
         "by_validator": [
             {"validator": "lint", "count": 1},
             {"validator": "unknown", "count": 1},
@@ -76,4 +77,32 @@ def test_summary_groups_validator_and_unknown(tmp_path):
 
 def test_empty_project_records_and_summary(tmp_path):
     assert gate_records(tmp_path, 7, NOW) == []
-    assert summarize_gates([]) == {"sent_back": 0, "landed_after_retry": 0, "by_validator": []}
+    assert summarize_gates([]) == {"sent_back": 0, "landed_after_retry": 0, "needs_action": 0, "by_validator": []}
+
+
+def test_blocked_live_task_needs_action_and_archived_task_is_obsolete(tmp_path):
+    records = gate_records(_project(tmp_path, status="blocked", retry=False), 7, NOW)
+    assert records[0]["resolution"] == "needs_action"
+    plan = tmp_path / ".snodo/plans/plan-a"
+    archived = tmp_path / ".snodo/plans-archive/plan-a"
+    archived.parent.mkdir(parents=True)
+    plan.rename(archived)
+    records = gate_records(tmp_path, 7, NOW)
+    assert records[0]["resolution"] == "obsolete"
+
+
+def test_pending_live_task_and_completed_state_without_plan_name(tmp_path):
+    _project(tmp_path, status="pending", retry=False)
+    state = tmp_path / ".snodo/tasks/task-a/state.json"
+    _write(state, {"task_id": "task-a", "status": "completed"})
+    records = gate_records(tmp_path, 7, NOW)
+    assert records[0]["plan"] == "plan-a"
+    assert records[0]["resolution"] == records[0]["outcome"] == "landed_after_retry"
+
+
+def test_completed_fix_child_lands_parent_task(tmp_path):
+    _project(tmp_path, status="blocked", retry=False)
+    child = tmp_path / ".snodo/tasks/task-a_fix_1/state.json"
+    _write(child, {"task_id": "task-a_fix_1", "status": "completed", "parent_task_ref": "task-a"})
+    record = gate_records(tmp_path, 7, NOW)[0]
+    assert record["outcome"] == record["resolution"] == "landed_after_retry"

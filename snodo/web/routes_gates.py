@@ -24,16 +24,20 @@ def build_gates(
             "name": project.name,
             "sent_back": summary["sent_back"],
             "landed_after_retry": summary["landed_after_retry"],
+            "needs_action": summary["needs_action"],
         })
         all_records.extend({**record, "project": project.name} for record in records)
 
     all_records.sort(key=lambda record: record["when"], reverse=True)
     summary = summarize_gates(all_records)
+    actionable = [record for record in all_records if record.get("resolution") in {"needs_action", "pending"}]
+    resolved = [record for record in all_records if record.get("resolution") not in {"needs_action", "pending"}]
+    visible_records = sorted([*actionable, *resolved[:100]], key=lambda record: record["when"], reverse=True)
     return {
         "window_days": window_days,
         **summary,
         "by_project": by_project,
-        "records": all_records[:100],
+        "records": visible_records,
     }
 
 

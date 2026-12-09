@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Classify gate send-backs by actionable resolution and preserve open items in dashboard history. Fixes #1617
 - Compose the Delivery tab as a scrollable page with a lead summary, six metric cards, daily and weekly charts, and a window hint. Fixes #1620
 - Add theme-aware Delivery charts for daily landings and stacked weekly velocity. Fixes #1619
 

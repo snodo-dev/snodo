@@ -26,6 +26,7 @@ class GateRecord(TypedDict):
     plan: str | None
     stopping_validator: str | None
     outcome: str
+    resolution: str
 
 
 class DeliverySummary(TypedDict):
@@ -42,6 +43,7 @@ class GatesSummary(TypedDict):
     window_days: int
     sent_back: int | None
     landed_after_retry: int | None
+    needs_action: int | None
     by_validator: list[ValidatorCount] | None
     records: list[GateRecord] | None
     note: str | None
@@ -84,7 +86,7 @@ def gates_summary(
     window = max(0, int(window_days))
     if not (Path(project_path) / ".snodo").is_dir():
         return {
-            "window_days": window, "sent_back": None, "landed_after_retry": None,
+            "window_days": window, "sent_back": None, "landed_after_retry": None, "needs_action": None,
             "by_validator": None, "records": None,
             "note": "No .snodo data is available.",
         }
@@ -93,18 +95,23 @@ def gates_summary(
         totals = summarize_gates(rows)
     except (OSError, ValueError, TypeError):
         return {
-            "window_days": window, "sent_back": None, "landed_after_retry": None,
+            "window_days": window, "sent_back": None, "landed_after_retry": None, "needs_action": None,
             "by_validator": None, "records": None,
             "note": "Gate data could not be read.",
         }
-    newest = sorted(rows, key=lambda row: row["when"], reverse=True)[:20]
+    ordered = sorted(rows, key=lambda row: row["when"], reverse=True)
+    newest = [row for row in ordered if row.get("resolution") in {"needs_action", "pending"}]
+    newest.extend([row for row in ordered if row.get("resolution") not in {"needs_action", "pending"}][:20])
+    newest.sort(key=lambda row: row["when"], reverse=True)
     return {
         "window_days": window, "sent_back": totals["sent_back"],
         "landed_after_retry": totals["landed_after_retry"],
+        "needs_action": totals["needs_action"],
         "by_validator": totals["by_validator"],
         "records": [{
             "time": row["when"], "task_id": row["task"], "plan": row["plan"],
             "stopping_validator": row["validator"], "outcome": row["outcome"],
+            "resolution": row["resolution"],
         } for row in newest],
         "note": None,
     }
