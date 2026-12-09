@@ -43,13 +43,13 @@
       "spec_hash": "2362658961b6b004"
     },
     "3.1_plans-expandable-rows": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5261c94c363319ae"
     },
     "3.2_tui-delivery-tab": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a78f7e9dfe033d90"
@@ -75,6 +75,6 @@
   },
   "integration": {
     "branch": "plan/dashboard-polish/integration",
-    "base_sha": "bb71fb47a4fda3f71bcef443c139cd348e50c3ce"
+    "base_sha": "e2aa024dc750c189bb49e2dd33ede0e742fd510a"
   }
 }
