@@ -34,7 +34,7 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "d540052d253b641d"
+      "spec_hash": "5586eb6fad4db5e7"
     },
     "4.1_set-base-url-state-reset": {
       "status": "pending",
@@ -63,6 +63,6 @@
   },
   "integration": {
     "branch": "plan/cloud-base-url/integration",
-    "base_sha": "1cb9ecb1b87cf206bba21926312d98ec85333b07"
+    "base_sha": "c9ded19893174a7a0c9e72d9bd092c9966706db8"
   }
 }
