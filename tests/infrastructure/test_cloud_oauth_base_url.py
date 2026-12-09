@@ -28,6 +28,13 @@ def test_metadata_resolution_respects_custom_and_default_deployments():
         http_client=transport,
     )
     assert configured.metadata_url == "https://login.example/metadata"
+    try:
+        configured.discover()
+    except RuntimeError as error:
+        assert "OAuth metadata is missing required endpoint" in str(error)
+    else:
+        raise AssertionError("the mock response should be rejected as incomplete metadata")
+    assert requests == ["https://login.example/metadata"]
     default = CloudOAuthClient({}, http_client=transport)
     assert default.metadata_url == "https://mcp-auth.snodo.dev/.well-known/oauth-authorization-server"
     transport.close()
