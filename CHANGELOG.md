@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add a terminal dashboard task detail screen with a live-following job log. Fixes #1578
 - Draw dashboard plan progress as theme-colored task segments with a bounded fallback and plan-state dot. Fixes #1577
 - Populate terminal dashboard 24-hour landed, first-try, hourly, and cost tiles from bounded project records. Fixes #1576
 
