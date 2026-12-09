@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add `snodo cloud set-base-url` to validate, atomically configure and report cloud service URLs. Fixes #1569
 - Stop cloud OAuth discovery and revocation from silently falling back on custom deployments. Fixes #1568
 - Add explicit helpers to clear all cloud sync refusals or reset cursors when changing cloud servers. Fixes #1567
 - Stop tunnel provisioning and deletion on custom deployments when `cloud.tunnel_api_url` is unset. Fixes #1566

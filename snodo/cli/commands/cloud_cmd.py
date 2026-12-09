@@ -28,6 +28,25 @@ def _cloud_callback(ctx: typer.Context):
         print(ctx.get_help())
 
 
+@app.command(name="set-base-url")
+def cloud_set_base_url(
+    url: str = typer.Argument(..., help="Base URL for this cloud deployment"),
+    lease_url: str | None = typer.Option(None, "--lease-url", help="Lease service URL"),
+    liveness_url: str | None = typer.Option(None, "--liveness-url", help="Liveness service URL"),
+    models_url: str | None = typer.Option(None, "--models-url", help="Models service URL"),
+    tunnel_api_url: str | None = typer.Option(None, "--tunnel-api-url", help="Tunnel API URL"),
+    oauth_metadata_url: str | None = typer.Option(None, "--oauth-metadata-url", help="OAuth metadata URL"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show resolved URLs without writing configuration"),
+):
+    """Set and check cloud service URLs for a self-hosted deployment."""
+    from snodo.cli.commands.cloud_base_url_cmd import cloud_set_base_url_command
+
+    return cloud_set_base_url_command(
+        url, lease_url=lease_url, liveness_url=liveness_url, models_url=models_url,
+        tunnel_api_url=tunnel_api_url, oauth_metadata_url=oauth_metadata_url, dry_run=dry_run,
+    )
+
+
 @app.command(name="connect")
 def cloud_connect(
     api_key: str = typer.Argument(..., help="Snodo cloud API key (starts with sndo_staging_ or sndo_live_)"),

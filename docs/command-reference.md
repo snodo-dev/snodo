@@ -40,6 +40,7 @@ stderr. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check.
 | `snodo models shadow-report` | `--activity <name>` (omit to report all recorded activities), `--json` |
 | `snodo models` | `--provider`/`-p`, `--authenticate`, `--flush`, `--stats`, `--provenance`, `--provenance-limit`, `--check`, `--benchmark[=<provider>/<model>]`, `--benchmark-runs`, `--context-tokens`, `--workload`, `--set-baseline`, `--compare`, `--benchmark-run`, `--validator`, `--model`, `--plan`, `--task`/`--task-id`, `--job`, `--json`, `--id`, `--id-contains`, `--max-output-cost`, `--min-output-cost`, `--max-input-cost`, `--min-context`, `--usage-stats`, `--days`, `--role`; `--check` checks Jev when enabled by the project protocol or user config, and reports when Jev is not enabled |
 | `snodo cloud connect` | `<api_key>` |
+| `snodo cloud set-base-url` | `<url>`, `--lease-url`, `--liveness-url`, `--models-url`, `--tunnel-api-url`, `--oauth-metadata-url`, `--dry-run` |
 | `snodo cloud login` | `--no-browser` |
 | `snodo cloud logout` | — |
 | `snodo cloud disconnect` | — |
@@ -123,6 +124,8 @@ that take over the terminal are excluded: `dashboard` (full-screen UI),
 disabled unless stderr is a terminal, and when
 `CI` is set, `NO_COLOR` is present, `TERM=dumb`, or running as the MCP server or
 a background job. Set `SNODO_NO_SPINNER=1` to turn it off.
+
+`snodo cloud set-base-url <url>` configures a self-hosted cloud base URL and optional service overrides; it validates the URLs and prints each resolved service URL with its source, or explains which option is needed. Use `--dry-run` to inspect without writing.
 
 Use `snodo cloud login` to sign in through a browser and enable cloud sync;
 `snodo cloud login --no-browser` prints an authorization URL for a browser on
