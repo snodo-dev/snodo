@@ -17,6 +17,7 @@ from snodo.dashboard.browser_link import BrowserLink
 from snodo.dashboard.help_overlay import HelpScreen
 from snodo.dashboard.now_view import NowView
 from snodo.dashboard.snapshot import build_snapshot
+from snodo.dashboard.task_detail import TaskDetailScreen
 from snodo.dashboard.theme import register_themes, switch_theme
 from snodo.dashboard.widgets.summary import HistoryView, PlansTable
 from snodo.dashboard.widgets.tile import StateChip
@@ -62,6 +63,7 @@ class NowApp(App[None]):
         Binding("1", "tab('now')", "Now", priority=True),
         Binding("2", "tab('plans')", "Plans", priority=True),
         Binding("3", "tab('history')", "History", priority=True),
+        Binding("o", "open_task", "Open task", priority=True),
         Binding("r", "refresh", "Refresh", priority=True),
         Binding("space", "freeze", "Freeze", priority=True),
         Binding("t", "theme", "Theme", priority=True),
@@ -156,6 +158,46 @@ class NowApp(App[None]):
 
     def action_tab(self, tab_id: str) -> None:
         self.query_one("#dashboard-tabs", TabbedContent).active = tab_id
+
+    def action_open_task(self) -> None:
+        tabs = self.query_one("#dashboard-tabs", TabbedContent)
+        if tabs.active != "now":
+            return
+        tree = self.query_one("#now-flight")
+        if tree.cursor_row is None:
+            self._task_hint()
+            return
+        key = tree._row_locations.get_key(tree.cursor_row)
+        selected = tree._task_ids.get(str(getattr(key, "value", key)))
+        if not selected:
+            self._task_hint()
+            return
+        plan, task_id, facts = selected
+        self._open_task(plan, task_id, facts)
+
+    def _task_hint(self) -> None:
+        self.query_one("#dashboard-status", Static).update("Select a task row, then press o")
+
+    def on_now_view_task_selected(self, message: NowView.TaskSelected) -> None:
+        if self.query_one("#dashboard-tabs", TabbedContent).active == "now":
+            self._open_task(message.plan, message.task_id, message.facts)
+
+    def _open_task(self, plan: str, task_id: str, facts: dict) -> None:
+        tree = self.query_one("#now-flight")
+        row_key = tree._row_locations.get_key(tree.cursor_row) if tree.cursor_row is not None else None
+        self.push_screen(TaskDetailScreen(
+            plan, task_id, facts["status"], facts["wave"], facts["phase"],
+            facts["elapsed"], facts["validator_summary"], facts.get("job_id"),
+            project_root=self.project_root,
+        ), lambda _: self._restore_flight_focus(row_key))
+
+    def _restore_flight_focus(self, row_key) -> None:
+        tree = self.query_one("#now-flight")
+        if row_key is not None:
+            key = str(getattr(row_key, "value", row_key))
+            if key in tree._row_keys:
+                tree.move_cursor(row=tree.get_row_index(tree._row_keys[key]), animate=False)
+        tree.focus()
 
     def action_refresh(self) -> None:
         self._request_snapshot()

@@ -21,16 +21,16 @@ class FlightTree(DataTable):
     """In-flight plans and their task/validator details, updated by stable keys."""
 
     class TaskSelected(Message):
-        def __init__(self, task_id: str):
+        def __init__(self, plan: str, task_id: str, facts: dict[str, Any]):
             super().__init__()
-            self.task_id = task_id
+            self.plan, self.task_id, self.facts = plan, task_id, facts
 
     def __init__(self, **kwargs: Any):
         kwargs.setdefault("cursor_type", "row")
         super().__init__(**kwargs)
         self._plans: list[dict[str, Any]] = []
         self._row_keys: dict[str, Any] = {}
-        self._task_ids: dict[str, str] = {}
+        self._task_ids: dict[str, tuple[str, str, dict[str, Any]]] = {}
         self._filter = ""
         self.add_columns("Plan / task", "Queue", "Elapsed", "Progress / detail")
 
@@ -46,15 +46,16 @@ class FlightTree(DataTable):
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         if event.row_key is not None:
-            task_id = self._task_ids.get(str(getattr(event.row_key, "value", event.row_key)))
-            if task_id:
-                self.post_message(self.TaskSelected(task_id))
+            selection = self._task_ids.get(str(getattr(event.row_key, "value", event.row_key)))
+            if selection:
+                plan, task_id, facts = selection
+                self.post_message(self.TaskSelected(plan, task_id, facts))
 
     def _sync(self) -> None:
         selected_key = None
         if self.row_count and self.cursor_row is not None:
             selected_key = self._row_locations.get_key(self.cursor_row)
-        desired: dict[str, tuple[list[str], str | None]] = {}
+        desired: dict[str, tuple[list[str], tuple[str, str, dict[str, Any]] | None]] = {}
         query = self._filter
         for plan in self._plans:
             name = str(plan.get("name", ""))
@@ -79,7 +80,17 @@ class FlightTree(DataTable):
                 ]))
                 cells = [f"  {_GLYPHS.get(status, '?')} {task_id}", status,
                          _elapsed(task.get("elapsed_seconds")), details or "—"]
-                desired[key] = (cells, task_id)
+                facts = {
+                    "status": status,
+                    "wave": str(task.get("wave") if task.get("wave") is not None else "—"),
+                    "phase": str(task.get("phase") or "—"),
+                    "elapsed": _elapsed(task.get("elapsed_seconds")),
+                    "validator_summary": ", ".join(
+                        str(item.get("validator_id", "")) for item in task.get("validators", [])
+                    ) or "—",
+                    "job_id": task.get("job_id"),
+                }
+                desired[key] = (cells, (name, task_id, facts))
                 for validator in task.get("validators", []):
                     values = [validator.get("validator_id"), validator.get("model"),
                               validator.get("decided_by"),

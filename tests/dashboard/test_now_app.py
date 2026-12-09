@@ -62,3 +62,91 @@ def test_refresh_failure_and_quit(tmp_path):
                 await pilot.pause()
                 assert not app.is_running
     asyncio.run(run())
+
+
+def _flight_snapshot():
+    snapshot = _snapshot()
+    snapshot["in_flight"] = [{
+        "name": "plan-a", "tasks": [{
+            "id": "task-1", "status": "running", "wave": 2,
+            "phase": "coding", "elapsed_seconds": 12,
+            "validators": [{"validator_id": "review"}],
+        }],
+    }]
+    return snapshot
+
+
+def test_open_task_with_o_and_enter_and_escape_restores_row(tmp_path):
+    from snodo.dashboard.task_detail import TaskDetailScreen
+    from snodo.dashboard.widgets.flight import FlightTree
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app._snapshot_ready(_flight_snapshot())
+            tree = app.query_one("#now-flight", FlightTree)
+            tree.move_cursor(row=1, animate=False)
+            tree.focus()
+            selected = tree._row_locations.get_key(tree.cursor_row)
+            await pilot.press("o")
+            await pilot.pause()
+            screen = app.screen
+            assert isinstance(screen, TaskDetailScreen)
+            assert (screen.plan, screen.task_id) == ("plan-a", "task-1")
+            await pilot.press("escape")
+            await pilot.pause()
+            assert app.screen is app.screen_stack[0]
+            assert tree._row_locations.get_key(tree.cursor_row) == selected
+            await pilot.press("enter")
+            await pilot.pause()
+            assert isinstance(app.screen, TaskDetailScreen)
+            assert (app.screen.plan, app.screen.task_id) == ("plan-a", "task-1")
+    asyncio.run(run())
+
+
+def test_open_non_task_hints_and_other_tab_ignores_o(tmp_path):
+    from textual.widgets import Static
+    from snodo.dashboard.widgets.flight import FlightTree
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app._snapshot_ready(_flight_snapshot())
+            tree = app.query_one("#now-flight", FlightTree)
+            tree.move_cursor(row=0, animate=False)
+            tree.focus()
+            await pilot.press("o")
+            await pilot.pause()
+            assert "Select a task row, then press o" in app.query_one("#dashboard-status", Static).render().plain
+            assert app.screen is app.screen_stack[0]
+            await pilot.press("3")
+            await pilot.press("o")
+            await pilot.pause()
+            assert app.screen is app.screen_stack[0]
+    asyncio.run(run())
+
+
+def test_refresh_keeps_task_detail_open(tmp_path):
+    from snodo.dashboard.task_detail import TaskDetailScreen
+    from snodo.dashboard.widgets.flight import FlightTree
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app._snapshot_ready(_flight_snapshot())
+            tree = app.query_one("#now-flight", FlightTree)
+            tree.move_cursor(row=1, animate=False)
+            await pilot.press("o")
+            await pilot.pause()
+            detail = app.screen
+            changed = _flight_snapshot()
+            changed["in_flight"] = []
+            app._snapshot_ready(changed)
+            await pilot.pause()
+            assert app.screen is detail
+            assert isinstance(app.screen, TaskDetailScreen)
+            assert (detail.plan, detail.task_id) == ("plan-a", "task-1")
+    asyncio.run(run())

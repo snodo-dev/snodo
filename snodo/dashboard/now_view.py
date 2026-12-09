@@ -26,9 +26,9 @@ class NowView(Vertical):
     class TaskSelected(Message):
         """Forward a task activation without opening a detail view."""
 
-        def __init__(self, task_id: str) -> None:
+        def __init__(self, plan: str, task_id: str, facts: dict[str, Any]) -> None:
             super().__init__()
-            self.task_id = task_id
+            self.plan, self.task_id, self.facts = plan, task_id, facts
 
     def compose(self) -> ComposeResult:
         with Grid(id="now-tiles"):
@@ -77,4 +77,4 @@ class NowView(Vertical):
         self.query_one("#now-outcomes", OutcomesTable).filter(text)
 
     def on_flight_tree_task_selected(self, message: FlightTree.TaskSelected) -> None:
-        self.post_message(self.TaskSelected(message.task_id))
+        self.post_message(self.TaskSelected(message.plan, message.task_id, message.facts))
