@@ -26,7 +26,7 @@ def test_now_app_mounts_and_switches_tabs(tmp_path):
                 await pilot.pause()
                 tabs = app.query_one("#dashboard-tabs", TabbedContent)
                 assert tabs.active == "now"
-                for key, tab in (("2", "plans"), ("3", "gate"), ("1", "now")):
+                for key, tab in (("2", "plans"), ("3", "delivery"), ("4", "gate"), ("1", "now")):
                     await pilot.press(key)
                     await pilot.pause()
                     assert tabs.active == tab
@@ -149,4 +149,20 @@ def test_refresh_keeps_task_detail_open(tmp_path):
             assert app.screen is detail
             assert isinstance(app.screen, TaskDetailScreen)
             assert (detail.plan, detail.task_id) == ("plan-a", "task-1")
+    asyncio.run(run())
+
+
+def test_delivery_window_cycles_only_on_delivery_tab(tmp_path):
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("w")
+            assert app._delivery_days == 7
+            for expected in (30, 90, 7):
+                await pilot.press("3")
+                await pilot.press("w")
+                await pilot.pause()
+                assert app._delivery_days == expected
+                await pilot.press("1")
     asyncio.run(run())

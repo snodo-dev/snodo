@@ -21,6 +21,7 @@ from snodo.dashboard.task_detail import TaskDetailScreen
 from snodo.dashboard.theme import register_themes, switch_theme
 from snodo.dashboard.widgets.summary import HistoryView, PlansTable
 from snodo.dashboard.widgets.tile import StateChip
+from snodo.dashboard.widgets.delivery_view import DeliveryView
 
 
 class FilterScreen(ModalScreen[str | None]):
@@ -62,7 +63,9 @@ class NowApp(App[None]):
     BINDINGS = [
         Binding("1", "tab('now')", "Now", priority=True),
         Binding("2", "tab('plans')", "Plans", priority=True),
-        Binding("3", "tab('gate')", "Gate", priority=True),
+        Binding("3", "tab('delivery')", "Delivery", priority=True),
+        Binding("4", "tab('gate')", "Gate", priority=True),
+        Binding("w", "delivery_window", "Window", priority=True),
         Binding("o", "open_task", "Open task", priority=True),
         Binding("r", "refresh", "Refresh", priority=True),
         Binding("space", "freeze", "Freeze", priority=True),
@@ -85,6 +88,10 @@ class NowApp(App[None]):
         self._refreshing = False
         self._failure_notified = False
         self._filter_text = ""
+        self._delivery_days = 7
+        self._delivery_last_requested = 0.0
+        self._delivery_request_id = 0
+        self._delivery_data: dict | None = None
         register_themes(self)
 
     def compose(self) -> ComposeResult:
@@ -96,6 +103,8 @@ class NowApp(App[None]):
                 yield NowView()
             with TabPane("Plans", id="plans"):
                 yield PlansTable(id="plans-table")
+            with TabPane("Delivery", id="delivery"):
+                yield DeliveryView(id="delivery-view")
             with TabPane("Gate", id="gate"):
                 yield HistoryView(id="history-view")
         yield Static("Starting…", id="dashboard-status")
@@ -104,6 +113,7 @@ class NowApp(App[None]):
     def on_mount(self) -> None:
         self._request_snapshot()
         self.set_interval(2, self._request_snapshot)
+        self.set_interval(1, self._maybe_request_delivery)
 
     @work(thread=True, exclusive=True, group="snapshot")
     def _request_snapshot(self) -> None:
@@ -147,17 +157,60 @@ class NowApp(App[None]):
             except (TypeError, ValueError):
                 pass
         state = " · frozen" if self.frozen else ""
-        self.query_one("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1/2/3 tabs  r refresh  space freeze  ? help  q quit")
+        self.query_one("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1-4 tabs  r refresh  space freeze  ? help  q quit")
 
     def _update_status(self) -> None:
         status = self.query_one("#dashboard-status", Static)
         text = status.render().plain.replace(" · frozen", "")
         if self.frozen:
-            text = text.replace("  ·  1/2/3", " · frozen  ·  1/2/3")
+            text = text.replace("  ·  1-4 tabs", " · frozen  ·  1-4 tabs")
         status.update(text)
 
     def action_tab(self, tab_id: str) -> None:
         self.query_one("#dashboard-tabs", TabbedContent).active = tab_id
+        if tab_id == "delivery":
+            self._maybe_request_delivery(force=self._delivery_data is None)
+
+    def action_delivery_window(self) -> None:
+        if self.query_one("#dashboard-tabs", TabbedContent).active != "delivery":
+            return
+        self._delivery_days = {7: 30, 30: 90, 90: 7}[self._delivery_days]
+        self._delivery_data = None
+        self.query_one("#delivery-view", DeliveryView).update(f"Loading {self._delivery_days}d delivery…")
+        self._maybe_request_delivery(force=True)
+
+    def _maybe_request_delivery(self, force: bool = False) -> None:
+        import time
+        if not self.is_running or self.query_one("#dashboard-tabs", TabbedContent).active != "delivery":
+            return
+        now = time.monotonic()
+        if not force and now - self._delivery_last_requested < 10:
+            return
+        self._delivery_last_requested = now
+        self._delivery_request_id += 1
+        self._request_delivery(self._delivery_days, self._delivery_request_id)
+
+    @work(thread=True, exclusive=True, group="delivery")
+    def _request_delivery(self, days: int, request_id: int) -> None:
+        try:
+            from snodo.web.projects import Project
+            from snodo.web.routes_delivery import build_delivery
+            from pathlib import Path
+            result = build_delivery([Project(Path(self.project_root).name, Path(self.project_root))], days)
+        except Exception as exc:
+            self.call_from_thread(self._delivery_failed, request_id, str(exc))
+        else:
+            self.call_from_thread(self._delivery_ready, request_id, result)
+
+    def _delivery_ready(self, request_id: int, data: dict) -> None:
+        if request_id != self._delivery_request_id or self.query_one("#dashboard-tabs", TabbedContent).active != "delivery":
+            return
+        self._delivery_data = data
+        self.query_one("#delivery-view", DeliveryView).update_data(data)
+
+    def _delivery_failed(self, request_id: int, message: str) -> None:
+        if request_id == self._delivery_request_id and self.query_one("#dashboard-tabs", TabbedContent).active == "delivery":
+            self.query_one("#delivery-view", DeliveryView).update(f"Delivery data unavailable: {message}")
 
     def action_open_task(self) -> None:
         tabs = self.query_one("#dashboard-tabs", TabbedContent)

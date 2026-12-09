@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add a terminal Delivery tab mirroring web delivery metrics and charts. Fixes #1590
 - Expand terminal Plans rows into waves and tasks with statuses. Fixes #1589
 - Add a web dashboard Stats view for model token usage, performance, cost, and landed-work attribution. Fixes #1588
 - Rename the terminal dashboard History tab to Gate. Fixes #1587
