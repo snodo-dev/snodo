@@ -478,6 +478,19 @@ def test_recent_silent_running_task_is_not_stale(project):
     assert is_stale(row, snap["now"]) is False
 
 
+def test_live_pid_beats_a_silent_state_file(project):
+    """A recently started run with a live pid stays live without markers."""
+    now = time.time()
+    _write_task_state(project, "task_alpha", {
+        "task_id": "task_alpha", "status": "running", "started_at": now - 3600,
+        "pid": os.getpid(), "usage": [],
+    })
+    snap = collect_snapshot(str(project))
+    row = {r.run_id: r for r in snap["runs"]}["task_alpha"]
+    assert row.alive() is True
+    assert is_stale(row, snap["now"]) is False
+
+
 def test_bare_pid_only_keeps_a_recently_started_run_live(project):
     """A bare pid can be reused, so age limits its liveness evidence."""
     now = time.time()
