@@ -1,0 +1,19 @@
+intent: 'Make the dashboard Stats screen readable and trustworthy: show the per-model
+  figures as an aligned table in the terminal dashboard, keep the cache hit rate within
+  0 to 100 percent, and attribute landed tasks to the model that coded them so Landed
+  and First try fill in. The plan adds no new state, status, severity, halt type or
+  audit event, and the `snodo dashboard --json` and GET /api/stats shapes keep every
+  existing key.'
+name: stats-readability
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_cache-hit-rate-bounded
+  - 1.2_stats-model-table
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_landed-attribution
+  - 2.2_stats-readability-docs

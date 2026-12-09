@@ -1,0 +1,32 @@
+{
+  "tasks": {
+    "1.1_cache-hit-rate-bounded": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c52122d8945fc079"
+    },
+    "1.2_stats-model-table": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "19569a35072243da"
+    },
+    "2.1_landed-attribution": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ebc669c1225acb5d"
+    },
+    "2.2_stats-readability-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6fdb9cb41f0ce0a5"
+    }
+  },
+  "integration": {
+    "branch": "plan/stats-readability/integration",
+    "base_sha": "f6daec0b5ec58b2db73cbab967ca0c8f880f9d8f"
+  }
+}
