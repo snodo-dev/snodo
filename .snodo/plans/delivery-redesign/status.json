@@ -13,7 +13,7 @@
       "spec_hash": "3f52dc6290888a5c"
     },
     "3.1_delivery_compose": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a7a82cd562d6e169"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/delivery-redesign/integration",
-    "base_sha": "3d6abac1c170265edb3c0a8ff8650ea709d189d5"
+    "base_sha": "ba2091de80c5cb53e25977217c681b0134280d88"
   }
 }
