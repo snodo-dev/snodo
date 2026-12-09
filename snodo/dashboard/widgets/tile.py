@@ -67,7 +67,8 @@ class MetricTile(Vertical):
     """Show one metric and optionally a small series sparkline.
 
     ``update`` accepts a ``Tile`` snapshot (``value`` and ``note``) and an
-    optional sequence of ``HourPoint`` records. Values are rendered as given.
+    optional sequence of ``HourPoint`` records. Metric values are formatted for
+    display without changing the underlying snapshot data.
     """
 
     DEFAULT_CSS = """
@@ -106,7 +107,18 @@ class MetricTile(Vertical):
     ) -> None:
         """Refresh displayed content in place; ``None`` values use a dim dash."""
         value = data.get("value")
-        headline = "[dim]—[/]" if value is None else str(value)
+        if value is None:
+            headline = "[dim]—[/]"
+        elif self.title == "First try":
+            if isinstance(value, float):
+                number = f"{value:.2f}" if not value.is_integer() else f"{value:g}"
+            else:
+                number = str(value)
+            headline = f"{number}%"
+        elif self.title == "Cost" and isinstance(value, float) and not value.is_integer():
+            headline = f"{value:.2f}"
+        else:
+            headline = str(value)
         note = data.get("note")
         note_text = "[dim]—[/]" if note is None else str(note)
         if self.is_mounted:

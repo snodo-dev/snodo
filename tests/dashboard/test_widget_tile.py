@@ -57,3 +57,32 @@ def test_metric_tile_updates_values_and_sparkline_in_place():
             assert list(sparkline.data) == [4]
 
     asyncio.run(run())
+
+
+def test_metric_tile_formats_first_try_and_cost_for_display():
+    async def run():
+        class _MetricsApp(App):
+            def compose(self) -> ComposeResult:
+                yield MetricTile("First try", {"value": 77.41935483870968, "note": ""}, id="first-try")
+                yield MetricTile("Cost", {"value": 0.9689515986, "note": ""}, id="cost")
+                yield MetricTile("First try", {"value": 100, "note": ""}, id="whole")
+                yield MetricTile("Cost", {"value": None, "note": "missing"}, id="missing")
+
+        app = _MetricsApp()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            first_try = app.query_one("#first-try", MetricTile)
+            cost = app.query_one("#cost", MetricTile)
+            whole = app.query_one("#whole", MetricTile)
+            missing = app.query_one("#missing", MetricTile)
+            first_try.update({"value": 77.41935483870968, "note": ""})
+            cost.update({"value": 0.9689515986, "note": ""})
+            whole.update({"value": 100, "note": ""})
+            missing.update({"value": None, "note": "missing"})
+            assert _plain(first_try.query_one("#tile-value", Static)) == "77.42%"
+            assert _plain(cost.query_one("#tile-value", Static)) == "0.97"
+            assert _plain(whole.query_one("#tile-value", Static)) == "100%"
+            assert "—" in _plain(missing.query_one("#tile-value", Static))
+            assert _plain(missing.query_one("#tile-note", Static)) == "missing"
+
+    asyncio.run(run())

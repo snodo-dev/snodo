@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Format First try and Cost values in terminal dashboard tiles for at-a-glance readability. Fixes #1582
 - Document the terminal dashboard tile figures, plan status segments, and task detail screen with its live log. Fixes #1581
 - List `o` in terminal dashboard help and clarify that Enter opens task details on a task row. Fixes #1580
 - Open the selected Now-tab task detail and live log with `o` or Enter. Fixes #1579
