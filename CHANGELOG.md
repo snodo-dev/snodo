@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Show each resolved cloud service URL and its source in `snodo cloud status`, with an option to configure unset URLs. Fixes #1571
 - Clear old-server sign-in and sync refusals when changing the cloud base URL, with optional history resend. Fixes #1570
 - Add `snodo cloud set-base-url` to validate, atomically configure and report cloud service URLs. Fixes #1569
 - Stop cloud OAuth discovery and revocation from silently falling back on custom deployments. Fixes #1568

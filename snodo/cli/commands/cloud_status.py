@@ -94,3 +94,31 @@ def local_unsent_counts(summary: dict) -> dict[str, tuple[int, int]]:
         cursor = max(state.get_cursor(key), state.get_project_cursor(project_id))
         result[key] = (sum(1 for _ in events_after_cursor(audit_log, cursor)), head)
     return result
+
+
+CLOUD_URL_OPTIONS = {
+    "models": "--models-url",
+    "tunnel": "--tunnel-api-url",
+    "oauth_metadata": "--oauth-metadata-url",
+}
+
+
+def cloud_url_status_lines(config: dict) -> list[str]:
+    """Format resolved service URLs for the human-readable cloud status."""
+    from snodo.cloud_urls import resolve_cloud_urls
+
+    urls = resolve_cloud_urls(config)
+    lines = []
+    for service, resolved in urls.items():
+        label = "OAuth metadata" if service == "oauth_metadata" else service.capitalize()
+        url = resolved["url"]
+        source = resolved["source"]
+        if url is None:
+            option = CLOUD_URL_OPTIONS[service]
+            lines.append(
+                f"  {label} URL: not set ({source}); set with "
+                f"`snodo cloud set-base-url {option} <url>`"
+            )
+        else:
+            lines.append(f"  {label} URL: {url} ({source})")
+    return lines

@@ -352,7 +352,7 @@ def cloud_logout_command() -> int:
 def cloud_status_command() -> int:
     """Show cloud connection and sync state."""
     from snodo.cli.spinner import wave_while_silent
-    from snodo.config import ConfigManager, get_cloud_ingest_url
+    from snodo.config import ConfigManager
     from snodo.infrastructure.cloud_sync import CloudSyncState
 
     mgr = ConfigManager()
@@ -361,7 +361,6 @@ def cloud_status_command() -> int:
 
     api_key = cloud.get("api_key", "")
     sync_enabled = cloud.get("sync_enabled", False)
-    api_url = get_cloud_ingest_url(config)
     from snodo.infrastructure.cloud_oauth_store import load_oauth_state
     oauth = load_oauth_state()
     refresh_failed = False
@@ -386,7 +385,9 @@ def cloud_status_command() -> int:
         print(f"  Account/organisation: {org_id or 'unknown'}")
     if has_oauth and has_api_key:
         print("  OAuth login takes priority over the API key.")
-    print(f"  API URL:    {api_url}")
+    from snodo.cli.commands.cloud_status import cloud_url_status_lines
+    for line in cloud_url_status_lines(config):
+        print(line)
     print(f"  Sync:       {'enabled' if sync_enabled else 'disabled'}")
     if auth_method == "none":
         print("  Run: snodo cloud connect <api_key> or snodo cloud login")

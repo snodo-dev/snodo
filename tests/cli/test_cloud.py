@@ -394,6 +394,60 @@ class TestCloudStatus:
         assert "expires" in out
         assert all(secret not in out for secret in ("access-secret", "refresh-secret", "api-key-secret"))
 
+    @pytest.mark.parametrize(
+        ("cloud", "expected"),
+        [
+            (
+                {},
+                [
+                    "Ingest URL:", "(default)", "Lease URL:", "(derived)",
+                    "Liveness URL:", "Models URL:", "Tunnel URL:", "OAuth metadata URL:",
+                ],
+            ),
+            (
+                {"base_url": "https://self-hosted.example"},
+                [
+                    "Ingest URL: https://self-hosted.example (base)",
+                    "Lease URL:", "(derived)", "Liveness URL:",
+                    "Models URL: not set (unset); set with `snodo cloud set-base-url --models-url <url>`",
+                    "Tunnel URL: not set (unset); set with `snodo cloud set-base-url --tunnel-api-url <url>`",
+                    "OAuth metadata URL: not set (unset); set with `snodo cloud set-base-url --oauth-metadata-url <url>`",
+                ],
+            ),
+            (
+                {
+                    "api_url": "https://custom.example/ingest",
+                    "lease_url": "https://custom.example/lease",
+                    "models_url": "https://models.custom.example",
+                    "sync_enabled": False,
+                },
+                [
+                    "Ingest URL: https://custom.example/ingest (own key)",
+                    "Lease URL: https://custom.example/lease (own key)",
+                    "Liveness URL:", "(derived)",
+                    "Models URL: https://models.custom.example (own key)",
+                    "Tunnel URL: not set (unset); set with `snodo cloud set-base-url --tunnel-api-url <url>`",
+                    "OAuth metadata URL: not set (unset); set with `snodo cloud set-base-url --oauth-metadata-url <url>`",
+                ],
+            ),
+        ],
+    )
+    def test_status_lists_resolved_cloud_urls(self, cloud, expected, capsys):
+        from snodo.cli.commands.cloud_cmd import cloud_status_command
+
+        with patch("snodo.config.ConfigManager") as manager, patch(
+            "snodo.infrastructure.cloud_sync.CloudSyncState"
+        ) as state:
+            manager.return_value.load.return_value = {"cloud": cloud}
+            state.return_value.get_summary.return_value = {}
+            assert cloud_status_command() == 0
+
+        output = capsys.readouterr().out
+        for fragment in expected:
+            assert fragment in output
+        assert "  API URL:" not in output
+        assert "  Sync:" in output
+
     def test_connected_reports_key_method_without_key(self, capsys):
         from snodo.cli.commands.cloud_cmd import cloud_status_command
 
