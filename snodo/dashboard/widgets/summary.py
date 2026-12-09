@@ -58,12 +58,21 @@ class PlansTable(DataTable):
         self._plans = list(plans)
         self._sync()
 
-    def selected_plan(self) -> dict[str, Any] | None:
-        """Return the plan associated with the selected plan, wave, or task row."""
+    def selected_key(self) -> str | None:
+        """Return the key of the row under the cursor, if there is one."""
         if self.cursor_row is None or not self.row_count:
             return None
-        row_key = self._row_locations.get_key(self.cursor_row)
-        key = str(getattr(row_key, "value", row_key))
+        cell_key = self.coordinate_to_cell_key(Coordinate(self.cursor_row, 0))
+        if cell_key is None:
+            return None
+        row_key = cell_key.row_key
+        return str(getattr(row_key, "value", row_key))
+
+    def selected_plan(self) -> dict[str, Any] | None:
+        """Return the plan associated with the selected plan, wave, or task row."""
+        key = self.selected_key()
+        if key is None:
+            return None
         for plan in self._plans:
             name = str(plan.get("name") or "")
             if key in (f"plan:{name}",) or key.startswith((f"wave:{name}:", f"task:{name}:")):
@@ -98,7 +107,7 @@ class PlansTable(DataTable):
             self._sync()
 
     def _sync(self) -> None:
-        selected = self._row_locations.get_key(self.cursor_row) if self.row_count and self.cursor_row is not None else None
+        selected = self.selected_key()
         desired: dict[str, list[Any]] = {}
         active_plans: set[str] = set()
         active_waves: set[tuple[str, str]] = set()
@@ -158,10 +167,8 @@ class PlansTable(DataTable):
             for column, value in enumerate(cells):
                 if old[column] != value:
                     self.update_cell_at(Coordinate(row, column), value)
-        if selected is not None:
-            stable = str(getattr(selected, "value", selected))
-            if stable in self._keys:
-                self.move_cursor(row=self.get_row_index(self._keys[stable]), animate=False)
+        if selected is not None and selected in self._keys:
+            self.move_cursor(row=self.get_row_index(self._keys[selected]), animate=False)
 
 
 class HistoryView(Static):

@@ -159,3 +159,24 @@ def test_selected_plan_resolves_plan_wave_and_task_rows():
             table.move_cursor(row=2, animate=False)
             assert table.selected_plan() is plan
     asyncio.run(run())
+
+
+def test_selected_key_resolves_plan_wave_task_and_empty_rows():
+    async def run():
+        plan = {"name": "alpha", "waves": [{"id": "1", "tasks": ["a"]}], "tasks": {"a": "pending"}}
+        async with _Host([PlansTable()]).run_test() as pilot:
+            table = pilot.app.query_one(PlansTable)
+            assert table.selected_key() is None
+            table.update([plan])
+            await pilot.pause()
+            table.move_cursor(row=0, animate=False)
+            assert table.selected_key() == "plan:alpha"
+            await pilot.press("enter")
+            await pilot.pause()
+            table.move_cursor(row=1, animate=False)
+            assert table.selected_key() == "wave:alpha:1"
+            await pilot.press("enter")
+            await pilot.pause()
+            table.move_cursor(row=2, animate=False)
+            assert table.selected_key() == "task:alpha:1:a"
+    asyncio.run(run())
