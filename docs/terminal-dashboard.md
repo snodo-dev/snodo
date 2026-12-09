@@ -35,6 +35,13 @@ time, and available wave or phase details. Validator lines beneath a task show
 the validator, selected model, who decided the model, the selection probability
 when available, and the validator state.
 
+The recons table lists recon work that is running and recons that finished in the
+last 24 hours. Its **Recon** column shows the recon id, **Status** its current
+state, **Agents** the completed and total agent answers, **Age** the elapsed age,
+and **Query** the recon summary. Select a recon row and press `o` to open its
+question and agent answers as Markdown. To follow a running recon's log from a
+terminal, run `snodo logs <recon_id> --watch`.
+
 The waiting strip lists tasks that are waiting to run. Recent outcomes lists
 recent task results, including their status and available details. Use `/` to
 filter the in-flight and recent-outcome rows.
@@ -48,7 +55,7 @@ the queue associated with the plan. For a finished plan, its queue is inferred
 from when it ran. Updated is shown as a relative age when available. Use `/` to
 filter. Select a plan and press `Enter` to expand its waves; press `Enter` on a
 wave to expand its tasks and statuses. Press `o` on a plan, wave, or task row to
-open the plan's intent.
+open the plan's intent, shown as Markdown in the overlay.
 
 ## Delivery
 
@@ -93,7 +100,7 @@ included in the table's unattributed-task note.
 | `5` | Show Stats |
 | `w` | Cycle the 7d/30d/90d window on Delivery or Stats |
 | `↑` / `↓` | Move the selection |
-| `o` | Open task details in Now or plan intent in Plans |
+| `o` | Open task or recon details in Now, or plan intent in Plans |
 | `Enter` | Expand a plan or wave in Plans; open task details on a task row in Now |
 | `/` | Filter rows |
 | `Space` | Freeze or resume display updates |
