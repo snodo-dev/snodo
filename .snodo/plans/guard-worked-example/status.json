@@ -1,10 +1,14 @@
 {
   "tasks": {
     "1.1_guard-worked-example-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "69c08756de34ba27"
     }
+  },
+  "integration": {
+    "branch": "plan/guard-worked-example/integration",
+    "base_sha": "35189b8e62d699e848c88b46dc423dce129f46c7"
   }
 }
