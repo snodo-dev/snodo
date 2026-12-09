@@ -42,7 +42,7 @@ def test_deduplicates_jobs_and_tasks(tmp_path):
     assert model_stats(tmp_path, 1, NOW)["totals"]["calls"] == 1
 
 
-def test_window_uses_usage_timestamp_not_state_file_mtime(tmp_path):
+def test_window_and_mtime_bound(tmp_path):
     old = _record(timestamp="2025-12-01T00:00:00Z")
     _write(tmp_path, "jobs", "old", {"usage": [old]})
     _write(tmp_path, "jobs", "stale", {"usage": [_record()]}, NOW.timestamp() - 3 * 86400)
