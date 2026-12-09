@@ -83,11 +83,6 @@ def model_stats(project_path: str | Path, window_days: int, now: datetime | None
         except OSError:
             paths = []
         for path in paths:
-            try:
-                if not start.timestamp() <= path.stat().st_mtime <= current.timestamp():
-                    continue
-            except OSError:
-                continue
             records = _read(path).get("usage", [])
             if not isinstance(records, list):
                 continue
@@ -123,7 +118,12 @@ def model_stats(project_path: str | Path, window_days: int, now: datetime | None
             completed = _timestamp(states.get(task_id, {}).get("completed_at"))
             if completed is None or not start <= completed <= current:
                 continue
-            coders = task_coders.get(task_id, {})
+            task_refs = {task_id, task.get("task_ref", "")}
+            coders: dict[str, int] = defaultdict(int)
+            for recorded_id, models_for_task in task_coders.items():
+                if recorded_id in task_refs or recorded_id.rsplit(":", 1)[-1] == task_id or recorded_id.rsplit("/", 1)[-1] == task_id:
+                    for model, calls in models_for_task.items():
+                        coders[model] += calls
             if not coders:
                 unassigned += 1
                 continue

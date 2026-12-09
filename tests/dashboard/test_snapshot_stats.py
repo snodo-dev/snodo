@@ -42,11 +42,11 @@ def test_deduplicates_jobs_and_tasks(tmp_path):
     assert model_stats(tmp_path, 1, NOW)["totals"]["calls"] == 1
 
 
-def test_window_and_mtime_bound(tmp_path):
+def test_window_uses_usage_timestamp_not_state_file_mtime(tmp_path):
     old = _record(timestamp="2025-12-01T00:00:00Z")
     _write(tmp_path, "jobs", "old", {"usage": [old]})
     _write(tmp_path, "jobs", "stale", {"usage": [_record()]}, NOW.timestamp() - 3 * 86400)
-    assert model_stats(tmp_path, 1, NOW)["totals"]["calls"] == 0
+    assert model_stats(tmp_path, 1, NOW)["totals"]["calls"] == 1
     assert len(model_stats(tmp_path, 1, NOW)["by_day"]) == 1
 
 
@@ -62,6 +62,37 @@ def test_landed_attribution_first_try_and_unattributed_task(tmp_path, monkeypatc
     assert result["models"][0]["landed"] == 1
     assert result["models"][0]["first_try_landed"] == 1
     assert result["models"][0]["first_try_rate"] == 1
+    assert result["notes"][1].startswith("1 landed tasks")
+
+
+
+def test_landed_attribution_matches_plan_qualified_job_records(tmp_path, monkeypatch):
+    from snodo.dashboard.providers import DashboardDataProvider
+
+    tasks = [
+        {"task_id": "task-a", "task_ref": "plan-a:task-a", "status": "completed"},
+        {"task_id": "task-retried", "task_ref": "plan-a:task-retried", "status": "completed"},
+        {"task_id": "no-record", "task_ref": "plan-a:no-record", "status": "completed"},
+    ]
+    monkeypatch.setattr(DashboardDataProvider, "get_tasks", lambda self, _: tasks)
+    _write(tmp_path, "jobs", "old-job", {"usage": [
+        _record(task_id="plan-a:task-a", model="winner"),
+        _record(task_id="task-a", model="other"),
+        _record(task_id="plan-a:task-a", model="winner", timestamp="2026-01-10T10:01:00Z"),
+        _record(task_id="plan-a:task-retried", model="winner"),
+    ]}, NOW.timestamp() - 3 * 86400)
+
+    for task_id in ("task-a", "task-retried", "no-record"):
+        _write(tmp_path, "tasks", task_id, {"completed_at": NOW.isoformat(), "halt": {"attempts": {"total": 1}}})
+    attempt = tmp_path / ".snodo/tasks/task-retried/attempts/1.json"
+    attempt.parent.mkdir(parents=True)
+    attempt.write_text(json.dumps({"halt": {"status": "blocked"}}))
+
+    result = model_stats(tmp_path, 1, NOW)
+    models = {row["model"]: row for row in result["models"]}
+    assert models["winner"]["landed"] == 2
+    assert models["winner"]["first_try_landed"] == 1
+    assert models["other"]["landed"] == 0
     assert result["notes"][1].startswith("1 landed tasks")
 
 
