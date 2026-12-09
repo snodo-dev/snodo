@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from typing import TypedDict
 
 
@@ -117,8 +118,25 @@ def build_run_snapshot(
         statuses = {task_id: str(task_map.get(task_id, "pending")) for task_id in ordered}
         for task_id in ordered:
             task_plan[task_id] = name
-        live_ids = [tid for tid, status in statuses.items() if status in {"in_progress", "running", "queued", "pending"}]
-        if not live_ids:
+        running_now = any(status in {"in_progress", "running"} for status in statuses.values())
+        activity_stamps: list[float] = []
+        for task_id in ordered:
+            run = runs_by_task.get(task_id)
+            job = jobs_by_task.get(task_id) or jobs_by_task.get(f"{name}:{task_id}")
+            for value in (
+                _value(run, "started_at") if run else None,
+                _value(run, "completed_at") if run else None,
+                _call(run, "last_moved") if run else None,
+                (job or {}).get("started_at"), (job or {}).get("completed_at"),
+            ):
+                stamp = _timestamp(value)
+                if stamp is not None:
+                    activity_stamps.append(stamp)
+        updated = _timestamp(plan.get("updated_at"))
+        if updated is not None:
+            activity_stamps.append(updated)
+        last_activity = max(activity_stamps, default=None)
+        if not running_now and (last_activity is None or now - last_activity > 24 * 60 * 60):
             continue
 
         task_rows: list[TaskProgress] = []
@@ -144,7 +162,11 @@ def build_run_snapshot(
             "elapsed_seconds": max(0.0, now - min(stamps)) if stamps else None,
             "segments": [{"status": statuses[task_id]} for task_id in ordered],
             "tasks": task_rows,
+            "_last_activity": last_activity if last_activity is not None else float("-inf"),
         })
+    in_flight.sort(key=lambda row: (-row["_last_activity"], row["name"]))
+    for row in in_flight:
+        del row["_last_activity"]
 
     waiting = []
     for item in (liveness.get("attention") or {}).get("awaiting", []) or []:
@@ -217,6 +239,18 @@ def _value(record: object, key: str):
 
 def _number(value: object) -> float | None:
     return float(value) if isinstance(value, (int, float)) else None
+
+
+def _timestamp(value: object) -> float | None:
+    number = _number(value)
+    if number is not None:
+        return number
+    if isinstance(value, str):
+        try:
+            return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return None
+    return None
 
 
 def _float(value: str | None) -> float | None:

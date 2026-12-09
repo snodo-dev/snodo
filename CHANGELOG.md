@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Show only recently active or currently running plans in the Now tab, ordered by latest activity. Fixes #1609
 - Use Textual’s public API to expose the selected Plans row key. Fixes #1607
 - Document the Now-tab recons table, recon details and logs, and Markdown plan intent overlay. Fixes #1606
 - Open a recon from the Now tab and read its question and agent answers as Markdown. Fixes #1605

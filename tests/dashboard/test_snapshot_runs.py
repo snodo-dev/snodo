@@ -30,7 +30,7 @@ def test_running_plan_with_validator_progress_and_queue():
 
 
 def test_plan_without_validator_lines_has_no_entries():
-    result = build_run_snapshot({"runs_all": []}, [{"name": "p", "waves": [],
+    result = build_run_snapshot({"runs_all": []}, [{"name": "p", "waves": [], "updated_at": NOW,
                                 "tasks": {"t": "queued"}}], [], {}, NOW)
     assert result["in_flight"][0]["tasks"][0]["validators"] == []
 
@@ -60,3 +60,44 @@ def test_waiting_and_recent_outcomes_use_recorded_values():
     assert result["outcomes"][1]["outcome"] == "failed"
     assert result["outcomes"][1]["validator"] == "guard"
     assert result["outcomes"][1]["cost"] == 1.5
+
+
+def test_in_flight_includes_recent_activity_and_excludes_old_pending_plans():
+    plans = [
+        {"name": "recent", "tasks": {"a": "completed"}, "waves": []},
+        {"name": "old", "tasks": {"b": "pending"}, "waves": []},
+        {"name": "unfinished", "tasks": {"c": "pending"}, "waves": []},
+    ]
+    runs = [
+        {"kind": "task", "run_id": "a", "status": "completed",
+         "started_at": NOW - 3600, "completed_at": NOW - 3500},
+        {"kind": "task", "run_id": "b", "status": "failed",
+         "started_at": NOW - 3 * 86400, "completed_at": NOW - 3 * 86400 + 10},
+    ]
+    result = build_run_snapshot({"runs_all": runs}, plans, [], {}, NOW)
+    assert [plan["name"] for plan in result["in_flight"]] == ["recent"]
+
+
+def test_running_task_is_included_regardless_of_age():
+    result = build_run_snapshot(
+        {"runs_all": [{"kind": "task", "run_id": "a", "status": "running",
+                       "started_at": NOW - 30 * 86400}]},
+        [{"name": "long-running", "tasks": {"a": "in_progress"}, "waves": []}],
+        [], {}, NOW,
+    )
+    assert [plan["name"] for plan in result["in_flight"]] == ["long-running"]
+
+
+def test_in_flight_orders_by_latest_activity_then_name():
+    plans = [
+        {"name": "zeta", "tasks": {"z": "completed"}, "waves": []},
+        {"name": "beta", "tasks": {"b": "completed"}, "waves": []},
+        {"name": "alpha", "tasks": {"a": "completed"}, "waves": []},
+    ]
+    runs = [
+        {"kind": "task", "run_id": "z", "status": "completed", "completed_at": NOW - 100},
+        {"kind": "task", "run_id": "b", "status": "completed", "completed_at": NOW - 50},
+        {"kind": "task", "run_id": "a", "status": "completed", "completed_at": NOW - 50},
+    ]
+    result = build_run_snapshot({"runs_all": runs}, plans, [], {}, NOW)
+    assert [plan["name"] for plan in result["in_flight"]] == ["alpha", "beta", "zeta"]
