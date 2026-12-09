@@ -180,3 +180,42 @@ def test_selected_key_resolves_plan_wave_task_and_empty_rows():
             table.move_cursor(row=2, animate=False)
             assert table.selected_key() == "task:alpha:1:a"
     asyncio.run(run())
+
+
+def test_plans_table_expanded_rows_follow_parent_order_and_refresh_preserves_selection():
+    async def run():
+        plans = [
+            {"name": "A", "waves": [{"id": "1", "tasks": ["a"]}, {"id": "2", "tasks": ["b"]}], "tasks": {"a": "pending", "b": "pending"}},
+            {"name": "B", "waves": [{"id": "1", "tasks": []}], "tasks": {}},
+            {"name": "C", "tasks": {}},
+        ]
+        async with _Host([PlansTable()]).run_test() as pilot:
+            table = pilot.app.query_one(PlansTable)
+            table.update(plans)
+            await pilot.pause()
+            table.move_cursor(row=0, animate=False)
+            await pilot.press("enter")
+            await pilot.pause()
+            assert [str(key.value) for key in table.rows] == ["plan:A", "wave:A:1", "wave:A:2", "plan:B", "plan:C"]
+            assert table.selected_key() == "plan:A"
+            table.move_cursor(row=1, animate=False)
+            await pilot.press("enter")
+            await pilot.pause()
+            assert [str(key.value) for key in table.rows] == ["plan:A", "wave:A:1", "task:A:1:a", "wave:A:2", "plan:B", "plan:C"]
+            table.move_cursor(row=0, animate=False)
+            await pilot.press("enter")
+            await pilot.pause()
+            assert [str(key.value) for key in table.rows] == ["plan:A", "plan:B", "plan:C"]
+            table.move_cursor(row=1, animate=False)
+            selected = table.selected_key()
+            table.update(plans)
+            await pilot.pause()
+            assert table.selected_key() == selected
+            assert [str(key.value) for key in table.rows] == ["plan:A", "plan:B", "plan:C"]
+            table.move_cursor(row=0, animate=False)
+            await pilot.press("enter")
+            await pilot.pause()
+            table.update([*plans, {"name": "D", "tasks": {}}])
+            await pilot.pause()
+            assert [str(key.value) for key in table.rows] == ["plan:A", "wave:A:1", "wave:A:2", "plan:B", "plan:C", "plan:D"]
+    asyncio.run(run())

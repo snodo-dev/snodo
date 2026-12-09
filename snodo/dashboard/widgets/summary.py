@@ -167,6 +167,15 @@ class PlansTable(DataTable):
             for column, value in enumerate(cells):
                 if old[column] != value:
                     self.update_cell_at(Coordinate(row, column), value)
+        desired_order = list(desired)
+        current_order = [str(getattr(key, "value", key)) for key in self.rows]
+        if current_order != desired_order:
+            scroll_x, scroll_y = self.scroll_offset
+            self.clear()
+            self._keys.clear()
+            for key, cells in desired.items():
+                self._keys[key] = self.add_row(*cells, key=key)
+            self.scroll_to(scroll_x, scroll_y, animate=False, immediate=True)
         if selected is not None and selected in self._keys:
             self.move_cursor(row=self.get_row_index(self._keys[selected]), animate=False)
 
