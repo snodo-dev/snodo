@@ -7,6 +7,7 @@ from snodo.cli.json_output import schema_name
 from snodo.dashboard import snapshot_history, snapshot_metrics, snapshot_runs, snapshot_tiles
 from snodo.dashboard.providers import DashboardDataProvider
 from snodo.dashboard.snapshot_plans import build_plan_rows
+from snodo.dashboard.snapshot_recons import build_recon_rows
 
 
 def build_snapshot(project_root: str | Path, provider=None) -> dict:
@@ -19,8 +20,9 @@ def build_snapshot(project_root: str | Path, provider=None) -> dict:
         "project": getattr(provider, "project_name", root.name),
         "header": None, "tiles": None, "in_flight": None,
         "waiting": None, "outcomes": None, "plans": None,
-        "history": None, "notes": [],
+        "history": None, "recons": None, "notes": [],
     }
+    result["recons"] = _section(result, "recons", lambda: build_recon_rows(root))
     plans = _section(result, "plans", provider.get_plans)
     liveness = _section(result, "liveness", provider.get_liveness_snapshot)
     if plans is not None and liveness is not None:

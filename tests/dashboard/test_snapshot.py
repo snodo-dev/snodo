@@ -21,6 +21,7 @@ def test_snapshot_is_json_friendly_and_has_project_sections(tmp_path):
     assert snapshot["waiting"] == snapshot["outcomes"] == []
     assert snapshot["plans"][0]["name"] == "sample"
     assert snapshot["history"]["delivery"] is not None
+    assert snapshot["recons"] == []
 
 
 def test_failed_builder_is_none_and_reported(tmp_path, monkeypatch):
