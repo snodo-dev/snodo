@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Follow running recon logs in the detail view, refresh agent answers as they complete, and show recon age in clock format. Fixes #1612
 - Populate the Now-tab recons table Age and Query columns from snapshot data. Fixes #1611
 - Count only live runs in the dashboard header and In flight tile. Fixes #1610
 - Show only recently active or currently running plans in the Now tab, ordered by latest activity. Fixes #1609
