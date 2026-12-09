@@ -1,0 +1,27 @@
+intent: 'Show recons on the terminal dashboard''s Now tab and let `o` open them, and
+  render long-form text as markdown: a plan''s intent in the plan overlay and each
+  recon agent''s answer in a new recon overlay. The plan adds no new state, status,
+  severity, halt type or audit event; `snodo dashboard --json` gains one additive
+  key (recons) and keeps every existing key.'
+name: now-recons-and-markdown
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_recon-rows-data
+  - 1.2_plan-intent-markdown
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_now-recons-table
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_recon-detail-screen
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_recons-markdown-docs

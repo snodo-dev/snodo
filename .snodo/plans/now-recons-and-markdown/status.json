@@ -1,0 +1,38 @@
+{
+  "tasks": {
+    "1.1_recon-rows-data": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a5a3b093b6d7c6a0"
+    },
+    "1.2_plan-intent-markdown": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d21d675a839c467a"
+    },
+    "2.1_now-recons-table": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1ff5482c4d8d0af9"
+    },
+    "3.1_recon-detail-screen": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7fe5ff9e08309537"
+    },
+    "4.1_recons-markdown-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d36a9f4f9576a793"
+    }
+  },
+  "integration": {
+    "branch": "plan/now-recons-and-markdown/integration",
+    "base_sha": "ab263f0987d3539bae8b6f3097ba0776742282f7"
+  }
+}
