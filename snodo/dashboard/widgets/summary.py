@@ -7,7 +7,7 @@ from typing import Any
 
 from rich.text import Text
 from textual.coordinate import Coordinate
-from textual.widgets import DataTable, Static
+from textual.widgets import DataTable
 
 from snodo.dashboard.widgets.flight import _GLYPHS
 
@@ -180,58 +180,12 @@ class PlansTable(DataTable):
             self.move_cursor(row=self.get_row_index(self._keys[selected]), animate=False)
 
 
-class HistoryView(Static):
-    """Delivery summary, validator send-backs, and newest gate records."""
-
-    def __init__(self, **kwargs: Any):
-        super().__init__(**kwargs)
-        self._delivery: dict[str, Any] = {}
-        self._gates: dict[str, Any] = {}
-        self._rendered = None
-
-    def update(self, section: dict[str, Any]) -> None:  # type: ignore[override]
-        # Accept either the combined snapshot or one history section at a time.
-        if "delivery" in section or "gates" in section:
-            delivery = section.get("delivery", self._delivery)
-            gates = section.get("gates", self._gates)
-        elif "median_flow_seconds" in section:
-            delivery, gates = section, self._gates
-        else:
-            delivery, gates = self._delivery, section
-        self._delivery, self._gates = dict(delivery), dict(gates)
-        rendered = self._content()
-        if rendered != self._rendered:
-            self._rendered = rendered
-            super().update(rendered)
-
-    def _content(self) -> Text:
-        delivery, gates = self._delivery, self._gates
-        validators = gates.get("by_validator") or []
-        records = gates.get("records") or []
-        if not delivery and not gates:
-            return Text("No history yet.")
-        text = Text()
-        text.append("Delivery\n", style="bold")
-        cards = [
-            ("Landed", delivery.get("landed")),
-            ("Typical flow time", _duration(delivery.get("median_flow_seconds"))),
-            ("First try", _percent(delivery.get("first_try_rate"))),
-            ("Efficiency", _percent(delivery.get("efficiency"))),
-        ]
-        text.append("  " + "   ·   ".join(f"{label}: {value if value is not None else '—'}" for label, value in cards) + "\n\n")
-        text.append("Validators caught\n", style="bold")
-        maximum = max((int(item.get("count") or 0) for item in validators), default=0)
-        if not validators:
-            text.append("  —\n")
-        for item in validators:
-            count = int(item.get("count") or 0)
-            text.append(f"  {item.get('validator') or '—':<20} {'▰' * (round(count / maximum * 16) if maximum else 0)} {count}\n")
-        text.append("\nNewest send-backs\n", style="bold")
-        if not records:
-            text.append("  —\n")
-        for record in records:
-            text.append(f"  {record.get('time') or '—'}  {record.get('task_id') or '—'}  {record.get('stopping_validator') or '—'}  {record.get('outcome') or '—'}\n")
-        return text
+def __getattr__(name: str):
+    """Provide the deprecated HistoryView import as a compatibility alias."""
+    if name == "HistoryView":
+        from snodo.dashboard.widgets.gate_view import GateView
+        return GateView
+    raise AttributeError(name)
 
 
 def _duration(value: Any) -> str | None:

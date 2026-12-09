@@ -40,12 +40,13 @@ def test_history_updates_and_empty_case():
         async with _Host([view]).run_test() as pilot:
             view.update({})
             await pilot.pause()
-            assert "No history yet" in view.render().plain
+            from textual.widgets import Static
+            assert "Nothing needs action" in view.query_one("#gate-headline", Static).render().plain
             view.update({"delivery": {"landed": 3, "median_flow_seconds": None, "first_try_rate": .5, "efficiency": None}, "gates": {"by_validator": [{"validator": "tests", "count": 2}], "records": [{"time": "now", "task_id": "task-1", "stopping_validator": "tests", "outcome": "sent_back"}]}})
             await pilot.pause()
-            rendered = view.render().plain
-            assert "3" in rendered and "tests" in rendered and "task-1" in rendered
-            assert "—" in rendered
+            rendered = " ".join(widget.render().plain for widget in view.children if isinstance(widget, Static))
+            assert "Nothing needs action" in rendered and "tests" in rendered and "task-1" in view.query_one("#gate-table").get_row_at(0)[1]
+            assert "2" in rendered
     asyncio.run(run())
 
 

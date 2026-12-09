@@ -22,7 +22,8 @@ from snodo.dashboard.recon_detail import ReconDetailScreen
 from snodo.dashboard.widgets.recons import ReconsTable
 from snodo.dashboard.plan_intent import PlanIntentScreen
 from snodo.dashboard.theme import register_themes, switch_theme
-from snodo.dashboard.widgets.summary import HistoryView, PlansTable
+from snodo.dashboard.widgets.summary import PlansTable
+from snodo.dashboard.widgets.gate_view import GateView
 from snodo.dashboard.widgets.tile import StateChip
 from snodo.dashboard.widgets.delivery_view import DeliveryView
 from snodo.dashboard.widgets.stats_view import StatsView
@@ -69,6 +70,7 @@ class NowApp(App[None]):
         Binding("2", "tab('plans')", "Plans", priority=True),
         Binding("3", "tab('delivery')", "Delivery", priority=True),
         Binding("4", "tab('gate')", "Gate", priority=True),
+        Binding("a", "gate_all", "All send-backs", priority=True),
         Binding("5", "tab('stats')", "Stats", priority=True),
         Binding("w", "window", "Window", priority=True),
         Binding("o", "open_task", "Open", priority=True),
@@ -116,7 +118,7 @@ class NowApp(App[None]):
             with TabPane("Delivery", id="delivery"):
                 yield DeliveryView(id="delivery-view")
             with TabPane("Gate", id="gate"):
-                yield HistoryView(id="history-view")
+                yield GateView(id="history-view")
             with TabPane("Stats", id="stats"):
                 yield StatsView(id="stats-view")
         yield Static("Starting…", id="dashboard-status")
@@ -168,7 +170,7 @@ class NowApp(App[None]):
         plans = self._dashboard_query("#plans-table", PlansTable)
         plans.update(snapshot.get("plans") or [])
         plans.filter(self._filter_text)
-        self._dashboard_query("#history-view", HistoryView).update(snapshot.get("history") or {})
+        self._dashboard_query("#history-view", GateView).update(snapshot.get("history") or {})
         generated = snapshot.get("generated_at")
         age = "just now"
         if generated:
@@ -210,8 +212,14 @@ class NowApp(App[None]):
                 return
             if tab_id == "plans":
                 self._dashboard_query("#plans-table", PlansTable).focus()
+            elif tab_id == "gate":
+                self._dashboard_query("#gate-table").focus()
 
         self.call_after_refresh(focus_plans)
+
+    def action_gate_all(self) -> None:
+        if self._dashboard_query("#dashboard-tabs", TabbedContent).active == "gate":
+            self._dashboard_query("#history-view", GateView).toggle_all()
 
     def action_delivery_window(self) -> None:
         if self._dashboard_query("#dashboard-tabs", TabbedContent).active != "delivery":

@@ -363,3 +363,27 @@ def test_recons_binding_does_nothing_off_now_tab(tmp_path):
             assert app.query_one("#dashboard-tabs", TabbedContent).active == "plans"
 
     asyncio.run(run())
+
+
+def test_gate_tab_focuses_table_and_a_toggles_all_rows(tmp_path):
+    async def run():
+        records = [
+            {"time": "2026-12-09T10:00:00Z", "task_id": "open", "plan": "p", "resolution": "needs_action"},
+            {"time": "2026-12-09T09:00:00Z", "task_id": "done", "plan": "p", "resolution": "obsolete"},
+        ]
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app._snapshot_ready({**_snapshot(), "history": {"gates": {"records": records}}})
+            await pilot.press("4")
+            await pilot.pause()
+            table = app.query_one("#gate-table")
+            assert table.has_focus
+            assert table.row_count == 1
+            await pilot.press("a")
+            await pilot.pause()
+            assert table.row_count == 2
+            await pilot.press("a")
+            await pilot.pause()
+            assert table.row_count == 1
+    asyncio.run(run())
