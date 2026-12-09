@@ -7,7 +7,7 @@ SHELL = Path(__file__).parents[2] / "snodo" / "web" / "static" / "index.html"
 def test_static_shell_has_views_and_hash_navigation() -> None:
     html = SHELL.read_text(encoding="utf-8")
 
-    for name in ("now", "delivery", "gates", "plans"):
+    for name in ("now", "delivery", "stats", "gates", "plans"):
         assert f'id="view-{name}"' in html
         assert f'data-view="{name}"' in html
         assert f'data-hash="#/{name}"' in html

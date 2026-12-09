@@ -108,6 +108,7 @@
     <nav aria-label="Dashboard views">
       <button type="button" data-view="now" data-hash="#/now">Now</button>
       <button type="button" data-view="delivery" data-hash="#/delivery">Delivery</button>
+      <button type="button" data-view="stats" data-hash="#/stats">Stats</button>
       <button type="button" data-view="gates" data-hash="#/gates">Gates</button>
       <button type="button" data-view="plans" data-hash="#/plans">Plans</button>
       <button type="button" data-view="protocol" data-hash="#/protocol">Protocol</button>
@@ -119,6 +120,7 @@
   <main>
     <section class="view" id="view-now" aria-label="Now"></section>
     <section class="view" id="view-delivery" aria-label="Delivery" hidden></section>
+    <section class="view" id="view-stats" aria-label="Stats" hidden></section>
     <section class="view" id="view-gates" aria-label="Gates" hidden></section>
     <section class="view" id="view-plans" aria-label="Plans" hidden></section>
     <section class="view" id="protocol-view" aria-label="Protocol" hidden></section>
@@ -132,7 +134,7 @@
   <script src="/static/protocol-savebar.js"></script>
   <script>
     (() => {
-      const names = ["now", "delivery", "gates", "plans", "protocol"];
+      const names = ["now", "delivery", "stats", "gates", "plans", "protocol"];
       const loaded = new Set(["protocol"]);
       const failed = new Set();
       const rendered = new Set();

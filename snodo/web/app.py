@@ -24,6 +24,7 @@ from snodo.web.routes_now import handler as now_handler
 from snodo.web.routes_plans import handler as plans_handler
 from snodo.web.routes_protocol import handler as protocol_handler, save_handler as protocol_handler_save, write_handler as protocol_handler_write
 from snodo.web.routes_spec import handler as spec_handler
+from snodo.web.routes_stats import handler as stats_handler
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -107,6 +108,7 @@ def create_app(projects: Iterable[Project]) -> Starlette:
         Route("/api/protocol/preview", protocol_handler_write, methods=["POST"]),
         Route("/api/protocol/save", protocol_handler_save, methods=["POST"]),
         Route("/api/delivery", delivery_handler, methods=["GET", "HEAD"]),
+        Route("/api/stats", stats_handler, methods=["GET", "HEAD"]),
         Route("/api/gates", gates_handler, methods=["GET", "HEAD"]),
         Route("/", _index_handler, methods=["GET", "HEAD"]),
         Mount("/static", app=StaticFiles(directory=_STATIC_DIR, check_dir=False), name="static"),

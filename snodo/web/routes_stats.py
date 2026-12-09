@@ -1,0 +1,34 @@
+"""Read-only aggregate model usage statistics across dashboard projects."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from starlette.concurrency import run_in_threadpool
+from starlette.responses import JSONResponse
+
+from snodo.dashboard.snapshot_stats import merge_model_stats, model_stats
+
+
+async def handler(request: Any) -> JSONResponse:
+    """Return bounded model statistics for each project and their merged total."""
+    if request.method != "GET":
+        return JSONResponse({"error": "Method not allowed"}, status_code=405)
+    days = request.query_params.get("days", "7")
+    if days not in {"7", "30", "90"}:
+        return JSONResponse({"error": "days must be 7, 30 or 90"}, status_code=400)
+    window_days = int(days)
+
+    def collect(projects: list[Any]) -> dict[str, Any]:
+        rows = [
+            {"name": project.name, "stats": model_stats(project.path, window_days)}
+            for project in projects
+        ]
+        return {
+            "window_days": window_days,
+            "projects": rows,
+            "totals": merge_model_stats([row["stats"] for row in rows]),
+        }
+
+    result = await run_in_threadpool(collect, request.app.state.projects)
+    return JSONResponse(result)

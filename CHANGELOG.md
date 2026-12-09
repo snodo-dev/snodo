@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add a web dashboard Stats view for model token usage, performance, cost, and landed-work attribution. Fixes #1588
 - Rename the terminal dashboard History tab to Gate. Fixes #1587
 - Show plan progress counts, readable delivery, queue, and relative update age in the terminal Plans table. Fixes #1586
 - Add a bounded read-only model usage, performance, and landed-work stats builder for dashboards. Fixes #1585

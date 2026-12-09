@@ -1,0 +1,23 @@
+/* Stats-specific layout; colours come from the page shell. */
+.stats-windows { display: flex; gap: .5rem; margin-bottom: 1rem; }
+.stats-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.stats-card, .stats-block { min-width: 0; padding: 1rem; border: 1px solid var(--border); border-radius: .75rem; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.stats-card { display: flex; flex-direction: column; gap: .4rem; }
+.stats-card-label, .stats-note { color: var(--muted); font-size: .85rem; }
+.stats-card strong { color: var(--text); font-size: clamp(1.3rem, 3vw, 1.8rem); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stats-block { margin-bottom: .75rem; }
+.stats-block h2 { margin: 0 0 .75rem; color: var(--text); font-size: 1rem; }
+.stats-chart { display: grid; grid-template-columns: repeat(var(--stats-day-count, 1), minmax(0, 1fr)); align-items: end; gap: clamp(.15rem, 1vw, .65rem); min-height: 11rem; overflow-x: auto; padding: .5rem 0; border-bottom: 1px solid var(--border); }
+.stats-day { display: grid; grid-template-rows: auto 8rem auto; align-items: end; gap: .25rem; min-width: 0; text-align: center; }
+.stats-day-total, .stats-day-label { color: var(--muted); font-size: .65rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats-bar { display: flex; align-items: end; justify-content: center; gap: 1px; height: 100%; }
+.stats-bar span { width: min(.7rem, 40%); min-height: 1px; border-radius: .2rem .2rem 0 0; }
+.stats-input-bar { background: var(--accent); }
+.stats-output-bar { background: var(--flow-risk); }
+.stats-table-scroll { max-width: 100%; overflow-x: auto; }
+.stats-table { min-width: 66rem; font-variant-numeric: tabular-nums; }
+.stats-table th, .stats-table td { padding: .65rem .55rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.stats-table th:not(:first-child), .stats-table td:not(:first-child) { text-align: right; }
+.stats-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
+.stats-note { margin: .65rem 0 0; }
+@media (max-width: 560px) { .stats-card { padding: .75rem; } }
