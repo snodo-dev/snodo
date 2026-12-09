@@ -2,6 +2,10 @@
 
 ## 0.33
 
+### Dashboard
+
+The terminal dashboard tiles show in-flight tasks, landed tasks and hourly counts for the last 24 hours, first-try rate, and recorded cost. Plan bars use colored task-status segments, and `o` or `Enter` opens a selected task's details and live log in Now. See the [terminal dashboard guide](terminal-dashboard.md).
+
 ### Self-hosted cloud URLs
 
 Configure a deployment with `snodo cloud set-base-url`, inspect per-service URLs and their source with `snodo cloud status`, and see which services need explicit URLs on a custom deployment. Changing the ingest server clears stored sign-in and sync refusals while preserving cursors by default. See [self-hosted cloud configuration](configuration.md#self-hosted-cloud) and the [command reference](command-reference.md#project-configuration-and-services).
