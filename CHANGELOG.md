@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document `cloud.base_url`, service URL resolution, self-hosted requirements, and cloud state changes. Fixes #1573
 - List running `snodo serve` process IDs that keep old links after changing the cloud base URL. Fixes #1572
 - Show each resolved cloud service URL and its source in `snodo cloud status`, with an option to configure unset URLs. Fixes #1571
 - Clear old-server sign-in and sync refusals when changing the cloud base URL, with optional history resend. Fixes #1570

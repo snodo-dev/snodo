@@ -364,7 +364,8 @@ Older `llm.wave.max_tokens` and `llm.wave.temperature` keys are migrated to
 | Key | Default | Description |
 |---|---|---|
 | `cloud.api_key` | `""` | Optional API-key credential for cloud admission, audit sync and liveness. A usable OAuth login takes precedence; sync falls back to this key if OAuth refresh fails. |
-| `cloud.api_url` | `https://api.snodo.dev` | Cloud API base for audit ingest. |
+| `cloud.base_url` | unset | Base URL for a cloud deployment. Each service uses its own configured key first, then this base where applicable, then its default. |
+| `cloud.api_url` | `https://api.snodo.dev` | Audit ingest URL; takes precedence over `cloud.base_url`. |
 | `cloud.tunnel_api_url` | `https://app.snodo.dev` | Cloud app base for tunnel provisioning; independent of `api_url`. |
 | `cloud.oauth_metadata_url` | `https://mcp-auth.snodo.dev/.well-known/oauth-authorization-server` | HTTPS OAuth authorization-server metadata URL. |
 | `cloud.sync_enabled` | `false` | Enable cloud audit sync when an API key or OAuth login is available. |
@@ -404,8 +405,7 @@ switch. `snodo cloud logout` performs the same best-effort OAuth sign-out while
 retaining the configured API key. `snodo cloud disconnect` clears both
 credentials and disables sync. Access tokens are refreshed when near expiry; when refresh cannot
 provide a usable credential, cloud requests cannot proceed until sign-in is
-completed again unless an API key is configured for sync fallback. The URL
-overrides are optional and normally need not be configured.
+completed again unless an API key is configured for sync fallback. The URL overrides are optional on the public deployment. See [Self-hosted cloud](#self-hosted-cloud) for service URL requirements.
 
 OAuth discovery, registration, authorization, code exchange, refresh, and (when
 advertised) revocation use HTTPS endpoints provided by the authorization-server
@@ -427,6 +427,14 @@ while a run is executing. `snodo cloud status` reports per-session pending
 counts and the last sync error. If a session is marked as refused/blocked,
 `snodo cloud status` directs you to retry with `snodo cloud sync --all --force`;
 the force option explicitly retries refused sessions.
+
+### Self-hosted cloud
+
+Set the deployment URLs with `snodo cloud set-base-url <url>`; see the [command reference](command-reference.md#project-configuration-and-services). Ingest resolves from `cloud.api_url`, then `cloud.base_url`, then the public default. Lease and liveness use their own configured URL first, then derive from resolved ingest. Models, tunnel, and OAuth metadata resolve from their own keys and use public defaults only when ingest resolves to the default deployment. A deployment is custom when its resolved ingest URL differs from `https://api.snodo.dev`; configure `cloud.models_url`, `cloud.tunnel_api_url`, and `cloud.oauth_metadata_url` for that deployment to use those services.
+
+`snodo cloud status` shows each service URL and its source, and gives the option to set for any unset service. The setter validates absolute HTTPS URLs (HTTP is accepted for loopback only), rejects credentials, query strings, and fragments, and supports `--lease-url`, `--liveness-url`, `--models-url`, `--tunnel-api-url`, `--oauth-metadata-url`, and `--dry-run`. A dry run reports what would change without writing configuration. When the resolved ingest URL changes, stored sign-in (including its registered client id) and recorded sync refusals are cleared; sync cursors remain, so history is not resent. Use `--resend-history` to reset cursors, or `--keep-oauth` to retain sign-in. Re-enter credentials for the new deployment with `snodo cloud connect <key>`. Restart any running `snodo serve` process: it keeps serving links for the old URLs until restarted.
+
+Audit events are posted to `{ingest URL}/i/{lease id}` using a short-lived lease token as bearer authorization. The API key is sent only to the lease mint endpoint. Self-hosted sign-in still uses the fixed redirect address at `mcp-auth.snodo.dev`, so sign-in is not supported on a self-hosted server; the clearer message explains this limitation.
 
 ## Notifications
 

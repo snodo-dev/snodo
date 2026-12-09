@@ -43,8 +43,7 @@ With the defaults these are `https://app.snodo.dev/m` and
 the lease identifier and is used in the ingest URL. A 401 from ingest causes
 one re-mint and one retry. `cloud.lease_url` (or `cloud.lease_api_url`)
 overrides the mint app host/base path; `cloud.api_url` sets the ingest host.
-When only `cloud.api_url` is set, the mint host is derived by replacing its
-`api` hostname label with `app` (or retaining a single-host custom/local host).
+Service URL resolution uses a service-specific key first, then `cloud.base_url`, then its default where applicable. The ingest URL is `cloud.api_url`, then `cloud.base_url`, then the public default. Lease and liveness URLs derive from resolved ingest when their own keys are absent: the app host is derived by replacing the `api` hostname label with `app` (or retaining a single-host custom/local host). A deployment is custom when resolved ingest differs from the public default. Models, tunnel and OAuth metadata have no public default on custom deployments and need their own URL keys. Audit events are posted to `{ingest URL}/i/{lease id}` with the short-lived lease token as bearer; the API key is sent only to the lease mint endpoint.
 
 For OAuth login, Snodo discovers the HTTPS authorization, token, registration,
 and optional revocation endpoints from `cloud.oauth_metadata_url`. The default
@@ -194,8 +193,7 @@ Body: full liveness snapshot including session_id
 
 With defaults the client sends `POST https://app.snodo.dev/i/{jti}` with the
 same lease minted at `POST https://app.snodo.dev/m`; audit ingest sends to
-`https://api.snodo.dev/i/{jti}`. `cloud.api_url` configures ingest and derives
-the app host; `cloud.liveness_url` overrides the liveness base independently.
+`https://api.snodo.dev/i/{jti}`. `cloud.api_url` or `cloud.base_url` configures ingest and derives the app host; `cloud.liveness_url` overrides the liveness base independently.
 The client renews near expiry and re-mints once on a 401. Its push cadence
 follows the lease's `cadence_s` when available.
 
