@@ -1,0 +1,9 @@
+intent: Expanding a plan on the terminal dashboard's Plans tab shows its waves and
+  tasks directly under that plan, in order, instead of appending them at the bottom
+  of the table. The plan adds no new state, status, severity, halt type or audit event.
+name: plans-tab-expand-order
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_plans-table-row-order

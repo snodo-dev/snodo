@@ -1,0 +1,14 @@
+{
+  "tasks": {
+    "1.1_plans-table-row-order": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3082f71b92bab5ef"
+    }
+  },
+  "integration": {
+    "branch": "plan/plans-tab-expand-order/integration",
+    "base_sha": "6a647d0a3ed41718ee578df2d4a0c5ffaab2b99c"
+  }
+}
