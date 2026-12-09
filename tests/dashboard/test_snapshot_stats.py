@@ -1,0 +1,84 @@
+import json
+from datetime import datetime, timezone
+
+from snodo.dashboard.snapshot_stats import merge_model_stats, model_stats
+
+NOW = datetime(2026, 1, 10, 12, tzinfo=timezone.utc)
+
+
+def _write(root, kind, name, state, mtime=None):
+    path = root / ".snodo" / kind / name / "state.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state))
+    if mtime is None:
+        mtime = NOW.timestamp()
+    import os
+    os.utime(path, (mtime, mtime))
+    return path
+
+
+def _record(**extra):
+    return {"timestamp": "2026-01-10T10:00:00Z", "model": "m", "provider": "p", "role": "coder",
+            "job_id": "j", "task_id": "t", "input_tokens": 100, "output_tokens": 40,
+            "cache_read_tokens": 25, "duration_ms": 2000, "cost": 0.5, **extra}
+
+
+def test_token_cache_rate_and_first_token_are_reported_correctly(tmp_path):
+    _write(tmp_path, "jobs", "j", {"usage": [_record()]})
+    stats = model_stats(tmp_path, 1, NOW)
+    model = stats["models"][0]
+    assert model["input_tokens"] == 100
+    assert model["output_tokens"] == 40
+    assert model["cache_hit_pct"] == 25
+    assert model["output_tokens_per_second"] == 20
+    assert model["first_token_seconds"] is None
+    assert "not recorded" in stats["notes"][0]
+
+
+def test_deduplicates_jobs_and_tasks(tmp_path):
+    row = _record()
+    _write(tmp_path, "jobs", "j", {"usage": [row]})
+    _write(tmp_path, "tasks", "t", {"usage": [row]})
+    assert model_stats(tmp_path, 1, NOW)["totals"]["calls"] == 1
+
+
+def test_window_and_mtime_bound(tmp_path):
+    old = _record(timestamp="2025-12-01T00:00:00Z")
+    _write(tmp_path, "jobs", "old", {"usage": [old]})
+    _write(tmp_path, "jobs", "stale", {"usage": [_record()]}, NOW.timestamp() - 3 * 86400)
+    assert model_stats(tmp_path, 1, NOW)["totals"]["calls"] == 0
+    assert len(model_stats(tmp_path, 1, NOW)["by_day"]) == 1
+
+
+def test_landed_attribution_first_try_and_unattributed_task(tmp_path, monkeypatch):
+    from snodo.dashboard.providers import DashboardDataProvider
+    from snodo.web import flow
+    tasks = [{"task_id": "t", "status": "completed"}, {"task_id": "no-coder", "status": "completed"}]
+    monkeypatch.setattr(DashboardDataProvider, "get_tasks", lambda self, _: tasks)
+    monkeypatch.setattr(flow, "_task_records", lambda root: {"t": {"completed_at": NOW.isoformat(), "halt": {"attempts": {"total": 1}}}, "no-coder": {"completed_at": NOW.isoformat()}})
+    monkeypatch.setattr(flow, "blocked_attempts", lambda path: [])
+    _write(tmp_path, "jobs", "j", {"usage": [_record()]})
+    result = model_stats(tmp_path, 1, NOW)
+    assert result["models"][0]["landed"] == 1
+    assert result["models"][0]["first_try_landed"] == 1
+    assert result["models"][0]["first_try_rate"] == 1
+    assert result["notes"][1].startswith("1 landed tasks")
+
+
+def test_malformed_input_and_merge(tmp_path):
+    path = tmp_path / ".snodo/jobs/bad/state.json"
+    path.parent.mkdir(parents=True)
+    path.write_text("not json")
+    assert model_stats(tmp_path, 1, NOW)["totals"]["calls"] == 0
+    part = {"window_days": 1, "models": [{"model": "m", "providers": ["p"], "roles": ["coder"], "calls": 2,
+            "input_tokens": 200, "output_tokens": 80, "cache_read_tokens": 50, "model_seconds": 4,
+            "cost": 1, "landed": 2, "first_try_landed": 1, "median_call_seconds": 2}],
+            "by_day": [{"date": "2026-01-10", "input_tokens": 200, "output_tokens": 80}],
+            "notes": ["First-token timing is not recorded for normal model calls.", "0 landed tasks had no coder record and are not attributed."]}
+    merged = merge_model_stats([part, part])
+    model = merged["models"][0]
+    assert model["calls"] == 4
+    assert model["cache_hit_pct"] == 25
+    assert model["output_tokens_per_second"] == 20
+    assert model["first_try_rate"] == 0.5
+    assert merged["totals"]["cost"] == 2

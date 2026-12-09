@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add a bounded read-only model usage, performance, and landed-work stats builder for dashboards. Fixes #1585
 - Include task statuses, waves, delivery, queue, and updated time in terminal dashboard plan rows. Fixes #1584
 - Resolve task detail logs to their owning standalone or queue job and stream `snodo logs <job> --watch`. Fixes #1583
 - Format First try and Cost values in terminal dashboard tiles for at-a-glance readability. Fixes #1582
