@@ -91,3 +91,50 @@ def test_relative_age_formats_days_and_old_dates():
     assert _relative_age((now - timedelta(days=2)).isoformat()) == "2d ago"
     old = now - timedelta(days=40)
     assert _relative_age(old.isoformat()) == old.strftime("%b %-d")
+
+
+def test_plans_table_expands_waves_tasks_and_keeps_state_on_refresh():
+    async def run():
+        plan = {"name": "alpha", "waves": [{"id": "1", "depends_on": [], "tasks": ["done", "work"]}], "tasks": {"done": "completed", "work": "running"}}
+        async with _Host([PlansTable()]).run_test() as pilot:
+            table = pilot.app.query_one(PlansTable)
+            table.update([plan])
+            await pilot.pause()
+            assert table.get_row_at(0)[0] == "+ alpha"
+            table.move_cursor(row=0)
+            await pilot.press("enter")
+            await pilot.pause()
+            assert table.row_count == 2
+            assert table.get_row_at(0)[0] == "- alpha"
+            assert table.get_row_at(1)[0] == "  + Wave 1"
+            assert table.get_row_at(1)[1] == "1/2"
+            assert table.cursor_row == 0
+            await pilot.press("down", "enter")
+            await pilot.pause()
+            assert table.row_count == 4
+            assert "✓ done (completed)" in table.get_row_at(2)[0]
+            assert "▶ work (running)" in table.get_row_at(3)[0]
+            table.update([plan])
+            await pilot.pause()
+            assert table.row_count == 4
+            assert table.cursor_row == 1
+            table.filter("alpha")
+            await pilot.pause()
+            assert table.row_count == 4
+            table.move_cursor(row=2)
+            await pilot.press("enter")
+            await pilot.pause()
+            assert table.row_count == 4
+            table.move_cursor(row=1)
+            await pilot.press("enter")
+            await pilot.pause()
+            assert table.row_count == 2
+            table.move_cursor(row=0)
+            await pilot.press("enter")
+            await pilot.pause()
+            assert table.row_count == 1
+            table.filter("")
+            table.update([{"name": "plain", "tasks": {"x": "pending"}}])
+            await pilot.pause()
+            assert table.get_row_at(0)[0] == "plain"
+    asyncio.run(run())

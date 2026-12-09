@@ -9,6 +9,8 @@ from rich.text import Text
 from textual.coordinate import Coordinate
 from textual.widgets import DataTable, Static
 
+from snodo.dashboard.widgets.flight import _GLYPHS
+
 
 def _dash() -> Text:
     return Text("—", style="dim")
@@ -36,8 +38,7 @@ def _relative_age(value: Any) -> str | Text:
 
 
 class PlansTable(DataTable):
-    """Plan progress, synchronized by plan name with optional text filtering."""
-
+    """Plan progress with expandable wave and task rows."""
     def __init__(self, **kwargs: Any):
         kwargs.setdefault("cursor_type", "row")
         super().__init__(**kwargs)
@@ -45,6 +46,8 @@ class PlansTable(DataTable):
         self._plans: list[dict[str, Any]] = []
         self._filter = ""
         self._columns_ready = False
+        self._expanded_plans: set[str] = set()
+        self._expanded_waves: set[tuple[str, str]] = set()
 
     def on_mount(self) -> None:
         if not self._columns_ready:
@@ -59,35 +62,78 @@ class PlansTable(DataTable):
         self._filter = text.strip().casefold()
         self._sync()
 
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+        if event.row_key is None:
+            return
+        key = str(getattr(event.row_key, "value", event.row_key))
+        if key.startswith("plan:"):
+            name = key[5:]
+            plan = next((p for p in self._plans if str(p.get("name") or "") == name), None)
+            if plan and plan.get("waves"):
+                if name in self._expanded_plans:
+                    self._expanded_plans.remove(name)
+                    self._expanded_waves = {w for w in self._expanded_waves if w[0] != name}
+                else:
+                    self._expanded_plans.add(name)
+                self._sync()
+        elif key.startswith("wave:"):
+            _, name, wave_id = key.split(":", 2)
+            pair = (name, wave_id)
+            if pair in self._expanded_waves:
+                self._expanded_waves.remove(pair)
+            else:
+                self._expanded_waves.add(pair)
+            self._sync()
+
     def _sync(self) -> None:
         selected = self._row_locations.get_key(self.cursor_row) if self.row_count and self.cursor_row is not None else None
         desired: dict[str, list[Any]] = {}
+        active_plans: set[str] = set()
+        active_waves: set[tuple[str, str]] = set()
         for plan in self._plans:
             name = str(plan.get("name") or "")
+            waves = plan.get("waves") or []
             tasks = plan.get("tasks")
-            if tasks is not None:
-                tasks = tasks or {}
-                if isinstance(tasks, dict):
-                    total = len(tasks)
-                    done = sum(status in ("completed", "merged") for status in tasks.values())
-                else:
-                    total = len(tasks)
-                    done = sum(task.get("status") in ("completed", "merged") for task in tasks)
-            else:
+            if tasks is None:
                 total = int(plan.get("tasks_total") or 0)
                 done = int(plan.get("tasks_completed") or 0)
-            fraction = f"{done}/{total}"
+                tasks = {}
+            elif isinstance(tasks, dict):
+                total = len(tasks)
+                done = sum(status in ("completed", "merged") for status in tasks.values())
+            else:
+                total = len(tasks)
+                done = sum(t.get("status") in ("completed", "merged") for t in tasks)
             bar = "━" * min(10, round(done / total * 10)) + "─" * (10 - min(10, round(done / total * 10))) if total else "──────────"
-            progress = f"{bar} {fraction}"
-            delivery_labels = {"in_main": "in main", "not_in_main": "not in main"}
-            delivery = delivery_labels.get(plan.get("delivery"), _dash())
-            queue = plan.get("queue") or _dash()
+            delivery = {"in_main": "in main", "not_in_main": "not in main"}.get(plan.get("delivery"), _dash())
             age = _relative_age(plan.get("updated_at") or plan.get("last_updated"))
-            cells = [name or _dash(), progress, delivery, queue, age]
-            visible = " ".join(cell.plain if isinstance(cell, Text) else str(cell) for cell in cells)
+            label = ("- " if name in self._expanded_plans else "+ ") + name if waves else name
+            cells = [label, f"{bar} {done}/{total}", delivery, plan.get("queue") or _dash(), age]
+            visible = " ".join(c.plain if isinstance(c, Text) else str(c) for c in cells)
+            active_plans.add(name)
+            active_waves.update((name, str(wave.get("id", ""))) for wave in waves)
             if self._filter and self._filter not in visible.casefold():
                 continue
-            desired[name] = cells
+            desired[f"plan:{name}"] = cells
+            if name not in self._expanded_plans:
+                continue
+            for wave in waves:
+                wave_id = str(wave.get("id", ""))
+                pair = (name, wave_id)
+                wave_tasks = wave.get("tasks") or []
+                def status_for(task_id: str) -> Any:
+                    if isinstance(tasks, dict):
+                        return tasks.get(task_id)
+                    return next((t.get("status") for t in tasks if t.get("id") == task_id), None)
+                wave_done = sum(status_for(tid) in ("completed", "merged") for tid in wave_tasks)
+                wave_key = f"wave:{name}:{wave_id}"
+                desired[wave_key] = [f"  {'-' if pair in self._expanded_waves else '+'} Wave {wave_id}", f"{wave_done}/{len(wave_tasks)}", _dash(), _dash(), _dash()]
+                if pair in self._expanded_waves:
+                    for task_id in wave_tasks:
+                        status = status_for(task_id) or "unknown"
+                        desired[f"task:{name}:{wave_id}:{task_id}"] = [f"    {_GLYPHS.get(status, '?')} {task_id} ({status})", _dash(), _dash(), _dash(), _dash()]
+        self._expanded_plans.intersection_update(active_plans)
+        self._expanded_waves.intersection_update(active_waves)
         for key in list(self._keys):
             if key not in desired:
                 self.remove_row(self._keys.pop(key))
@@ -96,8 +142,7 @@ class PlansTable(DataTable):
                 self._keys[key] = self.add_row(*cells, key=key)
                 continue
             row_key = self._keys[key]
-            old = self.get_row(row_key)
-            row = self.get_row_index(row_key)
+            old, row = self.get_row(row_key), self.get_row_index(row_key)
             for column, value in enumerate(cells):
                 if old[column] != value:
                     self.update_cell_at(Coordinate(row, column), value)
