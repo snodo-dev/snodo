@@ -1,0 +1,26 @@
+{
+  "tasks": {
+    "1.1_plans-table-selected-key": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1723ed3df988d7ef"
+    },
+    "2.1_plans-tab-takes-focus": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "995380a9b4774b16"
+    },
+    "3.1_plans-live-path-test": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e7b1ac71d1e7374d"
+    }
+  },
+  "integration": {
+    "branch": "plan/plans-tab-keyboard/integration",
+    "base_sha": "9bcc17c391d7ce04645abb3357cd307ffbd3c387"
+  }
+}

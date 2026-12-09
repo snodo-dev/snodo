@@ -1,0 +1,22 @@
+intent: 'Make the Plans tab of the terminal dashboard respond to the keyboard on a
+  live project: the + marker shows on plans with waves, Enter expands plans and waves,
+  and `o` opens the plan overlay, without the user clicking into the table first.
+  Done in three small steps: a public row-key helper on the plans table, focus on
+  tab activation, then a pilot test on a real plan.yml. The plan adds no new state,
+  status, severity, halt type or audit event.'
+name: plans-tab-keyboard
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_plans-table-selected-key
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_plans-tab-takes-focus
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_plans-live-path-test
