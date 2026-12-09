@@ -42,7 +42,7 @@ class ReconsTable(DataTable):
             self._recons,
             key=lambda recon: (
                 str(recon.get("status") or "").casefold() != "running",
-                _age_sort(recon.get("age")),
+                _age_sort(recon.get("age_seconds", recon.get("age"))),
             ),
         )
         desired: dict[str, list[str]] = {}
@@ -50,12 +50,18 @@ class ReconsTable(DataTable):
             key = str(recon.get("id") or "")
             total = recon.get("agent_count", 0)
             done = recon.get("agents_done", 0)
+            age = recon.get("age_seconds")
+            if age is None:
+                age = recon.get("age")
+            query = recon.get("query")
+            if query is None:
+                query = recon.get("summary")
             cells = [
                 key or "—",
                 str(recon.get("status") or ""),
                 f"{done} of {total}",
-                str(recon.get("age") if recon.get("age") is not None else "—"),
-                str(recon.get("summary") or ""),
+                _format_age(age),
+                " ".join(str(query or "").split()),
             ]
             if self._filter and self._filter not in " ".join(cells).casefold():
                 continue
@@ -84,3 +90,17 @@ def _age_sort(value: Any) -> float:
         return float(value)
     except (TypeError, ValueError):
         return float("inf")
+
+
+def _format_age(value: Any) -> str:
+    if value is None:
+        return "—"
+    try:
+        seconds = max(0, int(float(value)))
+    except (TypeError, ValueError):
+        return str(value)
+    hours, remainder = divmod(seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    if hours:
+        return f"{hours}:{minutes:02d}:{seconds:02d}"
+    return f"{minutes}:{seconds:02d}"

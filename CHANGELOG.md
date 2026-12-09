@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Populate the Now-tab recons table Age and Query columns from snapshot data. Fixes #1611
 - Count only live runs in the dashboard header and In flight tile. Fixes #1610
 - Show only recently active or currently running plans in the Now tab, ordered by latest activity. Fixes #1609
 - Use Textual’s public API to expose the selected Plans row key. Fixes #1607
