@@ -9,7 +9,7 @@ class StatsApp(App):
         yield StatsView()
 
 
-def test_render_stats_totals_chart_table_formats_and_notes():
+def test_stats_view_renders_summary_daily_model_table_and_notes():
     async def check():
         async with StatsApp().run_test() as pilot:
             view = pilot.app.query_one(StatsView)
@@ -43,7 +43,7 @@ def test_render_stats_totals_chart_table_formats_and_notes():
     asyncio.run(check())
 
 
-def test_render_stats_missing_values_and_empty_window():
+def test_stats_view_empty_window_and_missing_cache_rate():
     async def check():
         async with StatsApp().run_test() as pilot:
             view = pilot.app.query_one(StatsView)
