@@ -13,7 +13,7 @@
       "spec_hash": "d21d675a839c467a"
     },
     "2.1_now-recons-table": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1ff5482c4d8d0af9"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/now-recons-and-markdown/integration",
-    "base_sha": "ab263f0987d3539bae8b6f3097ba0776742282f7"
+    "base_sha": "193761588d09b55f9c08502995dd958361cf6ab1"
   }
 }
