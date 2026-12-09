@@ -1,18 +1,29 @@
 """Tests for plain dashboard header and metric snapshot builders."""
 
+from snodo.dashboard.liveness import PhaseMarker, RunRow
 from snodo.dashboard.snapshot_tiles import header_state, metric_tiles
+
+
+def _run(now, started_at=None, markers=None):
+    return RunRow(
+        kind="task", run_id="task", description="", status="running", pid=None,
+        started_at=started_at if started_at is not None else now - 60,
+        markers=markers or [PhaseMarker(ts=now - 30, source="audit", label="dispatch")],
+    )
 
 
 def test_header_idle_and_running_states():
     assert header_state({"runs_all": []})["label"] == "Idle"
-    assert header_state({"runs_all": [{"kind": "task", "status": "running"}]}) == {
+    now = 1_800_000_000.0
+    assert header_state({"now": now, "runs_all": [_run(now)]}) == {
         "label": "Running", "detail": "1 task(s) in flight"
     }
 
 
 def test_header_waiting_state_takes_precedence():
+    now = 1_800_000_000.0
     state = header_state({
-        "runs_all": [{"kind": "task", "status": "running"}],
+        "now": now, "runs_all": [_run(now)],
         "attention": {"awaiting": [{"task_ref": "a"}, {"task_ref": "b"}]},
     })
     assert state["label"] == "Waiting on you"
@@ -21,7 +32,7 @@ def test_header_waiting_state_takes_precedence():
 
 def test_tiles_use_supplied_metrics_and_serialize_to_plain_values():
     result = metric_tiles(
-        {"runs_all": [{"kind": "task", "status": "running"}]},
+        {"now": 1_800_000_000.0, "runs_all": [_run(1_800_000_000.0)]},
         [{"waves": [{"tasks": ["a"]}], "tasks": {"a": "in_progress"}}],
         {"landed": 4, "hourly": [{"hour": "12:00", "landed": 4}],
          "first_try_landed": 3, "first_try_total": 4, "cost": 2.5,
@@ -44,3 +55,25 @@ def test_partial_snapshot_does_not_guess_time_window_values():
     assert result["cost"]["value"] is None
     assert len(result["hourly"]) == 24
     assert all(point["landed"] is None for point in result["hourly"])
+
+
+def test_stale_running_tasks_do_not_count_and_header_matches_tile():
+    now = 1_800_000_000.0
+    recent = _run(now)
+    stale = _run(
+        now,
+        started_at=now - 3 * 7 * 24 * 60 * 60,
+        markers=[PhaseMarker(ts=now - 3 * 7 * 24 * 60 * 60, source="audit", label="dispatch")],
+    )
+    snapshot = {"now": now, "runs_all": [recent, stale]}
+
+    assert header_state(snapshot)["detail"] == "1 task(s) in flight"
+    assert metric_tiles(snapshot, [])["in_flight"] == {
+        "value": 1, "note": "1 running · 0 plans"
+    }
+
+
+def test_empty_snapshot_has_zero_in_flight():
+    snapshot = {"now": 1_800_000_000.0, "runs_all": []}
+    assert header_state(snapshot) == {"label": "Idle", "detail": "No tasks are running"}
+    assert metric_tiles(snapshot, [])["in_flight"]["value"] == 0

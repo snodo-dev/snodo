@@ -7,6 +7,8 @@ prove a complete 24-hour history, so missing inputs stay unavailable.
 
 from typing import TypedDict
 
+from snodo.dashboard.liveness import RunRow, is_stale
+
 
 class HeaderState(TypedDict):
     label: str
@@ -54,11 +56,7 @@ def header_state(snapshot: dict) -> HeaderState:
     runs = snapshot.get("runs_all")
     if runs is None:
         runs = snapshot.get("runs")
-    active = [
-        run for run in runs or []
-        if _value(run, "status") in {"running", "in_progress", "executing"}
-        and _value(run, "kind") in (None, "task")
-    ]
+    active = [run for run in runs or [] if _is_live_task(run, snapshot.get("now"))]
     if active:
         return {"label": "Running", "detail": f"{len(active)} task(s) in flight"}
     return {"label": "Idle", "detail": "No tasks are running"}
@@ -78,11 +76,7 @@ def metric_tiles(
     runs = snapshot.get("runs_all")
     if runs is None:
         runs = snapshot.get("runs")
-    running = sum(
-        _value(run, "status") in {"running", "in_progress", "executing"}
-        and _value(run, "kind") in (None, "task")
-        for run in runs or []
-    )
+    running = sum(_is_live_task(run, snapshot.get("now")) for run in runs or [])
     wave_total = sum(len(plan.get("waves") or []) for plan in plans)
     current_wave = _current_wave(plans)
     flight_detail = f"{running} running · {len(plans)} plans"
@@ -127,3 +121,11 @@ def _current_wave(plans: list[dict]) -> int | None:
 
 def _value(record: object, key: str):
     return record.get(key) if isinstance(record, dict) else getattr(record, key, None)
+
+
+def _is_live_task(run: object, now: float | None) -> bool:
+    if _value(run, "status") not in {"running", "in_progress", "executing"}:
+        return False
+    if _value(run, "kind") not in (None, "task"):
+        return False
+    return isinstance(run, RunRow) and now is not None and not is_stale(run, now)
