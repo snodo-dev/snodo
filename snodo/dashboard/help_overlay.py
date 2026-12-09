@@ -35,7 +35,7 @@ class HelpScreen(ModalScreen[None]):
                     "[bold]w[/]  Cycle Delivery window (7d / 30d / 90d)\n"
                     "[bold]↑ / ↓[/]  Move selection\n"
                     "[bold]Enter[/]  Open task details on a task row\n"
-                    "[bold]o[/]  Open task details and live log\n"
+                    "[bold]o[/]  Open task details (Now) or plan intent (Plans)\n"
                     "[bold]/[/]  Filter",
                     classes="help-column help-copy",
                 )

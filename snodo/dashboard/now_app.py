@@ -18,6 +18,7 @@ from snodo.dashboard.help_overlay import HelpScreen
 from snodo.dashboard.now_view import NowView
 from snodo.dashboard.snapshot import build_snapshot
 from snodo.dashboard.task_detail import TaskDetailScreen
+from snodo.dashboard.plan_intent import PlanIntentScreen
 from snodo.dashboard.theme import register_themes, switch_theme
 from snodo.dashboard.widgets.summary import HistoryView, PlansTable
 from snodo.dashboard.widgets.tile import StateChip
@@ -66,7 +67,7 @@ class NowApp(App[None]):
         Binding("3", "tab('delivery')", "Delivery", priority=True),
         Binding("4", "tab('gate')", "Gate", priority=True),
         Binding("w", "delivery_window", "Window", priority=True),
-        Binding("o", "open_task", "Open task", priority=True),
+        Binding("o", "open_task", "Open", priority=True),
         Binding("r", "refresh", "Refresh", priority=True),
         Binding("space", "freeze", "Freeze", priority=True),
         Binding("t", "theme", "Theme", priority=True),
@@ -214,6 +215,18 @@ class NowApp(App[None]):
 
     def action_open_task(self) -> None:
         tabs = self.query_one("#dashboard-tabs", TabbedContent)
+        if tabs.active == "plans":
+            table = self.query_one("#plans-table", PlansTable)
+            plan = table.selected_plan()
+            if plan is None:
+                self.query_one("#dashboard-status", Static).update("Select a plan row, then press o")
+                return
+            row_key = table._row_locations.get_key(table.cursor_row) if table.cursor_row is not None else None
+            self.push_screen(PlanIntentScreen(plan), lambda _: self._restore_plan_focus(row_key))
+            return
+        if tabs.active == "gate":
+            self.query_one("#dashboard-status", Static).update("Open is available on the Now and Plans tabs")
+            return
         if tabs.active != "now":
             return
         tree = self.query_one("#now-flight")
@@ -251,6 +264,14 @@ class NowApp(App[None]):
             if key in tree._row_keys:
                 tree.move_cursor(row=tree.get_row_index(tree._row_keys[key]), animate=False)
         tree.focus()
+
+    def _restore_plan_focus(self, row_key) -> None:
+        table = self.query_one("#plans-table", PlansTable)
+        if row_key is not None:
+            key = str(getattr(row_key, "value", row_key))
+            if key in table._keys:
+                table.move_cursor(row=table.get_row_index(table._keys[key]), animate=False)
+        table.focus()
 
     def action_refresh(self) -> None:
         self._request_snapshot()

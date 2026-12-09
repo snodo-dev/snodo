@@ -166,3 +166,59 @@ def test_delivery_window_cycles_only_on_delivery_tab(tmp_path):
                 assert app._delivery_days == expected
                 await pilot.press("1")
     asyncio.run(run())
+
+
+def test_open_plan_intent_from_plan_and_task_rows_restores_cursor(tmp_path):
+    from snodo.dashboard.plan_intent import PlanIntentScreen
+    from snodo.dashboard.widgets.summary import PlansTable
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            plan = {
+                "name": "release", "intent": "Ship the release safely.",
+                "waves": [{"id": "1", "tasks": ["task-a"]}],
+                "tasks": {"task-a": "pending"}, "delivery": "no_branch",
+            }
+            app._snapshot_ready({**_snapshot(), "plans": [plan]})
+            await pilot.press("2")
+            table = app.query_one("#plans-table", PlansTable)
+            table.focus()
+            table.move_cursor(row=0, animate=False)
+            selected = table._row_locations.get_key(table.cursor_row)
+            await pilot.press("o")
+            await pilot.pause()
+            assert isinstance(app.screen, PlanIntentScreen)
+            assert app.screen.plan is plan
+            await pilot.press("escape")
+            await pilot.pause()
+            assert table._row_locations.get_key(table.cursor_row) == selected
+            await pilot.press("enter")
+            await pilot.pause()
+            table.move_cursor(row=2, animate=False)
+            selected = table._row_locations.get_key(table.cursor_row)
+            await pilot.press("o")
+            await pilot.pause()
+            assert isinstance(app.screen, PlanIntentScreen)
+            assert app.screen.plan is plan
+            await pilot.press("escape")
+            await pilot.pause()
+            assert table._row_locations.get_key(table.cursor_row) == selected
+
+    asyncio.run(run())
+
+
+def test_open_plan_without_selection_shows_hint(tmp_path):
+    from textual.widgets import Static
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app._snapshot_ready({**_snapshot(), "plans": []})
+            await pilot.press("2", "o")
+            await pilot.pause()
+            assert "Select a plan row, then press o" in app.query_one("#dashboard-status", Static).render().plain
+
+    asyncio.run(run())

@@ -58,6 +58,18 @@ class PlansTable(DataTable):
         self._plans = list(plans)
         self._sync()
 
+    def selected_plan(self) -> dict[str, Any] | None:
+        """Return the plan associated with the selected plan, wave, or task row."""
+        if self.cursor_row is None or not self.row_count:
+            return None
+        row_key = self._row_locations.get_key(self.cursor_row)
+        key = str(getattr(row_key, "value", row_key))
+        for plan in self._plans:
+            name = str(plan.get("name") or "")
+            if key in (f"plan:{name}",) or key.startswith((f"wave:{name}:", f"task:{name}:")):
+                return plan
+        return None
+
     def filter(self, text: str) -> None:
         self._filter = text.strip().casefold()
         self._sync()

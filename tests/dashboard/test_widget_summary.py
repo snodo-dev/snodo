@@ -138,3 +138,24 @@ def test_plans_table_expands_waves_tasks_and_keeps_state_on_refresh():
             await pilot.pause()
             assert table.get_row_at(0)[0] == "plain"
     asyncio.run(run())
+
+
+def test_selected_plan_resolves_plan_wave_and_task_rows():
+    async def run():
+        plan = {"name": "alpha", "waves": [{"id": "1", "tasks": ["a"]}], "tasks": {"a": "pending"}}
+        async with _Host([PlansTable()]).run_test() as pilot:
+            table = pilot.app.query_one(PlansTable)
+            assert table.selected_plan() is None
+            table.update([plan])
+            await pilot.pause()
+            table.move_cursor(row=0, animate=False)
+            assert table.selected_plan() is plan
+            await pilot.press("enter")
+            await pilot.pause()
+            table.move_cursor(row=1, animate=False)
+            assert table.selected_plan() is plan
+            await pilot.press("enter")
+            await pilot.pause()
+            table.move_cursor(row=2, animate=False)
+            assert table.selected_plan() is plan
+    asyncio.run(run())
