@@ -1,19 +1,19 @@
 {
   "tasks": {
     "1.1_tile-metrics-data": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "7722fc8e3a848e34"
     },
     "1.2_colored-segment-bars": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "77ae0de83453eee3"
     },
     "1.3_task-detail-screen": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d7c387a951c597d9"
@@ -30,5 +30,9 @@
       "depth": 0,
       "spec_hash": "993104642c9dcc68"
     }
+  },
+  "integration": {
+    "branch": "plan/dashboard-graphics-and-detail/integration",
+    "base_sha": "288a750b4f025b40d55771f80447282a4dabcf28"
   }
 }
