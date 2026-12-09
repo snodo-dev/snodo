@@ -1,0 +1,24 @@
+intent: 'Give the terminal dashboard''s Delivery tab a clearer, better looking layout:
+  a short lead sentence, a row of metric cards, a landed-per-day chart and a velocity-by-week
+  chart with a legend, using the dashboard theme colours. The numbers and the data
+  stay as they are. The cards say plainly what each figure counts, and plans that
+  are not in main yet get their own card so they are not mixed up with Flow load,
+  which counts tasks that have started and not landed. The plan adds no new state,
+  status, severity, halt type or audit event, and `snodo dashboard --json` keeps every
+  existing key.'
+name: delivery-redesign
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_delivery_cards
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_delivery_charts
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_delivery_compose

@@ -1,0 +1,26 @@
+{
+  "tasks": {
+    "1.1_delivery_cards": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5c91895f44fa8803"
+    },
+    "2.1_delivery_charts": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3f52dc6290888a5c"
+    },
+    "3.1_delivery_compose": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a7a82cd562d6e169"
+    }
+  },
+  "integration": {
+    "branch": "plan/delivery-redesign/integration",
+    "base_sha": "6a97e618292f1a418d298ed4a2e8b8166fa7733e"
+  }
+}
