@@ -61,7 +61,7 @@
       "spec_hash": "5c6d3f87f2910f3e"
     },
     "5.1_tui-stats-tab": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c4bf495c366413cc"
@@ -75,6 +75,6 @@
   },
   "integration": {
     "branch": "plan/dashboard-polish/integration",
-    "base_sha": "72b748e43af642320163c1177c093b4bea36768b"
+    "base_sha": "7bc5f75d6a786b8cf0aa7c76ce17db98812f5b38"
   }
 }
