@@ -10,7 +10,7 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "995380a9b4774b16"
+      "spec_hash": "06b238afebb7bb8f"
     },
     "3.1_plans-live-path-test": {
       "status": "pending",
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/plans-tab-keyboard/integration",
-    "base_sha": "9bcc17c391d7ce04645abb3357cd307ffbd3c387"
+    "base_sha": "b771f74107478646625e3e861fbec165d80f663e"
   }
 }
