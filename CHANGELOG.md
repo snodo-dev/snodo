@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Show running and recently finished recons in the Now tab table. Fixes #1604
 - Render plan intent as scrollable Markdown in the Plans overlay. Fixes #1603
 - Show running and recently finished recon rows in the local dashboard snapshot. Fixes #1602
 - Explain the readable dashboard Stats table, cache-hit figures, and landed-task attribution. Fixes #1601

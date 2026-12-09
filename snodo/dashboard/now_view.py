@@ -8,6 +8,7 @@ from textual.message import Message
 
 from snodo.dashboard.widgets.flight import FlightTree
 from snodo.dashboard.widgets.outcomes import OutcomesTable, WaitingStrip
+from snodo.dashboard.widgets.recons import ReconsTable
 from snodo.dashboard.widgets.tile import MetricTile
 
 
@@ -18,6 +19,7 @@ class NowView(Vertical):
     NowView { height: 1fr; }
     #now-tiles { height: auto; grid-size: 4 1; grid-columns: 1fr 1fr 1fr 1fr; }
     #now-flight { height: 1fr; min-height: 5; }
+    #now-recons { height: auto; max-height: 8; }
     #now-waiting { height: auto; }
     #now-outcomes { height: 8; min-height: 4; }
     NowView.narrow #now-tiles { grid-size: 2 2; grid-columns: 1fr 1fr; }
@@ -37,6 +39,7 @@ class NowView(Vertical):
             yield MetricTile("First try", id="tile-first-try")
             yield MetricTile("Cost", id="tile-cost")
         yield FlightTree(id="now-flight")
+        yield ReconsTable(id="now-recons")
         yield WaitingStrip(id="now-waiting")
         yield OutcomesTable(id="now-outcomes")
 
@@ -65,6 +68,7 @@ class NowView(Vertical):
             )
         for section, widget_id, cls in (
             ("in_flight", "now-flight", FlightTree),
+            ("recons", "now-recons", ReconsTable),
             ("waiting", "now-waiting", WaitingStrip),
             ("outcomes", "now-outcomes", OutcomesTable),
         ):
@@ -75,6 +79,7 @@ class NowView(Vertical):
         """Pass the same text filter to in-flight and outcome rows."""
         self.query_one("#now-flight", FlightTree).filter(text)
         self.query_one("#now-outcomes", OutcomesTable).filter(text)
+        self.query_one("#now-recons", ReconsTable).filter(text)
 
     def on_flight_tree_task_selected(self, message: FlightTree.TaskSelected) -> None:
         self.post_message(self.TaskSelected(message.plan, message.task_id, message.facts))
