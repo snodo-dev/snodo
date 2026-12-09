@@ -1,0 +1,20 @@
+{
+  "tasks": {
+    "1.1_elapsed-clock-format": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7e502d18914f5b7b"
+    },
+    "2.1_hide-unknown-phase": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ef129d3c672a97a6"
+    }
+  },
+  "integration": {
+    "branch": "plan/dashboard-now-tidy/integration",
+    "base_sha": "f1670a2c8f2f733a1cc4d067bf1027e1a5cc57f0"
+  }
+}

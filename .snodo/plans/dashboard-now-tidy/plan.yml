@@ -1,0 +1,15 @@
+intent: 'Tidy the Now tab''s in-flight tree: show elapsed time as minutes:seconds,
+  or hours:minutes:seconds once it reaches an hour, and stop showing the word "unknown"
+  as a task phase. Display only: `snodo dashboard --json` values stay as they are,
+  and the plan adds no new state, status, severity, halt type or audit event.'
+name: dashboard-now-tidy
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_elapsed-clock-format
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_hide-unknown-phase
