@@ -1,0 +1,26 @@
+{
+  "tasks": {
+    "1.1_gate_resolution": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "29da3654d1d30764"
+    },
+    "2.1_gate_tab_open_items": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d9392419278c2e4f"
+    },
+    "3.1_gate_detail_screen": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "22c57b276fa08fed"
+    }
+  },
+  "integration": {
+    "branch": "plan/gate-tab-actionable/integration",
+    "base_sha": "e5bf2e680e5c0fb1c295bb21b33ca2b577c64f9e"
+  }
+}

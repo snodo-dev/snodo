@@ -1,0 +1,25 @@
+intent: 'The terminal dashboard''s Gate tab answers one question: does anything need
+  action? Each send-back is classified as needs action, landed after retry, obsolete
+  or pending, using the real task and plan status (including plans moved to the archive),
+  so tasks that already landed stop showing as not landed. The tab leads with the
+  count that needs action, lists open items first, and Enter on a row opens a detail
+  screen showing what happened: each blocked attempt, the validator that stopped it
+  and its message, and where to look. The classification is derived at read time and
+  adds no new stored state, status, severity, halt type or audit event; the dashboard
+  JSON only gains keys.'
+name: gate-tab-actionable
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_gate_resolution
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_gate_tab_open_items
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_gate_detail_screen
