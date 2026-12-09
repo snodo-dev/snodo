@@ -26,6 +26,30 @@ def _num(row: dict, key: str) -> float | None:
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
+def _cache_totals(rows: list[dict]) -> tuple[float, float, bool]:
+    """Return cached prompt tokens and total prompt tokens on a common basis."""
+    cached = 0.0
+    prompt = 0.0
+    has_cache_data = False
+    for row in rows:
+        cache = _num(row, "cache_read_tokens")
+        if cache is None:
+            continue
+        has_cache_data = True
+        cache = max(0.0, cache)
+        input_tokens = max(0.0, _num(row, "input_tokens") or 0.0)
+        prompt_tokens = _num(row, "prompt_tokens")
+        if prompt_tokens is not None:
+            prompt_basis = max(input_tokens, prompt_tokens, cache)
+        elif cache > input_tokens:
+            prompt_basis = input_tokens + cache
+        else:
+            prompt_basis = input_tokens
+        cached += cache
+        prompt += prompt_basis
+    return cached, prompt, has_cache_data
+
+
 def _read(path: Path) -> dict:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
@@ -123,7 +147,8 @@ def model_stats(project_path: str | Path, window_days: int, now: datetime | None
         item["calls"] = len(rows)
         for key in ("input_tokens", "output_tokens", "cache_read_tokens"):
             item[key] = sum(_num(r, key) or 0 for r in rows)
-        item["cache_hit_pct"] = item["cache_read_tokens"] / item["input_tokens"] * 100 if item["input_tokens"] else None
+        cached, prompt, has_cache_data = _cache_totals(rows)
+        item["cache_hit_pct"] = cached / prompt * 100 if has_cache_data and prompt else None
         durations = [_num(r, "duration_ms") / 1000 for r in rows if _num(r, "duration_ms") is not None and _num(r, "duration_ms") >= 0]
         item["model_seconds"] = sum(durations)
         timed_output = sum(_num(r, "output_tokens") or 0 for r in rows if _num(r, "output_tokens") is not None and _num(r, "duration_ms") is not None and _num(r, "duration_ms") > 0)
@@ -146,6 +171,9 @@ def model_stats(project_path: str | Path, window_days: int, now: datetime | None
             bucket["input_tokens"] += _num(row, "input_tokens") or 0
             bucket["output_tokens"] += _num(row, "output_tokens") or 0
     totals = {key: sum(item[key] or 0 for item in models) for key in ("calls", "input_tokens", "output_tokens", "cache_read_tokens", "model_seconds")}
+    cache_rows = [row for rows in groups.values() for row in rows]
+    cached, prompt, has_cache_data = _cache_totals(cache_rows)
+    totals["cache_hit_pct"] = cached / prompt * 100 if has_cache_data and prompt else None
     costs = [item["cost"] for item in models if item["cost"] is not None]
     totals["cost"] = sum(costs) if costs else None
     return {"window_days": days, "models": models, "totals": totals, "by_day": list(by_day.values()),
@@ -165,6 +193,16 @@ def merge_model_stats(parts: list[dict]) -> dict:
             target = grouped.setdefault(name, _empty_model(name))
             for key in ("calls", "input_tokens", "output_tokens", "cache_read_tokens", "model_seconds", "landed", "first_try_landed"):
                 target[key] += item.get(key) or 0
+            if "cache_read_tokens" in item:
+                rate = item.get("cache_hit_pct")
+                cache = item.get("cache_read_tokens") or 0
+                if rate is not None and rate > 0:
+                    prompt = cache * 100 / rate
+                else:
+                    input_tokens = item.get("input_tokens") or 0
+                    prompt = input_tokens + cache if cache > input_tokens else input_tokens
+                target["_cache_prompt_tokens"] = target.get("_cache_prompt_tokens", 0) + prompt
+                target["_has_cache_data"] = True
             for key in ("providers", "roles"):
                 target[key] = sorted(set(target[key]) | set(item.get(key, [])))
             if item.get("cost") is not None:
@@ -179,12 +217,24 @@ def merge_model_stats(parts: list[dict]) -> dict:
                 dest["output_tokens"] += row.get("output_tokens") or 0
     models = list(grouped.values())
     for item in models:
-        item["cache_hit_pct"] = item["cache_read_tokens"] / item["input_tokens"] * 100 if item["input_tokens"] else None
+        prompt = item.pop("_cache_prompt_tokens", 0)
+        has_cache_data = item.pop("_has_cache_data", False)
+        item["cache_hit_pct"] = item["cache_read_tokens"] / prompt * 100 if has_cache_data and prompt else (0 if has_cache_data else None)
         item["output_tokens_per_second"] = item["output_tokens"] / item["model_seconds"] if item["model_seconds"] else None
         item["median_call_seconds"] = item.pop("_weighted_median", 0) / item.pop("_median_weight", 1)
         item["first_try_rate"] = item["first_try_landed"] / item["landed"] if item["landed"] else None
     models.sort(key=lambda item: item["calls"], reverse=True)
     totals = {key: sum(item[key] or 0 for item in models) for key in ("calls", "input_tokens", "output_tokens", "cache_read_tokens", "model_seconds")}
+    prompt = sum(
+        item["cache_read_tokens"] * 100 / item["cache_hit_pct"]
+        if item["cache_hit_pct"] and item["cache_hit_pct"] > 0
+        else item["input_tokens"] + item["cache_read_tokens"]
+        if item["cache_read_tokens"] > item["input_tokens"]
+        else item["input_tokens"]
+        for item in models if item["cache_hit_pct"] is not None
+    )
+    has_cache_data = any(item["cache_hit_pct"] is not None for item in models)
+    totals["cache_hit_pct"] = totals["cache_read_tokens"] / prompt * 100 if has_cache_data and prompt else (0 if has_cache_data else None)
     costs = [item["cost"] for item in models if item["cost"] is not None]
     totals["cost"] = sum(costs) if costs else None
     days = max((part.get("window_days", 0) for part in parts), default=0)

@@ -82,3 +82,39 @@ def test_malformed_input_and_merge(tmp_path):
     assert model["output_tokens_per_second"] == 20
     assert model["first_try_rate"] == 0.5
     assert merged["totals"]["cost"] == 2
+
+
+def test_cache_rate_normalizes_inclusive_and_separate_provider_tokens(tmp_path):
+    inclusive = _record(model="inclusive", input_tokens=100, cache_read_tokens=25)
+    separate = _record(model="separate", input_tokens=10, cache_read_tokens=90)
+    _write(tmp_path, "jobs", "inclusive", {"usage": [inclusive]})
+    _write(tmp_path, "jobs", "separate", {"usage": [separate]})
+
+    stats = model_stats(tmp_path, 1, NOW)
+    rates = {model["model"]: model["cache_hit_pct"] for model in stats["models"]}
+    assert rates == {"inclusive": 25, "separate": 90}
+    assert stats["totals"]["cache_hit_pct"] == 115 / 200 * 100
+    assert all(0 <= rate <= 100 for rate in (*rates.values(), stats["totals"]["cache_hit_pct"]))
+
+
+def test_cache_rate_without_cache_information_is_none(tmp_path):
+    row = _record()
+    row.pop("cache_read_tokens")
+    _write(tmp_path, "jobs", "j", {"usage": [row]})
+    stats = model_stats(tmp_path, 1, NOW)
+    assert stats["models"][0]["cache_hit_pct"] is None
+    assert stats["totals"]["cache_hit_pct"] is None
+
+
+def test_merge_recomputes_cache_rate_from_combined_totals():
+    first = {"window_days": 1, "models": [{"model": "m", "providers": ["p"], "roles": ["coder"],
+             "calls": 1, "input_tokens": 100, "output_tokens": 1, "cache_read_tokens": 25,
+             "cache_hit_pct": 25, "model_seconds": 1, "cost": None, "landed": 0,
+             "first_try_landed": 0, "median_call_seconds": 1}], "by_day": [], "notes": []}
+    second = {"window_days": 1, "models": [{"model": "m", "providers": ["p"], "roles": ["coder"],
+              "calls": 1, "input_tokens": 10, "output_tokens": 1, "cache_read_tokens": 90,
+              "cache_hit_pct": 90, "model_seconds": 1, "cost": None, "landed": 0,
+              "first_try_landed": 0, "median_call_seconds": 1}], "by_day": [], "notes": []}
+    merged = merge_model_stats([first, second])
+    assert merged["models"][0]["cache_hit_pct"] == 115 / 200 * 100
+    assert merged["totals"]["cache_hit_pct"] == 115 / 200 * 100
