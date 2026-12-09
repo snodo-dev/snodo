@@ -13,7 +13,7 @@
       "spec_hash": "64b6f832c3dfbb08"
     },
     "3.1_plans-live-path-test": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e7b1ac71d1e7374d"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/plans-tab-keyboard/integration",
-    "base_sha": "2b75e2d7a0b77a2677e234c2b6b3333645409b7a"
+    "base_sha": "07d0514a4ca784d4c9396aea698ecf609fe05d19"
   }
 }
