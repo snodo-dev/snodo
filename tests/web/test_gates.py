@@ -93,6 +93,8 @@ def test_blocked_live_task_needs_action_and_archived_task_is_obsolete(tmp_path):
 
 def test_pending_live_task_and_completed_state_without_plan_name(tmp_path):
     _project(tmp_path, status="pending", retry=False)
+    pending = gate_records(tmp_path, 7, NOW)
+    assert pending[0]["resolution"] == "pending"
     state = tmp_path / ".snodo/tasks/task-a/state.json"
     _write(state, {"task_id": "task-a", "status": "completed"})
     records = gate_records(tmp_path, 7, NOW)
