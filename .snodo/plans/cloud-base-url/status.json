@@ -31,7 +31,7 @@
       "spec_hash": "7e0d240a5e7962e2"
     },
     "3.1_set-base-url-command": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5586eb6fad4db5e7"
@@ -63,6 +63,6 @@
   },
   "integration": {
     "branch": "plan/cloud-base-url/integration",
-    "base_sha": "ed127ddd9ce70e524e9cfa84c81d1eec3ae5de7e"
+    "base_sha": "ee6b6b820c994d183fc08af3a6c389131531ba86"
   }
 }
