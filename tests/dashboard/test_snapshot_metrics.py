@@ -77,3 +77,16 @@ def test_count_finished_runs_missing_cost(tmp_path):
     metrics = snapshot_metrics(tmp_path, NOW)
     assert metrics["runs_without_cost"] == 1
     assert metrics["cost"] == 0.0
+
+
+def test_sent_back_task_without_attempt_total_matches_flow_definition(tmp_path, monkeypatch):
+    path = _json(tmp_path / ".snodo" / "tasks" / "returned" / "state.json",
+                 {"completed_at": NOW.isoformat(), "halt": {"status": "blocked"}})
+    import os
+    os.utime(path, (NOW.timestamp(), NOW.timestamp()))
+    monkeypatch.setattr("snodo.dashboard.snapshot_metrics.DashboardDataProvider.get_tasks", lambda *_: [
+        {"task_id": "returned", "status": "completed"}])
+
+    metrics = snapshot_metrics(tmp_path, NOW)
+
+    assert (metrics["first_try_landed"], metrics["first_try_total"]) == (0, 1)

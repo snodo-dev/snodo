@@ -104,7 +104,4 @@ def _has_attempt_record(task_dir: Path) -> bool:
     halt = state.get("halt")
     if isinstance(halt, dict) and isinstance(halt.get("attempts"), dict) and isinstance(halt["attempts"].get("total"), (int, float)):
         return True
-    try:
-        return any(isinstance((_read(p).get("halt") or {}).get("status"), str) for p in (task_dir / "attempts").glob("*.json"))
-    except OSError:
-        return False
+    return _was_sent_back(task_dir)
