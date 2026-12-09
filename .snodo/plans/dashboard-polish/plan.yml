@@ -1,0 +1,46 @@
+intent: 'Polish the terminal and web dashboards: tidy the tile numbers, make a task''s
+  live log work for queue-run and finished tasks by following `snodo logs <job> --watch`,
+  give the Plans screen real progress, delivery, queue and last-updated values with
+  expandable waves and an `o` key that shows a plan''s intent, rename the History
+  tab to Gate, add a Delivery tab that mirrors the web Delivery view, and add a Stats
+  section to both dashboards showing token usage and model performance. The plan adds
+  no new state, status, severity, halt type or audit event; plan rows in `snodo dashboard
+  --json` gain keys and keep every existing key; the web dashboard gains one read-only
+  endpoint, GET /api/stats.'
+name: dashboard-polish
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_tile-number-rounding
+  - 1.2_task-log-via-snodo-logs
+  - 1.3_plan-rows-data
+  - 1.4_model-stats-data
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_plans-table-columns
+  - 2.3_gate-tab-rename
+  - 2.2_web-stats-section
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_plans-expandable-rows
+  - 3.2_tui-delivery-tab
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_plan-intent-overlay
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_tui-stats-tab
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_dashboard-polish-docs

@@ -1,0 +1,80 @@
+{
+  "tasks": {
+    "1.1_tile-number-rounding": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "031fed92598a6885"
+    },
+    "1.2_task-log-via-snodo-logs": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9fb8f0ad17a5d73e"
+    },
+    "1.3_plan-rows-data": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "03c51f67d4c43248"
+    },
+    "1.4_model-stats-data": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "90d7f82b73e933bd"
+    },
+    "2.1_plans-table-columns": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "da6d0a5008176d89"
+    },
+    "2.3_gate-tab-rename": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4f26e10a2717ef73"
+    },
+    "2.2_web-stats-section": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2362658961b6b004"
+    },
+    "3.1_plans-expandable-rows": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5261c94c363319ae"
+    },
+    "3.2_tui-delivery-tab": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a78f7e9dfe033d90"
+    },
+    "4.1_plan-intent-overlay": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5c6d3f87f2910f3e"
+    },
+    "5.1_tui-stats-tab": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c4bf495c366413cc"
+    },
+    "6.1_dashboard-polish-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "61d7bd97278e773d"
+    }
+  },
+  "integration": {
+    "branch": "plan/dashboard-polish/integration",
+    "base_sha": "d040883370df1f2e5e050b116da7ba8a33f11061"
+  }
+}
