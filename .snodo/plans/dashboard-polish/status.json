@@ -25,19 +25,19 @@
       "spec_hash": "90d7f82b73e933bd"
     },
     "2.1_plans-table-columns": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "da6d0a5008176d89"
     },
     "2.3_gate-tab-rename": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "4f26e10a2717ef73"
     },
     "2.2_web-stats-section": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "2362658961b6b004"
@@ -75,6 +75,6 @@
   },
   "integration": {
     "branch": "plan/dashboard-polish/integration",
-    "base_sha": "d040883370df1f2e5e050b116da7ba8a33f11061"
+    "base_sha": "bb71fb47a4fda3f71bcef443c139cd348e50c3ce"
   }
 }
