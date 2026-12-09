@@ -12,7 +12,7 @@ class _Host(App):
         yield from ()
 
 
-def test_unresolved_task_shows_message(tmp_path):
+def test_detail_header_log_unavailable_and_escape(tmp_path):
     async def run():
         app = _Host()
         async with app.run_test() as pilot:
@@ -25,7 +25,7 @@ def test_unresolved_task_shows_message(tmp_path):
     asyncio.run(run())
 
 
-def test_header_command_and_runner_invocation(tmp_path):
+def test_detail_displays_existing_job_log_lines(tmp_path):
     async def run():
         process = MagicMock()
         process.stdout = iter(["sample output\n"])
