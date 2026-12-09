@@ -6,7 +6,8 @@ from typing import Any
 
 from textual.app import ComposeResult
 from textual.screen import ModalScreen
-from textual.widgets import Footer, RichLog, Static
+from textual.containers import ScrollableContainer
+from textual.widgets import Footer, Markdown, Static
 
 from snodo.dashboard.widgets.summary import _relative_age
 
@@ -19,6 +20,7 @@ class PlanIntentScreen(ModalScreen[None]):
     PlanIntentScreen { layout: vertical; }
     #plan-intent-header { height: auto; max-height: 8; padding: 1; background: $surface; }
     #plan-intent-body { height: 1fr; border: round $primary; padding: 1 2; }
+    #plan-intent-markdown { height: auto; }
     #plan-intent-keys { height: 1; padding: 0 1; color: $text-muted; }
     """
 
@@ -45,12 +47,17 @@ class PlanIntentScreen(ModalScreen[None]):
             f"Delivery: {delivery}  ·  Queue: {plan.get('queue') or '—'}  ·  Last updated: {updated}",
             id="plan-intent-header",
         )
-        yield RichLog(id="plan-intent-body", wrap=True, markup=False, auto_scroll=False)
+        yield ScrollableContainer(
+            Markdown(
+                str(plan.get("intent") or "No intent provided."),
+                id="plan-intent-markdown",
+                open_links=False,
+            ),
+            id="plan-intent-body",
+        )
         yield Static("Esc close  ·  ↑/↓ scroll", id="plan-intent-keys")
         yield Footer()
 
-    def on_mount(self) -> None:
-        self.query_one("#plan-intent-body", RichLog).write(str(self.plan.get("intent") or "No intent provided."))
 
     def action_close(self) -> None:
         self.dismiss()

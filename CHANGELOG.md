@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Render plan intent as scrollable Markdown in the Plans overlay. Fixes #1603
 - Show running and recently finished recon rows in the local dashboard snapshot. Fixes #1602
 - Explain the readable dashboard Stats table, cache-hit figures, and landed-task attribution. Fixes #1601
 - Attribute landed tasks from timestamp-bounded job usage records, including plan-qualified task ids. Fixes #1600
