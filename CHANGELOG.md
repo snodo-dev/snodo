@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add a terminal Stats tab for token usage and model performance. Fixes #1592
 - Open a plan’s full intent from the terminal Plans tab with `o`. Fixes #1591
 - Add a terminal Delivery tab mirroring web delivery metrics and charts. Fixes #1590
 - Expand terminal Plans rows into waves and tasks with statuses. Fixes #1589
