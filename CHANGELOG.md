@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Format long elapsed times as hours, minutes, and seconds in the terminal Now view. Fixes #1596
 - Document the dashboard Plans, Delivery, Gate and Stats views and task log. Fixes #1593
 - Add a terminal Stats tab for token usage and model performance. Fixes #1592
 - Open a plan’s full intent from the terminal Plans tab with `o`. Fixes #1591

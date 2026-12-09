@@ -2,6 +2,8 @@
 
 import asyncio
 
+import pytest
+
 from textual.app import App, ComposeResult
 
 from snodo.dashboard.widgets.flight import FlightTree
@@ -86,3 +88,23 @@ def test_refresh_preserves_selected_row_when_rows_are_added():
             assert tree._row_locations.get_key(tree.cursor_row) == selected_key
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    ("seconds", "expected"),
+    [
+        (0, "0:00"),
+        (42, "0:42"),
+        (312, "5:12"),
+        (3599, "59:59"),
+        (3600, "1:00:00"),
+        (11109, "3:05:09"),
+        (3_744_012, "1040:00:12"),
+        (None, "—"),
+        (-1, "0:00"),
+    ],
+)
+def test_elapsed_formats_seconds_as_clock_time(seconds, expected):
+    from snodo.dashboard.widgets.flight import _elapsed
+
+    assert _elapsed(seconds) == expected

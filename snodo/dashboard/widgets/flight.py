@@ -131,7 +131,11 @@ def _elapsed(seconds: Any) -> str:
     if seconds is None:
         return "—"
     value = max(0, int(seconds))
-    return f"{value // 60}:{value % 60:02d}"
+    if value < 3600:
+        return f"{value // 60}:{value % 60:02d}"
+    hours, remainder = divmod(value, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f"{hours}:{minutes:02d}:{seconds:02d}"
 
 
 
