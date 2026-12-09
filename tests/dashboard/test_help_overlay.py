@@ -22,7 +22,7 @@ def test_help_overlay_content_and_dismiss_keys():
                 assert isinstance(app.screen, HelpScreen)
                 content = " ".join(str(widget.render()) for widget in app.screen.query("Static"))
                 for text in (
-                    "Now / Plans / History", "Move selection", "Open task details on a task row",
+                    "Now / Plans / Gate", "Move selection", "Open task details on a task row",
                     "Open task details and live log",
                     "Filter", "Freeze the display", "Refresh", "Change theme",
                     "Open web dashboard", "Quit", "Idle, Running, or Waiting on you",

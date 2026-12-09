@@ -46,7 +46,7 @@ class FilterScreen(ModalScreen[str | None]):
 
 
 class NowApp(App[None]):
-    """Live, read-only Now / Plans / History terminal dashboard."""
+    """Live, read-only Now / Plans / Gate terminal dashboard."""
 
     TITLE = "Snodo"
     CSS = """
@@ -62,7 +62,7 @@ class NowApp(App[None]):
     BINDINGS = [
         Binding("1", "tab('now')", "Now", priority=True),
         Binding("2", "tab('plans')", "Plans", priority=True),
-        Binding("3", "tab('history')", "History", priority=True),
+        Binding("3", "tab('gate')", "Gate", priority=True),
         Binding("o", "open_task", "Open task", priority=True),
         Binding("r", "refresh", "Refresh", priority=True),
         Binding("space", "freeze", "Freeze", priority=True),
@@ -96,7 +96,7 @@ class NowApp(App[None]):
                 yield NowView()
             with TabPane("Plans", id="plans"):
                 yield PlansTable(id="plans-table")
-            with TabPane("History", id="history"):
+            with TabPane("Gate", id="gate"):
                 yield HistoryView(id="history-view")
         yield Static("Starting…", id="dashboard-status")
         yield Footer()

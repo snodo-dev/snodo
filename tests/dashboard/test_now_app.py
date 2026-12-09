@@ -26,7 +26,7 @@ def test_now_app_mounts_and_switches_tabs(tmp_path):
                 await pilot.pause()
                 tabs = app.query_one("#dashboard-tabs", TabbedContent)
                 assert tabs.active == "now"
-                for key, tab in (("2", "plans"), ("3", "history"), ("1", "now")):
+                for key, tab in (("2", "plans"), ("3", "gate"), ("1", "now")):
                     await pilot.press(key)
                     await pilot.pause()
                     assert tabs.active == tab
