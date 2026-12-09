@@ -155,12 +155,20 @@ class NowApp(App[None]):
         else:
             self._update_status()
 
+    def _dashboard_query(self, selector: str | type, expect_type=None):
+        """Query widgets on the dashboard even while a modal screen is open."""
+        dashboard = self.screen_stack[0]
+        if expect_type is None:
+            return dashboard.query_one(selector)
+        return dashboard.query_one(selector, expect_type)
+
     def _apply_snapshot(self, snapshot: dict) -> None:
-        self.query_one("#state-chip", StateChip).update(snapshot.get("header") or {})
-        self.query_one(NowView).apply(snapshot)
-        self.query_one("#plans-table", PlansTable).update(snapshot.get("plans") or [])
-        self.query_one("#plans-table", PlansTable).filter(self._filter_text)
-        self.query_one("#history-view", HistoryView).update(snapshot.get("history") or {})
+        self._dashboard_query("#state-chip", StateChip).update(snapshot.get("header") or {})
+        self._dashboard_query(NowView).apply(snapshot)
+        plans = self._dashboard_query("#plans-table", PlansTable)
+        plans.update(snapshot.get("plans") or [])
+        plans.filter(self._filter_text)
+        self._dashboard_query("#history-view", HistoryView).update(snapshot.get("history") or {})
         generated = snapshot.get("generated_at")
         age = "just now"
         if generated:
@@ -170,10 +178,12 @@ class NowApp(App[None]):
             except (TypeError, ValueError):
                 pass
         state = " · frozen" if self.frozen else ""
-        self.query_one("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1-5 tabs  c recons  o open  r refresh  space freeze  ? help  q quit")
+        self._dashboard_query("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1-5 tabs  c recons  o open  r refresh  space freeze  ? help  q quit")
+        if self._dashboard_query("#dashboard-tabs", TabbedContent).active == "plans":
+            self._schedule_tab_focus("plans")
 
     def _update_status(self) -> None:
-        status = self.query_one("#dashboard-status", Static)
+        status = self._dashboard_query("#dashboard-status", Static)
         text = status.render().plain.replace(" · frozen", "")
         if self.frozen:
             text = text.replace("  ·  1-5 tabs", " · frozen  ·  1-5 tabs")
@@ -181,17 +191,34 @@ class NowApp(App[None]):
 
     def action_tab(self, tab_id: str) -> None:
         self.query_one("#dashboard-tabs", TabbedContent).active = tab_id
+        self._schedule_tab_focus(tab_id)
         if tab_id == "delivery":
             self._maybe_request_delivery(force=self._delivery_data is None)
         elif tab_id == "stats":
             self._maybe_request_stats(force=self._stats_data is None)
 
+    def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
+        if event.tabbed_content.id == "dashboard-tabs":
+            self._schedule_tab_focus(event.pane.id)
+
+    def _schedule_tab_focus(self, tab_id: str) -> None:
+        def focus_plans() -> None:
+            if self.screen is not self.screen_stack[0]:
+                return
+            tabs = self._dashboard_query("#dashboard-tabs", TabbedContent)
+            if tabs.active != tab_id or isinstance(self.focused, Input):
+                return
+            if tab_id == "plans":
+                self._dashboard_query("#plans-table", PlansTable).focus()
+
+        self.call_after_refresh(focus_plans)
+
     def action_delivery_window(self) -> None:
-        if self.query_one("#dashboard-tabs", TabbedContent).active != "delivery":
+        if self._dashboard_query("#dashboard-tabs", TabbedContent).active != "delivery":
             return
         self._delivery_days = {7: 30, 30: 90, 90: 7}[self._delivery_days]
         self._delivery_data = None
-        self.query_one("#delivery-view", DeliveryView).update(f"Loading {self._delivery_days}d delivery…")
+        self._dashboard_query("#delivery-view", DeliveryView).update(f"Loading {self._delivery_days}d delivery…")
         self._maybe_request_delivery(force=True)
 
     def action_window(self) -> None:
@@ -201,12 +228,12 @@ class NowApp(App[None]):
         elif tab == "stats":
             self._stats_days = {7: 30, 30: 90, 90: 7}[self._stats_days]
             self._stats_data = None
-            self.query_one("#stats-view", StatsView).update(f"Loading {self._stats_days}d stats…")
+            self._dashboard_query("#stats-view", StatsView).update(f"Loading {self._stats_days}d stats…")
             self._maybe_request_stats(force=True)
 
     def _maybe_request_stats(self, force: bool = False) -> None:
         import time
-        if not self.is_running or self.query_one("#dashboard-tabs", TabbedContent).active != "stats":
+        if not self.is_running or self._dashboard_query("#dashboard-tabs", TabbedContent).active != "stats":
             return
         now = time.monotonic()
         if not force and now - self._stats_last_requested < 10:
@@ -226,18 +253,18 @@ class NowApp(App[None]):
             self.call_from_thread(self._stats_ready, request_id, result)
 
     def _stats_ready(self, request_id: int, data: dict) -> None:
-        if request_id != self._stats_request_id or self.query_one("#dashboard-tabs", TabbedContent).active != "stats":
+        if request_id != self._stats_request_id or self._dashboard_query("#dashboard-tabs", TabbedContent).active != "stats":
             return
         self._stats_data = data
-        self.query_one("#stats-view", StatsView).update_data(data)
+        self._dashboard_query("#stats-view", StatsView).update_data(data)
 
     def _stats_failed(self, request_id: int, message: str) -> None:
-        if request_id == self._stats_request_id and self.query_one("#dashboard-tabs", TabbedContent).active == "stats":
-            self.query_one("#stats-view", StatsView).update(f"Stats data unavailable: {message}")
+        if request_id == self._stats_request_id and self._dashboard_query("#dashboard-tabs", TabbedContent).active == "stats":
+            self._dashboard_query("#stats-view", StatsView).update(f"Stats data unavailable: {message}")
 
     def _maybe_request_delivery(self, force: bool = False) -> None:
         import time
-        if not self.is_running or self.query_one("#dashboard-tabs", TabbedContent).active != "delivery":
+        if not self.is_running or self._dashboard_query("#dashboard-tabs", TabbedContent).active != "delivery":
             return
         now = time.monotonic()
         if not force and now - self._delivery_last_requested < 10:
@@ -259,14 +286,14 @@ class NowApp(App[None]):
             self.call_from_thread(self._delivery_ready, request_id, result)
 
     def _delivery_ready(self, request_id: int, data: dict) -> None:
-        if request_id != self._delivery_request_id or self.query_one("#dashboard-tabs", TabbedContent).active != "delivery":
+        if request_id != self._delivery_request_id or self._dashboard_query("#dashboard-tabs", TabbedContent).active != "delivery":
             return
         self._delivery_data = data
-        self.query_one("#delivery-view", DeliveryView).update_data(data)
+        self._dashboard_query("#delivery-view", DeliveryView).update_data(data)
 
     def _delivery_failed(self, request_id: int, message: str) -> None:
-        if request_id == self._delivery_request_id and self.query_one("#dashboard-tabs", TabbedContent).active == "delivery":
-            self.query_one("#delivery-view", DeliveryView).update(f"Delivery data unavailable: {message}")
+        if request_id == self._delivery_request_id and self._dashboard_query("#dashboard-tabs", TabbedContent).active == "delivery":
+            self._dashboard_query("#delivery-view", DeliveryView).update(f"Delivery data unavailable: {message}")
 
     def action_recons(self) -> None:
         if self.query_one("#dashboard-tabs", TabbedContent).active != "now":
@@ -288,7 +315,7 @@ class NowApp(App[None]):
             if plan is None:
                 self.query_one("#dashboard-status", Static).update("Select a plan row, then press o")
                 return
-            row_key = table._row_locations.get_key(table.cursor_row) if table.cursor_row is not None else None
+            row_key = table.selected_key()
             self.push_screen(PlanIntentScreen(plan), lambda _: self._restore_plan_focus(row_key))
             return
         if tabs.active == "gate":

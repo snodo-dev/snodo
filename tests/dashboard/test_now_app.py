@@ -33,6 +33,67 @@ def test_now_app_mounts_and_switches_tabs(tmp_path):
     asyncio.run(run())
 
 
+def test_enter_expands_plan_without_manual_focus(tmp_path):
+    from snodo.dashboard.widgets.summary import PlansTable
+
+    async def run():
+        plan = {"name": "release", "waves": [{"id": "1", "tasks": ["task-a"]}], "tasks": {"task-a": "pending"}}
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app._snapshot_ready({**_snapshot(), "plans": [plan]})
+            await pilot.press("2")
+            await pilot.pause()
+            table = app.query_one("#plans-table", PlansTable)
+            assert table.has_focus
+            await pilot.press("enter")
+            await pilot.pause()
+            assert table.row_count > 1
+
+    asyncio.run(run())
+
+
+def test_plans_tab_focuses_table_without_manual_focus(tmp_path):
+    from snodo.dashboard.widgets.summary import PlansTable
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("2")
+            await pilot.pause()
+            table = app.query_one("#plans-table", PlansTable)
+            assert table.has_focus
+            tabs = app.query_one("#dashboard-tabs", TabbedContent)
+            tabs.active = "now"
+            await pilot.pause()
+            await pilot.click("#--content-tab-plans")
+            await pilot.pause()
+            assert table.has_focus
+
+    asyncio.run(run())
+
+
+def test_refresh_while_plan_overlay_open_keeps_overlay(tmp_path):
+    from snodo.dashboard.plan_intent import PlanIntentScreen
+
+    async def run():
+        plan = {"name": "release", "waves": [{"id": "1", "tasks": ["task-a"]}], "tasks": {"task-a": "pending"}}
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app._snapshot_ready({**_snapshot(), "plans": [plan]})
+            await pilot.press("2", "o")
+            await pilot.pause()
+            overlay = app.screen
+            assert isinstance(overlay, PlanIntentScreen)
+            app._snapshot_ready({**_snapshot(), "plans": [plan]})
+            await pilot.pause()
+            assert app.screen is overlay
+
+    asyncio.run(run())
+
+
 def test_freeze_keeps_new_snapshot_until_unfrozen(tmp_path):
     async def run():
         app = NowApp(str(tmp_path))
@@ -187,25 +248,25 @@ def test_open_plan_intent_from_plan_and_task_rows_restores_cursor(tmp_path):
                 table = app.query_one("#plans-table", PlansTable)
                 table.focus()
                 table.move_cursor(row=0, animate=False)
-                selected = table._row_locations.get_key(table.cursor_row)
+                selected = table.selected_key()
                 await pilot.press("o")
                 await pilot.pause()
                 assert isinstance(app.screen, PlanIntentScreen)
                 assert app.screen.plan is plan
                 await pilot.press("escape")
                 await pilot.pause()
-                assert table._row_locations.get_key(table.cursor_row) == selected
+                assert table.selected_key() == selected
                 await pilot.press("enter")
                 await pilot.pause()
                 table.move_cursor(row=2, animate=False)
-                selected = table._row_locations.get_key(table.cursor_row)
+                selected = table.selected_key()
                 await pilot.press("o")
                 await pilot.pause()
                 assert isinstance(app.screen, PlanIntentScreen)
                 assert app.screen.plan is plan
                 await pilot.press("escape")
                 await pilot.pause()
-                assert table._row_locations.get_key(table.cursor_row) == selected
+                assert table.selected_key() == selected
 
     asyncio.run(run())
 

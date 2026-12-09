@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Focus the Plans table when its tab becomes active and keep refresh callbacks safe behind overlays. Fixes #1608
 - Keep expanded Plans wave and task rows under their parent rows. Fixes #1615
 - Document the Now tab activity window, ordering, live In flight count, Plans tab, and recon table controls. Fixes #1614
 - Toggle focus to the Now-tab Recons table with `c` and open the selected recon with `o`. Fixes #1613
