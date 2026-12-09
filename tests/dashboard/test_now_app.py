@@ -173,38 +173,39 @@ def test_open_plan_intent_from_plan_and_task_rows_restores_cursor(tmp_path):
     from snodo.dashboard.widgets.summary import PlansTable
 
     async def run():
-        app = NowApp(str(tmp_path))
-        async with app.run_test() as pilot:
-            await pilot.pause()
-            plan = {
-                "name": "release", "intent": "Ship the release safely.",
-                "waves": [{"id": "1", "tasks": ["task-a"]}],
-                "tasks": {"task-a": "pending"}, "delivery": "no_branch",
-            }
-            app._snapshot_ready({**_snapshot(), "plans": [plan]})
-            await pilot.press("2")
-            table = app.query_one("#plans-table", PlansTable)
-            table.focus()
-            table.move_cursor(row=0, animate=False)
-            selected = table._row_locations.get_key(table.cursor_row)
-            await pilot.press("o")
-            await pilot.pause()
-            assert isinstance(app.screen, PlanIntentScreen)
-            assert app.screen.plan is plan
-            await pilot.press("escape")
-            await pilot.pause()
-            assert table._row_locations.get_key(table.cursor_row) == selected
-            await pilot.press("enter")
-            await pilot.pause()
-            table.move_cursor(row=2, animate=False)
-            selected = table._row_locations.get_key(table.cursor_row)
-            await pilot.press("o")
-            await pilot.pause()
-            assert isinstance(app.screen, PlanIntentScreen)
-            assert app.screen.plan is plan
-            await pilot.press("escape")
-            await pilot.pause()
-            assert table._row_locations.get_key(table.cursor_row) == selected
+        plan = {
+            "name": "release", "intent": "Ship the release safely.",
+            "waves": [{"id": "1", "tasks": ["task-a"]}],
+            "tasks": {"task-a": "pending"}, "delivery": "no_branch",
+        }
+        with patch("snodo.dashboard.now_app.build_snapshot", return_value={**_snapshot(), "plans": [plan]}):
+            app = NowApp(str(tmp_path))
+            async with app.run_test() as pilot:
+                await pilot.pause()
+                app._snapshot_ready({**_snapshot(), "plans": [plan]})
+                await pilot.press("2")
+                table = app.query_one("#plans-table", PlansTable)
+                table.focus()
+                table.move_cursor(row=0, animate=False)
+                selected = table._row_locations.get_key(table.cursor_row)
+                await pilot.press("o")
+                await pilot.pause()
+                assert isinstance(app.screen, PlanIntentScreen)
+                assert app.screen.plan is plan
+                await pilot.press("escape")
+                await pilot.pause()
+                assert table._row_locations.get_key(table.cursor_row) == selected
+                await pilot.press("enter")
+                await pilot.pause()
+                table.move_cursor(row=2, animate=False)
+                selected = table._row_locations.get_key(table.cursor_row)
+                await pilot.press("o")
+                await pilot.pause()
+                assert isinstance(app.screen, PlanIntentScreen)
+                assert app.screen.plan is plan
+                await pilot.press("escape")
+                await pilot.pause()
+                assert table._row_locations.get_key(table.cursor_row) == selected
 
     asyncio.run(run())
 
