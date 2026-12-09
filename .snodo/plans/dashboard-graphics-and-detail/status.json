@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/dashboard-graphics-and-detail/integration",
-    "base_sha": "5f9a7677a00f2a26c9e1a9d27f831e35178d7a3b"
+    "base_sha": "825974f04018b4839270559a8ad5a2ab9391e1a1"
   }
 }
