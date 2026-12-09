@@ -48,6 +48,8 @@ def cloud_set_base_url_command(
     tunnel_api_url: str | None = None,
     oauth_metadata_url: str | None = None,
     dry_run: bool = False,
+    keep_oauth: bool = False,
+    resend_history: bool = False,
 ) -> int:
     """Validate, atomically store, and report cloud service URLs."""
     values = {"base_url": ("--url", url)}
@@ -72,6 +74,8 @@ def cloud_set_base_url_command(
     if not manager.config_path.exists():
         config.get("cloud", {}).pop("api_url", None)
         config.get("cloud", {}).pop("tunnel_api_url", None)
+    previous_resolved = resolve_cloud_urls(config)
+    previous_ingest_url = previous_resolved["ingest"]["url"]
     cloud = config.setdefault("cloud", {})
     if not isinstance(cloud, dict):
         cloud = config["cloud"] = {}
@@ -80,6 +84,33 @@ def cloud_set_base_url_command(
         manager.save(config)
 
     resolved = resolve_cloud_urls(config)
+    changed_server = previous_ingest_url != resolved["ingest"]["url"]
+    if changed_server:
+        if dry_run:
+            print("Would clear stored cloud sign-in, including the registered client id (tokens will not be revoked at the old server)." if not keep_oauth else "Would keep the stored cloud sign-in.")
+            print("Would clear all recorded cloud sync refusals.")
+            print("Would reset cloud sync cursors for history resend." if resend_history else "Would keep cloud sync cursors.")
+            print("Afterward, run `snodo cloud connect <key>` with a key for the new deployment.")
+        else:
+            if keep_oauth:
+                print("Kept stored cloud sign-in.")
+            else:
+                from snodo.infrastructure.cloud_oauth_store import clear_oauth_state
+
+                clear_oauth_state(keep_client_id=False)
+                print("Cleared stored cloud sign-in, including the registered client id; tokens were not revoked at the old server.")
+            from snodo.infrastructure.cloud_sync_reset import clear_all_refusals, reset_all_cursors
+
+            clear_all_refusals()
+            print("Cleared all recorded cloud sync refusals.")
+            if resend_history:
+                reset_all_cursors()
+                print("Reset cloud sync cursors; history will be resent on the next sync.")
+            else:
+                print("Kept cloud sync cursors.")
+            print("Run `snodo cloud connect <key>` with a key for the new deployment.")
+    else:
+        print("Resolved ingest URL is unchanged; left stored cloud state alone.")
     for service, label, option in _SERVICES:
         item = resolved[service]
         if item["url"]:

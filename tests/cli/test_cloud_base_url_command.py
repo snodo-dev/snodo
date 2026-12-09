@@ -55,3 +55,61 @@ def test_dry_run_and_api_url_precedence(tmp_path, monkeypatch, capsys):
     output = capsys.readouterr().out
     assert "api_url overrides" in output and "https://fixed.example" in output
     assert path.read_bytes() == before
+
+
+def _seed_cloud_state(home):
+    import json
+
+    (home / "cloud_oauth.json").write_text(json.dumps({"client_id": "old-client", "access_token": "old-token"}))
+    (home / "cloud_sync.json").write_text(json.dumps({
+        "session": {"refused": True, "refused_reason": "old", "last_synced_sequence": 9}
+    }))
+
+
+def test_changed_url_clears_oauth_and_refusals_but_keeps_cursors(tmp_path, monkeypatch, capsys):
+    import json
+
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text("cloud:\n  base_url: https://old.example\n  api_key: keep-me\n")
+    _seed_cloud_state(tmp_path)
+    assert cloud_set_base_url_command("https://new.example") == 0
+    assert not (tmp_path / "cloud_oauth.json").exists()
+    state = json.loads((tmp_path / "cloud_sync.json").read_text())
+    assert state["session"] == {"refused": False, "last_synced_sequence": 9}
+    assert yaml.safe_load((tmp_path / "config.yml").read_text())["cloud"]["api_key"] == "keep-me"
+    output = capsys.readouterr().out
+    assert "not revoked" in output and "snodo cloud connect <key>" in output
+
+
+def test_keep_oauth_and_resend_history_options(tmp_path, monkeypatch, capsys):
+    import json
+
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text("cloud:\n  base_url: https://old.example\n")
+    _seed_cloud_state(tmp_path)
+    assert cloud_set_base_url_command("https://new.example", keep_oauth=True, resend_history=True) == 0
+    assert json.loads((tmp_path / "cloud_oauth.json").read_text())["client_id"] == "old-client"
+    state = json.loads((tmp_path / "cloud_sync.json").read_text())
+    assert state["session"] == {"refused": False, "last_synced_sequence": 0}
+    assert "Kept stored cloud sign-in" in capsys.readouterr().out
+
+
+def test_changed_url_dry_run_does_not_change_state(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text("cloud:\n  base_url: https://old.example\n")
+    _seed_cloud_state(tmp_path)
+    before = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
+    assert cloud_set_base_url_command("https://new.example", dry_run=True, resend_history=True) == 0
+    assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == before
+    output = capsys.readouterr().out
+    assert "Would clear" in output and "Would reset" in output and "connect <key>" in output
+
+
+def test_unchanged_url_leaves_cloud_state_alone(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text("cloud:\n  base_url: https://same.example\n")
+    _seed_cloud_state(tmp_path)
+    before = {name: (tmp_path / name).read_bytes() for name in ("cloud_oauth.json", "cloud_sync.json")}
+    assert cloud_set_base_url_command("https://same.example/") == 0
+    assert {name: (tmp_path / name).read_bytes() for name in before} == before
+    assert "left stored cloud state alone" in capsys.readouterr().out
