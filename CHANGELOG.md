@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Assert the exact cloud API URL override output line. Fixes #1627
 - Refresh locked filelock and soupsieve dependencies to patched releases. Fixes #1626
 
 ## [0.33.1] — 2026-12-10

@@ -54,7 +54,7 @@ def test_dry_run_and_api_url_precedence(tmp_path, monkeypatch, capsys):
     before = path.read_bytes()
     assert cloud_set_base_url_command("https://cloud.example", dry_run=True) == 0
     output = capsys.readouterr().out
-    assert "api_url overrides" in output and "https://fixed.example" in output
+    assert "cloud.api_url overrides the base URL: https://fixed.example" in output.splitlines()
     assert path.read_bytes() == before
 
 
