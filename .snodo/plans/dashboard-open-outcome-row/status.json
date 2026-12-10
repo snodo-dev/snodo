@@ -13,7 +13,7 @@
       "spec_hash": "9ba6ea0405a8753e"
     },
     "2.1_gate_row_key_shared": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d5deb3ceb346d8b2"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/dashboard-open-outcome-row/integration",
-    "base_sha": "e55a7116ad52be9fee5e95e3dccb45bba499b67f"
+    "base_sha": "0fb6f3f659487866e57ad4b67f2d476276418984"
   }
 }
