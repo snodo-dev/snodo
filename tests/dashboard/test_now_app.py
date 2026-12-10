@@ -463,6 +463,34 @@ def test_gate_detail_open_and_escape_restores_selected_row(tmp_path):
     asyncio.run(run())
 
 
+def test_gate_detail_opens_planless_chained_task_with_o_and_enter(tmp_path):
+    from snodo.dashboard.gate_detail import GateDetailScreen
+
+    async def run(key):
+        task_id = "task_0a379c16412d_fresh_j_2f9cca213d84"
+        records = [{"task_id": task_id, "resolution": "needs_action"}]
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app._snapshot_ready({**_snapshot(), "history": {"gates": {"records": records}}})
+            await pilot.press("4")
+            table = app.query_one("#gate-table")
+            selected = app.query_one("#history-view").selected_key()
+            await pilot.press(key)
+            await pilot.pause()
+            assert isinstance(app.screen, GateDetailScreen)
+            await pilot.press("escape")
+            await pilot.pause()
+            assert table.has_focus
+            assert app.query_one("#history-view").selected_key() == selected
+
+    async def both():
+        await run("o")
+        await run("enter")
+
+    asyncio.run(both())
+
+
 def test_gate_open_does_nothing_while_overlay_is_open(tmp_path):
     from snodo.dashboard.plan_intent import PlanIntentScreen
 

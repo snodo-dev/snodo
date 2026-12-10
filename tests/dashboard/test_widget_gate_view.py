@@ -2,7 +2,7 @@ import asyncio
 
 from textual.app import App, ComposeResult
 
-from snodo.dashboard.widgets.gate_view import GateView
+from snodo.dashboard.widgets.gate_view import GateView, gate_row_key
 
 
 class _Host(App):
@@ -40,3 +40,9 @@ def test_gate_view_filters_toggles_and_preserves_selected_key():
             await pilot.pause()
             assert "Nothing needs action" in view.query_one("#gate-headline").render().plain
     asyncio.run(run())
+
+
+def test_gate_row_key_uses_table_fields_and_fallback():
+    assert gate_row_key({"plan": "p", "task_id": "t"}) == "p:t"
+    assert gate_row_key({"task_id": "standalone"}) == ":standalone"
+    assert gate_row_key({"task": "not-the-table-task-field"}, 2) == "row:2"

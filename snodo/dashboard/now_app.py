@@ -25,7 +25,7 @@ from snodo.dashboard.widgets.outcomes import OutcomesTable
 from snodo.dashboard.plan_intent import PlanIntentScreen
 from snodo.dashboard.theme import register_themes, switch_theme
 from snodo.dashboard.widgets.summary import PlansTable
-from snodo.dashboard.widgets.gate_view import GateView
+from snodo.dashboard.widgets.gate_view import GateView, gate_row_key
 from snodo.dashboard.widgets.tile import StateChip
 from snodo.dashboard.widgets.delivery_view import DeliveryView
 from snodo.dashboard.widgets.stats_view import StatsView
@@ -340,7 +340,11 @@ class NowApp(App[None]):
         if tabs.active == "gate":
             view = self.query_one("#history-view", GateView)
             key = view.selected_key()
-            record = next((item for item in view._records if f"{item.get('plan') or item.get('plan_name') or ''}:{item.get('task_id') or item.get('task') or ''}" == key), None)
+            priority = {"needs_action": 0, "pending": 1}
+            records = sorted(view._records, key=lambda item: (priority.get(item.get("resolution"), 2), str(item.get("time") or "")))
+            if not view._show_all:
+                records = [item for item in records if item.get("resolution") in priority or not item.get("resolution")]
+            record = next((item for index, item in enumerate(records) if gate_row_key(item, index) == key), None)
             if record is not None:
                 self.push_screen(GateDetailScreen(self.project_root, record), lambda _: self._restore_gate_focus(key))
             return

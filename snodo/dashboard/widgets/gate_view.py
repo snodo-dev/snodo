@@ -12,6 +12,16 @@ from textual.containers import Vertical
 from textual.widgets import DataTable, Static
 
 
+def gate_row_key(record: dict[str, Any], index: int | None = None) -> str:
+    """Return the key used to identify a Gate record in its table."""
+    plan = record.get("plan") or record.get("plan_name") or ""
+    task_id = record.get("task_id") or ""
+    if not plan and not task_id and index is not None:
+        return f"row:{index}"
+    if not plan and not task_id:
+        return ""
+    return f"{plan}:{task_id}"
+
 
 class GateView(Vertical):
     """Lead with actionable send-backs and keep resolved records optional."""
@@ -64,14 +74,14 @@ class GateView(Vertical):
 
         table = self.query_one("#gate-table", DataTable)
         selected = self.selected_key()
-        desired = [(r, f"{r.get('plan') or r.get('plan_name') or ''}:{r.get('task_id') or ''}") for r in shown]
+        desired = [(r, gate_row_key(r, index)) for index, r in enumerate(shown)]
         table.clear()
         for record, key in desired:
             resolution = str(record.get("resolution") or "pending")
             style = {"needs_action": "$warning", "landed_after_retry": "$success", "obsolete": "dim", "pending": "dim"}.get(resolution, "dim")
             time_value = str(record.get("time") or "")
             time_cell = Text(f"{_relative_age(time_value)} ({time_value})" if time_value else "—")
-            table.add_row(time_cell, str(record.get("task_id") or "—"), str(record.get("plan") or record.get("plan_name") or "—"), str(record.get("stopping_validator") or "—"), Text(resolution.replace("_", " "), style=style), key=key or f"row:{len(table.rows)}")
+            table.add_row(time_cell, str(record.get("task_id") or "—"), str(record.get("plan") or record.get("plan_name") or "—"), str(record.get("stopping_validator") or "—"), Text(resolution.replace("_", " "), style=style), key=key)
         hidden = max(0, len(records) - len(open_records))
         hint = f"{hidden} resolved or obsolete hidden - press a to show all" if not self._show_all else "Showing all send-backs - press a to show open items"
         self.query_one("#gate-hint", Static).update(hint)
