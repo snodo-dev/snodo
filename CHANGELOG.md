@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Refresh locked filelock and soupsieve dependencies to patched releases. Fixes #1626
 
 ## [0.33.1] — 2026-12-10
 - Retry a task with an unchanged spec and reuse its ADR verdict when the files it read are unchanged. Fixes #1625
