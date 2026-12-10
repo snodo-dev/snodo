@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Reuse pre-execute ADR verdicts when replaying the judge’s workspace read-set confirms its observations are unchanged. Fixes #1625
 - Store validator read-set observations with cached verdicts without changing audit or task-state records. Fixes #1625
 - Show each task run’s final outcome in a boxed banner after its follow-up commands. Fixes #1624
 - Colour all three lines of the final outcome banner by task outcome in interactive run output. Fixes #1624

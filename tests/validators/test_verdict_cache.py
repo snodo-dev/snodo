@@ -108,9 +108,10 @@ class _ToolCompletion:
     apparently favourable verdict that the real engine will rightly reject.
     """
 
-    def __init__(self, severity="pass", justification="ok"):
+    def __init__(self, severity="pass", justification="ok", read_before_submit=False):
         self.severity = severity
         self.justification = justification
+        self.read_before_submit = read_before_submit
         self.calls = 0
 
     def __call__(self, **kwargs):
@@ -123,6 +124,19 @@ class _ToolCompletion:
             and subject_id_from_instruction(message["content"]) is not None
         )
         task_id = subject_id_from_instruction(prompt)
+        if self.read_before_submit and self.calls == 1:
+            resp = MagicMock()
+            msg = MagicMock()
+            msg.content = ""
+            tool_call = MagicMock()
+            tool_call.id = "read-1"
+            tool_call.function.name = "read_file"
+            tool_call.function.arguments = json.dumps({"path": "src/feature.py"})
+            msg.tool_calls = [tool_call]
+            resp.choices = [MagicMock()]
+            resp.choices[0].message = msg
+            resp.usage = MagicMock(prompt_tokens=1, completion_tokens=1)
+            return resp
         resp = MagicMock()
         msg = MagicMock()
         msg.content = ""
@@ -525,7 +539,7 @@ def test_pre_execute_tool_judge_rejudges_when_only_the_spec_changes(tmp_path):
     validator = _tool_validator("pre_execute")
     protocol = _protocol([validator])
     cache = _cache(tmp_path)
-    completion = _ToolCompletion()
+    completion = _ToolCompletion(read_before_submit=True)
     workspace, git = _git_double(["sha1", "sha1", "sha1"])
 
     def run(spec):
@@ -547,7 +561,7 @@ def test_pre_execute_tool_judge_rejudges_when_only_the_spec_changes(tmp_path):
     assert first[0].reused is False
     assert same[0].reused is True, "same spec and same tree must reuse"
     assert rewritten[0].reused is False, "the proposal changed; the tree did not"
-    assert completion.calls == 2
+    assert completion.calls == 3
 
 
 def test_pre_execute_tool_judge_rejudges_when_only_the_tree_changes(tmp_path):
@@ -555,7 +569,7 @@ def test_pre_execute_tool_judge_rejudges_when_only_the_tree_changes(tmp_path):
     validator = _tool_validator("pre_execute")
     protocol = _protocol([validator])
     cache = _cache(tmp_path)
-    completion = _ToolCompletion()
+    completion = _ToolCompletion(read_before_submit=True)
     workspace, git = _git_double(["sha1", "sha1", "sha2"])
 
     def run():
@@ -575,7 +589,7 @@ def test_pre_execute_tool_judge_rejudges_when_only_the_tree_changes(tmp_path):
 
     assert first[0].reused is False
     assert same[0].reused is True, "neither spec nor tree moved; reuse"
-    assert moved[0].reused is False, "the tree the judge can read changed"
+    assert moved[0].reused is True, "unchanged read observations survive tree movement"
     assert completion.calls == 2
 
 
@@ -584,14 +598,14 @@ def test_pre_execute_spec_tree_warn_reused_when_tree_unchanged(tmp_path):
     validator = _tool_validator("pre_execute")
     protocol = _protocol([validator])
     cache = _cache(tmp_path)
-    completion = _ToolCompletion(severity="warn")
+    completion = _ToolCompletion(severity="warn", read_before_submit=True)
     workspace, git = _git_double(["sha1", "sha1"])
     task = Task(id="t1", spec="Implement feature X")
     first, _ = _run(protocol, [validator], cache, completion, phase="pre_execute", workspace_mcp=workspace, git_mcp=git, task=task)
     retry = Task(id="t1", spec="Prior evidence", root_spec=task.spec, composed_input_source="operator_retry")
     second, _ = _run(protocol, [validator], cache, completion, phase="pre_execute", workspace_mcp=workspace, git_mcp=git, task=retry)
     assert first[0].severity == second[0].severity == "warn"
-    assert not first[0].reused and second[0].reused and completion.calls == 1
+    assert not first[0].reused and second[0].reused and completion.calls == 2
 
 
 def test_pre_execute_spec_tree_rejudged_when_tree_changed(tmp_path):

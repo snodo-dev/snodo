@@ -33,6 +33,7 @@ from snodo.validators.change import build_change_context
 from snodo.validators.context import ValidatorContext
 from snodo.validators.verdict_cache import compute_verdict_question, question_key
 from snodo.validators.verdict_reuse import reused_result
+from snodo.validators.read_set import OBSERVABLE_TOOLS, replay_read_set
 from snodo.validators import reasoning_effort
 from snodo.validators.attempt_retry import (
     LLM_JUDGE_TYPES, configure_validator_fallback, retry_once,
@@ -141,6 +142,7 @@ def enrich_result_with_criteria(
         reused=getattr(result, "reused", False),
         cache_provenance=getattr(result, "cache_provenance", None),
         cacheable=getattr(result, "cacheable", True),
+        read_set=getattr(result, "read_set", None),
     )
 
 
@@ -225,11 +227,24 @@ def _tree_subject(context: ValidatorContext) -> Optional[str]:
     return "tree|" + "|".join(parts)
 
 
+def _uses_replayable_workspace_reads(v: Validator, context: ValidatorContext) -> bool:
+    """Whether pre-execute judge inputs can be verified by replaying reads."""
+    declared = getattr(v, "tools", None) or []
+    return bool(
+        getattr(context, "phase", "") == "pre_execute"
+        and declared
+        and set(declared) <= OBSERVABLE_TOOLS
+        and context.workspace_mcp is not None
+        and context.completion_fn is not None
+    )
+
+
 def _judge_reads_tree(v: Validator, context: ValidatorContext) -> bool:
-    """True when this dispatch will run the read-only tool loop."""
+    """True when this dispatch will run a git-reading tool loop."""
     declared = getattr(v, "tools", None) or []
     return bool(
         declared
+        and not _uses_replayable_workspace_reads(v, context)
         and context.workspace_mcp is not None
         and context.git_mcp is not None
         and context.completion_fn is not None
@@ -261,6 +276,9 @@ def _verdict_subject_kind(
         v.criteria or v.validator_type in always_register
     ) else None
     declared = getattr(cls, "cache_subject", None) if cls is not None else None
+
+    if _uses_replayable_workspace_reads(v, context):
+        return "spec+read_set"
 
     if _judge_reads_tree(v, context):
         # Explicit tree-only validators do not depend on the task criteria.
@@ -305,7 +323,7 @@ def _verdict_subject(
         if tree is None:
             return None, False
         return _spec_subject(context, v) + "|" + tree, True
-    if kind == "spec":
+    if kind in ("spec", "spec+read_set"):
         return _spec_subject(context, v), True
     return None, False
 
@@ -357,6 +375,21 @@ def dispatch_validator(
                 )
                 key = question_key(question)
                 cached = cache.get(key)
+                if _uses_replayable_workspace_reads(v, context):
+                    entries = cached.get("read_set") if isinstance(cached, dict) else None
+                    try:
+                        replayed = bool(
+                            isinstance(entries, list) and entries
+                            and replay_read_set(
+                                entries, context.workspace_mcp, context.git_mcp,
+                                context.task.spec,
+                            )
+                        )
+                    except Exception as e:  # noqa: BLE001 — replay faults are misses
+                        logger.debug("Verdict read-set replay failed: %s", e)
+                        replayed = False
+                    if not replayed:
+                        cached = None
                 result = reused_result(cached, key, question)
                 if result is not None:
                     logger.debug("Verdict cache hit for validator %s (%s)", v.validator_id, context.phase)
@@ -367,7 +400,9 @@ def dispatch_validator(
 
     result = _evaluate_validator(v, context, reg)
 
-    if cache is not None and key is not None and _is_cacheable_verdict(result):
+    read_set_required = _uses_replayable_workspace_reads(v, context)
+    if (cache is not None and key is not None and _is_cacheable_verdict(result)
+            and (not read_set_required or bool(getattr(result, "read_set", None)))):
         try:
             cache.put(key, result, question=question)
         except Exception as e:  # noqa: BLE001 — cache writes must never halt
