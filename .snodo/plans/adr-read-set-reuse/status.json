@@ -25,13 +25,13 @@
       "spec_hash": "6536b3e3ab74d049"
     },
     "3.1_docs_for_read_set_reuse": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "01a1a10af8466379"
     },
     "3.2_end_to_end_adr_reuse_test": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "aafe996d915ef85d"
@@ -45,6 +45,6 @@
   },
   "integration": {
     "branch": "plan/adr-read-set-reuse/integration",
-    "base_sha": "68a68fe7a8232511aa7c08d38714f98fe7a3da73"
+    "base_sha": "de1d658d5dfa936166cd321eb78ecdf6cc80bc93"
   }
 }
