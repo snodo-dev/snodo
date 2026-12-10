@@ -19,7 +19,7 @@
       "spec_hash": "6f0fa9058abc7b9f"
     },
     "2.2_key_on_spec_and_check_reads": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6536b3e3ab74d049"
@@ -37,7 +37,7 @@
       "spec_hash": "aafe996d915ef85d"
     },
     "2.3_amend_adr_021_for_read_set": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a6105fbc8a94f714"
@@ -45,6 +45,6 @@
   },
   "integration": {
     "branch": "plan/adr-read-set-reuse/integration",
-    "base_sha": "769e2f4d6eddc8193ef1a3d54249c541f0683619"
+    "base_sha": "68a68fe7a8232511aa7c08d38714f98fe7a3da73"
   }
 }
