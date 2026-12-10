@@ -118,3 +118,27 @@ again. Errors and skipped results are never cached. A DecisionRecord-based skip
 of dispatch was considered and rejected because `find_adjudicated` in
 `packages/snodo-foundation/src/snodo/infrastructure/decisions.py` binds no spec
 or tree subject. The first-wave implementation is recorded in #1124.
+
+
+## Amendment — Read-set verdict reuse (2026-12-10)
+
+For a `pre_execute` validator whose declared tools are all workspace reads
+(`read_file`, `list_files`, `summarize_directory`), and when a workspace and
+completion function are available, retry verdict reuse is keyed by the spec, not
+by the repository tree. The judge can see the workspace only through those
+reads, so a tree change outside what it read does not change the basis of its
+verdict. The decision shortlist supplied to the judge is also part of that
+basis.
+
+The verdict is stored with a read-set: each file read and a digest of the
+content returned, each directory listing, files that were missing, and the
+decision shortlist. On retry, every recorded read is replayed. The verdict is
+reused only when the replay gives the same result for every item, including the
+shortlist. A changed read, a newly added or newly present file, or a changed
+shortlist calls for a new judgement. A verdict without a complete read-set is
+never reused. Every other validator retains spec-and-tree reuse as described in
+the 2026-11-07 amendment.
+
+This allows an unrelated change the judge never looked at to leave its verdict
+reusable; it does not require a new judgement merely because the tree changed
+elsewhere.

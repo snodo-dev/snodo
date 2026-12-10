@@ -236,14 +236,24 @@ guidance; `revised_spec` is for an actual specification correction.
 
 ### Reused validator verdicts and judges that return no verdict
 
-A retry can reuse a cached validator verdict instead of calling that validator
-again when the task spec and the repository tree it judged are unchanged. This
-applies to any verdict severity (pass, warn, or blocker); retry evidence is not
-part of the cache key. If a validator is called fresh, it still receives the
-retry evidence. A judge that reads the spec is judged again when the spec
-changes, even if the tree is unchanged, and its verdict is reusable when both
-the spec and tree remain unchanged. See [ADR 021](decisions/021-recovery-builds-from-original-task.md)
-for the retry verdict-reuse decision.
+A retry can reuse a cached validator verdict when the task spec and the
+repository tree it judged are unchanged. This applies to any verdict severity
+(pass, warn, or blocker); retry evidence is not part of the cache key. If a
+validator is called fresh, it still receives the retry evidence.
+
+There is a narrower rule for a `pre_execute` judge whose declared tools are
+only `read_file`, `list_files`, and `summarize_directory`, when a workspace and
+completion function are available. Its verdict is tied to the spec and the
+workspace reads and decision shortlist recorded with it, rather than to the
+whole repository tree. On retry, those recorded reads are checked again. The
+verdict is reused only if every file's returned content, every directory
+listing, the missing-file results, and the shortlist are unchanged. If a file
+read or listing changes, a file becomes present, or the shortlist changes, the
+judge is called again. A verdict without a complete read record is not reused.
+A change in a part of the workspace the judge never read does not by itself
+require a new judgement. Other validators keep the spec-and-tree rule above.
+See [ADR 021](decisions/021-recovery-builds-from-original-task.md) for the
+retry verdict-reuse decision.
 
 A judge that reaches a verdict-only turn but returns no usable verdict gets one
 extra verdict-only attempt. If that attempt also returns no verdict, the task
