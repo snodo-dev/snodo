@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add a compact task token-usage table for the terminal dashboard. Fixes #1623
+
 - Open Gate send-backs to inspect their resolution, blocked attempts, validator messages, task state, branch, and follow-up commands. Fixes #1622
 - Lead the Gate tab with actionable send-backs, default to open items, and toggle resolved records with `a`. Fixes #1621
 - Classify gate send-backs by actionable resolution and preserve open items in dashboard history. Fixes #1617
