@@ -1,0 +1,20 @@
+{
+  "tasks": {
+    "1.1_outcome_banner_colours": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e6b716e310deea59"
+    },
+    "2.1_outcome_banner_in_run": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "db99e4a9aecb1b48"
+    }
+  },
+  "integration": {
+    "branch": "plan/final-outcome-banner/integration",
+    "base_sha": "1f32869c3f78db8b28b3e86982620b875cb3dfaf"
+  }
+}

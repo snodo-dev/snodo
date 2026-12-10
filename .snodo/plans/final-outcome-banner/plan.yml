@@ -1,0 +1,15 @@
+intent: 'Make the final outcome of a task run impossible to miss: print a boxed "FINAL
+  OUTCOME" banner at the end of the run output, right above the preserved-worktree
+  message, and colour it by outcome when the output is shown in an interactive terminal
+  (snodo logs and foreground runs).'
+name: final-outcome-banner
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_outcome_banner_colours
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_outcome_banner_in_run
