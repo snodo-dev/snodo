@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Pin the opencode container image to the Debian multi-architecture base image digest. Fixes #1631
 - Pin the container image base images to multi-architecture digests. Fixes #1630
 - Give the release workflow a read-only default token permission. Fixes #1629
 - Assert the exact cloud API URL override output line. Fixes #1627
