@@ -1,0 +1,12 @@
+intent: 'Clear the remaining actionable OpenSSF Scorecard code-scanning alerts: give
+  release.yml a read-only top-level token permission, pin the container base images
+  by digest, and let Dependabot keep those digests current.'
+name: hardening-0-33-3
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_release_workflow_read_only_token
+  - 1.2_pin_main_dockerfile_images
+  - 1.3_pin_opencode_dockerfile_image
+  - 1.4_dependabot_docker_updates

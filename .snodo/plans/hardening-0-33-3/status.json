@@ -1,0 +1,32 @@
+{
+  "tasks": {
+    "1.1_release_workflow_read_only_token": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7c8d472f79feb893"
+    },
+    "1.2_pin_main_dockerfile_images": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6b68f5b583c8e25a"
+    },
+    "1.3_pin_opencode_dockerfile_image": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a802b15eec34ec2c"
+    },
+    "1.4_dependabot_docker_updates": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d5801005af0f555c"
+    }
+  },
+  "integration": {
+    "branch": "plan/hardening-0-33-3/integration",
+    "base_sha": "9ef9fd95936dbeb91e2e16686e287d3b54830e8a"
+  }
+}
