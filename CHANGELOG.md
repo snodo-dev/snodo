@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+## [0.33.1] — 2026-12-10
 - Retry a task with an unchanged spec and reuse its ADR verdict when the files it read are unchanged. Fixes #1625
 - Store validator read-set observations with cached verdicts without changing audit or task-state records. Fixes #1625
 - Show each task run’s final outcome in a boxed banner after its follow-up commands. Fixes #1624
