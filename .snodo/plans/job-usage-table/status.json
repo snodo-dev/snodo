@@ -1,0 +1,20 @@
+{
+  "tasks": {
+    "1.1_usage_table_widget": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ed34fcf4d3132b79"
+    },
+    "2.1_usage_table_in_task_detail": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "732659afd6d9ae25"
+    }
+  },
+  "integration": {
+    "branch": "plan/job-usage-table/integration",
+    "base_sha": "96cc35540b8fc544d4714bccb079b72ddaf2dc50"
+  }
+}

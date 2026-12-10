@@ -1,0 +1,14 @@
+intent: Show the token usage at the top of the task detail screen in the terminal
+  dashboard as a readable table with labelled columns, thousands separators, a total
+  row and a one-line legend for the R and C rate markers.
+name: job-usage-table
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_usage_table_widget
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_usage_table_in_task_detail
