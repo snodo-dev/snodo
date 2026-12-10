@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Colour all three lines of the final outcome banner by task outcome in interactive run output. Fixes #1624
 - Add a compact task token-usage table for the terminal dashboard. Fixes #1623
 
 - Open Gate send-backs to inspect their resolution, blocked attempts, validator messages, task state, branch, and follow-up commands. Fixes #1622

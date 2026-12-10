@@ -206,6 +206,7 @@ PLAIN = "plain"
 #: The plan-run watch's liveness line (#321): the only kind that repaints the
 #: row it shares with the heartbeat before it rather than claiming its own.
 HEARTBEAT = "heartbeat"
+BANNER = "banner"
 
 _RESET = "\x1b[0m"
 _DIM = "\x1b[2m"
@@ -269,6 +270,9 @@ _ACTIVITY_RES = (
 #: its full leading shape — the marker and the word together — so no engine
 #: line other than the heartbeat itself claims the repaint rule.
 _HEARTBEAT_RE = re.compile(r"^\s*~\s+watching\b")
+_BANNER_BORDER_RE = re.compile(r"^╭─+╮$|^╰─+╯$")
+_BANNER_LINE_RE = re.compile(r"^│(?:\s*FINAL OUTCOME: [A-Z][A-Z0-9_]*|\s*Task .+ · \d+ attempts)\s*│$")
+_BANNER_OUTCOME_RE = re.compile(r"^│\s*FINAL OUTCOME: ([A-Z][A-Z0-9_]*)\s*│$")
 
 _KIND_STYLE = {
     PHASE: _BOLD + _CYAN,
@@ -290,6 +294,8 @@ def classify_progress_line(line: str) -> str:
     Classification reads only the shape of the line the engine already emits —
     it is a rendering decision, not telemetry, and adds no state or vocabulary.
     """
+    if _BANNER_BORDER_RE.match(line) or _BANNER_LINE_RE.match(line):
+        return BANNER
     if _HEARTBEAT_RE.match(line):
         return HEARTBEAT
     if _TURN_RE.match(line):
@@ -354,6 +360,21 @@ def default_window_size(stream: Any = None) -> int:
     return max(_MIN_WINDOW, lines - _RESERVED_ROWS)
 
 
+def _banner_style(line: str) -> str:
+    match = _BANNER_OUTCOME_RE.match(line)
+    if not match:
+        return ""
+    return {
+        "RESOLVED": _GREEN,
+        "COMPLETED": _GREEN,
+        "ESCALATED": _YELLOW,
+        "BLOCKED": _RED,
+        "VALIDATOR_ERROR": _RED,
+        "RECOVERY_EXHAUSTED": _RED,
+        "INTERNAL_ERROR": _RED,
+    }.get(match.group(1), "")
+
+
 def render_progress_line(line: str, color: bool) -> str:
     """Return *line* styled for display, or verbatim when colour is off.
 
@@ -363,7 +384,8 @@ def render_progress_line(line: str, color: bool) -> str:
     """
     if not color:
         return line
-    style = _KIND_STYLE.get(classify_progress_line(line), "")
+    kind = classify_progress_line(line)
+    style = _banner_style(line) if kind == BANNER else _KIND_STYLE.get(kind, "")
     return f"{style}{line}{_RESET}" if style else line
 
 
@@ -506,6 +528,7 @@ class ProgressRenderer:
         # count for shaping the coder's live stream — not engine state: the
         # engine's decisions never read it (ADR 034).
         self._coder_phase: Optional[Dict[str, Any]] = None
+        self._banner_style = ""
 
     def _use_color(self) -> bool:
         if self._color is not None:
@@ -539,6 +562,14 @@ class ProgressRenderer:
 
         kind = classify_progress_line(line)
         line, kind = self._shape_coder_line(line, kind)
+        if line.startswith("╭"):
+            self._banner_style = ""
+        if kind == BANNER:
+            outcome_style = _banner_style(line)
+            if outcome_style:
+                self._banner_style = outcome_style
+                if self._rows and self._rows[-1]["text"].startswith("╭"):
+                    self._rows[-1]["style"] = outcome_style
         last = self._rows[-1] if self._rows else None
 
         if kind == HEARTBEAT and last is not None and last["kind"] == HEARTBEAT:
@@ -549,7 +580,10 @@ class ProgressRenderer:
         elif kind == TURN and last is not None and last["kind"] == TURN and last["text"] == line:
             last["count"] += 1
         else:
-            self._rows.append({"text": line, "kind": kind, "count": 1})
+            style = self._banner_style if kind == BANNER else ""
+            self._rows.append({"text": line, "kind": kind, "count": 1, "style": style})
+            if line.startswith("╰"):
+                self._banner_style = ""
             window = max(1, self._window_size())
             del self._rows[:-window]
 
@@ -610,7 +644,7 @@ class ProgressRenderer:
         if self._drawn:
             stream.write(f"\x1b[{self._drawn}A")
         for row in self._rows:
-            style = _KIND_STYLE.get(row["kind"], "")
+            style = row.get("style") or _KIND_STYLE.get(row["kind"], "")
             text = self._format_row(row)
             stream.write("\r" + _CLEAR_EOL)
             if style:

@@ -360,3 +360,53 @@ def test_graphbuilder_progress_verbose_gate_is_unchanged():
         builder._progress("  normal line")
         builder._progress("  fine detail", verbose=True)
     assert out.getvalue() == "  normal line\n"
+
+
+_OUTCOME_STYLES = {
+    "RESOLVED": "\x1b[32m",
+    "COMPLETED": "\x1b[32m",
+    "ESCALATED": "\x1b[33m",
+    "BLOCKED": "\x1b[31m",
+    "VALIDATOR_ERROR": "\x1b[31m",
+    "RECOVERY_EXHAUSTED": "\x1b[31m",
+    "INTERNAL_ERROR": "\x1b[31m",
+    "MYSTERY": "",
+}
+
+
+def _outcome_banner(outcome):
+    return [
+        "╭──────────────────────────────────────────────────╮",
+        f"│ FINAL OUTCOME: {outcome:<36}│",
+        "│ Task 1.2_feedback-table-migration · 3 attempts   │",
+        "╰──────────────────────────────────────────────────╯",
+    ]
+
+
+def test_outcome_banner_uses_one_outcome_style_on_every_box_line():
+    for outcome, style in _OUTCOME_STYLES.items():
+        out = io.StringIO()
+        lines = _outcome_banner(outcome)
+        renderer = ProgressRenderer(stream=out, color=True, window=10)
+        for line in lines:
+            renderer(line)
+        assert renderer.visible_lines() == lines
+        for line in lines:
+            if style:
+                assert f"{style}{line}\x1b[0m" in out.getvalue()
+            else:
+                assert line in out.getvalue()
+
+
+def test_outcome_banner_is_byte_identical_without_color():
+    lines = _outcome_banner("ESCALATED")
+    out = io.StringIO()
+    renderer = ProgressRenderer(stream=out, color=False)
+    for line in lines:
+        renderer(line)
+    assert out.getvalue() == "".join(f"{line}\n" for line in lines)
+
+
+def test_box_glyph_and_outcome_word_alone_do_not_change_classification():
+    assert classify_progress_line("Ordinary │ narration") == PLAIN
+    assert classify_progress_line("The outcome was accepted") == PLAIN
