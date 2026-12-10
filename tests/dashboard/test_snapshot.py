@@ -11,6 +11,8 @@ def test_snapshot_is_json_friendly_and_has_project_sections(tmp_path):
     plan = tmp_path / ".snodo" / "plans" / "sample"
     plan.mkdir(parents=True)
     (plan / "plan.yml").write_text("intent: Example\nwaves:\n  - tasks: [one]\n", encoding="utf-8")
+    (plan / "status.json").write_text(
+        json.dumps({"tasks": {"one": {"status": "in_progress"}}}), encoding="utf-8")
     snapshot = build_snapshot(tmp_path)
     assert json.loads(json.dumps(snapshot)) == snapshot
     assert snapshot["schema"] == "snodo.dashboard.v1"
