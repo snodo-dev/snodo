@@ -853,6 +853,110 @@ class TestPostExecuteToolLoop:
         assert any("preloaded decision record docs/decisions/ADR-1.md" in item for item in result.examined)
         rank.assert_called_once_with(context.task.spec, context.workspace_mcp, "docs/decisions")
 
+    def test_tool_loop_records_fresh_reads_and_shortlist(self, security_validator, monkeypatch, tmp_path):
+        from snodo.validators.read_set import build_observation, build_shortlist_entry
+
+        records = [{"path": "docs/ADR-1.md", "title": "Decision", "status": "Accepted", "excerpt": "Use it."}]
+        monkeypatch.setattr("snodo.validators.decision_shortlist.rank_decision_records", lambda *args: records)
+        outputs = {("read_file", "a.py"): "alpha", ("read_file", "b.py"): "beta", ("list_files", "."): "a.py\nb.py"}
+        monkeypatch.setattr("snodo.validators.llm_validator.execute_builtin_tool",
+                            lambda name, args, workspace, git: outputs[(name, args.get("path", args.get("directory", ".")))])
+        calls = []
+        requested = [
+            [("read_file", {"path": "a.py"}), ("read_file", {"path": "b.py"})],
+            [("read_file", {"path": "a.py"}), ("list_files", {"directory": "."})],
+            [("submit_verdict", {"task_id": "t1", "severity": "pass", "justification": "checked"})],
+        ]
+        def respond(**kwargs):
+            calls.append(kwargs)
+            response = MagicMock()
+            response.choices = [MagicMock()]
+            tool_calls = []
+            for i, (name, args) in enumerate(requested[len(calls) - 1]):
+                tc = MagicMock()
+                tc.id = f"{len(calls)}-{i}"
+                tc.function.name = name
+                tc.function.arguments = json.dumps(args)
+                tool_calls.append(tc)
+            response.choices[0].message.content = None
+            response.choices[0].message.tool_calls = tool_calls
+            return response
+        completion = MagicMock(side_effect=respond)
+        validator = LLMValidator(self._make_post_validator(security_validator), completion)
+        workspace = MagicMock()
+        workspace.project_root = str(tmp_path)
+        context = self._make_post_context(completion, workspace, MagicMock())
+        context.decision_shortlist_path = "docs/decisions"
+        context.decision_shortlist_limit = 3
+
+        result = validator.evaluate(context)
+
+        expected = [build_shortlist_entry("docs/decisions", 3, records)]
+        expected.extend(build_observation(tool, args, outputs[(tool, args.get("path", args.get("directory", ".")))], tmp_path)
+                        for tool, args in [("read_file", {"path": "a.py"}), ("read_file", {"path": "b.py"}), ("list_files", {"directory": "."})])
+        assert result.read_set == expected
+        assert completion.call_count == 3
+        assert result.severity == "pass"
+
+    def test_tool_loop_records_missing_file_and_disables_unrepresentable_error(
+        self, security_validator, monkeypatch, tmp_path
+    ):
+        def run_with_error(error):
+            completion = MagicMock()
+            responses = []
+            for name, args in (("read_file", {"path": "absent.py"}), ("submit_verdict", {
+                "task_id": "t1", "severity": "pass", "justification": "checked",
+            })):
+                response = MagicMock()
+                response.choices = [MagicMock()]
+                call = MagicMock()
+                call.id = name
+                call.function.name = name
+                call.function.arguments = json.dumps(args)
+                response.choices[0].message.content = None
+                response.choices[0].message.tool_calls = [call]
+                responses.append(response)
+            completion.side_effect = responses
+            monkeypatch.setattr(
+                "snodo.validators.llm_validator.execute_builtin_tool",
+                lambda *args: (_ for _ in ()).throw(error),
+            )
+            validator = LLMValidator(self._make_post_validator(security_validator), completion)
+            workspace = MagicMock()
+            workspace.project_root = str(tmp_path)
+            return validator.evaluate(self._make_post_context(completion, workspace, MagicMock()))
+
+        missing = run_with_error(FileNotFoundError("not found"))
+        assert missing.read_set == [{
+            "tool": "read_file", "arguments": {"path": "absent.py"}, "outcome": "missing",
+        }]
+        unrepresentable = run_with_error(ValueError("bad path"))
+        assert unrepresentable.read_set is None
+
+    def test_tool_loop_read_set_is_none_without_workspace_or_on_unsupported_tool(self, security_validator):
+        for tool_name, workspace in (("git_log", MagicMock()), ("submit_verdict", None)):
+            completion = MagicMock()
+            response = MagicMock()
+            response.choices = [MagicMock()]
+            call = MagicMock()
+            call.id = "call"
+            call.function.name = tool_name
+            call.function.arguments = '{"task_id":"t1","severity":"pass","justification":"ok"}' if tool_name == "submit_verdict" else "{}"
+            response.choices[0].message.content = None
+            response.choices[0].message.tool_calls = [call]
+            final = MagicMock()
+            final.choices = [MagicMock()]
+            verdict_call = MagicMock()
+            verdict_call.id = "verdict"
+            verdict_call.function.name = "submit_verdict"
+            verdict_call.function.arguments = '{"task_id":"t1","severity":"pass","justification":"ok"}'
+            final.choices[0].message.content = None
+            final.choices[0].message.tool_calls = [verdict_call]
+            completion.side_effect = [response, final]
+            validator = LLMValidator(self._make_post_validator(security_validator), completion)
+            result = validator.evaluate(self._make_post_context(completion, workspace, MagicMock()))
+            assert result.read_set is None
+
     def test_tool_loop_prompt_invites_batched_independent_reads(self, security_validator):
         validator = LLMValidator(self._make_post_validator(security_validator), _make_completion_fn())
         context = self._make_post_context(validator._completion_fn, MagicMock(), MagicMock())
@@ -876,9 +980,10 @@ class TestPostExecuteToolLoop:
         monkeypatch.setattr("snodo.validators.decision_shortlist.rank_decision_records", lambda *args: [])
         validator._completion_fn.side_effect = lambda **kwargs: _make_llm_response("pass", "ok")
         # Capture the actual first user message via a tool-loop request.
-        validator.evaluate(context)
+        result = validator.evaluate(context)
         actual = validator._completion_fn.call_args.kwargs["messages"][0]["content"]
         assert "Suggested Decision Records" not in actual
+        assert not any(entry.get("kind") == "shortlist" for entry in result.read_set or [])
         # Ranking empty does not modify the ordinary prompt builder's bytes.
         assert baseline == validator._build_tool_loop_prompt(context, {"read_file"})
 

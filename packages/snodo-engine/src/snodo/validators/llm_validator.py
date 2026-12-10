@@ -65,6 +65,7 @@ from snodo.validators.plugin_tool_support import (
 )
 from snodo.validators.registry import _default_registry
 from snodo.validators import reasoning_effort, verdict_subject
+from snodo.validators import read_set as validator_read_set
 from snodo.infrastructure.config import DEFAULT_MODEL
 from snodo.coders.litellm import ReadMemoryTracker, _normalize_path_arg, format_repeat_read_response
 from snodo.validators.llm_provider_errors import (
@@ -460,8 +461,7 @@ class LLMValidator(ValidatorBase):
             or getattr(self, "progress_callback", None),
             f"validator {self.validator_spec.validator_id} progress",
         )
-        start_time = time.monotonic()
-        read_tracker = ReadMemoryTracker(getattr(workspace, "project_root", None))
+        start_time, read_tracker = time.monotonic(), ReadMemoryTracker(getattr(workspace, "project_root", None))
         # What the judge examined, in order. If the judge fails without ever
         # deciding, this record of how far the inspection got travels on the
         # error result rather than a state invented to hold it.
@@ -469,6 +469,18 @@ class LLMValidator(ValidatorBase):
         if change is not None and change.readable and change.diff.strip():
             examination.append(f"prompt: preloaded diff {change.label}")
         examination.extend(f"prompt: preloaded decision record {item['path']}" for item in shortlist)
+
+        read_set_entries: List[Optional[Dict[str, Any]]] = [] if workspace is not None else [None]
+        try:
+            read_set_entries.extend([validator_read_set.build_shortlist_entry(directory, limit, shortlist)] if shortlist and directory and limit and workspace is not None else [])
+        except Exception:
+            read_set_entries.append(None)
+
+        def record_read_set(tool_name: str, args: Any, raw_result: Any) -> None:
+            try:
+                read_set_entries.append(validator_read_set.build_observation(tool_name, args, raw_result, workspace.project_root) if workspace is not None and tool_name in validator_read_set.OBSERVABLE_TOOLS else None)
+            except Exception:
+                read_set_entries.append(None)
 
         # turns_used is what max_tool_turns bounds — it only advances on a
         # turn that made some kind of progress. A turn whose only tool calls
@@ -485,9 +497,7 @@ class LLMValidator(ValidatorBase):
         # stalls force the same final verdict-only turn (ADR 050).
         # The raw ceiling also bounds pathological sequences of otherwise free
         # repeated reads without charging productive inspection twice.
-        turns_used = 0
-        stall_streak = 0
-        final_turn_misses = 0
+        turns_used, stall_streak, final_turn_misses = 0, 0, 0
         max_raw_turns = tool_turns * (_MAX_STALL_TURNS + 1) + _MAX_STALL_TURNS + 3
         for turn in range(max_raw_turns):
             is_final_turn = (
@@ -582,6 +592,7 @@ class LLMValidator(ValidatorBase):
             verdict = self._extract_submit_verdict(tool_calls, expected_task_id=context.task.id)
             if verdict is not None:
                 verdict.examined = examination or None
+                verdict.read_set = (list(read_set_entries) if all(entry is not None for entry in read_set_entries) else None)
                 self._emit_turn_telemetry(
                     turn_index=turn + 1, tool="submit_verdict", target_path="",
                     read_hit=False,
@@ -697,6 +708,7 @@ class LLMValidator(ValidatorBase):
                         )
                         turn_progressed = True
                     elif not isinstance(args, dict):
+                        record_read_set(tool_name, {}, None)
                         result = (
                             f"Invalid arguments for {tool_name}: expected a JSON object. "
                             "Correct the arguments and try again."
@@ -706,6 +718,7 @@ class LLMValidator(ValidatorBase):
                         )
                         turn_progressed = True
                     elif tool_name not in offered_names:
+                        record_read_set(tool_name, args, None)
                         # The judge was not granted this tool (or it was
                         # withdrawn on the final turn). A model can only call a
                         # tool it was offered, but the boundary is enforced here
@@ -725,6 +738,7 @@ class LLMValidator(ValidatorBase):
                         if prev_turn is not None:
                             result = format_repeat_read_response(tool_name, args, prev_turn)
                         else:
+                            raw_observation = None
                             try:
                                 if tool_name in plugin_tools:
                                     result = execute_plugin_tool(
@@ -737,6 +751,7 @@ class LLMValidator(ValidatorBase):
                                     )
                                 else:
                                     result = execute_builtin_tool(tool_name, args, workspace, git)
+                                raw_observation = result
                             except Exception as e:
                                 # Bad arguments are correctable by the judge;
                                 # failed inspection infrastructure is not a
@@ -746,6 +761,7 @@ class LLMValidator(ValidatorBase):
                                     # an ordinary inspection result, not a broken
                                     # tool transport. Preserve the existing
                                     # reasoned-refusal / model-evaluation contract.
+                                    raw_observation = e
                                     result = f"Tool error: {e}"
                                 else:
                                     _logger.warning(
@@ -762,6 +778,8 @@ class LLMValidator(ValidatorBase):
                                         ),
                                         error=True, examined=examination or None,
                                     )
+                            if prev_turn is None:
+                                record_read_set(tool_name, args, raw_observation)
                             read_tracker.record_read(tool_name, args, turn + 1)
                             turn_progressed = True
                         target = _normalize_path_arg(args) or json.dumps(args)[:60]
