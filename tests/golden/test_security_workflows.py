@@ -99,3 +99,14 @@ def test_every_third_party_action_is_pinned_to_a_sha():
                 assert "# v" in uses, (
                     f"{name.name}: {action} pin is missing the tag comment"
                 )
+
+
+def test_dependabot_updates_docker_images_weekly_with_cooldown_and_groups():
+    text = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    docker_entry = text.split('  - package-ecosystem: "docker"', 1)[1]
+    assert 'directory: "/docker"' in docker_entry
+    assert 'interval: "weekly"' in docker_entry
+    assert "default-days: 7" in docker_entry
+    assert "minor-and-patch:" in docker_entry
+    assert '"minor"' in docker_entry and '"patch"' in docker_entry
+    assert "major:" in docker_entry and '"major"' in docker_entry

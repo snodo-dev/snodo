@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Configure weekly Dependabot updates for Docker container images. Fixes #1632
 - Pin the opencode container image to the Debian multi-architecture base image digest. Fixes #1631
 - Pin the container image base images to multi-architecture digests. Fixes #1630
 - Give the release workflow a read-only default token permission. Fixes #1629
