@@ -1,0 +1,22 @@
+intent: Reuse a tool-using judge's verdict when the files it actually read are unchanged,
+  instead of keying on the git tree, so retries of the ADR validator stop re-judging
+  from scratch.
+name: adr-read-set-reuse
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_read_set_record_and_replay
+  - 1.2_result_field_and_cache_record
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_judge_records_read_set
+  - 2.2_key_on_spec_and_check_reads
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_docs_for_read_set_reuse
+  - 3.2_end_to_end_adr_reuse_test
