@@ -119,8 +119,10 @@ included in the table's unattributed-task note.
 | `q` | Quit |
 
 In Now, select a task row and press `o` to open its detail screen. It shows the
-task facts, job, and recorded usage when available, then follows the job log
-using `snodo logs <job> --watch`; queue tasks are resolved to their owning job.
+task facts and job. A usage table appears at the top when usage is recorded; R
+means reported by the provider and C means calculated from model time. The screen
+then follows the job log using `snodo logs <job> --watch`; queue tasks are resolved
+to their owning job.
 Scroll the log with `↑` and `↓`. Press `Escape` to return to the selected task.
 
 The dashboard starts with the dark theme. Press `t` to switch to the light theme;

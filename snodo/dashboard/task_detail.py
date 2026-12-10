@@ -27,7 +27,7 @@ class TaskDetailScreen(ModalScreen[None]):
     DEFAULT_CSS = """
     TaskDetailScreen { layout: vertical; }
     #task-detail-header { height: auto; max-height: 8; padding: 1; background: $surface; }
-    #task-detail-usage { height: auto; max-height: 8; padding: 0 1; }
+    #task-detail-usage { height: auto; max-height: 16; padding: 0 1; }
     #task-detail-log { height: 1fr; border: round $primary; }
     #task-detail-keys { height: 1; padding: 0 1; color: $text-muted; }
     """
@@ -83,8 +83,9 @@ class TaskDetailScreen(ModalScreen[None]):
         except (OSError, ValueError, TypeError, AttributeError):
             records = []
         if records:
-            from snodo.usage_summary import render_usage_summary, summarize_usage
-            self.query_one("#task-detail-usage", Static).update("\n".join(render_usage_summary(summarize_usage(records))))
+            from snodo.dashboard.widgets.usage_table import usage_table
+            from snodo.usage_summary import summarize_usage
+            self.query_one("#task-detail-usage", Static).update(usage_table(summarize_usage(records)))
 
     @work(thread=True, exclusive=True, group="task-log", exit_on_error=False)
     def _follow(self, job_id: str) -> None:

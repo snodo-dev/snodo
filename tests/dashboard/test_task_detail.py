@@ -1,8 +1,10 @@
 import asyncio
+from io import StringIO
 from unittest.mock import MagicMock
 
 from textual.app import App, ComposeResult
-from textual.widgets import RichLog
+from rich.console import Console
+from textual.widgets import RichLog, Static
 
 from snodo.dashboard.task_detail import NO_LOG_MESSAGE, TaskDetailScreen
 
@@ -46,4 +48,56 @@ def test_detail_displays_existing_job_log_lines(tmp_path):
             screen._process = process
             await pilot.press("escape")
             assert process.terminate.called
+    asyncio.run(run())
+
+
+def test_detail_displays_usage_table_from_job_state(tmp_path):
+    async def run():
+        job_dir = tmp_path / ".snodo" / "jobs" / "j_usage"
+        job_dir.mkdir(parents=True)
+        (job_dir / "state.json").write_text(
+            '{"usage": [{"role": "coder", "input_tokens": 12345, "output_tokens": 678, '
+            '"duration_ms": 1000}, {"role": "validator", "input_tokens": 2345, '
+            '"output_tokens": 321, "duration_ms": 500}]}', encoding="utf-8")
+        process = MagicMock()
+        process.stdout = iter([])
+        process.wait.return_value = 0
+        process.poll.return_value = None
+        app = _Host()
+        async with app.run_test() as pilot:
+            screen = TaskDetailScreen("p", "t", "completed", "1", "done", "2s", "passed",
+                                      job_id="j_usage", project_root=str(tmp_path),
+                                      command_runner=MagicMock(return_value=process))
+            app.push_screen(screen)
+            await pilot.pause(0.2)
+            usage_block = screen.query_one("#task-detail-usage", Static)
+            output = StringIO()
+            Console(file=output, width=120).print(usage_block.content)
+            usage = output.getvalue()
+            assert "Role" in usage and "Input tokens" in usage
+            assert "12,345" in usage
+            assert "|" not in usage
+            await pilot.press("escape")
+    asyncio.run(run())
+
+
+def test_detail_usage_block_is_empty_without_usage_records(tmp_path):
+    async def run():
+        job_dir = tmp_path / ".snodo" / "jobs" / "j_empty"
+        job_dir.mkdir(parents=True)
+        (job_dir / "state.json").write_text('{"usage": []}', encoding="utf-8")
+        process = MagicMock()
+        process.stdout = iter([])
+        process.wait.return_value = 0
+        process.poll.return_value = None
+        app = _Host()
+        async with app.run_test() as pilot:
+            screen = TaskDetailScreen("p", "t", "completed", "1", "done", "2s", "passed",
+                                      job_id="j_empty", project_root=str(tmp_path),
+                                      command_runner=MagicMock(return_value=process))
+            app.push_screen(screen)
+            await pilot.pause(0.2)
+            usage = screen.query_one("#task-detail-usage", Static)
+            assert not usage.render().plain
+            await pilot.press("escape")
     asyncio.run(run())
