@@ -184,3 +184,58 @@ def test_concurrent_storage_keeps_provenance_isolated_and_bounded(tmp_path):
     for key, record in payload["entries"].items():
         assert key == question_key(record["question"])
         assert record["question"]["subject"]["id"] == "t1"
+
+
+def test_read_set_round_trips_without_affecting_result_projections(tmp_path):
+    from snodo.engine.state import state_result_dict
+
+    read_set = [{"tool": "read_file", "path": "src/auth.py", "digest": "abc"}]
+    result = ValidatorResult(
+        validator_id="v", severity="pass", justification="ok", read_set=read_set
+    )
+    without_read_set = result.model_copy(update={"read_set": None})
+    assert result_record(result) == result_record(without_read_set)
+    assert state_result_dict(result) == state_result_dict(without_read_set)
+
+    cache = VerdictCache(tmp_path / "cache.json")
+    question = _stored_question()
+    key = question_key(question)
+    cache.put(key, result, question=question)
+    read_set[0]["path"] = "changed"
+    assert cache.get(key)["read_set"] == [
+        {"tool": "read_file", "path": "src/auth.py", "digest": "abc"}
+    ]
+    reloaded = VerdictCache(cache.path)
+    assert reloaded.get(key)["read_set"] == cache.get(key)["read_set"]
+
+
+def test_result_without_read_set_keeps_original_cache_record_shape(tmp_path):
+    cache = VerdictCache(tmp_path / "cache.json")
+    question = _stored_question()
+    key = question_key(question)
+    cache.put(
+        key,
+        ValidatorResult(validator_id="v", severity="pass", justification="ok"),
+        question=question,
+    )
+    assert set(cache.get(key)) == {
+        "validator_id", "severity", "justification", "cited_criteria",
+        "tool_access_missing", "question", "stored_at", "last_used",
+    }
+
+
+def test_older_cache_record_without_read_set_still_loads(tmp_path):
+    cache = VerdictCache(tmp_path / "cache.json")
+    question = _stored_question()
+    key = question_key(question)
+    cache.put(
+        key,
+        ValidatorResult(validator_id="v", severity="pass", justification="ok"),
+        question=question,
+    )
+    payload = json.loads(cache.path.read_text(encoding="utf-8"))
+    assert "read_set" not in payload["entries"][key]
+    reloaded = VerdictCache(cache.path)
+    record = reloaded.get(key)
+    assert record["justification"] == "ok"
+    assert "read_set" not in record

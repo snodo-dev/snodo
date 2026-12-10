@@ -187,6 +187,9 @@ class ValidatorResult(BaseModel):
     cache_provenance: Optional[Dict[str, Any]] = None
     #: False when the provider forced a non-deterministic parameter fallback.
     cacheable: bool = True
+    #: Observations a tool-using judge relied on for this verdict. Stored only
+    #: for possible future reuse checks; not part of audit or task-state records.
+    read_set: Optional[List[Dict[str, Any]]] = None
 
     def record(self) -> Dict[str, Any]:
         """The canonical audit/display record for this result. See result_record."""

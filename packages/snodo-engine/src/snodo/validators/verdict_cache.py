@@ -217,6 +217,9 @@ class VerdictCache:
                 "stored_at": now,
                 "last_used": now,
             }
+            read_set = getattr(result, "read_set", None)
+            if read_set is not None:
+                record["read_set"] = copy.deepcopy(read_set)
             with self._lock:
                 self._entries[key] = record
                 self._evict_locked()
