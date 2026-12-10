@@ -1,0 +1,20 @@
+{
+  "tasks": {
+    "1.1_refresh_locked_dependencies": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bb18c324f687290b"
+    },
+    "1.2_cloud_base_url_exact_line_assertion": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fa662236da071e52"
+    }
+  },
+  "integration": {
+    "branch": "plan/security-alerts-0-33-2/integration",
+    "base_sha": "5e6ac839887c51cfcb3f74515b8b393893729c31"
+  }
+}

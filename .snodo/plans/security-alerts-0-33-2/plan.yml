@@ -1,0 +1,9 @@
+intent: Clear the open Dependabot alerts with one lockfile refresh (filelock and soupsieve)
+  and tighten the one test assertion CodeQL is right about.
+name: security-alerts-0-33-2
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_refresh_locked_dependencies
+  - 1.2_cloud_base_url_exact_line_assertion
