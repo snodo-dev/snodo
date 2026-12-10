@@ -564,8 +564,8 @@ def test_pre_execute_tool_judge_rejudges_when_only_the_spec_changes(tmp_path):
     assert completion.calls == 3
 
 
-def test_pre_execute_tool_judge_rejudges_when_only_the_tree_changes(tmp_path):
-    """The tree belongs in the pre-execute subject too: the judge reads it."""
+def test_pre_execute_tool_judge_reuses_when_reads_are_unchanged_across_tree_changes(tmp_path):
+    """Replayable workspace reads, rather than the moved tree, define reuse."""
     validator = _tool_validator("pre_execute")
     protocol = _protocol([validator])
     cache = _cache(tmp_path)

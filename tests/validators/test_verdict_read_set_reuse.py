@@ -59,3 +59,82 @@ def test_read_setless_fresh_result_is_not_stored(tmp_path):
                      task=Task(id="task", spec="Inspect feature"))
     assert not first[0].reused and not second[0].reused
     assert len(cache) == 0
+
+
+class _ReadScript(_ToolCompletion):
+    def __init__(self, tool, arguments):
+        super().__init__()
+        self.tool = tool
+        self.arguments = arguments
+
+    def __call__(self, **kwargs):
+        if self.calls == 0:
+            self.calls += 1
+            from unittest.mock import MagicMock
+            import json
+            resp, msg, call = MagicMock(), MagicMock(), MagicMock()
+            msg.content = ""
+            call.id = "read"
+            call.function.name = self.tool
+            call.function.arguments = json.dumps(self.arguments)
+            msg.tool_calls = [call]
+            resp.choices = [MagicMock()]
+            resp.choices[0].message = msg
+            resp.usage = MagicMock(prompt_tokens=1, completion_tokens=1)
+            return resp
+        self.calls += 1
+        return super().__call__(**kwargs)
+
+
+def _dispatch_read(tmp_path, tool, arguments, mutate):
+    (tmp_path / "src").mkdir(exist_ok=True)
+    (tmp_path / "src" / "feature.py").write_text("before", encoding="utf-8")
+    workspace = WorkspaceMCP(str(tmp_path))
+    git = MagicMock()
+    validator = _tool_validator("pre_execute")
+    protocol = _protocol([validator])
+    cache = VerdictCache(tmp_path / "cache.json", project_root=str(tmp_path))
+    completion = _ReadScript(tool, arguments)
+
+    def run():
+        return _run(protocol, [validator], cache, completion,
+                    workspace_mcp=workspace, git_mcp=git,
+                    task=Task(id="task", spec="Inspect feature"))[0][0]
+
+    first = run()
+    mutate(tmp_path)
+    second = run()
+    assert not first.reused and not second.reused
+    assert completion.calls == 5
+
+
+def test_replays_listed_directory_and_rejudges_when_entry_is_added(tmp_path):
+    _dispatch_read(tmp_path, "list_files", {"directory": "src"},
+                   lambda root: (root / "src" / "added.py").write_text("new"))
+
+
+def test_replays_missing_file_and_rejudges_when_it_appears(tmp_path):
+    _dispatch_read(tmp_path, "read_file", {"path": "src/absent.py"},
+                   lambda root: (root / "src" / "absent.py").write_text("now exists"))
+
+
+def test_cache_record_without_or_with_empty_read_set_is_a_miss(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "feature.py").write_text("content", encoding="utf-8")
+    workspace, git = WorkspaceMCP(str(tmp_path)), MagicMock()
+    validator, = [_tool_validator("pre_execute")]
+    protocol, cache = _protocol([validator]), VerdictCache(tmp_path / "cache.json", project_root=str(tmp_path))
+    completion = _ToolCompletion(read_before_submit=True)
+    first = _run(protocol, [validator], cache, completion, workspace_mcp=workspace, git_mcp=git,
+                 task=Task(id="task", spec="Inspect feature"))[0][0]
+    assert not first.reused
+    key = next(iter(cache._entries))
+    cache._entries[key].pop("read_set", None)
+    again = _run(protocol, [validator], cache, completion, workspace_mcp=workspace, git_mcp=git,
+                 task=Task(id="task", spec="Inspect feature"))[0][0]
+    assert not again.reused
+    key = next(iter(cache._entries))
+    cache._entries[key]["read_set"] = []
+    third = _run(protocol, [validator], cache, completion, workspace_mcp=workspace, git_mcp=git,
+                 task=Task(id="task", spec="Inspect feature"))[0][0]
+    assert not third.reused
