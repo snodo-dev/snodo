@@ -13,7 +13,7 @@
       "spec_hash": "d8a3da7de8cd6ffb"
     },
     "2.1_judge_records_read_set": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6f0fa9058abc7b9f"
@@ -22,23 +22,29 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "c03fc4e456e3ab1f"
+      "spec_hash": "6536b3e3ab74d049"
     },
     "3.1_docs_for_read_set_reuse": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "57a360812561ce7f"
+      "spec_hash": "01a1a10af8466379"
     },
     "3.2_end_to_end_adr_reuse_test": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "aafe996d915ef85d"
+    },
+    "2.3_amend_adr_021_for_read_set": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a6105fbc8a94f714"
     }
   },
   "integration": {
     "branch": "plan/adr-read-set-reuse/integration",
-    "base_sha": "0613c3d482f0dbfe5b6185aadb063800bbd458c1"
+    "base_sha": "769e2f4d6eddc8193ef1a3d54249c541f0683619"
   }
 }

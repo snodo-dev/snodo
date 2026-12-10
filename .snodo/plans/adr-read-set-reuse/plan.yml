@@ -14,6 +14,7 @@ waves:
   tasks:
   - 2.1_judge_records_read_set
   - 2.2_key_on_spec_and_check_reads
+  - 2.3_amend_adr_021_for_read_set
 - depends_on:
   - 2
   id: 3
