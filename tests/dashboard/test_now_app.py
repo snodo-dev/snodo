@@ -5,7 +5,19 @@ from unittest.mock import patch
 
 from textual.widgets import TabbedContent
 
+import pytest
+
 from snodo.dashboard.now_app import NowApp
+
+
+@pytest.fixture(autouse=True)
+def _no_background_snapshot(monkeypatch):
+    """Keep the app's own refresh thread from replacing the snapshots a test injects.
+
+    NowApp requests a real snapshot on mount and every two seconds. On a busy machine
+    that thread can finish after a test has injected its own snapshot and overwrite it.
+    """
+    monkeypatch.setattr(NowApp, "_request_snapshot", lambda self: None)
 
 
 def _snapshot(name="plan-1"):
