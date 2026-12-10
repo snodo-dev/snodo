@@ -37,6 +37,7 @@ from snodo.cli.commands.run_merge import (
     _verified_commit_matches_merge_target,  # noqa: F401
 )
 from snodo.cli.commands.run_unmerged import _report_unmerged_branch  # noqa: F401
+from snodo.cli.outcome_banner import build_outcome_banner
 
 
 # === Shared execution options (single declaration) ===
@@ -1404,6 +1405,8 @@ def _report_closure(tree, final_state: dict, session_id: Optional[str] = None) -
         # would print "unknown internal error" — one run, two outcomes, the
         # second unclassified.
         decision = halt_payload.get("final_decision")
+        outcome = "resolved" if decision == "completed" else tree.outcome
+        _print_outcome_banner(outcome, tree)
         if decision == "completed":
             return 0
         return 1
@@ -1414,6 +1417,7 @@ def _report_closure(tree, final_state: dict, session_id: Optional[str] = None) -
     if tree.outcome == "internal_error" or final_state.get("halt_type") == "internal_error":
         err = final_state.get("error", "unknown internal error")
         print(f"✗ Internal error during execution: {err}", file=sys.stderr)
+        _print_outcome_banner("internal_error", tree)
         return 1
 
     if tree.outcome == "resolved":
@@ -1425,9 +1429,16 @@ def _report_closure(tree, final_state: dict, session_id: Optional[str] = None) -
                 print(f"  Artifacts ({len(artifacts)}):")
                 for artifact in artifacts:
                     print(f"    - {artifact}")
+            _print_outcome_banner("resolved", tree)
             return 0
     print("✗ Task did not complete successfully", file=sys.stderr)
+    _print_outcome_banner(tree.outcome, tree)
     return 1
+
+
+def _print_outcome_banner(outcome: str, tree) -> None:
+    for line in build_outcome_banner(outcome, tree.task_id, tree.attempts_used):
+        print(line)
 
 
 def _print_halt_followup(halt_payload: dict, session_id: Optional[str]) -> None:

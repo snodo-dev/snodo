@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Show each task run’s final outcome in a boxed banner after its follow-up commands. Fixes #1624
 - Colour all three lines of the final outcome banner by task outcome in interactive run output. Fixes #1624
 - Add a compact task token-usage table for the terminal dashboard. Fixes #1623
 
