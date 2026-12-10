@@ -65,6 +65,12 @@ def test_ci_runs_pip_audit_and_zizmor():
     assert "zizmor" in text
 
 
+def test_release_uses_read_only_default_permissions():
+    text = _workflow("release.yml")
+    assert "\npermissions:\n  contents: read\n" in text
+    assert "    permissions:\n      id-token: write\n      contents: write\n" in text
+
+
 def test_release_publishes_with_attestations():
     text = _workflow("release.yml")
     assert "pypa/gh-action-pypi-publish" in text

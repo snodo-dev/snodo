@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Give the release workflow a read-only default token permission. Fixes #1629
 - Assert the exact cloud API URL override output line. Fixes #1627
 - Refresh locked filelock and soupsieve dependencies to patched releases. Fixes #1626
 
