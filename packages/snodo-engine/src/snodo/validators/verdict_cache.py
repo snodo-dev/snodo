@@ -17,10 +17,16 @@ The key covers, for every cached verdict:
 - the protocol id and version,
 - the current mode,
 - the evaluation phase,
-- the subject (see ``snodo.validators.runner`` — the spec the judge read for
-  a proposal judge, the commit/tree it inspected for a tool-using
-  post-execute judge, or both, composed, for a tool-using pre-execute judge),
+- the subject (see ``snodo.validators.runner`` — the spec for a proposal judge,
+  the commit/tree for a tool-using post-execute judge, and both composed for
+  other tool-using pre-execute judges; a replayable-workspace pre-execute judge
+  uses the spec alone),
 - the token and tool-turn budgets.
+
+For replayable-workspace pre-execute judges, a stored record may also include
+an optional ``read_set`` of file and listing observations and the decision
+shortlist. The runner replays it and reuses the verdict only when every
+observation matches; see ADR 021 for the rule.
 
 The cache lives with the project's own state (``.snodo/verdict_cache.json``),
 never in the operator's home, so it cannot cross projects.  It is an

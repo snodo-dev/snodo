@@ -32,8 +32,14 @@ The check terminates the judge call rather than soliciting a replacement
 verdict. An exact match preserves the previous severity, justification and
 tool-access handling. Criteria, phases, tool grants, caps and quorum policy
 are unchanged. Single-completion JSON judges are outside this tool contract.
-Cache keys and stored records remain unchanged; cache provenance is separate
-work and this decision applies to newly submitted verdicts, not cache hits.
+Cache provenance is separate work and this decision applies to newly submitted
+verdicts, not cache hits.
+
+### Amendment — Read-set verdict reuse (2026-12-10)
+
+The question gains no field. A cached verdict record may now include an optional
+``read_set``, and the subject kind is spec-only for replayable-workspace
+pre-execute judges. ADR 021 describes the reuse rule.
 
 ## Consequences
 
