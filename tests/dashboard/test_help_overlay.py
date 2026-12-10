@@ -23,7 +23,7 @@ def test_help_overlay_content_and_dismiss_keys():
                 content = " ".join(str(widget.render()) for widget in app.screen.query("Static"))
                 for text in (
                     "Now / Plans / Delivery / Gate / Stats", "Cycle Delivery or Stats window", "Move selection", "Open task details on a task row",
-                    "Open task (Now), recon answer (Now), or plan intent (Plans)",
+                    "Open in-flight or finished task, recon (Now), or plan intent (Plans)",
                     "Filter", "Freeze the display", "Refresh", "Change theme",
                     "Open web dashboard", "Quit", "Idle, Running, or Waiting on you",
                     "one task", "model chosen", "who decided", "how likely",

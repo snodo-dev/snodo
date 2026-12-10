@@ -45,8 +45,10 @@ Select a recon row and press `o` to open its detail view, which follows the reco
 with a live log and shows its question and agent answers as Markdown.
 
 The waiting strip lists tasks that are waiting to run. Recent outcomes lists
-recent task results, including their status and available details. Use `/` to
-filter the in-flight and recent-outcome rows.
+recent task results, including their status and available details. Select an
+in-flight task, a finished task in Recent outcomes, or a recon in Now and press
+`o` to open it. Tasks run outside a plan open the same way. Use `/` to filter
+the in-flight and recent-outcome rows.
 
 ## Plans
 

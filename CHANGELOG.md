@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Clarify in the dashboard help and docs that `o` opens finished tasks from Now outcomes. Fixes #1635
 - Open finished tasks from the Now tab outcomes list in task details. Fixes #1634
 
 ## [0.33.2] — 2026-12-10
