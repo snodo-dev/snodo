@@ -1,0 +1,16 @@
+intent: In the terminal dashboard's Now tab, pressing o on a row of the recent outcomes
+  list says "Select a task or recon row, then press o" instead of opening the task.
+  Finished tasks, with or without a plan, should open their task detail from that
+  list, and the Gate tab's row lookup should share one key formula so it cannot drift.
+name: dashboard-open-outcome-row
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_open_outcome_row
+  - 1.2_open_key_docs
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_gate_row_key_shared
