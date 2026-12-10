@@ -48,6 +48,19 @@ class OutcomesTable(DataTable):
         self._outcomes = list(outcomes)
         self._sync()
 
+    def selected_outcome(self) -> dict[str, Any] | None:
+        """Return the source outcome for the current row, if any."""
+        if self.cursor_row is None:
+            return None
+        selected = self._row_locations.get_key(self.cursor_row)
+        key = str(getattr(selected, "value", selected))
+        for outcome in self._outcomes:
+            task_id = str(outcome.get("task_id") or "")
+            stamp = outcome.get("time")
+            if f"{task_id}:{stamp if stamp is not None else 'none'}" == key:
+                return outcome
+        return None
+
     def filter(self, text: str) -> None:
         """Hide rows that do not contain *text* in any displayed field."""
         self._filter = text.strip().casefold()

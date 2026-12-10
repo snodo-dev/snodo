@@ -178,6 +178,42 @@ def test_open_task_with_o_and_enter_and_escape_restores_row(tmp_path):
     asyncio.run(run())
 
 
+def test_open_outcome_task_and_escape_restores_selected_row(tmp_path):
+    from snodo.dashboard.task_detail import TaskDetailScreen
+    from snodo.dashboard.widgets.outcomes import OutcomesTable
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        outcomes = [
+            {"task_id": "task-planned", "time": 1, "outcome": "completed", "validator": "guard", "duration_seconds": 12, "cost": 0.2},
+            {"task_id": "task_0a379c16412d_fresh_j_2f9cca213d84_fresh_j_0d119773b3bf", "time": 2, "outcome": "failed"},
+        ]
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app._snapshot_ready({**_snapshot(), "outcomes": outcomes})
+            table = app.query_one("#now-outcomes", OutcomesTable)
+            for row, task_id, status, validator, elapsed in (
+                (0, "task-planned", "completed", "guard", "12s"),
+                (1, "task_0a379c16412d_fresh_j_2f9cca213d84_fresh_j_0d119773b3bf", "failed", "—", "—"),
+            ):
+                table.move_cursor(row=row, animate=False)
+                table.focus()
+                selected = table._row_locations.get_key(table.cursor_row)
+                await pilot.press("o")
+                await pilot.pause()
+                assert isinstance(app.screen, TaskDetailScreen)
+                assert app.screen.plan == ""
+                assert app.screen.task_id == task_id
+                assert (app.screen.status, app.screen.validator_summary, app.screen.elapsed) == (status, validator, elapsed)
+                await pilot.press("escape")
+                await pilot.pause()
+                assert app.screen is app.screen_stack[0]
+                assert table.has_focus
+                assert table._row_locations.get_key(table.cursor_row) == selected
+
+    asyncio.run(run())
+
+
 def test_open_non_task_hints_and_other_tab_ignores_o(tmp_path):
     from textual.widgets import Static
     from snodo.dashboard.widgets.flight import FlightTree

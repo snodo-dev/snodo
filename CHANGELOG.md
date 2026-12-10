@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Open finished tasks from the Now tab outcomes list in task details. Fixes #1634
 
 ## [0.33.2] — 2026-12-10
 - Configure weekly Dependabot updates for Docker container images. Fixes #1632
