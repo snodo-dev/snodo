@@ -395,7 +395,10 @@ def test_outcome_banner_uses_one_outcome_style_on_every_box_line():
             if style:
                 assert f"{style}{line}\x1b[0m" in out.getvalue()
             else:
-                assert line in out.getvalue()
+                assert f"{line}\n" in _ANSI_RE.sub("", out.getvalue())
+                assert not any(
+                    code in out.getvalue() for code in ("\x1b[31m", "\x1b[32m", "\x1b[33m")
+                )
 
 
 def test_outcome_banner_is_byte_identical_without_color():
