@@ -43,6 +43,105 @@ omitted. `snodo config show` redacts configured credentials and notification
 destinations. The config file is saved with owner-only (`0600`) permissions.
 Saving through Snodo rewrites YAML, so comments in the file are not preserved.
 
+## Reference configurations
+
+These complete `~/.snodo/config.yml` examples start with a small setup and build toward more specific model, notification, and cloud choices. Provider credentials and destinations use environment-variable references or unmistakably fake example values; replace the variable names with your own environment setup.
+
+### Minimal
+
+For a first run with one API-backed provider and one default model. See [Providers](#providers) and [Top-level settings](#top-level-settings).
+
+```yaml
+model: openai/gpt-4.1
+providers:
+  openai:
+    api_key_env: OPENAI_API_KEY
+```
+
+### ChatGPT subscription
+
+For ChatGPT subscription sign-in with ChatGPT models for validation and recon, plus an opencode-cli coder. `opencode-cli` is experimental and not supported; use it only with that limitation in mind. See [ChatGPT subscription](providers/chatgpt.md), [Providers](#providers), and [LLM tuning](#llm-tuning).
+
+```yaml
+providers:
+  chatgpt:
+    auth: chatgpt-oauth
+model: chatgpt/gpt-4.1
+llm:
+  coder:
+    model: opencode-cli/anthropic/claude-sonnet-4
+  validator:
+    model: chatgpt/gpt-4.1
+  recon:
+    models:
+      - chatgpt/gpt-4.1
+```
+
+Sign in with `snodo models --provider chatgpt --authenticate`.
+
+### Models per role
+
+For setups that choose different models for coding, validation, and recon, with ordered validator failover and bounded recon fan-out. See [LLM tuning](#llm-tuning), [Validator model fallbacks](#validator-model-fallbacks), and [Model selection](#model-selection). The optional `model_selection` block is documented separately, but is omitted here because `snodo config validate` currently rejects it in user config.
+
+```yaml
+model: anthropic/claude-sonnet-4-20250514
+llm:
+  coder:
+    model: anthropic/claude-sonnet-4-20250514 # Keep coding on the chosen default.
+  validator:
+    model: openai/gpt-4.1 # Use a separate model for review.
+    fallback:
+      - anthropic/claude-sonnet-4-20250514 # Try this next after an operational failure.
+  recon:
+    models:
+      - openai/gpt-4.1 # Use this model for reconnaissance.
+    num_agents: 2 # Run two recon agents.
+    deadline_seconds: 300 # Bound each agent's runtime.
+```
+
+### Local models
+
+For an OpenAI-compatible model server on this machine or a private LAN; the address below is a documentation-only example. See [Providers](#providers) and [LLM tuning](#llm-tuning).
+
+```yaml
+providers:
+  local:
+    base_url: http://192.0.2.10:8000/v1
+    litellm_provider: openai
+    models_endpoint: http://192.0.2.10:8000/v1/models
+model: local/example-model
+llm:
+  validator:
+    model: local/example-model
+  recon:
+    models:
+      - local/example-model
+```
+
+### Notifications and cloud sync
+
+For a setup that sends completion and halt updates to a fake webhook and push topic, and enables cloud audit sync with an environment-provided credential. See [Notifications](#notifications) and [Cloud](#cloud).
+
+```yaml
+notifications:
+  targets:
+    - type: webhook
+      name: example-hook
+      url: https://example.com/fake-webhook
+    - type: ntfy
+      name: example-topic
+      url: https://example.com/fake-topic
+  events:
+    - job_finished
+    - task_halted
+    - authorization_needed
+    - job_silent
+  silence_threshold_seconds: 900
+cloud:
+  api_key: env:SNODO_CLOUD_API_KEY
+  sync_enabled: true
+```
+
 ## Top-level settings
 
 | Key | Default | Description |

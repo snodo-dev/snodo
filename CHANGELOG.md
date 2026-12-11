@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add copy-ready reference configurations to the configuration guide. Fixes #1663
 - Add 0.33.3 plugin, tracker, and validator fault highlights to What is new. Fixes #1662
 - Correct the user-config creation and validator fallback documentation. Fixes #1660
 
