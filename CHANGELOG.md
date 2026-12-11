@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Report empty single-completion validator replies as named operational faults with model and finish-reason details. Fixes #1657
 - Show up to 240 characters of operational validator errors in run output. Fixes #1658
 - Add `snodo tracker sync` to create and update issue-tracker items for plans. Fixes #1656
 - Add idempotent one-way reconciliation of Snodo plans to tracker plugins. Fixes #1655

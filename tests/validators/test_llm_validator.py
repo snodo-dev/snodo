@@ -468,6 +468,51 @@ class TestFallback:
         assert result.severity == "blocker"
         assert "Structured output was rejected" in result.justification
 
+    @pytest.mark.parametrize("content", [None, ""])
+    def test_empty_single_completion_is_named_operational_fault(
+        self, security_validator, task, monkeypatch, content,
+    ):
+        monkeypatch.setattr(
+            "snodo.validators.llm_validator.supports_response_schema", lambda model: False,
+        )
+        response = MagicMock()
+        response.choices = [MagicMock()]
+        response.choices[0].message.content = content
+        response.choices[0].finish_reason = "length"
+        completion_fn = MagicMock(return_value=response)
+
+        result = LLMValidator(
+            security_validator, completion_fn, model="bailian/deepseek-v4.1-flash",
+        ).evaluate(task)
+
+        assert result.error is True
+        assert result.severity == "blocker"
+        assert "model returned no text" in result.justification
+        assert "finish_reason=length" in result.justification
+        assert "model=bailian/deepseek-v4.1-flash" in result.justification
+        assert "AttributeError" not in result.justification
+
+    def test_empty_single_completion_without_finish_reason_is_named_fault(
+        self, security_validator, task, monkeypatch,
+    ):
+        monkeypatch.setattr(
+            "snodo.validators.llm_validator.supports_response_schema", lambda model: False,
+        )
+        response = MagicMock()
+        response.choices = [MagicMock()]
+        response.choices[0].message.content = None
+        del response.choices[0].finish_reason
+        completion_fn = MagicMock(return_value=response)
+
+        result = LLMValidator(
+            security_validator, completion_fn, model="custom/judge",
+        ).evaluate(task)
+
+        assert result.error is True
+        assert "model returned no text" in result.justification
+        assert "model=custom/judge" in result.justification
+        assert "AttributeError" not in result.justification
+
     def test_llm_returns_garbage_returns_warn(self, security_validator, task):
         response = MagicMock()
         response.choices = [MagicMock()]

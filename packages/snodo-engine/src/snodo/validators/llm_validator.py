@@ -39,7 +39,6 @@ that a coder or spec author could repair.
 import json
 import logging
 import random
-import re
 import time
 from typing import Any, Dict, List, Optional, Set
 
@@ -67,6 +66,7 @@ from snodo.validators.registry import _default_registry
 from snodo.validators import reasoning_effort, verdict_subject
 from snodo.validators import read_set as validator_read_set
 from snodo.validators.llm_tool_definitions import build_tool_definitions
+from snodo.validators.llm_response_parsing import try_extract_json, try_json_parse
 from snodo.infrastructure.config import DEFAULT_MODEL
 from snodo.coders.litellm import ReadMemoryTracker, _normalize_path_arg, format_repeat_read_response
 from snodo.validators.llm_provider_errors import (
@@ -1205,9 +1205,15 @@ class LLMValidator(ValidatorBase):
         if not _is_gemini3_plus(self.model):
             kwargs["temperature"] = 0.0
         response = self._call_completion_with_retry(**kwargs)
-        content = response.choices[0].message.content
+        choice = response.choices[0]
+        content = choice.message.content
         if not content:
             _logger.warning("Validator %s returned empty response (model=%s)", self.validator_spec.validator_id, self.model)
+            finish_reason = getattr(choice, "finish_reason", None)
+            details = f"finish_reason={finish_reason}, " if finish_reason else ""
+            raise RuntimeError(
+                f"model returned no text ({details}model={self.model})"
+            )
         else:
             _logger.debug("Validator %s raw response (first 2KB): %s", self.validator_spec.validator_id, _truncated_log(content))
         return content
@@ -1282,36 +1288,11 @@ class LLMValidator(ValidatorBase):
 
     def _try_json_parse(self, text: str) -> Optional[dict]:
         """Try the whole response first, retaining the parse failure in debug logs."""
-        try:
-            return json.loads(text.strip())
-        except (json.JSONDecodeError, ValueError) as e:
-            _logger.debug(
-                "Validator %s: direct JSON parse failed: %s: %s",
-                self.validator_spec.validator_id, type(e).__name__, e,
-            )
-            return None
+        return try_json_parse(text, self.validator_spec.validator_id)
 
     def _try_extract_json(self, text: str) -> Optional[dict]:
         """Recover legacy JSON wrapped in markdown or surrounding explanation."""
-        match = re.search(r'```(?:json)?\s*\n?(.*?)```', text, re.DOTALL)
-        if match:
-            try:
-                return json.loads(match.group(1).strip())
-            except (json.JSONDecodeError, ValueError) as e:
-                _logger.debug(
-                    "Validator %s: code-block JSON parse failed: %s: %s",
-                    self.validator_spec.validator_id, type(e).__name__, e,
-                )
-        match = re.search(r'\{[^{}]*"severity"[^{}]*\}', text, re.DOTALL)
-        if match:
-            try:
-                return json.loads(match.group(0))
-            except (json.JSONDecodeError, ValueError) as e:
-                _logger.debug(
-                    "Validator %s: embedded-object JSON parse failed: %s: %s",
-                    self.validator_spec.validator_id, type(e).__name__, e,
-                )
-        return None
+        return try_extract_json(text, self.validator_spec.validator_id)
 
 
 def _truncated_log(raw: str, max_chars: int = 2048) -> str:

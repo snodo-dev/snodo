@@ -85,4 +85,3 @@ def build_tool_definitions(tool_names: Set[str]) -> List[Dict[str, Any]]:
         },
     }
     return [all_defs[name] for name in tool_names if name in all_defs]
-
