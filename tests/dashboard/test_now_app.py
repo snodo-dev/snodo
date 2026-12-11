@@ -506,3 +506,67 @@ def test_gate_open_does_nothing_while_overlay_is_open(tmp_path):
             await pilot.pause()
             assert app.screen is overlay
     asyncio.run(run())
+
+
+def test_jump_to_job_id_and_return_to_dashboard(tmp_path, monkeypatch):
+    from snodo.dashboard.task_detail import TaskDetailScreen
+    from snodo.dashboard.jump_screen import JumpScreen
+
+    async def run():
+        job_id = "j_02c0c58e2ad2"
+        state = tmp_path / ".snodo" / "jobs" / job_id / "state.json"
+        state.parent.mkdir(parents=True)
+        state.write_text("{}", encoding="utf-8")
+        monkeypatch.setattr(TaskDetailScreen, "_follow", lambda self, job_id: None)
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("s")
+            assert isinstance(app.screen, JumpScreen)
+            await pilot.press(*list("  " + job_id + "  "), "enter")
+            await pilot.pause()
+            assert isinstance(app.screen, TaskDetailScreen)
+            assert app.screen.job_id == job_id
+            await pilot.press("escape")
+            await pilot.pause()
+            assert app.screen is app.screen_stack[0]
+    asyncio.run(run())
+
+
+def test_jump_unknown_id_keeps_prompt_open_and_escape_closes(tmp_path):
+    from snodo.dashboard.jump_screen import JumpScreen
+    from textual.widgets import Static
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("s")
+            await pilot.press(*list("j_000000000000"), "enter")
+            await pilot.pause()
+            assert isinstance(app.screen, JumpScreen)
+            assert "No job j_000000000000 in this checkout" in app.screen.query_one("#jump-error", Static).render().plain
+            await pilot.press("escape")
+            await pilot.pause()
+            assert app.screen is app.screen_stack[0]
+    asyncio.run(run())
+
+
+def test_jump_to_recon_id(tmp_path, monkeypatch):
+    from snodo.dashboard.recon_detail import ReconDetailScreen
+
+    async def run():
+        recon_id = "rec_629b40"
+        state = tmp_path / ".snodo" / "recons" / recon_id / "state.json"
+        state.parent.mkdir(parents=True)
+        state.write_text('{"status": "complete"}', encoding="utf-8")
+        monkeypatch.setattr(ReconDetailScreen, "_follow", lambda self, recon_id: None)
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("s")
+            await pilot.press(*list(recon_id), "enter")
+            await pilot.pause()
+            assert isinstance(app.screen, ReconDetailScreen)
+            assert app.screen.recon_id == recon_id
+    asyncio.run(run())

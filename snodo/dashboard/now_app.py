@@ -15,6 +15,7 @@ from textual.widgets import Footer, Input, Static, TabbedContent, TabPane
 
 from snodo.dashboard.browser_link import BrowserLink
 from snodo.dashboard.help_overlay import HelpScreen
+from snodo.dashboard.jump_screen import JumpScreen
 from snodo.dashboard.now_view import NowView
 from snodo.dashboard.snapshot import build_snapshot
 from snodo.dashboard.task_detail import TaskDetailScreen
@@ -76,6 +77,7 @@ class NowApp(App[None]):
         Binding("5", "tab('stats')", "Stats", priority=True),
         Binding("w", "window", "Window", priority=True),
         Binding("o", "open_task", "Open", priority=True),
+        Binding("s", "jump", "Jump to ID", priority=True),
         Binding("c", "recons", "Recons", priority=True),
         Binding("r", "refresh", "Refresh", priority=True),
         Binding("space", "freeze", "Freeze", priority=True),
@@ -182,7 +184,7 @@ class NowApp(App[None]):
             except (TypeError, ValueError):
                 pass
         state = " · frozen" if self.frozen else ""
-        self._dashboard_query("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1-5 tabs  c recons  o open  r refresh  space freeze  ? help  q quit")
+        self._dashboard_query("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1-5 tabs  c recons  o open  s jump  r refresh  space freeze  ? help  q quit")
         if self._dashboard_query("#dashboard-tabs", TabbedContent).active == "plans":
             self._schedule_tab_focus("plans")
 
@@ -395,6 +397,22 @@ class NowApp(App[None]):
             return
         plan, task_id, facts = selected
         self._open_task(plan, task_id, facts)
+
+    def action_jump(self) -> None:
+        if self.screen is not self.screen_stack[0]:
+            return
+        self.push_screen(JumpScreen(self.project_root), self._jump_result)
+
+    def _jump_result(self, value: str | None) -> None:
+        if value is None:
+            return
+        if value.startswith("j_"):
+            self.push_screen(TaskDetailScreen(
+                "", "", "—", "—", "—", "—", "—", value,
+                project_root=self.project_root,
+            ))
+        elif value.startswith("rec_"):
+            self.push_screen(ReconDetailScreen(value, self.project_root))
 
     def _task_hint(self) -> None:
         self.query_one("#dashboard-status", Static).update("Select a task or recon row, then press o")

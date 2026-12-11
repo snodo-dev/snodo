@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Jump to a job or recon directly from the terminal dashboard with `s`. Fixes #1648
 - Skip unauthenticated snodo-cloud model discovery and direct signed-out users to cloud login. Fixes #1647
 - Retry model discovery after empty results instead of caching an empty model list. Fixes #1646
 - Resolve the saved cloud sign-in token during `snodo models --provider snodo-cloud` discovery and report both credential sources when missing. Fixes #1645
