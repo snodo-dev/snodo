@@ -17,6 +17,7 @@ def extension_plugin_status() -> dict[str, dict[str, dict[str, str]]]:
     from snodo.predicates.registry import _default_registry as predicates
     from snodo.providers.registry import provider_plugin_status
     from snodo.validators.registry import _default_registry as validators
+    from snodo.trackers.registry import _default_registry as trackers
     from snodo.validators.tool_registry import _default_registry as validator_tools
 
     groups: tuple[tuple[str, Callable[[], dict]], ...] = (
@@ -25,6 +26,7 @@ def extension_plugin_status() -> dict[str, dict[str, dict[str, str]]]:
         ("snodo.validator_tools", validator_tools.plugin_status),
         ("snodo.predicates", predicates.plugin_status),
         ("snodo.coders", coder_plugin_status),
+        ("snodo.trackers", trackers.plugin_status),
     )
     result = {}
     for group, get_status in groups:

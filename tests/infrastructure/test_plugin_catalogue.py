@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 _GROUP_KIND = {
     "snodo.providers": "provider",
     "snodo.validator_tools": "validator-tool",
+    "snodo.trackers": "tracker",
 }
 
 

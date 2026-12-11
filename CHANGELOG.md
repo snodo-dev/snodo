@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Report installed and failed `snodo.trackers` plugins in plugin status, `snodo plugins list`, and readiness output. Fixes #1652
 - Add a per-checkout, concurrency-safe mapping store for tracker issues. Fixes #1651
 - Add the `snodo.trackers` plugin contract and registry for issue-tracker integrations. Fixes #1650
 - Document the dashboard `s` jump-to-job key in help and the key table. Fixes #1649

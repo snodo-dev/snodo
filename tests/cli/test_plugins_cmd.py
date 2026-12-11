@@ -13,6 +13,7 @@ def _fakes(monkeypatch):
     monkeypatch.setattr(status, "extension_plugin_status", lambda: {
         "snodo.providers": {"github": {"status": "installed"}, "broken": {"status": "failed", "error": "bad import"}},
         "snodo.validators": {},
+        "snodo.trackers": {"jira": {"status": "installed"}, "broken-tracker": {"status": "failed", "error": "tracker import failed"}},
     })
     monkeypatch.setattr(catalogue, "list_plugins", lambda: (
         SimpleNamespace(name="github", distribution="snodo-provider-github", entry_point_group="snodo.providers", description="GitHub provider", bundled=True),
@@ -26,6 +27,9 @@ def test_list_human_shows_status_failure_and_optional_catalogue(monkeypatch):
     assert result.exit_code == 0
     assert "github: installed" in result.stdout
     assert "broken: failed: bad import" in result.stdout
+    assert "snodo.trackers:" in result.stdout
+    assert "jira: installed" in result.stdout
+    assert "broken-tracker: failed: tracker import failed" in result.stdout
     assert "Not installed:" in result.stdout
     assert "snodo plugins install gitlab" in result.stdout
 
@@ -36,7 +40,17 @@ def test_list_json_schema_and_fields(monkeypatch):
     payload = json.loads(result.stdout)
     assert payload["schema"] == "snodo.plugins.v1"
     assert payload["groups"]["snodo.providers"][0]["error"] == "bad import"
+    assert [item["name"] for item in payload["groups"]["snodo.trackers"]] == ["broken-tracker", "jira"]
+    assert payload["groups"]["snodo.trackers"][0]["error"] == "tracker import failed"
     assert payload["not_installed"][0]["name"] == "gitlab"
+
+
+def test_list_tracker_group_filter(monkeypatch):
+    _fakes(monkeypatch)
+    result = CliRunner().invoke(plugins_cmd.app, ["list", "--group", "snodo.trackers", "--json"])
+    payload = json.loads(result.stdout)
+    assert list(payload["groups"]) == ["snodo.trackers"]
+    assert [item["name"] for item in payload["groups"]["snodo.trackers"]] == ["broken-tracker", "jira"]
 
 
 def test_list_group_filters(monkeypatch):
