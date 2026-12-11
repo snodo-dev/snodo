@@ -1,13 +1,13 @@
 {
   "tasks": {
     "1.1_empty_reply_is_a_named_fault": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "a777d6c5879f2774"
+      "spec_hash": "d85b092e638ba48a"
     },
     "1.2_show_validator_faults_on_screen": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "2d0a3e3a1d86a4ca"
@@ -16,7 +16,11 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "7de04e850a06b9b0"
+      "spec_hash": "8309089802d190be"
     }
+  },
+  "integration": {
+    "branch": "plan/validator-empty-reply/integration",
+    "base_sha": "bd886b7bf85152f645e8446a9a85b2b39b80807a"
   }
 }
