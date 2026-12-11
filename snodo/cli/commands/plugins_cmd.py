@@ -134,7 +134,7 @@ def plugins_install(
             distribution = validate_distribution_name(package)
         except ValueError as exc:
             typer.echo(str(exc), err=True)
-            raise typer.Exit(2)
+            raise typer.Exit(2) from None
         entry = get_plugin_by_distribution(distribution)
         if entry is not None:
             typer.echo("This package is catalogued; install it by its plugin name.", err=True)
@@ -152,7 +152,7 @@ def plugins_install(
         args = _installer_command(distribution)
     except ValueError as exc:
         typer.echo(str(exc), err=True)
-        raise typer.Exit(2)
+        raise typer.Exit(2) from None
     command = _display_command(args)
     typer.echo(f"Command: {command}")
     if package is not None and not yes:
