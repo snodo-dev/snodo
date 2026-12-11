@@ -34,13 +34,13 @@ def test_example_validator_entry_point_ready_and_verdicts(monkeypatch):
 
     # Exercise the same readiness aggregation helper used by `snodo ready`;
     # it reads plugin status without requiring project state or invoking CLI.
-    from snodo.cli.commands.ready_cmd import _extension_plugin_status
+    from snodo.mcp.plugin_status import extension_plugin_status
 
     monkeypatch.setattr("snodo.coders.coder_plugin_status", lambda: {})
     monkeypatch.setattr("snodo.providers.registry.provider_plugin_status", lambda: {})
     monkeypatch.setattr("snodo.predicates.registry._default_registry", SimpleNamespace(plugin_status=lambda: {}))
     monkeypatch.setattr("snodo.validators.registry._default_registry", registry)
-    extensions = _extension_plugin_status()
+    extensions = extension_plugin_status()
     assert extensions["snodo.validators"]["hello_acceptance"]["status"] == "installed"
 
     validator = module.HelloAcceptanceValidator(SimpleNamespace(validator_id="example"))

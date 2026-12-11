@@ -11,6 +11,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Record the architecture decision for optional plugin package naming and installation. Fixes #1639
 - Catalogue optional Snodo plugins by short name, distribution, entry-point group, and bundled status. Fixes #1638
 - Prevent LiteLLM registration warnings by explicitly declaring zero cache-token costs for Cloudflare models. Fixes #1640
+- Share plugin status across readiness surfaces, include validator tools, and normalize discovery failures. Fixes #1637
 - Share the Gate table row key with its open action so plan-less send-backs open consistently. Fixes #1636
 - Clarify in the dashboard help and docs that `o` opens finished tasks from Now outcomes. Fixes #1635
 - Open finished tasks from the Now tab outcomes list in task details. Fixes #1634

@@ -172,7 +172,7 @@ def test_ready_cmd_json_output(git_project: Path, capsys):
     captured = capsys.readouterr()
 
     data = json.loads(captured.out)
-    assert data["schema"] == "snodo.ready.v2"
+    assert data["schema"] == "snodo.ready.v3"
     assert data["ok"] is True
     assert data["protocol_id"] == "proto-readiness"
     assert isinstance(data["score"], int)
@@ -180,7 +180,8 @@ def test_ready_cmd_json_output(git_project: Path, capsys):
     assert "findings" in data
     assert any(f["id"].startswith("architecture_decisions") for f in data["findings"])
     assert set(data["extensions"]) == {
-        "snodo.providers", "snodo.validators", "snodo.predicates", "snodo.coders",
+        "snodo.providers", "snodo.validators", "snodo.validator_tools",
+        "snodo.predicates", "snodo.coders",
     }
 
 

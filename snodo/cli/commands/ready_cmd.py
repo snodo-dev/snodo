@@ -121,7 +121,8 @@ def ready_command(args) -> int:
     _append_mcp_install_findings(assessment)
     _append_provider_findings(assessment, project_root, protocol)
     _append_cloud_sync_finding(assessment)
-    extension_status = _extension_plugin_status()
+    from snodo.mcp.plugin_status import extension_plugin_status
+    extension_status = extension_plugin_status()
     protocol_warnings = unknown_capability_warnings(protocol)
 
     # Resolve project identity for audit logging
@@ -374,19 +375,3 @@ def _append_provider_findings(assessment, project_root: Path, protocol) -> None:
         severity=FindingSeverity.INFO, modes=["all"],
         description=" ".join(lines), remediation="No action required.", fix_cost=1,
     ))
-
-
-def _extension_plugin_status() -> dict:
-    """Return installed and failed plugins for every supported entry-point group."""
-    from snodo.coders import coder_plugin_status
-    from snodo.predicates.registry import _default_registry as predicates
-    from snodo.validators.registry import _default_registry as validators
-    from snodo.providers.registry import provider_plugin_status
-
-    return {
-        "snodo.providers": provider_plugin_status(),
-        "snodo.validators": validators.plugin_status(),
-        "snodo.predicates": predicates.plugin_status(),
-        "snodo.coders": coder_plugin_status(),
-    }
-
