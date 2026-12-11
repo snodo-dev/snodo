@@ -36,6 +36,7 @@ class HelpScreen(ModalScreen[None]):
                     "[bold]↑ / ↓[/]  Move selection\n"
                     "[bold]Enter[/]  Open task details on a task row\n"
                     "[bold]o[/]  Open in-flight or finished task, recon (Now), or plan intent (Plans)\n"
+                    "[bold]s[/]  Paste a job id (j_...) or recon id (rec_...) and press Enter to watch; Esc closes\n"
                     "[bold]/[/]  Filter",
                     classes="help-column help-copy",
                 )

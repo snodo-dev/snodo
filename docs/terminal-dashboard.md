@@ -111,6 +111,7 @@ included in the table's unattributed-task note.
 | `↑` / `↓` | Move the selection |
 | `c` | Move focus to the recons table in Now |
 | `o` | Open task or recon details in Now, plan intent in Plans, or a send-back in Gate |
+| `s` | Open a box to paste a job id (`j_...`) or recon id (`rec_...`); press `Enter` to watch it or `Escape` to close the box |
 | `Enter` | Expand Plans rows; open task details in Now or a send-back in Gate |
 | `/` | Filter rows |
 | `Space` | Freeze or resume display updates |

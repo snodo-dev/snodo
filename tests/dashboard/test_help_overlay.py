@@ -24,7 +24,7 @@ def test_help_overlay_content_and_dismiss_keys():
                 for text in (
                     "Now / Plans / Delivery / Gate / Stats", "Cycle Delivery or Stats window", "Move selection", "Open task details on a task row",
                     "Open in-flight or finished task, recon (Now), or plan intent (Plans)",
-                    "Filter", "Freeze the display", "Refresh", "Change theme",
+                    "Filter", "Paste a job id (j_...) or recon id (rec_...) and press Enter to watch; Esc closes", "Freeze the display", "Refresh", "Change theme",
                     "Open web dashboard", "Quit", "Idle, Running, or Waiting on you",
                     "one task", "model chosen", "who decided", "how likely",
                 ):
