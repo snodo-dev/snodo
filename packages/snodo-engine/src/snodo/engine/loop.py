@@ -1223,14 +1223,16 @@ class GraphBuilder(GovernanceNodeMixin, ValidationNodeMixin, ExecutorMixin, Serd
         severity = getattr(result, "severity", "?")
         justification = getattr(result, "justification", "") or ""
         first_line = justification.strip().splitlines()[0] if justification.strip() else ""
-        if len(first_line) > 80:
-            first_line = first_line[:77] + "..."
+        error = getattr(result, "error", False)
+        line_limit = 240 if error else 80
+        if len(first_line) > line_limit:
+            first_line = first_line[: line_limit - 3] + "..."
 
         original = getattr(result, "severity_original", None)
         cap_note = f" (from {original})" if original and original != severity else ""
         reuse_note = " (reused)" if getattr(result, "reused", False) else ""
 
-        if getattr(result, "error", False):
+        if error:
             snippet = f" — {first_line}" if first_line else ""
             self._progress(f"    💥 {validator_id}: error ({severity}){cap_note}{snippet}")
         elif severity == "pass" and not getattr(result, "skipped", False):

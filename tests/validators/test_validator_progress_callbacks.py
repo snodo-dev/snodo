@@ -285,3 +285,48 @@ def test_started_progress_names_selected_validator_model(monkeypatch):
     )
 
     assert "    quality: started (model candidate/model)" in narration
+
+
+def test_verdict_callback_uses_longer_limit_for_errors():
+    from types import SimpleNamespace
+    from snodo.engine.loop import GraphBuilder
+
+    lines = []
+    builder = GraphBuilder.__new__(GraphBuilder)
+    builder._progress = lines.append
+    justification = "x" * 260
+    builder._validator_verdict_cb(
+        "quality", SimpleNamespace(error=True, severity="blocker", justification=justification)
+    )
+
+    assert lines[0].endswith(" — " + "x" * 237 + "...")
+
+
+def test_verdict_callback_keeps_short_limit_for_non_errors():
+    from types import SimpleNamespace
+    from snodo.engine.loop import GraphBuilder
+
+    lines = []
+    builder = GraphBuilder.__new__(GraphBuilder)
+    builder._progress = lines.append
+    justification = "x" * 100
+    builder._validator_verdict_cb(
+        "quality", SimpleNamespace(error=False, severity="warn", justification=justification)
+    )
+
+    assert lines[0].endswith(" — " + "x" * 77 + "...")
+
+
+def test_verdict_callback_prints_short_error_whole():
+    from types import SimpleNamespace
+    from snodo.engine.loop import GraphBuilder
+
+    lines = []
+    builder = GraphBuilder.__new__(GraphBuilder)
+    builder._progress = lines.append
+    justification = "AttributeError: missing attribute"
+    builder._validator_verdict_cb(
+        "quality", SimpleNamespace(error=True, severity="blocker", justification=justification)
+    )
+
+    assert lines[0].endswith(" — " + justification)

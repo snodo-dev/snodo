@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Show up to 240 characters of operational validator errors in run output. Fixes #1658
 - Add `snodo tracker sync` to create and update issue-tracker items for plans. Fixes #1656
 - Add idempotent one-way reconciliation of Snodo plans to tracker plugins. Fixes #1655
 - Add an importable tracker conformance suite and an in-memory reference tracker. Fixes #1654
