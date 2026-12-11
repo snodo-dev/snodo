@@ -4,7 +4,7 @@ import subprocess
 import sys
 
 
-def test_import_emits_no_register_model_text_in_fresh_subprocess():
+def test_import_emits_no_litellm_warnings():
     result = subprocess.run(
         [sys.executable, "-c", "import snodo.coders.litellm"],
         capture_output=True,
@@ -16,7 +16,7 @@ def test_import_emits_no_register_model_text_in_fresh_subprocess():
     assert "register_model" not in result.stderr
 
 
-def test_unrelated_litellm_warning_still_reaches_stderr():
+def test_warning_after_import_still_propagates():
     result = subprocess.run(
         [
             sys.executable,
