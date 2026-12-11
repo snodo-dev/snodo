@@ -20,6 +20,11 @@ bumps the schema version so a consumer can detect it before parsing.
 
 ## Commands
 
+### `snodo plugins list --json`
+
+Schema: `snodo.plugins.v1`. The payload contains `schema`, `ok`, `groups` (entry-point group names mapped to plugin arrays with `name`, `status`, and optional `error`, `distribution`, and `version`), and `not_installed` (catalogue entries with `name`, `distribution`, `group`, `description`, `bundled`, and `install_command`). `--group` filters both collections. A plugin that is not loaded appears only in `not_installed`, never as a plugin status.
+
+
 ### `snodo config validate --json`
 
 Schema: `snodo.config.validate.v1`. Emits `{schema, ok, findings}`; each

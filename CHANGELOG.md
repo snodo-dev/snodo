@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- List loaded, failed, and optional plugins with `snodo plugins list`. Fixes #1641
 - Record the architecture decision for optional plugin package naming and installation. Fixes #1639
 - Catalogue optional Snodo plugins by short name, distribution, entry-point group, and bundled status. Fixes #1638
 - Prevent LiteLLM registration warnings by explicitly declaring zero cache-token costs for Cloudflare models. Fixes #1640
