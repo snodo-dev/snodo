@@ -1,0 +1,20 @@
+{
+  "tasks": {
+    "1.1_config_docs_match_behavior": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c59ad9c67bd59124"
+    },
+    "1.2_whats_new_plugins_trackers": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "dc82795bd713ad35"
+    }
+  },
+  "integration": {
+    "branch": "plan/docs-catchup-0-33-3/integration",
+    "base_sha": "78cb47d8dd8d1d87da8b479573208f55fe34b979"
+  }
+}

@@ -1,0 +1,10 @@
+intent: 'The user docs match what 0.33.3 ships: the validator fallback rules, the
+  config file''s creation, and a What is new entry for plugin management, tracker
+  plugins and the validator empty-reply handling.'
+name: docs-catchup-0-33-3
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_config_docs_match_behavior
+  - 1.2_whats_new_plugins_trackers
