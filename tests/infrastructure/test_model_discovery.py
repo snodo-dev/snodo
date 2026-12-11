@@ -4,6 +4,9 @@ All HTTP calls mocked — no live network.
 """
 
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -19,6 +22,7 @@ from snodo.infrastructure.model_discovery import (
     _discover_openrouter,
     _discover_openai_compatible,
     _read_cache,
+    _resolve_api_key,
     _write_cache,
     discover_models,
 )
@@ -397,3 +401,28 @@ def test_api_key_provider_discovery_still_resolves_key(monkeypatch):
     monkeypatch.setattr("httpx.get", get)
     _discover_openai_compatible(provider, provider_name="custom")
     assert get.call_args.kwargs["headers"]["Authorization"] == "Bearer secret"
+
+
+def test_snodo_cloud_oauth_credential_is_registered_in_fresh_process(tmp_path):
+    snodo_home = tmp_path / "snodo-home"
+    snodo_home.mkdir()
+    (snodo_home / "cloud_oauth.json").write_text(json.dumps({
+        "client_id": "test-client",
+        "access_token": "oauth-access-token",
+        "expires_at": time.time() + 3600,
+    }))
+    code = """
+from snodo.infrastructure.config import ProviderConfig
+from snodo.infrastructure.model_discovery import _resolve_api_key
+assert _resolve_api_key("snodo-cloud", ProviderConfig()) == "oauth-access-token"
+"""
+    env = os.environ.copy()
+    env["SNODO_HOME"] = str(snodo_home)
+    subprocess.run([sys.executable, "-c", code], check=True, env=env)
+
+
+def test_snodo_cloud_missing_credential_warning_names_consulted_sources(caplog, monkeypatch):
+    monkeypatch.setattr(ConfigManager, "get_key_for_model", lambda self, model: None)
+    assert _resolve_api_key("snodo-cloud", ProviderConfig()) is None
+    assert "cloud sign-in token" in caplog.text
+    assert "cloud.api_key" in caplog.text

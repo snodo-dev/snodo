@@ -20,6 +20,7 @@ from pydantic import BaseModel
 
 from snodo.config import ConfigManager
 from snodo.infrastructure.config import ProviderConfig
+from snodo.infrastructure import cloud_credentials  # noqa: F401  # register cloud model credentials
 from snodo.infrastructure.paths import resolve_home
 
 _logger = logging.getLogger(__name__)
@@ -53,12 +54,15 @@ def _resolve_api_key(provider_name: str, pc: ProviderConfig) -> Optional[str]:
     if key:
         return key
 
-    sources = []
-    if pc.api_key_env:
-        sources.append(f"env:{pc.api_key_env}")
-    sources.append("config api_key")
-    if pc.api_key_ref:
-        sources.append(f"reference:{pc.api_key_ref}")
+    if provider_name == "snodo-cloud":
+        sources = ["cloud sign-in token", "cloud.api_key setting"]
+    else:
+        sources = []
+        if pc.api_key_env:
+            sources.append(f"env:{pc.api_key_env}")
+        sources.append("config api_key")
+        if pc.api_key_ref:
+            sources.append(f"reference:{pc.api_key_ref}")
     _logger.warning(
         "No API key for %s (tried: %s)",
         provider_name,
