@@ -1,13 +1,13 @@
 {
   "tasks": {
     "1.1_integration_contract": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "fda48b78209c703f"
     },
     "1.2_protocol_integration_targets": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b9e5b3e0d3ae7e87"
@@ -78,5 +78,9 @@
       "depth": 0,
       "spec_hash": "2da256902a4864d3"
     }
+  },
+  "integration": {
+    "branch": "plan/integration-contracts/integration",
+    "base_sha": "e3d3254a0249b3f6667e1daa0363e8fb5e9ad736"
   }
 }
