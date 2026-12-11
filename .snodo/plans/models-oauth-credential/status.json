@@ -13,7 +13,7 @@
       "spec_hash": "0f55b30809fe893b"
     },
     "2.1_cloud_discovery_needs_sign_in": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6121284550b057b3"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/models-oauth-credential/integration",
-    "base_sha": "b523f55acf8778f0d82419be163c03e641a7d3ae"
+    "base_sha": "78ac70534919cff2a89239fe781ca343880e21ff"
   }
 }
