@@ -34,7 +34,16 @@ def test_creates_plan_waves_and_tasks_then_is_idempotent(tmp_path: Path):
     assert (result.created, result.failed) == (6, 0)
     refs = list(tracker.items)
     assert len(refs) == 6
-    assert tracker.items[next(ref for ref in refs if ref.kind == "wave" and ref.id.endswith(":one"))]
+    plan_ref = next(ref for ref in refs if ref.kind == "plan")
+    wave_one = next(ref for ref in refs if ref.kind == "wave" and ref.id.endswith(":one"))
+    wave_two = next(ref for ref in refs if ref.kind == "wave" and ref.id.endswith(":two"))
+    assert tracker.items[wave_one]
+    parents = {call[1]: call[3] for call in tracker.calls if call[0] == "ensure_item"}
+    assert parents[wave_one] == plan_ref
+    assert parents[wave_two] == plan_ref
+    assert parents[next(ref for ref in refs if ref.kind == "task" and ref.id.endswith(":T-1"))] == wave_one
+    assert parents[next(ref for ref in refs if ref.kind == "task" and ref.id.endswith(":T-2"))] == wave_one
+    assert parents[next(ref for ref in refs if ref.kind == "task" and ref.id.endswith(":T-3"))] == wave_two
     ensures = sum(call[0] == "ensure_item" for call in tracker.calls)
     statuses = sum(call[0] == "set_status" for call in tracker.calls)
 
