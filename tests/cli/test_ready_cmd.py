@@ -181,7 +181,7 @@ def test_ready_cmd_json_output(git_project: Path, capsys):
     assert any(f["id"].startswith("architecture_decisions") for f in data["findings"])
     assert set(data["extensions"]) == {
         "snodo.providers", "snodo.validators", "snodo.validator_tools",
-        "snodo.predicates", "snodo.coders",
+        "snodo.predicates", "snodo.coders", "snodo.trackers",
     }
 
 
