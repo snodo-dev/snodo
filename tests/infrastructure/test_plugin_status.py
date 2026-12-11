@@ -5,7 +5,6 @@ from snodo.mcp import plugin_status
 
 def test_extension_plugin_status_aggregates_all_groups(monkeypatch):
     from snodo.predicates.registry import _default_registry as predicates
-    from snodo.providers.registry import provider_plugin_status
     from snodo.validators.registry import _default_registry as validators
     from snodo.validators.tool_registry import _default_registry as validator_tools
 
