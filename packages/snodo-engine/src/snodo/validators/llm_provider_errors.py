@@ -175,3 +175,23 @@ def _provider_retry_delay(e: Exception) -> Optional[float]:
         if delay >= 0:
             return delay
     return None
+
+
+class EmptyReplyError(RuntimeError):
+    """A model completed successfully but returned no text."""
+
+
+def empty_reply_error(response: Any, model: str) -> Optional[EmptyReplyError]:
+    """Build the named operational fault when a completion has no text."""
+    try:
+        choice = response.choices[0]
+        message = choice.message
+        content = message.content
+        tool_calls = getattr(message, "tool_calls", None)
+    except (AttributeError, IndexError, KeyError, TypeError):
+        return None
+    if content or tool_calls:
+        return None
+    finish_reason = getattr(choice, "finish_reason", None)
+    details = f"finish_reason={finish_reason}, " if finish_reason else ""
+    return EmptyReplyError(f"model returned no text ({details}model={model})")

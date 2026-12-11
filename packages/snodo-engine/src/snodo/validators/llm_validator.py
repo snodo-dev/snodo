@@ -71,6 +71,8 @@ from snodo.infrastructure.config import DEFAULT_MODEL
 from snodo.coders.litellm import ReadMemoryTracker, _normalize_path_arg, format_repeat_read_response
 from snodo.validators.llm_provider_errors import (
     call_with_unforced_tool_fallback,
+    EmptyReplyError,
+    empty_reply_error,
     _is_gemini3_plus,
     _is_provider_rejection,
     _is_transient_error,
@@ -1108,17 +1110,27 @@ class LLMValidator(ValidatorBase):
             apply_remembered_parameters(model, request)
             request["messages"] = apply_remembered_message_shape(request.get("messages", []), model)
             try:
-                return LLMValidator._call_completion_with_retry_for_model(
+                response = LLMValidator._call_completion_with_retry_for_model(
                     self, completion_fn, model, parameter_fallback_instruction, request,
                 )
+                empty_error = (
+                    empty_reply_error(response, model) if "tools" not in request else None
+                )
+                if empty_error is not None:
+                    raise empty_error
+                return response
             except Exception as error:
-                if not _is_transient_error(error) or index == len(candidates) - 1:
+                if (not (_is_transient_error(error) or isinstance(error, EmptyReplyError))
+                        or index == len(candidates) - 1):
                     raise
                 next_model = candidates[index + 1][0]
                 callback = getattr(self, "_on_model_switch", None)
                 if callback is not None:
                     try:
-                        callback(model, next_model, type(error).__name__)
+                        callback(
+                            model, next_model,
+                            "empty reply" if isinstance(error, EmptyReplyError) else type(error).__name__,
+                        )
                     except Exception:
                         _logger.warning("Validator model-switch callback failed", exc_info=True)
 
