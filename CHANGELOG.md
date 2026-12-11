@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Correct the user-config creation and validator fallback documentation. Fixes #1660
 
 ## [0.33.3] — 2026-12-11
 - Try configured validator fallback models after an empty reply, preserving the empty-reply fault if none answers. Fixes #1659

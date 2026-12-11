@@ -34,11 +34,14 @@ choices, credentials, cloud settings, and notification destinations; the
 protocol declares project policy. Keep credentials in user config (or resolve
 them from the environment), not in a protocol committed to a repository.
 
-Snodo creates a minimal config on first use. The effective defaults below also
-apply when a section or key is omitted. `snodo config show` redacts configured
-credentials and notification destinations. The config file is saved with
-owner-only (`0600`) permissions. Saving through Snodo rewrites YAML, so comments
-in the file are not preserved.
+Snodo creates the config file only when a command writes it: `snodo config set`,
+`snodo config add`, and the cloud `connect`, `login`, `disconnect`, and
+`set-base-url` commands. `snodo init` does not create it. When the file is absent,
+reading commands such as `snodo config show` show the effective defaults without
+creating a file. The effective defaults below also apply when a section or key is
+omitted. `snodo config show` redacts configured credentials and notification
+destinations. The config file is saved with owner-only (`0600`) permissions.
+Saving through Snodo rewrites YAML, so comments in the file are not preserved.
 
 ## Top-level settings
 
@@ -286,12 +289,14 @@ support it may ignore it.
 ### Validator model fallbacks
 
 `llm.validator.fallback` is an ordered list tried after the configured model.
-Snodo switches only when a call fails for an operational reason (rate limit,
-timeout, connection fault, or provider server error) and that model's retries
-are spent. Any answer is final, whatever it says; an unfavorable verdict does
-not trigger a switch. The classifier uses the same fallback list. Each switch
-writes one line to the job log. If every model fails, the run halts as
-`validator_error`, as before.
+Snodo switches when a call fails for an operational reason (rate limit, timeout,
+connection fault, or provider server error) and that model's retries are spent,
+or when the model returns no text after its retries. Any answer is final,
+whatever it says; an unfavorable verdict never triggers a switch. The classifier
+uses the same fallback list. Each switch writes one line to the job log. If every
+model returns no text, or no model is configured, the validator reports a named
+fault saying the model returned no text, with the model and finish reason, and
+the run halts as `validator_error`, as before.
 
 Set the list with one command:
 
