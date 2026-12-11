@@ -6,7 +6,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from snodo.trackers.base import TaskStatus, Tracker, TrackerError, TrackerItem, TrackerReference
+from snodo.trackers.base import TaskStatus, Tracker, TrackerItem, TrackerReference
 
 _STATUSES = {"pending", "in_progress", "completed", "blocked", "errored", "unmerged"}
 _MAX_TITLE = 200
@@ -42,16 +42,14 @@ def reconcile_plan(
 
     plan_ref = TrackerReference("plan", plan_name)
     plan_title = _short(str(plan.get("intent") or plan_name))
-    plan_item = _item(plan_ref, plan_title, None, root_status, plan_name, tracker_name, identity,
-                      tracker, mapping_store, summary, dry_run)
-    wave_parents: dict[str, TrackerReference] = {}
+    _item(plan_ref, plan_title, None, root_status, plan_name, tracker_name, identity,
+          tracker, mapping_store, summary, dry_run)
     for number, wave in enumerate(plan.get("waves", []), start=1):
         wave_id = str(wave.get("id", number))
         wave_ref = TrackerReference("wave", f"{plan_name}:{wave_id}")
-        wave_parents[wave_id] = wave_ref
         wave_title = _short(f"{plan_name} — Wave {number}: {wave.get('title', wave_id)}")
-        wave_item = _item(wave_ref, wave_title, plan_ref, root_status, plan_name, tracker_name,
-                          identity, tracker, mapping_store, summary, dry_run)
+        _item(wave_ref, wave_title, plan_ref, root_status, plan_name, tracker_name,
+              identity, tracker, mapping_store, summary, dry_run)
         for task in wave.get("tasks", []):
             task_id = str(task.get("id", task)) if isinstance(task, Mapping) else str(task)
             task_data = task if isinstance(task, Mapping) else {}
