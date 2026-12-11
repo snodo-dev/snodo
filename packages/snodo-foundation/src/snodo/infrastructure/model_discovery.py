@@ -63,11 +63,17 @@ def _resolve_api_key(provider_name: str, pc: ProviderConfig) -> Optional[str]:
         sources.append("config api_key")
         if pc.api_key_ref:
             sources.append(f"reference:{pc.api_key_ref}")
-    _logger.warning(
-        "No API key for %s (tried: %s)",
-        provider_name,
-        ", ".join(reversed(sources)),
-    )
+    if provider_name == "snodo-cloud":
+        _logger.warning(
+            "Not signed in to snodo cloud (no cloud sign-in token or cloud.api_key setting); "
+            "run `snodo cloud login` or `snodo cloud connect` with an API key."
+        )
+    else:
+        _logger.warning(
+            "No API key for %s (tried: %s)",
+            provider_name,
+            ", ".join(reversed(sources)),
+        )
     return None
 
 
@@ -315,6 +321,9 @@ def _discover_openai_compatible(pc: ProviderConfig, provider_name: str = "openai
         return []
 
     api_key = None if getattr(pc, "auth", "") == "chatgpt-oauth" else _resolve_api_key(provider_name, pc)
+    if provider_name == "snodo-cloud" and not api_key:
+        return []
+
     headers: Dict[str, str] = {}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"

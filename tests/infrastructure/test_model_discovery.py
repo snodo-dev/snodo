@@ -426,3 +426,28 @@ def test_snodo_cloud_missing_credential_warning_names_consulted_sources(caplog, 
     assert _resolve_api_key("snodo-cloud", ProviderConfig()) is None
     assert "cloud sign-in token" in caplog.text
     assert "cloud.api_key" in caplog.text
+
+
+def test_snodo_cloud_discovery_without_credential_skips_request_and_prompts_login(monkeypatch, caplog):
+    provider = ProviderConfig(models_endpoint="https://cloud.snodo.dev/v1/models")
+    monkeypatch.setattr(ConfigManager, "get_key_for_model", lambda self, model: None)
+    with patch("httpx.get") as mock_get:
+        results = _discover_openai_compatible(provider, provider_name="snodo-cloud")
+
+    assert results == []
+    mock_get.assert_not_called()
+    assert "snodo cloud login" in caplog.text
+
+
+def test_openai_compatible_provider_without_key_still_sends_request(monkeypatch):
+    provider = ProviderConfig(models_endpoint="http://localhost:1234/v1/models")
+    response = MagicMock()
+    response.json.return_value = {"data": []}
+    monkeypatch.setattr(
+        "snodo.infrastructure.model_discovery._resolve_api_key", lambda *args: None
+    )
+    with patch("httpx.get", return_value=response) as mock_get:
+        results = _discover_openai_compatible(provider, provider_name="local-server")
+
+    assert results == []
+    mock_get.assert_called_once()
