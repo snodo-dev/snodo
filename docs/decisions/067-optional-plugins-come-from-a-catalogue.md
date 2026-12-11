@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-Snodo discovers optional plugins through five Python entry-point groups. ADR 007 establishes vendor integrations as plugins, but only provider distributions have a naming convention. There is no decision governing names for the other plugin kinds or how optional packages are installed into the environment that runs Snodo. A `plugins` command needs predictable discovery and installation behavior without turning ordinary Snodo execution into package management.
+Snodo discovers optional plugins through six Python entry-point groups. ADR 007 establishes vendor integrations as plugins, but only provider distributions have a naming convention. There is no decision governing names for the other plugin kinds or how optional packages are installed into the environment that runs Snodo. A `plugins` command needs predictable discovery and installation behavior without turning ordinary Snodo execution into package management.
 
 ## Decision
 

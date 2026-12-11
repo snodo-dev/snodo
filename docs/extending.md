@@ -1,6 +1,6 @@
 # Extending Snodo
 
-Five extension points. Each maps to an interface or registry in the codebase. You implement the interface, register your implementation, and reference it from `protocol.yml`.
+Six extension points. Each maps to an interface or registry in the codebase. You implement the interface, register your implementation, and configure it where that extension is used.
 
 ## Try it in a minute
 
@@ -432,6 +432,49 @@ The `local` provider is built in (no remote; change-request operations raise `Pr
 
 ---
 
+## 6. Issue-tracker plugins
+
+### What a tracker does
+
+A tracker plugin mirrors a Snodo plan to tracker items, one way from Snodo to the tracker: a plan becomes an epic, a wave becomes an issue, and a task becomes a sub-task. Syncing can be repeated without creating duplicates.
+
+### Contract
+
+Subclass `Tracker` from `snodo.trackers` and implement its three operations. The constructor receives the project root and configuration mapping. `ensure_item(reference, title, parent, status)` finds or creates the tracker item for a stable Snodo reference; `find_item(reference)` looks up an existing item; and `set_status(item, status)` applies a Snodo task status through the tracker's workflow mapping. References identify a plan, wave, or task, and an item contains the tracker's key and browser URL. Raise `TrackerError` when an operation cannot be completed.
+
+```python
+from snodo.trackers import Tracker, TrackerItem, TrackerReference, TaskStatus
+
+class MyTracker(Tracker):
+    def ensure_item(
+        self,
+        reference: TrackerReference,
+        title: str,
+        parent: TrackerReference | None,
+        status: TaskStatus,
+    ) -> TrackerItem: ...
+
+    def set_status(self, item: TrackerItem, status: TaskStatus) -> None: ...
+
+    def find_item(self, reference: TrackerReference) -> TrackerItem | None: ...
+```
+
+The stable reference is what lets `ensure_item` return an existing item on a later sync rather than making a duplicate.
+
+### Registration and verification
+
+Register the tracker class in the `snodo.trackers` entry-point group:
+
+```toml
+# pyproject.toml
+[project.entry-points."snodo.trackers"]
+jira = "my_package.jira:MyTracker"
+```
+
+The entry-point name is the tracker name. Installable distributions use the `snodo-tracker-<name>` naming pattern. Snodo reports loaded and failed trackers in `snodo plugins list` and `snodo ready`; failed entries include their load error. Once the shared tracker contract tests are available, use them to check that your plugin meets the contract.
+
+---
+
 ## Where extensions run in the loop
 
 Every extension plugs into the orchestration graph at a specific point:
@@ -452,6 +495,7 @@ Governance → Validate → Execute → Post-validate → Move-next → Complete
 - **Validators** run in the `validate` node (`pre_execute` phase) or the `post_validate` node (`post_execute` phase). The engine builds a single `ValidatorContext` per pass and dispatches each validator spec through the registry.
 - **Predicates** run in the `governance` node (pre-execute constraints) or `post_validate` node (post-execute constraints). The engine builds a `PredicateContext` from `LoopState` and calls `evaluate(context, **params)`.
 - **Coders** run in the `execute` node. The engine passes a `TaskSpec` and receives a `CodeArtifact` — file operations are then applied via WorkspaceMCP and committed via GitMCP.
+- **Trackers** mirror plan, wave, and task items to an issue tracker.
 - **Providers** are used by `PrMCP` during the `execute` node when change-request operations are requested, and by `snodo run --from-pr` to prepend discussion and diff context. The provider is resolved via `detect_provider()`.
 
 All extensions are referenced from `protocol.yml` — no code changes needed in the engine.
