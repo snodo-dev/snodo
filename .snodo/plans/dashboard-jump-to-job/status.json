@@ -1,0 +1,20 @@
+{
+  "tasks": {
+    "1.1_jump_to_job_key": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b487c0db9b08eba2"
+    },
+    "1.2_jump_key_help_and_docs": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cf6826ff3f85f982"
+    }
+  },
+  "integration": {
+    "branch": "plan/dashboard-jump-to-job/integration",
+    "base_sha": "1a4a504f48810dbe527e15b8dcad67453ec25380"
+  }
+}

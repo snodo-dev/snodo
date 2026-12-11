@@ -1,0 +1,10 @@
+intent: Let a person press `s` in the terminal dashboard, paste a job id (or recon
+  id) into a small box, and press Enter to open its watch view, so any job can be
+  opened without finding its row.
+name: dashboard-jump-to-job
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_jump_to_job_key
+  - 1.2_jump_key_help_and_docs
