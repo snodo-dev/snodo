@@ -1,0 +1,30 @@
+intent: 'Add a sixth plugin group, snodo.trackers, so an issue-tracker plugin (Jira
+  first) can mirror a snodo plan to tracker issues: plan to Epic, wave to issue, task
+  to Sub-task. This plan delivers the plugin contract, discovery and status reporting,
+  a per-checkout mapping store, a reusable conformance suite with an in-memory reference
+  tracker, an idempotent one-way reconciler and a `snodo tracker sync` command. The
+  Jira plugin itself is a separate plan.'
+name: tracker-interface
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_tracker_registry
+  - 1.2_tracker_mapping_store
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_tracker_status_wiring
+  - 2.2_tracker_docs
+  - 2.3_tracker_conformance_suite
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_tracker_reconciler
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_tracker_sync_command
