@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+## [0.33.3] — 2026-12-11
 - Try configured validator fallback models after an empty reply, preserving the empty-reply fault if none answers. Fixes #1659
 - Report empty single-completion validator replies as named operational faults with model and finish-reason details. Fixes #1657
 - Show up to 240 characters of operational validator errors in run output. Fixes #1658
