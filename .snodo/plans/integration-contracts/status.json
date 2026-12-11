@@ -1,0 +1,82 @@
+{
+  "tasks": {
+    "1.1_integration_contract": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fda48b78209c703f"
+    },
+    "1.2_protocol_integration_targets": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b9e5b3e0d3ae7e87"
+    },
+    "2.1_integration_dispatch": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ff04e00e0cda2bb1"
+    },
+    "2.2_tracker_declares_operations": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c2dafbb7fc8b7e10"
+    },
+    "2.3_integration_target_reader": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ecafc317b6898b64"
+    },
+    "3.1_tracker_sync_runner": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3ac8e2f2d56d5942"
+    },
+    "3.2_integrations_overview": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b2d8cc0517feb2cc"
+    },
+    "4.1_tracker_sync_uses_runner": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "07b3b3deade41b1f"
+    },
+    "4.2_integrations_list_command": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1e517eced734eaa7"
+    },
+    "4.3_integrations_mcp_tools": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5ac69f8b6c7c5607"
+    },
+    "5.1_docs_integration_targets": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d8ca98113892589c"
+    },
+    "5.2_docs_tracker_sync_targets": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "dffaae9181fb2ef1"
+    },
+    "5.3_docs_extending_operations": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2da256902a4864d3"
+    }
+  }
+}

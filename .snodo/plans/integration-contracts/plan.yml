@@ -1,0 +1,42 @@
+intent: Give snodo one generic way to run plugin operations. Core defines, per integration
+  category, the operations a plugin can implement and what they mean (trackers get
+  `sync` first); a project declares which plugins it uses as configured targets in
+  its protocol; one dispatcher runs an operation against all enabled targets or a
+  named one and reports per target; the `snodo tracker sync` command, a `snodo integrations
+  list` command and two generic MCP tools (list and run) sit on top of it. Plugins
+  implement operations and add no tools. The Jira, Linear and Notion plugins are separate
+  plans.
+name: integration-contracts
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_integration_contract
+  - 1.2_protocol_integration_targets
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_integration_dispatch
+  - 2.2_tracker_declares_operations
+  - 2.3_integration_target_reader
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_tracker_sync_runner
+  - 3.2_integrations_overview
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_tracker_sync_uses_runner
+  - 4.2_integrations_list_command
+  - 4.3_integrations_mcp_tools
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_docs_integration_targets
+  - 5.2_docs_tracker_sync_targets
+  - 5.3_docs_extending_operations

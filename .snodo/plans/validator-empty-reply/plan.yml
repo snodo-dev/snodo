@@ -1,0 +1,16 @@
+intent: A validator whose model answers with no text must fail with a clear named
+  fault, show enough of it on screen to diagnose, and try the configured validator
+  fallback models before halting the task. Today it dies with an AttributeError on
+  None and the screen line cuts the message off.
+name: validator-empty-reply
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_empty_reply_is_a_named_fault
+  - 1.2_show_validator_faults_on_screen
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_empty_reply_tries_fallback

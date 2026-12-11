@@ -1,0 +1,22 @@
+{
+  "tasks": {
+    "1.1_empty_reply_is_a_named_fault": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a777d6c5879f2774"
+    },
+    "1.2_show_validator_faults_on_screen": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2d0a3e3a1d86a4ca"
+    },
+    "2.1_empty_reply_tries_fallback": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7de04e850a06b9b0"
+    }
+  }
+}
