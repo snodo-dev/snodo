@@ -1,0 +1,16 @@
+intent: 'Make `snodo models --provider snodo-cloud` work after `snodo cloud login`
+  alone: model discovery should authenticate with the saved OAuth sign-in, say clearly
+  when the person is not signed in, and never cache an empty result from a failed
+  discovery.'
+name: models-oauth-credential
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_cloud_credential_in_discovery
+  - 1.2_skip_caching_empty_discovery
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_cloud_discovery_needs_sign_in
