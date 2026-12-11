@@ -161,11 +161,12 @@ examples that use this interface.
 
 ### `snodo ready --json`
 
-Schema: `snodo.ready.v2`
+Schema: `snodo.ready.v3`
 
 The readiness payload adds `extensions`, keyed by entry-point group
-(`snodo.providers`, `snodo.validators`, `snodo.predicates`, `snodo.coders`).
-Each value maps installed entry-point names to `{status, error}` records;
+(`snodo.providers`, `snodo.validators`, `snodo.validator_tools`,
+`snodo.predicates`, `snodo.coders`).
+Each value maps installed entry-point names to `{status, error}` records; group-level discovery failures use the `<discovery>` key.
 `status` is `installed` or `failed`, and failed entries include their load
 error. The schema version is bumped because this is a payload-shape change.
 
