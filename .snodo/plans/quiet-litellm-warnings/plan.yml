@@ -1,0 +1,8 @@
+intent: Stop LiteLLM register_model warnings from printing in the terminal when snodo
+  commands such as snodo models run.
+name: quiet-litellm-warnings
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_quiet_register_model_warnings

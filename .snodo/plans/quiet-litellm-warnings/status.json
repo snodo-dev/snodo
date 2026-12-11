@@ -1,0 +1,14 @@
+{
+  "tasks": {
+    "1.1_quiet_register_model_warnings": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d107adece9caf86c"
+    }
+  },
+  "integration": {
+    "branch": "plan/quiet-litellm-warnings/integration",
+    "base_sha": "9a2707f63292f9ad6166022f3446010b14aa4313"
+  }
+}
