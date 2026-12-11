@@ -91,3 +91,115 @@ def plugins_list(
         print(f"  {plugin['name']} ({plugin['distribution']}): {plugin['description']}")
         print(f"    Install: {plugin['install_command']}")
     return EXIT_PASS
+
+
+def _catalogue_entry(name):
+    from snodo.tools.plugin_catalogue import get_plugin, get_plugin_by_distribution
+
+    return get_plugin(name) or get_plugin_by_distribution(name)
+
+
+def _installer_command(distribution, *, uninstall=False):
+    from snodo.tools.plugin_installer import (
+        build_install_args, build_uninstall_args, detect_install_environment,
+    )
+
+    environment = detect_install_environment()
+    builder = build_uninstall_args if uninstall else build_install_args
+    return builder(distribution, environment)
+
+
+def _display_command(args):
+    import shlex
+    return shlex.join(args)
+
+
+@app.command("install")
+def plugins_install(
+    name: str | None = typer.Argument(None, help="Catalogue plugin name or distribution"),
+    package: str | None = typer.Option(None, "--package", help="Install an uncatalogued distribution"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip third-party package confirmation"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Print the command without running it"),
+):
+    """Install a catalogued plugin or explicitly approved third-party package."""
+    from snodo.tools.plugin_installer import run_installer, validate_distribution_name
+    from snodo.tools.plugin_catalogue import get_plugin_by_distribution
+
+    entry = _catalogue_entry(name) if name else None
+    if package is not None:
+        if name is not None:
+            typer.echo("Do not combine a plugin name with --package.", err=True)
+            raise typer.Exit(2)
+        try:
+            distribution = validate_distribution_name(package)
+        except ValueError as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(2)
+        entry = get_plugin_by_distribution(distribution)
+        if entry is not None:
+            typer.echo("This package is catalogued; install it by its plugin name.", err=True)
+            raise typer.Exit(2)
+    else:
+        if entry is None:
+            typer.echo("Unknown plugin. Use --package <distribution> to install third-party code.", err=True)
+            raise typer.Exit(2)
+        if entry.bundled:
+            typer.echo(f"{entry.name} is already included with Snodo.")
+            return
+        distribution = entry.distribution
+
+    try:
+        args = _installer_command(distribution)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2)
+    command = _display_command(args)
+    typer.echo(f"Command: {command}")
+    if package is not None and not yes:
+        if not typer.confirm("This runs third-party code. Continue?", default=False):
+            raise typer.Exit(1)
+    if dry_run:
+        return
+    code, output = (run_installer(args, runner=_runner) if _runner is not None else run_installer(args))
+    if code:
+        typer.echo(f"Install failed: {command}", err=True)
+        if output:
+            typer.echo(output, err=True)
+        raise typer.Exit(code or 1)
+    if entry is None:
+        typer.echo(f"Installed {distribution}.")
+        return
+    from snodo.mcp.plugin_status import extension_plugin_status
+    status = extension_plugin_status().get(entry.entry_point_group, {}).get(entry.name, {})
+    if status.get("status") == "installed":
+        typer.echo(f"{entry.name} installed and loaded.")
+    else:
+        typer.echo(f"{entry.name} installed, but did not load: {status.get('error', 'plugin not found')}", err=True)
+        raise typer.Exit(1)
+
+
+@app.command("uninstall")
+def plugins_uninstall(name: str = typer.Argument(..., help="Catalogue plugin name or distribution")):
+    """Uninstall a catalogued plugin."""
+    from snodo.tools.plugin_installer import run_installer
+
+    entry = _catalogue_entry(name)
+    if entry is None:
+        typer.echo("Only catalogued plugins can be uninstalled.", err=True)
+        raise typer.Exit(2)
+    if entry.bundled:
+        typer.echo(f"{entry.name} is bundled with Snodo and cannot be uninstalled.")
+        raise typer.Exit(1)
+    args = _installer_command(entry.distribution, uninstall=True)
+    command = _display_command(args)
+    typer.echo(f"Command: {command}")
+    code, output = (run_installer(args, runner=_runner) if _runner is not None else run_installer(args))
+    if code:
+        typer.echo(f"Uninstall failed: {command}", err=True)
+        if output:
+            typer.echo(output, err=True)
+        raise typer.Exit(code or 1)
+    typer.echo(f"Uninstalled {entry.name}.")
+
+
+_runner = None

@@ -16,7 +16,7 @@ with the wordmark on a terminal. `snodo --version` keeps its version on stdout
 and, when a newer release is found on a terminal, prints an update hint to
 stderr. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check.
 
-`snodo plugins list` inventories loaded and failed plugins across entry-point groups, then lists catalogue plugins not loaded with their install command. It works outside a Snodo project; `--group` filters by entry-point group and `--json` emits `snodo.plugins.v1`.
+`snodo plugins list` inventories loaded and failed plugins across entry-point groups, then lists catalogue plugins not loaded with their install command. It works outside a Snodo project; `--group` filters by entry-point group and `--json` emits `snodo.plugins.v1`. Use `snodo plugins install <name>` to install a catalogue plugin (short name or distribution), or `snodo plugins uninstall <name>` to remove one. `install --dry-run` prints the exact command without running it. For uncatalogued packages, use `snodo plugins install --package <distribution>`; Snodo shows the command and asks before running third-party code, while `--yes` skips that confirmation.
 
 ## Project, configuration, and services
 
@@ -54,6 +54,8 @@ stderr. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check.
 | `snodo protocol diff` | `[PATH]`, `--template NAME`, `--json` |
 | `snodo install` | `--protocol` |
 | `snodo plugins list` | `--json`, `--group <entry-point-group>` |
+| `snodo plugins install` | `<name>` or `--package <distribution>`, `--yes`/`-y`, `--dry-run` |
+| `snodo plugins uninstall` | `<name>` |
 | `snodo uninstall` | `--mode`, `--all`, `--purge`, `--orphans`, `--yes`/`-y` |
 
 Run `snodo models shadow-report` to report Jev/scorer agreement for every activity in the local shadow log, or add `--activity coder` or `--activity validators` (or another activity) to show just one. Add `--json` for machine-readable output; with no activity filter, the payload includes an `activities` array. A coder activity appears once coder records exist. The scorer abstains until each candidate has at least 10 recorded calls.
