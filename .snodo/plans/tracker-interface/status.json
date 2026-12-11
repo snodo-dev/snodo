@@ -31,7 +31,7 @@
       "spec_hash": "019215d87d29333f"
     },
     "3.1_tracker_reconciler": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "0829b80aa56073fb"
@@ -45,6 +45,6 @@
   },
   "integration": {
     "branch": "plan/tracker-interface/integration",
-    "base_sha": "2cb4b678fe0db27e8cbb810657d2da5b28c3082d"
+    "base_sha": "0c1e8aead25cf842e02d160344781c902c1f04ba"
   }
 }
