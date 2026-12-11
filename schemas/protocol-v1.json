@@ -149,6 +149,49 @@
         "title": "ExecutionConfig",
         "type": "object"
       },
+      "IntegrationTarget": {
+        "additionalProperties": false,
+        "description": "A named use of an integration plugin for this project.",
+        "properties": {
+          "category": {
+            "description": "Integration category, such as trackers",
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "description": "Whether this target is enabled",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "name": {
+            "default": "default",
+            "description": "Safe instance name",
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "plugin": {
+            "description": "Integration plugin entry-point name",
+            "minLength": 1,
+            "title": "Plugin",
+            "type": "string"
+          },
+          "settings": {
+            "additionalProperties": true,
+            "description": "Project-specific integration settings; credentials belong in user config or the environment",
+            "title": "Settings",
+            "type": "object"
+          }
+        },
+        "required": [
+          "category",
+          "plugin"
+        ],
+        "title": "IntegrationTarget",
+        "type": "object"
+      },
       "Mode": {
         "additionalProperties": false,
         "description": "Operational stage with defined permissions and transitions.\n\nTransitions are DECLARATIVE only \u2014 they document the protocol's\nintended mode handoffs but are NOT executed by the engine at\nruntime.  The engine runs single-mode per invocation; cross-mode\nhandoffs are explicit user actions (snodo mode change <m>).\n\nTransitions ARE read by ProtocolAdherenceValidator to provide\nmode-profile context to the LLM.",
@@ -752,6 +795,14 @@
         "description": "Starting mode ID",
         "title": "Initial Mode",
         "type": "string"
+      },
+      "integrations": {
+        "description": "Optional named integration targets; credentials must be configured outside the protocol.",
+        "items": {
+          "$ref": "#/$defs/IntegrationTarget"
+        },
+        "title": "Integrations",
+        "type": "array"
       },
       "metadata": {
         "additionalProperties": true,

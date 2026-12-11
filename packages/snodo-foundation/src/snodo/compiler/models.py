@@ -482,6 +482,32 @@ class Mode(BaseModel):
         return v
 
 
+class IntegrationTarget(BaseModel):
+    """A named use of an integration plugin for this project."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    category: str = Field(..., min_length=1, description="Integration category, such as trackers")
+    plugin: str = Field(..., min_length=1, description="Integration plugin entry-point name")
+    name: str = Field(default="default", min_length=1, description="Safe instance name")
+    enabled: bool = Field(default=True, strict=True, description="Whether this target is enabled")
+    settings: Dict[str, Any] = Field(default_factory=dict, description="Project-specific integration settings; credentials belong in user config or the environment")
+
+    @field_validator("category", "plugin")
+    @classmethod
+    def validate_identifier(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("integration category and plugin must be non-empty")
+        return value
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        if re.fullmatch(r"[A-Za-z0-9_-]+", value) is None:
+            raise ValueError("integration name must contain only letters, digits, '-' or '_'")
+        return value
+
+
 class Protocol(BaseModel):
     """Top-level protocol definition."""
     
@@ -536,6 +562,10 @@ class Protocol(BaseModel):
             "set — the defaults are always enforced."
         ),
     )
+    integrations: List[IntegrationTarget] = Field(
+        default_factory=list,
+        description="Optional named integration targets; credentials must be configured outside the protocol.",
+    )
     modules: List[Module] = Field(
         default_factory=list,
         description=(
@@ -544,6 +574,14 @@ class Protocol(BaseModel):
             "that declares no modules compiles and behaves exactly as it does today."
         ),
     )
+
+    @field_validator("integrations")
+    @classmethod
+    def validate_unique_integrations(cls, targets: List[IntegrationTarget]) -> List[IntegrationTarget]:
+        identities = [(target.category, target.plugin, target.name) for target in targets]
+        if len(identities) != len(set(identities)):
+            raise ValueError("integration targets must have unique category, plugin, and name combinations")
+        return targets
 
     @model_validator(mode="after")
     def validate_delivery_configuration(self):

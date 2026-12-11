@@ -17,6 +17,7 @@
   },
   "global_constraints": [],
   "initial_mode": "producer",
+  "integrations": [],
   "metadata": {},
   "model_selection": null,
   "modes": [
