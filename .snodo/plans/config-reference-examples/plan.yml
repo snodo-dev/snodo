@@ -1,0 +1,14 @@
+intent: 'The configuration page opens with a Reference configurations section: copy-ready
+  examples from a minimal setup to a fuller one, and a test that loads every example
+  through the real config loader so the page cannot drift from the code.'
+name: config-reference-examples
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_reference_configurations_section
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_examples_load_through_the_loader
