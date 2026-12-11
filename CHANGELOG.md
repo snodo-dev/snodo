@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Define data-only integration categories and operation contracts, starting with tracker sync. Fixes #1665
 - Test that every reference configuration in the guide loads through ConfigManager. Fixes #1664
 - Add copy-ready reference configurations to the configuration guide. Fixes #1663
 - Add 0.33.3 plugin, tracker, and validator fault highlights to What is new. Fixes #1662
