@@ -13,7 +13,7 @@
       "spec_hash": "2d0a3e3a1d86a4ca"
     },
     "2.1_empty_reply_tries_fallback": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8309089802d190be"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/validator-empty-reply/integration",
-    "base_sha": "bd886b7bf85152f645e8446a9a85b2b39b80807a"
+    "base_sha": "15e9675866fce3c58bfbaccda3e39141c5c8aa55"
   }
 }
