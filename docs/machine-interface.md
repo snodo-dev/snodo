@@ -20,6 +20,17 @@ bumps the schema version so a consumer can detect it before parsing.
 
 ## Commands
 
+### `snodo tracker sync <plan> [--tracker NAME] [--dry-run] --json`
+
+Schema: `snodo.tracker_sync.v1`. Success payloads contain `schema`, `ok`,
+`plan`, `tracker`, `dry_run`, `created`, `updated`, `unchanged`, `failed`,
+`failures` (`[{item, error}]`), and `epic_url` (string or null). Setup and
+plan errors return `ok: false` with an `error` string. Credentials and configured
+settings are not included; potentially sensitive values in failure text are
+redacted. Exit status is non-zero for setup errors or failed items. Dry-runs do
+not create tracker mapping files.
+
+
 ### `snodo plugins list --json`
 
 Schema: `snodo.plugins.v1`. The payload contains `schema`, `ok`, `groups` (entry-point group names mapped to plugin arrays with `name`, `status`, and optional `error`, `distribution`, and `version`), and `not_installed` (catalogue entries with `name`, `distribution`, `group`, `description`, `bundled`, and `install_command`). `--group` filters both collections. A plugin that is not loaded appears only in `not_installed`, never as a plugin status.

@@ -52,7 +52,7 @@ TOP_LEVEL_NAMES = [
     "init", "run", "serve", "dashboard", "authorize",
     "recon", "models", "install", "uninstall", "meta", "logs",
     "plan", "job", "agent", "config", "session", "mode",
-    "cloud", "task", "validate",
+    "cloud", "task", "validate", "tracker",
 ]
 
 #: Subcommands per group
@@ -66,6 +66,7 @@ GROUP_SUBCOMMANDS: dict[str, list[str]] = {
     "mode":    ["show", "change"],
     "cloud":   ["connect", "disconnect", "status", "sync"],
     "task":    ["list", "abandon", "prune"],
+    "tracker": ["sync"],
 }
 
 #: Standalone top-level commands (no sub-app) that get --help directly

@@ -387,3 +387,10 @@ Managed tunnels configured with `--auth service-token` expose the saved Access p
 Record and inspect local operator intents: `snodo intent record <text> [--issue ISSUE] [--supersedes ID]`, `snodo intent show <id>` (which also lists the plans that name the intent), and `snodo intent list`. Each command accepts `--json`.
 
 `snodo models shadow-report [--activity <name>]` summarizes Jev/scorer agreement. Omitting `--activity` reports all recorded activities; specifying it reports only that activity. Add `--json` for the `snodo.models.shadow-report.v1` report, whose top-level fields describe `recon` and whose `activities` array contains each recorded activity when no filter is supplied.
+
+
+## Tracker commands
+
+### `snodo tracker sync <plan> [--tracker NAME] [--dry-run] [--json]`
+
+Synchronize a plan with an installed issue-tracker plugin. If exactly one tracker is installed it is selected automatically; otherwise pass `--tracker`. The command creates the plan Epic, wave issues, and task Sub-tasks, then updates changed statuses. `--dry-run` reports planned changes without writing mapping state. Failures produce a non-zero exit code. Install plugins with `snodo plugins install`.

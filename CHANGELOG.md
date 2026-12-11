@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add `snodo tracker sync` to create and update issue-tracker items for plans. Fixes #1656
 - Add idempotent one-way reconciliation of Snodo plans to tracker plugins. Fixes #1655
 - Add an importable tracker conformance suite and an in-memory reference tracker. Fixes #1654
 - Document the `snodo.trackers` plugin group and update the extension-group counts. Fixes #1653
