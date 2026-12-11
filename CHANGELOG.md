@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add the `snodo.trackers` plugin contract and registry for issue-tracker integrations. Fixes #1650
 - Document the dashboard `s` jump-to-job key in help and the key table. Fixes #1649
 - Jump to a job or recon directly from the terminal dashboard with `s`. Fixes #1648
 - Skip unauthenticated snodo-cloud model discovery and direct signed-out users to cloud login. Fixes #1647
