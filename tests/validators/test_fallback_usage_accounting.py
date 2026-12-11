@@ -66,7 +66,8 @@ def test_empty_primary_switches_to_fallback_and_parses_verdict():
     from snodo.validators.llm_validator import LLMValidator
 
     switches = []
-    fallback = lambda **kwargs: _response('{"severity":"pass","justification":"ok"}')
+    def fallback(**kwargs):
+        return _response('{"severity":"pass","justification":"ok"}')
     validator = LLMValidator(
         SimpleNamespace(validator_id="security", criteria=[]), lambda **kwargs: _response(None), model="primary",
         alternatives=[("fallback", fallback)],
