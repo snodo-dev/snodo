@@ -256,7 +256,8 @@ def _read_cache(provider: str) -> Optional[list]:
         data = json.loads(path.read_text())
         fetched_at = data.get("fetched_at", 0)
         if time.time() - fetched_at < _CACHE_TTL:
-            return data.get("models", [])
+            models = data.get("models", [])
+            return models or None
     except Exception as e:
         _logger.debug("Could not read model cache %s: %s", path, e)
     return None
@@ -439,7 +440,8 @@ def _get_models(provider_name: str, pc, force_refresh: bool = False) -> list:
         return _read_cache(provider_name) or []
 
     serialized = [m.model_dump() for m in results]
-    _write_cache(provider_name, serialized)
+    if serialized:
+        _write_cache(provider_name, serialized)
     return serialized
 
 

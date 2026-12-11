@@ -805,6 +805,63 @@ def test_generic_openai_compatible_discovery_stubbed(mock_providers_config, monk
     assert call_url == "http://localhost:11434/v1/models"
 
 
+def test_models_retries_empty_discovery_without_flush(monkeypatch, tmp_path, capsys):
+    from snodo.config import ConfigManager
+
+    monkeypatch.setattr(ConfigManager, "get_providers", lambda self: {"openai": object()})
+    monkeypatch.setattr("snodo.cli.commands.models_cmd._CACHE_DIR", tmp_path / "models")
+    calls = []
+
+    class DiscoveredModel:
+        def __init__(self, model_id):
+            self.model_id = model_id
+
+        def model_dump(self):
+            return {"id": self.model_id, "full_string": f"openai/{self.model_id}"}
+
+    def discover(_pc):
+        calls.append(None)
+        return [] if len(calls) == 1 else [DiscoveredModel("gpt-4o")]
+
+    dispatch = __import__(
+        "snodo.infrastructure.model_discovery", fromlist=["_DISCOVERY_DISPATCH"]
+    )._DISCOVERY_DISPATCH
+    monkeypatch.setitem(dispatch, "openai", discover)
+
+    assert models_command(SimpleNamespace(provider="openai", flush=False)) == 0
+    assert "No models discovered for openai" in capsys.readouterr().out
+    assert models_command(SimpleNamespace(provider="openai", flush=False)) == 0
+    assert "openai/gpt-4o" in capsys.readouterr().out
+    assert len(calls) == 2
+
+
+def test_models_caches_non_empty_discovery(monkeypatch, tmp_path, capsys):
+    from snodo.config import ConfigManager
+
+    monkeypatch.setattr(ConfigManager, "get_providers", lambda self: {"openai": object()})
+    monkeypatch.setattr("snodo.cli.commands.models_cmd._CACHE_DIR", tmp_path / "models")
+    calls = []
+
+    class DiscoveredModel:
+        def model_dump(self):
+            return {"id": "gpt-4o", "full_string": "openai/gpt-4o"}
+
+    def discover(_pc):
+        calls.append(None)
+        return [DiscoveredModel()]
+
+    dispatch = __import__(
+        "snodo.infrastructure.model_discovery", fromlist=["_DISCOVERY_DISPATCH"]
+    )._DISCOVERY_DISPATCH
+    monkeypatch.setitem(dispatch, "openai", discover)
+
+    assert models_command(SimpleNamespace(provider="openai", flush=False)) == 0
+    capsys.readouterr()
+    assert models_command(SimpleNamespace(provider="openai", flush=False)) == 0
+    assert "openai/gpt-4o" in capsys.readouterr().out
+    assert len(calls) == 1
+
+
 def test_get_models_discovery_exception_fallback(mock_providers_config, monkeypatch, capsys):
     """_get_models prints error on discovery failure and falls back to cache."""
     pc = mock_providers_config["openai"]
