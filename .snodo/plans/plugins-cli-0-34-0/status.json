@@ -19,13 +19,13 @@
       "spec_hash": "cba01fe19a887c5b"
     },
     "2.1_plugins_list_command": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "617f5d7512fa9c68"
     },
     "2.2_plugin_installer_module": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "fe7dabbd9b8e4890"
@@ -45,6 +45,6 @@
   },
   "integration": {
     "branch": "plan/plugins-cli-0-34-0/integration",
-    "base_sha": "c91a0749867f422242160a689cf738cf2560a1a4"
+    "base_sha": "e917acd9423280265a4b1128e26d41b6c52becfb"
   }
 }
