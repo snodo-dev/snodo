@@ -1,0 +1,50 @@
+{
+  "tasks": {
+    "1.1_shared_plugin_status": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4ad7de214fb0694c"
+    },
+    "1.2_plugin_catalogue": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9d076fc7884698a0"
+    },
+    "1.3_adr_plugin_packages": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cba01fe19a887c5b"
+    },
+    "2.1_plugins_list_command": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "617f5d7512fa9c68"
+    },
+    "2.2_plugin_installer_module": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fe7dabbd9b8e4890"
+    },
+    "3.1_plugins_install_uninstall": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9f04ad8d022128f1"
+    },
+    "3.2_provider_install_hint": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "614166d5c38f60b1"
+    }
+  },
+  "integration": {
+    "branch": "plan/plugins-cli-0-34-0/integration",
+    "base_sha": "c91a0749867f422242160a689cf738cf2560a1a4"
+  }
+}

@@ -1,0 +1,25 @@
+intent: Give snodo a plugins command so optional plugin packages (code hosts, validator
+  tools and later trackers such as Jira) can be listed and installed into snodo's
+  own environment from a small in-repo catalogue. One shared view of every plugin
+  group, a catalogue that names each optional plugin, `snodo plugins list`, and a
+  guarded `snodo plugins install` and `uninstall`.
+name: plugins-cli-0-34-0
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_shared_plugin_status
+  - 1.2_plugin_catalogue
+  - 1.3_adr_plugin_packages
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_plugins_list_command
+  - 2.2_plugin_installer_module
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_plugins_install_uninstall
+  - 3.2_provider_install_hint
