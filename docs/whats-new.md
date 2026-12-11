@@ -24,6 +24,18 @@ OpenRouter provider settings now inherit built-in catalog values field by field,
 
 Choose whether job notifications go to every configured destination, stop after the first successful destination, retry before falling back, or remain disabled. See [running unattended](running-unattended.md#notify-the-operator) and the [configuration reference](configuration.md#notifications).
 
+### Plugin management
+
+`snodo plugins list` shows loaded, failed, and catalogue plugins; install and remove optional catalogue plugins with `snodo plugins install` and `snodo plugins uninstall`. See the [command reference](command-reference.md) and [plugin catalogue](extending.md#plugin-package-naming-and-catalogue).
+
+### Tracker plugins
+
+Tracker plugins use the `snodo.trackers` entry-point group to mirror plans to issue trackers. `snodo tracker sync <plan>` creates and updates tracker items, and repeated syncs avoid duplicates. See [issue-tracker plugins](extending.md#6-issue-tracker-plugins) and the [tracker command reference](command-reference.md#tracker-commands).
+
+### Empty validator replies
+
+An empty validator reply now tries configured fallback models first; if no model returns text, Snodo reports a named fault with the model and finish reason. See [validator model fallbacks](configuration.md#validator-model-fallbacks) and [validator outcomes](outcomes.md#reused-validator-verdicts-and-judges-that-return-no-verdict).
+
 ## 0.32
 
 ### Comparing model routes

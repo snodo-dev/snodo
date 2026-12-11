@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add 0.33.3 plugin, tracker, and validator fault highlights to What is new. Fixes #1662
 - Correct the user-config creation and validator fallback documentation. Fixes #1660
 
 ## [0.33.3] — 2026-12-11
