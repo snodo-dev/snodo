@@ -177,7 +177,7 @@ def _create_provider(
 
     raise ProviderError(
         f"Unknown provider: '{name}'. Install its plugin with "
-        f"'uv add snodo-provider-{name}' (or 'pip install snodo-provider-{name}'), "
+        f"'snodo plugins install {name}' (or 'pip install snodo-provider-{name}'), "
         f"or check your protocol metadata. Built-in providers: local."
     )
 

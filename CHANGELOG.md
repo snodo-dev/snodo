@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Point the missing-provider message to `snodo plugins install` with pip as an alternative. Fixes #1644
 - Install and uninstall optional plugins with `snodo plugins install` and `snodo plugins uninstall`, with confirmation for uncatalogued packages. Fixes #1643
 - Build safe install and uninstall commands for plugins in Snodo’s own Python environment. Fixes #1642
 - List loaded, failed, and optional plugins with `snodo plugins list`. Fixes #1641

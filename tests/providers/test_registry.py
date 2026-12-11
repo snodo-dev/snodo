@@ -162,8 +162,13 @@ class TestEntryPoints:
         assert "local" in providers
 
     def test_uninstalled_provider_has_install_hint(self):
-        with pytest.raises(ProviderError, match="uv add snodo-provider-not_installed"):
+        with pytest.raises(ProviderError) as exc_info:
             detect_provider("/tmp", protocol_metadata={"provider": "not_installed"})
+
+        message = str(exc_info.value)
+        assert "snodo plugins install not_installed" in message
+        assert "pip install snodo-provider-not_installed" in message
+        assert "uv add" not in message
 
     def test_github_provider_is_discovered_as_plugin(self):
         providers = list_providers()
