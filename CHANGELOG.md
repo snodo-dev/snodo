@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Build safe install and uninstall commands for plugins in Snodo’s own Python environment. Fixes #1642
 - List loaded, failed, and optional plugins with `snodo plugins list`. Fixes #1641
 - Record the architecture decision for optional plugin package naming and installation. Fixes #1639
 - Catalogue optional Snodo plugins by short name, distribution, entry-point group, and bundled status. Fixes #1638
