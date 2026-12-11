@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Catalogue optional Snodo plugins by short name, distribution, entry-point group, and bundled status. Fixes #1638
 - Share the Gate table row key with its open action so plan-less send-backs open consistently. Fixes #1636
 - Clarify in the dashboard help and docs that `o` opens finished tasks from Now outcomes. Fixes #1635
 - Open finished tasks from the Now tab outcomes list in task details. Fixes #1634

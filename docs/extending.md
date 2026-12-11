@@ -418,6 +418,12 @@ metadata:
 
 With `execution.delivery: change_request`, Snodo pushes the task branch and then uses this same provider resolution to open a change request targeting the project's active branch. If no installed plugin claims the remote (and `metadata.provider` is not set), resolution falls back to `local`; change-request delivery then fails with a no-provider message. If the selected plugin cannot obtain its token or otherwise fails to construct or open the request, delivery reports the failure and leaves the pushed branch and task unmerged for manual resolution. See the [`execution.delivery` reference](protocol.md#execution-configuration) for configuring delivery modes and their requirements.
 
+### Plugin package naming and catalogue
+
+Installable plugins use the distribution naming pattern `snodo-<kind>-<name>`, where the kind identifies the extension point (for example, `provider` for `snodo.providers` and `validator-tool` for `snodo.validator_tools`). The entry-point name is the plugin's short name; it need not match the module or distribution suffix in every plugin type.
+
+Snodo's plugin catalogue records each plugin's short name, distribution, entry-point group, description, and whether it is bundled. It currently lists GitHub (`snodo-provider-github`, bundled), GitLab (`snodo-provider-gitlab`), and Jev (`snodo-validator-tool-jev`). The catalogue is available to CLI and installer code through `snodo.tools.plugin_catalogue`; it describes available packages and does not install them.
+
 ### Shipped providers
 
 The `local` provider is built in (no remote; change-request operations raise `ProviderError`). GitHub (`snodo-provider-github`, module `snodo_provider_github`, backed by PyGithub) and GitLab (`snodo-provider-gitlab`, module `snodo_provider_gitlab`, backed by python-gitlab) are discovered as entry-point plugins; GitHub is bundled with Snodo while GitLab is installed separately.
