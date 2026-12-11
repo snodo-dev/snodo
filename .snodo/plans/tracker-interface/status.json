@@ -13,19 +13,19 @@
       "spec_hash": "53eea8fb17362bbd"
     },
     "2.1_tracker_status_wiring": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "4a6c789b43c6bdd1"
     },
     "2.2_tracker_docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e1bfd2f716a42c1e"
     },
     "2.3_tracker_conformance_suite": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "019215d87d29333f"
@@ -45,6 +45,6 @@
   },
   "integration": {
     "branch": "plan/tracker-interface/integration",
-    "base_sha": "28d0eea92e81bebdb72e01ba8f71acacd6e67d00"
+    "base_sha": "2cb4b678fe0db27e8cbb810657d2da5b28c3082d"
   }
 }
