@@ -13,19 +13,19 @@
       "spec_hash": "b9e5b3e0d3ae7e87"
     },
     "2.1_integration_dispatch": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ff04e00e0cda2bb1"
     },
     "2.2_tracker_declares_operations": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c2dafbb7fc8b7e10"
     },
     "2.3_integration_target_reader": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ecafc317b6898b64"
@@ -81,6 +81,6 @@
   },
   "integration": {
     "branch": "plan/integration-contracts/integration",
-    "base_sha": "e3d3254a0249b3f6667e1daa0363e8fb5e9ad736"
+    "base_sha": "35f763983dc0ae7b88b6fa6b067a60a08222efca"
   }
 }
