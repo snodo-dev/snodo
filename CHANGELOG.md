@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Record the architecture decision for optional plugin package naming and installation. Fixes #1639
 - Catalogue optional Snodo plugins by short name, distribution, entry-point group, and bundled status. Fixes #1638
 - Share the Gate table row key with its open action so plan-less send-backs open consistently. Fixes #1636
 - Clarify in the dashboard help and docs that `o` opens finished tasks from Now outcomes. Fixes #1635
