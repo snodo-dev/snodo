@@ -92,3 +92,73 @@ def test_failed_target_does_not_hide_other_target(tmp_path, monkeypatch):
     assert result.exit_code != 0
     assert "memory:broken" in result.output and "other:healthy" in result.output
     FakeRegistry.entries = {"memory": InMemoryTracker}
+
+
+def test_sync_creates_epic_and_wave_then_second_sync_is_unchanged(tmp_path, monkeypatch):
+    _project(tmp_path, monkeypatch, [_target()])
+    first = CliRunner().invoke(tracker_cmd.app, ["release"])
+    assert first.exit_code == 0, first.output
+    assert "3 created" in first.output
+    second = CliRunner().invoke(tracker_cmd.app, ["release"])
+    assert second.exit_code == 0, second.output
+    assert "3 unchanged" in second.output
+    stored = (tmp_path / ".snodo" / "trackers.json").read_text()
+    assert "tracker_identity" not in stored
+
+
+def test_json_output(tmp_path, monkeypatch):
+    _project(tmp_path, monkeypatch, [_target()])
+    result = CliRunner().invoke(tracker_cmd.app, ["release", "--json"])
+    payload = json.loads(result.stdout)
+    assert payload["schema"] == "snodo.tracker_sync.v2"
+    assert payload["ok"] is True and len(payload["results"]) == 1
+    target_result = payload["results"][0]["result"]
+    assert target_result["created"] == 3
+    assert target_result["epic_url"].startswith("memory://")
+
+
+def test_unknown_plan_is_clear_error(tmp_path, monkeypatch):
+    _project(tmp_path, monkeypatch, [_target()])
+    result = CliRunner().invoke(tracker_cmd.app, ["missing"])
+    assert result.exit_code != 0 and "Plan not found: missing" in result.output
+
+
+def test_failing_item_returns_nonzero_and_redacts_secrets(tmp_path, monkeypatch):
+    from snodo.trackers.base import TrackerError
+
+    class FailingTracker(InMemoryTracker):
+        def ensure_item(self, reference, title, parent, status):
+            raise TrackerError("request failed with secret-token")
+
+    old_entries = FakeRegistry.entries
+    try:
+        FakeRegistry.entries = {"memory": FailingTracker}
+        _project(tmp_path, monkeypatch, [_target()])
+        # Secret-like values in target settings must not leak through output.
+        protocol = tmp_path / ".snodo" / "protocol.yml"
+        data = yaml.safe_load(protocol.read_text())
+        data["integrations"][0]["settings"] = {"token": "secret-token"}
+        protocol.write_text(yaml.safe_dump(data))
+        result = CliRunner().invoke(tracker_cmd.app, ["release"])
+        assert result.exit_code != 0
+        assert "secret-token" not in result.output
+    finally:
+        FakeRegistry.entries = old_entries
+
+
+def test_no_tracker_and_multiple_trackers(tmp_path, monkeypatch):
+    _project(tmp_path, monkeypatch)
+    result = CliRunner().invoke(tracker_cmd.app, ["release"])
+    assert result.exit_code != 0 and "snodo plugins install" in result.output
+    _project(tmp_path, monkeypatch, [_target("memory", "one"), _target("memory", "two")])
+    result = CliRunner().invoke(tracker_cmd.app, ["release"])
+    assert result.exit_code == 0 and "memory:one" in result.output and "memory:two" in result.output
+
+
+def test_dry_run_writes_nothing(tmp_path, monkeypatch):
+    _project(tmp_path, monkeypatch, [_target()])
+    result = CliRunner().invoke(tracker_cmd.app, ["release", "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert "3 created" in result.output
+    assert not (tmp_path / ".snodo" / "trackers.json").exists()
+    assert not (tmp_path / ".snodo" / "trackers.json.lock").exists()
