@@ -11,7 +11,7 @@ from snodo.engine.validators import ValidatorRunner
 
 
 @pytest.mark.parametrize("pinned_model", ["judge-pinned", None])
-def test_wave_validator_start_line_uses_effective_model(monkeypatch, capsys, pinned_model):
+def test_wave_validator_start_line_shows_effective_model(monkeypatch, capsys, pinned_model):
     validator = Validator(
         validator_id="architecture", validator_type="architecture", scope="wave",
         evaluation_phase="pre_execute", model=pinned_model,
