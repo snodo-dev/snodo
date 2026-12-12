@@ -92,6 +92,6 @@
   },
   "integration": {
     "branch": "plan/integration-contracts/integration",
-    "base_sha": "89d63ba0a9088213832fcf3d991c12affa24f98a"
+    "base_sha": "a00023bcae70464fe08ded848d89535486012199"
   }
 }
