@@ -19,7 +19,7 @@
       "judged": false
     },
     "2.1_plan_run_uses_mode_pin": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "2d3134c7d5613321"
@@ -28,10 +28,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "f03ba28aceae2a9f"
+      "spec_hash": "628148391b1fe870"
     },
     "2.3_jobs_use_mode_pin": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "57cd4fc005f16fff"
@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/coder-model-pin-precedence/integration",
-    "base_sha": "697ad6ea9141bec9825a3868a0233894b833dd11"
+    "base_sha": "b59d87a258ddad6865c40b13a7e549694ec53442"
   }
 }
