@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add a shared read-only integrations overview for contracts, plugins, and configured targets. Fixes #1671
 - Add a shared tracker sync runner for CLI and MCP targets. Fixes #1670
 - Let tracker plugins declare supported operations and validate them against the integration contract. Fixes #1669
 - Load categorized integration targets from the project protocol through a shared read-only helper. Fixes #1668
