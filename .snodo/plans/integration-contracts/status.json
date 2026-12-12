@@ -72,7 +72,7 @@
       "judged": false
     },
     "5.1_docs_integration_targets": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d8ca98113892589c"
@@ -81,17 +81,17 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "c59cdb18a47ba844"
+      "spec_hash": "25e21388d0187fcc"
     },
     "5.3_docs_extending_operations": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "2da256902a4864d3"
+      "spec_hash": "fd5091679d877b73"
     }
   },
   "integration": {
     "branch": "plan/integration-contracts/integration",
-    "base_sha": "6298f5757760b5a7c323f9be2e5dfa2251577de0"
+    "base_sha": "89d63ba0a9088213832fcf3d991c12affa24f98a"
   }
 }
