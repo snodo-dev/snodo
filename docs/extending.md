@@ -467,7 +467,7 @@ optional `dry_run` (default `false`). The result uses the
 `snodo.tracker_sync.v1` envelope: `ok`, `plan`, `tracker`, `dry_run`, counts for
 `created`, `updated`, `unchanged` and `failed`, a `failures` list of `{item,
 error}` records, and nullable `epic_url`. See the [operation contract in the
-integrations package](../packages/snodo-tools/src/snodo/integrations/contracts.py)
+integrations package](https://github.com/snodo-dev/snodo/blob/main/packages/snodo-tools/src/snodo/integrations/contracts.py)
 for the authoritative schemas.
 
 Declare the operations your plugin implements on its `Tracker` class. The
@@ -476,7 +476,7 @@ operations it actually provides. The project's `integrations` targets select
 which plugin runs and pass its instance-specific project settings through to
 its constructor. A target names the `trackers` category and plugin, may have an
 instance `name` and `enabled` flag, and carries settings such as site and
-project key. See [integration targets](protocol.md#integration-targets) for
+project key. See [integration targets](protocol.md#integrations) for
 the protocol shape. Credentials are the plugin's responsibility to resolve
 from user configuration or the environment; never include credential values in
 errors or other returned diagnostics.
