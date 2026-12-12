@@ -20,15 +20,15 @@ bumps the schema version so a consumer can detect it before parsing.
 
 ## Commands
 
-### `snodo tracker sync <plan> [--tracker NAME] [--dry-run] --json`
+### `snodo tracker sync <plan> [--tracker PLUGIN[:NAME]] [--dry-run] --json`
 
-Schema: `snodo.tracker_sync.v1`. Success payloads contain `schema`, `ok`,
-`plan`, `tracker`, `dry_run`, `created`, `updated`, `unchanged`, `failed`,
-`failures` (`[{item, error}]`), and `epic_url` (string or null). Setup and
-plan errors return `ok: false` with an `error` string. Credentials and configured
-settings are not included; potentially sensitive values in failure text are
-redacted. Exit status is non-zero for setup errors or failed items. Dry-runs do
-not create tracker mapping files.
+Schema: `snodo.tracker_sync.v2`. The payload contains `schema`, `ok`, `plan`,
+`dry_run`, and `results`; each result contains `plugin`, `name`, `ok`, `result`, and optional
+`error`. A successful target's `result` contains
+`created`, `updated`, `unchanged`, `failed`, `failures` (`[{item, error}]`),
+and `epic_url`. Credentials and configured settings are never included; failure
+messages are redacted. Exit status is non-zero if any target fails or none can
+run. Dry-runs do not create tracker mapping files.
 
 
 ### `snodo integrations list --json`

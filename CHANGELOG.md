@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Sync tracker plans across configured targets and bump the tracker-sync JSON schema to v2. Fixes #1679
 - Honour mode coder-model pins for single runs and retries, including credential checks. Fixes #1678
 - Honour a protocol mode’s pinned coder model in plan and queue runs. Fixes #1677
 - Honour the starting mode coder-model pin for background submissions and job re-dispatches. Fixes #1676
