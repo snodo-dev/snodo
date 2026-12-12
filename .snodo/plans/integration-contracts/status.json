@@ -49,19 +49,25 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "07b3b3deade41b1f"
+      "spec_hash": "2af3d739c87b6775"
     },
     "4.2_integrations_list_command": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "1e517eced734eaa7"
+      "spec_hash": "1e517eced734eaa7",
+      "recorded_by": "ylli",
+      "recorded_at": "2026-12-12T04:51:42.104572+00:00",
+      "judged": false
     },
     "4.3_integrations_mcp_tools": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "5ac69f8b6c7c5607"
+      "spec_hash": "5ac69f8b6c7c5607",
+      "recorded_by": "ylli",
+      "recorded_at": "2026-12-12T04:51:42.782245+00:00",
+      "judged": false
     },
     "5.1_docs_integration_targets": {
       "status": "pending",
@@ -73,7 +79,7 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "dffaae9181fb2ef1"
+      "spec_hash": "c59cdb18a47ba844"
     },
     "5.3_docs_extending_operations": {
       "status": "pending",
@@ -84,6 +90,6 @@
   },
   "integration": {
     "branch": "plan/integration-contracts/integration",
-    "base_sha": "67c99e8939ea884c6b54ef392f2566a3977b3081"
+    "base_sha": "7bdcd124a8e9ea14f24e7ca7cbe4ff4e18cd8117"
   }
 }
