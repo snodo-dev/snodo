@@ -1,0 +1,20 @@
+intent: A mode's coder_config.model pin in the protocol wins over the user-config
+  coder model in every command that starts a run (plan and queue runs, single runs
+  and retries, jobs and background jobs), so what the protocol pins is what runs,
+  and the provider credential check and environment use that same model. Separately,
+  wave-scope validators print the same start line with their model that task-scope
+  validators already print.
+name: coder-model-pin-precedence
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_resolve_coder_model_helper
+  - 1.2_wave_validator_start_line
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_plan_run_uses_mode_pin
+  - 2.2_run_cmd_uses_mode_pin
+  - 2.3_jobs_use_mode_pin

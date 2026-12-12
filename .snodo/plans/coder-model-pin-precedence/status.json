@@ -1,0 +1,44 @@
+{
+  "tasks": {
+    "1.1_resolve_coder_model_helper": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "75b857c1d3f8acda",
+      "completed_by": "ylli",
+      "completed_at": "2026-12-12T04:51:39.712152+00:00",
+      "judged": false
+    },
+    "1.2_wave_validator_start_line": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "68e38c352a5bb5ed",
+      "completed_by": "ylli",
+      "completed_at": "2026-12-12T04:51:41.046236+00:00",
+      "judged": false
+    },
+    "2.1_plan_run_uses_mode_pin": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2d3134c7d5613321"
+    },
+    "2.2_run_cmd_uses_mode_pin": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f03ba28aceae2a9f"
+    },
+    "2.3_jobs_use_mode_pin": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "57cd4fc005f16fff"
+    }
+  },
+  "integration": {
+    "branch": "plan/coder-model-pin-precedence/integration",
+    "base_sha": "697ad6ea9141bec9825a3868a0233894b833dd11"
+  }
+}
