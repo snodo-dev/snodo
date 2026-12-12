@@ -241,12 +241,14 @@ def main(argv=None):
         argv: Command-line arguments (for programmatic/test invocation).
               When None, reads from sys.argv.
     """
+    # Import before app() runs: a task worktree can be removed during the run,
+    # and a lazy import afterwards then fails and turns a merged task into exit 1.
+    from snodo.cli.stdio_shutdown import exit_stdio_if_disconnected
+
     try:
         result = app(args=argv, standalone_mode=False)
         exit_code = result if isinstance(result, int) else 0
         if argv is None:
-            from snodo.cli.stdio_shutdown import exit_stdio_if_disconnected
-
             arguments = sys.argv[1:]
             if "serve" in arguments:
                 serve_index = arguments.index("serve")
