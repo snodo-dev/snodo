@@ -37,6 +37,7 @@ def test_discovers_tracker_subclass_from_fake_entry_point():
 
     assert registry.lookup("example") is ExampleTracker
     assert registry.plugin_status() == {"example": {"status": "installed", "error": ""}}
+    assert registry.plugin_operations() == {"example": frozenset({"sync"})}
     assert registry.plugin_load_failures() == {}
 
 
@@ -60,6 +61,7 @@ def test_records_entry_point_import_failure():
         registry.discover_plugins()
 
     assert registry.plugin_load_failures()["broken"] == "ImportError: missing dependency"
+    assert registry.plugin_operations() == {"broken": frozenset()}
 
 
 def test_records_discovery_failure():

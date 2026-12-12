@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Mapping
 
+from snodo.integrations.contracts import get_category
 from snodo.trackers.base import TaskStatus, Tracker, TrackerError, TrackerReference
 
 STATUSES: tuple[TaskStatus, ...] = ("pending", "in_progress", "completed", "blocked", "errored", "unmerged")
@@ -22,6 +23,10 @@ FailureProbe = Callable[[Tracker], None]
 def run_tracker_contract(factory: TrackerFactory, *, config: Mapping[str, Any] | None = None, failure_probe: FailureProbe | None = None) -> None:
     """Run the shared behavioral contract, raising ``AssertionError`` on failure."""
     tracker = factory(Path("."), config or {})
+    declared = set(tracker.operations)
+    supported = {operation.name for operation in get_category("trackers").operations}
+    unknown = declared - supported
+    assert not unknown, f"tracker declares operations absent from the integration contract: {sorted(unknown)}"
     plan = TrackerReference("plan", "contract-plan")
     wave = TrackerReference("wave", "contract-wave")
     task = TrackerReference("task", "contract-task")

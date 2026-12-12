@@ -59,6 +59,12 @@ class TrackerRegistry:
             f"Unknown tracker '{name}'. Install its plugin with 'snodo plugins install {name}'."
         )
 
+    def plugin_operations(self) -> dict[str, frozenset[str]]:
+        """Return declared operations for loaded plugins and none for failures."""
+        result = {name: frozenset(tracker.operations) for name, tracker in self._trackers.items()}
+        result.update({name: frozenset() for name in self._plugin_load_failures})
+        return result
+
     def plugin_load_failures(self) -> dict[str, str]:
         """Return discovery and plugin load failures."""
         return self._plugin_load_failures.copy()

@@ -12,6 +12,10 @@ def _factory(root: Path, config: Mapping[str, Any]) -> Tracker:
     return InMemoryTracker(root, config)
 
 
+def test_tracker_defaults_to_sync_operation() -> None:
+    assert InMemoryTracker.operations == frozenset({"sync"})
+
+
 def test_in_memory_tracker_conforms() -> None:
     run_tracker_contract(_factory)
     tracker = _factory(Path("."), {})
@@ -57,3 +61,16 @@ def test_contract_catches_raw_exception_leak() -> None:
 
     with pytest.raises(AssertionError, match="leaked RuntimeError"):
         run_tracker_contract(_leaking_factory, failure_probe=failure_probe)
+
+
+class _UnknownOperationTracker(InMemoryTracker):
+    operations = frozenset({"sync", "archive"})
+
+
+def _unknown_operation_factory(root: Path, config: Mapping[str, Any]) -> Tracker:
+    return _UnknownOperationTracker(root, config)
+
+
+def test_contract_rejects_undeclared_integration_operation() -> None:
+    with pytest.raises(AssertionError, match="archive"):
+        run_tracker_contract(_unknown_operation_factory)

@@ -35,6 +35,8 @@ class TrackerItem:
 class Tracker(ABC):
     """Base class for plugins registered in the ``snodo.trackers`` group."""
 
+    operations: frozenset[str] = frozenset({"sync"})
+
     def __init__(self, project_root: str | Path, config: Mapping[str, Any]) -> None:
         self.project_root = Path(project_root)
         self.config = config
