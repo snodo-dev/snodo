@@ -22,13 +22,18 @@ bumps the schema version so a consumer can detect it before parsing.
 
 ### `snodo tracker sync <plan> [--tracker PLUGIN[:NAME]] [--dry-run] --json`
 
-Schema: `snodo.tracker_sync.v2`. The payload contains `schema`, `ok`, `plan`,
-`dry_run`, and `results`; each result contains `plugin`, `name`, `ok`, `result`, and optional
-`error`. A successful target's `result` contains
-`created`, `updated`, `unchanged`, `failed`, `failures` (`[{item, error}]`),
-and `epic_url`. Credentials and configured settings are never included; failure
-messages are redacted. Exit status is non-zero if any target fails or none can
-run. Dry-runs do not create tracker mapping files.
+Schema: `snodo.tracker_sync.v2`. With `--json`, the success payload contains
+`schema`, `ok`, `plan`, `dry_run`, and `results`. Each entry in `results`
+contains `plugin`, `name`, `ok`, `result`, and optional `error`; the CLI also
+prints its target identity (for example, `memory:primary`) in human-readable
+output. A target `result` contains `created`, `updated`, `unchanged`, `failed`,
+`failures` (entries with `item` and `error`), and `epic_url`. If the command
+cannot run, its error payload contains `schema`, `ok`, `error`, and `plan`.
+Without `--tracker`, all enabled targets run; a plugin name selects that
+plugin's enabled targets, and `plugin:name` selects one target. The overall
+`ok` is false, and the exit status is non-zero, if any target fails or no
+target can run. Dry-runs do not create tracker mapping files. Credentials and
+configured settings are never included, and failure messages are redacted.
 
 
 ### `snodo integrations list --json`
