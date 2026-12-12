@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Honour a protocol mode’s pinned coder model in plan and queue runs. Fixes #1677
 - Resolve the run coder model from the CLI override, starting-mode pin, or configured default. Fixes #1675
 
 - Show the selected model when a wave-scope validator starts. Fixes #1674

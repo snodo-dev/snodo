@@ -16,6 +16,8 @@ from typing import Optional
 
 from snodo.core.interfaces import Task
 from snodo.config import ConfigManager, provider_env
+from snodo.coder_model_selection import resolve_coder_model
+from snodo.infrastructure.state import read_state
 from snodo.cli.commands import load_protocol
 from snodo.cli.commands import followup
 from snodo.cli.commands.plan_delivery import (
@@ -1056,10 +1058,11 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
     if not protocol:
         return 1
 
-    mgr = ConfigManager()
-    model = args.model or mgr.get_coder_model()
+    state = read_state(str(Path.cwd()))
+    active_mode = getattr(args, "mode", None) or state.current_mode or protocol.initial_mode
+    model = resolve_coder_model(args.model, protocol, ConfigManager(), mode=active_mode)
 
-    with provider_env(model) as mgr:
+    with provider_env(model):
         try:
             from snodo.infrastructure.paths import require_project_root
             from snodo.mcp.planner import plan_history_shape
@@ -1141,9 +1144,6 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
                 file=sys.stderr,
             )
             return 1
-        from snodo.infrastructure.state import read_state
-        state = read_state(project_root)
-        active_mode = getattr(args, "mode", None) or state.current_mode or protocol.initial_mode
         from snodo.compiler.verifier import verify_plan
         verification = verify_plan(
             plan_model,
