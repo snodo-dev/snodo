@@ -31,16 +31,19 @@
       "spec_hash": "ecafc317b6898b64"
     },
     "3.1_tracker_sync_runner": {
-      "status": "blocked",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3ac8e2f2d56d5942"
     },
     "3.2_integrations_overview": {
-      "status": "blocked",
+      "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "b2d8cc0517feb2cc"
+      "spec_hash": "b2d8cc0517feb2cc",
+      "recorded_by": "ylli",
+      "recorded_at": "2026-12-12T02:18:53.395498+00:00",
+      "judged": false
     },
     "4.1_tracker_sync_uses_runner": {
       "status": "pending",
@@ -81,6 +84,6 @@
   },
   "integration": {
     "branch": "plan/integration-contracts/integration",
-    "base_sha": "cd16d75c04ec966b6b3aeebac4c7efc3a78d6f7e"
+    "base_sha": "db0671ad88fb89826364b909dec480e9e8090c9e"
   }
 }
