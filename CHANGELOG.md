@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Load categorized integration targets from the project protocol through a shared read-only helper. Fixes #1668
 - Dispatch integration operations across selected configured targets with isolated, credential-safe failures. Fixes #1667
 - Declare named integration targets in protocols with structural validation and editor-schema support. Fixes #1666
 - Define data-only integration categories and operation contracts, starting with tracker sync. Fixes #1665
