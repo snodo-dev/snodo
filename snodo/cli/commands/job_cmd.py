@@ -559,6 +559,8 @@ def _dispatch_as_new_task(args, task_data: dict, job_id: str) -> int:
     from snodo.config import ConfigManager, provider_env
     from snodo.cli.commands import load_protocol
     from snodo.core.interfaces import Task
+    from snodo.coder_model_selection import resolve_coder_model
+    from snodo.infrastructure.state import read_state
 
     description = _resumed_spec(
         task_data.get("description", ""),
@@ -581,7 +583,8 @@ def _dispatch_as_new_task(args, task_data: dict, job_id: str) -> int:
         return 1
 
     mgr = ConfigManager()
-    model = getattr(args, "model", None) or mgr.get_coder_model()
+    mode = getattr(args, "mode", None) or read_state(project_root).current_mode or protocol.initial_mode
+    model = resolve_coder_model(getattr(args, "model", None), protocol, mgr, mode=mode)
 
     from snodo.paths import derive_task_id
 
@@ -595,6 +598,7 @@ def _dispatch_as_new_task(args, task_data: dict, job_id: str) -> int:
         description=description,
         protocol=protocol_path,
         model=model,
+        mode=mode,
         mock=False,
         verbose=False,
         background=False,

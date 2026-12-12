@@ -18,6 +18,7 @@ def _submit_background_job(args) -> int:
     from snodo.infrastructure.state import read_state
     from snodo.coders import resolve_coder_name
     from snodo.cli.commands import load_protocol
+    from snodo.coder_model_selection import resolve_coder_model
 
     if getattr(args, "plan", None):
         print("Error: --plan and --background cannot be used together", file=sys.stderr)
@@ -35,14 +36,14 @@ def _submit_background_job(args) -> int:
 
     # Set API key env vars so child process inherits them
     mgr = ConfigManager()
-    model = args.model or mgr.get_coder_model()
+    project_root = require_project_root()
+    state = read_state(project_root)
+    mode = getattr(args, "mode", None) or state.current_mode or "producer"
+
+    protocol_obj = load_protocol(protocol_path)
+    model = resolve_coder_model(args.model, protocol_obj, mgr, mode=mode)
 
     with provider_env(model) as mgr:
-        project_root = require_project_root()
-        state = read_state(project_root)
-        mode = getattr(args, "mode", None) or state.current_mode or "producer"
-
-        protocol_obj = load_protocol(protocol_path)
         mode_coder = None
         if protocol_obj:
             initial_mode_obj = protocol_obj.get_mode(mode) or protocol_obj.get_mode(protocol_obj.initial_mode)
