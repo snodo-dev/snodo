@@ -63,12 +63,12 @@
       "completed_at": "2026-12-12T17:29:44.279444+00:00"
     },
     "4.3_integrations_mcp_tools": {
-      "status": "blocked",
+      "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "04c4ffd870aa628d",
       "recorded_by": "ylli",
-      "recorded_at": "2026-12-12T04:51:42.782245+00:00",
+      "recorded_at": "2026-12-12T20:58:33.401746+00:00",
       "judged": false
     },
     "5.1_docs_integration_targets": {
@@ -92,6 +92,6 @@
   },
   "integration": {
     "branch": "plan/integration-contracts/integration",
-    "base_sha": "823fb23bb1be28bf705a82a8dd59d8116451b38a"
+    "base_sha": "5a2fcc567f9d0313c63910f67dbbe1f73a428d0a"
   }
 }
