@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Resolve the run coder model from the CLI override, starting-mode pin, or configured default. Fixes #1675
+
 - Add a shared read-only integrations overview for contracts, plugins, and configured targets. Fixes #1671
 - Add a shared tracker sync runner for CLI and MCP targets. Fixes #1670
 - Let tracker plugins declare supported operations and validate them against the integration contract. Fixes #1669

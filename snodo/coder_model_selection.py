@@ -4,6 +4,28 @@ import sys
 from pathlib import Path
 
 
+def resolve_coder_model(command_line_model, protocol, config_manager, mode=None):
+    """Resolve the run's coder model: CLI override, mode pin, then user default."""
+    if command_line_model is not None:
+        return command_line_model
+
+    if protocol is not None:
+        starting_mode = mode if mode is not None else getattr(protocol, "initial_mode", None)
+        get_mode = getattr(protocol, "get_mode", None)
+        mode_config = {}
+        if starting_mode and callable(get_mode):
+            try:
+                mode_obj = get_mode(starting_mode)
+            except (KeyError, LookupError, ValueError):
+                mode_obj = None
+            mode_config = getattr(mode_obj, "coder_config", None) or {}
+        pinned_model = mode_config.get("model") if isinstance(mode_config, dict) else None
+        if pinned_model:
+            return pinned_model
+
+    return config_manager.get_coder_model()
+
+
 def select_coder_model(
     project_root, task_text, candidates_config, default_model, explicit_model=None, progress=None
 ):
