@@ -63,7 +63,7 @@
       "completed_at": "2026-12-12T17:29:44.279444+00:00"
     },
     "4.3_integrations_mcp_tools": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "04c4ffd870aa628d",
@@ -92,6 +92,6 @@
   },
   "integration": {
     "branch": "plan/integration-contracts/integration",
-    "base_sha": "40ade1efab62a97a5a2c3c54cbb172a7635c30f1"
+    "base_sha": "3451a97d0dbe39877a728066a52a5a7e8a6c6dfe"
   }
 }
