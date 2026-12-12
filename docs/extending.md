@@ -461,6 +461,26 @@ class MyTracker(Tracker):
 
 The stable reference is what lets `ensure_item` return an existing item on a later sync rather than making a duplicate.
 
+Core defines the tracker's `sync` operation in the integration contract; plugins
+must not invent category operations. It takes `plan` (the Snodo plan name) and
+optional `dry_run` (default `false`). The result uses the
+`snodo.tracker_sync.v1` envelope: `ok`, `plan`, `tracker`, `dry_run`, counts for
+`created`, `updated`, `unchanged` and `failed`, a `failures` list of `{item,
+error}` records, and nullable `epic_url`. See the [operation contract in the
+integrations package](../packages/snodo-tools/src/snodo/integrations/contracts.py)
+for the authoritative schemas.
+
+Declare the operations your plugin implements on its `Tracker` class. The
+tracker contract currently supports `sync`; a plugin should declare only
+operations it actually provides. The project's `integrations` targets select
+which plugin runs and pass its instance-specific project settings through to
+its constructor. A target names the `trackers` category and plugin, may have an
+instance `name` and `enabled` flag, and carries settings such as site and
+project key. See [integration targets](protocol.md#integration-targets) for
+the protocol shape. Credentials are the plugin's responsibility to resolve
+from user configuration or the environment; never include credential values in
+errors or other returned diagnostics.
+
 ### Registration and verification
 
 MCP clients can inspect configured integrations with `integrations_list` and run operations through `integrations_run`. For tracker sync, omit target selectors to run every enabled tracker, or pass `plugin` / `plugin:name` selectors to choose targets. Each target has an independent result, and `dry_run=true` writes no mappings.
@@ -473,7 +493,10 @@ Register the tracker class in the `snodo.trackers` entry-point group:
 jira = "my_package.jira:MyTracker"
 ```
 
-The entry-point name is the tracker name. Installable distributions use the `snodo-tracker-<name>` naming pattern. Snodo reports loaded and failed trackers in `snodo plugins list` and `snodo ready`; failed entries include their load error. Once the shared tracker contract tests are available, use them to check that your plugin meets the contract.
+The entry-point name is the tracker name. Installable distributions use the `snodo-tracker-<name>` naming pattern. Snodo reports loaded and failed trackers in `snodo plugins list` and `snodo ready`; failed entries include their load error. Run the shared tracker conformance suite from your plugin's own tests to verify
+that it meets the contract. Import `run_tracker_contract` from `snodo.trackers.conformance` in a pytest
+test and pass a factory that constructs your tracker; see
+`tests/trackers/test_conformance.py` in the Snodo repository for the pattern.
 
 ---
 
