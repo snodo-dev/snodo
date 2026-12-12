@@ -66,7 +66,7 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "04c4ffd870aa628d",
+      "spec_hash": "91d77e9cfe4325d1",
       "recorded_by": "ylli",
       "recorded_at": "2026-12-12T20:58:33.401746+00:00",
       "judged": false
@@ -92,6 +92,6 @@
   },
   "integration": {
     "branch": "plan/integration-contracts/integration",
-    "base_sha": "1471e3871bf02f6c8ad5e86ccdaa9cd3f7c266e6"
+    "base_sha": "910e2bb1a8a8f507f36fc4dea896d263f9b4b787"
   }
 }
