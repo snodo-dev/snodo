@@ -46,25 +46,27 @@
       "judged": false
     },
     "4.1_tracker_sync_uses_runner": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "2af3d739c87b6775"
     },
     "4.2_integrations_list_command": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1e517eced734eaa7",
       "recorded_by": "ylli",
       "recorded_at": "2026-12-12T04:51:42.104572+00:00",
-      "judged": false
+      "judged": false,
+      "completed_by": "ylli",
+      "completed_at": "2026-12-12T17:29:44.279444+00:00"
     },
     "4.3_integrations_mcp_tools": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "5ac69f8b6c7c5607",
+      "spec_hash": "04c4ffd870aa628d",
       "recorded_by": "ylli",
       "recorded_at": "2026-12-12T04:51:42.782245+00:00",
       "judged": false
@@ -90,6 +92,6 @@
   },
   "integration": {
     "branch": "plan/integration-contracts/integration",
-    "base_sha": "c01b55ebedb8660e92fff5e520622e85fc404aee"
+    "base_sha": "2525cd7f6272b1fc3d83a64611d03a6f725fd37c"
   }
 }
