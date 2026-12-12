@@ -66,6 +66,8 @@ EXPECTED_TOOL_KEYS = frozenset({
     "intake",
     "ready",
     "protocol_schema",
+    "integrations_list",
+    "integrations_run",
 })
 
 EXPECTED_MODE_TOOL_MAP_KEYS = frozenset({

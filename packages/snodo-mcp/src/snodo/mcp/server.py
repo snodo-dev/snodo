@@ -41,6 +41,7 @@ from snodo.mcp.intent_handlers import IntentToolHandler
 from snodo.mcp.queue_handlers import QueueToolHandler
 from snodo.mcp.watch_instruction import watch_command_instruction
 from snodo.mcp.diagnostic_handlers import DiagnosticToolHandler
+from snodo.mcp.integration_handlers import IntegrationToolHandler
 
 logger = logging.getLogger(__name__)
 
@@ -147,6 +148,7 @@ class ProtocolMCPServer:
         self._decision_handler = DecisionToolHandler(project_root)
         self._recon_handler = ReconToolHandler(project_root)
         self._diagnostic_handler = DiagnosticToolHandler(project_root)
+        self._integration_handler = IntegrationToolHandler(project_root)
         self._tools = self._resolve_tools()
 
         self._core_handler = CoreToolHandler(self)
@@ -165,6 +167,7 @@ class ProtocolMCPServer:
             self._intent_handler,
             self._queue_handler,
             self._diagnostic_handler,
+            self._integration_handler,
             self._core_handler,
         ]
         for h in handlers:
