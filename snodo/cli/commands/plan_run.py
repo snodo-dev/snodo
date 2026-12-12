@@ -142,6 +142,7 @@ def _evaluate_wave_validators(protocol, mode_id: str, wave_id, specs: list, mock
         None,
         current_mode=mode_id,
         phase="pre_execute",
+        progress_cb=lambda message: print(message, file=sys.stderr, flush=True),
     )
     decision = PolicyEvaluator().evaluate(
         results,
