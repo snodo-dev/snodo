@@ -78,13 +78,13 @@
       "spec_hash": "d8ca98113892589c"
     },
     "5.2_docs_tracker_sync_targets": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c7eecce715f468e0"
     },
     "5.3_docs_extending_operations": {
-      "status": "errored",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "40e5c3fe7f766716"
@@ -92,6 +92,6 @@
   },
   "integration": {
     "branch": "plan/integration-contracts/integration",
-    "base_sha": "99b22dc95b5e388867f9c8d529989574ee7cb7d8"
+    "base_sha": "5d062d9ffc7516417dffd0d116156b819eee2160"
   }
 }
