@@ -38,6 +38,7 @@ from snodo.cli.commands.run_merge import (
 )
 from snodo.cli.commands.run_unmerged import _report_unmerged_branch  # noqa: F401
 from snodo.cli.outcome_banner import build_outcome_banner
+from snodo.coder_model_selection import resolve_coder_model
 
 
 # === Shared execution options (single declaration) ===
@@ -345,8 +346,17 @@ def run_command(args) -> int:
         print("Error: task description required (or use --plan <name>)", file=sys.stderr)
         return 1
 
+    protocol_path = Path(args.protocol)
+    if not protocol_path.is_absolute():
+        protocol_path = Path(project_root) / args.protocol
+    protocol = load_protocol(protocol_path)
+    if not protocol:
+        return 1
+
     mgr = ConfigManager()
-    model = args.model or mgr.get_coder_model()
+    model = resolve_coder_model(
+        args.model, protocol, mgr, getattr(args, "mode", None) or protocol.initial_mode,
+    )
 
     # Preflight the provider credential before any session, worktree or graph
     # work (Fixes #137): a fresh install must fail immediately with one line,
@@ -357,13 +367,6 @@ def run_command(args) -> int:
         if error:
             print(error, file=sys.stderr)
             return 1
-
-    protocol_path = Path(args.protocol)
-    if not protocol_path.is_absolute():
-        protocol_path = Path(project_root) / args.protocol
-    protocol = load_protocol(protocol_path)
-    if not protocol:
-        return 1
 
     print(f"✓ Loaded protocol: {protocol.name}")
     print(f"  Modes: {', '.join(m.mode_id for m in protocol.modes)}")
@@ -762,7 +765,9 @@ def _retry_task(args, task_id: str, project_root: str, session_manager) -> int:
     augmented = "\n\n".join(prompt_parts)
 
     mgr = ConfigManager()
-    model = args.model or mgr.get_coder_model()
+    model = resolve_coder_model(
+        args.model, protocol, mgr, getattr(args, "mode", None) or mode,
+    )
 
     task = Task(
         id=task_id, spec=augmented, root_spec=authoritative_spec,
@@ -772,6 +777,7 @@ def _retry_task(args, task_id: str, project_root: str, session_manager) -> int:
         plan_wave=(os.environ.get("SNODO_TASK_PLAN_WAVE") or getattr(args, "plan_wave", None)),
     )
     print(f"Retrying task {task_id} (attempt {attempt + 1}/{max_retries})")
+    print(f"  Model: {model}")
     if replacement:
         print(f"  Spec REPLACED. Previous spec kept: {followup.task_inspect(task_id)}")
     elif guidance:

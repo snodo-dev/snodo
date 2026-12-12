@@ -831,12 +831,11 @@ class TestProviderCredentialPreflight:
         executed = []
         with patch("snodo.cli.commands.run_cmd._execute_task",
                    side_effect=lambda *a: executed.append(a) or 0) as mock_exec:
-            with patch("snodo.cli.commands.run_cmd.load_protocol") as mock_load:
+            with patch("snodo.cli.commands.run_cmd.load_protocol"):
                 result = run_command(self._args())
 
         assert result == 1
         mock_exec.assert_not_called()
-        mock_load.assert_not_called()
         err = capsys.readouterr().err
         assert "anthropic" in err
         assert "ANTHROPIC_API_KEY" in err
