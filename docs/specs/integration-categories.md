@@ -3,6 +3,14 @@
 Status: proposed. This is a seed for discussion and does not record a decision.
 It becomes an ADR when a category is approved for implementation.
 
+## Implementation status
+
+Part of this proposal is now implemented: core operation contracts, protocol
+integration targets, the shared dispatcher, tracker `sync`, and the generic
+`integrations_list` and `integrations_run` tools. Publishers, credential
+resolvers, and automatic triggering remain open; the proposed status still
+applies to categories that have not yet been built.
+
 ## Intent
 
 Snodo already accepts plugins through entry-point groups: `snodo.providers`,
