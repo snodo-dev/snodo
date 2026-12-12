@@ -31,6 +31,10 @@ redacted. Exit status is non-zero for setup errors or failed items. Dry-runs do
 not create tracker mapping files.
 
 
+### `snodo integrations list --json`
+
+Schema: `snodo.integrations.v1`. The payload contains `schema`, `ok`, `categories` (each with its operations), `plugins` (including declared operations and status), `targets` (plugin, name, enabled, and settings key names only), and `problems` (including missing or failed plugins). Settings values are never emitted.
+
 ### `snodo plugins list --json`
 
 Schema: `snodo.plugins.v1`. The payload contains `schema`, `ok`, `groups` (entry-point group names mapped to plugin arrays with `name`, `status`, and optional `error`, `distribution`, and `version`), and `not_installed` (catalogue entries with `name`, `distribution`, `group`, `description`, `bundled`, and `install_command`). `--group` filters both collections. A plugin that is not loaded appears only in `not_installed`, never as a plugin status.

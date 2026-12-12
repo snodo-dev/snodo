@@ -9,12 +9,14 @@ The top-level help groups commands into **Daily loop** (init, ready, run, recon,
 status, logs, dashboard), **Work records** (job, task, plan, intent, queue, runs, meta,
 worktree), **Governance** (survey, intake, validate, mode, session, audit,
 authorize), **Setup** (config, models, cloud, serve, install, uninstall, cache,
-protocol, plugins), and **Advanced** (agent). Bare `snodo` shows the project readiness
+protocol, plugins, integrations), and **Advanced** (agent). Bare `snodo` shows the project readiness
 view and next step (with the wordmark on a terminal); it exits successfully even
 when the view includes attention markers. Top-level `snodo --help` also starts
 with the wordmark on a terminal. `snodo --version` keeps its version on stdout
 and, when a newer release is found on a terminal, prints an update hint to
 stderr. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check.
+
+`snodo integrations list` shows integration categories and operations, installed plugin operations, and configured targets; missing plugins are flagged. It is read-only and never displays settings values. `--json` emits `snodo.integrations.v1`.
 
 `snodo plugins list` inventories loaded and failed plugins across entry-point groups, then lists catalogue plugins not loaded with their install command. It works outside a Snodo project; `--group` filters by entry-point group and `--json` emits `snodo.plugins.v1`. Use `snodo plugins install <name>` to install a catalogue plugin (short name or distribution), or `snodo plugins uninstall <name>` to remove one. `install --dry-run` prints the exact command without running it. For uncatalogued packages, use `snodo plugins install --package <distribution>`; Snodo shows the command and asks before running third-party code, while `--yes` skips that confirmation.
 
@@ -53,6 +55,7 @@ stderr. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check.
 | `snodo protocol validate` | `[PATH]`, `--json` |
 | `snodo protocol diff` | `[PATH]`, `--template NAME`, `--json` |
 | `snodo install` | `--protocol` |
+| `snodo integrations list` | `--json` |
 | `snodo plugins list` | `--json`, `--group <entry-point-group>` |
 | `snodo plugins install` | `<name>` or `--package <distribution>`, `--yes`/`-y`, `--dry-run` |
 | `snodo plugins uninstall` | `<name>` |
