@@ -25,7 +25,7 @@
       "spec_hash": "2d3134c7d5613321"
     },
     "2.2_run_cmd_uses_mode_pin": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "628148391b1fe870"
@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/coder-model-pin-precedence/integration",
-    "base_sha": "b59d87a258ddad6865c40b13a7e549694ec53442"
+    "base_sha": "79f40709c563f6adec82885e8721f490f20fdcb9"
   }
 }
