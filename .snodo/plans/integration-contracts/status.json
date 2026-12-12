@@ -19,7 +19,7 @@
       "spec_hash": "ff04e00e0cda2bb1"
     },
     "2.2_tracker_declares_operations": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "18975060a30856f4"
@@ -81,6 +81,6 @@
   },
   "integration": {
     "branch": "plan/integration-contracts/integration",
-    "base_sha": "35ecc9b4bb3e77670172263a24de590083f6f760"
+    "base_sha": "609b5663dad9a7fe851a9341b050791745313a3a"
   }
 }
