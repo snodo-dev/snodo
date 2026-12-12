@@ -121,7 +121,45 @@ payloads, environment references, and the test command.
 | `write_allowed_prefixes` | list[string] | no | Project-relative prefixes writable through MCP `write`; default `[".snodo/"]` |
 | `exclusive_tools` | set[string] | no | Tools that must be exclusive to one mode; always includes `approve` and `merge` |
 | `modules` | list[Module] | no | Optional named repository scopes (see Modules) |
+| `integrations` | list[IntegrationTarget] | no | Optional named integration targets for this project (see Integrations) |
 | `metadata` | dict | no | Arbitrary key/value metadata |
+
+## Integrations
+
+The optional top-level `integrations` list declares which integration targets a
+project uses. Put project-specific settings here, such as a site address or
+project key. Keep credentials in user configuration or the environment; see
+[Integration credentials](configuration.md#integration-credentials).
+
+Each target has these fields:
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `category` | string | yes | Integration category, such as `trackers` |
+| `plugin` | string | yes | Installed integration plugin name |
+| `name` | string | no | Instance name (default `default`; letters, digits, `-`, and `_` only) |
+| `enabled` | bool | no | Whether the target is enabled (default `true`) |
+| `settings` | dict | no | Project-specific settings passed to the plugin (default `{}`) |
+
+The combination of `category`, `plugin`, and `name` must be unique. A plugin can
+appear more than once when each target has a different name. For example, this
+project uses the same tracker plugin for two projects:
+
+```yaml
+integrations:
+  - category: trackers
+    plugin: jira
+    name: product
+    settings:
+      site: https://jira.example.com
+      project_key: PROD
+  - category: trackers
+    plugin: jira
+    name: platform
+    settings:
+      site: https://jira.example.com
+      project_key: PLAT
+```
 
 ---
 

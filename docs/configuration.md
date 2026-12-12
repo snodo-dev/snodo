@@ -321,6 +321,14 @@ snodo config get providers.ollama.base_url
 Secret fields are redacted by `config get`; use `snodo config add/remove` for
 provider API-key management.
 
+## Integration credentials
+
+Integration credentials belong in `~/.snodo/config.yml` or the environment,
+never in the committed project protocol. Plugins resolve credentials with the
+same `env:` and `command:` references used for providers above. Keep project
+settings such as a site address and project key in the protocol. See
+[Integrations in the protocol reference](protocol.md#integrations).
+
 ## Engine
 
 | Key | Default | Description |

@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document integration target fields, defaults, uniqueness, project settings, and credential placement. Fixes #1681
 - Add `integrations_list` and `integrations_run` MCP tools for protocol integrations. Fixes #1673
 - Sync tracker plans across configured targets and bump the tracker-sync JSON schema to v2. Fixes #1679
 - Honour mode coder-model pins for single runs and retries, including credential checks. Fixes #1678
