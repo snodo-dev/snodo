@@ -30,7 +30,7 @@ modes:
       - "plan"
       - "queue"
       - "read"
-    concurrency: 1
+    concurrency: 3
     validators:
       - "security"
       - "architecture"

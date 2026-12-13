@@ -1,0 +1,9 @@
+intent: Name the coder model, and where it came from, in the job log for every task
+  a plan run starts, so the operator can see which model is coding.
+name: coder-model-log
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_log_coder_model
+  - 1.2_document_coder_model_line

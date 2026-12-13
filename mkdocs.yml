@@ -37,6 +37,7 @@ nav:
       - Quickstart: runbook.md
       - What is new: whats-new.md
       - User configuration: configuration.md
+      - "SNODO_HOME and SNODO_PROJECT_ROOT": snodo-home-examples.md
       - Command reference: command-reference.md
       - Web dashboard: web-dashboard.md
       - Terminal dashboard: terminal-dashboard.md

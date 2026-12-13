@@ -1,0 +1,20 @@
+{
+  "tasks": {
+    "1.1_log_coder_model": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c060edaa350b708b"
+    },
+    "1.2_document_coder_model_line": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a34a96f5142ff797"
+    }
+  },
+  "integration": {
+    "branch": "plan/coder-model-log/integration",
+    "base_sha": "c9b94d69515a65d45d2cbcbe4f4b8b0c82997151"
+  }
+}
