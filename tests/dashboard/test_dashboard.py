@@ -49,6 +49,16 @@ class TestRunDashboard:
         mock_app.assert_called_once_with(project_root="/tmp/test")
         mock_app.return_value.run.assert_called_once()
 
+    def test_run_dashboard_passes_multiple_project_roots(self):
+        roots = ["/tmp/first", "/tmp/second"]
+        with patch("snodo.dashboard.now_app.NowApp") as mock_app:
+            from snodo.dashboard.app import run_dashboard
+
+            run_dashboard(project_root=roots[0], project_roots=roots)
+
+        mock_app.assert_called_once_with(project_root=roots[0], project_roots=roots)
+        mock_app.return_value.run.assert_called_once()
+
     def test_run_dashboard_default_project_root(self):
         with patch("snodo.dashboard.now_app.NowApp") as mock_app:
             from snodo.dashboard.app import run_dashboard

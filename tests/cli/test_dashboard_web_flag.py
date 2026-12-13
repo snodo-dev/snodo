@@ -80,3 +80,51 @@ def test_help_describes_predictable_port_default():
     result = runner.invoke(make_app(), ["--help"])
     assert result.exit_code == 0
     assert "44331" in result.output
+
+
+def test_web_projects_preserves_order_without_saving_roots(monkeypatch, tmp_path):
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    for path in (first, second):
+        (path / ".snodo").mkdir(parents=True)
+    called = {}
+    monkeypatch.setattr("snodo.web.roots.save_roots", lambda roots: (_ for _ in ()).throw(AssertionError("saved roots")))
+    monkeypatch.setattr("snodo.web.app.serve", lambda projects, port: called.update(projects=projects))
+    result = runner.invoke(make_app(), ["--web", "--projects", f"{second},{first}"])
+    assert result.exit_code == 0, result.output
+    assert [project.path for project in called["projects"]] == [second, first]
+
+
+def test_cli_projects_passes_roots_to_run_dashboard(monkeypatch, tmp_path):
+    first, second = tmp_path / "first", tmp_path / "second"
+    for path in (first, second):
+        (path / ".snodo").mkdir(parents=True)
+    called = []
+    monkeypatch.setattr("snodo.dashboard.app.run_dashboard", lambda **kwargs: called.append(kwargs))
+    result = runner.invoke(make_app(), ["--cli", "--projects", f"{second},{first}"])
+    assert result.exit_code == 0, result.output
+    assert called == [{"project_root": str(second), "project_roots": [str(second), str(first)]}]
+
+
+def test_projects_bad_entry_exits_with_resolver_message(tmp_path):
+    result = runner.invoke(make_app(), ["--projects", str(tmp_path / "missing")])
+    assert result.exit_code == 1
+    assert f"Error: Project entry '{tmp_path / 'missing'}'" in result.output
+
+
+def test_projects_rejects_root(tmp_path):
+    result = runner.invoke(make_app(), ["--projects", str(tmp_path), "--root", str(tmp_path)])
+    assert result.exit_code == 1
+    assert "--projects cannot be combined with --root" in result.output
+
+
+def test_projects_tilde_expanded_after_equals(monkeypatch, tmp_path):
+    home = tmp_path / "home"
+    project = home / "project"
+    (project / ".snodo").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    called = []
+    monkeypatch.setattr("snodo.web.app.serve", lambda projects, port: called.extend(projects))
+    result = runner.invoke(make_app(), ["--web", "--projects=~/project"])
+    assert result.exit_code == 0, result.output
+    assert called[0].path == project

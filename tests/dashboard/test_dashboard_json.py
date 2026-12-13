@@ -26,7 +26,7 @@ def test_json_prints_versioned_snapshot_without_starting_interface(monkeypatch, 
 
 def test_json_rejects_web_and_web_options(tmp_path):
     runner = CliRunner()
-    for args in (["--json", "--web"], ["--json", "--port", "1234"], ["--json", "--root", str(tmp_path)]):
+    for args in (["--json", "--web"], ["--json", "--port", "1234"], ["--json", "--root", str(tmp_path)], ["--json", "--projects", str(tmp_path)]):
         result = runner.invoke(make_app(), args)
         assert result.exit_code != 0
         assert "--json cannot be combined" in result.output
