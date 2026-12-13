@@ -1,0 +1,11 @@
+intent: 'The terminal dashboard shows data again on large projects: a slow refresh
+  is shown instead of dropped, and two per-task scans that grow with the number of
+  tasks are done once per refresh.'
+name: dashboard-refresh-fix
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_refresh_result_not_dropped
+  - 1.2_send_back_dirs_listed_once
+  - 1.3_coder_found_in_one_pass
