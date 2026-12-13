@@ -79,3 +79,29 @@ def test_model_rows_without_usable_model_match_role_rows_and_preserve_totals():
     assert summary["rows"] == summarize_usage(records)["rows"]
     assert summary["total"] == summarize_usage(records)["total"]
     assert summary["total_elapsed_seconds"] == 8
+
+
+def test_render_model_rows_with_labels_and_unchanged_total():
+    summary = summarize_usage([
+        {"role": "coder", "model": "m5/qwen4", "input_tokens": 20, "output_tokens": 4, "duration_ms": 2000},
+        {"role": "coder", "model": "m2/other", "input_tokens": 10, "output_tokens": 6, "duration_ms": 1000},
+    ])
+    assert render_usage_summary(summary) == [
+        "Usage: role | input tokens | output tokens | model time | output tok/s",
+        "coder (m5/qwen4): 20 | 4 | 2.0s | 2.0 C",
+        "coder (m2/other): 10 | 6 | 1.0s | 6.0 C",
+        "total: 30 | 10 | 3.0s | 3.3 C",
+    ]
+
+
+def test_render_missing_or_matching_models_preserves_old_lines():
+    expected = [
+        "Usage: role | input tokens | output tokens | model time | output tok/s",
+        "coder: 20 | 4 | 2.0s | 2.0 C",
+        "total: 20 | 4 | 2.0s | 2.0 C",
+    ]
+    without_model = summarize_usage([{"role": "coder", "input_tokens": 20, "output_tokens": 4, "duration_ms": 2000}])
+    same_model = summarize_usage([{"role": "coder", "model": "coder", "input_tokens": 20, "output_tokens": 4, "duration_ms": 2000}])
+    assert render_usage_summary(without_model) == expected
+    assert render_usage_summary(same_model) == expected
+    assert render_usage_summary({"rows": without_model["rows"], "total": without_model["total"]}) == expected

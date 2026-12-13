@@ -107,7 +107,12 @@ def render_usage_summary(
 ) -> list[str]:
     """Render a summary, optionally showing recon wall time in its total row."""
     lines = ["Usage: role | input tokens | output tokens | model time | output tok/s"]
-    rows = [*summary.get("rows", []), summary.get("total", {})]
+    role_rows = summary.get("rows", [])
+    model_rows = summary.get("model_rows")
+    show_models = bool(model_rows) and any(
+        row.get("model") and row.get("model") != row.get("role") for row in model_rows
+    )
+    rows = [*(model_rows if show_models else role_rows), summary.get("total", {})]
     for row in rows:
         input_tokens = row.get("input_tokens")
         output_tokens = row.get("output_tokens")
@@ -118,8 +123,11 @@ def render_usage_summary(
         source = row.get("rate_source")
         rate_text = "n/a" if rate is None else f"{rate:.1f} {('R' if source == 'reported' else 'C')}"
         time_text = "n/a" if seconds is None or seconds <= 0 else f"{seconds:.1f}s"
+        role = row.get("role", "total")
+        model = row.get("model")
+        label = f"{role} ({model})" if show_models and model and model != role else role
         lines.append(
-            f"{row.get('role', 'total')}: {input_tokens if input_tokens is not None else 'n/a'} | "
+            f"{label}: {input_tokens if input_tokens is not None else 'n/a'} | "
             f"{output_tokens if output_tokens is not None else 'n/a'} | {time_text} | {rate_text}"
         )
     return lines
