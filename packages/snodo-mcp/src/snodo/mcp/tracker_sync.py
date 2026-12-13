@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from snodo.compiler.models import Plan
 from snodo.infrastructure.integration_targets import load_integration_targets
 
 
@@ -42,6 +44,80 @@ def _redact(message: str, targets: list[dict[str, Any]]) -> str:
     return message
 
 
+_MAX_DESCRIPTION = 30000
+_SHORTENED = "\n[Task specification shortened.]"
+_SECTION = re.compile(r"^(?:#{1,6}\s*)?[A-Z][A-Z \/&-]*:?[ \t]*$")
+
+
+def _intent_summary(spec: str) -> str | None:
+    lines = spec.splitlines()
+    for index, line in enumerate(lines):
+        if line.strip().lstrip("#").strip().rstrip(":") == "INTENT":
+            paragraph: list[str] = []
+            for following in lines[index + 1 :]:
+                text = following.strip()
+                if not text:
+                    if paragraph:
+                        break
+                    continue
+                if _SECTION.fullmatch(text):
+                    break
+                paragraph.append(text)
+            return " ".join(paragraph)[:200] or None
+    return None
+
+
+def build_plan_data(root: Path, plan: Plan) -> dict[str, Any]:
+    """Build read-only tracker input from a loaded plan and its task specs."""
+    statuses = {key: task.status for key, task in plan.tasks.items()}
+    waves = []
+    for wave in plan.waves:
+        wave_data = wave.model_dump()
+        tasks = []
+        task_lines = []
+        for task_id in wave.tasks:
+            title = task_id.replace("_", " ")
+            task: dict[str, Any] = {
+                "id": task_id,
+                "title": title,
+                "status": statuses.get(task_id, "pending"),
+            }
+            path = (
+                root
+                / ".snodo"
+                / "plans"
+                / plan.name
+                / f"wave_{wave.id}"
+                / f"{task_id}_task.md"
+            )
+            try:
+                spec = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                spec = None
+            summary = None
+            if spec is not None:
+                task["description"] = (
+                    spec
+                    if len(spec) <= _MAX_DESCRIPTION
+                    else spec[: _MAX_DESCRIPTION - len(_SHORTENED)] + _SHORTENED
+                )
+                summary = _intent_summary(spec)
+            task_lines.append(f"- {title}: {summary}" if summary else f"- {title}")
+            tasks.append(task)
+        dependencies = ", ".join(f"Wave {dep}" for dep in wave.depends_on) or "nothing"
+        wave_data["description"] = "\n".join(
+            [f"Depends on: {dependencies}", "", "Tasks:", *task_lines]
+        )
+        wave_data["tasks"] = tasks
+        waves.append(wave_data)
+    return {
+        "name": plan.name,
+        "intent": plan.intent,
+        "waves": waves,
+        "statuses": statuses,
+    }
+
+
 def sync_trackers(
     project_root: str | Path,
     plan_name: str,
@@ -69,12 +145,7 @@ def sync_trackers(
 
     # Load before dispatch so a missing/invalid plan is a whole-call error.
     loaded = PlannerMCP(str(root)).get_plan(plan_name)
-    plan_data = {
-        "name": loaded.name,
-        "intent": loaded.intent,
-        "waves": [wave.model_dump() for wave in loaded.waves],
-        "statuses": {key: task.status for key, task in loaded.tasks.items()},
-    }
+    plan_data = build_plan_data(root, loaded)
 
     registry = TrackerRegistry()
     registry.discover_plugins()

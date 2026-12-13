@@ -178,3 +178,80 @@ def test_configured_secret_never_appears_in_failure(tmp_path, monkeypatch):
     result = tracker_sync.sync_trackers(root, "release")
     assert "tracker-secret" not in repr(result)
     assert "[REDACTED]" in repr(result)
+
+
+def test_build_plan_data_includes_specs_and_wave_composition(tmp_path):
+    from snodo.compiler.models import Plan
+
+    plan = Plan.from_dict(
+        {
+            "name": "release",
+            "intent": "Ship",
+            "waves": [
+                {
+                    "id": 1,
+                    "depends_on": [],
+                    "tasks": [
+                        "1.1_usage_summary_model_rows",
+                        "1.2_missing",
+                        "1.3_no_intent",
+                    ],
+                },
+                {"id": 3, "depends_on": [1, 2], "tasks": ["3.1_long"]},
+            ],
+        },
+        {"tasks": {"1.1_usage_summary_model_rows": "completed"}},
+    )
+    directory = tmp_path / ".snodo" / "plans" / "release"
+    (directory / "wave_1").mkdir(parents=True)
+    (directory / "wave_3").mkdir()
+    spec = "Files: example.py\n\nIssue paragraph.\n\nINTENT\n\nFirst line\nsecond line.\n\nAnother paragraph.\n\nEVIDENCE\nFacts.\n"
+    (directory / "wave_1" / "1.1_usage_summary_model_rows_task.md").write_text(
+        spec, encoding="utf-8"
+    )
+    (directory / "wave_1" / "1.3_no_intent_task.md").write_text(
+        "EVIDENCE\nFacts.", encoding="utf-8"
+    )
+    (directory / "wave_3" / "3.1_long_task.md").write_text(
+        "INTENT\n\n" + "x" * 31000, encoding="utf-8"
+    )
+
+    data = tracker_sync.build_plan_data(tmp_path, plan)
+    assert data["name"] == "release" and data["intent"] == "Ship"
+    assert data["statuses"]["1.1_usage_summary_model_rows"] == "completed"
+    wave, later = data["waves"]
+    assert wave["id"] == 1 and wave["depends_on"] == []
+    assert wave["tasks"][0] == {
+        "id": "1.1_usage_summary_model_rows",
+        "status": "completed",
+        "title": "1.1 usage summary model rows",
+        "description": spec,
+    }
+    assert "description" not in wave["tasks"][1]
+    assert wave["description"] == (
+        "Depends on: nothing\n\nTasks:\n- 1.1 usage summary model rows: First line second line.\n- 1.2 missing\n- 1.3 no intent"
+    )
+    assert (
+        later["description"]
+        == "Depends on: Wave 1, Wave 2\n\nTasks:\n- 3.1 long: " + "x" * 200
+    )
+    description = later["tasks"][0]["description"]
+    assert len(description) <= 30000
+    assert description.endswith("\n[Task specification shortened.]")
+
+
+def test_unreadable_spec_has_no_description(tmp_path):
+    from snodo.compiler.models import Plan
+
+    plan = Plan.from_dict(
+        {
+            "name": "release",
+            "intent": "Ship",
+            "waves": [{"id": 1, "tasks": ["1.1_bad"]}],
+        }
+    )
+    path = tmp_path / ".snodo" / "plans" / "release" / "wave_1" / "1.1_bad_task.md"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"\xff")
+    task = tracker_sync.build_plan_data(tmp_path, plan)["waves"][0]["tasks"][0]
+    assert "description" not in task
