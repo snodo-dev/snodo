@@ -18,6 +18,19 @@ explicit save. Other views remain read-only. Projects are found by scanning the
 root folders for a `.snodo/` directory. The selected roots are remembered in
 `web.yml` in your Snodo folder.
 
+To show a specific set of project directories instead of scanning roots, pass
+them as a comma-separated list with `--projects`. Each directory must already
+contain a `.snodo/` directory; `~` is expanded. This explicit selection takes
+the place of `--root` and is not saved in `web.yml`:
+
+```sh
+snodo dashboard --web --projects ~/Dev/app-one,~/Dev/app-two
+```
+
+Without `--projects`, use `--root` to scan folders and remember those roots for
+later launches. `--projects` also works with the terminal dashboard; it cannot
+be combined with `--json`.
+
 The dashboard has five views:
 
 - **Now** covers activity in the last 24 hours. Its page head shows how old the

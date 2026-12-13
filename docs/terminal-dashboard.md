@@ -3,6 +3,16 @@
 Run `snodo dashboard` from a Snodo project to open the terminal dashboard. It
 opens on **Now**, which gives a compact view of current work and recent results.
 
+To show several projects, pass their directories as a comma-separated list:
+
+```sh
+snodo dashboard --projects ~/Dev/app-one,~/Dev/app-two
+```
+
+Each directory must contain a `.snodo/` directory; `~` is expanded. The `p` key
+switches the active project. The header shows the selected project and its
+position in the list, for example `app-two (2/3)`.
+
 ## Now
 
 The header chip summarizes the current state as **Idle**, **Running**, or
@@ -118,6 +128,7 @@ included in the table's unattributed-task note.
 | `r` | Refresh the snapshot |
 | `t` | Switch between light and dark themes |
 | `b` | Open the web dashboard in a browser |
+| `p` | Switch the active project when several were selected with `--projects` |
 | `?` | Show help |
 | `q` | Quit |
 

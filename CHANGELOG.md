@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document dashboard `--projects` and the terminal project switcher. Fixes #1698
 - Add `snodo dashboard --projects` to select projects in web and terminal dashboards. Fixes #1696
 - Let the dashboard resolve explicitly named projects. Fixes #1694
 - Add a `p` key to switch between terminal dashboard projects. Fixes #1695

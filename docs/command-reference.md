@@ -286,11 +286,11 @@ are used as described above. See [CLI recon](decompose-and-recon.md#cli-recon).
 | `snodo agent memory` | `<agent_id>` |
 | `snodo agent reset` | `<agent_id>` |
 | `snodo agent rotate` | `<agent_id>` |
-| `snodo dashboard` | `--web`/`--cli` (default `--cli`), `--port` (web only; default first free port from 44331), repeatable `--root PATH` (web only; project scan root), `--json` (print a versioned snapshot; incompatible with web options) |
+| `snodo dashboard` | `--web`/`--cli` (default `--cli`), `--port` (web only; default first free port from 44331), repeatable `--root PATH` (web only; project scan root), `--projects PATH,...` (explicit comma-separated project directories for web or CLI), `--json` (print a versioned snapshot; incompatible with web options and `--projects`) |
 
 `snodo logs <id> --json` emits the `snodo.logs.v1` object for recon (`rec_...`) and job (`j_...`) IDs, including plan-run jobs resolved as jobs. It cannot be combined with `--watch`; task IDs and unresolved plan names do not have a JSON payload. See the [machine interface page](machine-interface.md#snodo-logs-id-json) for the exact fields.
 
-`snodo dashboard` opens the terminal UI by default. Use `--web` to launch the local web dashboard; pass `--port` to select its port and repeat `--root PATH` to configure project scan roots. These options are invalid with `--cli`. Use `--json` instead to print one versioned snapshot; it cannot be combined with `--web`, `--port`, or `--root`.
+`snodo dashboard` opens the terminal UI by default. Use `--web` to launch the local web dashboard; pass `--port` to select its port and repeat `--root PATH` to configure project scan roots. `--root` and `--port` are invalid with `--cli`. Use `--projects PATH1,PATH2` to select explicit project directories in either dashboard; paths may use `~`, each directory must contain a `.snodo/` directory, and this option takes the place of `--root` without saving the selection. `--json` instead prints one versioned snapshot; it cannot be combined with `--web`, `--port`, `--root`, or `--projects`.
 
 For a live job, the cloud live view at the configured cloud liveness/app URL
 with `?task_ref=<task_ref>` shows task status and progress when cloud sync is
