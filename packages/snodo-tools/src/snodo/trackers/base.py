@@ -51,6 +51,23 @@ class Tracker(ABC):
     ) -> TrackerItem:
         """Find or create the item for ``reference`` (idempotently)."""
 
+    def update_item(
+        self,
+        item: TrackerItem,
+        reference: TrackerReference,
+        title: str,
+        description: str | None,
+        *,
+        dry_run: bool = False,
+    ) -> bool:
+        """Apply title and plain-text description, returning whether either changed.
+
+        ``None`` represents an absent description. In a dry run, report whether
+        the content would change without writing it. Plugins may leave content
+        updates unsupported by inheriting this no-op implementation.
+        """
+        return False
+
     @abstractmethod
     def set_status(self, item: TrackerItem, status: TaskStatus) -> None:
         """Apply a Snodo task status using the tracker's workflow mapping."""

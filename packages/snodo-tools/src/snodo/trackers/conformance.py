@@ -37,6 +37,13 @@ def run_tracker_contract(factory: TrackerFactory, *, config: Mapping[str, Any] |
     assert tracker.ensure_item(task, "Task", wave, "pending") == task_item, "ensure_item must be idempotent"
     assert tracker.find_item(TrackerReference("task", "unknown")) is None
     assert tracker.find_item(task) == task_item, "find_item must return the ensured item"
+    changed = tracker.update_item(task_item, task, "Updated Task", "Task details")
+    assert isinstance(changed, bool), "update_item must return a bool"
+    if type(tracker).update_item is Tracker.update_item:
+        assert changed is False, "the default update_item must return False"
+    assert tracker.update_item(task_item, task, "Updated Task", "Task details") is False, (
+        "update_item must be idempotent"
+    )
     for status in STATUSES:
         tracker.set_status(task_item, status)
     if failure_probe is not None:

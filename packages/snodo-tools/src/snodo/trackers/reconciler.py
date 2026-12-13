@@ -41,15 +41,18 @@ def reconcile_plan(
     root_status: TaskStatus = "pending"
 
     plan_ref = TrackerReference("plan", plan_name)
-    plan_title = _short(str(plan.get("intent") or plan_name))
-    _item(plan_ref, plan_title, None, root_status, plan_name, tracker_name, identity,
-          tracker, mapping_store, summary, dry_run)
+    _item(plan_ref, _short(plan_name), _description(plan.get("intent")), None,
+          root_status, plan_name, tracker_name, identity, tracker, mapping_store,
+          summary, dry_run)
     for number, wave in enumerate(plan.get("waves", []), start=1):
         wave_id = str(wave.get("id", number))
         wave_ref = TrackerReference("wave", f"{plan_name}:{wave_id}")
-        wave_title = _short(f"{plan_name} — Wave {number}: {wave.get('title', wave_id)}")
-        _item(wave_ref, wave_title, plan_ref, root_status, plan_name, tracker_name,
-              identity, tracker, mapping_store, summary, dry_run)
+        wave_title = f"{plan_name} — Wave {number}"
+        if title := wave.get("title"):
+            wave_title += f": {title}"
+        _item(wave_ref, _short(wave_title), _description(wave.get("description")),
+              plan_ref, root_status, plan_name, tracker_name, identity, tracker,
+              mapping_store, summary, dry_run)
         for task in wave.get("tasks", []):
             task_id = str(task.get("id", task)) if isinstance(task, Mapping) else str(task)
             task_data = task if isinstance(task, Mapping) else {}
@@ -58,14 +61,16 @@ def reconcile_plan(
                 _failure(summary, f"task:{task_id}", f"Invalid task status: {status}")
                 continue
             ref = TrackerReference("task", f"{plan_name}:{task_id}")
-            title = _short(f"{task_id}: {task_data.get('title', task_id)}")
-            _item(ref, title, wave_ref, status, plan_name, tracker_name, identity,
-                  tracker, mapping_store, summary, dry_run)
+            task_title = _short(str(task_data.get("title") or task_id))
+            _item(ref, task_title, _description(task_data.get("description")), wave_ref,
+                  status, plan_name, tracker_name, identity, tracker, mapping_store,
+                  summary, dry_run)
     return summary
 
 
-def _item(ref: TrackerReference, title: str, parent: TrackerReference | None, status: TaskStatus,
-          plan: str, tracker_name: str, identity: str, tracker: Tracker, store: Any,
+def _item(ref: TrackerReference, title: str, description: str | None,
+          parent: TrackerReference | None, status: TaskStatus, plan: str,
+          tracker_name: str, identity: str, tracker: Tracker, store: Any,
           summary: ReconcileSummary, dry_run: bool) -> TrackerItem | None:
     label = f"{ref.kind}:{ref.id}"
     try:
@@ -81,21 +86,26 @@ def _item(ref: TrackerReference, title: str, parent: TrackerReference | None, st
             summary.created += 1
             store.put_entry(tracker_name, identity, plan, ref.kind, ref.id,
                             item.key, item.url, status)
+            tracker.update_item(item, ref, title, description)
             return item
         previous = entry.get("status") if entry else None
-        if previous != status:
-            if dry_run:
+        status_changed = previous != status
+        if status_changed:
+            if not dry_run:
+                tracker.set_status(item, status)
+            summary.updated += 1
+            if not dry_run:
+                store.put_entry(tracker_name, identity, plan, ref.kind, ref.id,
+                                item.key, item.url, status)
+        elif not entry and not dry_run:
+            store.put_entry(tracker_name, identity, plan, ref.kind, ref.id,
+                            item.key, item.url, status)
+        content_changed = tracker.update_item(item, ref, title, description, dry_run=dry_run)
+        if not status_changed:
+            if content_changed:
                 summary.updated += 1
             else:
-                tracker.set_status(item, status)
-                summary.updated += 1
-                store.put_entry(tracker_name, identity, plan, ref.kind, ref.id,
-                                item.key, item.url, status)
-        else:
-            summary.unchanged += 1
-            if not entry and not dry_run:
-                store.put_entry(tracker_name, identity, plan, ref.kind, ref.id,
-                                item.key, item.url, status)
+                summary.unchanged += 1
         return item
     except Exception as exc:  # plugins may raise errors beyond TrackerError
         _failure(summary, label, str(exc))
@@ -105,6 +115,10 @@ def _item(ref: TrackerReference, title: str, parent: TrackerReference | None, st
 def _failure(summary: ReconcileSummary, item: str, error: str) -> None:
     summary.failed += 1
     summary.failures.append({"item": item, "error": error})
+
+
+def _description(value: Any) -> str | None:
+    return str(value) if value else None
 
 
 def _short(value: str) -> str:
