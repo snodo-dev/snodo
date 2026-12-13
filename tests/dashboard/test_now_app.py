@@ -570,3 +570,44 @@ def test_jump_to_recon_id(tmp_path, monkeypatch):
             assert isinstance(app.screen, ReconDetailScreen)
             assert app.screen.recon_id == recon_id
     asyncio.run(run())
+
+
+def test_project_switcher_keeps_single_project_unchanged(tmp_path):
+    from textual.widgets import Static
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            assert app.query_one("#project-name", Static).render().plain.strip() == tmp_path.name
+            root = app.project_root
+            await pilot.press("p")
+            await pilot.pause()
+            assert app.project_root == root
+            assert app.query_one("#project-name", Static).render().plain.strip() == tmp_path.name
+    asyncio.run(run())
+
+
+def test_project_switcher_cycles_and_discards_stale_snapshot(tmp_path):
+    from textual.widgets import Static
+
+    roots = [tmp_path / name for name in ("alpha", "beta", "gamma")]
+
+    async def run():
+        app = NowApp(project_roots=[str(root) for root in roots])
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            assert app.query_one("#project-name", Static).render().plain.strip() == "alpha (1/3)"
+            old_request = app._snapshot_request_id
+            await pilot.press("p")
+            await pilot.pause()
+            assert app.project_root == str(roots[1])
+            assert app.query_one("#project-name", Static).render().plain.strip() == "beta (2/3)"
+            app._snapshot_ready(old_request, _snapshot("stale"))
+            assert app.snapshot == {}
+            await pilot.press("p")
+            await pilot.press("p")
+            await pilot.pause()
+            assert app.project_root == str(roots[0])
+            assert app.query_one("#project-name", Static).render().plain.strip() == "alpha (1/3)"
+    asyncio.run(run())
