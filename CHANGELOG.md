@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document the integration MCP tools and the capabilities that grant them. Fixes #1729
 - Add a Jira tracker setup guide. Fixes #1727
 - Document tracker status synchronization and Jira status mapping. Fixes #1726
 - Map Jira tracker statuses pending, in_progress and completed to To Do, In Progress and Done by default. Fixes #1724

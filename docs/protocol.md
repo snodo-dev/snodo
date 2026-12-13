@@ -131,6 +131,18 @@ project uses. Put project-specific settings here, such as a site address or
 project key. Keep credentials in user configuration or the environment; see
 [Integration credentials](configuration.md#integration-credentials).
 
+An orchestrator can inspect integrations and run supported operations through
+MCP tools. Mode `tools` lists grant these tools through capabilities:
+
+| MCP tool | Purpose | Granting capabilities |
+|----------|---------|-----------------------|
+| `integration_list` | Inspect integration contracts, plugins, and configured targets | `edit`, `review`, `read` |
+| `integration_run` | Run a supported integration operation, such as tracker sync | `plan`, `queue` |
+
+For example, a mode with `tools: [read, plan]` lets its orchestrator list
+integrations and run a tracker sync. A sync runs only when someone or an
+orchestrator asks for it. See the [Jira tracker setup guide](jira-tracker.md).
+
 Each target has these fields:
 
 | Field | Type | Required | Description |

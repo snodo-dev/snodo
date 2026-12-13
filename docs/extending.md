@@ -489,7 +489,7 @@ errors or other returned diagnostics.
 
 ### Registration and verification
 
-MCP clients can inspect configured integrations with `integration_list` and run operations through `integration_run`. For tracker sync, omit target selectors to run every enabled tracker, or pass `plugin` / `plugin:name` selectors to choose targets. Each target has an independent result, and `dry_run=true` writes no mappings.
+MCP clients can inspect configured integrations with `integration_list` and run supported operations with `integration_run`. Mode capabilities `edit`, `review`, and `read` grant `integration_list`; `plan` and `queue` grant `integration_run`. For example, a mode with `tools: [read, plan]` lets its orchestrator list integrations and run a tracker sync. Sync runs only when someone or an orchestrator asks for it; see the [Jira tracker setup guide](jira-tracker.md). For tracker sync, omit target selectors to run every enabled tracker, or pass `plugin` / `plugin:name` selectors to choose targets. Each target has an independent result, and `dry_run=true` writes no mappings.
 
 Register the tracker class in the `snodo.trackers` entry-point group:
 
