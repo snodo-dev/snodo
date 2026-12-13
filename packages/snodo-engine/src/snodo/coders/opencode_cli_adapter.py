@@ -56,6 +56,8 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
     def __init__(self, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
         self.last_usage: dict[str, Optional[int | float]] = self._empty_usage()
+        self._last_tool_line: Optional[str] = None
+        self._tool_line_count = 0
 
     @staticmethod
     def _empty_usage() -> dict[str, Optional[int | float]]:
@@ -166,15 +168,44 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
 
     def _begin_subprocess_run(self) -> None:
         self.last_usage = self._empty_usage()
+        self._last_tool_line = None
+        self._tool_line_count = 0
+
+    def _finish_tool_line_run(self) -> str:
+        count_line = f"  (x{self._tool_line_count})" if self._tool_line_count > 1 else ""
+        self._last_tool_line = None
+        self._tool_line_count = 0
+        return count_line
 
     def _process_output_line(self, line: str) -> str:
         """Collect JSON usage events and turn event lines into readable output."""
         try:
             event = json.loads(line)
         except (TypeError, ValueError):
-            return line.rstrip("\n")
+            rendered = line.rstrip("\n")
+            prefix = self._finish_tool_line_run()
+            return f"{prefix}\n{rendered}" if prefix else rendered
         if not isinstance(event, dict):
-            return line.rstrip("\n")
+            rendered = line.rstrip("\n")
+            prefix = self._finish_tool_line_run()
+            return f"{prefix}\n{rendered}" if prefix else rendered
+
+        if event.get("type") in {"tool", "tool_use"}:
+            part = event.get("part") or {}
+            tool = part.get("tool", "tool")
+            state = part.get("state") or {}
+            title = state.get("title") or state.get("status") or ""
+            rendered = f"[{tool}] {title}".rstrip()
+            if rendered == self._last_tool_line:
+                self._tool_line_count += 1
+                return ""
+            prefix = self._finish_tool_line_run()
+            self._last_tool_line = rendered
+            self._tool_line_count = 1
+            return f"{prefix}\n{rendered}" if prefix else rendered
+
+        prefix = self._finish_tool_line_run()
+        rendered = ""
         if event.get("type") == "step_finish":
             part = event.get("part") or event
             tokens = part.get("tokens") or {}
@@ -189,18 +220,15 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
             for key, value in values.items():
                 if isinstance(value, (int, float)) and not isinstance(value, bool):
                     self.last_usage[key] = (self.last_usage[key] or 0) + value
-            return ""
-        part = event.get("part") or {}
-        if event.get("type") == "text":
-            return str(part.get("text", ""))
-        if event.get("type") in {"tool", "tool_use"}:
-            tool = part.get("tool", "tool")
-            state = part.get("state") or {}
-            title = state.get("title") or state.get("status") or ""
-            return f"[{tool}] {title}".rstrip()
-        if event.get("type") == "error":
-            return self._error_text(event)
-        return str(event.get("text", ""))
+        else:
+            part = event.get("part") or {}
+            if event.get("type") == "text":
+                rendered = str(part.get("text", ""))
+            elif event.get("type") == "error":
+                rendered = self._error_text(event)
+            else:
+                rendered = str(event.get("text", ""))
+        return f"{prefix}\n{rendered}" if prefix and rendered else (prefix or rendered)
 
     @staticmethod
     def _error_text(event: dict) -> str:

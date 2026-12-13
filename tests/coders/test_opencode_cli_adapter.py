@@ -466,6 +466,37 @@ class TestSnodoCloudProvider:
                 patch.object(adapter, "_resolve_binary_path", return_value="/usr/bin/opencode"):
             assert adapter._cli_major_version() == expected
 
+    def test_repeated_tool_lines_collapse_before_text(self, tmp_path):
+        adapter = OpenCodeCLIAdapter(model="", workspace=tmp_path)
+        adapter._begin_subprocess_run()
+        tool = {"type": "tool_use", "part": {"tool": "shell", "state": {"status": "shell"}}}
+        text = {"type": "text", "part": {"text": "Done"}}
+
+        rendered = [adapter._process_output_line(json.dumps(tool))]
+        rendered.extend(adapter._process_output_line(json.dumps(tool)) for _ in range(9))
+        rendered.append(adapter._process_output_line(json.dumps(text)))
+
+        assert rendered == ["[shell] shell"] + [""] * 9 + ["  (x10)\nDone"]
+
+    def test_repeated_tool_lines_flush_before_different_tool(self, tmp_path):
+        adapter = OpenCodeCLIAdapter(model="", workspace=tmp_path)
+        adapter._begin_subprocess_run()
+        shell = {"type": "tool", "part": {"tool": "shell", "state": {"status": "shell"}}}
+        patch = {"type": "tool", "part": {"tool": "patch", "state": {"status": "patch"}}}
+
+        assert adapter._process_output_line(json.dumps(shell)) == "[shell] shell"
+        assert adapter._process_output_line(json.dumps(shell)) == ""
+        assert adapter._process_output_line(json.dumps(patch)) == "  (x2)\n[patch] patch"
+
+    def test_single_tool_line_has_no_count_before_text(self, tmp_path):
+        adapter = OpenCodeCLIAdapter(model="", workspace=tmp_path)
+        adapter._begin_subprocess_run()
+        tool = {"type": "tool", "part": {"tool": "shell", "state": {"status": "shell"}}}
+        text = {"type": "text", "part": {"text": "Done"}}
+
+        assert adapter._process_output_line(json.dumps(tool)) == "[shell] shell"
+        assert adapter._process_output_line(json.dumps(text)) == "Done"
+
     def test_v2_events_are_rendered_and_usage_counted(self, tmp_path):
         adapter = OpenCodeCLIAdapter(model="", workspace=tmp_path)
         adapter._begin_subprocess_run()

@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Collapse repeated identical tool lines in the live coder log and show their count. Fixes #1690
 - Keep the AutoWork entry in the served automation guide and guard it with a test. Fixes #1689
 - Name the AutoWork standing order in the unattended automation guide. Fixes #1687
 - Point getting-started text at the AutoWork standing order. Fixes #1688
