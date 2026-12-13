@@ -1,7 +1,7 @@
 {
   "tasks": {
     "1.1_jira_package_scaffold": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f4dfd475d77a02ec"
@@ -30,5 +30,9 @@
       "depth": 0,
       "spec_hash": "e657246e70d9df24"
     }
+  },
+  "integration": {
+    "branch": "plan/snodo-tracker-jira/integration",
+    "base_sha": "898dc33860f6110b06bfa60982899abc8499d089"
   }
 }
