@@ -111,6 +111,20 @@ def test_existing_item_content_change_is_counted_once(tmp_path: Path, change_sta
     assert reconcile_plan(plan, tracker, store).unchanged == 6
 
 
+def test_status_change_updates_only_that_task(tmp_path: Path):
+    tracker, store = _setup(tmp_path)
+    reconcile_plan(_plan("in_progress"), tracker, store)
+    tracker.calls.clear()
+
+    result = reconcile_plan(_plan("completed"), tracker, store)
+
+    task = tracker.items[TrackerReference("task", "release:T-1")]
+    assert (result.created, result.updated, result.unchanged, result.failed) == (0, 1, 5, 0)
+    assert [call for call in tracker.calls if call[0] == "set_status"] == [
+        ("set_status", task, "completed")
+    ]
+
+
 def test_status_change_updates_task_and_wave(tmp_path: Path):
     tracker, store = _setup(tmp_path)
     reconcile_plan(_plan(), tracker, store)
