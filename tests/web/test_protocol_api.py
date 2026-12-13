@@ -24,6 +24,7 @@ def _valid_protocol():
     source = (Path(__file__).resolve().parents[2] / ".snodo" / "protocol.yml").read_text(encoding="utf-8")
     protocol = yaml.safe_load(source)
     producer = protocol["modes"][0]
+    producer["concurrency"] = 1
     producer["validators"] = ["security", "architecture"]
     second = dict(producer)
     second.update(mode_id="reviewer", name="Reviewer", tools=["read"], validators=["architecture"])
