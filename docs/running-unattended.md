@@ -50,6 +50,8 @@ from the project folder (see [following a run](following-a-run.md)).
 
 ## Named standing orders
 
+A named standing order is a phrase the operator can say to hand over a whole way of working. Each entry says what that phrase means.
+
 ### AutoWork
 
 When the operator says AutoWork is active or asks for AutoWork, re-read this
@@ -57,8 +59,7 @@ guide. Put all remaining work in a new queue of its own. Use the planning tools
 to draft the plans, waves, and tasks, then let them run one queue at a time.
 Arm the running-jobs poll every five minutes and the heartbeat every fifteen
 minutes, as the standing order above describes. When blocked, try to overcome
-the block by fixing forward; when that is not possible, move to the next ready
-work. Keep the trail described under [Leave a trail for the returning human](#leave-a-trail-for-the-returning-human)
+the block by fixing forward; when that is not possible, continue with independent tasks that can begin. Keep the trail described under [Leave a trail for the returning human](#leave-a-trail-for-the-returning-human)
 so the operator can pick up where it stands.
 
 AutoWork widens no permission: never push, tag, release, spend, or sign on the

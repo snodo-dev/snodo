@@ -84,6 +84,22 @@ def test_served_automation_topic_leads_with_keep_alive_standing_order():
     assert "every 15 minutes" in standing_order
 
 
+def test_served_automation_topic_names_the_autowork_standing_order():
+    topic = "automation"
+    exposed = next(
+        exposed
+        for exposed in _mode_exposures().values()
+        if topic in _served_topics(guide_menu(str(ROOT), exposed))
+    )
+    served = guide_text(str(ROOT), exposed, topic)
+    named = served.index("## Named standing orders")
+    notify = served.index("## Notify the operator")
+    keep_alive = served.index("## Keep the orchestration alive — standing order")
+    assert keep_alive < named < notify
+    assert "AutoWork" in served[named:notify]
+    assert "AutoWork" in guide_text(str(ROOT), exposed)
+
+
 def test_served_topic_links_resolve_to_documentation_pages():
     pages = _documented_pages()
     docs = ROOT / "docs"
