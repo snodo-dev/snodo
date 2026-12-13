@@ -19,7 +19,7 @@
       "spec_hash": "330a08a388a25396"
     },
     "3.1_rename_integrations_group": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f020cca8876acbb2"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/cli-naming-0-34/integration",
-    "base_sha": "64e1b293ff93898872f87d6cfa545a13b74c490b"
+    "base_sha": "3884eefdf734cd7a0b6cd0361a46c3fbe2ce327e"
   }
 }
