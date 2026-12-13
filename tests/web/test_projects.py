@@ -1,6 +1,11 @@
 from pathlib import Path
 
-from snodo.web.projects import Project, discover_projects, resolve_projects
+import pytest
+
+from snodo.web.projects import (
+    Project, ProjectResolutionError, discover_projects, resolve_explicit_projects,
+    resolve_projects, split_project_paths,
+)
 
 
 def make_project(path: Path) -> Path:
@@ -52,3 +57,49 @@ def test_resolve_projects_uses_cwd_only_when_roots_are_empty(tmp_path):
         Project(project.name, project.resolve())
     ]
     assert resolve_projects([], tmp_path / "outside") == []
+
+
+def test_split_project_paths_trims_ignores_empty_and_expands_tilde(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    assert split_project_paths(" ~/one, ,~/two ,, ") == [tmp_path / "one", tmp_path / "two"]
+
+
+def test_resolve_explicit_projects_uses_relative_paths_and_preserves_order(tmp_path):
+    first = make_project(tmp_path / "zeta")
+    second = make_project(tmp_path / "alpha")
+
+    assert resolve_explicit_projects(["zeta", "alpha"], cwd=tmp_path) == [
+        Project("zeta", first.resolve()), Project("alpha", second.resolve())
+    ]
+
+
+def test_resolve_explicit_projects_deduplicates_resolved_paths(tmp_path):
+    project = make_project(tmp_path / "app")
+
+    assert resolve_explicit_projects(["app", str(project)], cwd=tmp_path) == [
+        Project("app", project.resolve())
+    ]
+
+
+def test_resolve_explicit_projects_rejects_directory_without_snodo(tmp_path):
+    (tmp_path / "ordinary").mkdir()
+
+    with pytest.raises(ProjectResolutionError, match="ordinary.*not a Snodo project.*.snodo"):
+        resolve_explicit_projects(["ordinary"], cwd=tmp_path)
+
+
+def test_resolve_explicit_projects_rejects_missing_directory(tmp_path):
+    with pytest.raises(ProjectResolutionError, match="missing.*not a directory"):
+        resolve_explicit_projects(["missing"], cwd=tmp_path)
+
+
+def test_resolve_explicit_projects_rejects_empty_entries(tmp_path):
+    with pytest.raises(ProjectResolutionError, match="not a directory"):
+        resolve_explicit_projects(["  "], cwd=tmp_path)
+
+
+def test_resolve_explicit_projects_rejects_empty_list():
+    assert split_project_paths(" , , ") == []
+    with pytest.raises(ProjectResolutionError, match="No project directories"):
+        resolve_explicit_projects([])

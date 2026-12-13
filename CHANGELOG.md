@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Let the dashboard resolve explicitly named projects. Fixes #1694
 
 ## [0.33.4] — 2026-12-13
 - Log the coder model and its source for each plan task. Fixes #1692

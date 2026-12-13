@@ -61,3 +61,39 @@ def resolve_projects(
         return []
     path = Path(project_root).resolve()
     return [Project(path.name, path)]
+
+
+class ProjectResolutionError(ValueError):
+    """Raised when explicitly named dashboard projects cannot be resolved."""
+
+
+def split_project_paths(text: str) -> list[Path]:
+    """Split comma-separated project paths, expanding leading tildes."""
+    return [Path(entry.strip()).expanduser() for entry in text.split(",") if entry.strip()]
+
+
+def resolve_explicit_projects(
+    entries: Iterable[str | Path], cwd: str | Path | None = None
+) -> list[Project]:
+    """Resolve explicitly named project directories in input order."""
+    base = Path.cwd() if cwd is None else Path(cwd).expanduser()
+    projects: list[Project] = []
+    seen: set[Path] = set()
+    for raw_entry in entries:
+        entry = str(raw_entry)
+        path = Path(entry).expanduser()
+        if not path.is_absolute():
+            path = base / path
+        if not path.is_dir():
+            raise ProjectResolutionError(f"Project entry '{entry}' is not a directory")
+        if not (path / ".snodo").is_dir():
+            raise ProjectResolutionError(
+                f"Project entry '{entry}' is not a Snodo project: no .snodo directory"
+            )
+        resolved = path.resolve()
+        if resolved not in seen:
+            seen.add(resolved)
+            projects.append(Project(resolved.name, resolved))
+    if not projects:
+        raise ProjectResolutionError("No project directories were specified")
+    return projects
