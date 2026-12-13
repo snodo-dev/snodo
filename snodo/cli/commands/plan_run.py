@@ -16,7 +16,7 @@ from typing import Optional
 
 from snodo.core.interfaces import Task
 from snodo.config import ConfigManager, provider_env
-from snodo.coder_model_selection import format_coder_model_log_line, resolve_coder_model_with_source
+from snodo.coder_model_selection import format_coder_model_log_line, resolve_coder_model_with_source, select_coder_model_with_source
 from snodo.infrastructure.state import read_state
 from snodo.cli.commands import load_protocol
 from snodo.cli.commands import followup
@@ -516,6 +516,14 @@ def _session_for_task(args, planner, protocol, task_id: str):
     return session_manager.get_active_session(mode, project_root)
 
 
+def _sequential_task_model(planner, spec, model, model_source):
+    """Select a task-specific coder model unless the run has a pin."""
+    if model_source != "default":
+        return model, model_source
+    from snodo.infrastructure.config import load_llm_config
+    return select_coder_model_with_source(planner.project_root, spec, load_llm_config().coder, model)
+
+
 def _execute_wave_task(planner, args, protocol, model, wave_id, task_id, model_source="default") -> bool:
     """Execute a single task within a wave.
 
@@ -546,6 +554,8 @@ def _execute_wave_task(planner, args, protocol, model, wave_id, task_id, model_s
         return False
 
     spec = spec_file.read_text()
+
+    task_model, task_model_source = _sequential_task_model(planner, spec, model, model_source)
 
     status_data = planner.get_status(args.plan)
     tasks_status = status_data.get("tasks", {})
@@ -614,12 +624,13 @@ def _execute_wave_task(planner, args, protocol, model, wave_id, task_id, model_s
             session_manager = getattr(args, "session_manager", None)
             print(
                 f"  [{task_id}] resuming as retry (failure context found)\n"
-                f"{format_coder_model_log_line(model, model_source)}", flush=True,
+                f"{format_coder_model_log_line(task_model, task_model_source)}", flush=True,
             )
             start_mono, start_wall = time.monotonic(), time.time()
             from snodo.cli.commands.plan_retry import retry_args_with_replaced_spec
             failure = _resolve_failure_context(_session_for_task(args, planner, protocol, task_id), task_id)
             retry_args = retry_args_with_replaced_spec(retry_args, planner, args.plan, task_id, failure)
+            retry_args.model = task_model if task_model_source == "jev" else retry_args.model
             result = _retry_task(retry_args, task_id, project_root, session_manager)
             end_mono, end_wall = time.monotonic(), time.time()
             dur_str = _format_duration(end_mono - start_mono)
@@ -644,22 +655,16 @@ def _execute_wave_task(planner, args, protocol, model, wave_id, task_id, model_s
 
     status_entry = planner.get_status(args.plan).get("tasks", {}).get(task_id, {})
     module_id = status_entry.get("module_id") if isinstance(status_entry, dict) else None
-    task = Task(
-        id=task_id,
-        spec=spec,
-        module_id=module_id,
-        plan_name=args.plan,
-        plan_wave=str(wave_id),
-    )
+    task = Task(id=task_id, spec=spec, module_id=module_id, plan_name=args.plan, plan_wave=str(wave_id))
     print(
-        f"  [{task_id}] executing...\n{format_coder_model_log_line(model, model_source)}",
+        f"  [{task_id}] executing...\n{format_coder_model_log_line(task_model, task_model_source)}",
         flush=True,
     )
     start_mono = time.monotonic()
     start_wall = time.time()
     from snodo.cli.commands.plan_retry import fresh_start_args_for_plan_task
     args = fresh_start_args_for_plan_task(args, planner, protocol, task_id)
-    result = _execute_task(args, protocol, task, model)
+    result = _execute_task(args, protocol, task, task_model)
     end_mono = time.monotonic()
     end_wall = time.time()
     dur_str = _format_duration(end_mono - start_mono)
@@ -1144,11 +1149,7 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
             )
             return 1
         from snodo.compiler.verifier import verify_plan
-        verification = verify_plan(
-            plan_model,
-            plan_dir=plan_dir,
-            workspace_root=planner.project_root,
-        )
+        verification = verify_plan(plan_model, plan_dir=plan_dir, workspace_root=planner.project_root)
 
         if verification.warnings:
             print("Warnings:", file=sys.stderr)
@@ -1207,7 +1208,6 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
             print()
 
         from snodo.infrastructure.config import load_llm_config
-
         mode_ceiling = protocol.concurrency_for(active_mode) if hasattr(protocol, "concurrency_for") else 1
         llm_cfg = load_llm_config()
         operator_capacity = getattr(llm_cfg.coder, "concurrency", 1)
