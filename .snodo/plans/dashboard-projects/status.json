@@ -1,13 +1,13 @@
 {
   "tasks": {
     "1.1_named_projects_resolver": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5d2339de6d7d45f6"
     },
     "1.2_terminal_project_switcher": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3933723971188638"
@@ -30,5 +30,9 @@
       "depth": 0,
       "spec_hash": "0d88a1681b258d56"
     }
+  },
+  "integration": {
+    "branch": "plan/dashboard-projects/integration",
+    "base_sha": "660e987f2f8b965ead7288e3dcb535a9f29e6836"
   }
 }
