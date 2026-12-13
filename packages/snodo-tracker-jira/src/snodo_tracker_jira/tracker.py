@@ -43,6 +43,10 @@ class JiraTracker(Tracker):
         raw = f"{reference.kind}:{reference.id}".encode("utf-8")
         return _LABEL_PREFIX + hashlib.sha256(raw).hexdigest()
 
+    def _summary(self, reference: TrackerReference, title: str) -> str:
+        template = self.settings.title_formats.get(reference.kind, "{title}")
+        return template.format(title=title, reference=reference.id)[:255]
+
     def find_item(self, reference: TrackerReference) -> TrackerItem | None:
         remembered_key = self._created_by_reference.get((reference.kind, reference.id))
         if remembered_key is not None:
@@ -73,13 +77,11 @@ class JiraTracker(Tracker):
             if parent_item is None:
                 raise TrackerError("Jira parent item does not exist")
             parent_key = parent_item.key
-        template = self.settings.title_formats.get(reference.kind, "{title}")
-        formatted_title = template.format(title=title, reference=reference.id)
         labels = list(dict.fromkeys([_SNODO_LABEL, self._reference_label(reference), *self.settings.labels]))
         key = self._jira().create_issue(
             self.settings.project_key,
             self.settings.issue_types[reference.kind],
-            formatted_title,
+            self._summary(reference, title),
             parent_key,
             labels,
             self.settings.fields,
@@ -90,6 +92,32 @@ class JiraTracker(Tracker):
         self.set_status(result, status)
         self._add_remote_link(reference, result)
         return result
+
+    def update_item(
+        self,
+        item: TrackerItem,
+        reference: TrackerReference,
+        title: str,
+        description: str | None,
+        *,
+        dry_run: bool = False,
+    ) -> bool:
+        """Update changed content, preserving an unspecified description."""
+        client = self._jira()
+        summary = self._summary(reference, title)
+        current = client.read_issue_content(item.key)
+        summary_changed = current["summary"] != summary
+        description_changed = description is not None and current["description"] != client.description_payload(description)
+        if not summary_changed and not description_changed:
+            return False
+        if not dry_run:
+            fields: dict[str, str] = {}
+            if summary_changed:
+                fields["summary"] = summary
+            if description_changed and description is not None:
+                fields["description"] = description
+            client.update_issue(item.key, **fields)
+        return True
 
     def set_status(self, item: TrackerItem, status: TaskStatus) -> None:
         target = self.settings.status_mapping.get(status)
