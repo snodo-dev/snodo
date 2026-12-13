@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Plan and wave items in a tracker now follow the status of their tasks. Fixes #1725
 - Document tracker item content and the tracker plugin update operation. Fixes #1722
 - Keep Jira tracker item titles and descriptions up to date. Fixes #1723
 - Allow the Jira client to set and update issue descriptions. Fixes #1721

@@ -104,20 +104,20 @@ def test_existing_item_content_change_is_counted_once(tmp_path: Path, change_sta
 
     result = reconcile_plan(plan, tracker, store)
 
-    assert (result.created, result.updated, result.unchanged, result.failed) == (0, 1, 5, 0)
-    assert [call[0] for call in tracker.calls].count("set_status") == int(change_status)
+    assert (result.created, result.updated, result.unchanged, result.failed) == (0, 1 + int(change_status), 5 - int(change_status), 0)
+    assert [call[0] for call in tracker.calls].count("set_status") == 2 * int(change_status)
     assert [call[2] for call in tracker.calls if call[0] == "update_item"] == list(tracker.items)
     assert tracker.content[TrackerReference("task", "release:T-1")] == ("Compile", "Build the package")
     assert reconcile_plan(plan, tracker, store).unchanged == 6
 
 
-def test_status_change_updates_only_that_task(tmp_path: Path):
+def test_status_change_updates_task_and_wave(tmp_path: Path):
     tracker, store = _setup(tmp_path)
     reconcile_plan(_plan(), tracker, store)
     tracker.calls.clear()
     result = reconcile_plan(_plan("in_progress"), tracker, store)
-    assert result.updated == 1
-    assert [call[0] for call in tracker.calls].count("set_status") == 1
+    assert result.updated == 2
+    assert [call[0] for call in tracker.calls].count("set_status") == 2
 
 
 def test_missing_mapping_finds_existing_items_without_duplicates(tmp_path: Path):
@@ -182,11 +182,80 @@ def test_dry_run_reports_content_change_without_writing(tmp_path: Path):
 
     result = reconcile_plan(plan, tracker, store, dry_run=True)
 
-    assert (result.created, result.updated, result.unchanged, result.failed) == (0, 2, 4, 0)
+    assert (result.created, result.updated, result.unchanged, result.failed) == (0, 3, 3, 0)
     assert tracker.content == initial_content
     assert mapping_path.read_bytes() == initial_mapping
     assert [call[2] for call in tracker.calls] == list(tracker.items)
     assert all(call[0] == "update_item" and call[-1] is True for call in tracker.calls)
 
-    assert reconcile_plan(plan, tracker, store).updated == 2
+    assert reconcile_plan(plan, tracker, store).updated == 3
     assert tracker.content[TrackerReference("plan", "release")] == ("release", None)
+
+
+@pytest.mark.parametrize(
+    ("statuses", "expected"),
+    [
+        (["completed", "completed"], "completed"),
+        (["completed", "pending"], "in_progress"),
+        (["pending", "pending"], "pending"),
+        ([], "pending"),
+        (["errored", "in_progress", "completed"], "errored"),
+        (["blocked", "unmerged"], "blocked"),
+        (["unmerged", "in_progress"], "unmerged"),
+        (["errored", "blocked"], "errored"),
+        (["invalid", "completed"], "completed"),
+        (["invalid"], "pending"),
+    ],
+)
+def test_wave_and_plan_status_rollup(tmp_path: Path, statuses: list[str], expected: str):
+    tracker, store = _setup(tmp_path)
+    plan = {"name": "release", "waves": [{"id": "one", "tasks": [
+        {"id": str(i), "status": status} for i, status in enumerate(statuses)
+    ]}]}
+    result = reconcile_plan(plan, tracker, store)
+    ensures = {call[1]: call[4] for call in tracker.calls if call[0] == "ensure_item"}
+    assert ensures[TrackerReference("plan", "release")] == expected
+    assert ensures[TrackerReference("wave", "release:one")] == expected
+    assert result.failed == statuses.count("invalid")
+
+
+def test_rollup_uses_all_waves_and_resolved_task_statuses(tmp_path: Path):
+    tracker, store = _setup(tmp_path)
+    plan = {"name": "release", "statuses": {"a": "completed", "b": "errored"}, "waves": [
+        {"id": "one", "tasks": ["a", {"id": "b", "status": "pending"}]},
+        {"id": "two", "tasks": ["b"]},
+        {"id": "empty", "tasks": []},
+    ]}
+    reconcile_plan(plan, tracker, store)
+    ensures = {call[1]: call[4] for call in tracker.calls if call[0] == "ensure_item"}
+    assert ensures[TrackerReference("plan", "release")] == "errored"
+    assert ensures[TrackerReference("wave", "release:one")] == "in_progress"
+    assert ensures[TrackerReference("wave", "release:two")] == "errored"
+    assert ensures[TrackerReference("wave", "release:empty")] == "pending"
+
+
+def test_unchanged_rollup_does_not_set_plan_or_wave_status(tmp_path: Path):
+    tracker, store = _setup(tmp_path)
+    reconcile_plan(_plan(), tracker, store)
+    tracker.calls.clear()
+    reconcile_plan(_plan(), tracker, store)
+    parent_items = {item for ref, item in tracker.items.items() if ref.kind in {"plan", "wave"}}
+    assert not any(call[0] == "set_status" and call[1] in parent_items for call in tracker.calls)
+
+
+def test_wave_completion_sets_status_once(tmp_path: Path):
+    tracker, store = _setup(tmp_path)
+    plan = {"name": "release", "waves": [{"id": "one", "tasks": [
+        {"id": "a", "status": "in_progress"}, {"id": "b", "status": "completed"},
+    ]}]}
+    reconcile_plan(plan, tracker, store)
+    plan["waves"][0]["tasks"][0]["status"] = "completed"
+    tracker.calls.clear()
+    reconcile_plan(plan, tracker, store)
+    wave = tracker.items[TrackerReference("wave", "release:one")]
+    assert [call for call in tracker.calls if call[0] == "set_status" and call[1] == wave] == [
+        ("set_status", wave, "completed")
+    ]
+    tracker.calls.clear()
+    reconcile_plan(plan, tracker, store)
+    assert not any(call[0] == "set_status" for call in tracker.calls)
