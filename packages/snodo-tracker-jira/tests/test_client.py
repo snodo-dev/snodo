@@ -1,0 +1,71 @@
+import httpx
+import pytest
+
+from snodo_tracker_jira.client import JiraClient, JiraError, REST_PATHS
+
+
+@pytest.fixture(params=["cloud", "datacenter"])
+def setup_client(request):
+    flavor = request.param
+    seen = []
+    def handler(req):
+        seen.append(req)
+        if req.url.path.endswith("/transitions") and req.method == "GET":
+            return httpx.Response(200, json={"transitions": [{"id": "31", "to": {"name": "Done"}}]})
+        if req.url.path.endswith("/transitions"):
+            return httpx.Response(204)
+        if req.url.path.endswith("/remotelink"):
+            return httpx.Response(201, json={})
+        if req.method == "POST":
+            return httpx.Response(201, json={"key": "ABC-1"})
+        if req.url.path.endswith("/search"):
+            return httpx.Response(200, json={"issues": [{"key": "ABC-1", "fields": {"summary": "Task", "status": {"name": "Open"}}}]})
+        return httpx.Response(200, json={"key": "ABC-1", "self": "https://jira.example/rest/api/2/issue/ABC-1", "fields": {"status": {"name": "Open"}}})
+    credentials = ("person@example.com", "cloud-secret") if flavor == "cloud" else "dc-secret"
+    client = JiraClient("https://jira.example", flavor, credentials, httpx.MockTransport(handler))
+    yield client, seen, flavor
+    client.close()
+
+
+def test_operations(setup_client):
+    client, seen, flavor = setup_client
+    paths = REST_PATHS[flavor]
+    assert client.create_issue("ABC", "Task", "Task", "ABC-0", ["x"], {"priority": {"id": "2"}}) == "ABC-1"
+    assert client.find_issues_by_label("ABC", "x") == [{"key": "ABC-1", "summary": "Task", "status": "Open"}]
+    assert client.read_issue("ABC-1") == {"key": "ABC-1", "status": "Open", "url": "https://jira.example/browse/ABC-1"}
+    assert client.move_issue("ABC-1", "Done") is True
+    assert client.move_issue("ABC-1", "Missing") is False
+    client.add_remote_link("ABC-1", "https://example.org", "External")
+    assert [r.url.path for r in seen] == [paths["issues"], paths["search"], paths["issues"] + "/ABC-1", paths["transitions"].format(key="ABC-1"), paths["transitions"].format(key="ABC-1"), paths["transitions"].format(key="ABC-1"), paths["remote_link"].format(key="ABC-1")]
+    if flavor == "cloud":
+        assert seen[0].headers.get("authorization", "").startswith("Basic ")
+    else:
+        assert seen[0].headers["authorization"] == "Bearer dc-secret"
+
+
+@pytest.mark.parametrize("flavor,credential", [("cloud", ("user@example.com", "never-leak")), ("datacenter", "never-leak")])
+def test_http_errors_are_safe(flavor, credential):
+    def fail(_):
+        return httpx.Response(403, json={"errorMessages": ["denied never-leak"]})
+    client = JiraClient("https://jira.example", flavor, credential, httpx.MockTransport(fail))
+    try:
+        with pytest.raises(JiraError) as err:
+            client.read_issue("ABC-1")
+        for rendered in (str(err.value), repr(err.value)):
+            assert "HTTP 403" in rendered
+            assert "read issue" in rendered
+            assert "never-leak" not in rendered
+            assert "Authorization" not in rendered
+    finally:
+        client.close()
+
+
+def test_network_error_maps_to_jira_error():
+    def fail(_):
+        raise httpx.ReadTimeout("secret timeout")
+    client = JiraClient("https://jira.example", "datacenter", "secret", httpx.MockTransport(fail))
+    try:
+        with pytest.raises(JiraError, match="read issue.*network error"):
+            client.read_issue("ABC-1")
+    finally:
+        client.close()

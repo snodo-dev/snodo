@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 - Parse and validate Jira tracker settings. Fixes #1709
+- Add a small Jira REST client for the tracker plugin. Fixes #1710
 - Add the snodo-tracker-jira package skeleton. Fixes #1708
 - Document the model shown on usage lines. Fixes #1707
 - Show the model on each usage line. Fixes #1705
