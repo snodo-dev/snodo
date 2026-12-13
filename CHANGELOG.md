@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- List the tasks directory once when computing delivery metrics. Fixes #1699
 - Document dashboard `--projects` and the terminal project switcher. Fixes #1698
 - Explain dashboard modes, project selection, and options in `snodo dashboard --help`. Fixes #1697
 - Add `snodo dashboard --projects` to select projects in web and terminal dashboards. Fixes #1696

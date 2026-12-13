@@ -120,3 +120,36 @@ def test_efficiency_uses_recovery_start_and_unknown_timestamp_is_excluded(tmp_pa
 
     assert result["efficiency_tasks"] == 1
     assert result["efficiency"] == 0.5
+
+
+def test_efficiency_lists_task_directory_once(tmp_path, monkeypatch):
+    from snodo.web import flow
+
+    now = datetime(2025, 1, 3, 12, tzinfo=timezone.utc)
+    task_ids = ("recovered", "clean", "missing")
+    setup_plan(tmp_path, {task_id: "completed" for task_id in task_ids})
+    tasks = tmp_path / ".snodo" / "tasks"
+    landed = now.isoformat()
+    for task_id in task_ids:
+        write_json(tasks / task_id / "state.json", {
+            "started_at": "2025-01-03T10:00:00Z", "completed_at": landed,
+            **({"halt": {"attempts": {"total": 1}}} if task_id == "clean" else {}),
+        })
+    write_json(tasks / "recovered_fix_1" / "state.json", {"started_at": "2025-01-03T11:00:00Z"})
+    write_json(tasks / "missing_fix_1" / "state.json", {})
+
+    original_iterdir = type(tasks).iterdir
+    calls = 0
+
+    def counted_iterdir(path):
+        nonlocal calls
+        if path == tasks:
+            calls += 1
+        return original_iterdir(path)
+
+    monkeypatch.setattr(type(tasks), "iterdir", counted_iterdir)
+    result = flow.flow_metrics(tmp_path, 1, now)
+
+    assert calls == 1
+    assert result["efficiency_tasks"] == 2
+    assert result["efficiency"] == 0.75

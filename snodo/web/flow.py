@@ -43,13 +43,14 @@ def _timestamp(value: Any) -> datetime | None:
     return None
 
 
-def _task_records(root: Path) -> dict[str, dict[str, Any]]:
+def _task_records(root: Path, paths: list[Path] | None = None) -> dict[str, dict[str, Any]]:
     result = {}
-    tasks_dir = root / ".snodo" / "tasks"
-    try:
-        paths = [path for path in tasks_dir.iterdir() if path.is_dir()]
-    except OSError:
-        return result
+    if paths is None:
+        tasks_dir = root / ".snodo" / "tasks"
+        try:
+            paths = [path for path in tasks_dir.iterdir() if path.is_dir()]
+        except OSError:
+            return result
     for path in paths:
         if "_fix_" not in path.name:
             result[path.name] = _read(path / "state.json")
@@ -71,7 +72,7 @@ def _was_sent_back(task_dir: Path) -> bool:
     return bool(blocked_attempts(task_dir))
 
 
-def _send_back_moment(root: Path, task_id: str) -> tuple[bool, datetime | None]:
+def _send_back_moment(root: Path, task_id: str, task_paths: list[Path]) -> tuple[bool, datetime | None]:
     """Return whether history is known and the earliest recorded send-back."""
     task_dir = root / ".snodo" / "tasks" / task_id
     moments: list[datetime] = []
@@ -93,11 +94,8 @@ def _send_back_moment(root: Path, task_id: str) -> tuple[bool, datetime | None]:
             if stamp is None:
                 return False, None
             moments.append(stamp)
-    try:
-        fix_dirs = [path for path in (root / ".snodo" / "tasks").iterdir()
-                    if path.is_dir() and path.name.startswith(f"{task_id}_fix_")]
-    except OSError:
-        fix_dirs = []
+    fix_dirs = [path for path in task_paths
+                if path.name.startswith(f"{task_id}_fix_")]
     for fix_dir in fix_dirs:
         known = True
         stamp = _timestamp(_read(fix_dir / "state.json").get("started_at"))
@@ -130,7 +128,12 @@ def flow_metrics(project_path: str | Path, window_days: int, now: datetime | Non
     start = datetime.combine(first_day, datetime.min.time(), timezone.utc)
     tasks = DashboardDataProvider(str(root)).get_tasks("")
     statuses = [task for task in tasks if task.get("status") == "completed"]
-    states = _task_records(root)
+    tasks_dir = root / ".snodo" / "tasks"
+    try:
+        task_paths = [path for path in tasks_dir.iterdir() if path.is_dir()]
+    except OSError:
+        task_paths = []
+    states = _task_records(root, task_paths)
 
     completion_by_task: dict[str, datetime] = {}
     job_dir = root / ".snodo" / "jobs"
@@ -207,7 +210,7 @@ def flow_metrics(project_path: str | Path, window_days: int, now: datetime | Non
         started = _timestamp(states.get(task_id, {}).get("started_at"))
         if started is None:
             continue
-        known, send_back = _send_back_moment(root, task_id)
+        known, send_back = _send_back_moment(root, task_id, task_paths)
         if not known:
             continue
         flow_seconds = max(0.0, (completed - started).total_seconds())
