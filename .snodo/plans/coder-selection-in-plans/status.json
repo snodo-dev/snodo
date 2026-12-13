@@ -1,0 +1,32 @@
+{
+  "tasks": {
+    "1.1_selection_reports_source": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c08857e63e976820"
+    },
+    "2.1_sequential_tasks_use_selection": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3061e6832ca50bc1"
+    },
+    "3.1_parallel_tasks_use_selection": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c17d93f99e449929"
+    },
+    "3.2_coder_selection_docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "997a1abe5f0c73c4"
+    }
+  },
+  "integration": {
+    "branch": "plan/coder-selection-in-plans/integration",
+    "base_sha": "178454f322b66671574f212c2db1a6f65190473f"
+  }
+}

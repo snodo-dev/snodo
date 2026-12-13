@@ -1,0 +1,20 @@
+intent: 'Let the Jev model selector choose the coder for each plan task when model
+  selection lists coder and nothing pins the model, and show the choice in the job
+  log as source: jev.'
+name: coder-selection-in-plans
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_selection_reports_source
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_sequential_tasks_use_selection
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_parallel_tasks_use_selection
+  - 3.2_coder_selection_docs
