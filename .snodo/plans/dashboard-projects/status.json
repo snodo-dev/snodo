@@ -19,13 +19,13 @@
       "spec_hash": "018b513405d9b522"
     },
     "3.1_dashboard_help_text": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "94cd61a4d878193e"
     },
     "3.2_dashboard_projects_docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "0d88a1681b258d56"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/dashboard-projects/integration",
-    "base_sha": "0af7b4deff5e96c15893ef836403fd9517695fa6"
+    "base_sha": "37448157e7acee5809a8cfbadad050e449c29667"
   }
 }
