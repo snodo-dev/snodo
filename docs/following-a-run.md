@@ -105,6 +105,15 @@ coder: 20 | 8 | 2.0s | 4.0 C
 total: 30 | 13 | 3.0s | 4.3 C
 ```
 
+When a role uses more than one model, its usage appears on one line per model,
+labelled `role (model)`. The dashboard task detail shows the same split in a
+Model column. Runs whose usage records name no model look as they did before:
+
+```text
+Usage: role | input tokens | output tokens | model time | output tok/s
+coder (m5/qwen4): 20 | 4 | 2.0s | 2.0 C
+```
+
 A recon summary uses the recon agents' model names as roles; an agent without
 token or timing data can still appear:
 

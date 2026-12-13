@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document the model shown on usage lines. Fixes #1707
 - Show the model on each usage line. Fixes #1705
 - Show the model on each row of the dashboard usage table. Fixes #1706
 - Add per-model rows to the usage summary. Fixes #1704
