@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Run the Jira tracker through the shared tracker conformance suite. Fixes #1712
 - Sync Snodo plans to Jira. Fixes #1711
 - Parse and validate Jira tracker settings. Fixes #1709
 - Add a small Jira REST client for the tracker plugin. Fixes #1710
