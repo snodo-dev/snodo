@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "packages/snodo-core/src"))
+sys.path.insert(0, str(ROOT / "packages/snodo-tools/src"))
+sys.path.insert(0, str(ROOT / "packages/snodo-tracker-jira/src"))
+
+from snodo.trackers.base import TrackerError
+from snodo_tracker_jira.settings import parse_settings
+
+BASE = {"site": "https://example.atlassian.net/", "project_key": "ABC1"}
+
+
+def test_defaults_and_inferred_flavors():
+    settings = parse_settings(BASE)
+    assert settings.site == "https://example.atlassian.net"
+    assert settings.flavor == "cloud"
+    assert dict(settings.issue_types) == {"plan": "Epic", "wave": "Task", "task": "Sub-task"}
+    assert dict(settings.title_formats) == {"plan": "{title}", "wave": "{title}", "task": "{title}"}
+    assert settings.status_mapping == {}
+    assert settings.labels == () and settings.fields == {}
+    assert parse_settings({**BASE, "site": "https://jira.example.org"}).flavor == "datacenter"
+
+
+@pytest.mark.parametrize(("updates", "setting"), [
+    ({"site": "http://example.com"}, "site"),
+    ({"site": "https://u:p@example.com"}, "site"),
+    ({"site": "https://example.com/?token=x"}, "site"),
+    ({"project_key": "abc"}, "project_key"),
+    ({"flavor": "server"}, "flavor"),
+    ({"issue_types": []}, "issue_types"),
+    ({"status_mapping": []}, "status_mapping"),
+    ({"title_formats": {"task": "{bad}"}}, "title_formats"),
+    ({"labels": "oops"}, "labels"),
+    ({"fields": []}, "fields"),
+    ({"email": "not-an-email"}, "email"),
+    ({"token": "secret-token"}, "token"),
+])
+def test_invalid_settings_name_the_setting(updates, setting):
+    with pytest.raises(TrackerError, match=setting):
+        parse_settings({**BASE, **updates})
+
+
+def test_resolves_env_and_command_references_late(monkeypatch):
+    monkeypatch.setenv("JIRA_EMAIL", "user@example.com")
+    monkeypatch.setenv("JIRA_API_TOKEN", "hidden-token")
+    settings = parse_settings(BASE)
+    assert settings.token_reference == "env:JIRA_API_TOKEN"
+    email, token = settings.resolve_credentials()
+    assert (email, token) == ("user@example.com", "hidden-token")
+    command_settings = parse_settings({**BASE, "token": "command:printf command-token"})
+    assert command_settings.resolve_credentials()[1] == "command-token"
+
+
+def test_credentials_not_in_repr_or_resolution_errors(monkeypatch):
+    monkeypatch.delenv("JIRA_API_TOKEN", raising=False)
+    settings = parse_settings({**BASE, "email": "user@example.com", "token": "env:JIRA_API_TOKEN"})
+    assert "hidden-token" not in repr(settings)
+    with pytest.raises(TrackerError) as error:
+        settings.resolve_credentials()
+    assert "JIRA_API_TOKEN" in str(error.value)
+    assert "hidden-token" not in str(error.value)
+
+
+def test_datacenter_needs_only_token(monkeypatch):
+    monkeypatch.setenv("PAT", "personal-token")
+    settings = parse_settings({**BASE, "site": "https://jira.example.org", "token": "env:PAT"})
+    assert settings.resolve_credentials() == (None, "personal-token")
