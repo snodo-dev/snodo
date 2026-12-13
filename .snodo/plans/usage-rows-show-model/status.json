@@ -7,13 +7,13 @@
       "spec_hash": "754849e179d9a41a"
     },
     "2.1_usage_lines_show_model": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "65c1ea75dc58f673"
     },
     "2.2_dashboard_usage_table_model": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "fed47282ce9651f2"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/usage-rows-show-model/integration",
-    "base_sha": "f39410e84a9bd75b439b8606b61a145578bfe36b"
+    "base_sha": "47087dcea80bc9850a47b4885f5a3be716f78597"
   }
 }
