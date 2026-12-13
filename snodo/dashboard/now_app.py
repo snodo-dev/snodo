@@ -106,6 +106,7 @@ class NowApp(App[None]):
         self.snapshot: dict = {}
         self.frozen = False
         self._refreshing = False
+        self._refreshing_project: str | None = None
         self._failure_notified = False
         self._filter_text = ""
         self._delivery_days = 7
@@ -171,11 +172,17 @@ class NowApp(App[None]):
             self._dashboard_query("#stats-view", StatsView).update("Loading stats…")
             self._maybe_request_stats(force=True)
 
-    @work(thread=True, exclusive=True, group="snapshot")
     def _request_snapshot(self) -> None:
-        self._snapshot_request_id += 1
-        request_id = self._snapshot_request_id
         root = self.project_root
+        if self._refreshing and self._refreshing_project == root:
+            return
+        self._refreshing = True
+        self._refreshing_project = root
+        self._snapshot_request_id += 1
+        self._run_snapshot(self._snapshot_request_id, root)
+
+    @work(thread=True, group="snapshot")
+    def _run_snapshot(self, request_id: int, root: str) -> None:
         try:
             snapshot = build_snapshot(root)
         except Exception as exc:
@@ -187,6 +194,9 @@ class NowApp(App[None]):
         if exc is None:
             exc = request_id
             request_id = self._snapshot_request_id
+        if request_id == self._snapshot_request_id:
+            self._refreshing = False
+            self._refreshing_project = None
         if request_id != self._snapshot_request_id:
             return
         if not self._failure_notified:
@@ -197,6 +207,9 @@ class NowApp(App[None]):
         if snapshot is None:
             snapshot = request_id
             request_id = self._snapshot_request_id
+        if request_id == self._snapshot_request_id:
+            self._refreshing = False
+            self._refreshing_project = None
         if request_id != self._snapshot_request_id:
             return
         self.snapshot = snapshot

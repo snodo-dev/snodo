@@ -10,6 +10,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 - List the tasks directory once when computing delivery metrics. Fixes #1699
 - Find each task's coder in one pass when building the dashboard liveness view. Fixes #1701
+- Show the terminal dashboard on large projects when a refresh takes longer than two seconds. Fixes #1700
 - Document dashboard `--projects` and the terminal project switcher. Fixes #1698
 - Explain dashboard modes, project selection, and options in `snodo dashboard --help`. Fixes #1697
 - Add `snodo dashboard --projects` to select projects in web and terminal dashboards. Fixes #1696
