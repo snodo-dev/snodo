@@ -138,6 +138,26 @@ def test_snapshot_assembles_phase_and_idle(snapshot_project):
     assert row.alive() is True  # pid == this test process
 
 
+def test_snapshot_coder_hints_are_indexed_from_audit_tail(project):
+    now = time.time()
+    for task_id in ("task_alpha", "task_beta", "task_gamma"):
+        _write_task_state(project, task_id, {
+            "task_id": task_id, "status": "running", "started_at": now, "usage": [],
+        })
+    _write_audit(project, [
+        _audit_line(0, "dispatch", "task_alpha", now - 40, coder="old-coder"),
+        _audit_line(1, "dispatch", "task_beta", now - 30, coder="beta-coder"),
+        _audit_line(2, "dispatch", "task_missing", now - 20, coder="no-directory-coder"),
+        _audit_line(3, "dispatch", "task_alpha", now - 10, coder="latest-coder"),
+    ])
+
+    rows = {row.run_id: row for row in collect_snapshot(str(project))["runs_all"]}
+
+    assert rows["task_alpha"].coder_hint == "latest-coder"
+    assert rows["task_beta"].coder_hint == "beta-coder"
+    assert rows["task_gamma"].coder_hint == ""
+
+
 def test_provider_liveness_cells(snapshot_project):
     """The pane cells answer the operator's questions at a glance."""
     provider = DashboardDataProvider(str(snapshot_project))

@@ -569,8 +569,14 @@ def collect_snapshot(project_root: str, now: Optional[float] = None) -> dict:
     notes.extend(audit_notes)
 
     by_task: dict = {}
+    coder_by_task: dict = {}
     recent_events: List[dict] = []
     for event in events:
+        data = event.get("data") if isinstance(event.get("data"), dict) else {}
+        task_ref = str(data.get("task_ref") or "")
+        if task_ref and data.get("coder"):
+            coder_by_task[task_ref] = str(data["coder"])
+
         marker = _audit_marker(event)
         if marker is None:
             continue
@@ -607,12 +613,7 @@ def collect_snapshot(project_root: str, now: Optional[float] = None) -> dict:
             markers = list(by_task.get(entry.name, []))
             markers.extend(_usage_markers(state))
             count, cost, partial, tokens = _summarize_usage(state)
-            coder = ""
-            for event in reversed(events):
-                data = event.get("data") if isinstance(event.get("data"), dict) else {}
-                if data.get("task_ref") == entry.name and data.get("coder"):
-                    coder = str(data["coder"])
-                    break
+            coder = coder_by_task.get(entry.name, "")
             runs.append(RunRow(
                 kind="task",
                 run_id=entry.name,
