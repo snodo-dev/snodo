@@ -9,6 +9,8 @@ from urllib.parse import quote
 import httpx
 from snodo.trackers.base import TrackerError
 
+from snodo_tracker_jira.adf import to_adf
+
 Flavor = Literal["cloud", "datacenter"]
 REQUEST_TIMEOUT = 20.0
 MAX_SEARCH_PAGES = 100
@@ -80,6 +82,7 @@ class JiraClient:
         parent_key: str | None = None,
         labels: list[str] | None = None,
         extra_fields: Mapping[str, Any] | None = None,
+        description: str | None = None,
     ) -> str:
         fields: dict[str, Any] = {
             "project": {"key": project_key},
@@ -91,8 +94,32 @@ class JiraClient:
         if labels is not None:
             fields["labels"] = labels
         fields.update(extra_fields or {})
+        if description is not None:
+            fields["description"] = self.description_payload(description)
         result = self._request("create issue", "POST", self._path("issues"), json={"fields": fields})
         return str(result["key"])
+
+    def description_payload(self, text: str) -> dict[str, Any] | str:
+        """Encode plain text in the format required by this Jira flavor."""
+        return to_adf(text) if self.flavor == "cloud" else text
+
+    def update_issue(self, key: str, summary: str | None = None, description: str | None = None) -> None:
+        """Update only the supplied issue text fields."""
+        fields: dict[str, Any] = {}
+        if summary is not None:
+            fields["summary"] = summary
+        if description is not None:
+            fields["description"] = self.description_payload(description)
+        self._request("update issue", "PUT", f"{self._path('issues')}/{quote(key, safe='')}", json={"fields": fields})
+
+    def read_issue_content(self, key: str) -> dict[str, Any]:
+        """Return Jira's unmodified summary and description fields."""
+        result = self._request(
+            "read issue content", "GET", f"{self._path('issues')}/{quote(key, safe='')}",
+            params={"fields": "summary,description"},
+        )
+        fields = result["fields"]
+        return {"summary": fields["summary"], "description": fields["description"]}
 
     def find_issues_by_label(self, project_key: str, label: str) -> list[dict[str, str]]:
         params: dict[str, str | int] = {

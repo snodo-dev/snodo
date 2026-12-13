@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 
@@ -8,6 +10,7 @@ from snodo_tracker_jira.client import JiraClient, JiraError, REST_PATHS
 def setup_client(request):
     flavor = request.param
     seen = []
+    fields = {"summary": "Task", "description": None, "status": {"name": "Open"}}
     def handler(req):
         seen.append(req)
         if req.url.path.endswith("/transitions") and req.method == "GET":
@@ -17,13 +20,17 @@ def setup_client(request):
         if req.url.path.endswith("/remotelink"):
             return httpx.Response(201, json={})
         if req.method == "POST":
+            fields.update(json.loads(req.content)["fields"])
             return httpx.Response(201, json={"key": "ABC-1"})
+        if req.method == "PUT":
+            fields.update(json.loads(req.content)["fields"])
+            return httpx.Response(204)
         if req.url.path.endswith("/search") or req.url.path.endswith("/search/jql"):
             payload = {"issues": [{"key": "ABC-1", "fields": {"summary": "Task", "status": {"name": "Open"}}}]}
             if flavor == "cloud":
                 payload.update({"nextPageToken": None, "isLast": True})
             return httpx.Response(200, json=payload)
-        return httpx.Response(200, json={"key": "ABC-1", "self": "https://jira.example/rest/api/2/issue/ABC-1", "fields": {"status": {"name": "Open"}}})
+        return httpx.Response(200, json={"key": "ABC-1", "self": "https://jira.example/rest/api/2/issue/ABC-1", "fields": fields})
     credentials = ("person@example.com", "cloud-secret") if flavor == "cloud" else "dc-secret"
     client = JiraClient("https://jira.example", flavor, credentials, httpx.MockTransport(handler))
     yield client, seen, flavor
@@ -94,3 +101,39 @@ def test_cloud_search_follows_next_page_token():
 def test_datacenter_search_path_is_unchanged():
     assert REST_PATHS["datacenter"]["search"] == "/rest/api/2/search"
     assert REST_PATHS["cloud"]["search"] == "/rest/api/3/search/jql"
+
+
+def test_issue_content_create_and_update(setup_client):
+    client, seen, flavor = setup_client
+    text = "Some intent.\n\n- First\n- Second"
+    payload = client.description_payload(text)
+    assert isinstance(payload, dict if flavor == "cloud" else str)
+    assert client.create_issue("ABC", "Task", "Original", description=text) == "ABC-1"
+    assert json.loads(seen[-1].content)["fields"]["description"] == payload
+    assert client.read_issue_content("ABC-1") == {"summary": "Original", "description": payload}
+    assert seen[-1].url.params["fields"] == "summary,description"
+    client.update_issue("ABC-1", summary="Changed")
+    assert json.loads(seen[-1].content) == {"fields": {"summary": "Changed"}}
+    assert client.read_issue_content("ABC-1") == {"summary": "Changed", "description": payload}
+    client.update_issue("ABC-1", description="")
+    assert json.loads(seen[-1].content) == {"fields": {"description": client.description_payload("")}}
+    assert client.read_issue_content("ABC-1") == {"summary": "Changed", "description": client.description_payload("")}
+    client.update_issue("ABC-1", summary="", description="New text")
+    assert json.loads(seen[-1].content) == {"fields": {"summary": "", "description": client.description_payload("New text")}}
+    assert seen[-1].url.path == REST_PATHS[flavor]["issues"] + "/ABC-1"
+
+
+@pytest.mark.parametrize("method", ["update", "content"])
+def test_new_operations_redact_errors(method):
+    def fail(_):
+        return httpx.Response(403, json={"errorMessages": ["denied secret"]})
+    client = JiraClient("https://jira.example", "datacenter", "secret", httpx.MockTransport(fail))
+    try:
+        with pytest.raises(JiraError) as err:
+            if method == "update":
+                client.update_issue("ABC-1", description="text")
+            else:
+                client.read_issue_content("ABC-1")
+        assert "secret" not in str(err.value)
+    finally:
+        client.close()

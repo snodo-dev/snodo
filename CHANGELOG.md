@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Allow the Jira client to set and update issue descriptions. Fixes #1721
 - Document Jev coder selection in plan and queue runs and explain the coder model log sources. Fixes #1717
 - Select and run parallel plan tasks with each task’s Jev-selected coder model. Fixes #1718
 - Use the Jira Cloud search/jql endpoint in the Jira tracker. Fixes #1716
