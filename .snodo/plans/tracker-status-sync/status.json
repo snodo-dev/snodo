@@ -13,7 +13,7 @@
       "spec_hash": "a1cb88dbf6efacb2"
     },
     "2.1_tracker_status_docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9883259d571e4c9c"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/tracker-status-sync/integration",
-    "base_sha": "4a6a587eaaa566bea8ad9ed157823db936ad0824"
+    "base_sha": "29ae928c07cdf990204f8e06ffc3790afe8b91a1"
   }
 }
