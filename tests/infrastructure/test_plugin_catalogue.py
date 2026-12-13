@@ -52,3 +52,13 @@ def test_catalogue_entries_match_workspace_package_metadata() -> None:
         project = package_metadata[plugin.distribution]["project"]
         assert project["name"] == plugin.distribution
         assert plugin.entry_point_group in project.get("entry-points", {})
+
+
+def test_jira_tracker_is_available_in_catalogue() -> None:
+    plugin = get_plugin("jira")
+
+    assert plugin is not None
+    assert plugin.distribution == "snodo-tracker-jira"
+    assert plugin.entry_point_group == "snodo.trackers"
+    assert plugin.description == "Jira tracker for synchronizing Snodo plans."
+    assert plugin.bundled is False

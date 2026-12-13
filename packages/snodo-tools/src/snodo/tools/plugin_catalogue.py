@@ -32,6 +32,13 @@ PLUGINS: tuple[Plugin, ...] = (
         bundled=False,
     ),
     Plugin(
+        name="jira",
+        distribution="snodo-tracker-jira",
+        entry_point_group="snodo.trackers",
+        description="Jira tracker for synchronizing Snodo plans.",
+        bundled=False,
+    ),
+    Plugin(
         name="jev",
         distribution="snodo-validator-tool-jev",
         entry_point_group="snodo.validator_tools",
