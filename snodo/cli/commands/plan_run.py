@@ -734,12 +734,6 @@ def _execute_wave_tasks_concurrent(
     mode = getattr(args, "mode", None) or state.current_mode or protocol.initial_mode
     mode_obj = protocol.get_mode(mode)
     mode_coder = getattr(mode_obj, "coder", None) if mode_obj else None
-    coder = resolve_coder_name(
-        model=model,
-        mode_coder=mode_coder,
-        cli_coder=getattr(args, "coder", None),
-        use_mock=getattr(args, "mock", False),
-    )
 
     wave_failed = False
     active_jobs: dict[str, str] = {}  # job_id -> task_id
@@ -821,6 +815,15 @@ def _execute_wave_tasks_concurrent(
             continue
 
         spec = spec_file.read_text()
+        task_model, task_model_source = _sequential_task_model(
+            planner, spec, model, model_source
+        )
+        task_coder = resolve_coder_name(
+            model=task_model,
+            mode_coder=mode_coder,
+            cli_coder=getattr(args, "coder", None),
+            use_mock=getattr(args, "mock", False),
+        )
         tasks_status = planner.get_status(args.plan).get("tasks", {})
         if _task_is_unmerged(tasks_status, task_id):
             if _correct_stale_unmerged(planner, args, task_id, spec):
@@ -887,8 +890,8 @@ def _execute_wave_tasks_concurrent(
             "task_id": task_id,
             "description": spec,
             "protocol": args.protocol,
-            "model": model,
-            "coder": coder,
+            "model": task_model,
+            "coder": task_coder,
             "mode": mode,
             "mock": getattr(args, "mock", False),
             "verbose": getattr(args, "verbose", False),
@@ -911,7 +914,7 @@ def _execute_wave_tasks_concurrent(
             task_args["resume"] = args.resume
 
         try:
-            print(format_coder_model_log_line(model, model_source), flush=True)
+            print(format_coder_model_log_line(task_model, task_model_source), flush=True)
             task_start_mono[task_id], task_start_wall[task_id] = time.monotonic(), time.time()
             job_id = manager.submit(task_args)
             active_jobs[job_id] = task_id
