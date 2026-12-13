@@ -49,7 +49,7 @@ started with `snodo dashboard --web`.
 coder model: openai/gpt-4.1-mini (source: default)
 ```
 
-Before the coder starts each plan task, the live output prints its model and source. `cli` means the command line named the model, `pinned` means the protocol mode pins it, and `default` means the configured coder default; this line repeats when a task is retried or recovered.
+Before the coder starts each plan task, the live output prints its model and source. `cli` means the command line named the model; `pinned` means the protocol mode pins it; `jev` means Jev chose from the configured coder candidates using the task text; and `default` means the configured coder default was used, including when Jev could not decide. Jev selection is skipped for a CLI override or mode pin, and a failed decision falls back to the default with a warning. This line repeats when a task is retried or recovered.
 
 The cloud live-view host follows the configured cloud liveness/app URL; it is
 not the MCP server's host. Cloud live view requires cloud sync configuration

@@ -188,10 +188,12 @@ llm:
 
 For validators, Jev chooses separately for each eligible validator and task from
 `llm.validator.models`. For the coder, Jev chooses from `llm.coder.models` once
-per task; that choice stays in effect across retries. Candidate entries for
-coder, recon, and validators may be model names or mappings with `model` and an
-optional `note`. Jev receives the note when present; otherwise it receives the
-model's models.dev description line.
+per task, using the task text; in plan and queue runs this applies to each task,
+including sequential and parallel plan tasks. The choice stays in effect across
+retries. Coder selection is skipped when `--model` or the active mode pins a
+coder model. Candidate entries for coder, recon, and validators may be model
+names or mappings with `model` and an optional `note`. Jev receives the note
+when present; otherwise it receives the model's models.dev description line.
 
 The effective model precedence is: an authorized `set_model` override, a model
 pinned on the validator, Jev selection, then `llm.validator.model` (or the
@@ -200,7 +202,7 @@ override are not selected. If Jev cannot decide, Snodo uses
 `llm.validator.model` and prints one warning per validation pass. The coder
 precedence is `--model`, the mode's `coder_config.model`, Jev selection,
 `llm.coder.model`, then the default model. If Jev cannot decide, Snodo uses
-`llm.coder.model` or the default and prints a yellow warning. With
+`llm.coder.model` or the default model and prints a yellow warning. With
 `scorer: shadow`, eligible Jev decisions are compared locally with a history-based
 scorer and appended to `.snodo/model_selection_shadow.jsonl` by activity. A
 coder activity appears in `snodo models shadow-report` once coder records exist.
