@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Name the integration MCP tools `integration_list` and `integration_run`. Fixes #1683
 - Document tracker sync across enabled targets and its per-target JSON output. Fixes #1682
 - Document plugin operations, configured targets, tracker conformance testing, and credential handling for integration authors. Fixes #1680
 - Document integration target fields, defaults, uniqueness, project settings, and credential placement. Fixes #1681

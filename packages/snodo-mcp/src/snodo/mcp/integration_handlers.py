@@ -18,7 +18,7 @@ class IntegrationToolHandler:
 
         raise MCPError(message)
 
-    def handle_integrations_list(self, arguments: dict[str, Any]) -> dict[str, Any]:
+    def handle_integration_list(self, arguments: dict[str, Any]) -> dict[str, Any]:
         from snodo.mcp.integrations_overview import integrations_overview
 
         overview = integrations_overview(self.project_root)
@@ -36,13 +36,13 @@ class IntegrationToolHandler:
             ]
         return overview
 
-    def handle_integrations_run(self, arguments: dict[str, Any]) -> dict[str, Any]:
+    def handle_integration_run(self, arguments: dict[str, Any]) -> dict[str, Any]:
         from snodo.integrations.contracts import get_operation
 
         category = arguments.get("category")
         operation = arguments.get("operation")
         if not isinstance(category, str) or not isinstance(operation, str):
-            self._error("integrations_run requires string category and operation")
+            self._error("integration_run requires string category and operation")
         try:
             get_operation(category, operation)
         except ValueError as exc:
@@ -77,6 +77,6 @@ class IntegrationToolHandler:
 
     def tool_handlers(self) -> dict[str, Any]:
         return {
-            "integrations_list": self.handle_integrations_list,
-            "integrations_run": self.handle_integrations_run,
+            "integration_list": self.handle_integration_list,
+            "integration_run": self.handle_integration_run,
         }

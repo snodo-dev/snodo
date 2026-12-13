@@ -483,7 +483,7 @@ errors or other returned diagnostics.
 
 ### Registration and verification
 
-MCP clients can inspect configured integrations with `integrations_list` and run operations through `integrations_run`. For tracker sync, omit target selectors to run every enabled tracker, or pass `plugin` / `plugin:name` selectors to choose targets. Each target has an independent result, and `dry_run=true` writes no mappings.
+MCP clients can inspect configured integrations with `integration_list` and run operations through `integration_run`. For tracker sync, omit target selectors to run every enabled tracker, or pass `plugin` / `plugin:name` selectors to choose targets. Each target has an independent result, and `dry_run=true` writes no mappings.
 
 Register the tracker class in the `snodo.trackers` entry-point group:
 
