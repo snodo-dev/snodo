@@ -76,6 +76,7 @@ class NowApp(App[None]):
         Binding("a", "gate_all", "All send-backs", priority=True),
         Binding("5", "tab('stats')", "Stats", priority=True),
         Binding("w", "window", "Window", priority=True),
+        Binding("p", "next_project", "Project", priority=True),
         Binding("o", "open_task", "Open", priority=True),
         Binding("s", "jump", "Jump to ID", priority=True),
         Binding("c", "recons", "Recons", priority=True),
@@ -88,12 +89,19 @@ class NowApp(App[None]):
         Binding("q", "quit", "Quit", priority=True),
     ]
 
-    def __init__(self, project_root: Optional[str] = None, **kwargs):
+    def __init__(self, project_root: Optional[str] = None, project_roots: Optional[list[str]] = None, **kwargs):
         super().__init__(**kwargs)
-        if project_root is None:
-            from snodo.infrastructure.paths import resolve_project_root
-            project_root = str(resolve_project_root() or Path.cwd())
-        self.project_root = project_root
+        if project_roots is None:
+            if project_root is None:
+                from snodo.infrastructure.paths import resolve_project_root
+                project_root = str(resolve_project_root() or Path.cwd())
+            project_roots = [project_root]
+        if not project_roots:
+            raise ValueError("project_roots must contain at least one project root")
+        self.project_roots = [str(root) for root in project_roots]
+        self._active_project_index = 0
+        self._snapshot_request_id = 0
+        self.project_root = self.project_roots[0]
         self.browser_link = BrowserLink()
         self.snapshot: dict = {}
         self.frozen = False
@@ -113,7 +121,7 @@ class NowApp(App[None]):
     def compose(self) -> ComposeResult:
         with Horizontal(id="dashboard-header"):
             yield StateChip(id="state-chip")
-            yield Static(Path(self.project_root).name or self.project_root, id="project-name")
+            yield Static(self._project_label(), id="project-name")
         with TabbedContent(initial="now", id="dashboard-tabs"):
             with TabPane("Now", id="now"):
                 yield NowView()
@@ -134,26 +142,63 @@ class NowApp(App[None]):
         self.set_interval(1, self._maybe_request_delivery)
         self.set_interval(1, self._maybe_request_stats)
 
+    def _project_label(self) -> str:
+        name = Path(self.project_root).name or self.project_root
+        if len(self.project_roots) > 1:
+            return f"{name} ({self._active_project_index + 1}/{len(self.project_roots)})"
+        return name
+
+    def action_next_project(self) -> None:
+        if len(self.project_roots) < 2:
+            return
+        self._active_project_index = (self._active_project_index + 1) % len(self.project_roots)
+        self.project_root = self.project_roots[self._active_project_index]
+        self._snapshot_request_id += 1
+        self.snapshot = {}
+        self._delivery_data = None
+        self._stats_data = None
+        self._delivery_request_id += 1
+        self._stats_request_id += 1
+        self._delivery_last_requested = 0.0
+        self._stats_last_requested = 0.0
+        self._dashboard_query("#project-name", Static).update(self._project_label())
+        self._apply_snapshot({})
+        self._request_snapshot()
+        if self._dashboard_query("#dashboard-tabs", TabbedContent).active == "delivery":
+            self._dashboard_query("#delivery-view", DeliveryView).update("Loading delivery…")
+            self._maybe_request_delivery(force=True)
+        if self._dashboard_query("#dashboard-tabs", TabbedContent).active == "stats":
+            self._dashboard_query("#stats-view", StatsView).update("Loading stats…")
+            self._maybe_request_stats(force=True)
+
     @work(thread=True, exclusive=True, group="snapshot")
     def _request_snapshot(self) -> None:
-        if self._refreshing:
-            return
-        self._refreshing = True
+        self._snapshot_request_id += 1
+        request_id = self._snapshot_request_id
+        root = self.project_root
         try:
-            snapshot = build_snapshot(self.project_root)
+            snapshot = build_snapshot(root)
         except Exception as exc:
-            self.call_from_thread(self._snapshot_failed, exc)
+            self.call_from_thread(self._snapshot_failed, request_id, exc)
         else:
-            self.call_from_thread(self._snapshot_ready, snapshot)
-        finally:
-            self._refreshing = False
+            self.call_from_thread(self._snapshot_ready, request_id, snapshot)
 
-    def _snapshot_failed(self, exc: Exception) -> None:
+    def _snapshot_failed(self, request_id: int | Exception, exc: Exception | None = None) -> None:
+        if exc is None:
+            exc = request_id
+            request_id = self._snapshot_request_id
+        if request_id != self._snapshot_request_id:
+            return
         if not self._failure_notified:
             self.notify(f"Dashboard refresh failed: {exc}", severity="error")
             self._failure_notified = True
 
-    def _snapshot_ready(self, snapshot: dict) -> None:
+    def _snapshot_ready(self, request_id: int | dict, snapshot: dict | None = None) -> None:
+        if snapshot is None:
+            snapshot = request_id
+            request_id = self._snapshot_request_id
+        if request_id != self._snapshot_request_id:
+            return
         self.snapshot = snapshot
         self._failure_notified = False
         if not self.frozen:
@@ -252,13 +297,13 @@ class NowApp(App[None]):
             return
         self._stats_last_requested = now
         self._stats_request_id += 1
-        self._request_stats(self._stats_days, self._stats_request_id)
+        self._request_stats(self._stats_days, self._stats_request_id, self.project_root)
 
     @work(thread=True, exclusive=True, group="stats")
-    def _request_stats(self, days: int, request_id: int) -> None:
+    def _request_stats(self, days: int, request_id: int, root: str) -> None:
         try:
             from snodo.dashboard.snapshot_stats import model_stats
-            result = model_stats(self.project_root, days)
+            result = model_stats(root, days)
         except Exception as exc:
             self.call_from_thread(self._stats_failed, request_id, str(exc))
         else:
@@ -283,15 +328,15 @@ class NowApp(App[None]):
             return
         self._delivery_last_requested = now
         self._delivery_request_id += 1
-        self._request_delivery(self._delivery_days, self._delivery_request_id)
+        self._request_delivery(self._delivery_days, self._delivery_request_id, self.project_root)
 
     @work(thread=True, exclusive=True, group="delivery")
-    def _request_delivery(self, days: int, request_id: int) -> None:
+    def _request_delivery(self, days: int, request_id: int, root: str) -> None:
         try:
             from snodo.web.projects import Project
             from snodo.web.routes_delivery import build_delivery
             from pathlib import Path
-            result = build_delivery([Project(Path(self.project_root).name, Path(self.project_root))], days)
+            result = build_delivery([Project(Path(root).name, Path(root))], days)
         except Exception as exc:
             self.call_from_thread(self._delivery_failed, request_id, str(exc))
         else:

@@ -33,6 +33,7 @@ class HelpScreen(ModalScreen[None]):
                 yield Static(
                     "[bold]1 / 2 / 3 / 4 / 5[/]  Now / Plans / Delivery / Gate / Stats\n"
                     "[bold]w[/]  Cycle Delivery or Stats window (7d / 30d / 90d)\n"
+                    "[bold]p[/]  Switch project\n"
                     "[bold]↑ / ↓[/]  Move selection\n"
                     "[bold]Enter[/]  Open task details on a task row\n"
                     "[bold]o[/]  Open in-flight or finished task, recon (Now), or plan intent (Plans)\n"
