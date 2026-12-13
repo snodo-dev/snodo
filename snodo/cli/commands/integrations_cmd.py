@@ -13,7 +13,7 @@ def _callback(ctx: typer.Context):
 
 
 @app.command("list")
-def integrations_list(
+def integration_list(
     json: bool = typer.Option(False, "--json", help="Emit machine-readable JSON"),
 ):
     """List integration categories, plugins, and configured targets."""
