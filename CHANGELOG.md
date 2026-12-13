@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Log the coder model and its source for each plan task. Fixes #1692
 - Collapse repeated identical tool lines in the saved coder output tail and show their count. Fixes #1691
 - Collapse repeated identical tool lines in the live coder log and show their count. Fixes #1690
 - Keep the AutoWork entry in the served automation guide and guard it with a test. Fixes #1689

@@ -4,10 +4,10 @@ import sys
 from pathlib import Path
 
 
-def resolve_coder_model(command_line_model, protocol, config_manager, mode=None):
-    """Resolve the run's coder model: CLI override, mode pin, then user default."""
+def resolve_coder_model_with_source(command_line_model, protocol, config_manager, mode=None):
+    """Resolve the run's coder model and its origin."""
     if command_line_model is not None:
-        return command_line_model
+        return command_line_model, "cli"
 
     if protocol is not None:
         starting_mode = mode if mode is not None else getattr(protocol, "initial_mode", None)
@@ -21,9 +21,19 @@ def resolve_coder_model(command_line_model, protocol, config_manager, mode=None)
             mode_config = getattr(mode_obj, "coder_config", None) or {}
         pinned_model = mode_config.get("model") if isinstance(mode_config, dict) else None
         if pinned_model:
-            return pinned_model
+            return pinned_model, "pinned"
 
-    return config_manager.get_coder_model()
+    return config_manager.get_coder_model(), "default"
+
+
+def resolve_coder_model(command_line_model, protocol, config_manager, mode=None):
+    """Resolve the run's coder model: CLI override, mode pin, then user default."""
+    return resolve_coder_model_with_source(command_line_model, protocol, config_manager, mode)[0]
+
+
+def format_coder_model_log_line(model, source):
+    """Format a plan task's coder model and resolution source."""
+    return f"coder model: {model} (source: {source})"
 
 
 def select_coder_model(

@@ -16,7 +16,7 @@ from typing import Optional
 
 from snodo.core.interfaces import Task
 from snodo.config import ConfigManager, provider_env
-from snodo.coder_model_selection import resolve_coder_model
+from snodo.coder_model_selection import format_coder_model_log_line, resolve_coder_model_with_source
 from snodo.infrastructure.state import read_state
 from snodo.cli.commands import load_protocol
 from snodo.cli.commands import followup
@@ -516,7 +516,7 @@ def _session_for_task(args, planner, protocol, task_id: str):
     return session_manager.get_active_session(mode, project_root)
 
 
-def _execute_wave_task(planner, args, protocol, model, wave_id, task_id) -> bool:
+def _execute_wave_task(planner, args, protocol, model, wave_id, task_id, model_source="default") -> bool:
     """Execute a single task within a wave.
 
     A task the status file already marks "blocked" resumes through the retry
@@ -553,8 +553,7 @@ def _execute_wave_task(planner, args, protocol, model, wave_id, task_id) -> bool
         if _correct_stale_unmerged(planner, args, task_id, spec):
             return True
         print(f"  [{task_id}] unmerged branch found; attempting fast-path merge")
-        start_mono = time.monotonic()
-        start_wall = time.time()
+        start_mono, start_wall = time.monotonic(), time.time()
         audit_log = getattr(args, "audit_log", None)
         if audit_log is None:
             from snodo.infrastructure.audit import AuditLog
@@ -578,8 +577,7 @@ def _execute_wave_task(planner, args, protocol, model, wave_id, task_id) -> bool
             audit_log=audit_log,
             plan_name=args.plan, mode=mode,
         )
-        end_mono = time.monotonic()
-        end_wall = time.time()
+        end_mono, end_wall = time.monotonic(), time.time()
         dur_str = _format_duration(end_mono - start_mono)
         start_str = _format_timestamp(start_wall)
         end_str = _format_timestamp(end_wall)
@@ -614,15 +612,16 @@ def _execute_wave_task(planner, args, protocol, model, wave_id, task_id) -> bool
                 retry_args.plan_wave = str(wave_id)
             project_root = str(planner.project_root)
             session_manager = getattr(args, "session_manager", None)
-            print(f"  [{task_id}] resuming as retry (failure context found)")
-            start_mono = time.monotonic()
-            start_wall = time.time()
+            print(
+                f"  [{task_id}] resuming as retry (failure context found)\n"
+                f"{format_coder_model_log_line(model, model_source)}", flush=True,
+            )
+            start_mono, start_wall = time.monotonic(), time.time()
             from snodo.cli.commands.plan_retry import retry_args_with_replaced_spec
             failure = _resolve_failure_context(_session_for_task(args, planner, protocol, task_id), task_id)
             retry_args = retry_args_with_replaced_spec(retry_args, planner, args.plan, task_id, failure)
             result = _retry_task(retry_args, task_id, project_root, session_manager)
-            end_mono = time.monotonic()
-            end_wall = time.time()
+            end_mono, end_wall = time.monotonic(), time.time()
             dur_str = _format_duration(end_mono - start_mono)
             start_str = _format_timestamp(start_wall)
             end_str = _format_timestamp(end_wall)
@@ -652,7 +651,10 @@ def _execute_wave_task(planner, args, protocol, model, wave_id, task_id) -> bool
         plan_name=args.plan,
         plan_wave=str(wave_id),
     )
-    print(f"  [{task_id}] executing...")
+    print(
+        f"  [{task_id}] executing...\n{format_coder_model_log_line(model, model_source)}",
+        flush=True,
+    )
     start_mono = time.monotonic()
     start_wall = time.time()
     from snodo.cli.commands.plan_retry import fresh_start_args_for_plan_task
@@ -704,7 +706,7 @@ def _should_skip_task(task_id, tasks_status, interactive) -> bool:
 
 
 def _execute_wave_tasks_concurrent(
-    planner, args, protocol, model, wave_id, tasks_to_run: list, effective_concurrency: int
+    planner, args, protocol, model, wave_id, tasks_to_run: list, effective_concurrency: int, model_source="default"
 ) -> bool:
     """Execute wave tasks concurrently via JobManager background job dispatch.
 
@@ -750,8 +752,7 @@ def _execute_wave_tasks_concurrent(
                     exit_code = st.get("exit_code")
                     session = _session_for_task(args, planner, protocol, t_id)
                     outcome = _halt_outcome(session, t_id)
-                    now_mono = time.monotonic()
-                    now_wall = time.time()
+                    now_mono, now_wall = time.monotonic(), time.time()
                     job_started = st.get("started_at")
                     job_completed = st.get("completed_at")
                     t_start_wall = job_started or task_start_wall.get(t_id, now_wall)
@@ -820,8 +821,7 @@ def _execute_wave_tasks_concurrent(
             if _correct_stale_unmerged(planner, args, task_id, spec):
                 continue
             print(f"  [{task_id}] unmerged branch found; attempting fast-path merge")
-            start_mono = time.monotonic()
-            start_wall = time.time()
+            start_mono, start_wall = time.monotonic(), time.time()
             audit_log = getattr(args, "audit_log", None)
             if audit_log is None:
                 from snodo.infrastructure.audit import AuditLog
@@ -842,8 +842,7 @@ def _execute_wave_tasks_concurrent(
                 audit_log=audit_log,
                 plan_name=args.plan, mode=mode,
             )
-            end_mono = time.monotonic()
-            end_wall = time.time()
+            end_mono, end_wall = time.monotonic(), time.time()
             dur_str = _format_duration(end_mono - start_mono)
             start_str = _format_timestamp(start_wall)
             end_str = _format_timestamp(end_wall)
@@ -907,8 +906,8 @@ def _execute_wave_tasks_concurrent(
             task_args["resume"] = args.resume
 
         try:
-            task_start_mono[task_id] = time.monotonic()
-            task_start_wall[task_id] = time.time()
+            print(format_coder_model_log_line(model, model_source), flush=True)
+            task_start_mono[task_id], task_start_wall[task_id] = time.monotonic(), time.time()
             job_id = manager.submit(task_args)
             active_jobs[job_id] = task_id
             print(f"  [{task_id}] executing (job {job_id})...")
@@ -930,7 +929,7 @@ def _execute_wave_tasks_concurrent(
 
 
 def _execute_waves(waves, planner, args, protocol, model,
-                   all_waves, interactive, effective_concurrency: int = 1,
+                   all_waves, interactive, effective_concurrency: int = 1, model_source="default",
                    on_wave_complete=None, on_wave_start=None) -> bool:
     """Execute waves in order, respecting dependencies and concurrency limits.
 
@@ -1005,12 +1004,12 @@ def _execute_waves(waves, planner, args, protocol, model,
         try:
             if effective_concurrency <= 1 or len(tasks_to_run) <= 1:
                 for task_id in tasks_to_run:
-                    if not _execute_wave_task(planner, args, protocol, model, wave_id, task_id):
+                    if not _execute_wave_task(planner, args, protocol, model, wave_id, task_id, model_source=model_source):
                         wave_failed = True
                         has_failed_or_blocked = True
             else:
                 success = _execute_wave_tasks_concurrent(
-                    planner, args, protocol, model, wave_id, tasks_to_run, effective_concurrency
+                    planner, args, protocol, model, wave_id, tasks_to_run, effective_concurrency, model_source=model_source
                 )
                 if not success:
                     wave_failed = True
@@ -1060,7 +1059,7 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
 
     state = read_state(str(Path.cwd()))
     active_mode = getattr(args, "mode", None) or state.current_mode or protocol.initial_mode
-    model = resolve_coder_model(args.model, protocol, ConfigManager(), mode=active_mode)
+    model, model_source = resolve_coder_model_with_source(args.model, protocol, ConfigManager(), mode=active_mode)
 
     with provider_env(model):
         try:
@@ -1242,7 +1241,7 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
         failed = _execute_waves(
             waves, planner, args, protocol, model,
             all_waves, interactive, effective_concurrency=effective_concurrency,
-            on_wave_complete=deliver_wave, on_wave_start=sync_integration_before_wave,
+            model_source=model_source, on_wave_complete=deliver_wave, on_wave_start=sync_integration_before_wave,
         )
         if previous_integration_branch is None:
             os.environ.pop("SNODO_PLAN_INTEGRATION_BRANCH", None)
