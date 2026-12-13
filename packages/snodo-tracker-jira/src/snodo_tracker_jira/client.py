@@ -96,7 +96,7 @@ class JiraClient:
     def find_issues_by_label(self, project_key: str, label: str) -> list[dict[str, str]]:
         result = self._request(
             "find issues by label", "GET", self._path("search"),
-            params={"jql": f'project = "{project_key}" AND labels = "{label}"', "fields": "summary,status"},
+            params={"jql": f'project = "{project_key}" AND labels = "snodo" AND labels = "{label}"', "fields": "summary,status"},
         )
         return [
             {"key": str(issue["key"]), "summary": str(issue["fields"].get("summary", "")),
