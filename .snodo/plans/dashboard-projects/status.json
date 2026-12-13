@@ -1,0 +1,34 @@
+{
+  "tasks": {
+    "1.1_named_projects_resolver": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5d2339de6d7d45f6"
+    },
+    "1.2_terminal_project_switcher": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3933723971188638"
+    },
+    "2.1_projects_option": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "018b513405d9b522"
+    },
+    "3.1_dashboard_help_text": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "94cd61a4d878193e"
+    },
+    "3.2_dashboard_projects_docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0d88a1681b258d56"
+    }
+  }
+}

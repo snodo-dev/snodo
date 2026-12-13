@@ -1,0 +1,34 @@
+{
+  "tasks": {
+    "1.1_jira_package_scaffold": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f4dfd475d77a02ec"
+    },
+    "3.1_jira_tracker": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "80fddf085af38afc"
+    },
+    "4.1_jira_conformance": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a020e5aeb61a63db"
+    },
+    "4.2_jira_catalogue": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "70661d9ea8c543f0"
+    },
+    "2.1_jira_settings": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e657246e70d9df24"
+    }
+  }
+}

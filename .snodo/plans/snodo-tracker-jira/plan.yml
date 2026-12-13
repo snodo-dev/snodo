@@ -1,0 +1,26 @@
+intent: Add an installable Jira tracker plugin, snodo-tracker-jira, that mirrors a
+  Snodo plan to Jira (epic, issue, sub-task) through the existing tracker sync, for
+  Jira Cloud and Jira Data Center.
+name: snodo-tracker-jira
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_jira_package_scaffold
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_jira_settings
+  - 2.2_jira_client
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_jira_tracker
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_jira_conformance
+  - 4.2_jira_catalogue
