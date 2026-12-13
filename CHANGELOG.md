@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Check plan delivery for the dashboards with a constant number of git calls. Fixes #1702
 - List the tasks directory once when computing delivery metrics. Fixes #1699
 - Find each task's coder in one pass when building the dashboard liveness view. Fixes #1701
 - Show the terminal dashboard on large projects when a refresh takes longer than two seconds. Fixes #1700

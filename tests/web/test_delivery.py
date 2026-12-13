@@ -89,3 +89,36 @@ def test_plans_delivery_includes_each_plan_directory(tmp_path: Path) -> None:
     (path / ".snodo" / "plans" / "missing-status").mkdir()
 
     assert plans_delivery(path) == {"missing-status": NO_BRANCH, "present": NO_BRANCH}
+
+
+def test_plans_delivery_uses_constant_git_calls_and_matches_single_plan(tmp_path: Path, monkeypatch) -> None:
+    from git.cmd import Git
+
+    path = repository(tmp_path)
+    commit_on_branch(path, "plan/merged", "merged")
+    merged_tip = git(path, "rev-parse", "HEAD")
+    git(path, "checkout", "main")
+    git(path, "merge", "--no-ff", "plan/merged", "-m", "merge")
+    commit_on_branch(path, "plan/pending", "pending")
+    pending_tip = git(path, "rev-parse", "HEAD")
+    git(path, "checkout", "main")
+    git(path, "update-ref", "refs/remotes/origin/plan/remote", pending_tip)
+    git(path, "update-ref", "refs/heads/plan/merged", merged_tip)
+    for index in range(20):
+        branch = {0: "plan/merged", 1: "plan/pending", 2: "plan/remote"}.get(index % 4)
+        add_plan(path, f"plan-{index:02}", branch)
+
+    expected = {f"plan-{i:02}": plan_delivery(path, f"plan-{i:02}") for i in range(20)}
+    original_execute = Git.execute
+    calls = 0
+
+    def counted_execute(self, *args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return original_execute(self, *args, **kwargs)
+
+    monkeypatch.setattr(Git, "execute", counted_execute)
+    actual = plans_delivery(path)
+
+    assert actual == expected
+    assert calls <= 2
