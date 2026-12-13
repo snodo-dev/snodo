@@ -847,12 +847,12 @@ TOOL_REGISTRY = {
         "mcp": None,
         "method": None,
     },
-    "integrations_list": {
+    "integration_list": {
         "description": "List integration categories, operations, installed plugins, and configured targets. Omit targets to show all targets; optionally filter with plugin or plugin:name selectors. Settings values are never returned.",
         "inputSchema": {"type": "object", "properties": {"targets": {"type": "array", "items": {"type": "string"}, "description": "Optional target selectors (plugin or plugin:name); omit to list every target."}}},
         "mcp": None, "method": None,
     },
-    "integrations_run": {
+    "integration_run": {
         "description": "Run a declared integration operation. For trackers.sync, pass category='trackers', operation='sync', and arguments with plan and optional dry_run. Omit targets to run every enabled target; provide plugin or plugin:name selectors to choose targets. Each target is reported separately. dry_run=true writes nothing.",
         "inputSchema": {"type": "object", "properties": {"category": {"type": "string", "description": "Integration category, e.g. trackers"}, "operation": {"type": "string", "description": "Operation declared by the category, e.g. sync"}, "targets": {"type": "array", "items": {"type": "string"}, "description": "Optional selectors (plugin or plugin:name); omit to run every enabled target."}, "arguments": {"type": "object", "description": "Operation arguments, e.g. {plan: 'release', dry_run: true} for tracker sync."}}, "required": ["category", "operation"]},
         "mcp": None, "method": None,

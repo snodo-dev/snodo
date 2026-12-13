@@ -522,7 +522,7 @@ class TestServerIntegration:
             "propose_plan", "get_plan", "run_plan", "record_task_status",
             "record_intent", "get_intent", "list_intents",
             "queue_list", "queue_create", "queue_move", "queue_remove", "queue_validate", "queue_run",
-            "integrations_run",
+            "integration_run",
         }
 
 
