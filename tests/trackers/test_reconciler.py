@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from snodo.infrastructure.tracker_mapping import TrackerMappingStore
-from snodo.trackers.base import TrackerError
+from snodo.trackers.base import TrackerError, TrackerReference
 from snodo.trackers.memory import InMemoryTracker
 from snodo.trackers.reconciler import reconcile_plan
 
@@ -51,6 +53,62 @@ def test_creates_plan_waves_and_tasks_then_is_idempotent(tmp_path: Path):
     assert second.unchanged == 6
     assert sum(call[0] == "ensure_item" for call in tracker.calls) == ensures
     assert sum(call[0] == "set_status" for call in tracker.calls) == statuses
+
+
+def test_creates_items_with_plan_wave_and_task_content(tmp_path: Path):
+    tracker, store = _setup(tmp_path)
+    plan = {
+        "name": "release",
+        "intent": "Ship the release\nKeep the service online",
+        "waves": [
+            {"id": "one", "title": "Build", "description": "Prepare the release", "tasks": [
+                {"id": "T-1", "title": "Compile", "description": "Build the package"},
+                {"id": "T-2", "title": "T-2", "description": ""},
+                {"id": "T-3", "title": ""},
+                {"id": "T-4"},
+                "T-5",
+            ]},
+            {"id": "two", "tasks": []},
+        ],
+    }
+    expected = {
+        TrackerReference("plan", "release"): ("release", "Ship the release\nKeep the service online"),
+        TrackerReference("wave", "release:one"): ("release — Wave 1: Build", "Prepare the release"),
+        TrackerReference("task", "release:T-1"): ("Compile", "Build the package"),
+        TrackerReference("task", "release:T-2"): ("T-2", None),
+        TrackerReference("task", "release:T-3"): ("T-3", None),
+        TrackerReference("task", "release:T-4"): ("T-4", None),
+        TrackerReference("task", "release:T-5"): ("T-5", None),
+        TrackerReference("wave", "release:two"): ("release — Wave 2", None),
+    }
+
+    result = reconcile_plan(plan, tracker, store)
+
+    assert (result.created, result.updated, result.unchanged, result.failed) == (8, 0, 0, 0)
+    assert tracker.content == expected
+    writes = [call for call in tracker.calls if call[0] in {"ensure_item", "update_item"}]
+    for ensure, update in zip(writes[::2], writes[1::2], strict=True):
+        _, reference, title, _, _ = ensure
+        assert update == ("update_item", tracker.items[reference], reference, *expected[reference], False)
+        assert title == expected[reference][0]
+    assert len(writes) == 2 * len(expected)
+
+
+@pytest.mark.parametrize("change_status", [False, True])
+def test_existing_item_content_change_is_counted_once(tmp_path: Path, change_status: bool):
+    tracker, store = _setup(tmp_path)
+    reconcile_plan(_plan(), tracker, store)
+    plan = _plan("in_progress" if change_status else "pending")
+    plan["waves"][0]["tasks"][0].update(title="Compile", description="Build the package")
+    tracker.calls.clear()
+
+    result = reconcile_plan(plan, tracker, store)
+
+    assert (result.created, result.updated, result.unchanged, result.failed) == (0, 1, 5, 0)
+    assert [call[0] for call in tracker.calls].count("set_status") == int(change_status)
+    assert [call[2] for call in tracker.calls if call[0] == "update_item"] == list(tracker.items)
+    assert tracker.content[TrackerReference("task", "release:T-1")] == ("Compile", "Build the package")
+    assert reconcile_plan(plan, tracker, store).unchanged == 6
 
 
 def test_status_change_updates_only_that_task(tmp_path: Path):
@@ -108,5 +166,27 @@ def test_dry_run_does_not_write_tracker_or_mapping(tmp_path: Path):
     tracker, store = _setup(tmp_path)
     result = reconcile_plan(_plan(), tracker, store, dry_run=True)
     assert result.created == 6
-    assert not any(call[0] in {"ensure_item", "set_status"} for call in tracker.calls)
+    assert not any(call[0] in {"ensure_item", "set_status", "update_item"} for call in tracker.calls)
     assert not (tmp_path / ".snodo" / "trackers.json").exists()
+
+
+def test_dry_run_reports_content_change_without_writing(tmp_path: Path):
+    tracker, store = _setup(tmp_path)
+    reconcile_plan(_plan(), tracker, store)
+    initial_content = tracker.content.copy()
+    mapping_path = tmp_path / ".snodo" / "trackers.json"
+    initial_mapping = mapping_path.read_bytes()
+    plan = _plan("in_progress")
+    plan.pop("intent")
+    tracker.calls.clear()
+
+    result = reconcile_plan(plan, tracker, store, dry_run=True)
+
+    assert (result.created, result.updated, result.unchanged, result.failed) == (0, 2, 4, 0)
+    assert tracker.content == initial_content
+    assert mapping_path.read_bytes() == initial_mapping
+    assert [call[2] for call in tracker.calls] == list(tracker.items)
+    assert all(call[0] == "update_item" and call[-1] is True for call in tracker.calls)
+
+    assert reconcile_plan(plan, tracker, store).updated == 2
+    assert tracker.content[TrackerReference("plan", "release")] == ("release", None)

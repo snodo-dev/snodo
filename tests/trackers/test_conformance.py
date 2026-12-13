@@ -26,6 +26,35 @@ def test_in_memory_tracker_conforms() -> None:
     assert len(tracker.items) == 1
 
 
+class _LegacyTracker(Tracker):
+    def __init__(self, root, config):
+        super().__init__(root, config)
+        self.backend = InMemoryTracker(root, config)
+
+    def ensure_item(self, reference, title, parent, status):
+        return self.backend.ensure_item(reference, title, parent, status)
+
+    def find_item(self, reference):
+        return self.backend.find_item(reference)
+
+    def set_status(self, item, status):
+        self.backend.set_status(item, status)
+
+
+def test_tracker_without_content_support_conforms() -> None:
+    run_tracker_contract(_LegacyTracker)
+
+
+class _AlwaysUpdatingTracker(InMemoryTracker):
+    def update_item(self, item, reference, title, description, *, dry_run=False):
+        return True
+
+
+def test_contract_catches_non_idempotent_content_updates() -> None:
+    with pytest.raises(AssertionError, match="update_item must be idempotent"):
+        run_tracker_contract(_AlwaysUpdatingTracker)
+
+
 class _DuplicateTracker(InMemoryTracker):
     def ensure_item(self, reference, title, parent, status):
         self.calls.append(("ensure_item", reference, title, parent, status))
