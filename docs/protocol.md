@@ -161,6 +161,8 @@ integrations:
       project_key: PLAT
 ```
 
+A tracker sync writes a plan item whose title is the plan name and whose description is the plan intent. Each wave item uses the plan name and wave number as its title; its description lists its dependencies and tasks, with a one-line summary for each task. Each task item uses its task number and name as its title and the full task specification as its description, cut when very long. A later sync refreshes the title and description of items it created, so manual edits to either field in the tracker are overwritten by the next sync.
+
 ---
 
 ## Execution configuration

@@ -461,6 +461,8 @@ class MyTracker(Tracker):
 
 The stable reference is what lets `ensure_item` return an existing item on a later sync rather than making a duplicate.
 
+Trackers may also override `update_item(item, reference, title, description)` to update an existing item’s content. It receives the tracker item, its stable reference, and the title and description to apply, and returns whether it changed the item. The default returns `False` without writing, so plugins written before this operation remain valid. Implementations must be idempotent: repeated calls with the same content leave the item unchanged after the first update. When sync runs with the dry-run flag, `update_item` must report what it would change without writing.
+
 Core defines the tracker's `sync` operation in the integration contract; plugins
 must not invent category operations. It takes `plan` (the Snodo plan name) and
 optional `dry_run` (default `false`). The result uses the

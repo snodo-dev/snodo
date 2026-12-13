@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document tracker item content and the tracker plugin update operation. Fixes #1722
 - Allow the Jira client to set and update issue descriptions. Fixes #1721
 - Let trackers receive item titles and descriptions when syncing plans. Fixes #1720
 - Pass plan content to trackers during tracker sync. Fixes #1719
