@@ -13,7 +13,7 @@
       "spec_hash": "3933723971188638"
     },
     "2.1_projects_option": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "018b513405d9b522"
@@ -33,6 +33,6 @@
   },
   "integration": {
     "branch": "plan/dashboard-projects/integration",
-    "base_sha": "660e987f2f8b965ead7288e3dcb535a9f29e6836"
+    "base_sha": "0af7b4deff5e96c15893ef836403fd9517695fa6"
   }
 }
