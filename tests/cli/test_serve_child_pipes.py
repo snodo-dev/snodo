@@ -40,6 +40,8 @@ def test_drain_stream_prevents_pipe_buffer_saturation():
     except subprocess.TimeoutExpired:
         proc.kill()
         pytest.fail("Child process blocked inside write() — pipe was not drained")
+    # The child can exit before the reader thread has consumed the last lines.
+    drainer.join(timeout=5.0)
 
     assert ret == 0
     assert len(sink) == 100
