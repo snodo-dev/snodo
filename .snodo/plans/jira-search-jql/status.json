@@ -1,0 +1,14 @@
+{
+  "tasks": {
+    "1.1_jira_cloud_search_jql": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b2af7a36bd4bfe70"
+    }
+  },
+  "integration": {
+    "branch": "plan/jira-search-jql/integration",
+    "base_sha": "1b3d769481f9512c4a6a2d3426e187c9b3d652e3"
+  }
+}

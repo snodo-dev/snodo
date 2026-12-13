@@ -1,0 +1,10 @@
+intent: 'Make Jira Cloud tracker sync work again after Atlassian removed the old issue
+  search endpoint: the Jira client must use the search/jql endpoint for Cloud, keep
+  the Data Center search unchanged, and a freshly created item must still be found
+  within the same sync.'
+name: jira-search-jql
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_jira_cloud_search_jql
