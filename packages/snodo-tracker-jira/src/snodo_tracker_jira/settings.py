@@ -26,7 +26,7 @@ class JiraSettings:
     labels: tuple[str, ...]
     fields: Mapping[str, Any]
     email_reference: str | None = None
-    token_reference: str = "env:JIRA_API_TOKEN"
+    credential_ref: str = "env:JIRA_API_TOKEN"
     email_literal: str | None = None
 
     def resolve_credentials(self) -> tuple[str | None, str]:
@@ -34,7 +34,7 @@ class JiraSettings:
         email = self.email_literal
         if self.flavor == "cloud" and email is None and self.email_reference:
             email = _resolve(self.email_reference, "email")
-        token = _resolve(self.token_reference, "token")
+        token = _resolve(self.credential_ref, "token")
         return email, token
 
 

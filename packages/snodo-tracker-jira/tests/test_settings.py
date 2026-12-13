@@ -10,8 +10,8 @@ sys.path.insert(0, str(ROOT / "packages/snodo-core/src"))
 sys.path.insert(0, str(ROOT / "packages/snodo-tools/src"))
 sys.path.insert(0, str(ROOT / "packages/snodo-tracker-jira/src"))
 
-from snodo.trackers.base import TrackerError
-from snodo_tracker_jira.settings import parse_settings
+from snodo.trackers.base import TrackerError  # noqa: E402
+from snodo_tracker_jira.settings import parse_settings  # noqa: E402
 
 BASE = {"site": "https://example.atlassian.net/", "project_key": "ABC1"}
 
@@ -50,7 +50,7 @@ def test_resolves_env_and_command_references_late(monkeypatch):
     monkeypatch.setenv("JIRA_EMAIL", "user@example.com")
     monkeypatch.setenv("JIRA_API_TOKEN", "hidden-token")
     settings = parse_settings(BASE)
-    assert settings.token_reference == "env:JIRA_API_TOKEN"
+    assert settings.credential_ref == "env:JIRA_API_TOKEN"
     email, token = settings.resolve_credentials()
     assert (email, token) == ("user@example.com", "hidden-token")
     command_settings = parse_settings({**BASE, "token": "command:printf command-token"})
