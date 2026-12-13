@@ -56,7 +56,7 @@ class TrackerRegistry:
                 f"Could not load tracker plugin '{name}': {self._plugin_load_failures[name]}"
             )
         raise TrackerError(
-            f"Unknown tracker '{name}'. Install its plugin with 'snodo plugins install {name}'."
+            f"Unknown tracker '{name}'. Install its plugin with 'snodo plugin install {name}'."
         )
 
     def plugin_operations(self) -> dict[str, frozenset[str]]:

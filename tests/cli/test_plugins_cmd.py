@@ -31,7 +31,7 @@ def test_list_human_shows_status_failure_and_optional_catalogue(monkeypatch):
     assert "jira: installed" in result.stdout
     assert "broken-tracker: failed: tracker import failed" in result.stdout
     assert "Not installed:" in result.stdout
-    assert "snodo plugins install gitlab" in result.stdout
+    assert "snodo plugin install gitlab" in result.stdout
 
 
 def test_list_json_schema_and_fields(monkeypatch):

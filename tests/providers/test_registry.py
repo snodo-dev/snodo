@@ -166,7 +166,7 @@ class TestEntryPoints:
             detect_provider("/tmp", protocol_metadata={"provider": "not_installed"})
 
         message = str(exc_info.value)
-        assert "snodo plugins install not_installed" in message
+        assert "snodo plugin install not_installed" in message
         assert "pip install snodo-provider-not_installed" in message
         assert "uv add" not in message
 

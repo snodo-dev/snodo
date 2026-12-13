@@ -4,7 +4,7 @@ import importlib.metadata
 
 import typer
 
-COMMAND_NAME = "plugins"
+COMMAND_NAME = "plugin"
 app = typer.Typer(invoke_without_command=True, help="Inspect Snodo plugins")
 
 
@@ -57,7 +57,7 @@ def _inventory(group_filter=None):
             "group": group,
             "description": plugin.description,
             "bundled": plugin.bundled,
-            "install_command": f"snodo plugins install {plugin.name}",
+            "install_command": f"snodo plugin install {plugin.name}",
         })
     return groups, not_installed
 

@@ -34,3 +34,7 @@ The plugins command adds no new state, status, severity, halt type, or audit eve
 - **Install plugins automatically when discovered or needed.** Rejected: normal Snodo execution must not mutate its Python environment or run package installation implicitly.
 - **Allow arbitrary package names through the catalogue-name argument.** Rejected: uncatalogued third-party code requires an explicit `--package` opt-in and confirmation of the exact command and its code-execution consequence.
 - **Run the installer through a shell.** Rejected: an argument list avoids shell interpretation of package input.
+
+## Amendment
+
+2026-12-13: The command group is now `snodo plugin` (`list`, `install`, `uninstall`), with the same behaviour described above. This replaces the plural name before any release carried it as a stable surface. Fixes #1685

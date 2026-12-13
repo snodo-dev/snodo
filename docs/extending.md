@@ -389,7 +389,7 @@ Register an installable provider with the setuptools entry-point group:
 gitlab = "my_package.gitlab:GitLabProvider"
 ```
 
-The entry-point name is the provider name referenced by `metadata.provider`. The registry discovers installed plugins from the `snodo.providers` entry-point group; for remote matching, it calls each plugin's `claims_remote(url)` hook. Plugins that do not yet implement that hook may declare `remote_hosts` as a compatibility fallback. Entry points are not independently selected when no remote match exists. If multiple plugins claim the same URL, the registry selects the first matching entry point returned by Python's entry-point discovery; do not rely on an ordering among competing claims. If an explicitly named provider is unavailable, the error suggests running `snodo plugins install <name>`.
+The entry-point name is the provider name referenced by `metadata.provider`. The registry discovers installed plugins from the `snodo.providers` entry-point group; for remote matching, it calls each plugin's `claims_remote(url)` hook. Plugins that do not yet implement that hook may declare `remote_hosts` as a compatibility fallback. Entry points are not independently selected when no remote match exists. If multiple plugins claim the same URL, the registry selects the first matching entry point returned by Python's entry-point discovery; do not rely on an ordering among competing claims. If an explicitly named provider is unavailable, the error suggests running `snodo plugin install <name>`.
 
 ### Verify your plugin
 
@@ -398,7 +398,7 @@ After packaging and installing the distribution in the same environment as Snodo
 Two working code-host plugins are available as examples to copy. Both implement this neutral contract and register in the `snodo.providers` entry-point group; plugins should ship their own top-level import package rather than adding modules beneath Snodo's `snodo.providers` package:
 
 - **GitHub**: `snodo-provider-github` (import package `snodo_provider_github`) is bundled with the Snodo distribution. It claims remotes on `github.com`. It reads `GITHUB_TOKEN`, `metadata.github_token`, or the configured GitHub key (`snodo config set github <token>`); repository identity can come from `metadata.github_repo` or the remote.
-- **GitLab**: `snodo-provider-gitlab` (import package `snodo_provider_gitlab`) is installed separately with `snodo plugins install gitlab`, or used as a workspace package during development. It claims `gitlab.com` remotes and self-hosted GitLab remotes when `GITLAB_HOST` or `GITLAB_URL` is set. It reads `GITLAB_TOKEN` or `metadata.gitlab_token`; `metadata.gitlab_repo` and `metadata.gitlab_url` can configure the project and host.
+- **GitLab**: `snodo-provider-gitlab` (import package `snodo_provider_gitlab`) is installed separately with `snodo plugin install gitlab`, or used as a workspace package during development. It claims `gitlab.com` remotes and self-hosted GitLab remotes when `GITLAB_HOST` or `GITLAB_URL` is set. It reads `GITLAB_TOKEN` or `metadata.gitlab_token`; `metadata.gitlab_repo` and `metadata.gitlab_url` can configure the project and host.
 
 Explicit provider selection is configured in protocol metadata (also useful for in-project providers):
 
@@ -493,7 +493,7 @@ Register the tracker class in the `snodo.trackers` entry-point group:
 jira = "my_package.jira:MyTracker"
 ```
 
-The entry-point name is the tracker name. Installable distributions use the `snodo-tracker-<name>` naming pattern. Snodo reports loaded and failed trackers in `snodo plugins list` and `snodo ready`; failed entries include their load error. Run the shared tracker conformance suite from your plugin's own tests to verify
+The entry-point name is the tracker name. Installable distributions use the `snodo-tracker-<name>` naming pattern. Snodo reports loaded and failed trackers in `snodo plugin list` and `snodo ready`; failed entries include their load error. Run the shared tracker conformance suite from your plugin's own tests to verify
 that it meets the contract. Import `run_tracker_contract` from `snodo.trackers.conformance` in a pytest
 test and pass a factory that constructs your tracker; see
 `tests/trackers/test_conformance.py` in the Snodo repository for the pattern.

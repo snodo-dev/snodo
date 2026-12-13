@@ -28,7 +28,7 @@ review recommendations, see [Automated pull request reviews](configuration.md#au
 `docker/Dockerfile` defines the Snodo image; it installs `snodo` and uses
 `snodo` as its entrypoint. Build and publish that image for your runner, then
 make the GitLab provider plugin available in the same Python environment as
-Snodo (`snodo-provider-gitlab`). For a derived image, install Snodo and then run `snodo plugins install gitlab`
+Snodo (`snodo-provider-gitlab`). For a derived image, install Snodo and then run `snodo plugin install gitlab`
 in the image build so the plugin is added to Snodo’s environment. The plugin resolves the project from the `origin`
 Git remote and reads its token from `GITLAB_TOKEN`.
 

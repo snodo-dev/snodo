@@ -77,5 +77,5 @@ def test_records_discovery_failure():
 
 def test_lookup_error_includes_plugin_install_command():
     registry = TrackerRegistry()
-    with pytest.raises(TrackerError, match="snodo plugins install github"):
+    with pytest.raises(TrackerError, match="snodo plugin install github"):
         registry.lookup("github")

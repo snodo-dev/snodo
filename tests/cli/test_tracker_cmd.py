@@ -68,7 +68,7 @@ def test_tracker_selector_plugin_and_named_instance(tmp_path, monkeypatch):
 def test_no_targets_and_dry_run(tmp_path, monkeypatch):
     _project(tmp_path, monkeypatch)
     result = CliRunner().invoke(tracker_cmd.app, ["release"])
-    assert result.exit_code and "integrations" in result.output and "snodo plugins install" in result.output
+    assert result.exit_code and "integrations" in result.output and "snodo plugin install" in result.output
     protocol = tmp_path / ".snodo" / "protocol.yml"
     data = yaml.safe_load(protocol.read_text())
     data["integrations"] = [_target()]
@@ -149,7 +149,7 @@ def test_failing_item_returns_nonzero_and_redacts_secrets(tmp_path, monkeypatch)
 def test_no_tracker_and_multiple_trackers(tmp_path, monkeypatch):
     _project(tmp_path, monkeypatch)
     result = CliRunner().invoke(tracker_cmd.app, ["release"])
-    assert result.exit_code != 0 and "snodo plugins install" in result.output
+    assert result.exit_code != 0 and "snodo plugin install" in result.output
     _project(tmp_path, monkeypatch, [_target("memory", "one"), _target("memory", "two")])
     result = CliRunner().invoke(tracker_cmd.app, ["release"])
     assert result.exit_code == 0 and "memory:one" in result.output and "memory:two" in result.output

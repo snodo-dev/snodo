@@ -33,7 +33,7 @@ def sync_plan(
     except Exception as exc:
         message = str(exc)
         if "No tracker integration targets are configured" in message or "No enabled trackers integration targets" in message:
-            message += " Enable a target in the protocol integrations section and install its plugin with `snodo plugins install <name>`."
+            message += " Enable a target in the protocol integrations section and install its plugin with `snodo plugin install <name>`."
         return _error(message, json_output, plan=plan)
 
     payload = {"schema": "snodo.tracker_sync.v2", "ok": bool(result.get("ok")), "plan": plan, "dry_run": dry_run, "results": result.get("results", [])}

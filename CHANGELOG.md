@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Rename the `snodo plugins` command group to `snodo plugin`. Fixes #1685
 - Remove the `snodo runs` command; use `snodo task show <id> --json` or `snodo task report --json` instead. Fixes #1684
 - Name the integration MCP tools `integration_list` and `integration_run`. Fixes #1683
 - Document tracker sync across enabled targets and its per-target JSON output. Fixes #1682

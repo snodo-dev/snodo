@@ -26,7 +26,7 @@ Choose whether job notifications go to every configured destination, stop after 
 
 ### Plugin management
 
-`snodo plugins list` shows loaded, failed, and catalogue plugins; install and remove optional catalogue plugins with `snodo plugins install` and `snodo plugins uninstall`. See the [command reference](command-reference.md) and [plugin catalogue](extending.md#plugin-package-naming-and-catalogue).
+`snodo plugin list` shows loaded, failed, and catalogue plugins; install and remove optional catalogue plugins with `snodo plugin install` and `snodo plugin uninstall`. See the [command reference](command-reference.md) and [plugin catalogue](extending.md#plugin-package-naming-and-catalogue).
 
 ### Tracker plugins
 
