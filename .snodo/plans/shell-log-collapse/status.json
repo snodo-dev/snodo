@@ -1,0 +1,20 @@
+{
+  "tasks": {
+    "1.1_collapse_live_tool_lines": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "79b0d542191a3817"
+    },
+    "2.1_collapse_saved_tool_lines": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9c6c0069b2618783"
+    }
+  },
+  "integration": {
+    "branch": "plan/shell-log-collapse/integration",
+    "base_sha": "cbb209acc57819f253ea72789e5bc231803acbfa"
+  }
+}

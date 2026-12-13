@@ -1,0 +1,14 @@
+intent: 'Stop a long run of identical tool lines, such as repeated "[shell] shell",
+  from flooding the live log and the saved output tail: consecutive identical lines
+  show once with a count.'
+name: shell-log-collapse
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_collapse_live_tool_lines
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_collapse_saved_tool_lines
