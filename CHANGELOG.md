@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Select and run sequential plan tasks with Jev’s coder model when no model is pinned. Fixes #1715
 - Report when Jev chose the coder model, including when it matches the default. Fixes #1714
 - Run the Jira tracker through the shared tracker conformance suite. Fixes #1712
 - List the Jira tracker in the plugin catalogue. Fixes #1713
