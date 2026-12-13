@@ -31,32 +31,45 @@ def summarize_usage(
     Missing token data remains ``None``, never zero.
     """
     grouped: OrderedDict[str, dict[str, Any]] = OrderedDict()
+    model_grouped: OrderedDict[tuple[str, str | None], dict[str, Any]] = OrderedDict()
     for record in records:
         role_value = record.get("role", record.get("agent", "unknown"))
         role = str(role_value) if role_value is not None else "unknown"
-        row = grouped.setdefault(role, {
-            "role": role, "calls": 0, "input_tokens": 0, "output_tokens": 0,
-            "_input_known": False, "_output_known": False, "time_seconds": 0.0,
-            "_time_known": False, "_reported_rates": [],
-        })
-        row["calls"] += 1
+        model_value = record.get("model")
+        model = model_value if isinstance(model_value, str) and model_value else None
+
+        def new_row() -> dict[str, Any]:
+            return {
+                "role": role, "calls": 0, "input_tokens": 0, "output_tokens": 0,
+                "_input_known": False, "_output_known": False, "time_seconds": 0.0,
+                "_time_known": False, "_reported_rates": [],
+            }
+
+        row = grouped.setdefault(role, new_row())
+        model_row = model_grouped.setdefault((role, model), {**new_row(), "model": model})
+        for row in (row, model_row):
+            row["calls"] += 1
         input_tokens = _number(record, "input_tokens", "prompt_tokens")
         output_tokens = _number(record, "output_tokens", "completion_tokens")
-        if input_tokens is not None:
-            row["input_tokens"] += input_tokens
-            row["_input_known"] = True
-        if output_tokens is not None:
-            row["output_tokens"] += output_tokens
-            row["_output_known"] = True
+        for row in (grouped[role], model_row):
+            if input_tokens is not None:
+                row["input_tokens"] += input_tokens
+                row["_input_known"] = True
+            if output_tokens is not None:
+                row["output_tokens"] += output_tokens
+                row["_output_known"] = True
         duration_ms = record.get("duration_ms")
         if isinstance(duration_ms, (int, float)) and not isinstance(duration_ms, bool) and duration_ms > 0:
-            row["time_seconds"] += duration_ms / 1000
-            row["_time_known"] = True
+            for row in (grouped[role], model_row):
+                row["time_seconds"] += duration_ms / 1000
+                row["_time_known"] = True
         reported_rate = record.get("output_tokens_per_second")
         if isinstance(reported_rate, (int, float)) and not isinstance(reported_rate, bool) and reported_rate > 0:
-            row["_reported_rates"].append((reported_rate, output_tokens))
+            for row in (grouped[role], model_row):
+                row["_reported_rates"].append((reported_rate, output_tokens))
 
     rows = list(grouped.values())
+    model_rows = list(model_grouped.values())
     total = {
         "role": "total", "calls": sum(row["calls"] for row in rows),
         "input_tokens": sum(row["input_tokens"] for row in rows if row["_input_known"]),
@@ -67,7 +80,7 @@ def summarize_usage(
         "_time_known": any(row["_time_known"] for row in rows),
         "_reported_rates": [rate for row in rows for rate in row["_reported_rates"]],
     }
-    for row in [*rows, total]:
+    for row in [*rows, total, *model_rows]:
         reported = row["_reported_rates"]
         if reported:
             weighted = [(rate, tokens) for rate, tokens in reported if tokens is not None and tokens > 0]
@@ -86,7 +99,7 @@ def summarize_usage(
         row["output_tokens"] = row["output_tokens"] if row["_output_known"] else None
         for internal in ("_input_known", "_output_known", "_time_known", "_reported_rates"):
             del row[internal]
-    return {"rows": rows, "total": total, "total_elapsed_seconds": total_elapsed_seconds}
+    return {"rows": rows, "total": total, "total_elapsed_seconds": total_elapsed_seconds, "model_rows": model_rows}
 
 
 def render_usage_summary(
