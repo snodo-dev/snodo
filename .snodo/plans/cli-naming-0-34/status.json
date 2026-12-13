@@ -1,0 +1,32 @@
+{
+  "tasks": {
+    "1.1_drop_runs_command": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3cd8f826fa4a4ad5"
+    },
+    "1.2_rename_integration_mcp_tools": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "42f4dbdc08e8ea30"
+    },
+    "2.1_rename_plugins_group": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3445bb84a1667a66"
+    },
+    "3.1_rename_integrations_group": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ca87a8879848d019"
+    }
+  },
+  "integration": {
+    "branch": "plan/cli-naming-0-34/integration",
+    "base_sha": "bb7f7412b777e021eadffec4dd233b7455f0c993"
+  }
+}

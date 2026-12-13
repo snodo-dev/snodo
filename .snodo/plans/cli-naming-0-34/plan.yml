@@ -1,0 +1,21 @@
+intent: 'Before 0.34.0 ships, make the command and tool names consistent and remove
+  the overlapping `snodo runs` report: singular `integration_list`/`integration_run`
+  MCP tools, singular `plugin` and `integration` CLI groups, and no `snodo runs` command.
+  Nothing keeps the old names.'
+name: cli-naming-0-34
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_drop_runs_command
+  - 1.2_rename_integration_mcp_tools
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_rename_plugins_group
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_rename_integrations_group
