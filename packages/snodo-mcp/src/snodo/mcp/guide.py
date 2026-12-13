@@ -238,5 +238,5 @@ def guide_text(project_root: str, exposed: set[str], topic: str | None = None) -
     if "recon" in exposed:
         path = f"Use `recon` (3+ agents) for codebase questions; {path}"
     if "- `automation` —" in menu:
-        path += " Read the automation topic for the standing order: keep the running-jobs poll and heartbeat armed while work runs."
+        path += " Read the automation topic for the standing order: when the operator says AutoWork is active, it describes what to do; keep the running-jobs poll and heartbeat armed while work runs."
     return f"# Snodo getting started\n{path}\n\nGuide topics:\n{menu}"
