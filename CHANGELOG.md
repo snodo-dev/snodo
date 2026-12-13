@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Show the terminal dashboard on large projects when a refresh takes longer than two seconds. Fixes #1700
 - Document dashboard `--projects` and the terminal project switcher. Fixes #1698
 - Explain dashboard modes, project selection, and options in `snodo dashboard --help`. Fixes #1697
 - Add `snodo dashboard --projects` to select projects in web and terminal dashboards. Fixes #1696
