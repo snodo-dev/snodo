@@ -28,13 +28,16 @@ class _FakeJira:
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
         issue_path = f"{self.prefix}/issue"
-        if path == f"{self.prefix}/search" and request.method == "GET":
+        search_path = f"{self.prefix}/search/jql" if self.api == "3" else f"{self.prefix}/search"
+        if path == search_path and request.method == "GET":
             labels = re.findall(r'labels = "([^"]+)"', request.url.params["jql"])
             matches = [
                 {"key": key, "fields": {"summary": issue["summary"], "status": {"name": issue["status"]}}}
                 for key, issue in self.issues.items()
                 if set(labels).issubset(issue["labels"])
             ]
+            if self.api == "3":
+                return httpx.Response(200, json={"issues": matches, "nextPageToken": None, "isLast": True})
             return httpx.Response(200, json={"issues": matches})
         if path == issue_path and request.method == "POST":
             fields = json.loads(request.content)["fields"]

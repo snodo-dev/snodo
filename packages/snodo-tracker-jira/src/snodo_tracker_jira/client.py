@@ -11,12 +11,13 @@ from snodo.trackers.base import TrackerError
 
 Flavor = Literal["cloud", "datacenter"]
 REQUEST_TIMEOUT = 20.0
+MAX_SEARCH_PAGES = 100
 
 # Keep REST paths centralized: Cloud currently uses the v3 API and Data Center v2.
 REST_PATHS = {
     "cloud": {
         "issues": "/rest/api/3/issue",
-        "search": "/rest/api/3/search",
+        "search": "/rest/api/3/search/jql",
         "transitions": "/rest/api/3/issue/{key}/transitions",
         "remote_link": "/rest/api/3/issue/{key}/remotelink",
     },
@@ -94,15 +95,24 @@ class JiraClient:
         return str(result["key"])
 
     def find_issues_by_label(self, project_key: str, label: str) -> list[dict[str, str]]:
-        result = self._request(
-            "find issues by label", "GET", self._path("search"),
-            params={"jql": f'project = "{project_key}" AND labels = "snodo" AND labels = "{label}"', "fields": "summary,status"},
-        )
-        return [
-            {"key": str(issue["key"]), "summary": str(issue["fields"].get("summary", "")),
-             "status": str(issue["fields"].get("status", {}).get("name", ""))}
-            for issue in result.get("issues", [])
-        ]
+        params: dict[str, str | int] = {
+            "jql": f'project = "{project_key}" AND labels = "snodo" AND labels = "{label}"',
+            "fields": "summary,status",
+            "maxResults": 100,
+        }
+        issues: list[dict[str, str]] = []
+        for _ in range(MAX_SEARCH_PAGES):
+            result = self._request("find issues by label", "GET", self._path("search"), params=params)
+            issues.extend(
+                {"key": str(issue["key"]), "summary": str(issue["fields"].get("summary", "")),
+                 "status": str(issue["fields"].get("status", {}).get("name", ""))}
+                for issue in result.get("issues", [])
+            )
+            token = result.get("nextPageToken")
+            if self.flavor != "cloud" or not token or result.get("isLast") is True:
+                break
+            params["nextPageToken"] = str(token)
+        return issues
 
     def read_issue(self, key: str) -> dict[str, str]:
         result = self._request(

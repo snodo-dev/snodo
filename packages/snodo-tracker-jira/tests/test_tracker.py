@@ -12,9 +12,14 @@ class FakeClient:
         self.links = []
         self.refused = False
         self.foreign = []
+        self.search_count = 0
+        self.hide_search_hits = False
 
     def find_issues_by_label(self, project, label):
         assert project == "ABC"
+        self.search_count += 1
+        if self.hide_search_hits:
+            return []
         return [issue for issue in self.issues.values() if label in issue["labels"] and "snodo" in issue["labels"]] + [
             issue for issue in self.foreign if label in issue["labels"] and "snodo" in issue["labels"]
         ]
@@ -117,3 +122,28 @@ def test_github_remote_link_once_and_reject_untrusted_url(monkeypatch):
     phishing = TrackerReference("task", "https://github.com.evil.test/acme/project/issues/1")
     tracker.ensure_item(phishing, "Task", None, "pending")
     assert len(client.links) == 1
+
+
+def test_created_item_is_found_from_same_tracker_memory(monkeypatch):
+    tracker, client = make_tracker(monkeypatch)
+    ref = TrackerReference("plan", "just-created")
+    item = tracker.ensure_item(ref, "Plan", None, "pending")
+    client.hide_search_hits = True
+    searches = client.search_count
+    assert tracker.find_item(ref) == item
+    assert client.search_count == searches
+
+
+def test_separate_tracker_finds_created_item_through_search(monkeypatch):
+    tracker, client = make_tracker(monkeypatch)
+    ref = TrackerReference("plan", "shared-search")
+    item = tracker.ensure_item(ref, "Plan", None, "pending")
+    config = {
+        "site": "https://jira.example", "project_key": "ABC", "flavor": "datacenter",
+        "token": "env:JIRA_API_TOKEN", "labels": ["team"], "status_mapping": {},
+    }
+    second_tracker = JiraTracker(".", config)
+    second_tracker._client = client
+    searches = client.search_count
+    assert second_tracker.find_item(ref) == item
+    assert client.search_count == searches + 1

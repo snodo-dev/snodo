@@ -18,8 +18,11 @@ def setup_client(request):
             return httpx.Response(201, json={})
         if req.method == "POST":
             return httpx.Response(201, json={"key": "ABC-1"})
-        if req.url.path.endswith("/search"):
-            return httpx.Response(200, json={"issues": [{"key": "ABC-1", "fields": {"summary": "Task", "status": {"name": "Open"}}}]})
+        if req.url.path.endswith("/search") or req.url.path.endswith("/search/jql"):
+            payload = {"issues": [{"key": "ABC-1", "fields": {"summary": "Task", "status": {"name": "Open"}}}]}
+            if flavor == "cloud":
+                payload.update({"nextPageToken": None, "isLast": True})
+            return httpx.Response(200, json=payload)
         return httpx.Response(200, json={"key": "ABC-1", "self": "https://jira.example/rest/api/2/issue/ABC-1", "fields": {"status": {"name": "Open"}}})
     credentials = ("person@example.com", "cloud-secret") if flavor == "cloud" else "dc-secret"
     client = JiraClient("https://jira.example", flavor, credentials, httpx.MockTransport(handler))
@@ -69,3 +72,25 @@ def test_network_error_maps_to_jira_error():
             client.read_issue("ABC-1")
     finally:
         client.close()
+
+
+def test_cloud_search_follows_next_page_token():
+    calls = []
+    def handler(req):
+        calls.append(req)
+        if len(calls) == 1:
+            return httpx.Response(200, json={"issues": [{"key": "ABC-1", "fields": {"summary": "One", "status": {"name": "Open"}}}], "nextPageToken": "page-2", "isLast": False})
+        return httpx.Response(200, json={"issues": [{"key": "ABC-2", "fields": {"summary": "Two", "status": {"name": "Done"}}}], "isLast": True})
+    client = JiraClient("https://jira.example", "cloud", ("person@example.com", "token"), httpx.MockTransport(handler))
+    try:
+        assert [item["key"] for item in client.find_issues_by_label("ABC", "x")] == ["ABC-1", "ABC-2"]
+        assert calls[0].url.path == "/rest/api/3/search/jql"
+        assert calls[0].url.params["maxResults"] == "100"
+        assert calls[1].url.params["nextPageToken"] == "page-2"
+    finally:
+        client.close()
+
+
+def test_datacenter_search_path_is_unchanged():
+    assert REST_PATHS["datacenter"]["search"] == "/rest/api/2/search"
+    assert REST_PATHS["cloud"]["search"] == "/rest/api/3/search/jql"

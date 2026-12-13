@@ -26,6 +26,7 @@ class JiraTracker(Tracker):
         self.settings: JiraSettings = parse_settings(config)
         self._client: JiraClient | None = None
         self._linked: set[tuple[str, str]] = set()
+        self._created_by_reference: dict[tuple[str, str], str] = {}
 
     def _jira(self) -> JiraClient:
         if self._client is None:
@@ -43,6 +44,10 @@ class JiraTracker(Tracker):
         return _LABEL_PREFIX + hashlib.sha256(raw).hexdigest()
 
     def find_item(self, reference: TrackerReference) -> TrackerItem | None:
+        remembered_key = self._created_by_reference.get((reference.kind, reference.id))
+        if remembered_key is not None:
+            details = self._jira().read_issue(remembered_key)
+            return TrackerItem(details["key"], details.get("url", ""))
         label = self._reference_label(reference)
         for issue in self._jira().find_issues_by_label(self.settings.project_key, label):
             # Jira search requires both the Snodo marker and reference digest.
@@ -79,6 +84,7 @@ class JiraTracker(Tracker):
             labels,
             self.settings.fields,
         )
+        self._created_by_reference[(reference.kind, reference.id)] = key
         item = self._jira().read_issue(key)
         result = TrackerItem(item["key"], item.get("url", ""))
         self.set_status(result, status)
