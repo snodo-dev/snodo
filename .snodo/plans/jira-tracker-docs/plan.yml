@@ -1,0 +1,16 @@
+intent: 'Someone who wants their plans to show up in Jira can follow one page from
+  a clean checkout to a working sync: install the plugin, set up credentials, add
+  the protocol entry, preview with a dry run, sync for real, and let an orchestrator
+  run the same sync through the MCP tools.'
+name: jira-tracker-docs
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_jira_tracker_setup_page
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_tracker_sync_command_docs
+  - 2.2_integration_mcp_docs
