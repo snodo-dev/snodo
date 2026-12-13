@@ -13,7 +13,7 @@
       "spec_hash": "403b890007c46b64"
     },
     "2.1_autowork_served_text_test": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8e3aec28a618d8e4"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/autowork-standing-order/integration",
-    "base_sha": "73b136a5fe5551b35fe9d1ab0df54a37a8338b36"
+    "base_sha": "499f8363c489ed5ae6803b3325392ae4bac4023e"
   }
 }
