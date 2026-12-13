@@ -9,14 +9,14 @@ The top-level help groups commands into **Daily loop** (init, ready, run, recon,
 status, logs, dashboard), **Work records** (job, task, plan, intent, queue,
 meta, worktree), **Governance** (survey, intake, validate, mode, session, audit,
 authorize), **Setup** (config, models, cloud, serve, install, uninstall, cache,
-protocol, plugins, integrations), and **Advanced** (agent). Bare `snodo` shows the project readiness
+protocol, plugins, integration), and **Advanced** (agent). Bare `snodo` shows the project readiness
 view and next step (with the wordmark on a terminal); it exits successfully even
 when the view includes attention markers. Top-level `snodo --help` also starts
 with the wordmark on a terminal. `snodo --version` keeps its version on stdout
 and, when a newer release is found on a terminal, prints an update hint to
 stderr. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check.
 
-`snodo integrations list` shows integration categories and operations, installed plugin operations, and configured targets; missing plugins are flagged. It is read-only and never displays settings values. `--json` emits `snodo.integrations.v1`.
+`snodo integration list` shows integration categories and operations, installed plugin operations, and configured targets; missing plugins are flagged. It is read-only and never displays settings values. `--json` emits `snodo.integrations.v1`.
 
 `snodo plugin list` inventories loaded and failed plugins across entry-point groups, then lists catalogue plugins not loaded with their install command. It works outside a Snodo project; `--group` filters by entry-point group and `--json` emits `snodo.plugins.v1`. Use `snodo plugin install <name>` to install a catalogue plugin (short name or distribution), or `snodo plugin uninstall <name>` to remove one. `install --dry-run` prints the exact command without running it. For uncatalogued packages, use `snodo plugin install --package <distribution>`; Snodo shows the command and asks before running third-party code, while `--yes` skips that confirmation.
 
@@ -55,7 +55,7 @@ stderr. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check.
 | `snodo protocol validate` | `[PATH]`, `--json` |
 | `snodo protocol diff` | `[PATH]`, `--template NAME`, `--json` |
 | `snodo install` | `--protocol` |
-| `snodo integrations list` | `--json` |
+| `snodo integration list` | `--json` |
 | `snodo plugin list` | `--json`, `--group <entry-point-group>` |
 | `snodo plugin install` | `<name>` or `--package <distribution>`, `--yes`/`-y`, `--dry-run` |
 | `snodo plugin uninstall` | `<name>` |
@@ -396,4 +396,4 @@ Record and inspect local operator intents: `snodo intent record <text> [--issue 
 
 ### `snodo tracker sync <plan> [--tracker NAME] [--dry-run] [--json]`
 
-Synchronize a plan with every enabled tracker target configured in the protocol integrations section (see [Integrations](protocol.md#integrations)) unless `--tracker` is supplied. `--tracker` accepts a plugin name to select all enabled targets for that plugin, or `plugin:name` to select one named target. The command creates the plan Epic, wave issues, and task Sub-tasks, then updates changed statuses; human-readable output reports each target separately. `--dry-run` reports planned changes without writing tracker mapping state. The command exits non-zero if any target fails or no target can run. To inspect configured targets and plugin status, run `snodo integrations list`. With no tracker targets configured, enable a target in the protocol and install its plugin with `snodo plugin install <name>`.
+Synchronize a plan with every enabled tracker target configured in the protocol integrations section (see [Integrations](protocol.md#integrations)) unless `--tracker` is supplied. `--tracker` accepts a plugin name to select all enabled targets for that plugin, or `plugin:name` to select one named target. The command creates the plan Epic, wave issues, and task Sub-tasks, then updates changed statuses; human-readable output reports each target separately. `--dry-run` reports planned changes without writing tracker mapping state. The command exits non-zero if any target fails or no target can run. To inspect configured targets and plugin status, run `snodo integration list`. With no tracker targets configured, enable a target in the protocol and install its plugin with `snodo plugin install <name>`.

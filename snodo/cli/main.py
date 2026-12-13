@@ -70,7 +70,7 @@ HELP_PANELS = {
     "Daily loop": {"init", "ready", "run", "recon", "status", "logs", "dashboard"},
     "Work records": {"job", "task", "plan", "intent", "queue", "meta", "worktree", "tracker"},
     "Governance": {"survey", "intake", "validate", "mode", "session", "audit", "authorize"},
-    "Setup": {"config", "models", "cloud", "serve", "install", "uninstall", "cache", "protocol", "plugin", "integrations"},
+    "Setup": {"config", "models", "cloud", "serve", "install", "uninstall", "cache", "protocol", "plugin", "integration"},
     "Advanced": {"agent"},
 }
 

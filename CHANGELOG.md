@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Rename the integrations command group to `snodo integration`. Fixes #1686
 - Rename the `snodo plugins` command group to `snodo plugin`. Fixes #1685
 - Remove the `snodo runs` command; use `snodo task show <id> --json` or `snodo task report --json` instead. Fixes #1684
 - Name the integration MCP tools `integration_list` and `integration_run`. Fixes #1683
@@ -22,7 +23,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Resolve the run coder model from the CLI override, starting-mode pin, or configured default. Fixes #1675
 
 - Show the selected model when a wave-scope validator starts. Fixes #1674
-- Add `snodo integrations list` to inspect integration contracts, installed plugins, and configured targets without exposing settings values. Fixes #1672
+- Add `snodo integration list` to inspect integration contracts, installed plugins, and configured targets without exposing settings values. Fixes #1672
 - Add a shared read-only integrations overview for contracts, plugins, and configured targets. Fixes #1671
 - Add a shared tracker sync runner for CLI and MCP targets. Fixes #1670
 - Let tracker plugins declare supported operations and validate them against the integration contract. Fixes #1669

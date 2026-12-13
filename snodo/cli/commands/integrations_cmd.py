@@ -2,7 +2,7 @@
 
 import typer
 
-COMMAND_NAME = "integrations"
+COMMAND_NAME = "integration"
 app = typer.Typer(invoke_without_command=True, help="Inspect integrations")
 
 

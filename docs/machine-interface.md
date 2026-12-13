@@ -36,7 +36,7 @@ target can run. Dry-runs do not create tracker mapping files. Credentials and
 configured settings are never included, and failure messages are redacted.
 
 
-### `snodo integrations list --json`
+### `snodo integration list --json`
 
 Schema: `snodo.integrations.v1`. The payload contains `schema`, `ok`, `categories` (each with its operations), `plugins` (including declared operations and status), `targets` (plugin, name, enabled, and settings key names only), and `problems` (including missing or failed plugins). Settings values are never emitted.
 
