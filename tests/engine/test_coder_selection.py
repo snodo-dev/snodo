@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from snodo.coder_model_selection import select_coder_model
+from snodo.coder_model_selection import select_coder_model, select_coder_model_with_source
 
 
 class Candidates:
@@ -158,3 +158,43 @@ def test_coder_progress_shows_runner_up(tmp_path, monkeypatch):
     messages = []
     select_coder_model(tmp_path, "task", Candidates(), "alpha", progress=messages.append)
     assert messages == ["model selected beta (decided_by=jev, p=0.71, runner_up=alpha (p=0.29))"]
+
+
+
+def test_source_is_jev_even_when_jev_picks_default(tmp_path, monkeypatch):
+    policy(monkeypatch)
+    chooser(monkeypatch, lambda *_args, **_kwargs: choice("alpha"))
+    assert select_coder_model_with_source(tmp_path, "task", Candidates(), "alpha") == ("alpha", "jev")
+
+
+def test_source_is_jev_for_other_candidate(tmp_path, monkeypatch):
+    policy(monkeypatch)
+    chooser(monkeypatch, lambda *_args, **_kwargs: choice("beta"))
+    assert select_coder_model_with_source(tmp_path, "task", Candidates(), "alpha") == ("beta", "jev")
+
+
+def test_undecided_source_is_default_and_warns(tmp_path, monkeypatch, capsys):
+    policy(monkeypatch)
+    chooser(monkeypatch, lambda *_args, **_kwargs: choice(decided_by="default"))
+    assert select_coder_model_with_source(tmp_path, "task", Candidates(), "alpha") == ("alpha", "default")
+    assert "Jev model selection could not decide" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("applies", [None, ("recon",)])
+def test_disabled_or_unapplied_source_is_default(tmp_path, monkeypatch, applies):
+    if applies is not None:
+        policy(monkeypatch, applies=applies)
+    else:
+        monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda _root: (None, "off"))
+    assert select_coder_model_with_source(tmp_path, "task", Candidates(), "alpha") == ("alpha", "default")
+
+
+def test_fewer_than_two_candidates_source_is_default(tmp_path, monkeypatch):
+    policy(monkeypatch)
+    assert select_coder_model_with_source(tmp_path, "task", Candidates(("alpha",)), "alpha") == ("alpha", "default")
+
+
+def test_select_coder_model_keeps_model_only_return_value(tmp_path, monkeypatch):
+    policy(monkeypatch)
+    chooser(monkeypatch, lambda *_args, **_kwargs: choice("alpha"))
+    assert select_coder_model(tmp_path, "task", Candidates(), "alpha") == "alpha"

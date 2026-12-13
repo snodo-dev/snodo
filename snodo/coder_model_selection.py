@@ -40,22 +40,31 @@ def select_coder_model(
     project_root, task_text, candidates_config, default_model, explicit_model=None, progress=None
 ):
     """Return the explicit, selected, or configured coder model."""
+    return select_coder_model_with_source(
+        project_root, task_text, candidates_config, default_model, explicit_model, progress
+    )[0]
+
+
+def select_coder_model_with_source(
+    project_root, task_text, candidates_config, default_model, explicit_model=None, progress=None
+):
+    """Return the selected coder model and whether Jev selected it."""
     if explicit_model is not None:
-        return explicit_model
+        return explicit_model, "default"
     try:
         from snodo.model_selection_config import resolve_model_selection
 
         selection, _reason = resolve_model_selection(Path(project_root))
     except Exception:
-        return default_model
+        return default_model, "default"
     if not selection or selection.selector != "jev" or "coder" not in selection.applied_to:
-        return default_model
+        return default_model, "default"
     try:
         candidates = list(dict.fromkeys(candidates_config.model_names()))
     except Exception:
-        return default_model
+        return default_model, "default"
     if len(candidates) < 2:
-        return default_model
+        return default_model, "default"
     try:
         notes = candidates_config.model_notes()
     except Exception:
@@ -76,6 +85,7 @@ def select_coder_model(
         choice = choose_model(candidates, selection.objective, task_text, descriptions=descriptions)
         if choice.decided_by != "default" and choice.model in candidates:
             chosen = choice.model
+            source = "jev"
             if progress:
                 probability_suffix = (
                     f", p={choice.probability:.2f}"
@@ -94,10 +104,12 @@ def select_coder_model(
                 )
         else:
             chosen = default_model
+            source = "default"
             _warn_fallback()
     except Exception:
         choice = None
         chosen = default_model
+        source = "default"
         _warn_fallback()
     if getattr(selection, "scorer", "off") == "shadow":
         try:
@@ -122,7 +134,7 @@ def select_coder_model(
             )
         except Exception:  # noqa: S110 — shadow work is best-effort
             pass
-    return chosen
+    return chosen, source
 
 
 def _warn_fallback():
