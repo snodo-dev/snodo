@@ -7,13 +7,13 @@
       "spec_hash": "a58653458de36ce5"
     },
     "2.1_tracker_sync_command_docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c9dbff2c542a851c"
     },
     "2.2_integration_mcp_docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f2b8c3feb59d1ae4"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/jira-tracker-docs/integration",
-    "base_sha": "38af4e4bba7b5ddcf7e1cd7ac928f2b2fba7803c"
+    "base_sha": "9fcd80dfc29f487a5b9389e8f43b4deaf265abc8"
   }
 }
