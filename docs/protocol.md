@@ -153,6 +153,10 @@ integrations:
     settings:
       site: https://jira.example.com
       project_key: PROD
+      status_mapping:
+        pending: To Do
+        in_progress: In Progress
+        completed: Done
   - category: trackers
     plugin: jira
     name: platform
@@ -162,6 +166,8 @@ integrations:
 ```
 
 A tracker sync writes a plan item whose title is the plan name and whose description is the plan intent. Each wave item uses the plan name and wave number as its title; its description lists its dependencies and tasks, with a one-line summary for each task. Each task item uses its task number and name as its title and the full task specification as its description, cut when very long. A later sync refreshes the title and description of items it created, so manual edits to either field in the tracker are overwritten by the next sync.
+
+For Jira, `settings.status_mapping` maps Snodo statuses to Jira workflow status names. The default mapping is `pending: To Do`, `in_progress: In Progress`, and `completed: Done`. A mapping you provide replaces the default mapping. Statuses without an entry leave the tracker item where it is. Jira status names must match the project's workflow.
 
 ---
 

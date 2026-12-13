@@ -461,6 +461,10 @@ class MyTracker(Tracker):
 
 The stable reference is what lets `ensure_item` return an existing item on a later sync rather than making a duplicate.
 
+### Status synchronization
+
+Tasks carry their own status. Plan and wave items follow the status of their tasks: they are completed when all tasks are completed, in progress once work has started, and pending before work starts. An errored, blocked, or unmerged task shows through to its plan and wave items. The sync calls `set_status` for an item when its status differs from the last one recorded.
+
 Trackers may also override `update_item(item, reference, title, description)` to update an existing item’s content. It receives the tracker item, its stable reference, and the title and description to apply, and returns whether it changed the item. The default returns `False` without writing, so plugins written before this operation remain valid. Implementations must be idempotent: repeated calls with the same content leave the item unchanged after the first update. When sync runs with the dry-run flag, `update_item` must report what it would change without writing.
 
 Core defines the tracker's `sync` operation in the integration contract; plugins

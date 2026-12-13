@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document tracker status synchronization and Jira status mapping. Fixes #1726
 - Map Jira tracker statuses pending, in_progress and completed to To Do, In Progress and Done by default. Fixes #1724
 - Plan and wave items in a tracker now follow the status of their tasks. Fixes #1725
 - Document tracker item content and the tracker plugin update operation. Fixes #1722
