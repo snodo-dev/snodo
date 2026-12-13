@@ -22,11 +22,11 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "6b279207fdb2711b"
+      "spec_hash": "f020cca8876acbb2"
     }
   },
   "integration": {
     "branch": "plan/cli-naming-0-34/integration",
-    "base_sha": "33eea3980b48c47f93d9c9fa24aff7234ff3a626"
+    "base_sha": "ca1cc9587f3fe26417f28fded774e8a6e97046dc"
   }
 }
