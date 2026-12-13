@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 - Show the model on each usage line. Fixes #1705
+- Show the model on each row of the dashboard usage table. Fixes #1706
 - Add per-model rows to the usage summary. Fixes #1704
 - Quit the terminal dashboard without waiting for a running refresh. Fixes #1703
 - Check plan delivery for the dashboards with a constant number of git calls. Fixes #1702

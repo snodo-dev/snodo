@@ -57,7 +57,7 @@ def test_detail_displays_usage_table_from_job_state(tmp_path):
         job_dir.mkdir(parents=True)
         (job_dir / "state.json").write_text(
             '{"usage": [{"role": "coder", "input_tokens": 12345, "output_tokens": 678, '
-            '"duration_ms": 1000}, {"role": "validator", "input_tokens": 2345, '
+            '"duration_ms": 1000, "model": "vendor/coder-model"}, {"role": "validator", "input_tokens": 2345, '
             '"output_tokens": 321, "duration_ms": 500}]}', encoding="utf-8")
         process = MagicMock()
         process.stdout = iter([])
@@ -76,6 +76,7 @@ def test_detail_displays_usage_table_from_job_state(tmp_path):
             usage = output.getvalue()
             assert "Role" in usage and "Input tokens" in usage
             assert "12,345" in usage
+            assert "vendor/coder-model" in usage
             assert "|" not in usage
             await pilot.press("escape")
     asyncio.run(run())
