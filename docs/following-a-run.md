@@ -16,6 +16,8 @@ say that it runs from the project folder:
 snodo logs <job_id> --watch
 ```
 
+Or follow the full run on the snodo dashboard: `snodo dashboard`.
+
 After any of those tools returns `job_id`, call `watch_job(job_id)`. Its text
 snapshot is available even when the host does not render MCP Apps. When cloud
 sync is configured and the job has a `task_ref`, suggest the cloud live view at
