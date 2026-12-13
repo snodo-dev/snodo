@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from snodo.trackers import TrackerItem, TrackerReference
+import pytest
+
+from snodo.trackers import TrackerError, TrackerItem, TrackerReference
+from snodo_tracker_jira.client import JiraError
 from snodo_tracker_jira.tracker import JiraTracker
 
 
@@ -8,6 +11,7 @@ class FakeClient:
     def __init__(self, *_args):
         self.issues = {}
         self.created = []
+        self.updates = []
         self.moves = []
         self.links = []
         self.refused = False
@@ -34,8 +38,18 @@ class FakeClient:
     def create_issue(self, project, issue_type, summary, parent, labels, fields):
         self.created.append((project, issue_type, summary, parent, labels, fields))
         key = f"ABC-{len(self.created)}"
-        self.issues[key] = {"key": key, "labels": labels}
+        self.issues[key] = {"key": key, "labels": labels, "summary": summary, "description": None}
         return key
+
+    def description_payload(self, text):
+        return text
+
+    def read_issue_content(self, key):
+        return self.issues[key].copy()
+
+    def update_issue(self, key, **fields):
+        self.updates.append((key, fields))
+        self.issues[key].update(fields)
 
     def move_issue(self, key, status):
         self.moves.append((key, status))
@@ -147,3 +161,55 @@ def test_separate_tracker_finds_created_item_through_search(monkeypatch):
     searches = client.search_count
     assert second_tracker.find_item(ref) == item
     assert client.search_count == searches + 1
+
+
+def test_update_after_create_is_idempotent_and_writes_only_changes(monkeypatch):
+    tracker, client = make_tracker(monkeypatch)
+    ref = TrackerReference("plan", "demo")
+    item = tracker.ensure_item(ref, "Demo", None, "pending")
+    assert tracker.update_item(item, ref, "Demo", "Plan content")
+    assert client.updates == [(item.key, {"description": "Plan content"})]
+    assert not tracker.update_item(item, ref, "Demo", "Plan content")
+    assert len(client.updates) == 1
+    assert tracker.update_item(item, ref, "Revised", "Plan content")
+    assert client.updates[-1] == (item.key, {"summary": "Plan: Revised"})
+    assert tracker.update_item(item, ref, "Revised", "New content")
+    assert client.updates[-1] == (item.key, {"description": "New content"})
+
+
+def test_update_dry_run_and_absent_description(monkeypatch):
+    tracker, client = make_tracker(monkeypatch)
+    ref = TrackerReference("task", "demo:one")
+    item = tracker.ensure_item(ref, "Work", None, "pending")
+    assert tracker.update_item(item, ref, "Work", "Existing")
+    assert tracker.update_item(item, ref, "Changed", "Other", dry_run=True)
+    assert len(client.updates) == 1
+    assert tracker.update_item(item, ref, "Changed", None)
+    assert client.updates[-1] == (item.key, {"summary": "demo:one — Changed"})
+    assert client.issues[item.key]["description"] == "Existing"
+    assert not tracker.update_item(item, ref, "Changed", None, dry_run=True)
+
+
+def test_summary_limit_shared_by_create_and_update(monkeypatch):
+    tracker, client = make_tracker(monkeypatch)
+    ref = TrackerReference("plan", "demo")
+    title = "x" * 300
+    item = tracker.ensure_item(ref, title, None, "pending")
+    assert client.issues[item.key]["summary"] == ("Plan: " + title)[:255]
+    assert not tracker.update_item(item, ref, title, None)
+    assert tracker.update_item(item, ref, "y" * 300, None)
+    assert client.updates[-1][1] == {"summary": ("Plan: " + "y" * 300)[:255]}
+
+
+@pytest.mark.parametrize("operation", ["read_issue_content", "update_issue"])
+def test_update_jira_error_is_tracker_error(monkeypatch, operation):
+    tracker, client = make_tracker(monkeypatch)
+    ref = TrackerReference("plan", "demo")
+    item = tracker.ensure_item(ref, "Demo", None, "pending")
+
+    def fail(*args, **kwargs):
+        raise JiraError("Jira request failed")
+
+    monkeypatch.setattr(client, operation, fail)
+    with pytest.raises(TrackerError, match="Jira request failed"):
+        tracker.update_item(item, ref, "Demo", "Content")

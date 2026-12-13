@@ -45,6 +45,7 @@ class _FakeJira:
             self.next_id += 1
             self.issues[key] = {
                 "summary": fields["summary"],
+                "description": fields.get("description"),
                 "labels": fields.get("labels", []),
                 "status": self.statuses[0],
                 "transitions": [],
@@ -62,8 +63,12 @@ class _FakeJira:
             return httpx.Response(200, json={
                 "key": key,
                 "self": f"https://jira.example{issue_path}/{key}",
-                "fields": {"status": {"name": issue["status"]}},
+                "fields": {"status": {"name": issue["status"]}, "summary": issue["summary"],
+                           "description": issue["description"]},
             })
+        if resource is None and request.method == "PUT":
+            issue.update(json.loads(request.content)["fields"])
+            return httpx.Response(204)
         if resource == "transitions" and request.method == "GET":
             return httpx.Response(200, json={
                 "transitions": [
