@@ -84,6 +84,7 @@ nav:
       - Architecture: architecture.md
       - Coder adapter contract: architecture/coder-adapter-contract.md
       - Extending Snodo: extending.md
+      - Jira tracker setup: jira-tracker.md
       - Design decisions: decisions/README.md
   - Research: research/README.md
   - What the gate caught: what-the-gate-caught.md
