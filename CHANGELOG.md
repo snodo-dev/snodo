@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Quit the terminal dashboard without waiting for a running refresh. Fixes #1703
 - Check plan delivery for the dashboards with a constant number of git calls. Fixes #1702
 - List the tasks directory once when computing delivery metrics. Fixes #1699
 - Find each task's coder in one pass when building the dashboard liveness view. Fixes #1701

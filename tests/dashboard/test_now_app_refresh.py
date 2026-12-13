@@ -102,3 +102,43 @@ def test_failed_refresh_allows_next_refresh(tmp_path, monkeypatch):
             await _until(pilot, lambda: app.snapshot.get("header", {}).get("label") == "recovered")
             assert calls == 2
     asyncio.run(run())
+
+
+def test_quit_does_not_wait_for_blocked_refresh(tmp_path, monkeypatch):
+    started, release = threading.Event(), threading.Event()
+    request_threads = []
+    thread_errors = []
+    original_start = NowApp._start_background_request
+
+    def start_request(app, target, *args):
+        thread = original_start(app, target, *args)
+        request_threads.append(thread)
+        return thread
+
+    def build(root):
+        started.set()
+        assert release.wait(3)
+        return _snapshot("finished after quit")
+
+    monkeypatch.setattr(NowApp, "_start_background_request", start_request)
+    monkeypatch.setattr("snodo.dashboard.now_app.build_snapshot", build)
+    old_excepthook = threading.excepthook
+    threading.excepthook = lambda args: thread_errors.append(args.exc_value)
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await _until(pilot, started.is_set)
+            await pilot.press("q")
+        assert len(request_threads) == 1
+        assert request_threads[0].daemon
+        release.set()
+        request_threads[0].join(1)
+        assert not request_threads[0].is_alive()
+        assert thread_errors == []
+
+    try:
+        asyncio.run(run())
+    finally:
+        release.set()
+        threading.excepthook = old_excepthook

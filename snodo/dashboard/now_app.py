@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+import threading
 
-from textual import work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
@@ -179,16 +179,30 @@ class NowApp(App[None]):
         self._refreshing = True
         self._refreshing_project = root
         self._snapshot_request_id += 1
-        self._run_snapshot(self._snapshot_request_id, root)
+        self._start_background_request(self._run_snapshot, self._snapshot_request_id, root)
 
-    @work(thread=True, group="snapshot")
+    def _start_background_request(self, target, *args) -> threading.Thread:
+        """Start a request independently of Textual's joined worker pool."""
+        thread = threading.Thread(target=target, args=args, daemon=True)
+        thread.start()
+        return thread
+
+    def _call_from_request_thread(self, callback, *args) -> None:
+        if not self.is_running:
+            return
+        try:
+            self.call_from_thread(callback, *args)
+        except RuntimeError:
+            # The app may stop after the running check but before scheduling.
+            return
+
     def _run_snapshot(self, request_id: int, root: str) -> None:
         try:
             snapshot = build_snapshot(root)
         except Exception as exc:
-            self.call_from_thread(self._snapshot_failed, request_id, exc)
+            self._call_from_request_thread(self._snapshot_failed, request_id, exc)
         else:
-            self.call_from_thread(self._snapshot_ready, request_id, snapshot)
+            self._call_from_request_thread(self._snapshot_ready, request_id, snapshot)
 
     def _snapshot_failed(self, request_id: int | Exception, exc: Exception | None = None) -> None:
         if exc is None:
@@ -312,15 +326,17 @@ class NowApp(App[None]):
         self._stats_request_id += 1
         self._request_stats(self._stats_days, self._stats_request_id, self.project_root)
 
-    @work(thread=True, exclusive=True, group="stats")
     def _request_stats(self, days: int, request_id: int, root: str) -> None:
+        self._start_background_request(self._run_stats_request, days, request_id, root)
+
+    def _run_stats_request(self, days: int, request_id: int, root: str) -> None:
         try:
             from snodo.dashboard.snapshot_stats import model_stats
             result = model_stats(root, days)
         except Exception as exc:
-            self.call_from_thread(self._stats_failed, request_id, str(exc))
+            self._call_from_request_thread(self._stats_failed, request_id, str(exc))
         else:
-            self.call_from_thread(self._stats_ready, request_id, result)
+            self._call_from_request_thread(self._stats_ready, request_id, result)
 
     def _stats_ready(self, request_id: int, data: dict) -> None:
         if request_id != self._stats_request_id or self._dashboard_query("#dashboard-tabs", TabbedContent).active != "stats":
@@ -343,17 +359,19 @@ class NowApp(App[None]):
         self._delivery_request_id += 1
         self._request_delivery(self._delivery_days, self._delivery_request_id, self.project_root)
 
-    @work(thread=True, exclusive=True, group="delivery")
     def _request_delivery(self, days: int, request_id: int, root: str) -> None:
+        self._start_background_request(self._run_delivery_request, days, request_id, root)
+
+    def _run_delivery_request(self, days: int, request_id: int, root: str) -> None:
         try:
             from snodo.web.projects import Project
             from snodo.web.routes_delivery import build_delivery
             from pathlib import Path
             result = build_delivery([Project(Path(root).name, Path(root))], days)
         except Exception as exc:
-            self.call_from_thread(self._delivery_failed, request_id, str(exc))
+            self._call_from_request_thread(self._delivery_failed, request_id, str(exc))
         else:
-            self.call_from_thread(self._delivery_ready, request_id, result)
+            self._call_from_request_thread(self._delivery_ready, request_id, result)
 
     def _delivery_ready(self, request_id: int, data: dict) -> None:
         if request_id != self._delivery_request_id or self._dashboard_query("#dashboard-tabs", TabbedContent).active != "delivery":
