@@ -1,0 +1,15 @@
+intent: Give the guide a named standing order, AutoWork, so an operator can say "AutoWork
+  active" and the orchestrator knows to carry on the remaining work unattended with
+  the poll and heartbeat armed.
+name: autowork-standing-order
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_autowork_section
+  - 1.2_autowork_guide_hint
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_autowork_served_text_test

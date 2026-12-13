@@ -1,0 +1,26 @@
+{
+  "tasks": {
+    "1.1_autowork_section": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6d57682182bb9dc9"
+    },
+    "1.2_autowork_guide_hint": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "403b890007c46b64"
+    },
+    "2.1_autowork_served_text_test": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9d39b16d9188d572"
+    }
+  },
+  "integration": {
+    "branch": "plan/autowork-standing-order/integration",
+    "base_sha": "4e494855a28b1873e0a07145b6b273e4c095c032"
+  }
+}
