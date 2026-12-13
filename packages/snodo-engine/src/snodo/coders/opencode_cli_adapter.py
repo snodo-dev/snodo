@@ -243,17 +243,30 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
     def _format_output_tail_stdout(self, stdout: str) -> str:
         """Replace structured stream events with their human-readable text."""
         rendered = []
+        last_tool_line: Optional[str] = None
+        tool_line_count = 0
+
+        def flush_tool_count() -> None:
+            nonlocal last_tool_line, tool_line_count
+            if last_tool_line is not None and tool_line_count > 1:
+                rendered[-1] = f"{last_tool_line} (x{tool_line_count})"
+            last_tool_line = None
+            tool_line_count = 0
+
         for line in stdout.splitlines():
             try:
                 event = json.loads(line)
             except (TypeError, ValueError):
+                flush_tool_count()
                 rendered.append(line)
                 continue
             if not isinstance(event, dict):
+                flush_tool_count()
                 rendered.append(line)
                 continue
             part = event.get("part") or {}
             if event.get("type") == "text":
+                flush_tool_count()
                 text = part.get("text")
                 if text:
                     rendered.append(str(text))
@@ -261,11 +274,21 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
                 tool = part.get("tool", "tool")
                 state = part.get("state") or {}
                 title = state.get("title") or state.get("status") or ""
-                rendered.append(f"[{tool}] {title}".rstrip())
+                tool_line = f"[{tool}] {title}".rstrip()
+                if tool_line == last_tool_line:
+                    tool_line_count += 1
+                else:
+                    flush_tool_count()
+                    rendered.append(tool_line)
+                    last_tool_line = tool_line
+                    tool_line_count = 1
             elif event.get("type") == "error":
+                flush_tool_count()
                 rendered.append(self._error_text(event))
             elif event.get("type") not in {"step_finish"}:
+                flush_tool_count()
                 text = event.get("text")
                 if text:
                     rendered.append(str(text))
+        flush_tool_count()
         return "\n".join(rendered)

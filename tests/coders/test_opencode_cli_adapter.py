@@ -728,3 +728,28 @@ def test_run_prompt_argv_matches_dispatch_builder(tmp_path):
         adapter.run_prompt("check", tmp_path)
     assert run.call_args.args[0] == expected
     assert run.call_args.args[1] == str(tmp_path)
+
+
+def test_output_tail_collapses_repeated_identical_tool_events(tmp_path):
+    adapter = OpenCodeCLIAdapter(model="", workspace=tmp_path)
+    tool = {"type": "tool_use", "part": {"tool": "shell", "state": {"status": "shell"}}}
+    text = {"type": "text", "part": {"text": "Done"}}
+    stdout = "\n".join(json.dumps(event) for event in [tool] * 10 + [text])
+
+    assert adapter._format_output_tail_stdout(stdout) == "[shell] shell (x10)\nDone"
+
+
+def test_output_tail_repeated_tool_run_ends_at_different_line(tmp_path):
+    adapter = OpenCodeCLIAdapter(model="", workspace=tmp_path)
+    shell = {"type": "tool", "part": {"tool": "shell", "state": {"status": "shell"}}}
+    patch = {"type": "tool", "part": {"tool": "patch", "state": {"status": "patch"}}}
+    stdout = "\n".join(json.dumps(event) for event in [shell, shell, patch])
+
+    assert adapter._format_output_tail_stdout(stdout) == "[shell] shell (x2)\n[patch] patch"
+
+
+def test_output_tail_single_tool_line_is_unchanged(tmp_path):
+    adapter = OpenCodeCLIAdapter(model="", workspace=tmp_path)
+    tool = {"type": "tool", "part": {"tool": "shell", "state": {"status": "shell"}}}
+
+    assert adapter._format_output_tail_stdout(json.dumps(tool)) == "[shell] shell"
