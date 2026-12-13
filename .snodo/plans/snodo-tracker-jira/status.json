@@ -7,7 +7,7 @@
       "spec_hash": "f4dfd475d77a02ec"
     },
     "3.1_jira_tracker": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "80fddf085af38afc"
@@ -34,6 +34,6 @@
   },
   "integration": {
     "branch": "plan/snodo-tracker-jira/integration",
-    "base_sha": "309b6d3afb489fc448550eace0b834e0291e901c"
+    "base_sha": "336291d7ff8db7a312c7bdfcb16a7f2146fdce05"
   }
 }
