@@ -43,6 +43,12 @@ a non-default choice and reports a probability; it is progress output, not a
 run status. You can also follow activity in the [web dashboard](web-dashboard.md),
 started with `snodo dashboard --web`.
 
+```text
+coder model: openai/gpt-4.1-mini (source: default)
+```
+
+Before the coder starts each plan task, the live output prints its model and source. `cli` means the command line named the model, `pinned` means the protocol mode pins it, and `default` means the configured coder default; this line repeats when a task is retried or recovered.
+
 The cloud live-view host follows the configured cloud liveness/app URL; it is
 not the MCP server's host. Cloud live view requires cloud sync configuration
 and a task reference.
