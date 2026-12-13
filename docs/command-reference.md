@@ -16,7 +16,7 @@ with the wordmark on a terminal. `snodo --version` keeps its version on stdout
 and, when a newer release is found on a terminal, prints an update hint to
 stderr. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check.
 
-`snodo integration list` shows integration categories and operations, installed plugin operations, and configured targets; missing plugins are flagged. It is read-only and never displays settings values. `--json` emits `snodo.integrations.v1`.
+`snodo integration list` shows integration categories and operations, installed plugin operations, and configured targets; missing plugins are flagged. It is read-only and never displays settings values. It is the quickest check that a tracker target and its plugin are in place. `--json` emits `snodo.integrations.v1`.
 
 `snodo plugin list` inventories loaded and failed plugins across entry-point groups, then lists catalogue plugins not loaded with their install command. It works outside a Snodo project; `--group` filters by entry-point group and `--json` emits `snodo.plugins.v1`. Use `snodo plugin install <name>` to install a catalogue plugin (short name or distribution), or `snodo plugin uninstall <name>` to remove one. `install --dry-run` prints the exact command without running it. For uncatalogued packages, use `snodo plugin install --package <distribution>`; Snodo shows the command and asks before running third-party code, while `--yes` skips that confirmation.
 
@@ -396,4 +396,17 @@ Record and inspect local operator intents: `snodo intent record <text> [--issue 
 
 ### `snodo tracker sync <plan> [--tracker NAME] [--dry-run] [--json]`
 
-Synchronize a plan with every enabled tracker target configured in the protocol integrations section (see [Integrations](protocol.md#integrations)) unless `--tracker` is supplied. `--tracker` accepts a plugin name to select all enabled targets for that plugin, or `plugin:name` to select one named target. The command creates the plan Epic, wave issues, and task Sub-tasks, then updates changed statuses; human-readable output reports each target separately. `--dry-run` reports planned changes without writing tracker mapping state. The command exits non-zero if any target fails or no target can run. To inspect configured targets and plugin status, run `snodo integration list`. With no tracker targets configured, enable a target in the protocol and install its plugin with `snodo plugin install <name>`.
+Synchronize a saved plan with tracker targets. The required `<plan>` argument is the plan name under the project's `.snodo/plans` directory, for example `snodo tracker sync example-plan`. By default, every enabled tracker target configured in the protocol runs (see [Integrations](protocol.md#integrations)); `--tracker` selects all enabled targets for a plugin, or `plugin:name` selects one named target. For a full setup and walk-through, see [Set up the Jira tracker](jira-tracker.md).
+
+The command creates a plan Epic, wave issues, and task Sub-tasks and updates changed content and statuses. Human-readable output reports each target's counts, failures, and Epic URL when known. `--dry-run` previews the counts: `created`, `updated`, `unchanged`, and `failed` describe what a real run would do; nothing is written to the tracker or the local mapping file. The preview still reads the tracker and requires credentials. It does not read saved mappings, so existing items can count as updates even when a real repeat sync would leave them unchanged.
+
+A real run records successfully synced items in the project's `.snodo/trackers.json` mapping file, which is local and ignored by git. If it is deleted, the next sync finds existing items again by their tracker labels rather than creating duplicates.
+
+The exit status is 0 on success and 1 if any item or target fails, no target can run, or the command cannot run; invalid command usage, such as a missing plan argument, exits 2. `--json` emits `snodo.tracker_sync.v2` with `schema`, `ok`, `plan`, `dry_run`, and per-target `results` (or `schema`, `ok`, `error`, and `plan` for a whole-command error); see [machine interface](machine-interface.md).
+
+Common refusals:
+
+- **Missing plan argument or plan not found:** supply the name of a saved plan under `.snodo/plans`.
+- **No configured or enabled tracker targets:** add an enabled tracker target to the protocol and install its plugin with `snodo plugin install <name>`.
+- **Tracker plugin missing or target selector unknown:** install the plugin and check the enabled target name with `snodo integration list`.
+- **Unable to resolve a token reference:** set the referenced environment variable or make the referenced command available to the process running sync.
