@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+## [0.33.4] — 2026-12-13
 - Log the coder model and its source for each plan task. Fixes #1692
 - Document the coder model line in the job log on the following-a-run page. Fixes #1693
 - Collapse repeated identical tool lines in the saved coder output tail and show their count. Fixes #1691
