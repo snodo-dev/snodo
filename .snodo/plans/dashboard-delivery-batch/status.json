@@ -1,0 +1,14 @@
+{
+  "tasks": {
+    "1.1_delivery_with_constant_git_calls": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8b5a02e74538966c"
+    }
+  },
+  "integration": {
+    "branch": "plan/dashboard-delivery-batch/integration",
+    "base_sha": "bcaaae4c143999426cb81421b6913f055dee2682"
+  }
+}
