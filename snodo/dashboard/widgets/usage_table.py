@@ -22,17 +22,27 @@ def usage_table(summary: Mapping[str, Any]) -> Table:
         pad_edge=False,
         expand=False,
     )
+    model_rows = list(summary.get("model_rows", []))
+    show_models = any(row.get("model") for row in model_rows)
     table.add_column("Role", no_wrap=True)
+    if show_models:
+        table.add_column("Model", no_wrap=True)
     for label in ("Calls", "Input tokens", "Output tokens", "Model time", "Output tok/s"):
         table.add_column(label, justify="right", no_wrap=True)
 
-    rows = list(summary.get("rows", []))
+    rows = model_rows if show_models else list(summary.get("rows", []))
     total = summary.get("total")
     for row in rows:
-        table.add_row(*_cells(row))
+        cells = _cells(row)
+        if show_models:
+            cells = (cells[0], str(row.get("model") or "—"), *cells[1:])
+        table.add_row(*cells)
     if total is not None:
         table.add_section()
-        table.add_row(*_cells(total), style="bold")
+        cells = _cells(total)
+        if show_models:
+            cells = (cells[0], "—", *cells[1:])
+        table.add_row(*cells, style="bold")
     return table
 
 
