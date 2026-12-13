@@ -22,9 +22,16 @@ def test_defaults_and_inferred_flavors():
     assert settings.flavor == "cloud"
     assert dict(settings.issue_types) == {"plan": "Epic", "wave": "Task", "task": "Sub-task"}
     assert dict(settings.title_formats) == {"plan": "{title}", "wave": "{title}", "task": "{title}"}
-    assert settings.status_mapping == {}
+    assert dict(settings.status_mapping) == {
+        "pending": "To Do", "in_progress": "In Progress", "completed": "Done",
+    }
     assert settings.labels == () and settings.fields == {}
     assert parse_settings({**BASE, "site": "https://jira.example.org"}).flavor == "datacenter"
+
+
+@pytest.mark.parametrize("mapping", [{}, {"completed": "Closed"}])
+def test_status_mapping_replaces_default(mapping):
+    assert dict(parse_settings({**BASE, "status_mapping": mapping}).status_mapping) == mapping
 
 
 @pytest.mark.parametrize(("updates", "setting"), [

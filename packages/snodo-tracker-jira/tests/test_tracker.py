@@ -124,6 +124,18 @@ def test_status_mapping_unmapped_and_refused_transition(monkeypatch):
     assert client.moves == [("ABC-1", "Done")]
 
 
+def test_default_status_mapping_moves_completed_but_not_errored(monkeypatch):
+    monkeypatch.setenv("JIRA_API_TOKEN", "test-token")
+    client = FakeClient()
+    monkeypatch.setattr("snodo_tracker_jira.tracker.JiraClient", lambda *args: client)
+    tracker = JiraTracker(".", {"site": "https://jira.example", "project_key": "ABC"})
+    item = TrackerItem("ABC-1", "https://jira.example/browse/ABC-1")
+
+    tracker.set_status(item, "completed")
+    tracker.set_status(item, "errored")
+    assert client.moves == [("ABC-1", "Done")]
+
+
 def test_github_remote_link_once_and_reject_untrusted_url(monkeypatch):
     tracker, client = make_tracker(monkeypatch)
     valid = "https://github.com/acme/project/issues/12"

@@ -80,7 +80,9 @@ def parse_settings(settings: Mapping[str, Any]) -> JiraSettings:
     issue_types = named_mapping("issue_types", {"plan": "Epic", "wave": "Task", "task": "Sub-task"})
     if set(issue_types) != {"plan", "wave", "task"}:
         raise TrackerError("Invalid setting 'issue_types': expected plan, wave, and task names")
-    status_mapping = named_mapping("status_mapping", {})
+    status_mapping = named_mapping("status_mapping", {
+        "pending": "To Do", "in_progress": "In Progress", "completed": "Done",
+    })
     title_formats = named_mapping("title_formats", {"plan": "{title}", "wave": "{title}", "task": "{title}"})
     if set(title_formats) - {"plan", "wave", "task"} or any(re.search(r"{(?!title}|reference})[^{}]*}", v) for v in title_formats.values()):
         raise TrackerError("Invalid setting 'title_formats': templates may use only {title} and {reference}")
