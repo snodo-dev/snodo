@@ -1,0 +1,38 @@
+{
+  "tasks": {
+    "1.1_tracker_update_item_contract": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ef1327d518268fb7"
+    },
+    "1.2_jira_item_descriptions": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a380f52527d16569"
+    },
+    "1.3_plan_content_for_sync": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "241562bd06d4744a"
+    },
+    "2.1_jira_update_item": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f3af981d8a0f67e6"
+    },
+    "2.2_tracker_content_docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8674c29ad5eec7bd"
+    }
+  },
+  "integration": {
+    "branch": "plan/tracker-item-content/integration",
+    "base_sha": "df0d386385a79261ad3a68526b7180a9f25032e2"
+  }
+}

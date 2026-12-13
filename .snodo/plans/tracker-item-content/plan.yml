@@ -1,0 +1,18 @@
+intent: 'Tracker items carry the plan''s content: the Epic describes the plan intent,
+  each wave item describes its composition, and each task item holds the task spec
+  as its ticket details, with readable titles. Existing items are brought up to date
+  on the next sync.'
+name: tracker-item-content
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_tracker_update_item_contract
+  - 1.2_jira_item_descriptions
+  - 1.3_plan_content_for_sync
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_jira_update_item
+  - 2.2_tracker_content_docs
