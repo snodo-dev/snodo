@@ -1,0 +1,26 @@
+{
+  "tasks": {
+    "1.1_rollup_plan_wave_status": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2cdb1a7473e9fc94"
+    },
+    "1.2_jira_default_status_mapping": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a1cb88dbf6efacb2"
+    },
+    "2.1_tracker_status_docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9883259d571e4c9c"
+    }
+  },
+  "integration": {
+    "branch": "plan/tracker-status-sync/integration",
+    "base_sha": "4a6a587eaaa566bea8ad9ed157823db936ad0824"
+  }
+}

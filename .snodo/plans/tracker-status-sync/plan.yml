@@ -1,0 +1,15 @@
+intent: A synced tracker shows the real progress of a plan. The plan item and each
+  wave item follow the status of the tasks under them, and the Jira plugin moves items
+  between To Do, In Progress and Done out of the box.
+name: tracker-status-sync
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_rollup_plan_wave_status
+  - 1.2_jira_default_status_mapping
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_tracker_status_docs
