@@ -48,6 +48,23 @@ Whenever you start or report progress on an asynchronous job, give the operator
 the copy-ready `snodo logs <job_id> --watch` command with its real job id; it runs
 from the project folder (see [following a run](following-a-run.md)).
 
+## Named standing orders
+
+### AutoWork
+
+When the operator says AutoWork is active or asks for AutoWork, re-read this
+guide. Put all remaining work in a new queue of its own. Use the planning tools
+to draft the plans, waves, and tasks, then let them run one queue at a time.
+Arm the running-jobs poll every five minutes and the heartbeat every fifteen
+minutes, as the standing order above describes. When blocked, try to overcome
+the block by fixing forward; when that is not possible, move to the next ready
+work. Keep the trail described under [Leave a trail for the returning human](#leave-a-trail-for-the-returning-human)
+so the operator can pick up where it stands.
+
+AutoWork widens no permission: never push, tag, release, spend, or sign on the
+operator's behalf. List anything that needs the operator in the trail instead
+of deciding it.
+
 ## Notify the operator
 
 Background job notifications are opt-in. Add one or more targets to

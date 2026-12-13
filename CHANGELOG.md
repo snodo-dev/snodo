@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Name the AutoWork standing order in the unattended automation guide. Fixes #1687
 - Rename the integrations command group to `snodo integration`. Fixes #1686
 - Rename the `snodo plugins` command group to `snodo plugin`. Fixes #1685
 - Remove the `snodo runs` command; use `snodo task show <id> --json` or `snodo task report --json` instead. Fixes #1684
