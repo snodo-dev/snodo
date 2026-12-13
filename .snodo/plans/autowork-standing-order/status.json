@@ -16,11 +16,11 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "9d39b16d9188d572"
+      "spec_hash": "dc6b8b42d55683b6"
     }
   },
   "integration": {
     "branch": "plan/autowork-standing-order/integration",
-    "base_sha": "4e494855a28b1873e0a07145b6b273e4c095c032"
+    "base_sha": "f1b94dd91c543b234c2e3b59dd32369d5f2c14d7"
   }
 }
