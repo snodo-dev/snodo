@@ -1,0 +1,8 @@
+intent: Pressing q in the terminal dashboard returns to the shell at once, even while
+  a refresh, delivery or stats request is still running.
+name: dashboard-quit-promptly
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_quit_does_not_wait_for_workers

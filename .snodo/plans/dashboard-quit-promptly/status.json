@@ -1,0 +1,14 @@
+{
+  "tasks": {
+    "1.1_quit_does_not_wait_for_workers": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "46c42e6bbf21e817"
+    }
+  },
+  "integration": {
+    "branch": "plan/dashboard-quit-promptly/integration",
+    "base_sha": "ae7efb8590fb931bf100ec60c146013e3fcabcc6"
+  }
+}
