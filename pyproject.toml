@@ -14,6 +14,7 @@ snodo-engine = { workspace = true }
 snodo-mcp = { workspace = true }
 snodo-provider-github = { workspace = true }
 snodo-provider-gitlab = { workspace = true }
+snodo-tracker-jira = { workspace = true }
 snodo-validator-tool-jev = { workspace = true }
 
 [project]
@@ -117,6 +118,7 @@ filterwarnings = [
 dev = [
     "snodo-validator-tool-jev==0.33.4",
     "snodo-provider-gitlab==0.33.4",
+    "snodo-tracker-jira==0.33.4",
     "datasets==5.1.0",  # 5.0.0 and earlier: PYSEC-2026-3716, path traversal in folder-based builders
     "genbadge[coverage]==1.1.3",
     "grimp==3.17",

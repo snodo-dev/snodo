@@ -44,6 +44,7 @@ CLI/TUI package and the standalone TypeScript guard package.
 | **snodo-mcp** | MCP server surface for external agents | `server.py`, `decision_handlers.py`, planner, PR, recon, jobs |
 | **snodo-provider-github** | GitHub code-host integration | GitHub provider implementation |
 | **snodo-provider-gitlab** | GitLab code-host integration | GitLab provider implementation |
+| **snodo-tracker-jira** | Jira issue-tracker integration | Jira tracker plugin |
 | **snodo-validator-tool-jev** | Optional TypeSafe Jev decision-model tool for opted-in LLM validators | `decide` validator tool plugin |
 | **snodo-guard** | TypeScript guard package | `packages/snodo-guard/src/index.ts` |
 

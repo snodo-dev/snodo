@@ -115,6 +115,20 @@ updates:
         update-types:
           - "major"
   - package-ecosystem: "uv"
+    directory: "/packages/snodo-tracker-jira"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+      major:
+        update-types:
+          - "major"
+  - package-ecosystem: "uv"
     directory: "/packages/snodo-tools"
     schedule:
       interval: "weekly"
