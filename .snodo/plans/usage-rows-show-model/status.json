@@ -19,7 +19,7 @@
       "spec_hash": "fed47282ce9651f2"
     },
     "3.1_usage_model_docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c91fe7f14034360d"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/usage-rows-show-model/integration",
-    "base_sha": "47087dcea80bc9850a47b4885f5a3be716f78597"
+    "base_sha": "1d4005e8e3300c40dbc7ad026f99069322ded739"
   }
 }
