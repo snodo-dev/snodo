@@ -6,8 +6,8 @@ on all commands; top-level options are `--version`, `--verbose`/`-v`,
 `--install-completion`, and `--show-completion`.
 
 The top-level help groups commands into **Daily loop** (init, ready, run, recon,
-status, logs, dashboard), **Work records** (job, task, plan, intent, queue, runs, meta,
-worktree), **Governance** (survey, intake, validate, mode, session, audit,
+status, logs, dashboard), **Work records** (job, task, plan, intent, queue,
+meta, worktree), **Governance** (survey, intake, validate, mode, session, audit,
 authorize), **Setup** (config, models, cloud, serve, install, uninstall, cache,
 protocol, plugins, integrations), and **Advanced** (agent). Bare `snodo` shows the project readiness
 view and next step (with the wordmark on a terminal); it exits successfully even
@@ -260,7 +260,6 @@ are used as described above. See [CLI recon](decompose-and-recon.md#cli-recon).
 |---|---|
 | `snodo status` | `--json` |
 | `snodo logs` | `<composite_id>` (job `j_...` or recon `rec_...` ID), `--watch`/`-w`, `--json` (recon/job records only; incompatible with `--watch`), `--token-stats` (print job usage table) |
-| `snodo runs` | `--json`, `--send` |
 | `snodo meta` | `<composite_id>`, `--json` |
 | `snodo job list` | — |
 | `snodo job status` | `<job_id>` |
@@ -314,8 +313,9 @@ model/provider resolution and credential configuration, binaries, and method
 scaffolding. Repository protocol/git/scaffolding findings are scored; workstation
 credentials and binaries are reported unscored. All checks are offline: it does
 not execute command credential references, make model calls, or contact remotes.
-`--mode` filters findings, not the whole-protocol score. `snodo runs` lists
-completed task-run records; `--send` sends those records to Snodo Cloud.
+`--mode` filters findings, not the whole-protocol score. Use
+`snodo task show <task_id> --json` for that task’s run list, or
+`snodo task report --json` for aggregate run statistics.
 `snodo task list` lists recorded tasks for inspection and management.
 
 `snodo task report --days N` reports human-review acceptance, validator verdict

@@ -67,8 +67,8 @@ For an at-a-glance job or task summary, run `snodo meta <composite_id>` (add
 `--json` for machine-readable output). The composite ID is the job ID returned
 when work is queued (`j_...`) or a task ID (`task_...`). `snodo meta` aggregates
 tokens and cost, while the `state.json` usage records contain per-call model
-details. For completed task run records, `snodo runs --json` lists them;
-`--send` additionally sends those records to Snodo Cloud.
+details. For a task’s run records, use `snodo task show <task_id> --json`;
+`snodo task report --json` provides aggregate run statistics.
 
 Cost is not always known. A LiteLLM call can carry a provider-reported cost or
 Snodo can estimate it from its model catalog when token counts and catalog

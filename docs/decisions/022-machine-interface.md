@@ -75,3 +75,7 @@ of ADR 015: each outcome means one thing, and nothing is silently remapped.
 - **Exit code 0 for "ran successfully" regardless of outcome**: rejected — a
   caller must be able to branch on the outcome without parsing prose, which is
   the whole point of the exit-code contract.
+
+## Amendment — 2026-12-12
+
+The `snodo runs` command and its `snodo.runs.v1` payload are retired (Fixes #1684). This is a deliberate removal of that command-specific interface, not a change to the versioning contract for the remaining machine interfaces. Task run lists remain available from `snodo task show <id> --json`, and aggregate run statistics from `snodo task report --json`. Cloud run-record modules and payloads are unaffected.

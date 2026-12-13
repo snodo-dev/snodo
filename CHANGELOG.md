@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Remove the `snodo runs` command; use `snodo task show <id> --json` or `snodo task report --json` instead. Fixes #1684
 - Document tracker sync across enabled targets and its per-target JSON output. Fixes #1682
 - Document plugin operations, configured targets, tracker conformance testing, and credential handling for integration authors. Fixes #1680
 - Document integration target fields, defaults, uniqueness, project settings, and credential placement. Fixes #1681
