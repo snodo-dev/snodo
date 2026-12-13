@@ -1,0 +1,19 @@
+intent: Wherever token and tok/s usage is shown in the watch output and the dashboard,
+  each row names the model that produced it, so rates can be compared per model.
+name: usage-rows-show-model
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_usage_summary_model_rows
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_usage_lines_show_model
+  - 2.2_dashboard_usage_table_model
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_usage_model_docs
