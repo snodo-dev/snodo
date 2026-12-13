@@ -7,7 +7,7 @@
       "spec_hash": "c08857e63e976820"
     },
     "2.1_sequential_tasks_use_selection": {
-      "status": "pending",
+      "status": "errored",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3061e6832ca50bc1"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/coder-selection-in-plans/integration",
-    "base_sha": "178454f322b66671574f212c2db1a6f65190473f"
+    "base_sha": "1a38af71f0dca80fc08f6016b81ff98f486ddb47"
   }
 }
