@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Select and run parallel plan tasks with each task’s Jev-selected coder model. Fixes #1718
 - Use the Jira Cloud search/jql endpoint in the Jira tracker. Fixes #1716
 - Select and run sequential plan tasks with Jev’s coder model when no model is pinned. Fixes #1715
 - Report when Jev chose the coder model, including when it matches the default. Fixes #1714

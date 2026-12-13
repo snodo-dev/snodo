@@ -95,3 +95,91 @@ disagreement_policy: "unanimous"
     assert _run_plan(args) == 0
     assert len(submitted) == 2
     assert {child["model"] for child in submitted} == {expected}
+
+
+def test_concurrent_plan_tasks_select_model_and_coder_independently(
+    plan_project_env, monkeypatch, capsys
+):
+    from snodo.config import ConfigManager
+    from snodo.infrastructure.config import CoderConfig, LlmConfig
+    from snodo.jobs import JobManager
+
+    (plan_project_env / ".snodo" / "protocol.yml").write_text('''
+protocol_id: "plan_model_p"
+name: "Plan Model Protocol"
+version: "1.0.0"
+initial_mode: "producer"
+modes:
+  - mode_id: "producer"
+    name: "Producer"
+    tools: ["edit"]
+    validators: ["quality"]
+    concurrency: 2
+validators:
+  - validator_id: "quality"
+    validator_type: "quality"
+    criteria: ["Pass quality"]
+disagreement_policy: "unanimous"
+''')
+    monkeypatch.setattr(ConfigManager, "get_coder_model", lambda self: "configured-model")
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_multi_task_wave_plan(planner, "parallel_model_selection")
+    wave_dir = planner.plans_dir / plan_name / "wave_1"
+    (wave_dir / "task_1_a_task.md").write_text("alpha specific work")
+    (wave_dir / "task_1_b_task.md").write_text("beta specific work")
+    args = _make_plan_args(plan_name, mock=False)
+    submitted = []
+    monkeypatch.setattr(JobManager, "submit", lambda self, child: submitted.append(child) or child["task_id"])
+    monkeypatch.setattr(JobManager, "get_status", lambda self, job: {"status": "completed", "exit_code": 0})
+    monkeypatch.setattr("snodo.infrastructure.config.load_llm_config", lambda: LlmConfig(coder=CoderConfig(concurrency=2)))
+
+    def select(root, spec, config, default):
+        if "alpha" in spec:
+            return "opencode-cli/alpha", "jev"
+        return "codex-cli/beta", "jev"
+
+    monkeypatch.setattr("snodo.cli.commands.plan_run.select_coder_model_with_source", select)
+    from snodo.cli.commands.plan_run import _run_plan
+    assert _run_plan(args) == 0
+    assert len(submitted) == 2
+    expected = {"opencode-cli/alpha": "opencode-cli", "codex-cli/beta": "codex-cli"}
+    assert {child["model"]: child["coder"] for child in submitted} == expected
+    output = capsys.readouterr().out
+    assert output.count("(source: jev)") == 2
+
+
+def test_concurrent_plan_pins_bypass_task_selection(plan_project_env, monkeypatch):
+    from snodo.config import ConfigManager
+    from snodo.infrastructure.config import CoderConfig, LlmConfig
+    from snodo.jobs import JobManager
+
+    (plan_project_env / ".snodo" / "protocol.yml").write_text('''
+protocol_id: "plan_model_p"
+name: "Plan Model Protocol"
+version: "1.0.0"
+initial_mode: "producer"
+modes:
+  - mode_id: "producer"
+    name: "Producer"
+    coder_config: {model: "opencode-cli/pinned"}
+    tools: ["edit"]
+    validators: ["quality"]
+    concurrency: 2
+validators:
+  - validator_id: "quality"
+    validator_type: "quality"
+    criteria: ["Pass quality"]
+disagreement_policy: "unanimous"
+''')
+    monkeypatch.setattr(ConfigManager, "get_coder_model", lambda self: "configured-model")
+    monkeypatch.setattr("snodo.cli.commands.plan_run.select_coder_model_with_source", lambda *a: pytest.fail("selection should be bypassed"))
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_multi_task_wave_plan(planner, "parallel_model_selection")
+    submitted = []
+    monkeypatch.setattr(JobManager, "submit", lambda self, child: submitted.append(child) or child["task_id"])
+    monkeypatch.setattr(JobManager, "get_status", lambda self, job: {"status": "completed", "exit_code": 0})
+    monkeypatch.setattr("snodo.infrastructure.config.load_llm_config", lambda: LlmConfig(coder=CoderConfig(concurrency=2)))
+    from snodo.cli.commands.plan_run import _run_plan
+    assert _run_plan(_make_plan_args(plan_name)) == 0
+    assert len(submitted) == 2
+    assert {child["model"] for child in submitted} == {"opencode-cli/pinned"}
