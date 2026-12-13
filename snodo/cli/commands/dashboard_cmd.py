@@ -14,13 +14,30 @@ def register(app: typer.Typer) -> None:
 
     @app.command()
     def dashboard(
-        web: bool = typer.Option(False, "--web/--cli", help="Launch the local web dashboard"),
-        port: int | None = typer.Option(None, "--port", help="Web dashboard port (default: first free port from 44331)"),
-        root: list[Path] | None = typer.Option(None, "--root", help="Project scan root (repeatable)"),
-        json_output: bool = typer.Option(False, "--json", help="Print one versioned dashboard snapshot"),
-        projects: str | None = typer.Option(None, "--projects", help="Comma-separated project directories"),
+        web: bool = typer.Option(False, "--web/--cli", help="Show the local web dashboard (default: terminal)"),
+        port: int | None = typer.Option(None, "--port", help="Web only: listen on this port (default: first free from 44331)"),
+        root: list[Path] | None = typer.Option(None, "--root", help="Web only: scan this folder for projects; save roots for later"),
+        json_output: bool = typer.Option(False, "--json", help="Print one snapshot for the current project; no web options"),
+        projects: str | None = typer.Option(None, "--projects", help="Exact project folders, comma-separated; terminal or web"),
     ) -> None:
-        """Launch the terminal dashboard, or the local web dashboard with --web."""
+        """Show the terminal dashboard by default, the local web dashboard with --web,
+        or one JSON snapshot with --json.
+
+        The terminal dashboard uses the current project; press p to switch between
+        projects named with --projects. The web dashboard uses saved scan roots
+        unless --root or --projects is given. --root scans up to three levels deep
+        and replaces saved roots. --projects names exact directories (comma-separated,
+        with ~ expanded); each must contain .snodo/. --projects is not saved, works
+        in terminal and web modes, and cannot be combined with --root or --json.
+        --port and --root apply only to --web. --json always uses the current project.
+
+        Examples:
+          snodo dashboard
+          snodo dashboard --web --port 8123
+          snodo dashboard --web --root ~/work
+          snodo dashboard --projects ~/work/one,~/work/two
+          snodo dashboard --json
+        """
         if projects is not None and root:
             typer.echo("Error: --projects cannot be combined with --root.", err=True)
             raise typer.Exit(1)

@@ -128,3 +128,13 @@ def test_projects_tilde_expanded_after_equals(monkeypatch, tmp_path):
     result = runner.invoke(make_app(), ["--web", "--projects=~/project"])
     assert result.exit_code == 0, result.output
     assert called[0].path == project
+
+
+def test_help_explains_project_selection_and_examples():
+    result = runner.invoke(make_app(), ["--help"])
+    assert result.exit_code == 0
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    assert "--projects" in plain
+    assert "press p" in plain
+    assert "Examples:" in plain
+    assert "snodo dashboard --web --port 8123" in plain
