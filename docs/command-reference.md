@@ -2,8 +2,8 @@
 
 This index matches the Typer command registrations. `snodo <command> --help`
 shows each command's argument descriptions and defaults. `--help` is available
-on all commands; top-level options are `--version`, `--verbose`/`-v`,
-`--install-completion`, and `--show-completion`.
+on all commands; top-level options are `--version`, `--upgrade`, `--yes`/`-y`,
+`--verbose`/`-v`, `--install-completion`, and `--show-completion`.
 
 The top-level help groups commands into **Daily loop** (init, ready, run, recon,
 status, logs, dashboard), **Work records** (job, task, plan, intent, queue,
@@ -14,7 +14,18 @@ view and next step (with the wordmark on a terminal); it exits successfully even
 when the view includes attention markers. Top-level `snodo --help` also starts
 with the wordmark on a terminal. `snodo --version` keeps its version on stdout
 and, when a newer release is found on a terminal, prints an update hint to
-stderr. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check.
+stderr naming `snodo --upgrade`. The notice uses a cached PyPI lookup refreshed
+at most once an hour. Set `SNODO_NO_UPDATE_CHECK=1` to disable the update check;
+the notice is also suppressed in CI.
+
+`snodo --upgrade` checks PyPI for the newest stable release at that moment and
+says when snodo is already up to date. When a newer release is available, it
+shows the installer command and asks for confirmation on a terminal. Use
+`snodo --upgrade --yes` (or `-y`) to run the installer without confirmation.
+When an upgrade is available and stdin is not a terminal, omitting `--yes`
+causes exit status 2 and runs nothing. On Windows, an available upgrade reports
+that the installer needs a Unix shell. If the release lookup fails, the command
+reports the failure and exits with status 1.
 
 `snodo integration list` shows integration categories and operations, installed plugin operations, and configured targets; missing plugins are flagged. It is read-only and never displays settings values. It is the quickest check that a tracker target and its plugin are in place. `--json` emits `snodo.integrations.v1`.
 
