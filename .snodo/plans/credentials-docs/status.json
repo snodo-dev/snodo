@@ -1,0 +1,20 @@
+{
+  "tasks": {
+    "1.1_credentials_three_methods_config": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "87ed20031d069357"
+    },
+    "1.2_credentials_three_methods_jira": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "eb340787d7fa5a39"
+    }
+  },
+  "integration": {
+    "branch": "plan/credentials-docs/integration",
+    "base_sha": "5cbed94dfb7eac7143a588cd02007e524def663f"
+  }
+}

@@ -1,0 +1,10 @@
+intent: Document the three ways to supply an integration credential (environment variable,
+  key in the config file with the encryption sweep, macOS keychain) with setup steps,
+  in the configuration reference and the Jira tracker guide.
+name: credentials-docs
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_credentials_three_methods_config
+  - 1.2_credentials_three_methods_jira
