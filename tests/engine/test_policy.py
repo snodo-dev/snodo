@@ -144,6 +144,52 @@ def test_unanimous_all_pass_with_warnings():
     assert "unanimous" in decision.justification.lower() or "all validators" in decision.justification.lower()
 
 
+def capped_blocker(validator_id="capped"):
+    return ValidatorResult(validator_id=validator_id, severity="warn",
+                           severity_original="blocker", justification="capped")
+
+
+def test_unanimous_capped_blockers_are_advisory():
+    results = [make_result("pass", "pass"), capped_blocker("first"), capped_blocker("second")]
+    decision = PolicyEvaluator().evaluate(results, DisagreementPolicy.UNANIMOUS, phase="post_execute")
+    assert decision.action == PolicyAction.PROCEED_WITH_LOG
+    assert decision.consensus_achieved
+    assert (decision.pass_count, decision.warn_count, decision.blocker_count, decision.total_count) == (1, 2, 0, 3)
+    assert "first" in decision.justification and "second" in decision.justification
+
+
+def test_unanimous_capped_and_genuine_warning_escalates():
+    results = [make_result("pass", "pass"), capped_blocker(), make_result("genuine", "warn")]
+    decision = PolicyEvaluator().evaluate(results, DisagreementPolicy.UNANIMOUS, phase="post_execute")
+    assert decision.action == PolicyAction.ESCALATE
+    assert not decision.consensus_achieved
+    assert (decision.pass_count, decision.warn_count, decision.blocker_count) == (1, 2, 0)
+
+
+@pytest.mark.parametrize("result", [
+    make_result("blocker", "blocker"),
+    ValidatorResult(validator_id="error", severity="warn", severity_original="blocker",
+                    justification="failed", error=True),
+])
+def test_unanimous_capped_warning_cannot_override_halt(result):
+    decision = PolicyEvaluator().evaluate([capped_blocker(), result], DisagreementPolicy.UNANIMOUS,
+                                          phase="post_execute")
+    assert decision.action == PolicyAction.HALT
+    assert not decision.consensus_achieved
+
+
+@pytest.mark.parametrize("passes, expected", [(0, PolicyAction.ESCALATE),
+                                               (1, PolicyAction.ESCALATE),
+                                               (2, PolicyAction.PROCEED_WITH_LOG)])
+def test_majority_capped_warning_still_requires_majority_passes(passes, expected):
+    results = [make_result(str(i), "pass") for i in range(passes)] + [capped_blocker()]
+    if passes == 1:
+        results.append(make_result("genuine", "warn"))
+    decision = PolicyEvaluator().evaluate(results, DisagreementPolicy.MAJORITY, phase="post_execute")
+    assert decision.action == expected
+    assert decision.pass_count == passes
+
+
 # ========== MAJORITY POLICY TESTS ==========
 
 def test_majority_all_pass():

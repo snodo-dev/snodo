@@ -14,7 +14,8 @@ Section 4.1 DisagreementPolicy implementation:
 Thresh holds on pass_count (not pass+warn).  Warn withholds approval —
 it represents a validator that didn't pass, so it does not count toward
 the threshold.  Policies differ on how many pass votes they require;
-warn affects only the PROCEED_WITH_LOG sub-classification.
+warn affects only the PROCEED_WITH_LOG sub-classification, except that
+unanimous treats cap-lowered warnings as advisory (ADR 002 amendment).
 
 A validator always carries a verdict.  A judge that reached no verdict is
 an operational error (``error=True``), and an error halts fail-closed —
@@ -193,6 +194,7 @@ class PolicyEvaluator:
         # Consult DecisionRecords for adjudicated warns (after blocker HALT).
         # A warn with a valid matching DecisionRecord(decision=proceed) is
         # reclassified as resolved — removed from warn_count, added to pass_count.
+        unresolved_warnings = [r for r in results if r.severity == "warn"]
         if decision_records and task_ref:
             from snodo.infrastructure.decisions import (
                 verify_only_issuer,
@@ -209,14 +211,21 @@ class PolicyEvaluator:
                 if payload is not None:
                     warn_count -= 1
                     pass_count += 1
+                    unresolved_warnings.remove(r)
 
         # Apply policy to non-blocker results via dispatch
         evaluator = self._POLICY_DISPATCH.get(policy)
         if not evaluator:
             raise ValueError(f"Unknown policy: {policy}")
-        decision = getattr(self, evaluator)(
-            pass_count, warn_count, blocker_count, total_count
-        )
+        args = (pass_count, warn_count, blocker_count, total_count)
+        if policy == DisagreementPolicy.UNANIMOUS:
+            capped_ids = [
+                r.validator_id for r in unresolved_warnings
+                if r.severity_original == "blocker"
+            ]
+            decision = self._evaluate_unanimous(*args, capped_ids)
+        else:
+            decision = getattr(self, evaluator)(*args)
         return decision
     
     def _evaluate_unanimous(
@@ -224,9 +233,10 @@ class PolicyEvaluator:
         pass_count: int,
         warn_count: int,
         blocker_count: int,
-        total_count: int
+        total_count: int,
+        capped_ids: List[str],
     ) -> PolicyDecision:
-        """All validators must pass (threshold on pass_count)."""
+        """Require passes or advisory cap-lowered warnings."""
         if pass_count == total_count:
             if warn_count > 0:
                 return PolicyDecision(
@@ -248,6 +258,16 @@ class PolicyEvaluator:
                     total_count=total_count,
                     justification="Unanimous pass"
                 )
+        elif capped_ids and len(capped_ids) == warn_count and pass_count + warn_count == total_count:
+            return PolicyDecision(
+                action=PolicyAction.PROCEED_WITH_LOG,
+                consensus_achieved=True,
+                pass_count=pass_count,
+                warn_count=warn_count,
+                blocker_count=blocker_count,
+                total_count=total_count,
+                justification=f"Unanimous approval with capped warning(s) from: {', '.join(capped_ids)}"
+            )
         else:
             return PolicyDecision(
                 action=PolicyAction.ESCALATE,

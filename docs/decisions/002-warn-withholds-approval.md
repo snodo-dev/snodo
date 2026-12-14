@@ -13,3 +13,9 @@ status: Accepted
 - **Evidence**: Audit log entry 73 (2025-06-01, policy-warn-semantics-fix), commit `75136842`; `policy.py:149-277`.
 
 ---
+
+## Amendment (2026-12-13)
+
+This amends ADR 002 for unanimous policy: a warning lowered from a blocker by a severity cap is advisory and does not withhold approval; a genuine warning still does, and uncapped blockers still override. See ADR 006 and issue #1730. The existing `PROCEED_WITH_LOG` action records capped warnings.
+
+The policy taxonomy remains unchanged for genuine warnings. Unanimous and majority may converge when protocols declare `severity_cap: warn`; this bounded convergence is intended, not a general collapse of the taxonomy. The separately maintained `@snodo/guard` policy implementation and generated fixtures are outside this change’s permitted scope and require a follow-up to prevent semantic drift.
