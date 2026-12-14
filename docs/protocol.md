@@ -463,7 +463,7 @@ validators:
 | `criteria` | list[string] | no | Prompts for LLM-backed validators; ignored by non-LLM backends |
 | `constraints` | list[Constraint] | no | Additional predicate constraints |
 | `tooling` | dict | no | Backend tooling configuration (e.g. `test_command` for the quality validator) |
-| `severity_cap` | string | no | Maximum severity this validator can emit. `"warn"` caps blocker to warn — useful for experimental validators. `"blocker"` or absent = full power. |
+| `severity_cap` | string | no | Maximum severity this validator can emit. `"warn"` caps blocker to warn — useful for experimental validators. A warning lowered from blocker by this cap is advisory under every disagreement policy; `"blocker"` or absent = full power. |
 | `scope` | `"task"` or `"wave"` | no | Unit judged (default `"task"`); wave scope is valid only for `pre_execute` |
 | `tools` | list[string] | no | Read-only tool allowlist; empty means no tool access |
 | `check_tool_access` | bool | no | When true, refuse rather than pass criteria requiring a capability outside the validator's declared tools (default `false`) |
@@ -515,7 +515,7 @@ Every validator result carries one of three severities, ordered `pass < warn < b
 | Severity | Meaning | Effect on execution |
 |----------|---------|-------------------|
 | `pass` | No issues found | Counts toward policy threshold |
-| `warn` | Advisory concern | Withholds approval — does NOT count toward policy threshold (post-policy-fix: warn ≠ approval) |
+| `warn` | Advisory concern | A genuine warning withholds approval — it does NOT count toward policy threshold. A warning lowered from blocker by `severity_cap: "warn"` is advisory and does not break unanimity; it is logged when the policy proceeds. |
 | `blocker` | Critical issue | Halts execution unconditionally (INV3) — bypasses all policy thresholds |
 
 ### A judge is made to decide
@@ -560,7 +560,7 @@ the outcome only when a task halted before execution. Halt types and
 
 ## `DisagreementPolicy` — validator consensus
 
-Four policies determine how validator results combine into a proceed/block decision. All threshold on `pass_count` only; `warn` withholds approval.
+Four policies determine how validator results combine into a proceed/block decision. All threshold on `pass_count` only. A genuine `warn` withholds approval, including under unanimous; a warning lowered from blocker by `severity_cap: "warn"` is advisory and does not break unanimity. Majority behavior is unchanged: it thresholds on passes as before.
 
 ```yaml
 disagreement_policy: "majority"
@@ -568,7 +568,7 @@ disagreement_policy: "majority"
 
 | Policy | Rule | When used |
 |--------|------|-----------|
-| `"unanimous"` | `pass_count == total_count` | Every validator must approve — critical systems |
+| `"unanimous"` | Every validator must pass or return a warning lowered from blocker by `severity_cap: "warn"` | Every validator must approve; genuine warnings withhold approval — critical systems |
 | `"majority"` | `pass_count > total_count / 2.0` | >50% approval — team workflow |
 | `"quorum"` | `pass_count >= total_count * 0.67` | Configurable 2/3 threshold |
 | `"any"` | `pass_count >= 1` | At least one approval — permissive front-end |

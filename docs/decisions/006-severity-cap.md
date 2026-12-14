@@ -13,3 +13,7 @@ status: Accepted
 - **Evidence**: Audit log entry 58 (2025-05-31, Task 7.17), commit `1f04b9fb`; `models.py:89-94`, `loop.py:757-762`.
 
 ---
+
+## Amendment (2026-12-13)
+
+A warning lowered from blocker by `severity_cap: "warn"` is advisory under every disagreement policy. Under unanimous, it does not break unanimity and is recorded in the proceed log; a genuine warning still withholds approval. Majority behavior is unchanged. A cap is intended to make a validator advisory under every policy, not only to prevent it from halting as a blocker. This aligns with the unanimous-policy clarification in ADR 002. The separately maintained `@snodo/guard` implementation does not yet implement this capped-warning path; ADR 002 records that parity follow-up, which remains outside this documentation change. See issue #1732.
