@@ -11,9 +11,11 @@ from packaging.version import InvalidVersion, Version
 from snodo.paths import resolve_home
 from snodo.version import __version__
 
+INSTALLER_COMMAND = "curl -fsSL https://snodo.dev/install | bash"
+
 _PYPI_URL = "https://pypi.org/pypi/snodo/json"
 _CACHE_FILE = "update-check.json"
-_CACHE_TTL_SECONDS = 24 * 60 * 60
+_CACHE_TTL_SECONDS = 60 * 60
 _REQUEST_TIMEOUT_SECONDS = 1.5
 
 
@@ -35,13 +37,27 @@ def get_newer_version(*, is_tty: bool) -> str | None:
         if cached is not _CACHE_MISS:
             return _newer_stable(cached, installed)
 
+        return _newer_stable(fetch_latest_version(), installed)
+    except Exception:
+        return None
+
+
+def format_update_notice(version: str) -> str:
+    """Return the update notice without choosing where it is displayed."""
+    return f"{version} is available. Update with: {INSTALLER_COMMAND}. Run: snodo --upgrade"
+
+
+def fetch_latest_version() -> str | None:
+    """Fetch the latest stable release from PyPI, bypassing the cache."""
+    try:
         with urlopen(_PYPI_URL, timeout=_REQUEST_TIMEOUT_SECONDS) as response:
             latest = json.loads(response.read().decode("utf-8"))["info"]["version"]
-        latest_version = Version(latest)
-        if latest_version.is_prerelease:
+        if not isinstance(latest, str):
+            return None
+        if Version(latest).is_prerelease:
             latest = None
-        _write_cache(cache_path, latest)
-        return _newer_stable(latest, installed)
+        _write_cache(resolve_home() / _CACHE_FILE, latest)
+        return latest
     except Exception:
         return None
 

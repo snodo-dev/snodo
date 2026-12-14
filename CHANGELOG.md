@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Share update-check helpers and refresh cached PyPI releases hourly. Fixes #1743
 - Document named integration credentials and their use by Jira targets. Fixes #1741
 - Show and edit named credentials with masked secrets in config commands. Fixes #1742
 - Warn about plaintext named credential keys in readiness checks. Fixes #1740

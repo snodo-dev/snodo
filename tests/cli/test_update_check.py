@@ -84,3 +84,46 @@ def test_conditions_skip_network(setup_check, monkeypatch, condition):
         monkeypatch.setenv("CI", "1")
     assert update_check.get_newer_version(is_tty=condition != "not_tty") is None
     request.assert_not_called()
+
+
+def test_notice_uses_shared_installer_command():
+    assert update_check.INSTALLER_COMMAND == "curl -fsSL https://snodo.dev/install | bash"
+    assert update_check.format_update_notice("1.5.0") == (
+        "1.5.0 is available. Update with: curl -fsSL https://snodo.dev/install | bash. "
+        "Run: snodo --upgrade"
+    )
+
+
+def test_live_lookup_bypasses_fresh_cache_and_opt_outs(setup_check, monkeypatch):
+    setup_check.parent.mkdir(parents=True)
+    setup_check.write_text(json.dumps({"checked_at": time.time(), "version": "1.4.0"}))
+    monkeypatch.setenv("CI", "1")
+    monkeypatch.setenv("SNODO_NO_UPDATE_CHECK", "1")
+    request = Mock(return_value=_Response("1.5.0"))
+    monkeypatch.setattr(update_check, "urlopen", request)
+    assert update_check.fetch_latest_version() == "1.5.0"
+    request.assert_called_once()
+    cache = json.loads(setup_check.read_text())
+    assert cache["version"] == "1.5.0"
+    assert time.time() - cache["checked_at"] < 5
+
+
+@pytest.mark.parametrize("published", ["1.5.0rc1", "not-a-version", None])
+def test_live_lookup_rejects_invalid_versions(setup_check, monkeypatch, published):
+    monkeypatch.setattr(update_check, "urlopen", lambda *_args, **_kwargs: _Response(published))
+    assert update_check.fetch_latest_version() is None
+
+
+def test_live_lookup_network_error(setup_check, monkeypatch):
+    monkeypatch.setattr(update_check, "urlopen", Mock(side_effect=TimeoutError()))
+    assert update_check.fetch_latest_version() is None
+
+
+@pytest.mark.parametrize("age, expected, network_calls", [(1800, "1.4.0", 0), (3601, "1.5.0", 1)])
+def test_hourly_cache_lifetime(setup_check, monkeypatch, age, expected, network_calls):
+    setup_check.parent.mkdir(parents=True)
+    setup_check.write_text(json.dumps({"checked_at": time.time() - age, "version": "1.4.0"}))
+    request = Mock(return_value=_Response("1.5.0"))
+    monkeypatch.setattr(update_check, "urlopen", request)
+    assert update_check.get_newer_version(is_tty=True) == expected
+    assert request.call_count == network_calls
