@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+## [0.34.0] — 2026-12-13
 - Document unanimous treatment of cap-lowered warnings and clarify the severity-cap decision. Fixes #1732
 - Warn about a sole capped quality validator under every disagreement policy. Fixes #1731
 - Allow unanimous approval with advisory cap-lowered warnings. Fixes #1730
