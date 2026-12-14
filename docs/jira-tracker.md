@@ -153,7 +153,7 @@ Snodo status changes.
 An MCP client can call `integration_list` with `{}` to inspect the targets. A
 mode with `read`, `edit`, or `review` grants `integration_list`; a mode with
 `plan` or `queue` grants `integration_run`. A mode needs the appropriate grants
-for the tools it uses. See [protocol modes](protocol.md#mode--operational-stages).
+for the tools it uses. See [protocol modes](protocol.md#mode-operational-stages).
 
 Call `integration_run` with this JSON to preview the same target:
 
