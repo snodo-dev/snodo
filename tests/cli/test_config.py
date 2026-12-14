@@ -1488,3 +1488,55 @@ def test_config_test_reports_oauth_sign_in_state(mgr, monkeypatch, capsys):
 
     assert _config_test(mgr) == 0
     assert "chatgpt: ✓ signed in" in capsys.readouterr().out
+
+
+class TestCLINamedCredentials:
+    def test_add_replace_and_remove_independently(self, cli_config_dir, capsys):
+        assert main(["config", "add", "github", "provider-secret-long"]) == 0
+        assert main(["config", "add", "github", "credential-secret-long", "--credential", "--user", "alice"]) == 0
+        assert cli_config_dir.get_key("github") == "provider-secret-long"
+        assert cli_config_dir.get_credential_key("github") == "credential-secret-long"
+        assert cli_config_dir.get_credential_user("github") == "alice"
+        output = capsys.readouterr().out
+        assert "credential-secret-long" not in output and "provider-secret-long" not in output
+        assert ConfigManager.mask_key("credential-secret-long") in output
+        assert main(["config", "add", "github", "--credential", "--ref", "command:gh auth secret-argument"]) == 0
+        assert "secret-argument" not in capsys.readouterr().out
+        assert cli_config_dir.get_credentials()["github"].api_key_ref == "command:gh auth secret-argument"
+        assert main(["config", "add", "github", "new-secret-long", "--credential"]) == 0
+        assert cli_config_dir.get_credential_key("github") == "new-secret-long"
+        assert not cli_config_dir.get_credentials()["github"].api_key_ref
+        assert main(["config", "remove", "github", "--credential"]) == 0
+        assert "github" not in cli_config_dir.get_credentials()
+        assert cli_config_dir.get_key("github") == "provider-secret-long"
+        assert main(["config", "remove", "github", "--credential"]) == 1
+        output = capsys.readouterr()
+        assert "new-secret-long" not in output.out + output.err
+
+    def test_reference_and_invalid_inputs(self, cli_config_dir, capsys):
+        assert main(["config", "add", "jira", "--credential", "--ref", "env:JIRA_TOKEN", "--user", "bob"]) == 0
+        assert cli_config_dir.get_credentials()["jira"].api_key_ref == "env:JIRA_TOKEN"
+        assert cli_config_dir.get_credential_user("jira") == "bob"
+        assert main(["config", "add", "jira", "secret-value", "--credential", "--ref", "env:TOKEN"]) == 1
+        assert main(["config", "add", "jira", "--credential", "--ref", "bad-secret-value"]) == 1
+        assert main(["config", "add", "jira", "--credential"]) == 1
+        output = capsys.readouterr()
+        assert "secret-value" not in output.out + output.err
+        assert cli_config_dir.get_credentials()["jira"].api_key_ref == "env:JIRA_TOKEN"
+
+    def test_encrypt_credentials_and_providers(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.setenv("SNODO_HOME", str(tmp_path / ".snodo"))
+        manager = ConfigManager()
+        manager.save({"providers": {"github": {"api_key": "provider-secret"}},
+                      "credentials": {"github": {"api_key": "credential-secret", "user": "alice"}}})
+        assert main(["config", "--encrypt-provider-keys"]) == 0
+        output = capsys.readouterr()
+        assert "Encrypted provider keys: github" in output.out
+        assert "Encrypted credential keys: github" in output.out
+        assert "secret" not in output.out + output.err
+        assert manager.get_key("github") == "provider-secret"
+        assert manager.get_credential_key("github") == "credential-secret"
+        assert manager.get_credential_user("github") == "alice"
+        assert main(["config", "--encrypt-provider-keys"]) == 0
+        assert "Encrypted credential keys" not in capsys.readouterr().out
