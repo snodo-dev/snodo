@@ -384,6 +384,33 @@ def test_bare_tty_render_exception_exits_wave(monkeypatch):
     assert events == ["cleared"]
 
 
+@pytest.mark.parametrize(
+    ("args", "assume_yes", "is_tty", "exit_code"),
+    [
+        (["--upgrade"], False, True, 7),
+        (["--upgrade", "--yes"], True, False, 0),
+        (["-y", "--upgrade"], True, True, 2),
+    ],
+)
+def test_upgrade_outside_project(monkeypatch, tmp_path, args, assume_yes, is_tty, exit_code):
+    from snodo.cli import update_check, upgrade
+    from snodo.version import __version__
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: is_tty)
+    monkeypatch.setattr(update_check, "fetch_latest_version", lambda: "9.9.9")
+    calls = []
+    monkeypatch.setattr(upgrade, "run_upgrade", lambda **kwargs: calls.append(kwargs) or exit_code)
+
+    assert main(args) == exit_code
+    assert calls == [{
+        "installed": __version__, "latest": "9.9.9",
+        "command": update_check.INSTALLER_COMMAND,
+        "assume_yes": assume_yes, "is_tty": is_tty,
+    }]
+    assert not (tmp_path / ".snodo").exists()
+
+
 def test_version_update_hint_is_tty_stderr_only(monkeypatch, capsys):
     from snodo.cli import banner, update_check
 
@@ -395,7 +422,7 @@ def test_version_update_hint_is_tty_stderr_only(monkeypatch, capsys):
         assert main() == 0
     captured = capsys.readouterr()
     assert captured.out == "WORDMARK\n"
-    assert "9.9.9 is available. Update with:" in captured.err
+    assert captured.err == update_check.format_update_notice("9.9.9") + "\n"
 
 
 def test_version_update_hint_is_suppressed_without_tty(monkeypatch, capsys):

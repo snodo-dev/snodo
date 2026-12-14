@@ -82,6 +82,13 @@ def _app_callback(
         None, "--version", help="Show version and exit",
         is_eager=True,
     ),
+    upgrade: bool = typer.Option(
+        False, "--upgrade", help="Upgrade snodo to the latest release and exit",
+        is_eager=True,
+    ),
+    yes: bool = typer.Option(
+        False, "--yes", "-y", help="Skip the upgrade confirmation",
+    ),
     verbose: bool = typer.Option(
         False, "--verbose", "-v", help="Enable verbose debug logging",
         is_eager=True,
@@ -95,6 +102,16 @@ def _app_callback(
             format="%(name)s %(levelname)s %(message)s",
         )
 
+    if upgrade:
+        from snodo.version import __version__
+        from snodo.cli.update_check import INSTALLER_COMMAND, fetch_latest_version
+        from snodo.cli.upgrade import run_upgrade
+
+        raise typer.Exit(code=run_upgrade(
+            installed=__version__, latest=fetch_latest_version(),
+            command=INSTALLER_COMMAND, assume_yes=yes, is_tty=sys.stdin.isatty(),
+        ))
+
     if version:
         import os
         from snodo.version import __version__
@@ -105,13 +122,12 @@ def _app_callback(
         else:
             print(f"snodo {__version__}")
         if is_tty:
-            from snodo.cli.update_check import get_newer_version
+            from snodo.cli.update_check import format_update_notice, get_newer_version
 
             newer_version = get_newer_version(is_tty=True)
             if newer_version:
                 print(
-                    f"{newer_version} is available. Update with: "
-                    "curl -fsSL https://snodo.dev/install | bash",
+                    format_update_notice(newer_version),
                     file=sys.stderr,
                 )
         raise typer.Exit()
