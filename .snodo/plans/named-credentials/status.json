@@ -13,25 +13,25 @@
       "spec_hash": "fda209cfa1c20be5"
     },
     "2.1_credential_write_side": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "bee6ed5f1eceb27d"
     },
     "2.2_jira_named_credentials": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "57087f63d3c90870"
     },
     "2.3_github_named_credential": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "281b4f4e7a8e03c0"
     },
     "2.4_gitlab_named_credential": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "bd088face83fca51"
@@ -63,6 +63,6 @@
   },
   "integration": {
     "branch": "plan/named-credentials/integration",
-    "base_sha": "b63948cbed43a4a7c160ef2cdc666254308d7be6"
+    "base_sha": "5c8c793be069d85408b8703f40bb6d68539f77f3"
   }
 }
