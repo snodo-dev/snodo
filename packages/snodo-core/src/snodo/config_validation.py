@@ -46,6 +46,13 @@ class _Provider(_StrictModel):
         return self
 
 
+class _Credential(_StrictModel):
+    user: StrictStr = ""
+    api_key: StrictStr = ""
+    api_key_env: StrictStr = ""
+    api_key_ref: StrictStr = ""
+
+
 class _Engine(_StrictModel):
     max_subtask_depth: StrictInt = 3
     max_session_age_days: StrictInt = 30
@@ -85,6 +92,7 @@ class _Root(_StrictModel):
     model: StrictStr = "claude-sonnet-4-20250514"
     default_model: StrictStr | None = None
     providers: dict[StrictStr, _Provider] = {}
+    credentials: dict[StrictStr, _Credential] = {}
     engine: _Engine = _Engine()
     llm: LlmConfig = LlmConfig()
     cloud: _Cloud = _Cloud()
@@ -125,11 +133,14 @@ class ConfigKeyError(ValueError):
     """A dotted config path is unknown or its value fails runtime validation."""
 
 
-_EDITABLE_SECTIONS = {"providers", "cloud", "notifications"}
+_EDITABLE_SECTIONS = {"providers", "credentials", "cloud", "notifications"}
 _SECRET_CONFIG_PATHS = {
     ("providers", "*", "api_key"),
     ("providers", "*", "api_key_env"),
     ("providers", "*", "api_key_ref"),
+    ("credentials", "*", "api_key"),
+    ("credentials", "*", "api_key_env"),
+    ("credentials", "*", "api_key_ref"),
     ("cloud", "api_key"),
     ("notifications", "targets", "*", "url"),
     ("notifications", "targets", "*", "token"),
@@ -171,13 +182,14 @@ def set_config_value(manager: ConfigManager, key_path: str, value: Any) -> None:
     """Validate and write a provider/cloud/notification leaf by dotted path."""
     parts = _config_key_parts(key_path)
     raw = manager.load()
-    if parts[0] == "providers" and len(parts) == 3:
-        if parts[2] not in _Provider.model_fields:
+    if parts[0] in {"providers", "credentials"} and len(parts) == 3:
+        fields = (_Provider if parts[0] == "providers" else _Credential).model_fields
+        if parts[2] not in fields:
             raise ConfigKeyError(f"Unknown config key: {key_path}")
-        provider = raw.setdefault("providers", {}).setdefault(parts[1], {})
-        if not isinstance(provider, dict):
-            raise ConfigKeyError(f"Invalid config value at providers.{parts[1]}")
-        provider[parts[2]] = value
+        section = raw.setdefault(parts[0], {})
+        if not isinstance(section, dict) or not isinstance(section.setdefault(parts[1], {}), dict):
+            raise ConfigKeyError(f"Invalid config value at {parts[0]}.{parts[1]}")
+        section[parts[1]][parts[2]] = value
     try:
         candidate = _validated_config(raw)
     except ConfigKeyError as exc:
@@ -231,7 +243,13 @@ def _validated_config(data: dict) -> dict:
         if unknown:
             path = ".".join(str(part) for part in unknown.get("loc", ()))
             raise ConfigKeyError(f"Unknown config key: {path}") from exc
-        raise ConfigKeyError(f"Invalid config value: {exc}") from exc
+        safe_messages = (
+            "auth must be one of: chatgpt-oauth",
+            "An OAuth provider takes no API key (api_key, api_key_env, or api_key_ref).",
+        )
+        messages = {error.get("msg", "") for error in exc.errors(include_input=False)}
+        message = next((safe for safe in safe_messages if f"Value error, {safe}" in messages), "Invalid config value.")
+        raise ConfigKeyError(message) from exc
 
 
 def _finding(path: str, section: str, message: str, hint: str) -> dict[str, str]:

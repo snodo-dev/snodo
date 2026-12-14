@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 - Read named integration credentials separately from model providers. Fixes #1733
+- Validate, edit, and mask named credentials in configuration helpers. Fixes #1734
 
 ## [0.34.0] — 2026-12-13
 - Document unanimous treatment of cap-lowered warnings and clarify the severity-cap decision. Fixes #1732

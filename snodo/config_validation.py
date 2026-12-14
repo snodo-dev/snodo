@@ -65,11 +65,20 @@ class _ProviderConfig(ProviderConfig):
         return self
 
 
+class _CredentialConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    user: StrictStr = ""
+    api_key: StrictStr = ""
+    api_key_env: StrictStr = ""
+    api_key_ref: StrictStr = ""
+
+
 class _UserConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     model: str | None = None
     default_model: str | None = None
     providers: dict[str, _ProviderConfig] = Field(default_factory=dict)
+    credentials: dict[str, _CredentialConfig] = Field(default_factory=dict)
     engine: _EngineConfig = Field(default_factory=_EngineConfig)
     cloud: _CloudConfig = Field(default_factory=_CloudConfig)
     mcp: _McpConfig = Field(default_factory=_McpConfig)
@@ -85,11 +94,13 @@ class ConfigKeyError(ValueError):
     """A dotted config path is unknown or has an invalid value."""
 
 
-_EDITABLE_SECTIONS = {"providers", "cloud", "notifications"}
+_EDITABLE_SECTIONS = {"providers", "credentials", "cloud", "notifications"}
 
 
 def is_secret_config_key(key_path: str) -> bool:
     parts = key_path.split(".")
+    if len(parts) == 3 and parts[0] == "credentials":
+        return parts[2] in {"api_key", "api_key_env", "api_key_ref"}
     return any(part.lower().replace("-", "_").endswith(_SECRET_PARTS) for part in parts) or any(
         part in {"api_key_env", "api_key_ref"} for part in parts
     ) or (parts[0] == "notifications" and "targets" in parts and parts[-1] == "url")
@@ -112,12 +123,15 @@ def get_config_value(manager: ConfigManager, key_path: str) -> Any:
 def set_config_value(manager: ConfigManager, key_path: str, value: Any) -> None:
     parts = _config_parts(key_path)
     raw = manager.load()
-    # A dynamic provider can be introduced one declared field at a time.
-    if parts[0] == "providers" and len(parts) == 3:
-        fields = _ProviderConfig.model_fields
+    # Dynamic entries can be introduced one declared field at a time.
+    if parts[0] in {"providers", "credentials"} and len(parts) == 3:
+        fields = (_ProviderConfig if parts[0] == "providers" else _CredentialConfig).model_fields
         if parts[2] not in fields:
             raise ConfigKeyError(f"Unknown config key: {key_path}")
-        raw.setdefault("providers", {}).setdefault(parts[1], {})[parts[2]] = value
+        section = raw.setdefault(parts[0], {})
+        if not isinstance(section, dict) or not isinstance(section.setdefault(parts[1], {}), dict):
+            raise ConfigKeyError(f"Invalid config value at {parts[0]}.{parts[1]}")
+        section[parts[1]][parts[2]] = value
     try:
         candidate = _validated_user_config(raw)
         cursor: Any = candidate
@@ -148,7 +162,13 @@ def _validated_user_config(raw: dict) -> dict:
     try:
         return _UserConfig.model_validate(raw).model_dump(mode="python")
     except ValidationError as exc:
-        raise ConfigKeyError(str(exc)) from exc
+        safe_messages = (
+            "auth must be one of: chatgpt-oauth",
+            "An OAuth provider takes no API key (api_key, api_key_env, or api_key_ref).",
+        )
+        messages = {error.get("msg", "") for error in exc.errors(include_input=False)}
+        message = next((safe for safe in safe_messages if f"Value error, {safe}" in messages), "Invalid config value.")
+        raise ConfigKeyError(message) from exc
 
 
 def validate_config(manager: ConfigManager) -> list[dict[str, str]]:
