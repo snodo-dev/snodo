@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+## [0.34.2] — 2026-12-14
 - Document three ways to supply Jira credentials in the Jira tracker guide. Fixes #1747
 - Document environment, encrypted local-file, and macOS keychain setups for integration credentials. Fixes #1748
 
