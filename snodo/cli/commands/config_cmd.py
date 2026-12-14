@@ -234,6 +234,31 @@ def _config_show(mgr: ConfigManager) -> int:
         print("Credential references:")
         for name, reference in references:
             print(f"  {name}: {reference}")
+    credentials = mgr.get_credentials()
+    if credentials:
+        print("\nCredentials:")
+        for name, credential in credentials.items():
+            print(f"  {name}:")
+            print(f"    user: {credential.user or '(not set)'}")
+            if credential.api_key:
+                key = mgr.get_credential_key(name)
+                source = "encrypted" if credential.api_key.startswith("@keys/") else "literal"
+                print(f"    key: {ConfigManager.mask_key(key)} (source: {source})")
+            elif credential.api_key_ref:
+                scheme, _, target = credential.api_key_ref.strip().partition(":")
+                if scheme == "command":
+                    try:
+                        command = shlex.split(target)[0]
+                    except (ValueError, IndexError):
+                        command = "[invalid]"
+                    reference = f"command:{command} [arguments hidden]"
+                else:
+                    reference = credential.api_key_ref.strip()
+                print(f"    key: {reference} (source: reference)")
+            elif credential.api_key_env:
+                print(f"    key: env:{credential.api_key_env} (source: environment)")
+            else:
+                print("    key: (not set)")
     notifications = config.get("notifications", {})
     targets = notifications.get("targets", []) if isinstance(notifications, dict) else []
     if targets:
@@ -402,7 +427,7 @@ def _config_set(mgr: ConfigManager, key: str, value: str) -> int:
         mgr.set_model(value)
         print(f"Set model = {value}")
         return 0
-    elif key.startswith(("providers.", "cloud.", "notifications.")):
+    elif key.startswith(("providers.", "credentials.", "cloud.", "notifications.")):
         try:
             import yaml
 
@@ -432,7 +457,7 @@ def _config_get(mgr: ConfigManager, key: str) -> int:
     elif key == "model":
         print(mgr.get_model())
         return 0
-    elif key.startswith(("providers.", "cloud.", "notifications.")):
+    elif key.startswith(("providers.", "credentials.", "cloud.", "notifications.")):
         try:
             value = get_config_value(mgr, key)
         except ConfigKeyError as e:

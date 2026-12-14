@@ -483,6 +483,59 @@ class TestCLIConfigShow:
         assert "No API keys configured" not in out
 
 
+class TestNamedCredentialDisplay:
+    def test_show_named_credentials_without_running_references(self, cli_config_dir, capsys, monkeypatch, tmp_path):
+        monkeypatch.setenv("HOME", str(tmp_path))
+        cli_config_dir.save({"credentials": {
+            "literal": {"user": "alice", "api_key": "literal-secret-value"},
+            "encrypted": {"user": "bob", "api_key": "encrypted-secret-value"},
+            "reference": {"api_key_ref": "command:secret-tool --password hidden-value"},
+            "environment": {"api_key_env": "JIRA_TOKEN"},
+            "empty": {},
+        }})
+        cli_config_dir.encrypt_credential_keys()
+        # Restore one literal to exercise both storage forms.
+        cli_config_dir.set_value(("credentials", "literal", "api_key"), "literal-secret-value")
+        with patch("subprocess.run", side_effect=AssertionError("must not execute reference")):
+            assert main(["config", "show"]) == 0
+        output = capsys.readouterr().out
+        assert "Credentials:" in output
+        assert "user: alice" in output and "user: bob" in output
+        assert "liter***lue (source: literal)" in output
+        assert "encry***lue (source: encrypted)" in output
+        assert "command:secret-tool [arguments hidden] (source: reference)" in output
+        assert "env:JIRA_TOKEN (source: environment)" in output
+        assert "empty:" in output and "key: (not set)" in output
+        for secret in ("literal-secret-value", "encrypted-secret-value", "hidden-value"):
+            assert secret not in output
+
+    def test_show_without_credentials(self, cli_config_dir, capsys):
+        assert main(["config", "show"]) == 0
+        assert "\nCredentials:" not in capsys.readouterr().out
+
+    @pytest.mark.parametrize("field,value", [
+        ("api_key", "private-credential-token"),
+        ("api_key_ref", "command:tool --password private-argument"),
+        ("api_key_env", "PRIVATE_TOKEN_NAME"),
+    ])
+    def test_secret_set_get_redacted(self, cli_config_dir, capsys, field, value):
+        key = f"credentials.jira.{field}"
+        assert main(["config", "set", key, value]) == 0
+        output = capsys.readouterr()
+        assert value not in output.out + output.err and "[redacted]" in output.out
+        assert cli_config_dir.load()["credentials"]["jira"][field] == value
+        assert main(["config", "get", key]) == 0
+        output = capsys.readouterr()
+        assert value not in output.out + output.err and "[redacted]" in output.out
+
+    def test_user_set_get(self, cli_config_dir, capsys):
+        key = "credentials.jira.user"
+        assert main(["config", "set", key, "alice@example.com"]) == 0
+        assert "alice@example.com" in capsys.readouterr().out
+        assert main(["config", "get", key]) == 0
+        assert capsys.readouterr().out.strip() == "alice@example.com"
+
+
 class TestCLIConfigValidate:
     def test_valid_config_passes(self, cli_config_dir, capsys):
         cli_config_dir.save({"model": "gpt-4o", "llm": {"num_retries": 2}})
