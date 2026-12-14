@@ -9,14 +9,3 @@
 # on purpose: an undocumented user-facing surface is a docs bug, not a
 # style choice.
 
-config llm.classifier.max_tokens
-config llm.classifier.model
-config llm.classifier.temperature
-config llm.coder.concurrency
-config llm.coder.model
-config llm.coder.timeout_seconds
-config llm.num_retries
-config llm.validator.max_tokens
-config llm.validator.max_tool_turns
-config llm.wave.max_age_days
-config llm.wave.max_idle_days
