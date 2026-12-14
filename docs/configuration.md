@@ -340,31 +340,44 @@ Each credential entry accepts these fields:
 | `api_key_env` | Environment-variable name containing the key. |
 | `api_key_ref` | A deferred `env:NAME` or `command:COMMAND` reference. Commands are split into arguments, have a 10-second timeout, and use trimmed stdout. |
 
-Credential resolution checks `api_key` first, including an encrypted key,
-then `api_key_ref`, then the environment variable named by `api_key_env`.
-References are resolved when an integration uses the credential. `snodo config
-show` displays the current user configuration summary; `snodo config get` reads
-an individual dotted setting.
+When several sources are configured, credential resolution checks `api_key` first (including an encrypted key), then `api_key_ref`, then the environment variable named by `api_key_env`.
 
-Use the `--credential` option with `config add` and `config remove` to manage a
-named entry. `--user` stores its optional user field. Supply a key directly or
-use `--ref` for a deferred reference. The encrypt command stores plaintext
-credential keys in encrypted local files and replaces their config values with
-references. `config get` and `config set` use dotted paths for individual fields.
+### Environment variable
+
+Use this when the shell or service that runs Snodo already manages secrets; set the variable in that runtime environment before adding its reference.
 
 ```sh
-snodo config add jira --credential --user '<JIRA_USER>' '<JIRA_API_KEY>'
-snodo config add git-host --credential --ref 'command:secret-tool read git-host-token'
-snodo config remove jira --credential
-snodo config --encrypt-provider-keys
-snodo config show
-snodo config get credentials.jira.user
-snodo config set credentials.jira.api_key_env JIRA_API_TOKEN
+export JIRA_API_TOKEN='your-api-token'
+snodo config add jira --credential --user 'you@example.com' --ref 'env:JIRA_API_TOKEN'
 ```
 
-For an entry with an encrypted key, `api_key` may contain the generated
-`@keys/<name>.key` reference. Keep the key files private alongside the user
-configuration. See [Integrations in the protocol reference](protocol.md#integrations).
+You can also set `credentials.jira.api_key_env` to `JIRA_API_TOKEN` with `snodo config set`.
+
+### Key in the configuration file
+
+Use this when you want Snodo to keep the credential in a private local key file beside the user configuration; the encryption sweep works the same on macOS, Linux, and WSL.
+
+```sh
+snodo config add jira --credential --user 'you@example.com' 'the-api-token'
+snodo config --encrypt-provider-keys
+snodo config show
+```
+
+In `snodo config show`, the key source changes from `literal` to `encrypted` after the sweep. The key files stay private beside the configuration. A key passed on the command line can remain in shell history, so clearing that history line is worth doing.
+
+### macOS keychain
+
+Use this when the Mac running Snodo should retrieve the credential from its login keychain; enter the secret at the prompt, where it is not echoed.
+
+```sh
+security add-generic-password -a snodo -s snodo-jira -w
+snodo config add jira --credential --user 'you@example.com' --ref 'command:security find-generic-password -s snodo-jira -w'
+security delete-generic-password -s snodo-jira
+```
+
+On Linux, a corresponding reference can use `command:secret-tool lookup service snodo-jira`. A command reference lives in that machine's user configuration, so each machine sets it up itself.
+
+Use `snodo config remove jira --credential` to remove an entry. `snodo config get` and `snodo config set` use dotted paths for individual fields. See [Integrations in the protocol reference](protocol.md#integrations).
 
 ## Engine
 

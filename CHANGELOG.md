@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document environment, encrypted local-file, and macOS keychain setups for integration credentials. Fixes #1748
 
 ## [0.34.1] — 2026-12-14
 - Document the upgrade command and update notice. Fixes #1746
