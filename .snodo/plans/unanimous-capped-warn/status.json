@@ -1,0 +1,26 @@
+{
+  "tasks": {
+    "1.1_unanimous_capped_warn_proceeds": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "926792adb0c33a37"
+    },
+    "2.1_verifier_cap_warning": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fa12d0972fb88af5"
+    },
+    "2.2_capped_warn_docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "719503e47064dfc1"
+    }
+  },
+  "integration": {
+    "branch": "plan/unanimous-capped-warn/integration",
+    "base_sha": "7b918e1504e102d053cc4ee5dc1daf1b4f67cf31"
+  }
+}

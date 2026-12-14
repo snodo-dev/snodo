@@ -1,0 +1,15 @@
+intent: Under the unanimous disagreement policy, a validator result that a severity
+  cap lowered to a warning no longer blocks approval, so a capped (advisory) validator
+  behaves the same under unanimous as under majority.
+name: unanimous-capped-warn
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_unanimous_capped_warn_proceeds
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_verifier_cap_warning
+  - 2.2_capped_warn_docs
