@@ -63,6 +63,6 @@
   },
   "integration": {
     "branch": "plan/named-credentials/integration",
-    "base_sha": "ca2437fcd200f143706fd22ef9d39e38c510a663"
+    "base_sha": "3d483c173d43dc13d57f79c413445676b66f99de"
   }
 }
