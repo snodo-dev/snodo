@@ -370,7 +370,8 @@ In `snodo config show`, the key source changes from `literal` to `encrypted` aft
 Use this when the Mac running Snodo should retrieve the credential from its login keychain; enter the secret at the prompt, where it is not echoed.
 
 ```sh
-security add-generic-password -a snodo -s snodo-jira -w
+security add-generic-password -a 'snodo' \
+  -s snodo-jira -w
 snodo config add jira --credential --user 'you@example.com' --ref 'command:security find-generic-password -s snodo-jira -w'
 security delete-generic-password -s snodo-jira
 ```
