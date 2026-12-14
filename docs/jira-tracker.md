@@ -34,28 +34,43 @@ the commands below.
 
 ## Set credentials
 
-For Jira Cloud, store the account email and API token in a named user
-configuration credential. Add it with the CLI, using your account email and
-Jira API token in place of the placeholders:
+Choose the setup that fits where the sync runs.
+
+### Environment variable
+
+Export the token in the shell or service that runs the sync, then add a credential reference.
 
 ```sh
-snodo config add jira --credential --user '<JIRA_EMAIL>' '<JIRA_API_TOKEN>'
+export JIRA_API_TOKEN='<JIRA_API_TOKEN>'
+snodo config add jira --credential --user 'you@example.com' --ref 'env:JIRA_API_TOKEN'
 ```
 
-The target can then refer to that entry with `credentials: jira`, as shown below.
-The `user` field supplies the Jira Cloud email and the key supplies the API
-token. For an existing key kept in an environment variable or supplied by a
-command, add a reference instead:
+### Token in the config file
+
+Store the token as the credential argument, then run the encryption sweep; this works the same on macOS, Linux, and WSL.
 
 ```sh
-snodo config add jira --credential --user '<JIRA_EMAIL>' --ref 'env:JIRA_API_TOKEN'
-snodo config add jira --credential --user '<JIRA_EMAIL>' --ref 'command:secret-tool read jira-token'
+snodo config add jira --credential --user 'you@example.com' '<JIRA_API_TOKEN>'
+snodo config --encrypt-provider-keys
+snodo config show
 ```
 
+### macOS keychain
+
+Store the token in the macOS keychain and reference it from the credential; the reference belongs to the machine where it is set up.
+
+```sh
+security add-generic-password -a sn'odo' -s snodo-jira -w
+snodo config add jira --credential --user 'you@example.com' --ref 'command:security find-generic-password -s snodo-jira -w'
+```
+
+The keychain command prompts for the token without echoing it. On Linux, use the same pattern with `command:secret-tool lookup service snodo-jira`.
+
+The target can refer to the entry with `credentials: jira`, as shown below. The
+`user` field supplies the Jira Cloud email and the key supplies the API token.
 The Jira settings also accept `email` and `token` as direct alternatives. The
 email may be a literal address or an `env:NAME` or `command:COMMAND` reference;
-the token uses an `env:NAME` or `command:COMMAND` reference. These forms are
-useful when credentials come from the sync process environment. Command output
+the token uses an `env:NAME` or `command:COMMAND` reference. Command output
 supplies the value, and actual credentials should stay out of the protocol and
 repository. Create an Atlassian API token for the account with access to the
 project.
@@ -66,23 +81,8 @@ when it is already supplied by an environment variable or command), then remove
 the old `providers.github` entry. The legacy provider entry continues to work
 until you remove it.
 
-Export the values in the shell that starts the sync, substituting your own
-credentials when prompted:
-
-```sh
-read -r 'JIRA_EMAIL?Jira email: '
-```
-```sh
-read -rs 'JIRA_API_TOKEN?Jira API token: '
-```
-```sh
-export JIRA_EMAIL JIRA_API_TOKEN
-```
-
-These prompts use zsh. A process started by a desktop app does not see exports
-from your terminal shell; put the variables in that process's own environment
-field, or configure command references accessible to that process. Restart the
-process after changing its environment.
+The MCP server process needs the credential available in its own environment
+or user configuration.
 
 ## Configure the target
 
@@ -186,8 +186,8 @@ Call `integration_run` with this JSON to preview the same target:
 ```
 
 Set `dry_run` to `false` or omit it for a real sync. Omit `targets` to run all
-enabled targets. The MCP server process needs the plugin and credentials in its
-own environment.
+enabled targets. Install the plugin in the environment that runs the MCP
+server.
 
 ## Troubleshooting
 
