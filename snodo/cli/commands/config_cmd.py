@@ -72,18 +72,21 @@ def config_add(
     provider: str = typer.Argument(..., help="Provider name (openai, anthropic, google)"),
     key: str = typer.Argument(None, help="API key"),
     ref: str = typer.Option(None, "--ref", help="Credential reference (env:NAME or command:COMMAND)"),
+    credential: bool = typer.Option(False, "--credential", help="Target a named integration credential"),
+    user: str = typer.Option(None, "--user", help="Plain user for the named credential"),
 ):
     """Store an API key or credential reference."""
-    args = SimpleNamespace(config_action="add", provider=provider, key=key, ref=ref)
+    args = SimpleNamespace(config_action="add", provider=provider, key=key, ref=ref, credential=credential, user=user)
     return config_command(args)
 
 
 @app.command("remove")
 def config_remove(
     provider: str = typer.Argument(..., help="Provider name to remove"),
+    credential: bool = typer.Option(False, "--credential", help="Target a named integration credential"),
 ):
     """Remove an API key."""
-    args = SimpleNamespace(config_action="remove", provider=provider)
+    args = SimpleNamespace(config_action="remove", provider=provider, credential=credential)
     return config_command(args)
 
 
@@ -141,8 +144,15 @@ def config_command(args) -> int:
     if args.config_action == "show":
         return _config_show(mgr)
     elif args.config_action == "add":
+        if getattr(args, "credential", False):
+            return _credential_add(mgr, args.provider, getattr(args, "key", None), getattr(args, "ref", None), getattr(args, "user", None))
+        if getattr(args, "user", None) is not None:
+            print("Error: --user requires --credential", file=sys.stderr)
+            return 1
         return _config_add(mgr, args.provider, getattr(args, "key", None), getattr(args, "ref", None))
     elif args.config_action == "remove":
+        if getattr(args, "credential", False):
+            return _credential_remove(mgr, args.provider)
         return _config_remove(mgr, args.provider)
     elif args.config_action == "test":
         return _config_test(mgr)
@@ -158,6 +168,7 @@ def config_command(args) -> int:
 def _config_encrypt_provider_keys(mgr: ConfigManager) -> int:
     try:
         names = mgr.encrypt_provider_keys()
+        credential_names = mgr.encrypt_credential_keys()
     except (ConfigError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
@@ -165,6 +176,8 @@ def _config_encrypt_provider_keys(mgr: ConfigManager) -> int:
         print(f"Encrypted provider keys: {', '.join(names)}")
     else:
         print("No plaintext provider keys to encrypt.")
+    if credential_names:
+        print(f"Encrypted credential keys: {', '.join(credential_names)}")
     return 0
 
 
@@ -263,6 +276,53 @@ def _config_add(mgr: ConfigManager, provider: str, key: str = None, ref: str = N
         if ref and "Invalid credential reference" in message:
             message = "Invalid credential reference; expected env:NAME or command:COMMAND"
         print(f"Error: {message}", file=sys.stderr)
+        return 1
+
+
+def _credential_add(mgr: ConfigManager, name: str, key: str = None, ref: str = None, user: str = None) -> int:
+    """Store a named integration credential without exposing its values."""
+    try:
+        if bool(key) == bool(ref):
+            raise ConfigError("Provide exactly one API key or --ref credential reference")
+        if ref:
+            mgr.add_credential_key_reference(name, ref)
+            scheme, _, target = ref.strip().partition(":")
+            if scheme == "command":
+                try:
+                    target = shlex.split(target)[0]
+                except (ValueError, IndexError):
+                    target = "[invalid]"
+                safe_ref = f"command:{target} [arguments hidden]"
+            else:
+                safe_ref = ref.strip()
+            output = f"✓ Stored {name} credential reference: {safe_ref}"
+        else:
+            mgr.remove_credential_key(name)
+            mgr.add_credential_key(name, key)
+            output = f"✓ Stored {name} key: {ConfigManager.mask_key(key)}"
+        if user is not None:
+            mgr.set_credential_user(name, user)
+        print(output)
+        return 0
+    except (ConfigError, OSError, ValueError):
+        print("Error: Unable to store credential; check the name, key and reference", file=sys.stderr)
+        return 1
+
+
+def _credential_remove(mgr: ConfigManager, name: str) -> int:
+    """Remove the complete named credential, including its user."""
+    try:
+        credentials = mgr.get_credentials()
+        if name not in credentials:
+            print(f"No credential found: {name}", file=sys.stderr)
+            return 1
+        config = mgr.load()
+        del config["credentials"][name]
+        mgr.save(config)
+        print(f"✓ Removed {name} credential")
+        return 0
+    except (ConfigError, OSError, ValueError):
+        print("Error: Unable to remove credential", file=sys.stderr)
         return 1
 
 
