@@ -37,13 +37,13 @@
       "spec_hash": "bd088face83fca51"
     },
     "3.1_config_add_remove_credential": {
-      "status": "blocked",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "bed170666e3c6c17"
     },
     "3.2_readiness_plaintext_credentials": {
-      "status": "blocked",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a932938b874d7340"
@@ -63,6 +63,6 @@
   },
   "integration": {
     "branch": "plan/named-credentials/integration",
-    "base_sha": "3d483c173d43dc13d57f79c413445676b66f99de"
+    "base_sha": "2e2268ce0c7dae97a0f1b88deaa7e1347f05012a"
   }
 }
