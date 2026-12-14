@@ -590,6 +590,53 @@ def test_plaintext_api_key_reported_in_workstation_findings(git_repo: Path, tmp_
     assert pt_findings[0].remediation.count("snodo config --encrypt-provider-keys") == 1
 
 
+@pytest.mark.parametrize(
+    ("config", "expected"),
+    [
+        ("credentials:\n  jira:\n    api_key: secret-jira-token\n", ["jira"]),
+        ("credentials:\n  jira:\n    api_key: '@keys/jira.key'\n", []),
+        ("credentials:\n  jira:\n    api_key_env: JIRA_TOKEN\n", []),
+        ("providers: {}\n", []),
+        ("credentials:\n  jira:\n    api_key: secret-jira-token\n"
+         "  github:\n    api_key: secret-github-token\n"
+         "  encrypted:\n    api_key: '@keys/encrypted.key'\n", ["github", "jira"]),
+    ],
+)
+def test_plaintext_named_credentials(git_repo: Path, tmp_path: Path, monkeypatch, config, expected):
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "config.yml").write_text(config)
+    monkeypatch.setenv("SNODO_HOME", str(home))
+    assessment = assess_readiness(git_repo, _make_protocol())
+    findings = [f for f in assessment.workstation_findings if f.id == "plaintext_key_configured"]
+    assert len(findings) == bool(expected)
+    if expected:
+        finding = findings[0]
+        assert finding.kind == ReadinessKind.WORKSTATION
+        assert finding.severity == FindingSeverity.WARN
+        assert all(f"'{name}'" in finding.description for name in expected)
+        assert "encrypted" not in finding.description
+        assert "secret-" not in repr(finding)
+        assert "snodo config --encrypt-provider-keys" in finding.remediation
+
+
+def test_plaintext_providers_and_credentials_share_finding(git_repo: Path, tmp_path: Path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "config.yml").write_text(
+        "providers:\n  anthropic:\n    api_key: secret-provider\n"
+        "credentials:\n  jira:\n    api_key: secret-credential\n"
+    )
+    monkeypatch.setenv("SNODO_HOME", str(home))
+    assessment = assess_readiness(git_repo, _make_protocol())
+    findings = [f for f in assessment.workstation_findings if f.id == "plaintext_key_configured"]
+    assert len(findings) == 1
+    assert "provider 'anthropic'" in findings[0].description
+    assert "credential 'jira'" in findings[0].description
+    assert "secret-" not in repr(findings[0])
+    assert findings[0].remediation.count("snodo config --encrypt-provider-keys") == 1
+
+
 def test_opencode_cli_readiness_flags_are_checked_best_effort(monkeypatch):
     from snodo.readiness.checker import _check_opencode_cli_contract
 

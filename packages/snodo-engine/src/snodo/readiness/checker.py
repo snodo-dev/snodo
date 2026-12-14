@@ -831,20 +831,44 @@ def assess_readiness(
                             env_var = default_pc.api_key_env
                     if plaintext_key and not plaintext_key.startswith("@keys/"):
                         plaintext_providers.append((prov_name, env_var))
-        if plaintext_providers:
+        raw_credentials = raw_config.get("credentials", {})
+        plaintext_credentials = []
+        if isinstance(raw_credentials, dict):
+            for name, data in sorted(raw_credentials.items()):
+                if isinstance(data, dict):
+                    key = str(data.get("api_key") or "").strip()
+                    if key and not key.startswith("@keys/"):
+                        plaintext_credentials.append(name)
+        if plaintext_providers or plaintext_credentials:
             names = ", ".join(f"'{name}'" for name, _ in plaintext_providers)
             envs = ", ".join(env for _, env in plaintext_providers if env)
             subject = f"provider {names}" if len(plaintext_providers) == 1 else f"providers {names}"
+            description = (
+                f"Plaintext API key configured for {subject} in config.yml"
+                + (f" while environment variable(s) {envs} are available." if envs else ".")
+                if plaintext_providers else ""
+            )
+            if plaintext_credentials:
+                credential_names = ", ".join(f"'{name}'" for name in plaintext_credentials)
+                credential_subject = "credential" if len(plaintext_credentials) == 1 else "credentials"
+                description += (" " if description else "") + (
+                    f"Plaintext API key configured for {credential_subject} {credential_names} in config.yml."
+                )
+            remediation = "Run snodo config --encrypt-provider-keys"
+            if plaintext_providers:
+                remediation += ", or remove 'api_key' from config.yml " + (
+                    f"and export {envs} for the affected providers." if envs else "and use environment variables."
+                )
+            else:
+                remediation += "."
             workstation_findings.append(
                 ReadinessFinding(
                     id="plaintext_key_configured",
                     kind=ReadinessKind.WORKSTATION,
                     severity=FindingSeverity.WARN,
                     modes=all_mode_ids,
-                    description=f"Plaintext API key configured for {subject} in config.yml"
-                    + (f" while environment variable(s) {envs} are available." if envs else "."),
-                    remediation="Run snodo config --encrypt-provider-keys, or remove 'api_key' from config.yml "
-                    + (f"and export {envs} for the affected providers." if envs else "and use environment variables."),
+                    description=description,
+                    remediation=remediation,
                     fix_cost=1,
                 )
             )
