@@ -13,7 +13,7 @@
       "spec_hash": "7e0167dc269a47a6"
     },
     "2.1_upgrade_option_wiring": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "544327cd1cb9087d"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/snodo-upgrade/integration",
-    "base_sha": "74ace06c63898d26f765d9f18c242a28b58afd9b"
+    "base_sha": "920380df9f4cff32f02ca3325237e0859a749c2f"
   }
 }
