@@ -1,0 +1,20 @@
+intent: A user who sees the update notice can upgrade snodo with one command, `snodo
+  --upgrade`, which runs the same installer line the notice shows. The notice reaches
+  users within an hour of a release and tells them the command to run.
+name: snodo-upgrade
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_update_check_shared_command
+  - 1.2_upgrade_runner
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_upgrade_option_wiring
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_upgrade_docs

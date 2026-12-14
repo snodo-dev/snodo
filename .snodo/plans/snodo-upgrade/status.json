@@ -1,0 +1,32 @@
+{
+  "tasks": {
+    "1.1_update_check_shared_command": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4440d0705b0f9278"
+    },
+    "1.2_upgrade_runner": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7e0167dc269a47a6"
+    },
+    "2.1_upgrade_option_wiring": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "544327cd1cb9087d"
+    },
+    "3.1_upgrade_docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9cdbdf9fb4135ae0"
+    }
+  },
+  "integration": {
+    "branch": "plan/snodo-upgrade/integration",
+    "base_sha": "74ace06c63898d26f765d9f18c242a28b58afd9b"
+  }
+}
