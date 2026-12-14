@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "snodo-tracker-jira"
-version = "0.34.0"
+version = "0.34.1"
 description = "Jira issue-tracker plugin for Snodo"
 requires-python = ">=3.12"
-dependencies = ["snodo-tools==0.34.0", "httpx>=0.27.0"]
+dependencies = ["snodo-tools==0.34.1", "httpx>=0.27.0"]
 
 [project.entry-points."snodo.trackers"]
 jira = "snodo_tracker_jira.tracker:JiraTracker"

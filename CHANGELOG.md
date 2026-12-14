@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+## [0.34.1] — 2026-12-14
 - Document the upgrade command and update notice. Fixes #1746
 - Add `snodo --upgrade` and point update notices to it. Fixes #1745
 - Share update-check helpers and refresh cached PyPI releases hourly. Fixes #1743
