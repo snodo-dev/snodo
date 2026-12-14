@@ -262,14 +262,14 @@ class ProtocolVerifier:
                     "WF4 Warning: UNANIMOUS policy with exactly one POST_EXECUTE "
                     f"validator ({post_execute[0]}) gives it an unopposed veto "
                     "over completed work. It is the only post-execute judge, so "
-                    "a single warn/blocker — including operational noise — "
-                    "blocks every task. Add a second post-execute validator or "
+                    "a warning not lowered by a cap or a blocker — including operational "
+                    "noise — can block a task. Add a second post-execute validator or "
                     "use a different policy."
                 )
                 self.warnings.append(warning_msg)
 
-        # Degenerate arrangement warning: exactly one quality validator capped to warn
-        # under a policy where warn does not block leaves no gate to halt failing tests.
+        # A sole quality validator capped to warn or pass cannot block the gate
+        # with a cap-lowered verdict, regardless of disagreement policy.
         quality_validators = [
             v for v in self.protocol.validators
             if v.validator_type == "quality"
@@ -277,12 +277,12 @@ class ProtocolVerifier:
         if len(quality_validators) == 1:
             qv = quality_validators[0]
             if qv.severity_cap is not None and qv.severity_cap.value in ("warn", "pass"):
-                if policy != "unanimous":
-                    self.warnings.append(
-                        f"WF4 Warning: Exactly one quality validator ('{qv.validator_id}') is capped at "
-                        f"'{qv.severity_cap.value}' under policy '{policy}'. Under this policy a warning "
-                        "does not block, so a failing test suite cannot halt execution."
-                    )
+                self.warnings.append(
+                    f"WF4 Warning: Exactly one quality validator ('{qv.validator_id}') is capped at "
+                    f"'{qv.severity_cap.value}'. Its cap-lowered verdict cannot block the gate "
+                    "under any disagreement policy, so a failing test suite cannot halt execution "
+                    "through this validator."
+                )
     
     def check_wf5(self) -> None:
         """WF5: Constraint consistency - constraints must be valid and non-conflicting.

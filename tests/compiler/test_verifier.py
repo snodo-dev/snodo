@@ -365,8 +365,10 @@ def test_wf3_invalid_initial_mode_fails():
         verifier.check_wf3()
 
 
-def test_wf4_degenerate_single_capped_quality_validator_warns():
-    """Single capped quality validator under non-unanimous policy emits a WF4 warning but passes."""
+@pytest.mark.parametrize("policy", [DisagreementPolicy.UNANIMOUS, DisagreementPolicy.MAJORITY, DisagreementPolicy.QUORUM])
+@pytest.mark.parametrize("cap", ["warn", "pass"])
+def test_wf4_degenerate_single_capped_quality_validator_warns(policy, cap):
+    """A sole capped quality validator warns under every disagreement policy."""
     from snodo.compiler.models import Severity
 
     protocol = Protocol(
@@ -378,7 +380,7 @@ def test_wf4_degenerate_single_capped_quality_validator_warns():
                 validator_id="quality",
                 validator_type="quality",
                 evaluation_phase="post_execute",
-                severity_cap=Severity.WARN,
+                severity_cap=Severity(cap),
             ),
             Validator(
                 validator_id="v2",
@@ -387,12 +389,34 @@ def test_wf4_degenerate_single_capped_quality_validator_warns():
             ),
         ],
         initial_mode="m1",
-        disagreement_policy=DisagreementPolicy.MAJORITY,
+        disagreement_policy=policy,
     )
 
     result = verify_protocol(protocol)
     assert result.passed is True
-    assert any("failing test suite cannot halt" in w for w in result.warnings)
+    warning = next(w for w in result.warnings if "Exactly one quality validator" in w)
+    assert f"capped at '{cap}'" in warning
+    assert "cap-lowered verdict cannot block" in warning
+    assert "under any disagreement policy" in warning
+
+
+@pytest.mark.parametrize("caps", [[None], ["blocker"], ["warn", None], []])
+def test_wf4_no_degenerate_warning_for_other_quality_shapes(caps):
+    from snodo.compiler.models import Severity
+
+    validators = [
+        Validator(validator_id=f"q{i}", validator_type="quality",
+                  severity_cap=Severity(cap) if cap else None)
+        for i, cap in enumerate(caps)
+    ]
+    validators.append(Validator(validator_id="security", validator_type="security"))
+    protocol = Protocol(
+        protocol_id="test", name="Test", modes=[Mode(mode_id="m1", name="Mode")],
+        validators=validators, initial_mode="m1", disagreement_policy=DisagreementPolicy.UNANIMOUS,
+    )
+    verifier = ProtocolVerifier(protocol)
+    verifier.check_wf4()
+    assert not any("Exactly one quality validator" in w for w in verifier.warnings)
 
 
 # ========== WF4: POLICY COMPLETENESS TESTS ==========

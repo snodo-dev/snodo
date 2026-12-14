@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Warn about a sole capped quality validator under every disagreement policy. Fixes #1731
 - Allow unanimous approval with advisory cap-lowered warnings. Fixes #1730
 - Expand the tracker sync command docs. Fixes #1728
 - Document the integration MCP tools and the capabilities that grant them. Fixes #1729
