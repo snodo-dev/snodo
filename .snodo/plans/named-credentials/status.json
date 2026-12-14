@@ -1,0 +1,68 @@
+{
+  "tasks": {
+    "1.1_credential_read_side": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "dd16a0cf40b8e3af"
+    },
+    "1.2_credential_validation": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fda209cfa1c20be5"
+    },
+    "2.1_credential_write_side": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bee6ed5f1eceb27d"
+    },
+    "2.2_jira_named_credentials": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "57087f63d3c90870"
+    },
+    "2.3_github_named_credential": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "281b4f4e7a8e03c0"
+    },
+    "2.4_gitlab_named_credential": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bd088face83fca51"
+    },
+    "3.1_config_add_remove_credential": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bed170666e3c6c17"
+    },
+    "3.2_readiness_plaintext_credentials": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a932938b874d7340"
+    },
+    "4.1_config_show_and_dotted_credentials": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "187fd72a1f036c56"
+    },
+    "4.2_named_credentials_docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "02e1729e00c08ba9"
+    }
+  },
+  "integration": {
+    "branch": "plan/named-credentials/integration",
+    "base_sha": "b63948cbed43a4a7c160ef2cdc666254308d7be6"
+  }
+}

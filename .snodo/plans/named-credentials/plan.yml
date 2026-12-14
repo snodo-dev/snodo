@@ -1,0 +1,33 @@
+intent: Integration credentials (Jira, GitHub, GitLab) live in a new top-level credentials
+  section of the user's config.yml, separate from model providers. Each named credential
+  has the same key sources as a provider (encrypted key file, key reference, environment
+  variable) plus a plain user field, is masked and editable like provider keys, and
+  is used by name from tracker and code-host settings. A desktop-launched MCP server
+  can use them without shell exports.
+name: named-credentials
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_credential_read_side
+  - 1.2_credential_validation
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_credential_write_side
+  - 2.2_jira_named_credentials
+  - 2.3_github_named_credential
+  - 2.4_gitlab_named_credential
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_config_add_remove_credential
+  - 3.2_readiness_plaintext_credentials
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_config_show_and_dotted_credentials
+  - 4.2_named_credentials_docs
