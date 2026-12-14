@@ -60,7 +60,7 @@ snodo config show
 Store the token in the macOS keychain and reference it from the credential; the reference belongs to the machine where it is set up.
 
 ```sh
-security add-generic-password -a sn'odo' -s snodo-jira -w
+security add-generic-password -a snodo -s snodo-jira -w
 snodo config add jira --credential --user 'you@example.com' --ref 'command:security find-generic-password -s snodo-jira -w'
 ```
 
