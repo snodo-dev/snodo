@@ -49,13 +49,13 @@
       "spec_hash": "a932938b874d7340"
     },
     "4.1_config_show_and_dotted_credentials": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "187fd72a1f036c56"
     },
     "4.2_named_credentials_docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "02e1729e00c08ba9"
@@ -63,6 +63,6 @@
   },
   "integration": {
     "branch": "plan/named-credentials/integration",
-    "base_sha": "2e2268ce0c7dae97a0f1b88deaa7e1347f05012a"
+    "base_sha": "3e4a7c6fb5237d34e2867f0c003908815922ca00"
   }
 }
