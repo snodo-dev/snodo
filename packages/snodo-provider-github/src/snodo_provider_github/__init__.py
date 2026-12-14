@@ -62,6 +62,24 @@ class GitHubProvider(CodeHostProvider):
         from snodo.config import ConfigError, ConfigManager
 
         manager = ConfigManager()
+        credentials = manager.get_credentials()
+        if "github" in credentials:
+            try:
+                return manager.get_credential_key("github")
+            except ConfigError:
+                credential = credentials["github"]
+                ref = credential.api_key_ref
+                if ref:
+                    scheme, _, target = ref.partition(":")
+                    reference = f"{scheme}:{target.split()[0]}" if scheme == "command" and target.split() else scheme
+                    detail = f" reference {reference!r}"
+                else:
+                    detail = ""
+                raise ProviderError(
+                    f"GitHub credential{detail} failed to resolve. "
+                    "Set GITHUB_TOKEN or configure credentials.github.api_key_ref "
+                    "with 'env:GITHUB_TOKEN'."
+                ) from None
         try:
             return manager.get_key("github")
         except ConfigError:
