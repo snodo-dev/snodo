@@ -78,3 +78,64 @@ def test_datacenter_needs_only_token(monkeypatch):
     monkeypatch.setenv("PAT", "personal-token")
     settings = parse_settings({**BASE, "site": "https://jira.example.org", "token": "env:PAT"})
     assert settings.resolve_credentials() == (None, "personal-token")
+
+
+@pytest.mark.parametrize("name", ["", " ", "../jira", "jira/name", "-jira", None, 123])
+def test_invalid_named_credentials(name):
+    with pytest.raises(TrackerError, match="credentials"):
+        parse_settings({**BASE, "credentials": name})
+
+
+@pytest.fixture
+def named_credentials(monkeypatch):
+    from snodo.config import ConfigManager
+
+    config = {"credentials": {"jira.prod": {"api_key": "named-secret", "user": "named@example.com"}}}
+    monkeypatch.setattr(ConfigManager, "load", lambda self: config)
+    return config
+
+
+def test_named_credential_is_resolved_late(named_credentials):
+    settings = parse_settings({**BASE, "credentials": "jira.prod"})
+    named_credentials["credentials"]["jira.prod"]["api_key"] = "later-secret"
+    assert settings.resolve_credentials() == ("named@example.com", "later-secret")
+    assert "later-secret" not in repr(settings)
+    assert "named@example.com" not in repr(settings)
+
+
+@pytest.mark.parametrize(("overrides", "expected"), [
+    ({}, ("named@example.com", "named-secret")),
+    ({"token": "env:EXPLICIT_TOKEN"}, ("named@example.com", "explicit-secret")),
+    ({"email": "explicit@example.com"}, ("explicit@example.com", "named-secret")),
+    ({"email": "env:EXPLICIT_EMAIL"}, ("explicit@example.com", "named-secret")),
+    ({"token": "env:EXPLICIT_TOKEN", "email": "env:EXPLICIT_EMAIL"},
+     ("explicit@example.com", "explicit-secret")),
+])
+def test_named_credential_precedence(named_credentials, monkeypatch, overrides, expected):
+    monkeypatch.setenv("EXPLICIT_TOKEN", "explicit-secret")
+    monkeypatch.setenv("EXPLICIT_EMAIL", "explicit@example.com")
+    monkeypatch.setenv("JIRA_API_TOKEN", "default-secret")
+    monkeypatch.setenv("JIRA_EMAIL", "default@example.com")
+    assert parse_settings({**BASE, "credentials": "jira.prod", **overrides}).resolve_credentials() == expected
+
+
+def test_named_datacenter_does_not_need_user(named_credentials):
+    del named_credentials["credentials"]["jira.prod"]["user"]
+    settings = parse_settings({**BASE, "site": "https://jira.example.org", "credentials": "jira.prod"})
+    assert settings.resolve_credentials() == (None, "named-secret")
+
+
+def test_named_credential_errors_are_sanitized(named_credentials):
+    missing = parse_settings({**BASE, "credentials": "missing"})
+    with pytest.raises(TrackerError, match="missing"):
+        missing.resolve_credentials()
+    named_credentials["credentials"]["jira.prod"] = {"user": "private@example.com"}
+    with pytest.raises(TrackerError, match="jira.prod.*no key") as error:
+        parse_settings({**BASE, "credentials": "jira.prod"}).resolve_credentials()
+    assert "private@example.com" not in str(error.value)
+
+
+def test_explicit_settings_do_not_require_named_credential(named_credentials, monkeypatch):
+    monkeypatch.setenv("EXPLICIT_TOKEN", "secret")
+    settings = parse_settings({**BASE, "credentials": "missing", "email": "a@example.com", "token": "env:EXPLICIT_TOKEN"})
+    assert settings.resolve_credentials() == ("a@example.com", "secret")

@@ -26,16 +26,34 @@ class JiraSettings:
     labels: tuple[str, ...]
     fields: Mapping[str, Any]
     email_reference: str | None = None
-    credential_ref: str = "env:JIRA_API_TOKEN"
+    credential_ref: str | None = "env:JIRA_API_TOKEN"
     email_literal: str | None = None
+    credential_name: str | None = None
 
     def resolve_credentials(self) -> tuple[str | None, str]:
         """Resolve credentials for an actual tracker operation; never retain values."""
         email = self.email_literal
+        needs_user = self.flavor == "cloud" and email is None and self.email_reference is None
+        needs_key = self.credential_ref is None
+        if self.credential_name and (needs_user or needs_key):
+            manager = ConfigManager()
+            try:
+                if self.credential_name not in manager.get_credentials():
+                    raise TrackerError(f"Unknown credential '{self.credential_name}'")
+                if needs_user:
+                    email = manager.get_credential_user(self.credential_name)
+                if needs_key:
+                    token = manager.get_credential_key(self.credential_name)
+                    if not token:
+                        raise TrackerError(f"Credential '{self.credential_name}' has no key")
+            except ConfigError:
+                raise TrackerError(f"Unable to resolve credential '{self.credential_name}'") from None
         if self.flavor == "cloud" and email is None and self.email_reference:
             email = _resolve(self.email_reference, "email")
-        token = _resolve(self.credential_ref, "token")
+        if self.credential_ref is not None:
+            token = _resolve(self.credential_ref, "token")
         return email, token
+
 
 
 def _resolve(reference: str, setting: str) -> str:
@@ -93,10 +111,15 @@ def parse_settings(settings: Mapping[str, Any]) -> JiraSettings:
     if not isinstance(fields, Mapping):
         raise TrackerError("Invalid setting 'fields': expected a mapping")
 
-    email = settings.get("email", "env:JIRA_EMAIL")
+    credential_name = settings.get("credentials")
+    if "credentials" in settings and (not isinstance(credential_name, str) or
+                                       not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", credential_name)):
+        raise TrackerError("Invalid setting 'credentials': expected a safe credential name")
+
+    email = settings.get("email", None if credential_name else "env:JIRA_EMAIL")
     email_literal = None
     email_reference = None
-    if flavor == "cloud":
+    if flavor == "cloud" and (email is not None or "email" in settings):
         if not isinstance(email, str) or not email:
             raise TrackerError("Invalid setting 'email': expected an address or credential reference")
         if email.startswith(("env:", "command:")):
@@ -110,17 +133,18 @@ def parse_settings(settings: Mapping[str, Any]) -> JiraSettings:
         else:
             raise TrackerError("Invalid setting 'email': expected an address or credential reference")
 
-    token = settings.get("token", "env:JIRA_API_TOKEN")
-    if not isinstance(token, str) or not token.startswith(("env:", "command:")):
-        raise TrackerError("Invalid setting 'token': use an env:NAME or command:COMMAND reference")
-    try:
-        ConfigManager._parse_key_reference(token)
-    except ConfigError:
-        raise TrackerError("Invalid setting 'token': expected env:NAME or command:COMMAND") from None
+    token = settings.get("token", None if credential_name else "env:JIRA_API_TOKEN")
+    if token is not None or "token" in settings:
+        if not isinstance(token, str) or not token.startswith(("env:", "command:")):
+            raise TrackerError("Invalid setting 'token': use an env:NAME or command:COMMAND reference")
+        try:
+            ConfigManager._parse_key_reference(token)
+        except ConfigError:
+            raise TrackerError("Invalid setting 'token': expected env:NAME or command:COMMAND") from None
 
     return JiraSettings(site, project_key, flavor, MappingProxyType(issue_types), MappingProxyType(status_mapping),
                         MappingProxyType(title_formats), tuple(labels), MappingProxyType(dict(fields)),
-                        email_reference, token, email_literal)
+                        email_reference, token, email_literal, credential_name)
 
 
 load_settings = parse_settings
