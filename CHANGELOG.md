@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add, remove, and encrypt named integration credentials. Fixes #1737
 - Read named integration credentials separately from model providers. Fixes #1733
 - Validate, edit, and mask named credentials in configuration helpers. Fixes #1734
 
