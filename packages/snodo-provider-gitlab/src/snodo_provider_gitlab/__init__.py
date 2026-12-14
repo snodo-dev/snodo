@@ -35,7 +35,12 @@ class GitLabProvider(CodeHostProvider):
             raise ProviderError("python-gitlab is required. Install snodo-provider-gitlab.")
         self._token = token or metadata.get("gitlab_token") or os.environ.get("GITLAB_TOKEN")
         if not self._token:
-            raise ProviderError("GitLab token required. Set metadata.gitlab_token or the GITLAB_TOKEN environment variable.")
+            self._token = _named_token()
+        if not self._token:
+            raise ProviderError(
+                "GitLab token required. Set metadata.gitlab_token, the GITLAB_TOKEN environment variable, "
+                "or credentials.gitlab in the user config."
+            )
         try:
             self._client = gitlab.Gitlab(self._url, private_token=self._token)
             self._project = self._client.projects.get(repo_path)
@@ -128,6 +133,26 @@ class GitLabProvider(CodeHostProvider):
 
     def _mr(self, change_request_id: str):
         return self._project.mergerequests.get(int(change_request_id))
+
+
+def _named_token() -> Optional[str]:
+    from snodo.config import ConfigError, ConfigManager
+
+    manager = ConfigManager()
+    credential = None
+    try:
+        credential = manager.get_credentials().get("gitlab")
+        return manager.get_credential_key("gitlab") if credential else None
+    except ConfigError:
+        reference = getattr(credential, "api_key_ref", "") or ""
+        scheme, _, target = reference.partition(":")
+        if scheme == "command" and target.split():
+            detail = f" ({scheme}:{target.split()[0]})"
+        elif scheme in ("command", "env"):
+            detail = f" ({scheme})"
+        else:
+            detail = ""
+        raise ProviderError(f"Failed to resolve credentials.gitlab{detail}.") from None
 
 
 def _normalize_url(url: str) -> str:

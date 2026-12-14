@@ -104,7 +104,44 @@ def test_discussion_returns_contract_json(provider):
     assert payload == {"title": "Change", "comments": [{"author": "alice", "body": "hello"}], "reviews": []}
 
 
-def test_missing_token_names_environment_variable():
-    with patch.dict("os.environ", {}, clear=True), patch("snodo_provider_gitlab.GitLabProvider._get_git_remote", create=True):
-        with pytest.raises(ProviderError, match="GITLAB_TOKEN"):
+def test_missing_token_names_environment_variable(tmp_path):
+    with patch.dict("os.environ", {}, clear=True), patch("snodo.config.resolve_home", return_value=tmp_path):
+        with pytest.raises(ProviderError, match=r"metadata.gitlab_token.*GITLAB_TOKEN.*credentials.gitlab"):
             GitLabProvider(metadata={"gitlab_repo": "group/project"}, token="")
+
+
+def test_named_gitlab_credential(tmp_path, monkeypatch):
+    (tmp_path / "config.yml").write_text("credentials:\n  gitlab:\n    api_key: named-token\n")
+    monkeypatch.delenv("GITLAB_TOKEN", raising=False)
+    with patch("snodo.config.resolve_home", return_value=tmp_path), patch("snodo_provider_gitlab.gitlab") as client:
+        GitLabProvider(metadata={"gitlab_repo": "group/project"})
+        client.Gitlab.assert_called_once_with("https://gitlab.com", private_token="named-token")
+
+
+@pytest.mark.parametrize(("explicit", "metadata_token", "env_token", "expected"), [
+    ("explicit", "metadata", "environment", "explicit"),
+    (None, "metadata", "environment", "metadata"),
+    (None, None, "environment", "environment"),
+])
+def test_token_precedence_skips_config(monkeypatch, explicit, metadata_token, env_token, expected):
+    monkeypatch.setenv("GITLAB_TOKEN", env_token)
+    with patch("snodo.config.ConfigManager") as manager, patch("snodo_provider_gitlab.gitlab") as client:
+        GitLabProvider(metadata={"gitlab_repo": "group/project", "gitlab_token": metadata_token}, token=explicit)
+        client.Gitlab.assert_called_once_with("https://gitlab.com", private_token=expected)
+        manager.assert_not_called()
+
+
+def test_named_credential_failure_is_sanitized(tmp_path, monkeypatch, caplog):
+    (tmp_path / "config.yml").write_text(
+        "credentials:\n  gitlab:\n    api_key_ref: 'command:missing-executable secret-argument'\n"
+    )
+    monkeypatch.delenv("GITLAB_TOKEN", raising=False)
+    with patch("snodo.config.resolve_home", return_value=tmp_path):
+        with pytest.raises(ProviderError) as error:
+            GitLabProvider(metadata={"gitlab_repo": "group/project"})
+    assert "credentials.gitlab" in str(error.value)
+    assert "command:missing-executable" in str(error.value)
+    assert "secret-argument" not in str(error.value)
+    assert "secret-argument" not in caplog.text
+    assert error.value.__suppress_context__
+

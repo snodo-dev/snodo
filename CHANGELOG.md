@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Resolve GitLab code-host tokens from the named gitlab credential. Fixes #1738
 - Resolve Jira tracker credentials from named configuration entries. Fixes #1735
 - Read named integration credentials separately from model providers. Fixes #1733
 - Validate, edit, and mask named credentials in configuration helpers. Fixes #1734
