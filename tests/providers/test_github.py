@@ -38,6 +38,56 @@ class TestGitHubProviderInit:
 
         mock_github.assert_called_once_with("ghp_env")
 
+    @pytest.mark.parametrize(
+        ("explicit", "metadata", "environment", "credential", "provider", "expected"),
+        [
+            ("explicit", "metadata", "environment", "credential", "provider", "explicit"),
+            (None, "metadata", "environment", "credential", "provider", "metadata"),
+            (None, None, "environment", "credential", "provider", "environment"),
+            (None, None, None, "credential", "provider", "credential"),
+            (None, None, None, None, "provider", "provider"),
+        ],
+    )
+    def test_token_precedence(self, explicit, metadata, environment, credential, provider, expected):
+        from snodo_provider_github import GitHubProvider
+
+        config = {"providers": {"github": {"api_key": provider}}}
+        if credential is not None:
+            config["credentials"] = {"github": {"api_key": credential}}
+        env = {"GITHUB_TOKEN": environment} if environment else {}
+        with patch.dict("os.environ", env, clear=True), \
+             patch("snodo.config.ConfigManager.load", return_value=config), \
+             patch("snodo_provider_github.Github") as github:
+            GitHubProvider("owner/repo", token=explicit, metadata={"github_token": metadata})
+        github.assert_called_once_with(expected)
+
+    def test_existing_empty_credential_does_not_use_legacy_provider(self):
+        from snodo_provider_github import GitHubProvider
+
+        config = {"credentials": {"github": {}}, "providers": {"github": {"api_key": "legacy"}}}
+        with patch.dict("os.environ", {}, clear=True), \
+             patch("snodo.config.ConfigManager.load", return_value=config):
+            assert GitHubProvider._resolve_token() is None
+
+    def test_named_reference_failure_is_sanitized_and_does_not_fallback(self):
+        from snodo_provider_github import GitHubProvider
+        from snodo.config import ConfigError
+
+        config = {"credentials": {"github": {"api_key_ref": "command:gh secret-argument"}},
+                  "providers": {"github": {"api_key": "legacy-secret"}}}
+        with patch.dict("os.environ", {}, clear=True), \
+             patch("snodo.config.ConfigManager.load", return_value=config), \
+             patch("snodo.config.ConfigManager._resolve_key_reference", side_effect=ConfigError("secret-value")):
+            with pytest.raises(ProviderError) as error:
+                GitHubProvider._resolve_token()
+        message = str(error.value)
+        assert "command:gh" in message
+        assert "credentials.github" in message
+        assert "secret-argument" not in message
+        assert "secret-value" not in message
+        assert "legacy-secret" not in message
+        assert error.value.__cause__ is None
+
     def test_init_no_token_raises(self):
         with patch.dict("os.environ", {}, clear=True):
             with patch("snodo_provider_github.GitHubProvider._resolve_token", return_value=None):
