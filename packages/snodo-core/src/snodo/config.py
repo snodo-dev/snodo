@@ -34,6 +34,16 @@ class ProviderModelRoute(BaseModel):
     litellm_provider: str
 
 
+class CredentialConfig(BaseModel):
+    """Named integration credential, separate from model providers."""
+
+    model_config = {"extra": "forbid"}
+    user: str = ""
+    api_key: str = ""
+    api_key_env: str = ""
+    api_key_ref: str = ""
+
+
 class ProviderConfig(BaseModel):
     """Provider configuration with API credential env var and /models endpoint."""
     api_key: str = ""
@@ -412,6 +422,53 @@ class ConfigManager:
                 catalog_provider="snodo-cloud",
             )
         return result
+
+    def get_credentials(self) -> Dict[str, CredentialConfig]:
+        """Read only explicitly configured integration credentials."""
+        raw = self.load().get("credentials", {})
+        if not isinstance(raw, dict):
+            raise ConfigError("Invalid credentials section: expected a mapping")
+        result = {}
+        for name, entry in raw.items():
+            if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name):
+                raise ConfigError("Invalid credential name")
+            if not isinstance(entry, dict):
+                raise ConfigError(f"Invalid configuration for credential '{name}'")
+            try:
+                result[name] = CredentialConfig(**entry)
+            except (ValueError, TypeError):
+                raise ConfigError(f"Invalid configuration for credential '{name}'") from None
+        return result
+
+    def get_credential_key(self, name: str) -> Optional[str]:
+        """Resolve a named integration credential without exposing failures' values."""
+        credential = self.get_credentials().get(name)
+        if credential is None:
+            return None
+        if credential.api_key:
+            if credential.api_key.startswith("@keys/"):
+                from snodo.provider_key_files import decrypt, provider_file
+
+                try:
+                    if credential.api_key != f"@keys/credential.{name}.key":
+                        raise ValueError("Invalid credential key reference")
+                    return decrypt(provider_file(f"credential.{name}"))
+                except Exception:
+                    raise ConfigError(f"Unable to decrypt API key for credential '{name}'") from None
+            return credential.api_key
+        if credential.api_key_ref:
+            try:
+                return self._resolve_key_reference(credential.api_key_ref)
+            except ConfigError:
+                raise ConfigError(f"Unable to resolve API key for credential '{name}'") from None
+        if credential.api_key_env:
+            return os.environ.get(credential.api_key_env) or None
+        return None
+
+    def get_credential_user(self, name: str) -> Optional[str]:
+        """Return the configured user, or None for an unknown or empty user."""
+        credential = self.get_credentials().get(name)
+        return credential.user or None if credential else None
 
     def provider_uses_oauth(self, provider: str) -> bool:
         """Return whether a configured provider uses OAuth authentication."""
