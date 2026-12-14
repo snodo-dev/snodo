@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add an independently testable upgrade runner. Fixes #1744
 - Document named integration credentials and their use by Jira targets. Fixes #1741
 - Show and edit named credentials with masked secrets in config commands. Fixes #1742
 - Warn about plaintext named credential keys in readiness checks. Fixes #1740
