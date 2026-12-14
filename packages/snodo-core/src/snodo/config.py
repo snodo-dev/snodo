@@ -470,6 +470,81 @@ class ConfigManager:
         credential = self.get_credentials().get(name)
         return credential.user or None if credential else None
 
+    @staticmethod
+    def _validate_credential_name(name: str) -> None:
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name):
+            raise ConfigError("Invalid credential name")
+
+    def add_credential_key(self, name: str, key: str) -> None:
+        """Store a literal API key for a named integration."""
+        self._validate_credential_name(name)
+        if not key:
+            raise ConfigError("API key cannot be empty")
+        self.set_value(("credentials", name, "api_key"), key)
+
+    def add_credential_key_reference(self, name: str, reference: str) -> None:
+        """Store an env or command reference in place of a literal key."""
+        self._validate_credential_name(name)
+        try:
+            self._parse_key_reference(reference)
+        except (ConfigError, AttributeError, TypeError):
+            raise ConfigError("Invalid credential reference; expected env:NAME or command:COMMAND") from None
+        self.remove_value(("credentials", name, "api_key"))
+        self.set_value(("credentials", name, "api_key_ref"), reference.strip())
+
+    def set_credential_user(self, name: str, user: str) -> None:
+        """Set the plain user associated with a named integration."""
+        self._validate_credential_name(name)
+        self.set_value(("credentials", name, "user"), user)
+
+    def remove_credential_key(self, name: str) -> bool:
+        """Remove key fields, retaining the credential if other fields remain."""
+        self._validate_credential_name(name)
+        credentials = self.load().get("credentials", {})
+        entry = credentials.get(name) if isinstance(credentials, dict) else None
+        if not isinstance(entry, dict):
+            return False
+        fields = ("api_key", "api_key_env", "api_key_ref")
+        present = [field for field in fields if field in entry]
+        for field in present:
+            self.remove_value(("credentials", name, field))
+        if present and not any(field not in fields for field in entry):
+            self.remove_value(("credentials", name))
+        return bool(present)
+
+    def encrypt_credential_keys(self) -> list[str]:
+        """Back up config and migrate plaintext integration keys to encrypted files."""
+        from snodo.provider_key_files import encrypt, provider_file
+
+        if not self.config_path.is_file():
+            return []
+        credentials = self.load().get("credentials", {})
+        if not isinstance(credentials, dict):
+            return []
+        names = [name for name, data in credentials.items()
+                 if isinstance(data, dict) and isinstance(data.get("api_key"), str)
+                 and data["api_key"] and not data["api_key"].startswith("@keys/")]
+        for name in names:
+            self._validate_credential_name(name)
+            if provider_file(f"credential.{name}").exists():
+                raise ConfigError(f"Cannot encrypt credential '{name}': encrypted key file already exists")
+        if not names:
+            return []
+        backup = self.config_path.with_name("config.yml.bak")
+        suffix = 1
+        while backup.exists():
+            backup = self.config_path.with_name(f"config.yml.bak.{suffix}")
+            suffix += 1
+        shutil.copyfile(self.config_path, backup)
+        backup.chmod(0o600)
+        for name in names:
+            try:
+                encrypt(f"credential.{name}", credentials[name]["api_key"])
+            except (OSError, ValueError):
+                raise ConfigError(f"Cannot encrypt credential '{name}' (original config preserved)") from None
+            self.set_value(("credentials", name, "api_key"), f"@keys/credential.{name}.key")
+        return names
+
     def provider_uses_oauth(self, provider: str) -> bool:
         """Return whether a configured provider uses OAuth authentication."""
         config = self.get_providers().get(provider)

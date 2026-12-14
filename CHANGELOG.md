@@ -10,6 +10,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 - Resolve Jira tracker credentials from named configuration entries. Fixes #1735
 - Resolve the named GitHub credential before the legacy provider token. Fixes #1736
+- Add, remove, and encrypt named integration credentials. Fixes #1737
 - Read named integration credentials separately from model providers. Fixes #1733
 - Validate, edit, and mask named credentials in configuration helpers. Fixes #1734
 
