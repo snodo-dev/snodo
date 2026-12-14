@@ -34,13 +34,37 @@ the commands below.
 
 ## Set credentials
 
-For Jira Cloud, `settings.email` defaults to `env:JIRA_EMAIL` and
-`settings.token` defaults to `env:JIRA_API_TOKEN`. The email can also be a
-literal address or an `env:NAME` or `command:COMMAND` reference. The token must
-be an `env:NAME` or `command:COMMAND` reference. A command reference runs a
-command whose output supplies the value; for example, `command:my-secret-tool jira-token`.
-Keep actual credentials out of the protocol and repository. Create an Atlassian
-API token for the account with access to the project.
+For Jira Cloud, store the account email and API token in a named user
+configuration credential. Add it with the CLI, using your account email and
+Jira API token in place of the placeholders:
+
+```sh
+snodo config add jira --credential --user '<JIRA_EMAIL>' '<JIRA_API_TOKEN>'
+```
+
+The target can then refer to that entry with `credentials: jira`, as shown below.
+The `user` field supplies the Jira Cloud email and the key supplies the API
+token. For an existing key kept in an environment variable or supplied by a
+command, add a reference instead:
+
+```sh
+snodo config add jira --credential --user '<JIRA_EMAIL>' --ref 'env:JIRA_API_TOKEN'
+snodo config add jira --credential --user '<JIRA_EMAIL>' --ref 'command:secret-tool read jira-token'
+```
+
+The Jira settings also accept `email` and `token` as direct alternatives. The
+email may be a literal address or an `env:NAME` or `command:COMMAND` reference;
+the token uses an `env:NAME` or `command:COMMAND` reference. These forms are
+useful when credentials come from the sync process environment. Command output
+supplies the value, and actual credentials should stay out of the protocol and
+repository. Create an Atlassian API token for the account with access to the
+project.
+
+To migrate an existing `providers.github` credential, add it under
+`credentials.github` with `snodo config add github --credential` (use `--ref`
+when it is already supplied by an environment variable or command), then remove
+the old `providers.github` entry. The legacy provider entry continues to work
+until you remove it.
 
 Export the values in the shell that starts the sync, substituting your own
 credentials when prompted:
@@ -75,8 +99,7 @@ integrations:
     settings:
       site: https://example.atlassian.net
       project_key: DEMO
-      email: env:JIRA_EMAIL
-      token: env:JIRA_API_TOKEN
+      credentials: jira
       issue_types:
         plan: Epic
         wave: Task
@@ -89,8 +112,9 @@ integrations:
 
 The `.atlassian.net` hostname selects Cloud automatically. `site` must be HTTPS;
 `project_key` uses uppercase letters and digits. The target is enabled by
-default. For other credential sources, replace the `email` or `token` reference
-with the appropriate `env:` or `command:` reference.
+default. To use an environment or command reference directly, replace
+`credentials: jira` with the `email` and `token` settings, for example
+`email: env:JIRA_EMAIL` and `token: env:JIRA_API_TOKEN`.
 
 ## Check and preview
 

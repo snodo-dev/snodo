@@ -325,11 +325,46 @@ provider API-key management.
 
 ## Integration credentials
 
-Integration credentials belong in `~/.snodo/config.yml` or the environment,
-never in the committed project protocol. Plugins resolve credentials with the
-same `env:` and `command:` references used for providers above. Keep project
-settings such as a site address and project key in the protocol. See
-[Integrations in the protocol reference](protocol.md#integrations).
+The top-level `credentials` mapping in `~/.snodo/config.yml` stores credentials
+for integrations such as trackers and code hosts. Targets name an entry, so the
+project protocol can keep project settings while user configuration holds
+private credential material. These credentials are separate from `providers`,
+which configures model-provider access.
+
+Each credential entry accepts these fields:
+
+| Field | Description |
+|---|---|
+| `user` | Optional account name or email, used by integrations that need one. |
+| `api_key` | The key itself, or an encrypted-key reference such as `@keys/jira.key`. |
+| `api_key_env` | Environment-variable name containing the key. |
+| `api_key_ref` | A deferred `env:NAME` or `command:COMMAND` reference. Commands are split into arguments, have a 10-second timeout, and use trimmed stdout. |
+
+Credential resolution checks `api_key` first, including an encrypted key,
+then `api_key_ref`, then the environment variable named by `api_key_env`.
+References are resolved when an integration uses the credential. `snodo config
+show` displays the current user configuration summary; `snodo config get` reads
+an individual dotted setting.
+
+Use the `--credential` option with `config add` and `config remove` to manage a
+named entry. `--user` stores its optional user field. Supply a key directly or
+use `--ref` for a deferred reference. The encrypt command stores plaintext
+credential keys in encrypted local files and replaces their config values with
+references. `config get` and `config set` use dotted paths for individual fields.
+
+```sh
+snodo config add jira --credential --user '<JIRA_USER>' '<JIRA_API_KEY>'
+snodo config add git-host --credential --ref 'command:secret-tool read git-host-token'
+snodo config remove jira --credential
+snodo config --encrypt-provider-keys
+snodo config show
+snodo config get credentials.jira.user
+snodo config set credentials.jira.api_key_env JIRA_API_TOKEN
+```
+
+For an entry with an encrypted key, `api_key` may contain the generated
+`@keys/<name>.key` reference. Keep the key files private alongside the user
+configuration. See [Integrations in the protocol reference](protocol.md#integrations).
 
 ## Engine
 
