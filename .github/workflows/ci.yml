@@ -128,6 +128,9 @@ jobs:
         # The filelock advisories are fixed only in filelock 4.x, and litellm
         # requires filelock<4, so no consistent lock exists yet. Remove these
         # ignores once litellm allows filelock 4 (Fixes #1028).
+        # The orjson advisories have no fixed release yet. orjson is only a
+        # transitive dependency of langgraph-sdk and langsmith, and Snodo does
+        # not import it. Remove these ignores once orjson ships a fix (#1750).
         run: >-
           uvx "pip-audit@2.9.0" -r requirements-audit.txt
           --ignore-vuln GHSA-v4x8-3wr5-3wq8
@@ -138,6 +141,10 @@ jobs:
           --ignore-vuln GHSA-8mx5-7m5m-r77g
           --ignore-vuln GHSA-69hj-f68j-2879
           --ignore-vuln GHSA-9c4x-gm8v-wgc4
+          --ignore-vuln PYSEC-2026-4403
+          --ignore-vuln PYSEC-2026-4404
+          --ignore-vuln PYSEC-2026-4405
+          --ignore-vuln PYSEC-2026-4406
           --ignore-vuln GHSA-rfpc-qcw5-3pc4
           --ignore-vuln GHSA-cwqr-hh33-gh44
           --ignore-vuln GHSA-fq56-3cx3-fjxp

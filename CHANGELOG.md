@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Ignore the orjson advisories in the dependency audit until a fixed release exists. Fixes #1750
 
 ## [0.34.3] — 2026-12-15
 - Hide the Pydantic serializer warning printed by `snodo models --check`. Fixes #1749
