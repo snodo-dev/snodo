@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+## [0.34.3] — 2026-12-15
 - Hide the Pydantic serializer warning printed by `snodo models --check`. Fixes #1749
 
 ## [0.34.2] — 2026-12-14
