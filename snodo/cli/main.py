@@ -21,6 +21,13 @@ warnings.filterwarnings(
     category=UserWarning,
     module="langchain_core",
 )
+# litellm response objects trip a harmless pydantic serializer warning.
+warnings.filterwarnings(
+    "ignore",
+    message="Pydantic serializer warnings",
+    category=UserWarning,
+    module="pydantic.main",
+)
 
 import typer
 import click.exceptions

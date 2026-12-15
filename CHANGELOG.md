@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Hide the Pydantic serializer warning printed by `snodo models --check`. Fixes #1749
 
 ## [0.34.2] — 2026-12-14
 - Document three ways to supply Jira credentials in the Jira tracker guide. Fixes #1747
