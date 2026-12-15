@@ -62,7 +62,7 @@ def _resolve_api_key(provider_name: str, pc: ProviderConfig) -> Optional[str]:
             sources.append(f"env:{pc.api_key_env}")
         sources.append("config api_key")
         if pc.api_key_ref:
-            sources.append(f"reference:{pc.api_key_ref}")
+            sources.append("key reference")
     if provider_name == "snodo-cloud":
         _logger.warning(
             "Not signed in to snodo cloud (no cloud sign-in token or cloud.api_key setting); "

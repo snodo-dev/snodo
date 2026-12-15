@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Hide the key reference text in the missing-key log message. Fixes #1751
 - Ignore the orjson advisories in the dependency audit until a fixed release exists. Fixes #1750
 
 ## [0.34.3] — 2026-12-15
