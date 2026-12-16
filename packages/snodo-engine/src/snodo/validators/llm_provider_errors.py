@@ -42,7 +42,7 @@ def _is_transient_error(e: Exception) -> bool:
     ``"500"``, ``"502"`` and ``"deepseekexception"``, so every error from a
     provider whose name contained those letters was retryable, and a bare
     status code matched those digits anywhere in the text. A 4xx (except 429)
-    is a client error — retrying it is not honest; a 5xx, 429, connection or
+    is a client error — retrying it is not honest; any 5xx, 429, connection or
     timeout is transient.
     """
     # Network-level builtins: genuinely transient.
@@ -81,7 +81,7 @@ def _is_transient_error(e: Exception) -> bool:
     # Fall back to the HTTP status code when the exception carries one.
     status = getattr(e, "status_code", None)
     if isinstance(status, int):
-        return status in (429, 500, 502, 503, 504)
+        return status == 429 or 500 <= status <= 599
     return False
 
 
