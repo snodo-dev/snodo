@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 - Remove obsolete orjson advisory ignores from the dependency audit. Fixes #1757
+- Test the meteorjson import hook and its runtime consumers. Fixes #1758
 - Replace the transitive orjson dependency with meteorjson, the maintained fork. Fixes #1756
 - Run the PyPI project preflight in release and dry-run workflows. Fixes #1755
 - Check PyPI projects and acknowledge new packages before release uploads. Fixes #1754
