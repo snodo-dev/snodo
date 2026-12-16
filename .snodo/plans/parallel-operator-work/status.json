@@ -25,13 +25,13 @@
       "spec_hash": "5c5c6b476d98f090"
     },
     "3.1_base-ref-owned-paths": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f5bbea848ae28a8b"
     },
     "3.2_docs-guide-sweep": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b29d1466d955df4c"
@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/parallel-operator-work/integration",
-    "base_sha": "5640d0c7be0db9792c45f9398291a946bf06406e"
+    "base_sha": "6211a0375d2586e5ede27a31e880226fd8dcc384"
   }
 }
