@@ -103,3 +103,13 @@ def test_resolve_explicit_projects_rejects_empty_list():
     assert split_project_paths(" , , ") == []
     with pytest.raises(ProjectResolutionError, match="No project directories"):
         resolve_explicit_projects([])
+
+
+def test_split_project_paths_names_entry_with_unknown_tilde_user():
+    with pytest.raises(ProjectResolutionError, match="~snodo-no-such-user/app.*home directory"):
+        split_project_paths("~snodo-no-such-user/app")
+
+
+def test_resolve_explicit_projects_names_entry_with_unknown_tilde_user(tmp_path):
+    with pytest.raises(ProjectResolutionError, match="~snodo-no-such-user/app.*home directory"):
+        resolve_explicit_projects(["~snodo-no-such-user/app"], cwd=tmp_path)

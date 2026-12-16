@@ -67,9 +67,20 @@ class ProjectResolutionError(ValueError):
     """Raised when explicitly named dashboard projects cannot be resolved."""
 
 
+def _expand_entry(entry: str | Path) -> Path:
+    """Expand a leading tilde, naming the entry when the home directory is unknown."""
+    try:
+        return Path(entry).expanduser()
+    except RuntimeError as exc:
+        raise ProjectResolutionError(
+            f"Project entry '{entry}' starts with ~ but no matching home directory "
+            "was found (did you mean ~/...?)"
+        ) from exc
+
+
 def split_project_paths(text: str) -> list[Path]:
     """Split comma-separated project paths, expanding leading tildes."""
-    return [Path(entry.strip()).expanduser() for entry in text.split(",") if entry.strip()]
+    return [_expand_entry(entry.strip()) for entry in text.split(",") if entry.strip()]
 
 
 def resolve_explicit_projects(
@@ -81,7 +92,7 @@ def resolve_explicit_projects(
     seen: set[Path] = set()
     for raw_entry in entries:
         entry = str(raw_entry)
-        path = Path(entry).expanduser()
+        path = _expand_entry(entry)
         if not path.is_absolute():
             path = base / path
         if not path.is_dir():

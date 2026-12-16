@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Fail cleanly with an error naming the entry when `snodo dashboard --projects` gets a bad tilde path. Fixes #1765
 - Run the dependency audit with `--disable-pip` so it scans the pinned export as written. Fixes #1766
 - Document guard event fields, privacy defaults, and HTTP sink usage in Node.js and Cloudflare Workers. Fixes #1763
 - Document guard events and the HTTP sink in the package README and what is new. Fixes #1764
