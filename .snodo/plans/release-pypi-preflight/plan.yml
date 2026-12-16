@@ -1,0 +1,16 @@
+intent: The release workflow refuses to start publishing when a package it has just
+  built has no PyPI project and nobody has acknowledged that it is new. A first release
+  of a new workspace package then fails before anything is uploaded, with a message
+  that says which package needs a trusted publisher, instead of failing halfway through
+  the upload as v0.34.0 to v0.34.2 did.
+name: release-pypi-preflight
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_pypi-preflight-script
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_wire-preflight-into-release
