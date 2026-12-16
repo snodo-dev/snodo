@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 - Allow checkout snapshot comparisons to watch only task-owned paths. Fixes #1768
+- Identify task-owned paths from the task specification and worktree changes. Fixes #1769
 
 ## [0.34.4] — 2026-12-16
 - Show job facts and a waiting message when opening a job from the dashboard jump screen. Fixes #1767
