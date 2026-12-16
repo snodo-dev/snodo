@@ -1,0 +1,17 @@
+intent: Snodo no longer ships orjson 3.13.0, which has four open advisories and no
+  upstream fix. The workspace resolves meteorjson (Trail of Bits' maintained fork)
+  in its place, uv.lock drops orjson, and the dependency audit no longer needs to
+  ignore the four orjson advisories. Snodo itself never imports orjson; it arrives
+  through langgraph-sdk and langsmith.
+name: orjson-meteorjson
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_swap-orjson-for-meteorjson
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_meteorjson-import-test
+  - 2.2_drop-orjson-audit-ignores
