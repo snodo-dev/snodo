@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 - Let an operator commit on the base branch pass the ref check when it leaves the task's owned paths alone. Fixes #1772
+- Tell operators they can keep working in the checkout while a job runs. Fixes #1773
 - Use the task's owned paths in the workspace-escape check. Fixes #1771
 - Resume a blocked plan task as a retry without assigning to the frozen run arguments.
 - Amend ADR 066 to define task-owned path overlap checks. Fixes #1770
