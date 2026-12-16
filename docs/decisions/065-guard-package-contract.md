@@ -55,3 +55,20 @@ The guard adds no state, status, severity, halt type, or audit event to Snodo.
   would create a second source of truth and allow implementations to drift.
 - **Allow validator tools or package-owned network access.** Rejected: the
   package remains tool-free and provider-neutral, with model execution injected.
+
+
+## Amendment — Guard events and optional HTTP sink (2026-12-15)
+
+The guard may report optional model, usage, and duration details on results and
+emit one structured event per guarded phase through an optional `onEvent`
+callback. Events include the call id, phase, policy decision, existing verdicts,
+validator details, and caller-supplied metadata labels. They contain metadata
+only by default; request and response content is included only by explicit
+opt-in. The package also offers an opt-in generic batched HTTP sink; it does not
+assume a receiving service.
+
+Event delivery and the sink are fail-open observability: they never change a
+verdict, block, or fail a guarded call. The sink does not throw or log its URL or
+token, and drops events it cannot deliver. This adds no protocol or outcome
+vocabulary, and changes no Python engine verdict, severity, outcome, state, or
+event vocabulary.
