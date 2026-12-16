@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+## [0.34.4] — 2026-12-16
 - Show job facts and a waiting message when opening a job from the dashboard jump screen. Fixes #1767
 - Fail cleanly with an error naming the entry when `snodo dashboard --projects` gets a bad tilde path. Fixes #1765
 - Run the dependency audit with `--disable-pip` so it scans the pinned export as written. Fixes #1766

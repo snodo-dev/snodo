@@ -1,6 +1,6 @@
 {
   "name": "@snodo/guard",
-  "version": "0.34.3",
+  "version": "0.34.4",
   "description": "Protocol validation and disagreement policies for Snodo agents.",
   "license": "Apache-2.0",
   "repository": {
