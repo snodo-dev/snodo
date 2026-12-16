@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Replace the transitive orjson dependency with meteorjson, the maintained fork. Fixes #1756
 - Run the PyPI project preflight in release and dry-run workflows. Fixes #1755
 - Check PyPI projects and acknowledge new packages before release uploads. Fixes #1754
 - Pin empty-reply fallback for structured validator calls. Fixes #1753

@@ -2,6 +2,9 @@
 requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
+[tool.uv]
+exclude-dependencies = ["orjson"]
+
 [tool.uv.workspace]
 members = ["packages/*"]
 exclude = ["packages/snodo-guard"]

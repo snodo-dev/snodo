@@ -17,6 +17,7 @@ dependencies = [
     "filelock>=3.0.0",
     "langgraph>=0.2.0",
     "langgraph-checkpoint-sqlite>=3.0.0",
+    "meteorjson[orjson]>=3.12,<4",
     "websockets>=16.1.1",
 ]
 
