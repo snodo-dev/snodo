@@ -1,0 +1,44 @@
+{
+  "tasks": {
+    "1.1_snapshot-owned-paths": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1b42cdcb96eddac5"
+    },
+    "1.2_task-owned-paths": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0d39724937af52d4"
+    },
+    "2.1_executor-owned-paths": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d50e41cb6c868e7a"
+    },
+    "2.2_adr-066-amendment": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5c5c6b476d98f090"
+    },
+    "3.1_base-ref-owned-paths": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b41e242ca8e57c2e"
+    },
+    "3.2_docs-guide-sweep": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b29d1466d955df4c"
+    }
+  },
+  "integration": {
+    "branch": "plan/parallel-operator-work/integration",
+    "base_sha": "ca98dfc7f0c28245648aa78fa185c34627015015"
+  }
+}

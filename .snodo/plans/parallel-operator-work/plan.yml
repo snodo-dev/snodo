@@ -1,0 +1,32 @@
+intent: 'An operator can keep working in the main checkout (new plans, docs, source
+  fixes, commits on main) while Snodo jobs run, so work happens in parallel. Today
+  the host-CLI workspace-escape check treats any change to the main checkout outside
+  generated .snodo state and other plans'' files as a possible coder escape, so an
+  unrelated edit or commit fails the running job, and a standalone task with no plan
+  name watches every plan. The check stays detection only, but it now flags only the
+  paths the running task owns: the files named on the task spec''s leading "Files
+  that may change" line plus the paths its worktree changed. Operator edits and commits
+  elsewhere pass. When operator work overlaps the task''s own files, the message says
+  so plainly as an overlap and Git''s merge handling decides the rest. When the owned
+  paths are unknown the check watches everything as before. ADR 066 is amended and
+  the docs and guide stop telling operators to avoid editing the checkout while a
+  job runs.'
+name: parallel-operator-work
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_snapshot-owned-paths
+  - 1.2_task-owned-paths
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_executor-owned-paths
+  - 2.2_adr-066-amendment
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_base-ref-owned-paths
+  - 3.2_docs-guide-sweep
