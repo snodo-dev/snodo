@@ -1,10 +1,12 @@
 # What is new
 
-## 0.33
+## 0.34
 
 ### Working in the checkout during a job
 
 You can keep editing and committing anywhere in the checkout while a job runs. The workspace-escape check flags only changes that overlap the files the running task owns: the paths named on the task spec’s leading “Files that may change” line together with the paths its worktree changed. See [running unattended](running-unattended.md) and [what goes in a task spec](authoring-a-plan.md#3-what-goes-in-a-task-spec).
+
+## 0.33
 
 ### @snodo/guard events
 
