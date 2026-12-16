@@ -5,6 +5,7 @@ FILE: snodo/engine/nodes/executor.py
 
 import logging
 import os
+import posixpath
 import time
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Union
@@ -24,7 +25,7 @@ from snodo.engine.nodes.work_recovery import existing_task_branch_work
 from snodo.infrastructure.worktree import worktree_dir
 from snodo.coders.subprocess_adapter import SubprocessCoderAdapter
 from snodo.engine.checkout_snapshot import (
-    CheckoutSnapshot, compare_checkout_snapshot, take_checkout_snapshot,
+    CheckoutSnapshot, _owned, compare_checkout_snapshot, take_checkout_snapshot,
 )
 from snodo.engine.task_owned_paths import task_owned_paths
 
@@ -247,8 +248,42 @@ class ExecutorMixin:
             _logger.debug("Could not snapshot repository refs: %s", e)
             return {}
 
+    def _task_base_branch(
+        self, repo: Any, task: Optional[Task], root: str
+    ) -> Optional[str]:
+        """Resolve the base branch the same way task owned paths do."""
+        if task is None:
+            return None
+        candidates = [getattr(task, "base", None)]
+        try:
+            candidates.append(resolve_base_branch(root))
+        except Exception as e:
+            _logger.debug("Could not resolve base branch for ref check: %s", e)
+        candidates.extend(["main", "master"])
+        for candidate in candidates:
+            if candidate and candidate in repo.heads:
+                return candidate
+        return None
+
+    @staticmethod
+    def _commit_range_paths(repo: Any, old: str, new: str) -> Optional[List[str]]:
+        """Return paths changed between two commits, or None when unreadable."""
+        try:
+            output = repo.git.diff("--name-only", "-z", old, new, "--")
+        except Exception as e:
+            _logger.debug("Could not read commit range paths: %s", e)
+            return None
+        paths = output.split("\0")
+        if paths and paths[-1] == "":
+            paths.pop()
+        return [path for path in paths if path]
+
     def _escaped_repo_commit(
-        self, git_mcp: Optional[Any], before: Dict[str, str], task: Task
+        self,
+        git_mcp: Optional[Any],
+        before: Dict[str, str],
+        task: Task,
+        workspace_mcp: Optional[Any] = None,
     ) -> Optional[str]:
         """Describe changed non-task refs checked out outside Snodo worktrees."""
         if git_mcp is None:
@@ -300,7 +335,35 @@ class ExecutorMixin:
                     branch = line.removeprefix("branch refs/heads/")
             if not checkouts:
                 return None
+            base_branch = self._task_base_branch(repo, task, str(root))
             for ref in changed:
+                head = repo.heads[ref].commit.hexsha
+                if ref == base_branch:
+                    old = before.get(ref)
+                    paths = self._commit_range_paths(repo, old, head) if old else None
+                    owned_paths = (
+                        self._task_owned_paths(task, workspace_mcp, old)
+                        if paths is not None and old
+                        else set()
+                    )
+                    if owned_paths:
+                        owned = tuple(
+                            posixpath.normpath(path.replace("\\", "/"))
+                            for path in owned_paths
+                        )
+                        overlap = sorted(
+                            path for path in paths if _owned(path, owned)
+                        )
+                        if not overlap:
+                            continue
+                        count = len(overlap)
+                        shown = ", ".join(overlap[:5])
+                        omitted = " (additional paths omitted)" if count > 5 else ""
+                        return (
+                            f"The operator checkout changed files this task owns "
+                            f"({count} path(s)): {shown}{omitted}; "
+                            "merge or discard those checkout edits and rerun."
+                        )
                 matching = next((p for p, b in checkouts if b == ref), None)
                 location = (
                     str(matching)
@@ -332,7 +395,10 @@ class ExecutorMixin:
         return result.snapshot
 
     def _task_owned_paths(
-        self, task: Optional[Task], workspace_mcp: Optional[Any]
+        self,
+        task: Optional[Task],
+        workspace_mcp: Optional[Any],
+        base_ref: Optional[str] = None,
     ) -> set[str]:
         """Return owned paths for *task*, or an empty set when unknown."""
         if task is None:
@@ -341,31 +407,32 @@ class ExecutorMixin:
             getattr(self, "_worktree_path", None)
             or getattr(workspace_mcp, "project_root", None)
         )
-        candidates = [getattr(task, "base", None)]
-        if getattr(task, "plan_name", None):
-            candidates.append(os.environ.get("SNODO_PLAN_INTEGRATION_BRANCH"))
-        root = (
-            getattr(self, "_project_root", None)
-            or getattr(workspace_mcp, "project_root", None)
-            or worktree
-            or ""
-        )
-        try:
-            candidates.append(resolve_base_branch(str(root)))
-        except Exception as e:
-            _logger.debug("Could not resolve base branch for task owned paths: %s", e)
-        candidates.extend(["main", "master"])
-        base_ref = "main"
-        for candidate in candidates:
-            if not candidate:
-                continue
+        if base_ref is None:
+            candidates = [getattr(task, "base", None)]
+            if getattr(task, "plan_name", None):
+                candidates.append(os.environ.get("SNODO_PLAN_INTEGRATION_BRANCH"))
+            root = (
+                getattr(self, "_project_root", None)
+                or getattr(workspace_mcp, "project_root", None)
+                or worktree
+                or ""
+            )
             try:
-                with open_repo(str(worktree), search_parent_directories=False) as repo:
-                    repo.commit(candidate)
-                base_ref = candidate
-                break
-            except Exception:
-                continue
+                candidates.append(resolve_base_branch(str(root)))
+            except Exception as e:
+                _logger.debug("Could not resolve base branch for task owned paths: %s", e)
+            candidates.extend(["main", "master"])
+            base_ref = "main"
+            for candidate in candidates:
+                if not candidate:
+                    continue
+                try:
+                    with open_repo(str(worktree), search_parent_directories=False) as repo:
+                        repo.commit(candidate)
+                    base_ref = candidate
+                    break
+                except Exception:
+                    continue
         spec = getattr(task, "root_spec", None) or task.spec
         return task_owned_paths(spec, worktree or "", base_ref)
 
@@ -469,7 +536,7 @@ class ExecutorMixin:
                         refs_before=refs_before, task=task,
                     )
                     if existing is None and not has_findings:
-                        escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
+                        escaped = self._escaped_repo_commit(git_mcp, refs_before, task, workspace_mcp) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
                         escape_checked = True
                         if escaped:
                             raise ExecutionError(f"{escaped} Original failure: coder produced no file operations.")
@@ -492,7 +559,7 @@ class ExecutorMixin:
                         self._last_existing_work_base_ref = existing[0]
                         artifacts.extend(existing[1])
                 else:
-                    escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
+                    escaped = self._escaped_repo_commit(git_mcp, refs_before, task, workspace_mcp) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
                     escape_checked = True
                     if escaped:
                         raise ExecutionError(escaped)
@@ -506,7 +573,7 @@ class ExecutorMixin:
 
         except SnodoMutationError:
             self._record_coder_run_facts(coder)
-            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
+            escaped = self._escaped_repo_commit(git_mcp, refs_before, task, workspace_mcp) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
             if escaped:
                 # Preserve ADR 027's blocker halt and path-bearing audit event;
                 # logging makes the escape visible without replacing governance.
@@ -522,7 +589,7 @@ class ExecutorMixin:
                 refs_before=refs_before,
                 task=task,
             )
-            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
+            escaped = self._escaped_repo_commit(git_mcp, refs_before, task, workspace_mcp) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
             if escaped:
                 raise ExecutionError(f"{escaped} Original failure: turn budget exhausted.") from None
             if recovered is not None:
@@ -534,7 +601,7 @@ class ExecutorMixin:
                 git_mcp, coder, artifacts, base_ref=getattr(task, "base", None),
                 refs_before=refs_before, task=task,
             )
-            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
+            escaped = self._escaped_repo_commit(git_mcp, refs_before, task, workspace_mcp) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
             if escaped:
                 raise ExecutionError(f"{escaped} Original failure: coder timed out.") from None
             if recovered is not None:
@@ -542,7 +609,7 @@ class ExecutorMixin:
             raise
         except AdapterError:
             self._record_coder_run_facts(coder)
-            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
+            escaped = self._escaped_repo_commit(git_mcp, refs_before, task, workspace_mcp) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
             if escaped:
                 # Preserve ADR 015's environment-error classification; do not
                 # turn an operator-fixable adapter failure into engine failure.
@@ -550,19 +617,19 @@ class ExecutorMixin:
             raise
         except ExecutionError as e:
             self._record_coder_run_facts(coder)
-            escaped = None if escape_checked else (self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp))
+            escaped = None if escape_checked else (self._escaped_repo_commit(git_mcp, refs_before, task, workspace_mcp) or self._checkout_escape(checkout_snapshot, task, workspace_mcp))
             if escaped:
                 raise ExecutionError(f"{e} {escaped}") from e
             raise
         except Exception as e:
             self._record_coder_run_facts(coder)
-            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
+            escaped = self._escaped_repo_commit(git_mcp, refs_before, task, workspace_mcp) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
             message = f"Coder execution failed: {str(e)}"
             if escaped:
                 message = f"{message} {escaped}"
             raise ExecutionError(message) from e
 
-        escaped = None if escape_checked else (self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp))
+        escaped = None if escape_checked else (self._escaped_repo_commit(git_mcp, refs_before, task, workspace_mcp) or self._checkout_escape(checkout_snapshot, task, workspace_mcp))
         if escaped:
             raise ExecutionError(escaped)
         return artifacts

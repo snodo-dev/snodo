@@ -1121,3 +1121,154 @@ def test_host_coder_empty_owned_set_still_watches_every_path(
             lambda: (root / "unrelated.txt").write_text("operator edit"),
         )
     assert "unrelated.txt" in str(caught.value)
+
+
+def _base_ref_repo(tmp_path, branch="main"):
+    from snodo.tools.git import GitMCP
+
+    root = (tmp_path / "project").resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    _git(root, "init", "-b", "main")
+    _git(root, "config", "user.email", "test@example.com")
+    _git(root, "config", "user.name", "Test")
+    for name in ("owned.py", "unrelated.txt"):
+        (root / name).write_text("original")
+    _git(root, "add", ".")
+    _git(root, "commit", "-m", "initial")
+    external = (tmp_path / "external-checkout").resolve()
+    if branch == "main":
+        _git(root, "worktree", "add", "--detach", str(external))
+    else:
+        _git(root, "worktree", "add", "-b", branch, str(external))
+    return root, external, GitMCP(str(root))
+
+
+def _commit_ref_move(root, external, branch, names):
+    for name in names:
+        (external / name).write_text("operator change")
+    _git(external, "add", *names)
+    _git(external, "commit", "-m", "operator change")
+    commit = _git(external, "rev-parse", "HEAD")
+    if branch == "main":
+        _git(root, "update-ref", "refs/heads/main", commit)
+
+
+def test_base_branch_operator_commit_to_unrelated_file_passes(tmp_path, sample_protocol):
+    from snodo.engine.loop import GraphBuilder
+
+    root, external, mcp = _base_ref_repo(tmp_path)
+    builder = GraphBuilder(sample_protocol)
+    try:
+        before = builder._repo_ref_snapshot(mcp)
+        _commit_ref_move(root, external, "main", ["unrelated.txt"])
+        task = Task(
+            id="task", spec="Files that may change: owned.py\nDo the thing."
+        )
+        assert builder._escaped_repo_commit(mcp, before, task) is None
+    finally:
+        mcp.repo.close()
+
+
+def test_base_branch_operator_commit_to_owned_file_reports_overlap(
+    tmp_path, sample_protocol
+):
+    from snodo.engine.loop import GraphBuilder
+
+    root, external, mcp = _base_ref_repo(tmp_path)
+    builder = GraphBuilder(sample_protocol)
+    try:
+        before = builder._repo_ref_snapshot(mcp)
+        _commit_ref_move(root, external, "main", ["owned.py"])
+        task = Task(
+            id="task", spec="Files that may change: owned.py\nDo the thing."
+        )
+        result = builder._escaped_repo_commit(mcp, before, task)
+        assert result is not None
+        assert "operator checkout changed files this task owns" in result
+        assert "owned.py" in result
+        assert "Workspace escape detected" not in result
+    finally:
+        mcp.repo.close()
+
+
+def test_base_branch_commit_with_empty_owned_set_keeps_escape_result(
+    tmp_path, sample_protocol
+):
+    from snodo.engine.loop import GraphBuilder
+
+    root, external, mcp = _base_ref_repo(tmp_path)
+    builder = GraphBuilder(sample_protocol)
+    try:
+        before = builder._repo_ref_snapshot(mcp)
+        _commit_ref_move(root, external, "main", ["unrelated.txt"])
+        result = builder._escaped_repo_commit(
+            mcp, before, Task(id="task", spec="Implement feature X")
+        )
+        assert result is not None
+        assert result.startswith("Workspace escape detected")
+        assert "ref 'main'" in result
+    finally:
+        mcp.repo.close()
+
+
+def test_base_branch_commit_with_unreadable_range_keeps_escape_result(
+    tmp_path, sample_protocol
+):
+    from snodo.engine.loop import GraphBuilder
+
+    root, external, mcp = _base_ref_repo(tmp_path)
+    builder = GraphBuilder(sample_protocol)
+    try:
+        before = builder._repo_ref_snapshot(mcp)
+        before["main"] = "0" * 40
+        _commit_ref_move(root, external, "main", ["owned.py"])
+        task = Task(
+            id="task", spec="Files that may change: owned.py\nDo the thing."
+        )
+        result = builder._escaped_repo_commit(mcp, before, task)
+        assert result is not None
+        assert result.startswith("Workspace escape detected")
+        assert "ref 'main'" in result
+    finally:
+        mcp.repo.close()
+
+
+def test_other_changed_ref_is_still_reported_as_escape(tmp_path, sample_protocol):
+    from snodo.engine.loop import GraphBuilder
+
+    root, external, mcp = _base_ref_repo(tmp_path, branch="operator-branch")
+    builder = GraphBuilder(sample_protocol)
+    try:
+        before = builder._repo_ref_snapshot(mcp)
+        _commit_ref_move(root, external, "operator-branch", ["unrelated.txt"])
+        task = Task(
+            id="task", spec="Files that may change: owned.py\nDo the thing."
+        )
+        result = builder._escaped_repo_commit(mcp, before, task)
+        assert result is not None
+        assert result.startswith("Workspace escape detected")
+        assert "ref 'operator-branch'" in result
+    finally:
+        mcp.repo.close()
+
+
+def test_base_branch_commit_unrelated_to_worktree_owned_paths_passes(
+    tmp_path, sample_protocol
+):
+    from snodo.engine.loop import GraphBuilder
+
+    root, external, mcp = _base_ref_repo(tmp_path)
+    worktree = (tmp_path / "task-worktree").resolve()
+    _git(root, "worktree", "add", "-b", "task/owned", str(worktree))
+    (worktree / "owned.py").write_text("coder change")
+    _git(worktree, "add", "owned.py")
+    _git(worktree, "commit", "-m", "coder change")
+    builder = GraphBuilder(sample_protocol)
+    builder._worktree_path = str(worktree)
+    try:
+        before = builder._repo_ref_snapshot(mcp)
+        _commit_ref_move(root, external, "main", ["unrelated.txt"])
+        task = Task(id="task", spec="Implement feature X")
+        assert builder._escaped_repo_commit(mcp, before, task) is None
+    finally:
+        mcp.repo.close()
