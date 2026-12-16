@@ -324,3 +324,47 @@ def test_undeterminable_head_diff_is_a_head_escape(tmp_path, monkeypatch):
 
     monkeypatch.setattr(checkout_snapshot, "open_repo", lambda *a, **kw: RepoProxy(original_open_repo(*a, **kw)))
     assert "<HEAD>" in changes(root, baseline)
+
+
+def test_owned_paths_filter_dirty_changes_and_component_boundaries(tmp_path):
+    root = repo(tmp_path)
+    baseline = take_checkout_snapshot(root).snapshot
+    assert baseline
+    for name in ("alpha/own", "alphabet/other", "unrelated"):
+        file = root / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("changed")
+    assert compare_checkout_snapshot(baseline, owned_paths=["alpha\\"]).changed_paths == ("alpha/own",)
+    assert compare_checkout_snapshot(baseline, owned_paths=["unrelated"]).changed_paths == ("unrelated",)
+    assert compare_checkout_snapshot(baseline, owned_paths=[]).changed_paths == changes(root, baseline)
+    assert changes(root, baseline) == ("alpha/own", "alphabet/other", "unrelated")
+
+
+def test_owned_paths_filter_head_moves(tmp_path):
+    root = repo(tmp_path)
+    baseline = take_checkout_snapshot(root).snapshot
+    assert baseline
+    (root / "alphabet").mkdir()
+    (root / "alphabet/file").write_text("unrelated")
+    git(root, "add", "alphabet")
+    git(root, "commit", "-m", "unrelated")
+    assert compare_checkout_snapshot(baseline, owned_paths=["alpha"]).changed_paths == ()
+    assert compare_checkout_snapshot(baseline, owned_paths=[]).changed_paths == ("<HEAD>",)
+    (root / "alpha").mkdir()
+    (root / "alpha/file").write_text("owned")
+    git(root, "add", "alpha")
+    git(root, "commit", "-m", "owned")
+    assert compare_checkout_snapshot(baseline, owned_paths=["alpha"]).changed_paths == ("<HEAD>",)
+
+
+def test_owned_paths_preserve_exclusions_and_filter_before_cap(tmp_path):
+    root = repo(tmp_path)
+    baseline = take_checkout_snapshot(root).snapshot
+    assert baseline
+    for name in ("a", "b", "z/owned", ".snodo/runtime"):
+        file = root / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("changed")
+    result = compare_checkout_snapshot(baseline, max_paths=1, owned_paths=["z", ".snodo"])
+    assert result.changed_paths == ("z/owned",)
+    assert not result.truncated

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import posixpath
 import time
+from collections.abc import Collection
 
 import yaml
 from dataclasses import dataclass
@@ -87,7 +89,13 @@ def _primary_root(path: Path) -> Path:
     raise RuntimeError("Git did not report a primary checkout")
 
 
-def _state(root: Path, max_paths: int, running_plan: str | None = None) -> tuple[str, dict[str, str], bool]:
+def _owned(name: str, owned_paths: tuple[str, ...]) -> bool:
+    """Match repo-relative paths on component boundaries; empty means all paths."""
+    name = name.replace("\\", "/")
+    return not owned_paths or any(path == "." or name == path or name.startswith(path + "/") for path in owned_paths)
+
+
+def _state(root: Path, max_paths: int, running_plan: str | None = None, owned_paths: tuple[str, ...] = ()) -> tuple[str, dict[str, str], bool]:
     repo = open_repo(str(root), search_parent_directories=False)
     head = repo.head.commit.hexsha
     raw = repo.git.status("--porcelain=v1", "-z", "--untracked-files=all")
@@ -103,7 +111,7 @@ def _state(root: Path, max_paths: int, running_plan: str | None = None) -> tuple
         if record[:2].strip() in {"R", "C"} and i < len(fields):
             paths.add(fields[i])
             i += 1
-    names = sorted(name for name in paths if not _excluded(name, running_plan))
+    names = sorted(name for name in paths if not _excluded(name, running_plan) and _owned(name, owned_paths))
     truncated = len(names) > max_paths
     fingerprints: dict[str, str] = {}
     for name in names[:max_paths]:
@@ -133,7 +141,7 @@ def take_checkout_snapshot(path: str | Path, *, max_paths: int = 1000, plan_name
         return SnapshotResult(available=False, reason=str(exc))
 
 
-def _head_move_is_operator_owned(repo, old_head: str, new_head: str, running_plan: str | None) -> bool:
+def _head_move_is_operator_owned(repo, old_head: str, new_head: str, running_plan: str | None, owned_paths: tuple[str, ...] = ()) -> bool:
     """Whether all committed paths in an unjournaled HEAD move are operator owned."""
     try:
         output = repo.git.diff("--name-only", "-z", old_head, new_head, "--")
@@ -142,17 +150,21 @@ def _head_move_is_operator_owned(repo, old_head: str, new_head: str, running_pla
     paths = output.split("\0")
     if paths and paths[-1] == "":
         paths.pop()
-    return bool(paths) and all(_excluded(path, running_plan) for path in paths)
+    return bool(paths) and all(_excluded(path, running_plan) or not _owned(path, owned_paths) for path in paths)
 
 
-def compare_checkout_snapshot(snapshot: CheckoutSnapshot, *, max_paths: int = 1000) -> SnapshotResult:
-    """Return sorted paths whose content differs from the captured baseline."""
+def compare_checkout_snapshot(snapshot: CheckoutSnapshot, *, max_paths: int = 1000, owned_paths: Collection[str | Path] | None = None) -> SnapshotResult:
+    """Return changed paths, optionally restricted to repo-relative owned files or directories.
+
+    None or an empty collection watches all paths. Existing exclusions still apply.
+    """
     try:
         if max_paths < 0:
             raise ValueError("max_paths must be non-negative")
-        head, current, current_truncated = _state(snapshot.root, max_paths=max(max_paths, len(snapshot.fingerprints)) + 1, running_plan=snapshot.running_plan)
+        owned = tuple(posixpath.normpath(str(path).replace("\\", "/")) for path in (owned_paths or ()))
+        head, current, current_truncated = _state(snapshot.root, max_paths=max(max_paths, len(snapshot.fingerprints)) + 1, running_plan=snapshot.running_plan, owned_paths=owned)
         names = set(snapshot.fingerprints) | set(current)
-        changed = sorted(name for name in names if snapshot.fingerprints.get(name) != current.get(name))
+        changed = sorted(name for name in names if _owned(name, owned) and snapshot.fingerprints.get(name) != current.get(name))
         if head != snapshot.head:
             repo = open_repo(str(snapshot.root), search_parent_directories=False)
             journaled_move = False
@@ -166,7 +178,7 @@ def compare_checkout_snapshot(snapshot: CheckoutSnapshot, *, max_paths: int = 10
                     snapshot.taken_at,
                 )
             if not journaled_move and not _head_move_is_operator_owned(
-                repo, snapshot.head, head, snapshot.running_plan
+                repo, snapshot.head, head, snapshot.running_plan, owned
             ):
                 changed.append("<HEAD>")
             changed.sort()
