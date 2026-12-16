@@ -1,0 +1,20 @@
+{
+  "tasks": {
+    "1.1_all-5xx-switch-model": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c65c350fbd551086"
+    },
+    "1.2_structured-empty-reply-test": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "024f36677266babf"
+    }
+  },
+  "integration": {
+    "branch": "plan/validator-fallback-5xx/integration",
+    "base_sha": "814c1c41c21167bd84bef500e95e371535a06f78"
+  }
+}

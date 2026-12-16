@@ -1,0 +1,11 @@
+intent: When a validator's model endpoint answers with any server-side 5xx status
+  (including Cloudflare's 520 to 524), the validator moves to the next model in llm.validator.fallback
+  instead of failing the wave closed. An empty reply from a structured-output call
+  is covered by a test so it stays switching to the fallback.
+name: validator-fallback-5xx
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_all-5xx-switch-model
+  - 1.2_structured-empty-reply-test
