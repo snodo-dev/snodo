@@ -7,13 +7,13 @@
       "spec_hash": "eeb587bbf84bdd90"
     },
     "2.1_meteorjson-import-test": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "03779662c3e115d3"
     },
     "2.2_drop-orjson-audit-ignores": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "792537baf8914cb4"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/orjson-meteorjson/integration",
-    "base_sha": "3e12f2f257a56ee90a5acddac4226c68d0a08a85"
+    "base_sha": "e04b110a99fee8d218fdcb5e5be5d51b7286bc6d"
   }
 }
