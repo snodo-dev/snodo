@@ -70,3 +70,30 @@ def resolve_task_job(project_root: str | Path, plan: str, task_id: str,
         if beginning and beginning <= started <= end:
             queues.append((beginning, entry.name))
     return max(queues)[1] if queues else None
+
+
+def read_job_record(project_root: str | Path, job_id: str) -> dict[str, Any] | None:
+    """Read a job's state record without interpreting malformed or missing data."""
+    record = _read(Path(project_root) / ".snodo" / "jobs" / job_id / "state.json")
+    return record or None
+
+
+def job_facts(project_root: str | Path, job_id: str, now: float | None = None) -> dict[str, str] | None:
+    """Build display facts from the existing job state and task specification."""
+    import time
+
+    record = read_job_record(project_root, job_id)
+    if record is None:
+        return None
+    directory = Path(project_root) / ".snodo" / "jobs" / job_id
+    spec = _read(directory / "task.json")
+    title = next((spec.get(key) for key in ("queue", "queue_name", "name", "task")
+                  if isinstance(spec.get(key), str) and spec.get(key).strip()), "")
+    start = record.get("started_at") or record.get("created_at")
+    end = record.get("completed_at")
+    elapsed = ""
+    if isinstance(start, (int, float)):
+        seconds = max(0, int((end if isinstance(end, (int, float)) else (now if now is not None else time.time())) - start))
+        elapsed = f"{seconds // 60}m {seconds % 60}s" if seconds >= 60 else f"{seconds}s"
+    return {"job_type": str(record.get("job_type") or ""), "title": title,
+            "status": str(record.get("status") or ""), "elapsed": elapsed}
