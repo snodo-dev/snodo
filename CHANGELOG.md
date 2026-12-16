@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Amend ADR 066 to define task-owned path overlap checks. Fixes #1770
 - Allow checkout snapshot comparisons to watch only task-owned paths. Fixes #1768
 - Identify task-owned paths from the task specification and worktree changes. Fixes #1769
 

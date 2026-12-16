@@ -27,3 +27,21 @@ Operators can author or commit other plans while a job runs without those change
 ## Alternatives
 
 Continue treating all plan-file changes as escapes was rejected: it attributes ordinary operator work to the coder and prevents useful queue operation. Ignoring plan files even when the running plan is unknown was rejected because it would widen the blind spot without a reliable plan identity.
+
+## Amendment — Task-owned paths (2026-12-16)
+
+The workspace-escape check now watches the files owned by the running task. A
+task owns the paths listed on its specification’s leading “Files that may change”
+line, together with the paths changed by its worktree. The check flags a
+checkout change when it overlaps that owned set. When the owned set cannot be
+identified, the check keeps watching everything as a fail-safe.
+
+An overlap is reported as an overlap; Git's merge handling decides what happens
+to the changes. This amendment supersedes the broader watched-path scope in the
+Decision and Consequences above. It does not add state, status, severity, halt
+type, or an audit event.
+
+The accepted residual risk is that a coder which escapes and writes unrelated
+files in the primary checkout is no longer reported by this comparison. The owner accepted this residual risk on 2026-12-16, with containment still
+declared but not deployed (ADR 051) and agents treated as semi-untrusted (ADR
+014).
