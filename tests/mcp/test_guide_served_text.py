@@ -123,3 +123,29 @@ def test_served_topic_links_resolve_to_documentation_pages():
                     page = path.removesuffix(".html").removesuffix(".md")
                 exists = page in pages or (docs / f"{page}.md").is_file() or (docs / page / "index.md").is_file()
                 assert exists, f"topic {topic!r} in mode {mode!r} has broken link {raw_target!r}"
+
+
+def test_served_topics_allow_operator_work_in_checkout_during_a_job():
+    root = str(ROOT)
+    exposures = _mode_exposures()
+    for topic in ("automation", "queues"):
+        served = [
+            guide_text(root, exposed, topic)
+            for exposed in exposures.values()
+            if topic in _served_topics(guide_menu(root, exposed))
+        ]
+        assert served
+        for text in served:
+            normalized = " ".join(text.split())
+            assert "keep working anywhere in the checkout" in normalized
+            assert "files the running task owns" in normalized
+            assert "remain watched" not in normalized
+            assert "Avoid editing" not in normalized
+
+    spec = next(
+        guide_text(root, exposed, "spec")
+        for exposed in exposures.values()
+        if "spec" in _served_topics(guide_menu(root, exposed))
+    )
+    assert "Files that may change" in spec
+    assert "leading" in spec

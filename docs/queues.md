@@ -17,12 +17,15 @@ as `1.2-auth` or `1.2-docs`. Keep plans for one release in that release’s queu
 and remove finished or no longer relevant plans with `queue_remove`. Run one
 queue at a time: wait for it to stop before starting the next. Although one
 `queue_run` can run several queues (starting one runner per queue), use that
-capability only with care. Adding, editing, and committing authored files for
-other plans while a job runs is fine; the workspace-escape check ignores those files and operator commits
-touching only such files (or generated `.snodo` state). Avoid editing the running
-plan’s own files, `.snodo/protocol.yml`, or source files in the checkout: those
-remain watched. A delivery into the checked-out `main` by one run moves `HEAD`
-with source changes and can trip another running coder. See [ADR 066]
+capability only with care.
+
+While a job runs, you can keep working anywhere in the checkout: add, edit, and
+commit files as you normally would. The workspace-escape check flags changes
+only to the files the running task owns, which are the paths named on the task
+spec’s leading “Files that may change” line together with the paths its worktree
+changed. When your work overlaps one of those files, the run reports an overlap
+and Git’s merge handling decides what happens to the changes. When the owned set
+is unknown, the check watches everything as before. See [ADR 066]
 (decisions/066-operator-owned-plan-files-are-not-workspace-escapes.md).
 
 For `push_branch` and `change_request` delivery, one successful queue run is
@@ -137,19 +140,21 @@ Keep dependent plans in one queue, producer before consumer; plans touching the
 same files also belong in one queue, in dependency order. Shared files such as a
 changelog can still conflict when plans merge; resolve an unmerged result with
 a corrective plan. Only tasks inside one wave always run in parallel. For plans
-and queues, start one queue, wait for it to stop, then start the next. Adding,
-editing, and committing authored files for other plans while a job runs is fine:
-the workspace-escape check ignores those files and operator commits touching
-only such files (or generated `.snodo` state). Avoid editing the running plan’s
-own files, `.snodo/protocol.yml`, or source files in the checkout; those remain
-watched. A delivery into the operator’s checked-out `main` by one run moves
-`HEAD` with source changes and can trip another running coder. See [ADR 066]
+and queues, start one queue, wait for it to stop, then start the next.
+
+While a job runs, you can keep working anywhere in the checkout: add, edit, and
+commit files as you normally would. The workspace-escape check flags changes
+only to the files the running task owns, which are the paths named on the task
+spec’s leading “Files that may change” line together with the paths its worktree
+changed. When your work overlaps one of those files, the run reports an overlap
+and Git’s merge handling decides what happens to the changes. When the owned set
+is unknown, the check watches everything as before. See [ADR 066]
 (decisions/066-operator-owned-plan-files-are-not-workspace-escapes.md).
 
 Running several queues in one `queue_run` is supported: it starts one runner
 per queue, and cross-queue runners proceed independently rather than waiting for
 one another. Parallel queues that collide at merge can surface as `unmerged`;
-this capability carries the main-movement risk above, so it is not the default.
+running one queue at a time remains the default.
 
 `--non-blocking` leaves a blocked, errored, or unmerged plan in place and lets
 later plans in that queue run. Use it only when every later plan is independent
@@ -157,10 +162,8 @@ of every plan it might pass: these must be independent plans, and leaving the
 stopped change behind must be acceptable. `--parallel-run N` is safe only
 together with `--non-blocking`, and only when up to N plans in that same queue
 are mutually independent with no ordering or file conflict. These options relax
-FIFO within one queue only. `--parallel-run N` runs plans at the same time and
-carries the same main-movement risk; use it only for plans whose delivery does
-not move the checked-out branch. They are unsafe for producer/consumer work,
-shared files, or any queue where later work assumes the front plan succeeded.
+FIFO within one queue only. They are unsafe for producer/consumer work, shared
+files, or any queue where later work assumes the front plan succeeded.
 Strict FIFO, one plan at a time, is the default.
 
 ## Stop and leave a human a useful note

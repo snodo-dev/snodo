@@ -178,6 +178,14 @@ It is read verbatim as the task specification — the same string you would pass
 to `snodo run "..."`. Nothing else is injected. The task cannot see the plan,
 the other tasks, or the intent.
 
+Start the spec with a single line naming the files the task may change, for
+example `Files that may change (create the new ones): src/cart/total.ts, tests/test_cart.py.`
+The engine reads this leading line, together with the paths the task’s worktree
+changes, as the files the task owns. While a job runs, the workspace-escape
+check flags changes that overlap those owned files and lets other work in the
+checkout pass, so an accurate line lets an operator keep working elsewhere.
+Naming every file here also helps plan-time same-wave overlap review.
+
 **Write every spec as if it is the only thing the reader will ever see.** If
 wave 2 depends on wave 1, wave 2's spec must describe the state of the
 repository *after* wave 1, in its own words. Never write "as established in

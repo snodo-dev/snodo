@@ -514,12 +514,14 @@ explicit `sandboxed: true` is refused with an `environment_error` halt. Remove
 the setting or use a contained adapter to proceed.
 
 For host CLI coders, the engine checks after every coder exit whether the
-operator's checkout content changed from the pre-dispatch baseline. Changes
-block acceptance and the changed paths are listed. `.snodo/` runtime state is
-excluded; plan definition files and `protocol.yml` are watched. This detects
-changes after the fact: it neither prevents writes nor undoes damage, cannot
-see writes to arbitrary host paths outside the repository, and treats a
-concurrent operator edit like a coder edit. It does not apply to in-place work
+operator's checkout content changed from the pre-dispatch baseline. The check
+flags changes only to the files the running task owns: the paths named on the
+task spec's leading "Files that may change" line together with the paths its
+worktree changed. When the owned set is unknown, the check watches everything as
+before. Overlapping changes block acceptance and the changed paths are listed as
+an overlap. `.snodo/` runtime state is excluded. This detects changes after the
+fact: it neither prevents writes nor undoes damage, and cannot see writes to
+arbitrary host paths outside the repository. It does not apply to in-place work
 or in-process coders. True write prevention remains the contained adapter
 described in [ADR 051](decisions/051-coder-containment-is-declared-not-deployed.md).
 
