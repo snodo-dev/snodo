@@ -4,6 +4,7 @@ FILE: snodo/engine/nodes/executor.py
 """
 
 import logging
+import os
 import time
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Union
@@ -17,7 +18,7 @@ from snodo.coders.base import (
 from snodo.infrastructure.tokens import ValidationToken
 from snodo.coders import LiteLLMAdapter, MockAdapter
 from snodo.tools.workspace import WorkspaceMCP
-from snodo.tools.git import GitMCP
+from snodo.tools.git import GitMCP, open_repo, resolve_base_branch
 from snodo.engine.state import _task_branch_name, _branch_exists
 from snodo.engine.nodes.work_recovery import existing_task_branch_work
 from snodo.infrastructure.worktree import worktree_dir
@@ -25,6 +26,7 @@ from snodo.coders.subprocess_adapter import SubprocessCoderAdapter
 from snodo.engine.checkout_snapshot import (
     CheckoutSnapshot, compare_checkout_snapshot, take_checkout_snapshot,
 )
+from snodo.engine.task_owned_paths import task_owned_paths
 
 _logger = logging.getLogger(__name__)
 
@@ -329,18 +331,68 @@ class ExecutorMixin:
             return None
         return result.snapshot
 
-    @staticmethod
-    def _checkout_escape(snapshot: Optional[CheckoutSnapshot]) -> Optional[str]:
+    def _task_owned_paths(
+        self, task: Optional[Task], workspace_mcp: Optional[Any]
+    ) -> set[str]:
+        """Return owned paths for *task*, or an empty set when unknown."""
+        if task is None:
+            return set()
+        worktree = (
+            getattr(self, "_worktree_path", None)
+            or getattr(workspace_mcp, "project_root", None)
+        )
+        candidates = [getattr(task, "base", None)]
+        if getattr(task, "plan_name", None):
+            candidates.append(os.environ.get("SNODO_PLAN_INTEGRATION_BRANCH"))
+        root = (
+            getattr(self, "_project_root", None)
+            or getattr(workspace_mcp, "project_root", None)
+            or worktree
+            or ""
+        )
+        try:
+            candidates.append(resolve_base_branch(str(root)))
+        except Exception as e:
+            _logger.debug("Could not resolve base branch for task owned paths: %s", e)
+        candidates.extend(["main", "master"])
+        base_ref = "main"
+        for candidate in candidates:
+            if not candidate:
+                continue
+            try:
+                with open_repo(str(worktree), search_parent_directories=False) as repo:
+                    repo.commit(candidate)
+                base_ref = candidate
+                break
+            except Exception:
+                continue
+        spec = getattr(task, "root_spec", None) or task.spec
+        return task_owned_paths(spec, worktree or "", base_ref)
+
+    def _checkout_escape(
+        self,
+        snapshot: Optional[CheckoutSnapshot],
+        task: Optional[Task] = None,
+        workspace_mcp: Optional[Any] = None,
+    ) -> Optional[str]:
         if snapshot is None:
             return None
-        result = compare_checkout_snapshot(snapshot)
+        owned_paths = self._task_owned_paths(task, workspace_mcp)
+        if owned_paths:
+            result = compare_checkout_snapshot(snapshot, owned_paths=owned_paths)
+        else:
+            result = compare_checkout_snapshot(snapshot)
         if not result.available:
             return f"Workspace escape detected: operator checkout could not be compared ({result.reason or 'comparison unavailable'})."
         if result.changed_paths:
             count = len(result.changed_paths)
             paths = ", ".join(result.changed_paths[:5])
             omitted = " (additional paths omitted)" if result.truncated or count > 5 else ""
-            return f"Workspace escape detected: operator checkout changed ({count} path(s)): {paths}{omitted}. Rescue the work and rerun."
+            return (
+                f"The operator checkout changed files this task owns "
+                f"({count} path(s)): {paths}{omitted}; "
+                "merge or discard those checkout edits and rerun."
+            )
         return None
 
     def _default_executor(
@@ -417,7 +469,7 @@ class ExecutorMixin:
                         refs_before=refs_before, task=task,
                     )
                     if existing is None and not has_findings:
-                        escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot)
+                        escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
                         escape_checked = True
                         if escaped:
                             raise ExecutionError(f"{escaped} Original failure: coder produced no file operations.")
@@ -440,7 +492,7 @@ class ExecutorMixin:
                         self._last_existing_work_base_ref = existing[0]
                         artifacts.extend(existing[1])
                 else:
-                    escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot)
+                    escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
                     escape_checked = True
                     if escaped:
                         raise ExecutionError(escaped)
@@ -454,7 +506,7 @@ class ExecutorMixin:
 
         except SnodoMutationError:
             self._record_coder_run_facts(coder)
-            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot)
+            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
             if escaped:
                 # Preserve ADR 027's blocker halt and path-bearing audit event;
                 # logging makes the escape visible without replacing governance.
@@ -470,7 +522,7 @@ class ExecutorMixin:
                 refs_before=refs_before,
                 task=task,
             )
-            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot)
+            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
             if escaped:
                 raise ExecutionError(f"{escaped} Original failure: turn budget exhausted.") from None
             if recovered is not None:
@@ -482,7 +534,7 @@ class ExecutorMixin:
                 git_mcp, coder, artifacts, base_ref=getattr(task, "base", None),
                 refs_before=refs_before, task=task,
             )
-            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot)
+            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
             if escaped:
                 raise ExecutionError(f"{escaped} Original failure: coder timed out.") from None
             if recovered is not None:
@@ -490,7 +542,7 @@ class ExecutorMixin:
             raise
         except AdapterError:
             self._record_coder_run_facts(coder)
-            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot)
+            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
             if escaped:
                 # Preserve ADR 015's environment-error classification; do not
                 # turn an operator-fixable adapter failure into engine failure.
@@ -498,19 +550,19 @@ class ExecutorMixin:
             raise
         except ExecutionError as e:
             self._record_coder_run_facts(coder)
-            escaped = None if escape_checked else (self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot))
+            escaped = None if escape_checked else (self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp))
             if escaped:
                 raise ExecutionError(f"{e} {escaped}") from e
             raise
         except Exception as e:
             self._record_coder_run_facts(coder)
-            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot)
+            escaped = self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp)
             message = f"Coder execution failed: {str(e)}"
             if escaped:
                 message = f"{message} {escaped}"
             raise ExecutionError(message) from e
 
-        escaped = None if escape_checked else (self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot))
+        escaped = None if escape_checked else (self._escaped_repo_commit(git_mcp, refs_before, task) or self._checkout_escape(checkout_snapshot, task, workspace_mcp))
         if escaped:
             raise ExecutionError(escaped)
         return artifacts

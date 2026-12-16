@@ -721,7 +721,7 @@ def test_host_coder_checkout_content_escape(tmp_path, sample_protocol, mock_toke
     workspace.project_root = str(tmp_path / "isolated")
     git = GitMCP(str(root))
     try:
-        with pytest.raises(ExecutionError, match="operator checkout changed") as error:
+        with pytest.raises(ExecutionError, match="operator checkout changed files this task owns") as error:
             builder._default_executor(Task(id="task", spec="test"), mock_token, coder, workspace, git)
         expected_path = {
             "clean": "clean.txt",
@@ -861,7 +861,7 @@ def test_classified_failure_with_real_checkout_change_keeps_classification(
         with pytest.raises(type(failure)) as caught:
             builder._default_executor(Task(id="task", spec="test"), mock_token, HostCoder(workspace=tmp_path / "isolated"), workspace, git)
         assert caught.value is failure
-        assert "operator checkout changed" in caplog.text
+        assert "operator checkout changed files this task owns" in caplog.text
     finally:
         git.repo.close()
 
@@ -1004,3 +1004,120 @@ def test_default_executor_passes_running_plan_to_checkout_snapshot(sample_protoc
     builder._project_root = "/primary"
     builder._default_executor(task, mock_token, HostCoder(workspace="/isolated"), MagicMock(project_root="/isolated"), None)
     assert seen["plan_name"] == "declared-plan"
+
+@pytest.fixture
+def host_checkout(tmp_path):
+    from snodo.tools.git import GitMCP
+
+    root = (tmp_path / "primary").resolve()
+    root.mkdir()
+    _git(root, "init", "-b", "main")
+    _git(root, "config", "user.email", "test@example.com")
+    _git(root, "config", "user.name", "Test")
+    for name in ("spec_owned.py", "unrelated.txt", "worktree_owned.py"):
+        (root / name).write_text("original")
+    _git(root, "add", ".")
+    _git(root, "commit", "-m", "initial")
+    worktree = (tmp_path / "isolated").resolve()
+    _git(root, "worktree", "add", "-b", "task/isolated", str(worktree))
+    git = GitMCP(str(root))
+    try:
+        yield root, worktree, git
+    finally:
+        git.repo.close()
+
+
+def _run_host_checkout(
+    sample_protocol, mock_token, root, worktree, git, task, edit
+):
+    from snodo.coders.subprocess_adapter import SubprocessCoderAdapter
+
+    class HostCoder(SubprocessCoderAdapter):
+        def _build_argv(self, prompt, project_root, model):
+            return []
+
+        def implement(self, spec):
+            edit()
+            return type("Artifact", (), {"files": [], "findings": ["finding"]})()
+
+    builder = GraphBuilder(sample_protocol)
+    builder._project_root = str(root)
+    builder._worktree_path = str(worktree)
+    workspace = MagicMock(project_root=str(worktree))
+    return builder._default_executor(
+        task, mock_token, HostCoder(workspace=worktree), workspace, git
+    )
+
+
+@pytest.mark.parametrize("plan_name", [None, "demo-plan"])
+def test_host_coder_unrelated_operator_checkout_edit_passes(
+    host_checkout, sample_protocol, mock_token, plan_name
+):
+    root, worktree, git = host_checkout
+    task = Task(
+        id="task", plan_name=plan_name,
+        spec="Files that may change: spec_owned.py\nDo the thing.",
+    )
+    artifacts = _run_host_checkout(
+        sample_protocol, mock_token, root, worktree, git, task,
+        lambda: (root / "unrelated.txt").write_text("operator edit"),
+    )
+    assert artifacts == []
+
+
+@pytest.mark.parametrize("plan_name", [None, "demo-plan"])
+def test_host_coder_operator_checkout_edit_to_spec_path_uses_overlap_wording(
+    host_checkout, sample_protocol, mock_token, plan_name
+):
+    root, worktree, git = host_checkout
+    task = Task(
+        id="task", plan_name=plan_name,
+        spec="Files that may change: spec_owned.py\nDo the thing.",
+    )
+    with pytest.raises(ExecutionError) as caught:
+        _run_host_checkout(
+            sample_protocol, mock_token, root, worktree, git, task,
+            lambda: (root / "spec_owned.py").write_text("operator edit"),
+        )
+    message = str(caught.value)
+    assert "operator checkout changed files this task owns" in message
+    assert "spec_owned.py" in message
+    assert "merge or discard those checkout edits and rerun" in message
+    assert "rescue the work" not in message.lower()
+
+
+@pytest.mark.parametrize("plan_name", [None, "demo-plan"])
+def test_host_coder_operator_checkout_edit_to_worktree_changed_path_fails(
+    host_checkout, sample_protocol, mock_token, plan_name
+):
+    root, worktree, git = host_checkout
+    task = Task(
+        id="task", plan_name=plan_name,
+        spec="Files that may change: spec_owned.py\nDo the thing.",
+    )
+
+    def edit():
+        (worktree / "worktree_owned.py").write_text("coder changed worktree")
+        (root / "worktree_owned.py").write_text("operator checkout edit")
+
+    with pytest.raises(ExecutionError) as caught:
+        _run_host_checkout(
+            sample_protocol, mock_token, root, worktree, git, task, edit,
+        )
+    message = str(caught.value)
+    assert "operator checkout changed files this task owns" in message
+    assert "worktree_owned.py" in message
+
+
+@pytest.mark.parametrize("plan_name", [None, "demo-plan"])
+def test_host_coder_empty_owned_set_still_watches_every_path(
+    host_checkout, sample_protocol, mock_token, plan_name
+):
+    root, worktree, git = host_checkout
+    task = Task(id="task", plan_name=plan_name, spec="Implement feature X")
+    with pytest.raises(ExecutionError) as caught:
+        _run_host_checkout(
+            sample_protocol, mock_token, root, worktree, git, task,
+            lambda: (root / "unrelated.txt").write_text("operator edit"),
+        )
+    assert "unrelated.txt" in str(caught.value)
