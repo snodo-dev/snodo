@@ -47,6 +47,20 @@ if (!result.allowed) {
 }
 ```
 
+## Observing calls
+
+Use the same `protocol` and gateway from the example to send events to your HTTP endpoint:
+
+```ts
+import { createHttpSink } from "@snodo/guard";
+const sink = createHttpSink({ url: "https://example.com/guard-events" });
+const observed = guard(protocol, {
+  complete: (prompt) => modelGateway.complete(prompt), onEvent: sink.onEvent,
+}, async (request: string) => modelGateway.complete(request));
+```
+
+Events omit request and response text by default; set `includeContent: true` to include it and validator justifications. See the [guard guide](https://github.com/snodo-dev/snodo/blob/main/docs/guard.md) for more about guard calls.
+
 The result includes `allowed`, `verdict`, `reasons`, and `phase`. `output` is present when the wrapped call ran and passed post-execution checks. Verdicts are `pass`, `warn`, `blocker`, `escalate`, or `validator_error`.
 
 For the protocol format, fuller examples, and guidance on handling results, see the [guard guide](https://github.com/snodo-dev/snodo/blob/main/docs/guard.md). The [Snodo repository](https://github.com/snodo-dev/snodo) has the source and more documentation.

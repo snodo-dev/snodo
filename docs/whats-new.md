@@ -2,6 +2,10 @@
 
 ## 0.33
 
+### @snodo/guard events
+
+Use `onEvent` to observe guard phase results, and `createHttpSink` to send batches to your HTTP endpoint. Events omit request and response text and validator justifications by default; set `includeContent: true` to include them. See the [guard guide](guard.md) for more about guard calls.
+
 ### Dashboard
 
 The terminal dashboard now includes Plans, Delivery, Gate, and Stats views, with expandable plan waves and tasks, plan intent, and task logs that follow their owning jobs. The web dashboard also includes model usage and performance statistics. See the [terminal dashboard guide](terminal-dashboard.md) and [web dashboard guide](web-dashboard.md).

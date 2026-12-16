@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document guard events and the HTTP sink in the package README and what is new. Fixes #1764
 - Emit opt-in structured guard phase events and export the HTTP sink. Fixes #1762
 - Amend [ADR 065](docs/decisions/065-guard-package-contract.md) for guard events and the optional HTTP sink. Fixes #1759
 - Capture guard completion model, token usage, cost, and duration. Fixes #1760
