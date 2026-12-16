@@ -631,10 +631,7 @@ def _execute_wave_task(planner, args, protocol, model, wave_id, task_id, model_s
             failure = _resolve_failure_context(_session_for_task(args, planner, protocol, task_id), task_id)
             retry_args = retry_args_with_replaced_spec(retry_args, planner, args.plan, task_id, failure)
             if task_model_source == "jev":
-                if dataclasses.is_dataclass(retry_args):
-                    retry_args = dataclasses.replace(retry_args, model=task_model)
-                else:
-                    retry_args.model = task_model
+                retry_args = dataclasses.replace(retry_args, model=task_model) if dataclasses.is_dataclass(retry_args) else (setattr(retry_args, "model", task_model) or retry_args)
             result = _retry_task(retry_args, task_id, project_root, session_manager)
             end_mono, end_wall = time.monotonic(), time.time()
             dur_str = _format_duration(end_mono - start_mono)
