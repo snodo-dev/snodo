@@ -16,10 +16,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "d50e41cb6c868e7a"
+      "spec_hash": "dd6f12295aa70f7e"
     },
     "2.2_adr-066-amendment": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5c5c6b476d98f090"
@@ -28,7 +28,7 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "b41e242ca8e57c2e"
+      "spec_hash": "f5bbea848ae28a8b"
     },
     "3.2_docs-guide-sweep": {
       "status": "pending",
@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/parallel-operator-work/integration",
-    "base_sha": "ca98dfc7f0c28245648aa78fa185c34627015015"
+    "base_sha": "324adc4f59e5925516825c4fdf459e4b4a18fde0"
   }
 }
