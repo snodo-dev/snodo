@@ -102,3 +102,31 @@ def test_detail_usage_block_is_empty_without_usage_records(tmp_path):
             assert not usage.render().plain
             await pilot.press("escape")
     asyncio.run(run())
+
+
+def test_job_detail_shows_record_facts_and_waiting_line(tmp_path):
+    async def run():
+        job_id = "j_123456789abc"
+        directory = tmp_path / ".snodo" / "jobs" / job_id
+        directory.mkdir(parents=True)
+        (directory / "state.json").write_text(
+            '{"job_type":"queue","status":"running","started_at":1000}', encoding="utf-8")
+        (directory / "task.json").write_text('{"queue":"nightly"}', encoding="utf-8")
+        process = MagicMock()
+        process.stdout = iter([])
+        process.wait.return_value = 0
+        process.poll.return_value = None
+        app = _Host()
+        async with app.run_test() as pilot:
+            screen = TaskDetailScreen("", "", "", "", "", "", "", job_id,
+                                      project_root=str(tmp_path),
+                                      command_runner=MagicMock(return_value=process))
+            app.push_screen(screen)
+            await pilot.pause(0.2)
+            header = screen.query_one("#task-detail-header").render().plain
+            assert "queue" in header and "nightly" in header and "running" in header
+            assert "Elapsed: " in header and "Task: :" not in header
+            log = " ".join(str(line) for line in screen.query_one(RichLog).lines)
+            assert f"Waiting for output from job {job_id}" in log
+            await pilot.press("escape")
+    asyncio.run(run())

@@ -533,22 +533,22 @@ def test_jump_to_job_id_and_return_to_dashboard(tmp_path, monkeypatch):
     asyncio.run(run())
 
 
-def test_jump_unknown_id_keeps_prompt_open_and_escape_closes(tmp_path):
-    from snodo.dashboard.jump_screen import JumpScreen
-    from textual.widgets import Static
+def test_jump_unknown_job_opens_detail_with_missing_record_message(tmp_path, monkeypatch):
+    from snodo.dashboard.task_detail import TaskDetailScreen
+    from textual.widgets import RichLog
 
     async def run():
+        monkeypatch.setattr(TaskDetailScreen, "_follow", lambda self, job_id: None)
         app = NowApp(str(tmp_path))
         async with app.run_test() as pilot:
             await pilot.pause()
             await pilot.press("s")
             await pilot.press(*list("j_000000000000"), "enter")
             await pilot.pause()
-            assert isinstance(app.screen, JumpScreen)
-            assert "No job j_000000000000 in this checkout" in app.screen.query_one("#jump-error", Static).render().plain
+            assert isinstance(app.screen, TaskDetailScreen)
+            assert app.screen.job_id == "j_000000000000"
+            assert "No record found" in " ".join(str(line) for line in app.screen.query_one(RichLog).lines)
             await pilot.press("escape")
-            await pilot.pause()
-            assert app.screen is app.screen_stack[0]
     asyncio.run(run())
 
 

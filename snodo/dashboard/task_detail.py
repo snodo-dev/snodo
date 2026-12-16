@@ -44,15 +44,10 @@ class TaskDetailScreen(ModalScreen[None]):
         self._log_worker = None
         self.command_runner = command_runner or subprocess.Popen
         self._process = None
+        self.job_facts: dict[str, str] | None = None
 
     def compose(self) -> ComposeResult:
-        yield Static(
-            f"Task: {self.plan}:{self.task_id}  ·  Status: {self.status}\n"
-            f"Wave: {self.wave}  ·  Phase: {self.phase}  ·  Elapsed: {self.elapsed}\n"
-            f"Validators: {self.validator_summary}  ·  Job: {self.job_id or '—'}"
-            + (f"\nLog: snodo logs {self.job_id} --watch" if self.job_id else ""),
-            id="task-detail-header",
-        )
+        yield Static(self._header_text(), id="task-detail-header")
         yield Static("", id="task-detail-usage")
         yield RichLog(id="task-detail-log", wrap=True, max_lines=MAX_LOG_LINES, markup=False)
         yield Static("Esc close  ·  ↑/↓ scroll", id="task-detail-keys")
@@ -60,16 +55,41 @@ class TaskDetailScreen(ModalScreen[None]):
 
     def on_mount(self) -> None:
         job_id = self.job_id or self._find_job()
+        if self.job_id and not self.plan and not self.task_id:
+            from snodo.dashboard.task_job import job_facts
+            self.job_facts = job_facts(self.project_root, self.job_id)
+            self.query_one("#task-detail-header", Static).update(self._header_text())
         if not job_id:
             self.query_one("#task-detail-log", RichLog).write(NO_LOG_MESSAGE)
             return
         self.job_id = job_id
-        self.query_one("#task-detail-header", Static).update(
-            f"Task: {self.plan}:{self.task_id}  ·  Status: {self.status}\n"
-            f"Wave: {self.wave}  ·  Phase: {self.phase}  ·  Elapsed: {self.elapsed}\n"
-            f"Validators: {self.validator_summary}  ·  Job: {job_id}\nLog: snodo logs {job_id} --watch")
+        self.query_one("#task-detail-header", Static).update(self._header_text())
         self._show_usage(job_id)
+        log = self.query_one("#task-detail-log", RichLog)
+        if self.job_facts is None and not self.plan and not self.task_id:
+            log.write(f"No record found for this job {job_id}")
+        else:
+            log.write(f"Waiting for output from job {job_id} (a queue prints once its first plan starts)")
         self._log_worker = self._follow(job_id)
+
+
+    def _header_text(self) -> str:
+        if self.job_id and not self.plan and not self.task_id:
+            facts = self.job_facts
+            if facts is None:
+                return f"Job: {self.job_id}"
+            title = " · ".join(value for value in (facts.get("job_type"), facts.get("title")) if value)
+            lines = [title or f"Job: {self.job_id}"]
+            if facts.get("status"):
+                lines.append(f"Status: {facts['status']}")
+            if facts.get("elapsed"):
+                lines.append(f"Elapsed: {facts['elapsed']}")
+            lines.append(f"Job: {self.job_id}\nLog: snodo logs {self.job_id} --watch")
+            return "\n".join(lines)
+        return (f"Task: {self.plan}:{self.task_id}  ·  Status: {self.status}\n"
+                f"Wave: {self.wave}  ·  Phase: {self.phase}  ·  Elapsed: {self.elapsed}\n"
+                f"Validators: {self.validator_summary}  ·  Job: {self.job_id or '—'}"
+                + (f"\nLog: snodo logs {self.job_id} --watch" if self.job_id else ""))
 
     def _find_job(self) -> str | None:
         from snodo.dashboard.task_job import resolve_task_job
@@ -114,6 +134,8 @@ class TaskDetailScreen(ModalScreen[None]):
     def _write_log(self, line: str) -> None:
         log = self.query_one("#task-detail-log", RichLog)
         at_end = log.scroll_y >= log.max_scroll_y
+        if log.lines and "Waiting for output from job" in str(log.lines[0]):
+            log.clear()
         log.write(Text.from_ansi(line))
         if at_end:
             log.scroll_end(animate=False)

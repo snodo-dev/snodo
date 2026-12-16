@@ -484,7 +484,7 @@ class NowApp(App[None]):
             return
         if value.startswith("j_"):
             self.push_screen(TaskDetailScreen(
-                "", "", "—", "—", "—", "—", "—", value,
+                "", "", "", "", "", "", "", value,
                 project_root=self.project_root,
             ))
         elif value.startswith("rec_"):

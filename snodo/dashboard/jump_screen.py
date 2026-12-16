@@ -45,7 +45,7 @@ class JumpScreen(ModalScreen[str | None]):
         else:
             self._show_error("Enter a valid job id (j_…) or recon id (rec_…).")
             return
-        if not (directory / "state.json").is_file():
+        if label == "recon" and not (directory / "state.json").is_file():
             self._show_error(f"No {label} {value} in this checkout")
             return
         self.dismiss(value)
