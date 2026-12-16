@@ -1,19 +1,19 @@
 {
   "tasks": {
     "1.1_completion-usage": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "67204bd1fbf2180e"
     },
     "1.2_http-event-sink": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "084f62cc573d97d6"
     },
     "1.3_adr-065-events-amendment": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6a531cfc56de1a6d"
@@ -36,5 +36,9 @@
       "depth": 0,
       "spec_hash": "e5058b2883db6f1c"
     }
+  },
+  "integration": {
+    "branch": "plan/guard-events-and-sink/integration",
+    "base_sha": "7ad1e2cf93b81c90ef22a9a23ee08ac7d5fa4fa9"
   }
 }
