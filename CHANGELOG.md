@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document guard event fields, privacy defaults, and HTTP sink usage in Node.js and Cloudflare Workers. Fixes #1763
 - Emit opt-in structured guard phase events and export the HTTP sink. Fixes #1762
 - Amend [ADR 065](docs/decisions/065-guard-package-contract.md) for guard events and the optional HTTP sink. Fixes #1759
 - Capture guard completion model, token usage, cost, and duration. Fixes #1760

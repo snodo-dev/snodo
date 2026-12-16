@@ -172,6 +172,108 @@ judge responses become `validator_error` and block rather than being reduced to
 a warning. The wrapped function's own rejection is not converted into a guard
 result; handle application/model errors in your usual error boundary.
 
+## Observing guard calls
+
+Pass `onEvent` to receive one event for each phase that executes. Both phase
+events share a `call_id`; a blocked request produces only the `pre_execute`
+event. The completion function may return judge text together with model and
+token-usage details, which are included in each validator's event details:
+
+```ts
+import { guard } from "@snodo/guard";
+import type { CompletionResponse } from "@snodo/guard";
+
+const checkRequest = guard(protocol, {
+  complete: async (prompt): Promise<CompletionResponse> => {
+    const result = await modelGateway.complete(prompt);
+    return {
+      text: result.text,
+      model: result.model,
+      usage: {
+        input_tokens: result.usage.inputTokens,
+        output_tokens: result.usage.outputTokens,
+      },
+    };
+  },
+  metadata: { service: "visitor-card" },
+  onEvent: (event) => console.log(event),
+}, async (request: string) => modelGateway.complete(request));
+```
+
+Each event has these fields:
+
+| Field | Meaning |
+|---|---|
+| `call_id` | Correlation id shared by events from the same guarded call. |
+| `phase` | `pre_execute` or `post_execute`. |
+| `started_at`, `duration_ms` | Phase start time (ISO timestamp) and elapsed milliseconds. |
+| `allowed`, `verdict` | Existing guard decision for the phase. |
+| `policy`, `action` | Disagreement policy and its decision action. |
+| `validators` | Validator id, severity and error flag; optional model, usage, duration, and justification. |
+| `metadata` | A copy of caller-supplied string labels. |
+| `request`, `response` | Optional text fields, present only when content inclusion is enabled and that content is available. |
+
+By default events contain no request, response, or justification text; set
+`includeContent: true` to include available request and response text and
+validator justifications.
+
+Event callbacks and HTTP sink delivery are fail-open: they cannot change a
+verdict or cause a guarded call to fail. The package provides no receiving
+service; configure an endpoint that accepts the sink's HTTP POST batches.
+
+### Send events to an HTTP endpoint in Node.js
+
+```ts
+import { createHttpSink, guard } from "@snodo/guard";
+
+const sink = createHttpSink({
+  url: process.env.GUARD_EVENTS_URL!,
+  ...(process.env.GUARD_EVENTS_TOKEN ? { token: process.env.GUARD_EVENTS_TOKEN } : {}),
+});
+const checkRequest = guard(protocol, {
+  complete: (prompt) => modelGateway.complete(prompt),
+  onEvent: sink.onEvent,
+}, async (request: string) => modelGateway.complete(request));
+
+try {
+  const result = await checkRequest(userMessage);
+  // Handle result.
+} finally {
+  await sink.close();
+}
+```
+
+The sink defaults to batches of 20, a 5-second flush interval, a maximum
+queue of 1,000 events, and a 2-second request timeout. When its queue is full,
+it drops the oldest queued event to accept the new one. Delivery failures and
+serialization errors drop the affected batch. Read `sink.dropped` to inspect
+the total number of dropped events; `flush()` sends pending events and
+`close()` stops the interval and flushes before returning.
+
+### Send events from a Cloudflare Worker
+
+Use the Worker's execution context to keep the flush alive after the response:
+
+```ts
+import { createHttpSink, guard } from "@snodo/guard";
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const sink = createHttpSink({
+      url: env.GUARD_EVENTS_URL,
+      ...(env.GUARD_EVENTS_TOKEN ? { token: env.GUARD_EVENTS_TOKEN } : {}),
+    });
+    const checkRequest = guard(protocol, {
+      complete: (prompt) => modelGateway.complete(prompt),
+      onEvent: sink.onEvent,
+    }, async (input: string) => modelGateway.complete(input));
+    const result = await checkRequest(await request.text());
+    ctx.waitUntil(sink.flush());
+    return Response.json(result);
+  },
+};
+```
+
 ## Relation to the Python engine
 
 The TypeScript package uses the same protocol configuration and disagreement
