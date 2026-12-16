@@ -1162,6 +1162,32 @@ def test_blocked_task_with_failure_context_resumes_as_retry(plan_project_env, ca
     assert executed == ["task_1_1"]
     out = capsys.readouterr().out
     assert "[task_1_1] resuming as retry (failure context found)" in out
+
+
+def test_blocked_task_resumes_as_retry_with_frozen_run_args(plan_project_env):
+    """The real RunArgs object is frozen; resuming a blocked task must not assign to it."""
+    from snodo.cli.commands.run_cmd import RunArgs
+
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_mock_plan(planner, "retry_frozen_plan")
+    planner.update_status(plan_name, "task_1_1", "blocked")
+
+    session_mgr = _setup_session_with_failure(plan_project_env, "task_1_1")
+    args = RunArgs(
+        plan=plan_name, mock=True, no_isolation=True, session_manager=session_mgr,
+    )
+
+    executed = []
+
+    def mock_retry_task(a, task_id, project_root, session_manager):
+        executed.append(task_id)
+        return 0
+
+    with patch("snodo.cli.commands.run_cmd._retry_task", side_effect=mock_retry_task):
+        result = _run_plan(args)
+
+    assert result == 0
+    assert executed == ["task_1_1"]
     status = planner.get_status(plan_name)
     assert status["tasks"]["task_1_1"]["status"] == "completed"
     assert status["tasks"]["task_2_1"]["status"] == "completed"
