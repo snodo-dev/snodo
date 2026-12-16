@@ -167,6 +167,9 @@ def test_open_task_with_o_and_enter_and_escape_restores_row(tmp_path):
             screen = app.screen
             assert isinstance(screen, TaskDetailScreen)
             assert (screen.plan, screen.task_id) == ("plan-a", "task-1")
+            header = screen.query_one("#task-detail-header").render().plain
+            assert "Task: plan-a:task-1  ·  Status: running" in header
+            assert "Wave: 2  ·  Phase: coding  ·  Elapsed: 0:12" in header
             await pilot.press("escape")
             await pilot.pause()
             assert app.screen is app.screen_stack[0]
@@ -527,6 +530,25 @@ def test_jump_to_job_id_and_return_to_dashboard(tmp_path, monkeypatch):
             await pilot.pause()
             assert isinstance(app.screen, TaskDetailScreen)
             assert app.screen.job_id == job_id
+            await pilot.press("escape")
+            await pilot.pause()
+            assert app.screen is app.screen_stack[0]
+    asyncio.run(run())
+
+
+def test_jump_invalid_id_keeps_prompt_open_and_escape_closes(tmp_path):
+    from snodo.dashboard.jump_screen import JumpScreen
+    from textual.widgets import Static
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("s")
+            await pilot.press(*list("not-a-job-id"), "enter")
+            await pilot.pause()
+            assert isinstance(app.screen, JumpScreen)
+            assert "Enter a valid job id" in app.screen.query_one("#jump-error", Static).render().plain
             await pilot.press("escape")
             await pilot.pause()
             assert app.screen is app.screen_stack[0]
