@@ -25,13 +25,13 @@
       "spec_hash": "00f753b7fe1db929"
     },
     "3.1_guard-events-guide": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8bc901f57f7ea950"
     },
     "3.2_guard-readme-whats-new": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e5058b2883db6f1c"
@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/guard-events-and-sink/integration",
-    "base_sha": "980541d3cbf7054f3b869331b356b93cd2d4c831"
+    "base_sha": "4d83cf2af5d4766cc0cc2f5b4312b361f5a06841"
   }
 }
