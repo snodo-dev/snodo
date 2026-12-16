@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Run the dependency audit with `--disable-pip` so it scans the pinned export as written. Fixes #1766
 - Document guard event fields, privacy defaults, and HTTP sink usage in Node.js and Cloudflare Workers. Fixes #1763
 - Document guard events and the HTTP sink in the package README and what is new. Fixes #1764
 - Emit opt-in structured guard phase events and export the HTTP sink. Fixes #1762

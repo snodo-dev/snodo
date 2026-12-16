@@ -128,8 +128,11 @@ jobs:
         # The filelock advisories are fixed only in filelock 4.x, and litellm
         # requires filelock<4, so no consistent lock exists yet. Remove these
         # ignores once litellm allows filelock 4 (Fixes #1028).
+        # --disable-pip audits the pinned, hashed export as it is. Without it pip
+        # also resolves transitive requirements that uv excluded (orjson, replaced
+        # by meteorjson) and stops before scanning.
         run: >-
-          uvx "pip-audit@2.9.0" -r requirements-audit.txt
+          uvx "pip-audit@2.9.0" -r requirements-audit.txt --disable-pip
           --ignore-vuln GHSA-v4x8-3wr5-3wq8
           --ignore-vuln GHSA-9vhv-jxww-xfm5
           --ignore-vuln GHSA-567q-5qvw-pf92
