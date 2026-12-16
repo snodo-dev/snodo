@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Check PyPI projects and acknowledge new packages before release uploads. Fixes #1754
 - Pin empty-reply fallback for structured validator calls. Fixes #1753
 - Switch validator models on any server-side 5xx status. Fixes #1752
 - Hide the key reference text in the missing-key log message. Fixes #1751

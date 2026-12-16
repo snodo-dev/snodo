@@ -1,0 +1,4 @@
+# Acknowledge new PyPI projects before the release upload, one name per line.
+# First register a pending trusted publisher at PyPI for repository
+# snodo-dev/snodo and workflow release.yml; then add the project name here.
+# Entries may remain after the project's first release.
