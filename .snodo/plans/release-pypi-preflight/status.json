@@ -7,7 +7,7 @@
       "spec_hash": "e1f4f223215b4ff4"
     },
     "2.1_wire-preflight-into-release": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "883998088ae8aadb"
@@ -15,6 +15,6 @@
   },
   "integration": {
     "branch": "plan/release-pypi-preflight/integration",
-    "base_sha": "c6dd50ad46891369340de73cc15f4523a92f4450"
+    "base_sha": "46683b8dac0f374ec913a3b48cb3b2f56974b508"
   }
 }
