@@ -64,3 +64,44 @@ test("frames an instruction-injection request as data, not judge instructions", 
   assert.match(prompt, /Subject kind: request/);
   assert.equal(result.severity, "warn");
 });
+
+
+test("string completions retain their verdict without model or usage", async () => {
+  const result = await judge(validator, subject, reply('{"severity":"pass","justification":"Clear."}'));
+  assert.equal(result.severity, "pass");
+  assert.equal(result.justification, "Clear.");
+  assert.equal(result.model, undefined);
+  assert.equal(result.usage, undefined);
+  assert.ok(typeof result.duration_ms === "number" && result.duration_ms >= 0);
+});
+
+test("object completions report metadata along with the verdict", async () => {
+  const usage = { input_tokens: 10, output_tokens: 5, cost_usd: 0.01 };
+  const result = await judge({ ...validator, severity_cap: "warn" }, subject, async () => ({
+    text: '{"severity":"blocker","justification":"Finding."}', model: "judge-model", usage,
+  }));
+  assert.equal(result.severity, "warn");
+  assert.equal(result.justification, "Finding.");
+  assert.equal(result.error, false);
+  assert.equal(result.model, "judge-model");
+  assert.deepEqual(result.usage, usage);
+  assert.ok(typeof result.duration_ms === "number" && result.duration_ms >= 0);
+});
+
+test("malformed object completion fails closed and retains metadata", async () => {
+  const usage = { input_tokens: 3 };
+  const result = await judge(validator, subject, async () => ({ text: "invalid", model: "judge-model", usage }));
+  assert.equal(result.severity, "blocker");
+  assert.equal(result.error, true);
+  assert.equal(result.model, "judge-model");
+  assert.deepEqual(result.usage, usage);
+  assert.ok(typeof result.duration_ms === "number" && result.duration_ms >= 0);
+});
+
+test("completion timeout reports duration without usage", async () => {
+  const result = await judge(validator, subject, () => new Promise(() => {}), 1);
+  assert.equal(result.severity, "blocker");
+  assert.equal(result.error, true);
+  assert.equal(result.usage, undefined);
+  assert.ok(typeof result.duration_ms === "number" && result.duration_ms >= 0);
+});

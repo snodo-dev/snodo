@@ -12,14 +12,29 @@ export interface JudgeSubject {
   context?: string;
 }
 
+export interface CompletionUsage {
+  input_tokens?: number;
+  output_tokens?: number;
+  cost_usd?: number;
+}
+
+export interface CompletionResponse {
+  text: string;
+  model?: string;
+  usage?: CompletionUsage;
+}
+
 export interface ValidatorResult {
   validator_id: string;
   severity: JudgeSeverity;
   justification: string;
   error: boolean;
+  model?: string;
+  usage?: CompletionUsage;
+  duration_ms?: number;
 }
 
-export type Completion = (prompt: string) => Promise<string>;
+export type Completion = (prompt: string) => Promise<string | CompletionResponse>;
 
 const severities: readonly JudgeSeverity[] = ["pass", "warn", "blocker"];
 
@@ -77,6 +92,7 @@ export async function judge(
   ].join("\n");
 
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const started = Date.now();
   try {
     const response = await Promise.race([
       completion(prompt),
@@ -84,17 +100,25 @@ export async function judge(
         timer = setTimeout(() => reject(new Error("Completion timed out")), timeoutMs);
       }),
     ]);
-    const parsed = typeof response === "string" ? parseAnswer(response) : null;
-    if (!parsed) return errorResult(validator, "Judge returned a missing or malformed verdict; failing closed.");
+    const duration_ms = Date.now() - started;
+    const metadata = typeof response === "object" && response !== null
+      ? { ...(response.model === undefined ? {} : { model: response.model }),
+          ...(response.usage === undefined ? {} : { usage: response.usage }) }
+      : {};
+    const text = typeof response === "string" ? response : response?.text;
+    const parsed = typeof text === "string" ? parseAnswer(text) : null;
+    if (!parsed) return { ...errorResult(validator, "Judge returned a missing or malformed verdict; failing closed."), ...metadata, duration_ms };
     return {
       validator_id: validator.id,
       severity: applyCap(parsed.severity, validator.severity_cap),
       justification: parsed.justification,
       error: false,
+      ...metadata,
+      duration_ms,
     };
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    return errorResult(validator, `Judge completion failed: ${detail}`);
+    return { ...errorResult(validator, `Judge completion failed: ${detail}`), duration_ms: Date.now() - started };
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }

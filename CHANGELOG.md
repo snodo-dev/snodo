@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 - Amend [ADR 065](docs/decisions/065-guard-package-contract.md) for guard events and the optional HTTP sink. Fixes #1759
+- Capture guard completion model, token usage, cost, and duration. Fixes #1760
 - Remove obsolete orjson advisory ignores from the dependency audit. Fixes #1757
 - Test the meteorjson import hook and its runtime consumers. Fixes #1758
 - Replace the transitive orjson dependency with meteorjson, the maintained fork. Fixes #1756
