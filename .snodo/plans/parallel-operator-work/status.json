@@ -13,7 +13,7 @@
       "spec_hash": "0d39724937af52d4"
     },
     "2.1_executor-owned-paths": {
-      "status": "pending",
+      "status": "blocked",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "dd6f12295aa70f7e"
@@ -39,6 +39,6 @@
   },
   "integration": {
     "branch": "plan/parallel-operator-work/integration",
-    "base_sha": "324adc4f59e5925516825c4fdf459e4b4a18fde0"
+    "base_sha": "73c0336e0c0c7ca17a3a8722f3a2c1905c86c7f3"
   }
 }
