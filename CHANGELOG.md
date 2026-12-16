@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Count only the task's own changes as owned paths. Fixes #1775
 - Let an operator commit on the base branch pass the ref check when it leaves the task's owned paths alone. Fixes #1772
 - Tell operators they can keep working in the checkout while a job runs. Fixes #1773
 - Use the task's owned paths in the workspace-escape check. Fixes #1771

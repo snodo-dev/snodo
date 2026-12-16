@@ -63,13 +63,18 @@ def _worktree_paths(worktree: str | Path, base_ref: str) -> set[str]:
             cwd=root,
         )
     ).strip()
+    try:
+        merge_base = os.fsdecode(git("merge-base", base, "HEAD", cwd=root)).strip()
+    except Exception:
+        merge_base = ""
+    start = merge_base or base
     changed = git(
         "diff",
         "--no-ext-diff",
         "--no-renames",
         "--name-only",
         "-z",
-        base,
+        start,
         "--",
         cwd=root,
     )

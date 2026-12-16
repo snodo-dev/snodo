@@ -68,3 +68,23 @@ def test_unreadable_worktree_and_empty_result(tmp_path: Path) -> None:
     assert task_owned_paths(
         "Files that may change: a.py", tmp_path / "missing", "HEAD"
     ) == {"a.py"}
+
+
+def test_base_branch_commit_after_worktree_creation_is_not_owned(
+    tmp_path: Path,
+) -> None:
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "config", "user.email", "test@example.com")
+    git(tmp_path, "config", "user.name", "Test")
+    (tmp_path / "base.txt").write_text("base")
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-qm", "base")
+    worktree = tmp_path / "worktree"
+    git(tmp_path, "worktree", "add", "-qb", "task", str(worktree))
+    base_branch = git(tmp_path, "branch", "--show-current")
+    (worktree / "owned.txt").write_text("owned")
+    (tmp_path / "operator.txt").write_text("operator")
+    git(tmp_path, "add", "operator.txt")
+    git(tmp_path, "commit", "-qm", "operator commit")
+    assert task_owned_paths("no line", worktree, base_branch) == {"owned.txt"}
+    assert task_owned_paths("no line", worktree, "HEAD") == {"owned.txt"}
