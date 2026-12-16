@@ -1,6 +1,7 @@
 import { loadGuardConfig, type GuardPhase } from "./config.ts";
 import type { Completion, ValidatorResult } from "./judge.ts";
 import { runQuorum } from "./quorum.ts";
+import { buildGuardEvent, createCallId, type GuardEvent } from "./events.ts";
 
 export type GuardVerdict = "pass" | "warn" | "blocker" | "escalate" | "validator_error";
 
@@ -9,6 +10,11 @@ export interface GuardOptions {
   concurrency?: number;
   timeoutMs?: number;
   onResult?: (result: ValidatorResult) => void | Promise<void>;
+  /** Observability is fail-open; hook errors are ignored. */
+  onEvent?: (event: GuardEvent) => void | Promise<void>;
+  metadata?: Record<string, string>;
+  /** Include request, response and validator justifications in events. */
+  includeContent?: boolean;
 }
 
 export interface GuardResult<Output = unknown> {
@@ -58,18 +64,41 @@ export function guard<Input extends string, Output>(
 ): (input: Input) => Promise<GuardResult<Output>> {
   const protocol = loadGuardConfig(config);
   return async (input: Input): Promise<GuardResult<Output>> => {
+    const callId = options.onEvent ? createCallId() : "";
+    const preStarted = Date.now();
     const pre = await runQuorum(
       protocol.pre_execute.validators, protocol.pre_execute.policy, input, "request", options.complete, undefined,
       { concurrency: options.concurrency, timeoutMs: options.timeoutMs, onResult: options.onResult, quorum_threshold: protocol.pre_execute.quorum_threshold },
     );
+    const preDuration = Date.now() - preStarted;
     const preResult = resultFor<Output>("pre_execute", pre);
+    try {
+      if (options.onEvent) await options.onEvent(buildGuardEvent(
+        callId, "pre_execute", protocol.pre_execute.policy, pre, preResult, preStarted, preDuration,
+        options.metadata, options.includeContent ? { request: input } : undefined,
+      ));
+    } catch {
+      // Event construction and delivery must not affect guard decisions.
+    }
     if (!preResult.allowed) return preResult;
 
     const output = await fn(input);
+    const response = String(output);
+    const postStarted = Date.now();
     const post = await runQuorum(
-      protocol.post_execute.validators, protocol.post_execute.policy, String(output), "response", options.complete, input,
+      protocol.post_execute.validators, protocol.post_execute.policy, response, "response", options.complete, input,
       { concurrency: options.concurrency, timeoutMs: options.timeoutMs, onResult: options.onResult, quorum_threshold: protocol.post_execute.quorum_threshold },
     );
-    return resultFor("post_execute", post, output);
+    const postDuration = Date.now() - postStarted;
+    const postResult = resultFor("post_execute", post, output);
+    try {
+      if (options.onEvent) await options.onEvent(buildGuardEvent(
+        callId, "post_execute", protocol.post_execute.policy, post, postResult, postStarted, postDuration,
+        options.metadata, options.includeContent ? { request: input, response } : undefined,
+      ));
+    } catch {
+      // Event construction and delivery must not affect guard decisions.
+    }
+    return postResult;
   };
 }

@@ -1,3 +1,6 @@
+export { createHttpSink } from "./sink.ts";
+export type { HttpSink, HttpSinkOptions } from "./sink.ts";
+export type { GuardEvent } from "./events.ts";
 export { guard } from "./guard.ts";
 export type { GuardConfig, GuardOptions, GuardResult, GuardVerdict } from "./guard.ts";
 export type { GuardPhase, GuardProtocolConfig } from "./config.ts";
