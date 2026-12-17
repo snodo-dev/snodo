@@ -31,8 +31,10 @@ def _source_repo(path):
 
 
 class FakeRunner:
-    def __init__(self, fail=False):
+    def __init__(self, fail=False, output=None, stderr=None):
         self.fail = fail
+        self.output = output
+        self.stderr = stderr
         self.clones = []
 
     def __call__(self, command, *, cwd=None, **kwargs):
@@ -51,7 +53,9 @@ class FakeRunner:
                 json.dumps({"status": "completed" if not self.fail else "failed"})
             )
             if self.fail:
-                raise subprocess.CalledProcessError(1, command)
+                raise subprocess.CalledProcessError(
+                    1, command, output=self.output, stderr=self.stderr
+                )
             return subprocess.CompletedProcess(command, 0)
         return subprocess.CompletedProcess(command, 0)
 
@@ -121,6 +125,84 @@ def test_failed_run_still_writes_record_not_passed(tmp_path, monkeypatch):
     )
     result = json.loads((tmp_path / "run" / "governed.json").read_text())
     assert result["outcome"] != "passed"
+
+
+def test_failed_run_keeps_end_of_captured_output(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    _fixture(monkeypatch, source, _source_repo(source))
+    output = "early lines\n" + ("x" * 4200) + "\nfinal failure detail\n"
+    run_demo.run_arm(
+        "provider/model",
+        "governed",
+        tmp_path / "run",
+        runner=FakeRunner(fail=True, stderr=output),
+    )
+    result = json.loads((tmp_path / "run" / "governed.json").read_text())
+    assert result["error_output"] == output[-4000:]
+    assert "final failure detail" in result["error_output"]
+    assert result["error_output"].endswith(output[-4000:])
+    assert result["error_output"] not in result["error"]
+
+
+def test_failed_run_shortens_command_echo_to_program_and_options(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    _fixture(monkeypatch, source, _source_repo(source))
+    task_text = run_demo.commands.read_task_text()
+    run_demo.run_arm(
+        "provider/model",
+        "governed",
+        tmp_path / "run",
+        runner=FakeRunner(fail=True),
+    )
+    result = json.loads((tmp_path / "run" / "governed.json").read_text())
+    assert task_text not in result["error"]
+    assert "snodo run --protocol --model --retain-worktree" in result["error"]
+    assert "returned non-zero exit status 1" in result["error"]
+
+
+def test_failed_run_without_output_omits_error_output(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    _fixture(monkeypatch, source, _source_repo(source))
+    run_demo.run_arm(
+        "provider/model",
+        "governed",
+        tmp_path / "run",
+        runner=FakeRunner(fail=True),
+    )
+    result = json.loads((tmp_path / "run" / "governed.json").read_text())
+    assert "error" in result
+    assert "error_output" not in result
+
+
+def test_passing_run_omits_error_fields(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    _fixture(monkeypatch, source, _source_repo(source))
+    run_demo.run_arm(
+        "provider/model",
+        "governed",
+        tmp_path / "run",
+        runner=FakeRunner(),
+    )
+    result = json.loads((tmp_path / "run" / "governed.json").read_text())
+    assert "error" not in result
+    assert "error_output" not in result
+
+
+def test_failed_run_redacts_credentials_from_error_output(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    _fixture(monkeypatch, source, _source_repo(source))
+    secret = "sk-test-secret-value-12345"
+    output = f"request failed with key {secret} and Bearer abc.def-123456\n"
+    run_demo.run_arm(
+        "provider/model",
+        "governed",
+        tmp_path / "run",
+        runner=FakeRunner(fail=True, stderr=output),
+    )
+    result = json.loads((tmp_path / "run" / "governed.json").read_text())
+    assert secret not in result["error_output"]
+    assert "abc.def-123456" not in result["error_output"]
+    assert "[redacted]" in result["error_output"]
 
 
 def test_main_requires_model():

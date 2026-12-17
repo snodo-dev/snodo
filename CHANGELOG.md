@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Keep the end of a failed demo run's captured output in the record and shorten the long task text in its error command echo. Fixes #1788
 - Record the demo halt reason and served model names alongside the halt type and requested model. Fixes #1787
 - Read the real elapsed time into demo records from the nested cost duration or task timestamps. Fixes #1786
 - Summarize the demo runs from their saved records under `demo/results/summary.md`. Fixes #1785
