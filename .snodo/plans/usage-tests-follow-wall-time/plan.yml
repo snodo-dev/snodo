@@ -1,0 +1,14 @@
+intent: The full-suite gate fails eight usage-table tests that still expect the old
+  header and the old n/a time cell after the coder usage-row plan changed both. Bring
+  those tests in line with the shipped output.
+name: usage-tests-follow-wall-time
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_logs_usage_tests_follow_wall_time
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_task_and_recon_usage_tests_follow_wall_time
