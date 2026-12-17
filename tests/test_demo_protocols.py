@@ -38,7 +38,7 @@ def test_both_protocols_parse_as_yaml():
     assert isinstance(yaml.safe_load(demo_protocols.bare_protocol_text()), dict)
 
 
-def test_governed_equals_shipped_template_without_added_limits():
+def test_governed_equals_shipped_template():
     template = (
         ROOT
         / "packages"
