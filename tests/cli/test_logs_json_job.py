@@ -64,14 +64,14 @@ def test_plan_job_json_reads_its_usage(tmp_path, capsys):
     assert data["totals"]["input_tokens"] == 7
 
 
-def test_job_json_without_usage_has_empty_rows_and_zero_totals(tmp_path, capsys):
+def test_job_json_without_usage_has_empty_rows_and_unknown_model_time(tmp_path, capsys):
     result, data = _invoke(tmp_path, "j_empty", {"status": "completed"}, capsys)
     assert result == 0
     assert data["usage"] == []
     assert data["by_role"] == []
     assert data["totals"] == {
         "input_tokens": 0, "output_tokens": 0,
-        "model_call_time_seconds": 0.0, "calls": 0,
+        "model_call_time_seconds": None, "calls": 0,
     }
 
 

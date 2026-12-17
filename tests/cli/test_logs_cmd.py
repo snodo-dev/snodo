@@ -139,7 +139,7 @@ def test_task_job_text_logs_end_with_ordered_usage_including_failed_calls(capsys
     out = capsys.readouterr().out
     assert out.startswith("job output\n")
     assert out.endswith(
-        "Usage: role | input tokens | output tokens | model time | output tok/s\n"
+        "Usage: role | input tokens | output tokens | model time / wall time | output tok/s\n"
         "validator:adr: 15 | 3 | 1.5s | 2.0 C\n"
         "coder: 20 | 4 | 2.0s | 2.0 C\n"
         "total: 35 | 7 | 3.5s | 2.0 C\n"
@@ -1288,7 +1288,7 @@ def test_recon_usage_summary_includes_failed_agent_as_unknown(capsys):
     output = capsys.readouterr().out
     assert "model-a: 10 | 4 | 1.0s | 4.0 C" in output
     assert "model-b: 20 | 6 | 2.0s | 3.0 C" in output
-    assert "model-c: n/a | n/a | n/a | n/a" in output
+    assert "model-c: n/a | n/a | — | n/a" in output
     assert "total: 30 | 10 | 9.0s |" in output
 
 
@@ -1297,7 +1297,7 @@ def test_recon_usage_summary_with_no_usage_is_not_zero(capsys):
 
     _print_recon_usage([], {"created_at": 2, "completed_at": 7})
     assert capsys.readouterr().out.splitlines() == [
-        "Usage: role | input tokens | output tokens | model time | output tok/s",
+        "Usage: role | input tokens | output tokens | model time / wall time | output tok/s",
         "total: n/a | n/a | 5.0s | n/a",
     ]
 
@@ -1315,7 +1315,7 @@ def test_recon_usage_summary_skips_malformed_records_and_shows_unknown_values(ca
 
     output = capsys.readouterr().out
     assert "model-a: 8 | 3 | 1.0s | 3.0 C" in output
-    assert "unknown: n/a | n/a | n/a | n/a" in output
+    assert "unknown: n/a | n/a | — | n/a" in output
     assert "total: 8 | 3 | 1.0s |" in output
 
 
