@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,32 @@ def _number(value: Any) -> int | float | None:
         if isinstance(value, (int, float)) and not isinstance(value, bool)
         else None
     )
+
+
+def _elapsed(start: Any, end: Any) -> float | None:
+    numeric_start, numeric_end = _number(start), _number(end)
+    if numeric_start is not None and numeric_end is not None:
+        return max(0.0, float(numeric_end) - float(numeric_start))
+    if isinstance(start, str) and isinstance(end, str):
+        try:
+            delta = datetime.fromisoformat(end) - datetime.fromisoformat(start)
+        except (TypeError, ValueError):
+            return None
+        return max(0.0, delta.total_seconds())
+    return None
+
+
+def _wall_seconds(state: dict[str, Any]) -> int | float | None:
+    for key in ("wall_seconds", "duration_seconds"):
+        value = _number(state.get(key))
+        if value is not None:
+            return value
+    cost = state.get("cost")
+    if isinstance(cost, dict):
+        value = _number(cost.get("duration_seconds"))
+        if value is not None:
+            return value
+    return _elapsed(state.get("started_at"), state.get("completed_at"))
 
 
 def build_record(
@@ -101,9 +128,7 @@ def build_record(
     record = empty | {
         "outcome": outcome,
         "halt_type": halt_type,
-        "wall_seconds": _number(
-            state.get("wall_seconds", state.get("duration_seconds"))
-        ),
+        "wall_seconds": _wall_seconds(state),
         "input_tokens": totals.get("input_tokens")
         if token_known["input_tokens"]
         else None,

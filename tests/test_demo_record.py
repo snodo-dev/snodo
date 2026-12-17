@@ -78,3 +78,93 @@ def test_new_task_id_found_from_before_and_after_listings():
         find_new_task_id(["old"], ["old"])
     with pytest.raises(ValueError, match="found 2"):
         find_new_task_id([], ["one", "two"])
+
+
+def test_wall_seconds_reads_nested_cost_duration(tmp_path):
+    record = _state(
+        tmp_path, "task-1", {"status": "completed", "cost": {"duration_seconds": 125.5}}
+    )
+    assert record["wall_seconds"] == 125.5
+
+
+def test_wall_seconds_computes_from_timestamps(tmp_path):
+    record = _state(
+        tmp_path,
+        "task-1",
+        {"status": "completed", "started_at": 1000.0, "completed_at": 1125.5},
+    )
+    assert record["wall_seconds"] == 125.5
+
+
+def test_wall_seconds_computes_from_iso_timestamps(tmp_path):
+    record = _state(
+        tmp_path,
+        "task-1",
+        {
+            "status": "completed",
+            "started_at": "2026-12-16T10:00:00+00:00",
+            "completed_at": "2026-12-16T10:02:05.500000+00:00",
+        },
+    )
+    assert record["wall_seconds"] == 125.5
+
+
+def test_wall_seconds_prefers_recorded_durations_over_timestamps(tmp_path):
+    record = _state(
+        tmp_path,
+        "task-1",
+        {
+            "status": "completed",
+            "wall_seconds": 10,
+            "duration_seconds": 20,
+            "cost": {"duration_seconds": 30},
+            "started_at": 1000.0,
+            "completed_at": 1040.0,
+        },
+    )
+    assert record["wall_seconds"] == 10
+    record = _state(
+        tmp_path,
+        "task-2",
+        {
+            "status": "completed",
+            "duration_seconds": 20,
+            "cost": {"duration_seconds": 30},
+            "started_at": 1000.0,
+            "completed_at": 1040.0,
+        },
+    )
+    assert record["wall_seconds"] == 20
+    record = _state(
+        tmp_path,
+        "task-3",
+        {
+            "status": "completed",
+            "cost": {"duration_seconds": 30},
+            "started_at": 1000.0,
+            "completed_at": 1040.0,
+        },
+    )
+    assert record["wall_seconds"] == 30
+
+
+def test_wall_seconds_malformed_timestamp_is_null(tmp_path):
+    record = _state(
+        tmp_path,
+        "task-1",
+        {
+            "status": "completed",
+            "started_at": "not-a-timestamp",
+            "completed_at": "2026-12-16T10:00:00+00:00",
+        },
+    )
+    assert record["wall_seconds"] is None
+
+
+def test_wall_seconds_unfinished_run_is_null(tmp_path):
+    record = _state(
+        tmp_path,
+        "task-1",
+        {"status": "running", "started_at": 1000.0, "cost": {"duration_seconds": None}},
+    )
+    assert record["wall_seconds"] is None
