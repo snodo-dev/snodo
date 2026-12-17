@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Check in one explicit protocol file per demo arm under `demo/arms`, recording the coder and validator limits earlier runs inherited from operator config. Fixes #1796
 - Run CI tests on Python 3.12 for every push and pull request, add Python 3.13 on main and a weekly schedule, and cancel superseded runs except on main. Fixes #1795
 
 ## [0.34.6] — 2026-12-17
