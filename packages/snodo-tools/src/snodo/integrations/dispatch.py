@@ -71,7 +71,7 @@ def dispatch_operation(
         selected = [t for t in configured if t.get("enabled", True)]
         if not selected:
             raise IntegrationDispatchError(
-                f"No enabled {category} integration targets; configure integrations in the protocol section."
+                f"No enabled {category} integration targets; configure integrations in the protocol's integrations section (the protocol section) or in this project's entries in the integrations file (`integrations.yml`) in the snodo home."
             )
 
     results = []

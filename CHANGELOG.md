@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 - Read integration targets from a user-level `integrations.yml` in the snodo home, matched by canonical project id, keeping protocol targets as shared defaults. Fixes #1779
+- Point integration setup hints at both the protocol and the user file. Fixes #1780
 
 ## [0.34.5] — 2026-12-16
 - Raise the marimo floor to 0.23.9 to clear the Scorecard vulnerabilities alert. Fixes #1778

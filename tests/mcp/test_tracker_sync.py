@@ -158,8 +158,11 @@ def test_missing_plan_is_whole_call_error(tmp_path, monkeypatch):
 
 def test_no_tracker_targets_is_clear_error(tmp_path, monkeypatch):
     root = _project(tmp_path, monkeypatch, [])
-    with pytest.raises(ValueError, match="No tracker integration targets"):
+    with pytest.raises(ValueError, match="No tracker integration targets") as excinfo:
         tracker_sync.sync_trackers(root, "release")
+    message = str(excinfo.value)
+    assert "protocol's integrations section" in message
+    assert "integrations file (`integrations.yml`) in the snodo home" in message
 
 
 def test_configured_secret_never_appears_in_failure(tmp_path, monkeypatch):

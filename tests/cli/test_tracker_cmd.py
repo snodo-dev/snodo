@@ -69,6 +69,8 @@ def test_no_targets_and_dry_run(tmp_path, monkeypatch):
     _project(tmp_path, monkeypatch)
     result = CliRunner().invoke(tracker_cmd.app, ["release"])
     assert result.exit_code and "integrations" in result.output and "snodo plugin install" in result.output
+    assert "protocol's integrations section" in result.output
+    assert "integrations file (`integrations.yml`) in the snodo home" in result.output
     protocol = tmp_path / ".snodo" / "protocol.yml"
     data = yaml.safe_load(protocol.read_text())
     data["integrations"] = [_target()]
