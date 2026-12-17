@@ -1,0 +1,26 @@
+{
+  "tasks": {
+    "1.1_coder_row_names_served_model": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c9c7d92550ce9ed2"
+    },
+    "2.1_unknown_time_dash_and_wall_time": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7055b686cca8f8dd"
+    },
+    "3.1_usage_table_refreshes_while_running": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b37e920228838e49"
+    }
+  },
+  "integration": {
+    "branch": "plan/coder-usage-row/integration",
+    "base_sha": "3f04ad083708b60fde1f4cc67c4ca621ab5b7ae6"
+  }
+}

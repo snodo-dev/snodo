@@ -1,0 +1,19 @@
+intent: 'The usage table should describe the coder run truthfully: the model that
+  served it, its time labelled as wall time with a dash when unknown, and a table
+  that keeps updating while the task runs.'
+name: coder-usage-row
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_coder_row_names_served_model
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_unknown_time_dash_and_wall_time
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_usage_table_refreshes_while_running
