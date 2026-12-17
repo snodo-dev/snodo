@@ -8,7 +8,7 @@ prevents directory traversal attacks.
 
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 import functools
 import os
 import re
@@ -114,6 +114,83 @@ class PathValidationError(Exception):
     """Raised when path validation fails."""
 
 
+class _ReadCoverage:
+    """Per-workspace-session record of which existing files were read in full.
+
+    Owned and populated by WorkspaceMCP itself: full reads and line-range
+    reads are recorded here, and write_file consults this record before it
+    replaces an existing file.  A full read, or ranges that together span the
+    file's whole line count, count as complete; a partial read does not.
+
+    This guard covers the in-process coder only: it reads through
+    WorkspaceMCP and the executor writes through WorkspaceMCP.write_file.
+    Host-CLI coders edit in place through their own tools, so this boundary
+    does not see those writes; the diff backstop in the next wave covers
+    that path.
+    """
+
+    def __init__(self) -> None:
+        self._full: Set[str] = set()
+        self._ranges: Dict[str, List[Tuple[int, int]]] = {}
+
+    def reset(self) -> None:
+        self._full.clear()
+        self._ranges.clear()
+
+    def record_full(self, path: str) -> None:
+        self._full.add(path)
+        self._ranges.pop(path, None)
+
+    def record_range(self, path: str, start: int, end: int, line_count: int) -> None:
+        if path in self._full:
+            return
+        if line_count == 0 and start <= 1:
+            self._full.add(path)
+            return
+        if end < start or start > line_count:
+            return
+        lo = max(1, start)
+        hi = min(end, line_count)
+        if lo > hi:
+            return
+        self._ranges.setdefault(path, []).append((lo, hi))
+
+    def is_complete(self, path: str, line_count: int) -> bool:
+        if path in self._full:
+            return True
+        if line_count <= 0:
+            return False
+        ranges = self._ranges.get(path)
+        if not ranges:
+            return False
+        cursor = 1
+        for lo, hi in sorted(ranges):
+            if lo > cursor:
+                return False
+            if hi >= cursor:
+                cursor = hi + 1
+            if cursor > line_count:
+                return True
+        return cursor > line_count
+
+    def seen(self, path: str, line_count: int) -> Tuple[int, List[Tuple[int, int]]]:
+        """Return (distinct lines seen, merged 1-based ranges within the file)."""
+        if path in self._full:
+            return line_count, [(1, line_count)] if line_count > 0 else []
+        merged: List[Tuple[int, int]] = []
+        for lo, hi in sorted(self._ranges.get(path, [])):
+            lo = max(1, lo)
+            hi = min(hi, line_count)
+            if lo > hi:
+                continue
+            if merged and lo <= merged[-1][1] + 1:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
+            else:
+                merged.append((lo, hi))
+        count = sum(hi - lo + 1 for lo, hi in merged)
+        return count, merged
+
+
 def _declaration_scoped(method):
     """Run a read tool inside one git-declaration snapshot.
 
@@ -163,6 +240,9 @@ class WorkspaceMCP:
         self._git_repo_checked = False
         self._repo_prefix: Optional[Path] = None
         self._local = threading.local()
+        # Per-session read coverage, owned here so writes are authorised by
+        # what actually passed through this workspace's read tools.
+        self._read_coverage = _ReadCoverage()
     
     def validate_path(self, path: str, for_mutation: bool = False) -> Path:
         """Validate that path is within project root.
@@ -382,6 +462,55 @@ class WorkspaceMCP:
             self._repo_prefix = None
         return repo
     
+    def reset_read_coverage(self) -> None:
+        """Clear recorded reads so a fresh attempt starts with none."""
+        self._read_coverage.reset()
+
+    def _read_key(self, validated_path: Path) -> str:
+        return validated_path.relative_to(self.project_root).as_posix()
+
+    def _blind_write_message(self, path: str, key: str, line_count: int) -> str:
+        seen, ranges = self._read_coverage.seen(key, line_count)
+        if seen <= 0:
+            seen_desc = (
+                f"none of its {line_count} lines were read"
+                if line_count > 0 else "its content was never read"
+            )
+        else:
+            range_desc = ", ".join(f"{lo}-{hi}" for lo, hi in ranges)
+            seen_desc = (
+                f"only {seen} of {line_count} lines were read (lines {range_desc})"
+            )
+        return (
+            f"Refusing to replace existing file '{path}' with a whole-file write: "
+            f"{seen_desc}. Read it in full first with read_file(path='{path}'), "
+            "or make a targeted edit instead of a whole-file replacement."
+        )
+
+    def blind_write_refusals(self, files: List[Any]) -> Dict[str, str]:
+        """Return {path: refusal} for whole-file writes that would be blind."""
+        refusals: Dict[str, str] = {}
+        for item in files:
+            if not isinstance(item, dict) or item.get("action", "write") != "write":
+                continue
+            path = item.get("path")
+            if not isinstance(path, str) or not path:
+                continue
+            try:
+                validated = self.validate_path(path, for_mutation=True)
+            except PathValidationError:
+                continue
+            if not validated.exists() or not validated.is_file():
+                continue
+            key = self._read_key(validated)
+            try:
+                line_count = len(validated.read_text(errors="replace").splitlines())
+            except OSError:
+                continue
+            if not self._read_coverage.is_complete(key, line_count):
+                refusals[path] = self._blind_write_message(path, key, line_count)
+        return refusals
+
     @_declaration_scoped
     def read_file(self, path: str) -> str:
         """Read file content.
@@ -405,7 +534,9 @@ class WorkspaceMCP:
         if not validated_path.is_file():
             raise ValueError(f"Path is not a file: {path}")
         
-        return validated_path.read_text()
+        content = validated_path.read_text()
+        self._read_coverage.record_full(self._read_key(validated_path))
+        return content
     
     @_declaration_scoped
     def read_file_lines(self, path: str, start: int, end: int) -> str:
@@ -439,6 +570,9 @@ class WorkspaceMCP:
         
         lines = validated_path.read_text().splitlines()
         selected = lines[start - 1:end]
+        self._read_coverage.record_range(
+            self._read_key(validated_path), start, end, len(lines)
+        )
         return "\n".join(selected)
     
     def write_file(self, path: str, content: str) -> bool:
@@ -456,12 +590,24 @@ class WorkspaceMCP:
             PermissionError: If file cannot be written
         """
         validated_path = self.validate_path(path, for_mutation=True)
+        key = self._read_key(validated_path)
+        if validated_path.exists() and validated_path.is_file():
+            try:
+                line_count = len(validated_path.read_text(errors="replace").splitlines())
+            except OSError:
+                line_count = 0
+            if not self._read_coverage.is_complete(key, line_count):
+                raise PathValidationError(
+                    self._blind_write_message(path, key, line_count)
+                )
         
         # Create parent directories if needed
         validated_path.parent.mkdir(parents=True, exist_ok=True)
         
         # Write file
         validated_path.write_text(content)
+        # The session now knows the file's complete content.
+        self._read_coverage.record_full(key)
         
         return True
 

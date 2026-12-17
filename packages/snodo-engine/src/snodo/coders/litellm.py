@@ -351,6 +351,9 @@ Return ONLY the JSON array, no other text.
         retried_free_text = False
         finish_reason = None
         start_time = time.monotonic()
+        # Fresh attempt: clear the workspace tool layer's own read coverage so
+        # prior attempts and validator reads never authorise this coder's writes.
+        getattr(workspace, "reset_read_coverage", lambda: None)()
         read_tracker = ReadMemoryTracker(getattr(workspace, "project_root", None))
         accumulated_files: Dict[str, Dict[str, Any]] = {}
         test_governing_mutations: Dict[str, Dict[str, str]] = {}
@@ -460,6 +463,9 @@ Return ONLY the JSON array, no other text.
                         files_list = self._extract_submit_files(tc)
                         if files_list is not None and files_list:
                             refusals = implausible_rewrite_feedback(files_list, workspace, prompt)
+                            blind = getattr(workspace, "blind_write_refusals", lambda _: {})(files_list)
+                            if isinstance(blind, dict) and read_tracker.file_ranges:
+                                refusals.update(blind)
                             accepted_files = [f for f in files_list if not isinstance(f, dict) or f.get("path") not in refusals]
                             for f in accepted_files:
                                 if isinstance(f, dict) and "path" in f:
@@ -482,8 +488,8 @@ Return ONLY the JSON array, no other text.
                             staged_count = len(files_list)
                             total_count = len(accumulated_files)
                             result = (
-                                f"Refused implausibly short rewrite(s): {refusals}. Re-read each file completely, or edit only the intended region. "
-                                "For an intentional whole-file replacement, include acknowledge_short_rewrite: true on that file."
+                                f"Refused rewrite(s): {refusals}. Re-read each refused file in full, or make a targeted edit instead of a whole-file replacement. "
+                                "For an intentional whole-file replacement of a file you did read in full, include acknowledge_short_rewrite: true on that file."
                                 if refusals else
                                 f"Staged {staged_count} file operation(s). Total accumulated across turns: {total_count} file(s). "
                                 f"You may call submit_files again to stage additional or updated files, or finish when complete."
