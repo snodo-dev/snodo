@@ -1,0 +1,20 @@
+intent: 'Make the demo run records tell the full story: the real elapsed time of a
+  run, the specific reason a run halted, which model the provider reported serving
+  it, and the end of the output when a run fails. The scikit-learn-26194 re-runs showed
+  all four gaps.'
+name: demo-harness-fixes
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_record_wall_seconds
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_record_halt_reason_and_served_model
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_keep_failed_run_output
