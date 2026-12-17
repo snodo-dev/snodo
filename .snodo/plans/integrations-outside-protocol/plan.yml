@@ -1,0 +1,21 @@
+intent: Keep per-person integration settings (a tracker's site address and project
+  key) out of the tracked protocol. Integration targets can come from an integrations
+  file in the snodo home, matched to the project by its canonical project name, with
+  the protocol's own list kept as an optional shared default.
+name: integrations-outside-protocol
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_user_integrations_file
+  - 1.2_integration_hints
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_link_integrations_file
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_document_integration_settings

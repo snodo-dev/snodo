@@ -1,0 +1,32 @@
+{
+  "tasks": {
+    "1.1_user_integrations_file": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "71d7cac21ad4e1c4"
+    },
+    "1.2_integration_hints": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4135009e20b6f734"
+    },
+    "2.1_link_integrations_file": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f98ed5c6bfa590c6"
+    },
+    "3.1_document_integration_settings": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8c939cea169329fd"
+    }
+  },
+  "integration": {
+    "branch": "plan/integrations-outside-protocol/integration",
+    "base_sha": "863e777577d4a501ab6462a8431a204e51cda920"
+  }
+}
