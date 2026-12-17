@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Name the model that served an in-place coder run in its usage row, keeping the requested model beside it. Fixes #1790
 - Let a whole-file write whose content matches the file on disk through the blind-overwrite guard. Fixes #1789
 - Keep the end of a failed demo run's captured output in the record and shorten the long task text in its error command echo. Fixes #1788
 - Record the demo halt reason and served model names alongside the halt type and requested model. Fixes #1787

@@ -55,12 +55,14 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
 
     def __init__(self, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
-        self.last_usage: dict[str, Optional[int | float]] = self._empty_usage()
+        self.last_usage: dict[str, Optional[int | float | str]] = self._empty_usage()
         self._last_tool_line: Optional[str] = None
         self._tool_line_count = 0
+        self._processed_output_lines = 0
+        self._parsed_returned_stdout = False
 
     @staticmethod
-    def _empty_usage() -> dict[str, Optional[int | float]]:
+    def _empty_usage() -> dict[str, Optional[int | float | str]]:
         return {
             "input_tokens": None,
             "output_tokens": None,
@@ -68,6 +70,8 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
             "cache_read_tokens": None,
             "cache_write_tokens": None,
             "cost": None,
+            "served_model": None,
+            "provider": None,
         }
 
     def run_prompt(
@@ -170,6 +174,8 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
         self.last_usage = self._empty_usage()
         self._last_tool_line = None
         self._tool_line_count = 0
+        self._processed_output_lines = 0
+        self._parsed_returned_stdout = False
 
     def _finish_tool_line_run(self) -> str:
         count_line = f"  (x{self._tool_line_count})" if self._tool_line_count > 1 else ""
@@ -177,8 +183,56 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
         self._tool_line_count = 0
         return count_line
 
+    @classmethod
+    def _provider_and_model(cls, event: dict) -> tuple[Optional[str], Optional[str]]:
+        """Extract the provider and model an event reports serving the run."""
+        provider: Optional[str] = None
+        model: Optional[str] = None
+
+        def read(obj: Any, depth: int = 0) -> None:
+            nonlocal provider, model
+            if not isinstance(obj, dict) or depth > 5 or obj.get("role") == "user":
+                return
+            for key in ("providerID", "providerId", "provider_id", "provider"):
+                value = obj.get(key)
+                if isinstance(value, str) and value.strip():
+                    provider = value.strip()
+            for key in ("modelID", "modelId", "model_id", "served_model", "model"):
+                value = obj.get(key)
+                if isinstance(value, str) and value.strip():
+                    model = value.strip()
+                elif isinstance(value, dict):
+                    read_model_ref(value)
+            for key in ("part", "info", "properties", "message"):
+                value = obj.get(key)
+                if isinstance(value, dict):
+                    read(value, depth + 1)
+
+        def read_model_ref(ref: dict) -> None:
+            nonlocal provider, model
+            for key in ("providerID", "providerId", "provider_id", "provider"):
+                value = ref.get(key)
+                if isinstance(value, str) and value.strip():
+                    provider = value.strip()
+            for key in ("modelID", "modelId", "model_id", "served_model", "model", "id"):
+                value = ref.get(key)
+                if isinstance(value, str) and value.strip():
+                    model = value.strip()
+
+        read(event)
+        return provider, model
+
+    def _observe_event(self, event: dict) -> None:
+        """Collect the served model and provider from one structured event."""
+        provider, model = self._provider_and_model(event)
+        if model:
+            self.last_usage["served_model"] = model
+        if provider:
+            self.last_usage["provider"] = provider
+
     def _process_output_line(self, line: str) -> str:
         """Collect JSON usage events and turn event lines into readable output."""
+        self._processed_output_lines += 1
         try:
             event = json.loads(line)
         except (TypeError, ValueError):
@@ -190,6 +244,7 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
             prefix = self._finish_tool_line_run()
             return f"{prefix}\n{rendered}" if prefix else rendered
 
+        self._observe_event(event)
         if event.get("type") in {"tool", "tool_use"}:
             part = event.get("part") or {}
             tool = part.get("tool", "tool")
@@ -242,6 +297,23 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
 
     def _format_output_tail_stdout(self, stdout: str) -> str:
         """Replace structured stream events with their human-readable text."""
+        # A test or alternate invocation seam may return the completed output
+        # without streaming it through _process_output_line. Observe those
+        # events once so usage and served-model attribution still see them.
+        if (
+            self._processed_output_lines == 0
+            and not self._parsed_returned_stdout
+            and stdout.strip()
+        ):
+            self._parsed_returned_stdout = True
+            for line in stdout.splitlines():
+                try:
+                    event = json.loads(line)
+                except (TypeError, ValueError):
+                    continue
+                if not isinstance(event, dict):
+                    continue
+                self._observe_event(event)
         rendered = []
         last_tool_line: Optional[str] = None
         tool_line_count = 0

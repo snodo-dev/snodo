@@ -172,12 +172,12 @@ class TestJsonOutputUsage:
         "lines, expected",
         [
             ([{"type": "step_finish", "part": {"cost": 0.25, "tokens": {"input": 10, "output": 4, "reasoning": 2, "cache": {"read": 3, "write": 1}}}}],
-             {"input_tokens": 10, "output_tokens": 4, "reasoning_tokens": 2, "cache_read_tokens": 3, "cache_write_tokens": 1, "cost": 0.25}),
+             {"input_tokens": 10, "output_tokens": 4, "reasoning_tokens": 2, "cache_read_tokens": 3, "cache_write_tokens": 1, "cost": 0.25, "served_model": None, "provider": None}),
             ([{"type": "step_finish", "part": {"cost": 0.25, "tokens": {"input": 10, "output": 4, "cache": {"read": 3, "write": 1}}}},
               {"type": "step_finish", "part": {"cost": 0.5, "tokens": {"input": 2, "output": 8, "cache": {"read": 5, "write": 2}}}}],
-             {"input_tokens": 12, "output_tokens": 12, "reasoning_tokens": None, "cache_read_tokens": 8, "cache_write_tokens": 3, "cost": 0.75}),
+             {"input_tokens": 12, "output_tokens": 12, "reasoning_tokens": None, "cache_read_tokens": 8, "cache_write_tokens": 3, "cost": 0.75, "served_model": None, "provider": None}),
             ([{"type": "text", "part": {"text": "hello"}}],
-             {"input_tokens": None, "output_tokens": None, "reasoning_tokens": None, "cache_read_tokens": None, "cache_write_tokens": None, "cost": None}),
+             {"input_tokens": None, "output_tokens": None, "reasoning_tokens": None, "cache_read_tokens": None, "cache_write_tokens": None, "cost": None, "served_model": None, "provider": None}),
         ],
     )
     def test_accumulates_step_finish_usage(self, tmp_path, lines, expected):
@@ -193,6 +193,26 @@ class TestJsonOutputUsage:
     def test_malformed_line_passes_through(self, tmp_path):
         adapter = OpenCodeCLIAdapter(model="", workspace=tmp_path)
         assert adapter._process_output_line("not-json\n") == "not-json"
+
+    @pytest.mark.parametrize("line", [
+        {"type": "step_finish", "part": {
+            "cost": 0.1, "tokens": {"input": 1, "output": 2},
+            "providerID": "anthropic", "modelID": "claude-sonnet-4-5",
+        }},
+        {"type": "message.updated", "properties": {"info": {
+            "role": "assistant", "providerID": "anthropic",
+            "modelID": "claude-sonnet-4-5",
+        }}},
+        {"type": "step_start", "part": {
+            "model": {"providerID": "anthropic", "modelID": "claude-sonnet-4-5"},
+        }},
+    ])
+    def test_event_names_provider_and_served_model(self, tmp_path, line):
+        adapter = OpenCodeCLIAdapter(model="", workspace=tmp_path)
+        adapter._begin_subprocess_run()
+        adapter._process_output_line(json.dumps(line))
+        assert adapter.last_usage["provider"] == "anthropic"
+        assert adapter.last_usage["served_model"] == "claude-sonnet-4-5"
 
 
 # ========== GIT-DIFF READBACK ==========

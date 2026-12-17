@@ -283,8 +283,15 @@ def record_inplace_coder_run(
 
     What is measured (and labelled as such):
     - ``duration_ms``: wall-clock duration of the subprocess / HTTP session
-    - ``model``: the model string the CLI was asked to use (may be ``""`` when
-      the operator did not specify one — the tool then uses its own default)
+    - ``model``: the model the CLI reported serving the run when it reported
+      one, otherwise the model string the CLI was asked to use (which may be
+      ``""`` when the operator did not specify one — the tool then uses its
+      own default)
+    - ``requested_model``: the model string the CLI was asked to use, kept
+      beside ``model`` so a mismatch can be seen
+    - ``served_model``: the model the CLI reported serving, or ``None`` when
+      the output carried nothing usable
+    - ``provider``: the provider the CLI reported serving the run, or ``None``
 
     Usage supplied by a CLI adapter is recorded only for fields that adapter
     directly observed; all other usage remains null. OpenCode CLI reports its
@@ -300,13 +307,28 @@ def record_inplace_coder_run(
     This function never raises; attribution must not crash the engine loop.
     """
     usage = usage or {}
+    requested_model = model
+    served_model = usage.get("served_model")
+    if not isinstance(served_model, str) or not served_model.strip():
+        served_model = None
+    else:
+        served_model = served_model.strip()
+    provider = usage.get("provider")
+    if not isinstance(provider, str) or not provider.strip():
+        provider = None
+    else:
+        provider = provider.strip()
+    # The usage row names what actually served the run when the adapter
+    # observed it, and falls back to the requested model otherwise.
+    model = served_model or requested_model
     record: dict = {
         "timestamp": time.time(),
         "source": "inplace_coder",
-        "provider": None,
+        "provider": provider,
         "coder": coder,
         "role": "coder",
         "model": model,
+        "requested_model": requested_model,
         "duration_ms": duration_ms,
         "input_tokens": usage.get("input_tokens"),
         "output_tokens": usage.get("output_tokens"),
@@ -317,7 +339,7 @@ def record_inplace_coder_run(
         "outcome": outcome,
         # Compatibility fields not exposed in the in-place usage contract.
         "cost": usage.get("cost"),
-        "served_model": usage.get("served_model"),
+        "served_model": served_model,
         "prompt_tokens": None,
         "completion_tokens": None,
         "total_tokens": None,
@@ -327,11 +349,17 @@ def record_inplace_coder_run(
             + (["model"] if model else [])
             + [
                 key
-                for key in (
-                    "input_tokens", "output_tokens", "reasoning_tokens",
-                    "cache_read_tokens", "cache_write_tokens", "cost", "served_model",
+                for key, value in (
+                    ("input_tokens", usage.get("input_tokens")),
+                    ("output_tokens", usage.get("output_tokens")),
+                    ("reasoning_tokens", usage.get("reasoning_tokens")),
+                    ("cache_read_tokens", usage.get("cache_read_tokens")),
+                    ("cache_write_tokens", usage.get("cache_write_tokens")),
+                    ("cost", usage.get("cost")),
+                    ("served_model", served_model),
+                    ("provider", provider),
                 )
-                if usage.get(key) is not None
+                if value is not None
             ]
             + (["timed_out"] if timed_out else [])
         ),

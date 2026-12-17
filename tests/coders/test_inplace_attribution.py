@@ -140,8 +140,89 @@ class TestInPlaceCoderAttribution:
         assert record["task_id"] == task_id
         assert record["coder"] == "opencode-cli"
         assert record["model"] == "opencode-cli/claude-3-5-sonnet"
+        assert record["requested_model"] == "opencode-cli/claude-3-5-sonnet"
+        assert record["served_model"] is None
+        assert record["provider"] is None
         assert record["cost"] is None
         assert "duration_ms" in record["measured"]
+
+    def test_opencode_cli_run_names_served_model_from_events(self, temp_workspace: Path, monkeypatch):
+        """The usage row names the served model and keeps the requested model visible."""
+        project_root = temp_workspace.parent
+        task_id = "task_inplace_opencode_served_01"
+        _setup_task_dir(project_root, task_id)
+
+        monkeypatch.setenv("SNODO_PROJECT_ROOT", str(project_root))
+
+        requested = "opencode-cli/claude-3-5-sonnet"
+        adapter = OpenCodeCLIAdapter(model=requested, workspace=temp_workspace)
+        spec = TaskSpec(
+            description="Implement feature served",
+            constraints=[],
+            project_context={"task_id": task_id},
+        )
+        events = [
+            {"type": "step_finish", "part": {
+                "cost": 0.25,
+                "tokens": {"input": 10, "output": 4},
+                "providerID": "anthropic",
+                "modelID": "claude-sonnet-4-5",
+            }},
+            {"type": "text", "part": {"text": "done"}},
+        ]
+
+        def fake_run(argv, project_root, **kwargs):
+            (temp_workspace / "feature_served.py").write_text("def served(): return 1\n")
+            stdout = "\n".join(json.dumps(event) for event in events) + "\n"
+            return subprocess.CompletedProcess(args=argv, returncode=0, stdout=stdout, stderr="")
+
+        with mock.patch.object(adapter, "_run_subprocess", side_effect=fake_run):
+            adapter.implement(spec)
+
+        state_path = project_root / ".snodo" / "tasks" / task_id / "state.json"
+        record = json.loads(state_path.read_text())["usage"][0]
+        assert record["model"] == "claude-sonnet-4-5"
+        assert record["served_model"] == "claude-sonnet-4-5"
+        assert record["requested_model"] == requested
+        assert record["provider"] == "anthropic"
+        assert "served_model" in record["measured"]
+        assert "provider" in record["measured"]
+
+    def test_opencode_cli_run_without_reported_model_keeps_requested(self, temp_workspace: Path, monkeypatch):
+        """A run whose events name no model keeps the requested model as before."""
+        project_root = temp_workspace.parent
+        task_id = "task_inplace_opencode_no_model_01"
+        _setup_task_dir(project_root, task_id)
+
+        monkeypatch.setenv("SNODO_PROJECT_ROOT", str(project_root))
+
+        requested = "opencode-cli/claude-3-5-sonnet"
+        adapter = OpenCodeCLIAdapter(model=requested, workspace=temp_workspace)
+        spec = TaskSpec(
+            description="Implement feature plain",
+            constraints=[],
+            project_context={"task_id": task_id},
+        )
+        event = {"type": "step_finish", "part": {
+            "cost": 0.1, "tokens": {"input": 5, "output": 2},
+        }}
+
+        def fake_run(argv, project_root, **kwargs):
+            (temp_workspace / "feature_plain.py").write_text("def plain(): return 2\n")
+            return subprocess.CompletedProcess(
+                args=argv, returncode=0, stdout=json.dumps(event) + "\n", stderr="",
+            )
+
+        with mock.patch.object(adapter, "_run_subprocess", side_effect=fake_run):
+            adapter.implement(spec)
+
+        state_path = project_root / ".snodo" / "tasks" / task_id / "state.json"
+        record = json.loads(state_path.read_text())["usage"][0]
+        assert record["model"] == requested
+        assert record["served_model"] is None
+        assert record["requested_model"] == requested
+        assert record["provider"] is None
+        assert "served_model" not in record["measured"]
 
     def test_missing_coder_name_is_caught_by_conformance_test_not_run_time(self, temp_workspace: Path):
         """A subclass that forgets coder_name does not crash a committed run;
