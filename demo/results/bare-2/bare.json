@@ -1,0 +1,25 @@
+{
+  "arm": "bare",
+  "cost_source": "provider",
+  "cost_usd": 0.0,
+  "halt_type": "completed",
+  "input_tokens": 12502398,
+  "model": "m5/qwen4",
+  "outcome": "unknown",
+  "output_tokens": 52599,
+  "schema": "snodo.demo-run-record.v1",
+  "task_id": "task_55520f2fb243",
+  "validator_findings": [
+    {
+      "justification": "Criterion 1 ('ALWAYS PASS. This validator exists only to satisfy the requirement that a mode has a pre-execute val...') is a no-op gate that always passes. Criterion 2 ('Do NOT warn and do NOT block under any circumstances. Return pass. The raw issue text must reach the...') explicitly instructs not to warn or block under any circumstances and to return pass. Both criteria are satisfied.",
+      "severity": "pass",
+      "validator_id": "triage"
+    }
+  ],
+  "verification": {
+    "reason": "verification failed: [Errno 2] No such file or directory: '/Users/ylliprifti/Dev/.snodo-worktrees/demo-26194-reruns/2.1_run_bare_arm/experiments/tasks/swebench_local.jsonl'",
+    "status": "skipped"
+  },
+  "wall_seconds": null,
+  "worktree_path": "/Users/ylliprifti/snodo-demo-runs/bare-run-2/bare/.snodo-worktrees/task_55520f2fb243"
+}
