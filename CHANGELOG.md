@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Record the demo halt reason and served model names alongside the halt type and requested model. Fixes #1787
 - Read the real elapsed time into demo records from the nested cost duration or task timestamps. Fixes #1786
 - Summarize the demo runs from their saved records under `demo/results/summary.md`. Fixes #1785
 - Record three bare-arm scikit-learn-26194 demo runs on m5/qwen4 under `demo/results/bare-1`..`bare-3`. Fixes #1784

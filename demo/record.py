@@ -64,6 +64,7 @@ def build_record(
         "task_id": task_id,
         "outcome": "unknown",
         "halt_type": None,
+        "halt_reason": None,
         "wall_seconds": None,
         "input_tokens": None,
         "output_tokens": None,
@@ -71,6 +72,7 @@ def build_record(
         "cost_source": "unavailable",
         "worktree_path": None,
         "validator_findings": [],
+        "served_models": [],
     }
     if not _TASK_ID.fullmatch(task_id):
         return empty
@@ -84,6 +86,8 @@ def build_record(
         return empty
     halt = state.get("halt") or {}
     halt_type = halt.get("halt_type") or state.get("halt_type")
+    reason = halt.get("reason")
+    halt_reason = str(reason)[:1000] if reason else None
     status = state.get("status")
     if halt_type == "blocker":
         outcome = "blocked"
@@ -113,9 +117,17 @@ def build_record(
     token_known = {"input_tokens": False, "output_tokens": False}
     cost: int | float | None = None
     cost_source = "unavailable"
+    served_models: list[str] = []
     for call in usage:
         if not isinstance(call, dict):
             continue
+        served_model = call.get("served_model")
+        if (
+            isinstance(served_model, str)
+            and served_model
+            and served_model not in served_models
+        ):
+            served_models.append(served_model)
         for key in token_known:
             value = _number(call.get(key))
             if value is not None:
@@ -128,6 +140,7 @@ def build_record(
     record = empty | {
         "outcome": outcome,
         "halt_type": halt_type,
+        "halt_reason": halt_reason,
         "wall_seconds": _wall_seconds(state),
         "input_tokens": totals.get("input_tokens")
         if token_known["input_tokens"]
@@ -139,6 +152,7 @@ def build_record(
         "cost_source": cost_source,
         "worktree_path": state.get("worktree_path"),
         "validator_findings": findings,
+        "served_models": served_models,
     }
     return record
 

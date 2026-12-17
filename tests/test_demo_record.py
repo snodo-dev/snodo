@@ -168,3 +168,61 @@ def test_wall_seconds_unfinished_run_is_null(tmp_path):
         {"status": "running", "started_at": 1000.0, "cost": {"duration_seconds": None}},
     )
     assert record["wall_seconds"] is None
+
+
+def test_halt_reason_is_copied_when_present(tmp_path):
+    record = _state(
+        tmp_path,
+        "task-1",
+        {
+            "status": "failed",
+            "halt": {
+                "halt_type": "environment_error",
+                "reason": "turn budget exhausted after 40 turns",
+            },
+        },
+    )
+    assert record["halt_reason"] == "turn budget exhausted after 40 turns"
+
+
+def test_halt_reason_is_null_when_absent(tmp_path):
+    record = _state(
+        tmp_path,
+        "task-1",
+        {"status": "failed", "halt": {"halt_type": "environment_error"}},
+    )
+    assert record["halt_reason"] is None
+
+
+def test_halt_reason_is_shortened_to_a_sensible_length(tmp_path):
+    record = _state(
+        tmp_path,
+        "task-1",
+        {
+            "status": "failed",
+            "halt": {"halt_type": "environment_error", "reason": "x" * 5000},
+        },
+    )
+    assert len(record["halt_reason"]) == 1000
+
+
+def test_served_models_are_distinct_and_in_order(tmp_path):
+    record = _state(
+        tmp_path,
+        "task-1",
+        {
+            "status": "completed",
+            "usage": [
+                {"model": "requested", "served_model": "served-a"},
+                {"model": "requested", "served_model": "served-b"},
+                {"model": "requested", "served_model": "served-a"},
+                {"model": "requested", "served_model": None},
+            ],
+        },
+    )
+    assert record["served_models"] == ["served-a", "served-b"]
+
+
+def test_served_models_are_empty_without_usage(tmp_path):
+    record = _state(tmp_path, "task-1", {"status": "completed"})
+    assert record["served_models"] == []
