@@ -1,0 +1,26 @@
+{
+  "tasks": {
+    "1.1_run_governed_arm": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f9f7614bf0cb8e00"
+    },
+    "2.1_run_bare_arm": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3983f203a389e4bb"
+    },
+    "3.1_summarize_demo_runs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "97532fee2a1a512f"
+    }
+  },
+  "integration": {
+    "branch": "plan/demo-26194-reruns/integration",
+    "base_sha": "196f8b6619bb56bfffcad4a23fedab72b08cc9db"
+  }
+}

@@ -1,0 +1,19 @@
+intent: 'Re-run the scikit-learn-26194 demo with the m5/qwen4 model: three runs of
+  the governed arm and three of the bare arm, followed by a summary computed only
+  from the saved run records, so the published result rests on recorded evidence.'
+name: demo-26194-reruns
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_run_governed_arm
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_run_bare_arm
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_summarize_demo_runs
