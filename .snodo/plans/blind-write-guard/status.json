@@ -1,0 +1,20 @@
+{
+  "tasks": {
+    "1.1_refuse_blind_overwrite": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4828855da21deb65"
+    },
+    "2.1_mass_deletion_backstop": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "09317520e66d51e7"
+    }
+  },
+  "integration": {
+    "branch": "plan/blind-write-guard/integration",
+    "base_sha": "ce23c2fbfd65608040990276102c5656a865fdf0"
+  }
+}

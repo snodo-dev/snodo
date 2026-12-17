@@ -1,0 +1,14 @@
+intent: Stop a coder from silently deleting code it never read (#944). The in-process
+  coder cannot replace an existing file it only partly read, and a post-execution
+  check stops a delivery whose diff mass-deletes a file's content.
+name: blind-write-guard
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_refuse_blind_overwrite
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_mass_deletion_backstop
