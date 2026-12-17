@@ -12,6 +12,13 @@ SITE = "https://example.atlassian.net"
 PROJECT_KEY = "FICTIONAL"
 
 
+@pytest.fixture(autouse=True)
+def _isolated_snodo_home(monkeypatch, tmp_path):
+    home = tmp_path / "isolated-snodo-home"
+    home.mkdir()
+    monkeypatch.setenv("SNODO_HOME", str(home))
+
+
 def _protocol(integrations=()):
     return Protocol(
         protocol_id="test",

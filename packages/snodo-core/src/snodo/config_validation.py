@@ -91,6 +91,7 @@ class _Notifications(_StrictModel):
 class _Root(_StrictModel):
     model: StrictStr = "claude-sonnet-4-20250514"
     default_model: StrictStr | None = None
+    integrations_file: StrictStr | None = None
     providers: dict[StrictStr, _Provider] = {}
     credentials: dict[StrictStr, _Credential] = {}
     engine: _Engine = _Engine()
@@ -123,6 +124,8 @@ def validate_config(manager: ConfigManager) -> list[dict[str, str]]:
             section = str(loc[0]) if loc else "config"
             if error.get("type") == "extra_forbidden":
                 message, hint = "Unknown configuration key.", "Check the key spelling and the configuration reference."
+            elif tuple(loc) == ("integrations_file",):
+                message, hint = "integrations_file must be a path string.", "Set integrations_file to a single file path string."
             else:
                 message, hint = "Value has an invalid type or is outside its allowed range.", "Check the expected type and allowed values for this setting."
             findings.append(_finding(key_path, section, message, hint))

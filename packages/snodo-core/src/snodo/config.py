@@ -374,6 +374,23 @@ class ConfigManager:
             },
         }
 
+    def get_integrations_file(self) -> Optional[Path]:
+        """Return the configured integrations file path, or None when unset.
+
+        The path comes from the optional top-level ``integrations_file`` key in
+        config.yml. ``~`` is expanded and relative paths resolve against the
+        snodo home (this manager's config directory).
+        """
+        value = self.load().get("integrations_file")
+        if value is None:
+            return None
+        if not isinstance(value, str) or not value.strip():
+            raise ConfigError("integrations_file must be a non-empty path string")
+        path = Path(value).expanduser()
+        if not path.is_absolute():
+            path = self.config_dir / path
+        return path
+
     def get_model_selection(self) -> Optional[dict]:
         """Return the raw top-level model-selection configuration, if present."""
         config = self.load()

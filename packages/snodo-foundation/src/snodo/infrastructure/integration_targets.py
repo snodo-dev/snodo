@@ -12,6 +12,7 @@ from pydantic import ValidationError
 import snodo.paths as _paths
 import snodo.project as _project
 from snodo.compiler.models import IntegrationTarget
+from snodo.config import ConfigError, ConfigManager
 from snodo.protocols import load_protocol
 
 
@@ -52,10 +53,22 @@ def _validation_detail(error: ValidationError) -> str:
     return "; ".join(details) or "invalid target"
 
 
+def _user_targets_path(home: Path) -> Path:
+    try:
+        configured = ConfigManager(config_dir=home).get_integrations_file()
+    except ConfigError as exc:
+        raise ValueError(str(exc)) from None
+    if configured is None:
+        return home / "integrations.yml"
+    if not configured.exists():
+        raise ValueError(f"Configured integrations file does not exist: {configured}")
+    return configured
+
+
 def _load_user_targets(
     project_root: str | Path, category: str
 ) -> list[IntegrationTarget]:
-    user_path = resolve_home() / "integrations.yml"
+    user_path = _user_targets_path(resolve_home())
     if not user_path.exists():
         return []
 
@@ -125,10 +138,13 @@ def load_integration_targets(
     """Return merged integration targets for *category* as dispatcher-ready mappings.
 
     Targets come from two sources. The project protocol's ``integrations`` list
-    provides shared defaults. A user-level ``integrations.yml`` in the snodo home
+    provides shared defaults. A user-level integrations file in the snodo home
     (from ``resolve_home()``) may supply targets for the project whose canonical
-    id (from ``get_project_id()``) matches an entry's ``project_name``. A missing
-    user file changes nothing.
+    id (from ``get_project_id()``) matches an entry's ``project_name``. The file
+    defaults to ``integrations.yml``; ``integrations_file`` in ``config.yml``
+    names another path (with ``~`` expanded and relative paths resolved against
+    the snodo home). A missing default file changes nothing; a configured path
+    that does not exist is an error.
 
     Entries are matched by (category, plugin, name). A user entry replaces the
     whole protocol target with the same key, so ``enabled: false`` switches a

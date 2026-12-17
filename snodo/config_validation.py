@@ -77,6 +77,7 @@ class _UserConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     model: str | None = None
     default_model: str | None = None
+    integrations_file: StrictStr | None = None
     providers: dict[str, _ProviderConfig] = Field(default_factory=dict)
     credentials: dict[str, _CredentialConfig] = Field(default_factory=dict)
     engine: _EngineConfig = Field(default_factory=_EngineConfig)
@@ -198,6 +199,9 @@ def validate_config(manager: ConfigManager) -> list[dict[str, str]]:
             if kind == "extra_forbidden":
                 message = "Unknown configuration key."
                 hint = f"Check the spelling and supported keys in the {section} section."
+            elif loc == ("integrations_file",):
+                message = "integrations_file must be a path string."
+                hint = "Set integrations_file to a single file path string."
             else:
                 message = "Invalid value or type."
                 hint = "Check the expected type and constraints for this setting."
