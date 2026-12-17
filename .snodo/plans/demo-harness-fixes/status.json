@@ -7,7 +7,7 @@
       "spec_hash": "e91200a5c49cf83b"
     },
     "2.1_record_halt_reason_and_served_model": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6179ef532734c57e"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/demo-harness-fixes/integration",
-    "base_sha": "5f7069c5f06ce93619a02a1120eb5dfd44cfad42"
+    "base_sha": "97a448598deffb9794ac8347558dfae638b31cb4"
   }
 }
