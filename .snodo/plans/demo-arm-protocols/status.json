@@ -1,0 +1,20 @@
+{
+  "tasks": {
+    "1.1_checked_in_demo_arm_protocols": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7f675fba97c425b0"
+    },
+    "2.1_demo_runner_uses_checked_in_arms": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6b929bbf5ae28cf8"
+    }
+  },
+  "integration": {
+    "branch": "plan/demo-arm-protocols/integration",
+    "base_sha": "a79edaff2cf81ed8a0dd9d57fd2112210dafa3bb"
+  }
+}

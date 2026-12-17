@@ -1,0 +1,15 @@
+intent: The demo runs derive both arm protocols at run time from the shipped template
+  and never record the coder turn budget and timeouts they ran under. Check in a governed
+  and a bare protocol for the demo with those limits written out, then make the demo
+  runner use them.
+name: demo-arm-protocols
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_checked_in_demo_arm_protocols
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_demo_runner_uses_checked_in_arms
