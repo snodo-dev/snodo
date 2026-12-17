@@ -180,14 +180,14 @@ Three honest boundaries, so you meet them here rather than an hour in:
 
 **Preprint:** [*Specifying AI-SDLC Processes: A Protocol Language for Human-Agent Boundaries*](https://arxiv.org/abs/2606.20615) — arXiv:2606.20615.
 
-> Ylli Prifti, Pasquale De Meo, and Alessandro Provetti (2026). *Specifying AI-SDLC Processes: A Protocol Language for
+> Prifti, De Meo, and Provetti (2026). *Specifying AI-SDLC Processes: A Protocol Language for
 > Human-Agent Boundaries.* arXiv:2606.20615.
 > <https://doi.org/10.48550/arXiv.2606.20615>
 
 ```bibtex
 @misc{prifti2026snodo,
   title         = {Specifying AI-SDLC Processes: A Protocol Language for Human-Agent Boundaries},
-  author        = {Prifti, Ylli and De Meo, Pasquale and Provetti, Alessandro},
+  author        = {Prifti and {De Meo} and Provetti},
   year          = {2026},
   eprint        = {2606.20615},
   archivePrefix = {arXiv},
