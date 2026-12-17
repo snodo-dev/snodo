@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Raise the marimo floor to 0.23.9 to clear the Scorecard vulnerabilities alert. Fixes #1778
 - Block a delivery whose diff mass-deletes a file's content. Fixes #1777
 - Refuse a whole-file overwrite of an existing file the coder only partly read. Fixes #1776
 - Count only the task's own changes as owned paths. Fixes #1775
