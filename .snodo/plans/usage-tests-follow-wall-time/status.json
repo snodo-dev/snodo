@@ -7,7 +7,7 @@
       "spec_hash": "869e3cb73729159c"
     },
     "2.1_task_and_recon_usage_tests_follow_wall_time": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "076bc8b0bd0a1b2c"
@@ -15,6 +15,6 @@
   },
   "integration": {
     "branch": "plan/usage-tests-follow-wall-time/integration",
-    "base_sha": "63a0e7c9b980b2faaa7c223c9196c603e3e99965"
+    "base_sha": "0481a460b996beb138cc72700bc95f3ddb328fd9"
   }
 }
