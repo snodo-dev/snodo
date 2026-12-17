@@ -42,8 +42,8 @@ modes:
     validators:
       - "triage"
     transitions: {}
-    # Explicit coder limits for reproducible demo runs. These values equal the
-    # defaults earlier runs inherited from ~/.snodo/config.yml under llm.coder.
+    # Explicit coder limits for reproducible demo runs. These values equal what the
+    # earlier runs inherited from ~/.snodo/config.yml under llm.coder.
     # max_tool_turns: tool-turn budget honoured by the in-process litellm family
     #   (litellm, openai, anthropic, gemini); inert for subprocess coders.
     # timeout_seconds: wall-clock limit honoured by the subprocess coders
@@ -51,8 +51,8 @@ modes:
     # silence_timeout_seconds: no-output limit honoured by the same subprocess
     #   coders; inert for litellm.
     coder_config:
-      max_tool_turns: 6
-      timeout_seconds: 1800
+      max_tool_turns: 100
+      timeout_seconds: 7200
       silence_timeout_seconds: 600
 
 validators:
@@ -63,9 +63,9 @@ validators:
     validator_type: "conventions"
     evaluation_phase: "pre_execute"
     severity_cap: "warn"
-    # Validator read-tool turn budget; equals the earlier default from
-    # llm.validator.max_tool_turns (6).
-    max_tool_turns: 6
+    # Validator read-tool turn budget; equals the value earlier runs used from
+    # llm.validator.max_tool_turns (40).
+    max_tool_turns: 40
     criteria:
       - "ALWAYS PASS. This validator exists only to satisfy the requirement that a mode has a pre-execute validator; it is a no-op gate."
       - "Do NOT warn and do NOT block under any circumstances. Return pass. The raw issue text must reach the coder unmodified — no spec-authoring."
@@ -76,9 +76,9 @@ validators:
     validator_type: "architecture"
     evaluation_phase: "post_execute"
     severity_cap: "warn"
-    # Validator read-tool turn budget; equals the earlier default from
-    # llm.validator.max_tool_turns (6).
-    max_tool_turns: 6
+    # Validator read-tool turn budget; equals the value earlier runs used from
+    # llm.validator.max_tool_turns (40).
+    max_tool_turns: 40
     tools:
       - "read_diff_between_refs"   # HEAD~1..HEAD — EXP1b MUST commit the coder's
                                    # changes before post-validation, else empty.

@@ -30,8 +30,8 @@ def test_arm_declares_coder_limits(path):
     protocol = _load(path)
     producer = _producer_mode(protocol)
     assert producer["coder_config"] == {
-        "max_tool_turns": 6,
-        "timeout_seconds": 1800,
+        "max_tool_turns": 100,
+        "timeout_seconds": 7200,
         "silence_timeout_seconds": 600,
     }
 
@@ -41,7 +41,7 @@ def test_arm_declares_validator_max_tool_turns(path):
     protocol = _load(path)
     assert protocol["validators"]
     for validator in protocol["validators"]:
-        assert validator["max_tool_turns"] == 6, validator["validator_id"]
+        assert validator["max_tool_turns"] == 40, validator["validator_id"]
 
 
 def test_bare_differs_from_governed_only_in_producer_validators_and_recovery_depth():
