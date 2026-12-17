@@ -130,3 +130,90 @@ def test_job_detail_shows_record_facts_and_waiting_line(tmp_path):
             assert f"Waiting for output from job {job_id}" in log
             await pilot.press("escape")
     asyncio.run(run())
+
+
+def _rendered_usage(screen):
+    output = StringIO()
+    Console(file=output, width=120).print(screen.query_one("#task-detail-usage", Static).content)
+    return output.getvalue()
+
+
+async def _wait_for(pilot, predicate, timeout=3.0):
+    elapsed = 0.0
+    while elapsed < timeout:
+        if predicate():
+            return
+        await pilot.pause(0.05)
+        elapsed += 0.05
+    assert predicate()
+
+
+def test_detail_usage_table_refreshes_while_job_runs(tmp_path):
+    async def run():
+        job_dir = tmp_path / ".snodo" / "jobs" / "j_live"
+        job_dir.mkdir(parents=True)
+        state_path = job_dir / "state.json"
+        first = ('{"status": "running", "usage": [{"role": "validator", "input_tokens": 2345, '
+                 '"output_tokens": 321, "duration_ms": 500}]}')
+        state_path.write_text(first, encoding="utf-8")
+        process = MagicMock()
+        process.stdout = iter([])
+        process.wait.return_value = 0
+        process.poll.return_value = None
+        app = _Host()
+        async with app.run_test() as pilot:
+            screen = TaskDetailScreen("p", "t", "running", "1", "coding", "2s", "running",
+                                      job_id="j_live", project_root=str(tmp_path),
+                                      command_runner=MagicMock(return_value=process))
+            app.push_screen(screen)
+            await pilot.pause(0.2)
+            usage = _rendered_usage(screen)
+            assert "validator" in usage
+            assert "coder" not in usage
+
+            second = ('{"status": "running", "usage": ['
+                      '{"role": "validator", "input_tokens": 2345, "output_tokens": 321, "duration_ms": 500}, '
+                      '{"role": "coder", "input_tokens": 12345, "output_tokens": 678, '
+                      '"duration_ms": 1000, "model": "vendor/coder-model"}]}')
+            state_path.write_text(second, encoding="utf-8")
+            await _wait_for(pilot, lambda: "coder" in _rendered_usage(screen))
+            usage = _rendered_usage(screen)
+            assert "12,345" in usage
+            assert "vendor/coder-model" in usage
+
+            state_path.write_text(second.replace('"running"', '"completed"'), encoding="utf-8")
+            await _wait_for(pilot, lambda: screen._usage_timer is None)
+            await pilot.press("escape")
+    asyncio.run(run())
+
+
+def test_detail_usage_table_keeps_rows_when_state_is_missing_or_partial(tmp_path):
+    async def run():
+        job_dir = tmp_path / ".snodo" / "jobs" / "j_partial"
+        job_dir.mkdir(parents=True)
+        state_path = job_dir / "state.json"
+        state_path.write_text(
+            '{"status": "running", "usage": [{"role": "coder", "input_tokens": 12345, '
+            '"output_tokens": 678, "duration_ms": 1000}]}', encoding="utf-8")
+        process = MagicMock()
+        process.stdout = iter([])
+        process.wait.return_value = 0
+        process.poll.return_value = None
+        app = _Host()
+        async with app.run_test() as pilot:
+            screen = TaskDetailScreen("p", "t", "running", "1", "coding", "2s", "running",
+                                      job_id="j_partial", project_root=str(tmp_path),
+                                      command_runner=MagicMock(return_value=process))
+            app.push_screen(screen)
+            await pilot.pause(0.2)
+            assert "12,345" in _rendered_usage(screen)
+
+            state_path.write_text('{"status": "running", "usage": [', encoding="utf-8")
+            await pilot.pause(1.2)
+            assert "12,345" in _rendered_usage(screen)
+
+            state_path.unlink()
+            await pilot.pause(1.2)
+            assert "12,345" in _rendered_usage(screen)
+            await pilot.press("escape")
+    asyncio.run(run())

@@ -18,6 +18,8 @@ from textual.widgets import Footer, RichLog, Static
 
 MAX_LOG_LINES = 3000
 NO_LOG_MESSAGE = "No log is available for this task; it may be running in the foreground"
+USAGE_REFRESH_SECONDS = 1.0
+TERMINAL_JOB_STATUSES = {"completed", "failed", "cancelled", "unmerged", "blocked"}
 
 
 class TaskDetailScreen(ModalScreen[None]):
@@ -42,6 +44,7 @@ class TaskDetailScreen(ModalScreen[None]):
         self.validator_summary, self.job_id = validator_summary, job_id
         self.project_root = project_root or str(Path.cwd())
         self._log_worker = None
+        self._usage_timer = None
         self.command_runner = command_runner or subprocess.Popen
         self._process = None
         self.job_facts: dict[str, str] | None = None
@@ -64,7 +67,11 @@ class TaskDetailScreen(ModalScreen[None]):
             return
         self.job_id = job_id
         self.query_one("#task-detail-header", Static).update(self._header_text())
-        self._show_usage(job_id)
+        state = self._show_usage(job_id)
+        if not self._is_terminal(state):
+            self._usage_timer = self.set_interval(
+                USAGE_REFRESH_SECONDS, lambda: self._refresh_usage(job_id)
+            )
         log = self.query_one("#task-detail-log", RichLog)
         if self.job_facts is None and not self.plan and not self.task_id:
             log.write(f"No record found for this job {job_id}")
@@ -95,17 +102,48 @@ class TaskDetailScreen(ModalScreen[None]):
         from snodo.dashboard.task_job import resolve_task_job
         return resolve_task_job(self.project_root, self.plan, self.task_id)
 
-    def _show_usage(self, job_id: str) -> None:
+    def _read_state(self, job_id: str) -> dict | None:
         state_path = Path(self.project_root) / ".snodo" / "jobs" / job_id / "state.json"
         try:
-            state = json.loads(state_path.read_text(encoding="utf-8"))
-            records = [r for r in state.get("usage", []) if isinstance(r, dict)]
+            value = json.loads(state_path.read_text(encoding="utf-8"))
         except (OSError, ValueError, TypeError, AttributeError):
-            records = []
+            return None
+        return value if isinstance(value, dict) else None
+
+    def _is_terminal(self, state: dict | None) -> bool:
+        status = state.get("status") if isinstance(state, dict) else None
+        return isinstance(status, str) and status in TERMINAL_JOB_STATUSES
+
+    def _show_usage(self, job_id: str) -> dict | None:
+        state = self._read_state(job_id)
+        self._render_usage(state)
+        return state
+
+    def _render_usage(self, state: dict | None) -> None:
+        if not isinstance(state, dict):
+            return
+        try:
+            usage = state.get("usage", [])
+            records = [r for r in usage if isinstance(r, dict)] if isinstance(usage, list) else []
+        except (TypeError, AttributeError):
+            return
         if records:
             from snodo.dashboard.widgets.usage_table import usage_table
             from snodo.usage_summary import summarize_usage
             self.query_one("#task-detail-usage", Static).update(usage_table(summarize_usage(records)))
+
+    def _refresh_usage(self, job_id: str) -> None:
+        state = self._read_state(job_id)
+        if state is None:
+            return
+        self._render_usage(state)
+        if self._is_terminal(state):
+            self._stop_usage_timer()
+
+    def _stop_usage_timer(self) -> None:
+        if self._usage_timer is not None:
+            self._usage_timer.stop()
+            self._usage_timer = None
 
     @work(thread=True, exclusive=True, group="task-log", exit_on_error=False)
     def _follow(self, job_id: str) -> None:
@@ -127,9 +165,12 @@ class TaskDetailScreen(ModalScreen[None]):
             code = self._process.wait()
             if code and not worker.is_cancelled:
                 self.app.call_from_thread(self._write_log, f"snodo logs exited with status {code}")
+            if not worker.is_cancelled:
+                self.app.call_from_thread(self._refresh_usage, job_id)
         except Exception as exc:
             if not worker.is_cancelled:
                 self.app.call_from_thread(self._write_log, str(exc))
+                self.app.call_from_thread(self._refresh_usage, job_id)
 
     def _write_log(self, line: str) -> None:
         log = self.query_one("#task-detail-log", RichLog)
@@ -140,7 +181,11 @@ class TaskDetailScreen(ModalScreen[None]):
         if at_end:
             log.scroll_end(animate=False)
 
+    def on_unmount(self) -> None:
+        self._stop_usage_timer()
+
     def action_close(self) -> None:
+        self._stop_usage_timer()
         if self._log_worker is not None:
             self._log_worker.cancel()
         if self._process is not None and self._process.poll() is None:

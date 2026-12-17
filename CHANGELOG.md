@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Keep the task detail usage table refreshed while the job runs, including a final redraw when the log follower ends. Fixes #1792
 - Show a dash for unknown usage time and label in-place coder time as wall time, keeping it out of calculated tokens per second. Fixes #1791
 - Name the model that served an in-place coder run in its usage row, keeping the requested model beside it. Fixes #1790
 - Let a whole-file write whose content matches the file on disk through the blind-overwrite guard. Fixes #1789
