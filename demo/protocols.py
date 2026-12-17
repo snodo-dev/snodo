@@ -3,36 +3,21 @@
 from __future__ import annotations
 
 import json
-from importlib.resources import files
 from pathlib import Path
 import subprocess
 from typing import Any
 
-import yaml
+_ARMS = Path(__file__).resolve().parent / "arms"
 
 
 def governed_protocol_text() -> str:
-    """Return the bugfix-surgeon template shipped with the installed Snodo."""
-    return (
-        files("snodo.protocols.templates")
-        .joinpath("bugfix-surgeon.yml")
-        .read_text(encoding="utf-8")
-    )
+    """Return the checked-in governed demo arm protocol text."""
+    return (_ARMS / "governed.yml").read_text(encoding="utf-8")
 
 
 def bare_protocol_text() -> str:
-    """Return the shipped protocol with review and recovery disabled."""
-    protocol: dict[str, Any] = yaml.safe_load(governed_protocol_text())
-    mode = next(
-        mode
-        for mode in protocol["modes"]
-        if mode["mode_id"] == protocol["initial_mode"]
-    )
-    mode["validators"] = [
-        validator_id for validator_id in mode["validators"] if validator_id == "triage"
-    ]
-    protocol["execution"]["max_recovery_depth"] = 0
-    return yaml.safe_dump(protocol, sort_keys=False, allow_unicode=True)
+    """Return the checked-in bare demo arm protocol text."""
+    return (_ARMS / "bare.yml").read_text(encoding="utf-8")
 
 
 def write_protocol(protocol_text: str, path: str | Path) -> Path:

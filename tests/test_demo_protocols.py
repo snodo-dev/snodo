@@ -38,7 +38,7 @@ def test_both_protocols_parse_as_yaml():
     assert isinstance(yaml.safe_load(demo_protocols.bare_protocol_text()), dict)
 
 
-def test_governed_equals_shipped_template():
+def test_governed_equals_shipped_template_without_added_limits():
     template = (
         ROOT
         / "packages"
@@ -49,9 +49,18 @@ def test_governed_equals_shipped_template():
         / "templates"
         / "bugfix-surgeon.yml"
     )
-    assert demo_protocols.governed_protocol_text() == template.read_text(
-        encoding="utf-8"
+    governed = yaml.safe_load(demo_protocols.governed_protocol_text())
+    mode = next(
+        mode
+        for mode in governed["modes"]
+        if mode["mode_id"] == governed["initial_mode"]
     )
+    assert "coder_config" in mode
+    del mode["coder_config"]
+    for validator in governed["validators"]:
+        assert "max_tool_turns" in validator
+        del validator["max_tool_turns"]
+    assert governed == yaml.safe_load(template.read_text(encoding="utf-8"))
 
 
 def test_protocols_validate_when_snodo_available(tmp_path):
