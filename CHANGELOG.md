@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Point the task usage summary and recon usage tests at the wall-time header and unknown-time dash. Fixes #1794
 - Point the logs usage tests at the wall-time header and unknown-time dash. Fixes #1793
 - Keep the task detail usage table refreshed while the job runs, including a final redraw when the log follower ends. Fixes #1792
 - Show a dash for unknown usage time and label in-place coder time as wall time, keeping it out of calculated tokens per second. Fixes #1791

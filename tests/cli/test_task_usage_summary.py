@@ -24,7 +24,7 @@ def test_empty_task_usage_uses_only_matching_job_records(tmp_path, capsys):
     print_task_usage_summary(tmp_path, "task_a", 12)
 
     out = capsys.readouterr().out
-    assert "coder: 10 | 2 | n/a | n/a" in out
+    assert "coder: 10 | 2 | — | n/a" in out
     assert "total: 10 | 2 | 12.0s | n/a" in out
     assert "validator:other" not in out
 
@@ -38,7 +38,7 @@ def test_task_state_usage_remains_authoritative(tmp_path, capsys):
     print_task_usage_summary(tmp_path, "task_a", 4)
 
     out = capsys.readouterr().out
-    assert "coder: 3 | 1 | n/a | n/a" in out
+    assert "coder: 3 | 1 | — | n/a" in out
     assert "validator" not in out
 
 
