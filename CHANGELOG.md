@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Record three governed-arm scikit-learn-26194 demo runs on m5/qwen4 under `demo/results/governed-1`..`governed-3`. Fixes #1783
 - Document that integration target settings live in the user integrations file and describe the protocol's list as an optional shared default. Fixes #1782
 - Let `config.yml` name the integrations file with an optional top-level `integrations_file` path. Fixes #1781
 - Read integration targets from a user-level `integrations.yml` in the snodo home, matched by canonical project id, keeping protocol targets as shared defaults. Fixes #1779
