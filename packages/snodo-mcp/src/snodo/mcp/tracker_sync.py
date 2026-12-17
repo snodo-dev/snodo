@@ -140,7 +140,7 @@ def sync_trackers(
     targets = load_integration_targets(root, "trackers")
     if not targets:
         raise ValueError(
-            "No tracker integration targets are configured in the protocol."
+            "No tracker integration targets are configured in the protocol's integrations section (the protocol section) or in this project's entries in the integrations file (`integrations.yml`) in the snodo home."
         )
 
     # Load before dispatch so a missing/invalid plan is a whole-call error.
