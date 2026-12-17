@@ -1,0 +1,9 @@
+intent: 'Main is red in CI and the release workflow: the whole-file overwrite guard
+  refuses a rewrite that changes nothing, which breaks two plan-execution tests. Let
+  an identical rewrite through.'
+name: ci-mock-overwrite
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_identical_rewrite_allowed

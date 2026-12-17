@@ -1,0 +1,14 @@
+{
+  "tasks": {
+    "1.1_identical_rewrite_allowed": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b622adc780f1394a"
+    }
+  },
+  "integration": {
+    "branch": "plan/ci-mock-overwrite/integration",
+    "base_sha": "44f0fbdea19c64bb92c5c5df2dcace171af1b1d0"
+  }
+}
