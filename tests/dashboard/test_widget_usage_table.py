@@ -26,8 +26,8 @@ def test_usage_table_renders_columns_totals_and_caption():
                   "output_tokens_per_second": 90.9, "rate_source": "calculated"},
     })
     for text in ("Role", "Calls", "Input tokens", "Output tokens", "Model time",
-                 "Output tok/s", "1,318,036", "total", "R reported by the provider",
-                 "C calculated from model time"):
+                 "Wall time", "Output tok/s", "1,318,036", "total",
+                 "R reported by the provider", "C calculated from model time"):
         assert text in rendered
 
 
@@ -60,3 +60,47 @@ def test_usage_table_renders_model_rows_when_models_are_known():
     assert "vendor/model-b" in rendered
     assert rendered.count("coder") == 2
     assert "total" in rendered
+
+
+def test_usage_table_unknown_time_renders_dash_not_zero_seconds():
+    from snodo.usage_summary import summarize_usage
+
+    rendered = _render(summarize_usage([{
+        "role": "validator", "input_tokens": None, "output_tokens": None,
+        "duration_ms": 0,
+    }]))
+    assert "—" in rendered
+    assert "0.0s" not in rendered
+
+
+def test_usage_table_labels_in_place_coder_time_as_wall_time():
+    from snodo.usage_summary import summarize_usage
+
+    without_rate = _render(summarize_usage([{
+        "role": "coder", "source": "inplace_coder",
+        "input_tokens": 10, "output_tokens": 5, "duration_ms": 2000,
+    }]))
+    assert "Wall time" in without_rate
+    assert "2.0s" in without_rate
+    assert "2.5 C" not in without_rate
+
+    with_rate = _render(summarize_usage([{
+        "role": "coder", "source": "inplace_coder",
+        "input_tokens": 10, "output_tokens": 5, "duration_ms": 2000,
+        "output_tokens_per_second": 12.5,
+    }]))
+    assert "2.0s" in with_rate
+    assert "12.5 R" in with_rate
+
+
+def test_usage_table_mixed_role_shows_model_and_wall_time_separately():
+    from snodo.usage_summary import summarize_usage
+
+    rendered = _render(summarize_usage([
+        {"role": "coder", "input_tokens": 10, "output_tokens": 5, "duration_ms": 1000},
+        {"role": "coder", "source": "inplace_coder",
+         "input_tokens": 20, "output_tokens": 10, "duration_ms": 3000},
+    ]))
+    assert "1.0s" in rendered
+    assert "3.0s" in rendered
+    assert "5.0 C" in rendered
