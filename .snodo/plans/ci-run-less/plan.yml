@@ -1,0 +1,9 @@
+intent: CI runs the whole test suite twice on every push to every branch, on Python
+  3.12 and 3.13, and keeps running superseded commits. Run 3.12 on every push and
+  3.13 on main and on a weekly schedule, and cancel superseded runs on non-main refs.
+name: ci-run-less
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_ci_matrix_by_event_and_cancel_superseded
