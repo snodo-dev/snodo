@@ -7,7 +7,7 @@
       "spec_hash": "c9c7d92550ce9ed2"
     },
     "2.1_unknown_time_dash_and_wall_time": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "7055b686cca8f8dd"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/coder-usage-row/integration",
-    "base_sha": "3f04ad083708b60fde1f4cc67c4ca621ab5b7ae6"
+    "base_sha": "3ccf5f2a225000222bdff2d3381a527553bb3c70"
   }
 }
