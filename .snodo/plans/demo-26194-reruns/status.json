@@ -13,7 +13,7 @@
       "spec_hash": "3983f203a389e4bb"
     },
     "3.1_summarize_demo_runs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "97532fee2a1a512f"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/demo-26194-reruns/integration",
-    "base_sha": "d5fdabf460180a801fe3833299605c13dd144f52"
+    "base_sha": "fee7494c3459d83a0cb29807e1126e061658e745"
   }
 }
