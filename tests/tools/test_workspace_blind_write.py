@@ -80,3 +80,30 @@ def test_coder_visible_refusal_clears_after_a_full_read(tmp_path):
 
     workspace.read_file("module.py")
     assert workspace.blind_write_refusals(files) == {}
+
+
+def test_identical_rewrite_of_unread_file_is_allowed(tmp_path):
+    target = tmp_path / "module.py"
+    original = "one\ntwo\n"
+    target.write_text(original)
+    workspace = WorkspaceMCP(str(tmp_path))
+    files = [{"path": "module.py", "content": original, "action": "write"}]
+
+    assert workspace.blind_write_refusals(files) == {}
+    assert workspace.write_file("module.py", original) is True
+    assert target.read_text() == original
+
+
+def test_differing_rewrite_of_same_unread_file_is_refused(tmp_path):
+    target = tmp_path / "module.py"
+    original = "one\ntwo\n"
+    target.write_text(original)
+    workspace = WorkspaceMCP(str(tmp_path))
+    files = [{"path": "module.py", "content": "replacement\n", "action": "write"}]
+
+    refusals = workspace.blind_write_refusals(files)
+    assert "module.py" in refusals
+    with pytest.raises(PathValidationError) as excinfo:
+        workspace.write_file("module.py", "replacement\n")
+    assert "module.py" in str(excinfo.value)
+    assert target.read_text() == original

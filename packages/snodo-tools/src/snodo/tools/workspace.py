@@ -504,9 +504,12 @@ class WorkspaceMCP:
                 continue
             key = self._read_key(validated)
             try:
-                line_count = len(validated.read_text(errors="replace").splitlines())
+                current_content = validated.read_text(errors="replace")
             except OSError:
                 continue
+            if item.get("content") == current_content:
+                continue
+            line_count = len(current_content.splitlines())
             if not self._read_coverage.is_complete(key, line_count):
                 refusals[path] = self._blind_write_message(path, key, line_count)
         return refusals
@@ -593,13 +596,18 @@ class WorkspaceMCP:
         key = self._read_key(validated_path)
         if validated_path.exists() and validated_path.is_file():
             try:
-                line_count = len(validated_path.read_text(errors="replace").splitlines())
+                current_content = validated_path.read_text(errors="replace")
             except OSError:
-                line_count = 0
-            if not self._read_coverage.is_complete(key, line_count):
-                raise PathValidationError(
-                    self._blind_write_message(path, key, line_count)
+                current_content = None
+            if current_content != content:
+                line_count = (
+                    len(current_content.splitlines())
+                    if current_content is not None else 0
                 )
+                if not self._read_coverage.is_complete(key, line_count):
+                    raise PathValidationError(
+                        self._blind_write_message(path, key, line_count)
+                    )
         
         # Create parent directories if needed
         validated_path.parent.mkdir(parents=True, exist_ok=True)
