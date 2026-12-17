@@ -7,7 +7,7 @@
       "spec_hash": "f9f7614bf0cb8e00"
     },
     "2.1_run_bare_arm": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3983f203a389e4bb"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/demo-26194-reruns/integration",
-    "base_sha": "196f8b6619bb56bfffcad4a23fedab72b08cc9db"
+    "base_sha": "d5fdabf460180a801fe3833299605c13dd144f52"
   }
 }
