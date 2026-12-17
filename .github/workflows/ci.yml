@@ -5,9 +5,18 @@ on:
     branches: ["**"]
   pull_request:
     branches: [main]
+  schedule:
+    # Weekly: 3.13 is otherwise only exercised on pushes to main and in release.
+    - cron: "23 5 * * 1"
 
 permissions:
   contents: read
+
+# One run per workflow and ref; a newer push cancels the superseded run
+# everywhere except main, where every run finishes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   test:
@@ -22,7 +31,15 @@ jobs:
       NO_COLOR: "1"
     strategy:
       matrix:
-        python-version: ["3.12", "3.13"]
+        python-version: >-
+          ${{
+          fromJSON(
+          (
+          github.event_name == 'schedule' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main')
+          ) && '["3.12", "3.13"]' || '["3.12"]'
+          )
+          }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

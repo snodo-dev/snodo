@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Run CI tests on Python 3.12 for every push and pull request, add Python 3.13 on main and a weekly schedule, and cancel superseded runs except on main. Fixes #1795
 
 ## [0.34.6] — 2026-12-17
 - Point the task usage summary and recon usage tests at the wall-time header and unknown-time dash. Fixes #1794
