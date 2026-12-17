@@ -13,7 +13,7 @@
       "spec_hash": "7055b686cca8f8dd"
     },
     "3.1_usage_table_refreshes_while_running": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b37e920228838e49"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/coder-usage-row/integration",
-    "base_sha": "3ccf5f2a225000222bdff2d3381a527553bb3c70"
+    "base_sha": "e25076246f4867a256d10461f325b1e2aea7a91a"
   }
 }
