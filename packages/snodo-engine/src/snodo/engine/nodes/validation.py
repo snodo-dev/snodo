@@ -12,6 +12,7 @@ from snodo.coders.base import (
 )
 from snodo.infrastructure.tokens import TokenStoreError
 from snodo.tools.git import resolve_base_branch
+from snodo.validators.mass_deletion import mass_deletion_result
 from snodo.engine.policy import PolicyAction, policy_decision_to_dict
 from snodo.engine.nodes.writeback import _coder_registry_name
 from snodo.engine.absent_claims import detect_absent_claims
@@ -761,6 +762,17 @@ class ValidationNodeMixin:
             ),
         )
 
+    def _mass_deletion_result(self, loop_state: LoopState) -> Any:
+        """Return a blocker when the task branch mass-deleted a file's content."""
+        if not loop_state.base_ref or self.git_mcp is None:
+            return None
+        try:
+            head = self.git_mcp.get_head_sha()
+            comparison_base = self._task_fork_point(loop_state, head)
+        except Exception:
+            return None
+        return mass_deletion_result(self.git_mcp, comparison_base, head)
+
     def _task_fork_point(self, loop_state: LoopState, head: str) -> str:
         """Return the ref a task branch's own changes should be diffed from.
 
@@ -841,22 +853,26 @@ class ValidationNodeMixin:
             loop_state.current_mode, "post_execute", task=loop_state.task
         )
         protected_result = self._protected_path_result(loop_state)
+        mass_result = self._mass_deletion_result(loop_state)
+        blocker_results = [r for r in (protected_result, mass_result) if r is not None]
         if not current_mode or not post_validators:
-            if protected_result is not None:
+            if blocker_results:
                 loop_state.is_blocked = True
                 loop_state.halt_type = "blocked"
-                loop_state.validation_results.append(protected_result)
-                loop_state.constraint_violations.append(protected_result.justification)
+                loop_state.validation_results.extend(blocker_results)
+                for result in blocker_results:
+                    loop_state.constraint_violations.append(result.justification)
                 loop_state.metadata["post_validation"] = {
                     "outcome": "blocked",
-                    "validator_results": [protected_result.model_dump()],
+                    "validator_results": [r.model_dump() for r in blocker_results],
                 }
-                self._audit("protected_path_blocked", {
-                    "op": "protected_path_blocked",
-                    "task_ref": loop_state.task.id,
-                    "justification": protected_result.justification,
-                })
-                self._auto_write_failure_context(loop_state, [protected_result])
+                if protected_result is not None:
+                    self._audit("protected_path_blocked", {
+                        "op": "protected_path_blocked",
+                        "task_ref": loop_state.task.id,
+                        "justification": protected_result.justification,
+                    })
+                self._auto_write_failure_context(loop_state, blocker_results)
                 return self._state_to_dict(loop_state)
             self._audit("post_validate_bypassed", {
                 "task_ref": loop_state.task.id if loop_state.task else None,
@@ -870,8 +886,7 @@ class ValidationNodeMixin:
             f"  Post-validating: {', '.join(v.validator_id for v in post_validators)}"
         )
         results = self._run_post_validators(loop_state, post_validators)
-        if protected_result is not None:
-            results.append(protected_result)
+        results.extend(blocker_results)
 
         # Detect contradictions between execution validators (quality) and read-only judges (acceptance)
         self._detect_validator_contradictions(loop_state, results)
@@ -891,12 +906,13 @@ class ValidationNodeMixin:
         loop_state.validation_results = loop_state.validation_results + results
 
         post_outcome = "passed"
-        if protected_result is not None:
-            # A protected-path finding is terminal and is not eligible for
+        if blocker_results:
+            # These structural findings are terminal and not eligible for
             # recovery, regardless of the configured disagreement policy.
             loop_state.is_blocked = True
             loop_state.halt_type = "blocked"
-            loop_state.constraint_violations.append(protected_result.justification)
+            for result in blocker_results:
+                loop_state.constraint_violations.append(result.justification)
             post_outcome = "blocked"
         elif decision.action == PolicyAction.HALT:
             has_errors = any(getattr(r, 'error', False) for r in results)
@@ -925,13 +941,14 @@ class ValidationNodeMixin:
             self._spawn_recovery_subtask(loop_state, results, decision)
             post_outcome = "recovery"
 
-        if protected_result is not None:
+        if blocker_results:
             loop_state.needs_recovery = False
-            self._audit("protected_path_blocked", {
-                "op": "protected_path_blocked",
-                "task_ref": loop_state.task.id,
-                "justification": protected_result.justification,
-            })
+            if protected_result is not None:
+                self._audit("protected_path_blocked", {
+                    "op": "protected_path_blocked",
+                    "task_ref": loop_state.task.id,
+                    "justification": protected_result.justification,
+                })
 
         loop_state.policy_decision = decision
         loop_state.metadata["post_validation"] = {

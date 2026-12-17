@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Block a delivery whose diff mass-deletes a file's content. Fixes #1777
 - Refuse a whole-file overwrite of an existing file the coder only partly read. Fixes #1776
 - Count only the task's own changes as owned paths. Fixes #1775
 - Let an operator commit on the base branch pass the ref check when it leaves the task's owned paths alone. Fixes #1772
