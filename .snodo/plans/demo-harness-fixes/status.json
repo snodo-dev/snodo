@@ -13,7 +13,7 @@
       "spec_hash": "6179ef532734c57e"
     },
     "3.1_keep_failed_run_output": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "41385f4762c2a43f"
@@ -21,6 +21,6 @@
   },
   "integration": {
     "branch": "plan/demo-harness-fixes/integration",
-    "base_sha": "97a448598deffb9794ac8347558dfae638b31cb4"
+    "base_sha": "99d6f66b5885fd876edc933d40bd264f987f314d"
   }
 }
