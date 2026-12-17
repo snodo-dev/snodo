@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document that integration target settings live in the user integrations file and describe the protocol's list as an optional shared default. Fixes #1782
 - Let `config.yml` name the integrations file with an optional top-level `integrations_file` path. Fixes #1781
 - Read integration targets from a user-level `integrations.yml` in the snodo home, matched by canonical project id, keeping protocol targets as shared defaults. Fixes #1779
 - Point integration setup hints at both the protocol and the user file. Fixes #1780

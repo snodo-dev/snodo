@@ -326,10 +326,10 @@ provider API-key management.
 ## Integration credentials
 
 The top-level `credentials` mapping in `~/.snodo/config.yml` stores credentials
-for integrations such as trackers and code hosts. Targets name an entry, so the
-project protocol can keep project settings while user configuration holds
-private credential material. These credentials are separate from `providers`,
-which configures model-provider access.
+for integrations such as trackers and code hosts. Targets name an entry, so
+target settings can live in the integrations file while user configuration
+holds private credential material. These credentials are separate from
+`providers`, which configures model-provider access.
 
 Each credential entry accepts these fields:
 
@@ -382,7 +382,48 @@ security delete-generic-password -s snodo-jira
 
 On Linux, a corresponding reference can use `command:secret-tool lookup service snodo-jira`. A command reference lives in that machine's user configuration, so each machine sets it up itself.
 
-Use `snodo config remove jira --credential` to remove an entry. `snodo config get` and `snodo config set` use dotted paths for individual fields. See [Integrations in the protocol reference](protocol.md#integrations).
+Use `snodo config remove jira --credential` to remove an entry. `snodo config get` and `snodo config set` use dotted paths for individual fields. See [Integration targets](#integration-targets) and [Integrations in the protocol reference](protocol.md#integrations).
+
+## Integration targets
+
+Integration target settings live per person in `integrations.yml` in the snodo
+home (`~/.snodo/integrations.yml`, or `$SNODO_HOME/integrations.yml`). The file
+holds a top-level `integrations` list. Each entry uses the same fields as a
+[protocol integration target](protocol.md#integrations) and adds a required
+`project_name` that matches the project's canonical id. Entries for other
+projects are ignored. `snodo ready --json` reports the current project id as
+`project_id`, and `snodo init` prints it as `Project ID`; a repository with an
+`origin` remote uses the normalized remote address, such as
+`github.com/example/repo`, and a project without a remote uses the local
+`local:` id recorded in `.snodo/project.json`.
+
+To keep the file somewhere else, set the optional top-level `integrations_file`
+key in `config.yml`. A leading `~` is expanded and a relative path resolves
+against the snodo home. A missing default `integrations.yml` is fine; a
+configured path that does not exist is reported as an error.
+
+The project protocol's `integrations` list supplies optional shared defaults
+for settings the team intends to share. A user entry with the same `category`,
+`plugin`, and `name` replaces the protocol target as a whole; other user
+entries are appended after the protocol targets. Setting `enabled: false` in a
+user entry turns off a shared default for that person. For a public repository,
+keep a tracker's site address and project key in this user file.
+
+```yaml
+integrations:
+  - project_name: github.com/example/repo
+    category: trackers
+    plugin: jira
+    name: product
+    settings:
+      site: https://example.atlassian.net
+      project_key: DEMO
+      credentials: jira
+```
+
+Keep credentials in named entries under [Integration credentials](#integration-credentials)
+or resolve them from the environment; the `settings` block names a credential
+with `credentials: jira` or uses `env:` or `command:` references.
 
 ## Engine
 

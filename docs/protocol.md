@@ -126,9 +126,15 @@ payloads, environment references, and the test command.
 
 ## Integrations
 
-The optional top-level `integrations` list declares which integration targets a
-project uses. Put project-specific settings here, such as a site address or
-project key. Keep credentials in user configuration or the environment; see
+The optional top-level `integrations` list carries shared default targets for a
+project. These are useful when the team intends to commit the target with the
+repository. A person's own tracker settings, including a site address or
+project key, belong in the integrations file in the snodo home
+(`~/.snodo/integrations.yml`, or the path named by `integrations_file` in
+`config.yml`). For a public repository, keep those values in the user file.
+See [Integration targets](configuration.md#integration-targets) for the file
+format, its `project_name` field, and the merge rule. Keep credentials in named
+credentials or the environment; see
 [Integration credentials](configuration.md#integration-credentials).
 
 An orchestrator can inspect integrations and run supported operations through
@@ -154,17 +160,26 @@ Each target has these fields:
 | `settings` | dict | no | Project-specific settings passed to the plugin (default `{}`) |
 
 The combination of `category`, `plugin`, and `name` must be unique. A plugin can
-appear more than once when each target has a different name. For example, this
-project uses the same tracker plugin for two projects:
+appear more than once when each target has a different name. A user entry in
+the integrations file has the same fields plus a required `project_name`, and
+an entry with the same `category`, `plugin`, and `name` replaces the protocol
+target as a whole.
+
+The example below shows two shared targets committed to the protocol. Use that
+form when the team intends to share the site address and project key, for
+example on a private repository. For a public repository, keep those values in
+the user integrations file described under
+[Integration targets](configuration.md#integration-targets).
 
 ```yaml
+# Shared defaults for a team that intends to commit them.
 integrations:
   - category: trackers
     plugin: jira
     name: product
     settings:
-      site: https://jira.example.com
-      project_key: PROD
+      site: https://example.atlassian.net
+      project_key: DEMO
       status_mapping:
         pending: To Do
         in_progress: In Progress
@@ -173,7 +188,7 @@ integrations:
     plugin: jira
     name: platform
     settings:
-      site: https://jira.example.com
+      site: https://example.atlassian.net
       project_key: PLAT
 ```
 
