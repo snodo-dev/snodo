@@ -19,7 +19,7 @@
       "spec_hash": "f98ed5c6bfa590c6"
     },
     "3.1_document_integration_settings": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8c939cea169329fd"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/integrations-outside-protocol/integration",
-    "base_sha": "d74a890ca73a449b9709cceb459e2b700493dee5"
+    "base_sha": "d8503b425b8648745c8da788efd4c15a5b2438e8"
   }
 }
