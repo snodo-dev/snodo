@@ -14,6 +14,7 @@ import os
 import re
 import tempfile
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,13 @@ PROTOCOL_READ_ERROR = "Protocol file not found or could not be read."
 PROTOCOL_ETAG_MISMATCH = "Protocol file changed on disk."
 PROTOCOL_SAVE_ERROR = "Protocol file could not be saved."
 PROTOCOL_INVALID_ERROR = "Edited protocol is invalid."
+PROTOCOL_BACKUP_ERROR = "Protocol file could not be backed up."
+PROTOCOL_BACKUP_NAME_ERROR = "Backup name is not a valid protocol backup name."
+PROTOCOL_BACKUP_NOT_FOUND = "Protocol backup not found."
+PROTOCOL_BACKUP_INVALID_ERROR = "Backup protocol is invalid."
+
+BACKUP_PREFIX = "protocol.yml.bak-"
+_BACKUP_NAME_RE = re.compile(r"protocol\.yml\.bak-\d{8}T\d{6}Z(?:-\d+)?")
 
 
 class ProtocolStoreError(Exception):
@@ -47,6 +55,22 @@ class ProtocolWriteError(ProtocolStoreError):
 
 class ProtocolEditError(ValueError):
     """A protocol edit is invalid or cannot be verified."""
+
+
+class ProtocolBackupError(ProtocolStoreError, ValueError):
+    """A protocol backup operation failed."""
+
+
+class ProtocolBackupNameError(ProtocolBackupError):
+    """A backup name is not a plain backup name beside the protocol file."""
+
+
+class ProtocolBackupNotFound(ProtocolBackupError):
+    """The named protocol backup does not exist."""
+
+
+class ProtocolBackupInvalid(ProtocolBackupError):
+    """The named protocol backup does not validate as a protocol."""
 
 
 @dataclass(frozen=True)
@@ -131,6 +155,19 @@ def preview_protocol(project: Any, etag: str, edits: list[dict[str, Any]]) -> di
     }
 
 
+def _atomic_write(path: Path, text: str) -> None:
+    fd, temp_path = tempfile.mkstemp(prefix=".protocol-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as stream:
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp_path, path)
+    finally:
+        if os.path.exists(temp_path):
+            os.unlink(temp_path)
+
+
 def write_protocol(project: Any, etag: str, text: str) -> None:
     """Atomically replace the protocol file after rechecking its etag."""
     path = protocol_path(project)
@@ -139,20 +176,126 @@ def write_protocol(project: Any, etag: str, text: str) -> None:
         current = path.read_bytes()
         if not _constant_time_text_equal(hashlib.sha256(current).hexdigest(), etag):
             raise ProtocolEtagMismatch(PROTOCOL_ETAG_MISMATCH)
-        fd, temp_path = tempfile.mkstemp(prefix=".protocol-", dir=path.parent)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8", newline="") as stream:
-                stream.write(text)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(temp_path, path)
-        finally:
-            if os.path.exists(temp_path):
-                os.unlink(temp_path)
+        _atomic_write(path, text)
     except ProtocolEtagMismatch:
         raise
     except OSError as exc:
         raise ProtocolWriteError(PROTOCOL_SAVE_ERROR) from exc
+
+
+def _utc_timestamp() -> str:
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def backup_protocol(project: Any) -> str:
+    """Copy the current protocol file to a new timestamped sibling backup."""
+    path = protocol_path(project)
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise ProtocolReadError(PROTOCOL_READ_ERROR) from exc
+    base = f"{path.name}.bak-{_utc_timestamp()}"
+    name = base
+    suffix = 1
+    while True:
+        try:
+            fd = os.open(path.parent / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            name = f"{base}-{suffix}"
+            suffix += 1
+            continue
+        except OSError as exc:
+            raise ProtocolBackupError(PROTOCOL_BACKUP_ERROR) from exc
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+        except OSError as exc:
+            try:
+                os.unlink(path.parent / name)
+            except OSError:
+                pass
+            raise ProtocolBackupError(PROTOCOL_BACKUP_ERROR) from exc
+        return name
+
+
+def list_protocol_backups(project: Any) -> list[dict[str, Any]]:
+    """Return protocol backups newest first with name, size and modified time."""
+    folder = protocol_path(project).parent
+    try:
+        entries = list(folder.iterdir())
+    except OSError:
+        return []
+    found: list[tuple[int, str, dict[str, Any]]] = []
+    for entry in entries:
+        if not _BACKUP_NAME_RE.fullmatch(entry.name):
+            continue
+        try:
+            if not entry.is_file():
+                continue
+            stat = entry.stat()
+        except OSError:
+            continue
+        modified = datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat()
+        item = {"name": entry.name, "size": stat.st_size, "modified": modified}
+        found.append((stat.st_mtime_ns, entry.name, item))
+    found.sort(key=lambda entry: (entry[0], entry[1]), reverse=True)
+    return [item for _, _, item in found]
+
+
+def restore_protocol(project: Any, name: str, etag: str) -> str:
+    """Validate and restore a named backup, backing up the current file first."""
+    path = protocol_path(project)
+    folder = path.parent
+    if (
+        not isinstance(name, str)
+        or not _BACKUP_NAME_RE.fullmatch(name)
+        or Path(name).name != name
+        or "/" in name
+        or "\\" in name
+        or ".." in name
+    ):
+        raise ProtocolBackupNameError(PROTOCOL_BACKUP_NAME_ERROR)
+    try:
+        folder_resolved = folder.resolve()
+        backup_path = (folder / name).resolve()
+    except OSError as exc:
+        raise ProtocolBackupError(PROTOCOL_BACKUP_ERROR) from exc
+    if backup_path.parent != folder_resolved:
+        raise ProtocolBackupNameError(PROTOCOL_BACKUP_NAME_ERROR)
+    if not backup_path.is_file():
+        raise ProtocolBackupNotFound(PROTOCOL_BACKUP_NOT_FOUND)
+    try:
+        current = path.read_bytes()
+    except OSError as exc:
+        raise ProtocolReadError(PROTOCOL_READ_ERROR) from exc
+    if not _constant_time_text_equal(hashlib.sha256(current).hexdigest(), etag):
+        raise ProtocolEtagMismatch(PROTOCOL_ETAG_MISMATCH)
+    try:
+        restored_text = backup_path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise ProtocolBackupInvalid(PROTOCOL_BACKUP_INVALID_ERROR) from exc
+    try:
+        findings = validate_protocol(backup_path)
+    except (OSError, UnicodeError, yaml.YAMLError) as exc:
+        raise ProtocolBackupInvalid(PROTOCOL_BACKUP_INVALID_ERROR) from exc
+    if findings:
+        raise ProtocolBackupInvalid(PROTOCOL_BACKUP_INVALID_ERROR)
+    replaced_backup = backup_protocol(project)
+    try:
+        current_again = path.read_bytes()
+        if not _constant_time_text_equal(hashlib.sha256(current_again).hexdigest(), etag):
+            raise ProtocolEtagMismatch(PROTOCOL_ETAG_MISMATCH)
+        _atomic_write(path, restored_text)
+    except ProtocolEtagMismatch:
+        raise
+    except OSError as exc:
+        raise ProtocolWriteError(PROTOCOL_SAVE_ERROR) from exc
+    return replaced_backup
+
+
+restore_protocol_backup = restore_protocol
 
 
 def _quoted(value: str) -> str:

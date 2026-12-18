@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add timestamped protocol backups, backup listing and validated restore to the shared protocol store. Fixes #1799
 - Move protocol preview, validation and atomic save into the shared `snodo.protocol_store` module with no web imports. Fixes #1798
 - Set the demo arm protocols to the coder and validator limits earlier runs used from operator config (100 coder turns, 7200 s timeout, 40 validator turns). Fixes #1797
 - Read the demo arm protocols from the checked-in files under `demo/arms` instead of deriving them from the shipped template. Fixes #1797
