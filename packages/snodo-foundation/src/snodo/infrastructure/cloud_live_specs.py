@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -21,6 +22,9 @@ _lock = threading.Lock()
 _in_flight: set[str] = set()
 _retry_at: dict[str, float] = {}
 _CACHE_LIMIT = 5000
+_suppression_lock = threading.Lock()
+_suppression_scanned: dict[tuple[str, str], dict[str, tuple[int, int, int, int]]] = {}
+_suppression_mocked: set[tuple[str, str]] = set()
 
 
 def spec_hash(spec: str) -> str | None:
@@ -69,24 +73,88 @@ def delivery_suppressed(root: str, session_id: str, *, include_mock: bool = Fals
         return True
     if include_mock:
         return False
-    from snodo.infrastructure.audit import iter_audit_history
 
     audit_path = Path(root) / ".snodo" / "audit.log"
+    session_key = (str(audit_path.resolve()), session_id)
+    with _suppression_lock:
+        if session_key in _suppression_mocked:
+            return True
+
     try:
-        events = iter_audit_history(audit_path)
-        for event in events:
-            data = event.data or {}
-            if data.get("session_id") != session_id:
-                continue
-            usage = data.get("usage", [])
-            if data.get("coder") == "mock" or any(
-                isinstance(item, dict) and item.get("coder") == "mock"
-                for item in usage if isinstance(usage, list)
-            ):
+        archives = _archive_paths(audit_path)
+        with _suppression_lock:
+            scanned = _suppression_scanned.setdefault(session_key, {})
+            pending = []
+            for archive in archives:
+                signature = _stat_signature(archive)
+                if signature is None:
+                    continue
+                path_key = str(archive)
+                if scanned.get(path_key) != signature:
+                    pending.append((archive, path_key, signature))
+
+        for archive, path_key, signature in pending:
+            if _path_has_mock(archive, session_id):
+                with _suppression_lock:
+                    _suppression_mocked.add(session_key)
                 return True
+            with _suppression_lock:
+                _suppression_scanned.setdefault(session_key, {})[path_key] = signature
+
+        if audit_path.exists() and _path_has_mock(audit_path, session_id):
+            with _suppression_lock:
+                _suppression_mocked.add(session_key)
+            return True
     except OSError:
         return False
     return False
+
+
+def _archive_paths(audit_path: Path) -> list[Path]:
+    pattern = re.compile(re.escape(audit_path.name) + r"\.(\d{4})-w(\d{2})(?:\.(\d+))?$")
+    archives = []
+    for path in audit_path.parent.glob(audit_path.name + ".*-w*"):
+        match = pattern.fullmatch(path.name)
+        if match:
+            archives.append(((int(match[1]), int(match[2]), int(match[3] or 0), path.name), path))
+    return [path for _, path in sorted(archives)]
+
+
+def _stat_signature(path: Path) -> tuple[int, int, int, int] | None:
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)
+
+
+def _path_has_mock(path: Path, session_id: str) -> bool:
+    for event in _iter_audit_file(path):
+        data = event.data or {}
+        if data.get("session_id") != session_id:
+            continue
+        usage = data.get("usage", [])
+        if data.get("coder") == "mock" or any(
+            isinstance(item, dict) and item.get("coder") == "mock"
+            for item in usage if isinstance(usage, list)
+        ):
+            return True
+    return False
+
+
+def _iter_audit_file(path: Path):
+    from snodo.infrastructure.audit import AuditError, AuditEvent
+
+    with path.open(encoding="utf-8") as stream:
+        for line_no, line in enumerate(stream, 1):
+            if not line.strip():
+                continue
+            try:
+                payload = json.loads(line)
+                payload.setdefault("project_id", "")
+                yield AuditEvent(**payload)
+            except (json.JSONDecodeError, TypeError) as err:
+                raise AuditError(f"Malformed event in {path} on line {line_no}: {err}") from err
 
 
 def _task_entries(snapshot: dict):

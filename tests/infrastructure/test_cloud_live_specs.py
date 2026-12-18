@@ -3,6 +3,7 @@
 import hashlib
 import json
 import time
+from pathlib import Path
 
 import pytest
 
@@ -133,3 +134,93 @@ def test_include_mock_only_overrides_mock_spec_suppression(tmp_path, monkeypatch
     assert not delivery_suppressed(str(root), "mock-session", include_mock=True)
     monkeypatch.setenv("SNODO_BENCHMARK", "1")
     assert delivery_suppressed(str(root), "mock-session", include_mock=True)
+
+
+def _append_event(path, event, data):
+    from snodo.infrastructure.audit import AuditLog
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    AuditLog(str(path)).append_event(event, data)
+
+
+def test_unchanged_archive_is_read_once_across_calls(tmp_path, monkeypatch):
+    root = tmp_path / "project"
+    audit_path = root / ".snodo" / "audit.log"
+    _append_event(audit_path, "coder_usage", {"session_id": "other", "coder": "mock"})
+    audit_path.rename(audit_path.with_name("audit.log.2026-w41"))
+    monkeypatch.delenv("SNODO_BENCHMARK", raising=False)
+
+    reads = []
+    original = specs._iter_audit_file
+
+    def spy(path):
+        reads.append(Path(path).name)
+        yield from original(path)
+
+    monkeypatch.setattr(specs, "_iter_audit_file", spy)
+    assert not specs.delivery_suppressed(str(root), "session-a")
+    assert not specs.delivery_suppressed(str(root), "session-a")
+    assert not specs.delivery_suppressed(str(root), "session-a")
+    assert reads == ["audit.log.2026-w41"]
+
+
+def test_mock_appended_later_to_current_log_is_found(tmp_path, monkeypatch):
+    from snodo.infrastructure.audit import AuditLog
+
+    root = tmp_path / "project"
+    audit_path = root / ".snodo" / "audit.log"
+    monkeypatch.delenv("SNODO_BENCHMARK", raising=False)
+    assert not specs.delivery_suppressed(str(root), "session-1")
+
+    audit_path.parent.mkdir(parents=True)
+    AuditLog(str(audit_path)).append_event(
+        "coder_usage", {"session_id": "session-1", "usage": [{"coder": "mock"}]},
+    )
+    assert specs.delivery_suppressed(str(root), "session-1")
+
+
+def test_mock_event_in_archive_is_found_and_remembered(tmp_path, monkeypatch):
+    root = tmp_path / "project"
+    audit_path = root / ".snodo" / "audit.log"
+    _append_event(audit_path, "coder_usage", {"session_id": "session-1", "coder": "mock"})
+    archive = audit_path.with_name("audit.log.2026-w41")
+    audit_path.rename(archive)
+    monkeypatch.delenv("SNODO_BENCHMARK", raising=False)
+
+    reads = []
+    original = specs._iter_audit_file
+
+    def spy(path):
+        reads.append(Path(path).name)
+        yield from original(path)
+
+    monkeypatch.setattr(specs, "_iter_audit_file", spy)
+    assert specs.delivery_suppressed(str(root), "session-1")
+    assert specs.delivery_suppressed(str(root), "session-1")
+    assert reads == ["audit.log.2026-w41"]
+
+    archive.unlink()
+    assert specs.delivery_suppressed(str(root), "session-1")
+    assert reads == ["audit.log.2026-w41"]
+
+
+def test_benchmark_and_include_mock_shortcuts_skip_scan(tmp_path, monkeypatch):
+    root = tmp_path / "project"
+    audit_path = root / ".snodo" / "audit.log"
+    _append_event(audit_path, "coder_usage", {"session_id": "session-1", "coder": "mock"})
+
+    def fail_scan(path):
+        pytest.fail(f"scanned {path}")
+
+    monkeypatch.setattr(specs, "_iter_audit_file", fail_scan)
+    monkeypatch.delenv("SNODO_BENCHMARK", raising=False)
+    assert specs.delivery_suppressed(str(root), "session-1", include_mock=True) is False
+
+    monkeypatch.setenv("SNODO_BENCHMARK", "1")
+    assert specs.delivery_suppressed(str(root), "session-1") is True
+    assert specs.delivery_suppressed(str(root), "session-1", include_mock=True) is True
+
+
+def test_missing_audit_file_returns_false(tmp_path, monkeypatch):
+    monkeypatch.delenv("SNODO_BENCHMARK", raising=False)
+    assert specs.delivery_suppressed(str(tmp_path / "missing"), "session-1") is False
