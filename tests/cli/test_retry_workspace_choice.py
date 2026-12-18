@@ -29,6 +29,7 @@ def project(tmp_path, monkeypatch):
     monkeypatch.setattr(worktree, "_prepare_task_environment", lambda *a: None)
     monkeypatch.delenv("SNODO_JOB_ID", raising=False)
     monkeypatch.delenv("SNODO_BENCHMARK", raising=False)
+    monkeypatch.delenv("SNODO_BASE_BRANCH", raising=False)
     return str(root)
 
 
@@ -174,3 +175,86 @@ def test_halted_origin_is_displayed_and_survives_a_fresh_attempt(project, monkey
     assert snapshots[0]["status"] == "blocked"
     for key in ("starting_revision", "starting_branch", "inherited_work"):
         assert snapshots[0][key] == origin[key]
+
+
+def _branch_sha(project, branch):
+    with Repo(project) as repo:
+        return repo.heads[branch].commit.hexsha
+
+
+def _add_release_commit(project, branch="release", filename="release.txt"):
+    with Repo(project) as repo:
+        original = repo.active_branch.name
+        repo.git.checkout("-b", branch)
+        (Path(project) / filename).write_text("release work")
+        repo.index.add([filename])
+        sha = repo.index.commit("release commit").hexsha
+        repo.git.checkout(original)
+        return sha
+
+
+def _write_plan_base(project, plan="example", task_id="1.1_feature", base="release",
+                     key="base_branch"):
+    status = Path(project) / ".snodo" / "plans" / plan / "status.json"
+    status.parent.mkdir(parents=True, exist_ok=True)
+    status.write_text(json.dumps({
+        "tasks": {task_id: {"status": "blocked"}},
+        "integration": {"branch": f"plan/{plan}/integration", "base_sha": "0" * 40, key: base},
+    }))
+
+
+def test_retry_uses_recorded_plan_base(project):
+    release_sha = _add_release_commit(project)
+    _write_plan_base(project)
+    task = Task(id="1.1_feature", spec="implement feature", plan_name="example")
+    path = setup_attempt(
+        project, task.id, task.spec, fresh_start=True, plan_name="example", task=task,
+    )
+    with Repo(path) as repo:
+        assert repo.head.commit.hexsha == release_sha
+        assert (Path(path) / "release.txt").read_text() == "release work"
+    origin = read_origin(project, task.id)
+    assert origin["starting_revision"] == release_sha
+    assert origin["inherited_work"] is False
+
+
+def test_retry_environment_pin_wins_over_recorded_plan_base(project, monkeypatch):
+    main_sha = _branch_sha(project, "main")
+    _add_release_commit(project)
+    _write_plan_base(project)
+    monkeypatch.setenv("SNODO_BASE_BRANCH", "main")
+    task = Task(id="1.1_feature", spec="implement feature", plan_name="example")
+    path = setup_attempt(
+        project, task.id, task.spec, fresh_start=True, plan_name="example", task=task,
+    )
+    with Repo(path) as repo:
+        assert repo.head.commit.hexsha == main_sha
+        assert not (Path(path) / "release.txt").exists()
+    assert read_origin(project, task.id)["inherited_work"] is False
+
+
+def test_retry_without_record_keeps_default_base(project):
+    main_sha = _branch_sha(project, "main")
+    _add_release_commit(project)
+    task = Task(id="1.1_feature", spec="implement feature", plan_name="example")
+    path = setup_attempt(
+        project, task.id, task.spec, fresh_start=True, plan_name="example", task=task,
+    )
+    with Repo(path) as repo:
+        assert repo.head.commit.hexsha == main_sha
+        assert not (Path(path) / "release.txt").exists()
+    origin = read_origin(project, task.id)
+    assert origin["starting_revision"] == main_sha
+    assert origin["inherited_work"] is False
+
+
+def test_retry_uses_recorded_commit_base(project):
+    release_sha = _add_release_commit(project)
+    _write_plan_base(project, base=release_sha)
+    task = Task(id="1.1_feature", spec="implement feature", plan_name="example")
+    path = setup_attempt(
+        project, task.id, task.spec, fresh_start=True, plan_name="example", task=task,
+    )
+    with Repo(path) as repo:
+        assert repo.head.commit.hexsha == release_sha
+    assert read_origin(project, task.id)["inherited_work"] is False

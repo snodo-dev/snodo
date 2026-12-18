@@ -6,7 +6,8 @@ from pathlib import Path
 
 def task_diff(project_root: str, task_id: str, failure_entry: Any, halt_entry: Any, max_lines: int) -> dict:
     """Read a preserved task branch's stat and patch using Git only."""
-    from snodo.tools.git import open_repo, resolve_base_branch
+    from snodo.tools.git import open_repo
+    from snodo.cli.commands.retry_workspace import resolve_retry_base
 
     branch = (failure_entry or {}).get("branch") if isinstance(failure_entry, dict) else None
     state_file = Path(project_root) / ".snodo" / "tasks" / task_id / "state.json"
@@ -33,7 +34,9 @@ def task_diff(project_root: str, task_id: str, failure_entry: Any, halt_entry: A
     payload = {"branch": branch, "base": None, "stat": "", "patch": "", "truncated": False,
                "message": None, "validators": validators}
     try:
-        base = resolve_base_branch(project_root)
+        base = resolve_retry_base(
+            project_root, task_id=task_id, hints=(failure_entry, halt_entry, state),
+        )
         with open_repo(project_root) as repo:
             if branch not in repo.heads:
                 raise ValueError(f"Task branch '{branch}' is no longer available.")
