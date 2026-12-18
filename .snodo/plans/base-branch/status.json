@@ -73,13 +73,13 @@
       "spec_hash": "2f63f9e96ae69d7b"
     },
     "4.1_base_branch_journey_tests": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6375016f3edc0bbc"
     },
     "4.2_document_base_branch": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c3be5085f0a2b085"
@@ -93,6 +93,6 @@
   },
   "integration": {
     "branch": "plan/base-branch/integration",
-    "base_sha": "fb7e40c630a8e582bb832423938097e898f2686f"
+    "base_sha": "b456073313c468f46ddbe9ecc9ba7e71ce07608f"
   }
 }
