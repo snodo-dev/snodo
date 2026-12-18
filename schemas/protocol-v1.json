@@ -73,6 +73,19 @@
             "description": "Whether a successfully completed task's branch is merged into the base branch automatically. Default off; a mode may override it.",
             "title": "Auto Merge"
           },
+          "base_branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Branch name, commit sha, or the reserved word 'current' where task work starts and returns. Unset uses today's resolution. A launch option overrides this value.",
+            "title": "Base Branch"
+          },
           "branch_prefix": {
             "default": "task",
             "title": "Branch Prefix",

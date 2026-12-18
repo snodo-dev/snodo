@@ -6,6 +6,7 @@
   ],
   "execution": {
     "auto_merge": null,
+    "base_branch": null,
     "branch_prefix": "task",
     "branch_ttl_days": 7,
     "delivery": null,

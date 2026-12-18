@@ -33,6 +33,14 @@ class ExecutionConfig(BaseModel):
         description="How completed work is delivered.",
     )
     delivery_remote: str = Field(default="origin", min_length=1, description="Remote used for push_branch delivery.")
+    base_branch: Optional[str] = Field(
+        default=None,
+        description=(
+            "Branch name, commit sha, or the reserved word 'current' where task "
+            "work starts and returns. Unset uses today's resolution. A launch "
+            "option overrides this value."
+        ),
+    )
     auto_merge: Optional[bool] = Field(
         default=None,
         description=(
@@ -48,6 +56,18 @@ class ExecutionConfig(BaseModel):
             "from lockfiles."
         ),
     )
+
+    @field_validator("base_branch")
+    @classmethod
+    def validate_base_branch(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        accepted = "a branch name, 'current', or a commit sha"
+        if not value or any(ch.isspace() for ch in value):
+            raise ValueError(f"base_branch must be {accepted} without whitespace")
+        if value.startswith("-"):
+            raise ValueError(f"base_branch must be {accepted}; it cannot start with a dash")
+        return value
 
 
 class QueueConfig(BaseModel):
