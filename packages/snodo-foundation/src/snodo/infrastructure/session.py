@@ -9,7 +9,9 @@ excluded - revalidation on resume is required.
 
 import json
 import logging
+import re
 import secrets
+import threading
 from datetime import datetime, UTC, timedelta
 from typing import Dict, Any, Optional, List
 from dataclasses import dataclass, asdict, field
@@ -44,6 +46,173 @@ def _mode_prefix(mode: str) -> str:
     """Get short prefix for mode in session IDs."""
     return MODE_PREFIXES.get(mode, mode[:4])
 
+
+# In-process caches validated against file stat stamps (mtime and size). The
+# active-session lookup runs on every engine iteration and task dispatch, and a
+# stale pointer used to re-parse every session file and stream every rotated
+# audit archive on each call. Keyed by directory/audit-log path so processes
+# and stores remain isolated, while repeated lookups in one process are cheap.
+_SESSION_SCAN_CACHE: dict[str, tuple[tuple[int, ...], List["SessionState"], list[tuple[Path, Exception]]]] = {}
+_AUDIT_INDEX_CACHE: dict[str, "_AuditIndex"] = {}
+_AUDIT_INDEX_LOCK = threading.Lock()
+
+
+def _stat_stamp(path: Path) -> tuple[int, ...]:
+    """Return a cache-validation stamp for *path* (mtime, size, ctime, inode)."""
+    st = path.stat()
+    return (st.st_mtime_ns, st.st_size, st.st_ctime_ns, st.st_ino)
+
+
+class _AuditIndex:
+    """Per-audit-log citation index, updated incrementally as logs grow."""
+
+    __slots__ = (
+        "archive_stamps",
+        "archive_contrib",
+        "current_identity",
+        "current_offset",
+        "current_cited",
+        "current_deleted",
+        "positive_ids",
+    )
+
+    def __init__(self) -> None:
+        self.archive_stamps: dict[str, tuple[int, ...]] = {}
+        self.archive_contrib: dict[str, tuple[set[str], set[str]]] = {}
+        self.current_identity: Optional[tuple[int, int]] = None
+        self.current_offset = 0
+        self.current_cited: set[str] = set()
+        self.current_deleted: set[str] = set()
+        self.positive_ids: set[str] = set()
+
+
+def _record_session_event(event: Any, cited: set[str], deleted: set[str]) -> None:
+    """Record a session citation/deletion from one audit event."""
+    data = event.data or {}
+    sid = data.get("session_id")
+    if isinstance(sid, str):
+        if event.event_type == "session_deleted" or data.get("op") == "session_deleted":
+            deleted.add(sid)
+        else:
+            cited.add(sid)
+
+
+def _scan_audit_archive(path: Path) -> tuple[set[str], set[str]]:
+    """Scan one immutable archive through the shared history reader."""
+    from snodo.infrastructure.audit import iter_audit_history
+
+    cited: set[str] = set()
+    deleted: set[str] = set()
+    for event in iter_audit_history(path):
+        _record_session_event(event, cited, deleted)
+    return cited, deleted
+
+
+def _scan_audit_lines(
+    path: Path, start_offset: int,
+) -> tuple[set[str], set[str], int]:
+    """Read the current log from *start_offset* and collect session ids."""
+    from snodo.infrastructure.audit import AuditError, AuditEvent
+
+    cited: set[str] = set()
+    deleted: set[str] = set()
+    offset = start_offset
+    with path.open("rb") as stream:
+        if start_offset:
+            stream.seek(start_offset)
+        for line_no, raw in enumerate(stream, 1):
+            offset += len(raw)
+            line = raw.decode("utf-8")
+            if not line.strip():
+                continue
+            try:
+                payload = json.loads(line)
+                payload.setdefault("project_id", "")
+                event = AuditEvent(**payload)
+            except (json.JSONDecodeError, TypeError) as err:
+                raise AuditError(
+                    f"Malformed event in {path} on line {line_no}: {err}"
+                ) from err
+            _record_session_event(event, cited, deleted)
+    return cited, deleted, offset
+
+
+def _refresh_archive_contributions_locked(index: _AuditIndex, audit_path: Path) -> None:
+    """Re-read only archives whose stat stamp changed, dropping removed ones."""
+    pattern = re.compile(
+        re.escape(audit_path.name) + r"\.(\d{4})-w(\d{2})(?:\.(\d+))?$"
+    )
+    archives: dict[str, Path] = {}
+    for path in audit_path.parent.glob(audit_path.name + ".*-w*"):
+        if pattern.fullmatch(path.name):
+            archives[path.name] = path
+    seen: set[str] = set()
+    for name, path in archives.items():
+        try:
+            stamp = _stat_stamp(path)
+        except OSError:
+            continue
+        seen.add(name)
+        if name in index.archive_contrib and index.archive_stamps.get(name) == stamp:
+            continue
+        cited, deleted = _scan_audit_archive(path)
+        index.archive_contrib[name] = (cited, deleted)
+        index.archive_stamps[name] = stamp
+    for name in list(index.archive_contrib):
+        if name not in seen:
+            index.archive_contrib.pop(name, None)
+            index.archive_stamps.pop(name, None)
+
+
+def _refresh_current_contribution_locked(
+    index: _AuditIndex, audit_path: Path,
+) -> None:
+    """Read only bytes appended to the current log since the last check."""
+    try:
+        st = audit_path.stat()
+    except OSError:
+        index.current_identity = None
+        index.current_offset = 0
+        index.current_cited.clear()
+        index.current_deleted.clear()
+        return
+    identity = (st.st_dev, st.st_ino)
+    if index.current_identity != identity or st.st_size < index.current_offset:
+        index.current_identity = identity
+        index.current_offset = 0
+        index.current_cited.clear()
+        index.current_deleted.clear()
+    if st.st_size == index.current_offset:
+        return
+    cited, deleted, offset = _scan_audit_lines(audit_path, index.current_offset)
+    index.current_cited.update(cited)
+    index.current_deleted.update(deleted)
+    index.current_offset = offset
+
+
+def _refresh_audit_index_locked(index: _AuditIndex, audit_path: Path) -> None:
+    _refresh_archive_contributions_locked(index, audit_path)
+    _refresh_current_contribution_locked(index, audit_path)
+
+
+def _lookup_citation_locked(index: _AuditIndex, session_id: str) -> tuple[bool, bool]:
+    cited = session_id in index.current_cited
+    deleted = session_id in index.current_deleted
+    for archive_cited, archive_deleted in index.archive_contrib.values():
+        if session_id in archive_cited:
+            cited = True
+        if session_id in archive_deleted:
+            deleted = True
+    return cited, deleted
+
+
+def _aggregate_audit_ids_locked(index: _AuditIndex) -> tuple[set[str], set[str]]:
+    cited = set(index.current_cited)
+    deleted = set(index.current_deleted)
+    for archive_cited, archive_deleted in index.archive_contrib.values():
+        cited.update(archive_cited)
+        deleted.update(archive_deleted)
+    return cited, deleted
 
 
 @dataclass
@@ -174,6 +343,43 @@ class SessionManager:
         self._set_active_pointer(project_root, mode, session_id)
         return session
 
+    def _sessions_dir_stamp(self) -> Optional[tuple[int, ...]]:
+        try:
+            return _stat_stamp(self.sessions_dir)
+        except OSError:
+            return None
+
+    def _scan_sessions_cached(self) -> List[SessionState]:
+        """Return parsed sessions for the folder, reusing an unchanged scan.
+
+        The fallback pass in ``get_active_session`` used to re-open and parse
+        every session JSON file on each lookup when the pointer was missing,
+        stale, or scoped elsewhere. Cache the folder scan while its stat stamp
+        is unchanged; a file added or removed changes the directory stamp.
+        """
+        key = str(self.sessions_dir)
+        stamp = self._sessions_dir_stamp()
+        hit = _SESSION_SCAN_CACHE.get(key)
+        if stamp is not None and hit is not None and hit[0] == stamp:
+            _, sessions, corrupt = hit
+            for path, exc in corrupt:
+                self._warn_corrupt(path, exc)
+            return sessions
+        sessions: List[SessionState] = []
+        corrupt: list[tuple[Path, Exception]] = []
+        for session_file in self.sessions_dir.glob("*.json"):
+            try:
+                session = self._load_file(session_file)
+            except _CORRUPT_SESSION_EXCEPTIONS as exc:
+                corrupt.append((session_file, exc))
+                continue
+            sessions.append(session)
+        for path, exc in corrupt:
+            self._warn_corrupt(path, exc)
+        if stamp is not None:
+            _SESSION_SCAN_CACHE[key] = (stamp, sessions, corrupt)
+        return sessions
+
     def get_active_session(
         self,
         mode: str,
@@ -234,15 +440,10 @@ class SessionManager:
                     return session
 
         # No pointer or stale — find all sessions for this (project, mode)
-        candidates: List[SessionState] = []
-        for session_file in self.sessions_dir.glob("*.json"):
-            try:
-                s = self._load_file(session_file)
-            except _CORRUPT_SESSION_EXCEPTIONS as exc:
-                self._warn_corrupt(session_file, exc)
-                continue
-            if s.mode == mode and s.project_id == pid:
-                candidates.append(s)
+        candidates: List[SessionState] = [
+            s for s in self._scan_sessions_cached()
+            if s.mode == mode and s.project_id == pid
+        ]
 
         if not candidates:
             return None
@@ -491,23 +692,19 @@ class SessionManager:
         if not audit_path.exists() and not list(audit_path.parent.glob("audit.log.*-w*")):
             return [], []
 
-        ids: set = set()
-        deleted_ids: set = set()
-        try:
-            from snodo.infrastructure.audit import iter_audit_history
+        key = str(audit_path)
+        with _AUDIT_INDEX_LOCK:
+            index = _AUDIT_INDEX_CACHE.get(key)
+            if index is None:
+                index = _AuditIndex()
+                _AUDIT_INDEX_CACHE[key] = index
+            try:
+                _refresh_audit_index_locked(index, audit_path)
+            except OSError:
+                return [], []
+            ids, deleted_ids = _aggregate_audit_ids_locked(index)
 
-            for event in iter_audit_history(audit_path):
-                data = event.data or {}
-                sid = data.get("session_id")
-                if isinstance(sid, str) and sid:
-                    if event.event_type == "session_deleted" or data.get("op") == "session_deleted":
-                        deleted_ids.add(sid)
-                    else:
-                        ids.add(sid)
-        except OSError:
-            return [], []
-
-        candidate_ids = ids - deleted_ids
+        candidate_ids = {sid for sid in (ids - deleted_ids) if sid}
 
         present: List[Path] = []
         missing: List[str] = []
@@ -556,28 +753,33 @@ class SessionManager:
         the AuditLog validator, which would re-verify the whole chain on a
         per-lookup path.
         """
+        session_path = self.sessions_dir / f"{session_id}.json"
+        if session_path.exists():
+            return False
         audit_path = Path(project_root) / ".snodo" / "audit.log"
         if not audit_path.exists() and not list(audit_path.parent.glob("audit.log.*-w*")):
             return False
-        cited = False
-        deleted = False
-        try:
-            from snodo.infrastructure.audit import iter_audit_history
-
-            for event in iter_audit_history(audit_path):
-                data = event.data or {}
-                if data.get("session_id") == session_id:
-                    if event.event_type == "session_deleted" or data.get("op") == "session_deleted":
-                        deleted = True
-                    else:
-                        cited = True
-        except OSError:
+        key = str(audit_path)
+        with _AUDIT_INDEX_LOCK:
+            index = _AUDIT_INDEX_CACHE.get(key)
+            if index is not None and session_id in index.positive_ids:
+                return True
+            if index is None:
+                index = _AuditIndex()
+                _AUDIT_INDEX_CACHE[key] = index
+            try:
+                _refresh_audit_index_locked(index, audit_path)
+            except OSError:
+                return False
+            cited, deleted = _lookup_citation_locked(index, session_id)
+            if deleted:
+                return False
+            if cited:
+                if session_path.exists():
+                    return False
+                index.positive_ids.add(session_id)
+                return True
             return False
-        if deleted:
-            return False
-        if cited:
-            return not (self.sessions_dir / f"{session_id}.json").exists()
-        return False
 
     def delete_session(self, session_id: str) -> None:
         """Delete a session file.  Clears the active pointer if deleted."""

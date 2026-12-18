@@ -202,6 +202,53 @@ class TestGetActiveSession:
         mgr.delete_session(session.session_id)
         assert mgr.get_active_session("producer", project_root) is None
 
+    def test_repeated_stale_pointer_parses_session_files_once(
+        self, mgr, project_root, project_root_alt, monkeypatch,
+    ):
+        """A missing/stale pointer reuses the fallback scan while the folder
+        is unchanged instead of re-parsing every session file."""
+        from snodo.infrastructure.state import read_state, write_state
+
+        for _ in range(3):
+            mgr.create_session("producer", project_root_alt)
+        # This project has no producer session, so adoption cannot clear the
+        # stale pointer and every lookup should fall through to the fallback.
+        state = read_state(project_root)
+        state.active_session["producer"] = "sess_stale_missing"
+        write_state(project_root, state)
+
+        loads = []
+        real_load = SessionManager._load_file
+
+        def counting_load(self, path):
+            loads.append(path)
+            return real_load(self, path)
+
+        monkeypatch.setattr(SessionManager, "_load_file", counting_load)
+        assert mgr.get_active_session("producer", project_root) is None
+        assert mgr.get_active_session("producer", project_root) is None
+        assert len(loads) == 3
+
+    def test_session_file_added_or_removed_between_calls_is_noticed(
+        self, mgr, project_root,
+    ):
+        from snodo.infrastructure.state import read_state, write_state
+
+        mgr.create_session("producer", project_root)
+        assert mgr.get_active_session("reviewer", project_root) is None
+
+        reviewer = mgr.create_session("reviewer", project_root)
+        # Force a stale pointer so the fallback scan must notice the new file.
+        state = read_state(project_root)
+        state.active_session["reviewer"] = "sess_stale_missing"
+        write_state(project_root, state)
+        found = mgr.get_active_session("reviewer", project_root)
+        assert found is not None
+        assert found.session_id == reviewer.session_id
+
+        mgr.delete_session(reviewer.session_id)
+        assert mgr.get_active_session("reviewer", project_root) is None
+
 
 # ========== LOAD SESSION ==========
 
@@ -540,6 +587,52 @@ class TestAuditedButMissing:
         )
         audit_path.rename(project / ".snodo" / "audit.log.2026-w41")
         assert mgr.audited_missing_ids(str(project)) == ["sess_only_archived"]
+
+    def test_dangling_pointer_scans_unchanged_archive_once(
+        self, mgr, tmp_path, monkeypatch, caplog,
+    ):
+        """Repeated dangling-pointer lookups do not re-read an unchanged
+        rotated audit archive."""
+        from snodo.infrastructure import audit as audit_module
+        from snodo.infrastructure.state import read_state, write_state
+
+        project = self._project(tmp_path)
+        self._write_project_audit(project, ["sess_20260101_prod_a1b2c3"])
+        (project / ".snodo" / "audit.log").rename(
+            project / ".snodo" / "audit.log.2026-w41"
+        )
+        state = read_state(str(project))
+        state.active_session["producer"] = "sess_20260101_prod_a1b2c3"
+        write_state(str(project), state)
+
+        scanned = []
+        real_iter = audit_module.iter_audit_history
+
+        def counting_iter(log_path):
+            scanned.append(Path(log_path))
+            return real_iter(log_path)
+
+        monkeypatch.setattr(audit_module, "iter_audit_history", counting_iter)
+        with caplog.at_level("WARNING"):
+            assert mgr.get_active_session("producer", str(project)) is None
+            assert mgr.get_active_session("producer", str(project)) is None
+        assert len(scanned) == 1
+
+    def test_citation_appended_to_current_log_between_calls_is_found(
+        self, mgr, tmp_path,
+    ):
+        """The current log is read incrementally, so a newly appended citation
+        is observed without re-reading the whole history."""
+        from snodo.infrastructure.audit import AuditLog
+
+        project = self._project(tmp_path)
+        self._write_project_audit(project, ["sess_20260101_prod_other1"])
+        target = "sess_20260101_prod_late01"
+        assert not mgr.is_audited_but_missing(target, str(project))
+
+        audit = AuditLog(str(project / ".snodo" / "audit.log"))
+        audit.append_event("session_started", {"session_id": target})
+        assert mgr.is_audited_but_missing(target, str(project))
 
     def test_get_active_session_warns_on_audited_missing_pointer(
         self, mgr, tmp_path, caplog,
