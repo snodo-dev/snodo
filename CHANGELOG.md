@@ -8,6 +8,16 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Reuse the parsed audit log when checking whether a liveness delivery can be skipped, so the check no longer slows down as the audit log grows. Fixes #1803
+- Cache live spec archive scans during the delivery check so repeated checks avoid rescanning unchanged history. Fixes #1804
+- Cache active session lookups and incremental audit checks so sessions and dangling-pointer checks no longer rescan unchanged history. Fixes #1802
+- Check only the job records that belong to a queued plan instead of loading every job, so checking whether a plan is already running no longer slows down as job history grows. Fixes #1805
+- Resolve a plan task halt outcome from the latest matching job, so the most recent halt decides and unrelated job history is not read. Fixes #1806
+- Batch verdict cache writes and reuse parsed file content, so saving many verdicts does less repeated disk work. Fixes #1807
+- Cache the parsed config.yml by path, modification time and size, so loading config no longer re-parses an unchanged file. Fixes #1808
+- Read only newly appended audit log lines when attributing liveness to a plan queue, so the check no longer slows down as the audit log grows. Fixes #1810
+- Index live spec paths once per snapshot, so repeated lookups no longer rescan the same paths. Fixes #1809
+- Cache extracted job usage during model history scans, so starting a run no longer slows down as the project history grows. Fixes #1811
 - Add guidance to the outcomes guide for reviewing every incomplete run: genuine catch, protocol improvement or environment matter, with one suggested improvement per finding.
 - Show protocol backups in the Protocol tab, mention the backup a save wrote, and let a backup be restored with confirmation. Fixes #1801
 - Let the web dashboard list and restore protocol backups, with every save backing up the replaced file. Fixes #1800
