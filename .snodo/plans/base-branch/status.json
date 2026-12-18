@@ -55,19 +55,19 @@
       "spec_hash": "857f613da8b034a4"
     },
     "3.1_plan_integration_pinned_base": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "68fd184bf170aea5"
     },
     "3.2_delivery_to_pinned_base": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1d7501b8ca47578c"
     },
     "3.3_retry_and_diff_use_recorded_base": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "2f63f9e96ae69d7b"
@@ -93,6 +93,6 @@
   },
   "integration": {
     "branch": "plan/base-branch/integration",
-    "base_sha": "5628fb65280a8c4d0f8dc44ccb8a14376c2d1f97"
+    "base_sha": "fb7e40c630a8e582bb832423938097e898f2686f"
   }
 }
