@@ -1,0 +1,37 @@
+intent: Let the web dashboard Protocol view edit a small allow-listed set of bounded
+  execution and queue settings (including base_branch) through the existing preview,
+  save and restore endpoints, with the allow-list enforced on the server, the duplicate
+  editor removed, the view returning base_branch, the Execution section made editable,
+  docs and changelog updated. No new endpoint, no new state, no security-relevant
+  field (tools, integrations, rules, paths, delivery, auto_merge, disagreement_policy,
+  prepare_command) becomes editable.
+name: protocol-web-edit
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_scalar_edit_helper
+  - 1.2_view_returns_base_branch
+  - 1.3_remove_duplicate_editor
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_wire_scalar_edits_into_preview
+  - 2.2_page_scalar_draft_state
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_execution_section_inputs
+  - 3.2_savebar_scalar_edits
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_document_execution_edits
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_changelog_protocol_web_edit

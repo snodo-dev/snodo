@@ -1,0 +1,63 @@
+{
+  "tasks": {
+    "1.1_scalar_edit_helper": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "91a60d36b8f44869"
+    },
+    "1.2_view_returns_base_branch": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2a123d631c8d2a36"
+    },
+    "1.3_remove_duplicate_editor": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b9179648b6fd50e2"
+    },
+    "2.1_wire_scalar_edits_into_preview": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "67796924e0b9eb68"
+    },
+    "2.2_page_scalar_draft_state": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "59a15791288a6586"
+    },
+    "3.1_execution_section_inputs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bb189680d403a6f5"
+    },
+    "3.2_savebar_scalar_edits": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "dd054e1b429077a7"
+    },
+    "4.1_document_execution_edits": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f95e57ed892e2b68"
+    },
+    "5.1_changelog_protocol_web_edit": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "954b37814377d78c"
+    }
+  },
+  "integration": {
+    "branch": "plan/protocol-web-edit/integration",
+    "base_sha": "5bef15d5b3f67fb79a910f72e385e566d6a84fb1",
+    "base_branch": "main"
+  }
+}
