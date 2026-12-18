@@ -8,6 +8,11 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document the terminal dashboard Protocol tab. Fixes #1843
+- Add a read-only Protocol tab to the terminal dashboard. Fixes #1842
+- List the Protocol tab key in the terminal dashboard help overlay. Fixes #1841
+- Add a read-only protocol widget to the terminal dashboard. Fixes #1840
+- Add a read-only protocol snapshot for the terminal dashboard. Fixes #1839
 - Document the web dashboard Config view. Fixes #1837
 - Document the terminal dashboard Config tab. Fixes #1836
 - Add a read-only Config tab to the terminal dashboard. Fixes #1835
