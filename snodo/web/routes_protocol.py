@@ -2,21 +2,24 @@
 
 from __future__ import annotations
 
-import difflib
-import hashlib
 import hmac
 import json
-import os
-import tempfile
+import os as os  # Re-exported so tests can patch the os module through this handler module.
 from typing import Any
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from snodo.mcp.schema import build_protocol_schema_publication
-from snodo.protocol_validation import validate_protocol
+from snodo.protocol_store import (
+    PROTOCOL_INVALID_ERROR,
+    ProtocolEditError,
+    ProtocolEtagMismatch,
+    ProtocolReadError,
+    ProtocolWriteError,
+    preview_protocol,
+    write_protocol,
+)
 from snodo.web.protocol import protocol_view
-from snodo.web.protocol_edit import ProtocolEditError, apply_protocol_edits
 
 
 def _project(request: Request, name: Any) -> Any:
@@ -44,28 +47,16 @@ def _constant_time_text_equal(left: str, right: str) -> bool:
 
 
 def _preview(project: Any, etag: str, edits: list[dict[str, Any]]) -> dict[str, Any] | JSONResponse:
-    path = project.path / ".snodo" / "protocol.yml"
     try:
-        original_bytes = path.read_bytes()
-        original = original_bytes.decode("utf-8")
-    except (OSError, UnicodeError):
-        return JSONResponse({"error": "Protocol file not found or could not be read."}, status_code=400)
-    current_etag = hashlib.sha256(original_bytes).hexdigest()
-    if not _constant_time_text_equal(current_etag, etag):
-        return JSONResponse({"error": "Protocol file changed on disk."}, status_code=409)
-    try:
-        updated, changes = apply_protocol_edits(original, edits)
-    except (ProtocolEditError, TypeError, ValueError) as exc:
+        result = preview_protocol(project, etag, edits)
+    except ProtocolReadError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except ProtocolEtagMismatch as exc:
+        return JSONResponse({"error": str(exc)}, status_code=409)
+    except ProtocolEditError as exc:
         return JSONResponse({"error": str(exc)}, status_code=422)
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=True) as temp:
-        temp.write(updated)
-        temp.flush()
-        findings = validate_protocol(temp.name)
-    publication = build_protocol_schema_publication()
-    rules = [{"id": rule["id"], "description": rule["description"], "ok": True} for rule in publication["x-snodo-cross-field-rules"]]
-    result = {"diff": "".join(difflib.unified_diff(original.splitlines(keepends=True), updated.splitlines(keepends=True), fromfile=".snodo/protocol.yml", tofile=".snodo/protocol.yml")), "changes": changes, "valid": not findings, "rules": rules, "findings": findings, "text": updated}
-    if findings:
-        return JSONResponse({**result, "error": "Edited protocol is invalid."}, status_code=422)
+    if not result["valid"]:
+        return JSONResponse({**result, "error": PROTOCOL_INVALID_ERROR}, status_code=422)
     return result
 
 
@@ -120,24 +111,12 @@ async def save_handler(request: Request) -> JSONResponse:
     result = _preview(project, etag, edits)
     if isinstance(result, JSONResponse):
         return result
-    path = project.path / ".snodo" / "protocol.yml"
     try:
-        # Recheck immediately before replacement to avoid overwriting intervening edits.
-        current = path.read_bytes()
-        if not _constant_time_text_equal(hashlib.sha256(current).hexdigest(), etag):
-            return JSONResponse({"error": "Protocol file changed on disk."}, status_code=409)
-        fd, temp_path = tempfile.mkstemp(prefix=".protocol-", dir=path.parent)
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8", newline="") as stream:
-                stream.write(result["text"])
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(temp_path, path)
-        finally:
-            if os.path.exists(temp_path):
-                os.unlink(temp_path)
-    except OSError:
-        return JSONResponse({"error": "Protocol file could not be saved."}, status_code=500)
+        write_protocol(project, etag, result["text"])
+    except ProtocolEtagMismatch as exc:
+        return JSONResponse({"error": str(exc)}, status_code=409)
+    except ProtocolWriteError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=500)
     refreshed = protocol_view(project)
     refreshed["page_token"] = expected
     return JSONResponse(refreshed)
