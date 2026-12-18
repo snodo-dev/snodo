@@ -117,6 +117,23 @@ tool turns, timeout, and silence timeout, and the validator limit covers maximum
 tool turns. Defaults are shown when the user config sets nothing for these
 values. The tab never shows keys, credentials, endpoints, or addresses.
 
+## Protocol
+
+Protocol shows a read-only view of the parsed project protocol. It covers the
+protocol identity and policy, each mode with its tools, concurrency, and
+validators, a validators list with type, phase, scope, severity cap, tools, and
+criteria, and the execution settings. Values in these fields come from the
+protocol file, so a secret typed into one of them appears on screen.
+
+The view shows parsed fields only. It leaves out the raw file, comments, the
+file path, and free-form fields such as metadata, validator tooling, coder
+config, and integration settings.
+
+The tab loads when it opens and refreshes with `r`, at most about once every
+ten seconds. A short message appears when the protocol file is missing,
+unreadable, or invalid. To edit the protocol, use the [web dashboard](web-dashboard.md)
+with `snodo dashboard --web` or edit the protocol file itself.
+
 ## Keys
 
 | Key | Action |
@@ -127,6 +144,7 @@ values. The tab never shows keys, credentials, endpoints, or addresses.
 | `4` | Show Gate |
 | `5` | Show Stats |
 | `6` | Show Config |
+| `7` | Show Protocol |
 | `w` | Cycle the 7d/30d/90d window on Delivery or Stats |
 | `↑` / `↓` | Move the selection |
 | `c` | Move focus to the recons table in Now |
