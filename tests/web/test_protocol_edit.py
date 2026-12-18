@@ -3,7 +3,7 @@
 import yaml
 import pytest
 
-from snodo.web.protocol_edit import ProtocolEditError, apply_protocol_edits
+from snodo.protocol_store import ProtocolEditError, apply_protocol_edits
 
 
 FIXTURE = '''# header stays
