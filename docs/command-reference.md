@@ -199,19 +199,19 @@ default; `--yes`, `--no-input`, and non-interactive init keep that default.
 
 | Command | Arguments and options |
 |---|---|
-| `snodo run` | `[description]`; `--protocol`, `--model`/`-m`, `--coder`, `--mode`, `--module`, `--verbose`, `--mock`, `--plan`/`-p`, `--wave`/`-w`, `--interactive`/`-i`, `--from-pr`, `--background`/`-b`, `--resume`, `--retry`, `--append-spec`, `--replace-spec`, `--retain-worktree`, `--no-isolation`, `--fixture` |
+| `snodo run` | `[description]`; `--protocol`, `--model`/`-m`, `--coder`, `--mode`, `--module`, `--verbose`, `--mock`, `--plan`/`-p`, `--wave`/`-w`, `--interactive`/`-i`, `--from-pr`, `--background`/`-b`, `--resume`, `--retry`, `--append-spec`, `--replace-spec`, `--retain-worktree`, `--no-isolation`, `--fixture`, `--base-branch` |
 | `snodo plan list` | `--json`, `--tree` |
 | `snodo plan status` | `<name>` |
 | `snodo plan create` | `<description>`, `--name`/`-n`, `--protocol`, `--model`/`-m`, `--mock` |
 | `snodo plan validate` | `<name>`, `--json`, `--protocol` |
-| `snodo plan run` | `<name>`, `--wave`/`-w`, `--interactive`/`-i`, `--protocol`, `--model`/`-m`, `--coder`, `--mode`, `--module`, `--verbose`, `--mock`, `--retain-worktree`, `--no-isolation`, `--fixture` |
+| `snodo plan run` | `<name>`, `--wave`/`-w`, `--interactive`/`-i`, `--protocol`, `--model`/`-m`, `--coder`, `--mode`, `--module`, `--verbose`, `--mock`, `--retain-worktree`, `--no-isolation`, `--fixture`, `--base-branch` |
 | `snodo plan add-task` | `<plan> <task_id>`, `--spec-file` (required), `--parent`, `--replace`, `--module` |
 | `snodo plan add-wave` | `<plan> <id>`, `--depends-on` |
 | `snodo plan delete` | `<name>`, `--force` |
 | `snodo queue create` | `<name>`, `--json` |
 | `snodo queue move` | `<plan>`, `--front`, `--before`, `--after`, `--to`, `--json` |
 | `snodo queue remove` | `<plan>`, `--json` |
-| `snodo queue run` | `[queues]`, `--all`, `--non-blocking`, `--parallel-run`, `--protocol`, `--mock` |
+| `snodo queue run` | `[queues]`, `--all`, `--non-blocking`, `--parallel-run`, `--protocol`, `--base-branch`, `--mock` |
 | `snodo queue validate` | `[queue]`, `--json` |
 | `snodo queue` (group option) | `--json` |
 | `snodo validate` | `<task_spec>`, `--phase`, `--protocol`, `--mode`, `--validator`, `--model`, `--json` |
@@ -240,6 +240,18 @@ tasks, plans order multiple waves, and queues schedule multiple plans. See
 a direct `snodo run` task. Candidate benchmark results are compared with a
 stored task baseline through `snodo models --compare` (with `--plan` and
 `--task`).
+
+`snodo run`, `snodo plan run`, and `snodo queue run` accept `--base-branch`
+with a branch name, `current`, or a commit sha. For example:
+
+```bash
+snodo run "Fix the login test" --base-branch current
+snodo plan run example --base-branch main
+snodo queue run default --base-branch "$(git rev-parse HEAD)"
+```
+
+See [choosing the base branch](configuration.md#choosing-the-base-branch) for
+how the base is resolved and what happens with a commit base.
 
 `snodo recon <query> [paths...]` runs read-only codebase exploration, applying
 the configured `llm.recon.deadline_seconds` per agent (default 300 seconds) on

@@ -45,6 +45,12 @@ For ordinary-run details, see [Following a plan run](following-a-plan-run.md#pla
 If queue delivery fails, the queue run exits non-zero and keeps its integration
 branch and worktree for resolution and a later run.
 
+Each queue run uses one base for every plan in the queue. With `push_branch` or
+`change_request` delivery, Snodo records that base in the queue integration
+record; a resumed run reuses the recorded base, and a different base on resume
+is refused. Use `--base-branch` to choose it. See
+[choosing the base branch](configuration.md#choosing-the-base-branch).
+
 For first-use cleanup of inherited plans, see the [queue triage guide](queue-triage.md).
 
 Whenever you start a queue run or report its progress, give the operator the

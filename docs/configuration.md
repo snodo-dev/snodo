@@ -451,6 +451,23 @@ depth; `llm.num_retries` instead controls LiteLLM retries for transient request
 errors and does not set task recovery or task retry limits. See the
 [protocol reference](protocol.md#execution-configuration).
 
+## Choosing the base branch
+
+Snodo resolves the base once when the run starts. The base can be a branch
+name, the word `current`, or a commit sha. A branch name uses that branch.
+`current` selects the branch checked out when the run starts, so later branch
+switches do not change it.
+
+The base is resolved in this order: the `--base-branch` launch option on
+`snodo run`, `snodo plan run`, and `snodo queue run` (the `base_branch`
+argument on the MCP launch tools), then `execution.base_branch` in
+`.snodo/protocol.yml`, then the remote default branch (`origin/HEAD`), then
+`main`.
+
+With a commit sha as the base, the work starts from that commit and stays on
+the plan's integration branch for a manual merge. For a plan named `example`,
+merge the work by hand with `git merge plan/example/integration`.
+
 ## LLM tuning
 
 The `llm` section is optional and validated against a strict schema: unknown
