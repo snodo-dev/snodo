@@ -13,13 +13,13 @@
       "spec_hash": "1ecf9bbf9ed5ed8f"
     },
     "2.1_protocol_tab_wiring": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "37d71023912c4f80"
     },
     "2.2_protocol_tab_help": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "db20dd55a80a14c9"
@@ -39,7 +39,7 @@
   },
   "integration": {
     "branch": "plan/protocol-tui/integration",
-    "base_sha": "3470027c8439e27696af7564f4e2c6ec9cefc541",
+    "base_sha": "d779b5bd1e7dfddb8344bee7ba5525ac89ad0767",
     "base_branch": "main"
   }
 }
