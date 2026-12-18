@@ -257,3 +257,54 @@ def test_task_own_change_blocks_without_any_rebase(repo):
     )._protected_path_result(_state_at(base_ref))
     assert result is not None
     assert "docs/architecture.md" in result.justification
+
+
+def test_pinned_base_branch_sets_protected_path_merge_base(repo, monkeypatch):
+    """A pinned branch other than main is the comparison base, not main."""
+    main_ref = _git(repo, "rev-parse", "main")
+    _git(repo, "checkout", "-qb", "release/v1")
+    _write(repo, "docs/policy.md", "shipped on release/v1\n")
+    _commit(repo, "release base change")
+    _git(repo, "checkout", "-qb", "task")
+    _write(repo, "src/main.py", "def run():\n    return 1\n")
+    _commit(repo, "task work")
+
+    monkeypatch.setenv("SNODO_BASE_BRANCH", "release/v1")
+    builder = _Builder(["docs"], [], git=GitMCP(str(repo)))
+    # The captured ref is old main. Only the pinned branch proves the base
+    # already carried docs/policy.md, so it is not the task's change.
+    assert builder._protected_path_result(_state_at(main_ref)) is None
+
+
+def test_pinned_base_commit_sha_sets_protected_path_merge_base(repo, monkeypatch):
+    main_ref = _git(repo, "rev-parse", "main")
+    _git(repo, "checkout", "-qb", "release/v1")
+    _write(repo, "docs/policy.md", "shipped on release/v1\n")
+    fork_sha = _commit(repo, "release base change")
+    _git(repo, "checkout", "-qb", "task")
+    _write(repo, "src/main.py", "def run():\n    return 1\n")
+    _commit(repo, "task work")
+
+    monkeypatch.setenv("SNODO_BASE_BRANCH", fork_sha)
+    builder = _Builder(["docs"], [], git=GitMCP(str(repo)))
+    assert builder._protected_path_result(_state_at(main_ref)) is None
+
+
+def test_resolver_failure_keeps_captured_base_fallback(repo, monkeypatch):
+    import snodo.engine.nodes.validation as validation_nodes
+
+    base_ref = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "checkout", "-qb", "task")
+    _write(repo, "docs/policy.md", "task edit\n")
+    _commit(repo, "task touches protected path")
+
+    def fail_resolution(_root):
+        raise RuntimeError("base unavailable")
+
+    monkeypatch.setattr(validation_nodes, "resolve_base_branch", fail_resolution)
+    result = _Builder(["docs"], [], git=GitMCP(str(repo)))._protected_path_result(
+        _state_at(base_ref)
+    )
+    assert result is not None
+    assert result.severity == "blocker"
+    assert "docs" in result.justification

@@ -4,11 +4,27 @@ import logging
 import os
 from typing import Any, Optional
 
-from snodo.infrastructure.worktree import _name_component
-
 # This is an executor probe even though its implementation lives separately.
 # Keep the diagnostic channel stable for operators and log consumers.
 _logger = logging.getLogger("snodo.engine.nodes.executor")
+
+
+def resolve_base_branch(project_root: str) -> str:
+    """Resolve through the shared git module at call time."""
+    from snodo.tools import git as git_tools
+    return git_tools.resolve_base_branch(str(project_root))
+
+
+def merge_base_for_ref(repo: Any, base_ref: Any, head_ref: Any) -> Any:
+    """Return the merge-base commit of *base_ref* and *head_ref*, or None.
+
+    ``base_ref`` may be a branch name or a commit sha; both sides are resolved
+    with ``repo.commit`` so branch and commit bases are treated alike.
+    """
+    base_commit = repo.commit(base_ref) if isinstance(base_ref, str) else base_ref
+    head_commit = repo.commit(head_ref) if isinstance(head_ref, str) else head_ref
+    bases = repo.merge_base(base_commit, head_commit)
+    return bases[0] if bases else None
 
 
 def existing_task_branch_work(
@@ -40,10 +56,6 @@ def existing_task_branch_work(
     if not executor._active_branch_is_task_branch(branch):
         return None
 
-    # Resolve through the public module at call time, preserving the tool's
-    # failure-injection seam as well as its diagnostic reason.
-    from snodo.tools.git import resolve_base_branch
-
     try:
         head = repo.head.commit
         start = (refs_before or {}).get(branch)
@@ -58,9 +70,7 @@ def existing_task_branch_work(
 
         plan = getattr(task, "plan_name", None)
         target = os.environ.get("SNODO_PLAN_INTEGRATION_BRANCH") if plan else None
-        if plan and not target:
-            target = f"plan/{_name_component(plan)}/integration"
-        if not plan:
+        if not target:
             target = resolve_base_branch(str(git_mcp.project_root))
         target_commit = repo.commit(target)
     except Exception as exc:
@@ -78,11 +88,10 @@ def existing_task_branch_work(
         if repo.is_ancestor(target_commit, head):
             anchor = target_commit
         else:
-            bases = repo.merge_base(target_commit, head)
-            if not bases:
+            anchor = merge_base_for_ref(repo, target_commit, head)
+            if anchor is None:
                 _ambiguous_fallback(executor, git_mcp, base_ref, task)
                 return None
-            anchor = bases[0]
         paths = _paths(anchor, head)
         return (anchor.hexsha, paths) if paths else None
     except Exception as exc:
@@ -95,18 +104,16 @@ def existing_task_branch_work(
 
 def _ambiguous_fallback(executor: Any, git_mcp: Any, base_ref: Optional[str], task: Any) -> None:
     """A historical base can explain a diff, but cannot establish ownership."""
-    from snodo.tools.git import resolve_base_branch
-
     try:
         repo = git_mcp.repo
         fallback = base_ref or resolve_base_branch(str(git_mcp.project_root))
-        bases = repo.merge_base(repo.commit(fallback), repo.head.commit)
-        if not bases or not _paths(bases[0], repo.head.commit):
+        anchor = merge_base_for_ref(repo, fallback, repo.head.commit)
+        if anchor is None or not _paths(anchor, repo.head.commit):
             return
         executor._audit("execution_failed", {
             "op": "work_recovery_probe",
             "task_ref": getattr(task, "id", None),
-            "base_ref": bases[0].hexsha,
+            "base_ref": anchor.hexsha,
             "verdict": "ambiguous",
             "error": "Work recovery ambiguous: task merge target unresolved",
         })

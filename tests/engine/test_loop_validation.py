@@ -925,3 +925,77 @@ def test_exhausted_validator_fallback_halts_with_last_model_error(sample_task, m
     })
     assert halted["halt_type"] == "validator_error"
     assert "(ConnectionError): last model failed" in halted["validation_results"][0]["justification"]
+
+
+def _change_size_repo(tmp_path):
+    import subprocess
+
+    root = tmp_path / "change-size-repo"
+    root.mkdir()
+
+    def run(*args):
+        return subprocess.run(
+            ["git", *args], cwd=str(root), check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    run("init", "-q", "-b", "main")
+    run("config", "user.email", "change@example.com")
+    run("config", "user.name", "Change Tester")
+    (root / "seed.txt").write_text("seed\n")
+    run("add", ".")
+    run("commit", "-qm", "seed")
+    run("checkout", "-qb", "develop")
+    (root / "base.txt").write_text("base\n")
+    run("add", ".")
+    run("commit", "-qm", "develop base")
+    fork_sha = run("rev-parse", "HEAD")
+    run("checkout", "-qb", "task/t1/change-size")
+    (root / "task.txt").write_text("task\n")
+    run("add", ".")
+    run("commit", "-qm", "task work")
+    run("checkout", "develop")
+    (root / "later.txt").write_text("later\n")
+    run("add", ".")
+    run("commit", "-qm", "base moves later")
+    run("checkout", "task/t1/change-size")
+    return root, fork_sha
+
+
+@pytest.mark.parametrize("pin_kind", ["branch", "sha"])
+def test_change_size_uses_pinned_base_branch_or_commit(
+    tmp_path, monkeypatch, sample_protocol, pin_kind
+):
+    from snodo.tools.git import GitMCP
+
+    root, fork_sha = _change_size_repo(tmp_path)
+    monkeypatch.setenv(
+        "SNODO_BASE_BRANCH", "develop" if pin_kind == "branch" else fork_sha
+    )
+    builder = GraphBuilder(
+        sample_protocol, git_mcp=GitMCP(str(root)), audit_log=MagicMock()
+    )
+    size = builder._task_change_size()
+    assert size is not None
+    assert size["base_sha"] == fork_sha
+    assert size["paths"] == ["task.txt"]
+
+
+def test_change_size_resolver_failure_keeps_todays_fallbacks(
+    tmp_path, monkeypatch, sample_protocol
+):
+    from snodo.tools.git import GitMCP
+
+    root, fork_sha = _change_size_repo(tmp_path)
+
+    def fail_resolution(_root):
+        raise RuntimeError("base unavailable")
+
+    monkeypatch.setattr("snodo.engine.loop.resolve_base_branch", fail_resolution)
+    builder = GraphBuilder(
+        sample_protocol, git_mcp=GitMCP(str(root)), audit_log=MagicMock()
+    )
+    assert builder._task_change_size() is None
+    explicit = builder._task_change_size(fork_sha)
+    assert explicit is not None
+    assert explicit["base_sha"] == fork_sha
+    assert explicit["paths"] == ["task.txt"]

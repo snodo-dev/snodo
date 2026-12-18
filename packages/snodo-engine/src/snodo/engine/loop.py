@@ -46,14 +46,21 @@ from snodo.engine.state import (  # noqa: F401 — re-exported for existing impo
     _task_branch_name,
 )
 from snodo.engine.validators import ValidatorRunner
+from snodo.engine.nodes.work_recovery import merge_base_for_ref
 from snodo.infrastructure.config import DEFAULT_MODEL
 from snodo.infrastructure.tokens import TokenIssuer
-from snodo.tools.git import GitMCP, resolve_base_branch
+from snodo.tools.git import GitMCP
 from snodo.tools.shell import ShellMCP
 from snodo.tools.workspace import WorkspaceMCP
 from snodo.validators.context import ValidatorContext
 
 _logger = logging.getLogger(__name__)
+
+
+def resolve_base_branch(project_root: Any) -> str:
+    """Resolve through the shared git resolver at call time."""
+    from snodo.tools import git as git_tools
+    return git_tools.resolve_base_branch(str(project_root))
 
 
 def _assert_task_workspace(worktree_path, workspace_mcp, coder) -> None:
@@ -1028,13 +1035,11 @@ class GraphBuilder(GovernanceNodeMixin, ValidationNodeMixin, ExecutorMixin, Serd
             return None
         try:
             head = git.repo.head.commit
-            base_tip = git.repo.commit(
-                base_ref or resolve_base_branch(str(git.project_root))
-            )
-            merge_bases = git.repo.merge_base(base_tip, head)
-            if not merge_bases:
+            base = base_ref or resolve_base_branch(str(git.project_root))
+            merge_base = merge_base_for_ref(git.repo, base, head)
+            if merge_base is None:
                 return None
-            return git.change_size(merge_bases[0].hexsha, head.hexsha)
+            return git.change_size(merge_base.hexsha, head.hexsha)
         except Exception as e:
             _logger.debug("Could not record change size for %s: %s", branch, e)
             return None
