@@ -13,6 +13,7 @@ import hmac
 import os
 import re
 import tempfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -21,6 +22,7 @@ from typing import Any
 import yaml
 
 from snodo.mcp.schema import build_protocol_schema_publication
+from snodo.protocol_scalar_edit import ScalarEditError, apply_scalar_edits
 from snodo.protocol_validation import validate_protocol
 
 
@@ -400,14 +402,24 @@ def _edit_field(lines: list[str], start: int, end: int, field: str, value: Any, 
 
 
 def apply_protocol_edits(text: str, edits: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
-    """Apply validator/mode edits, returning updated YAML and a change summary.
+    """Apply validator/mode and scalar edits, returning updated YAML and changes.
 
     Validator edits use ``validator_id`` plus any of ``type``, ``phase``,
     ``severity_cap``, ``tools`` or ``criteria``. Mode edits use ``mode_id``
-    and either ``add_validator`` or ``remove_validator``.
+    and either ``add_validator`` or ``remove_validator``. Scalar edits use
+    ``section``, ``field`` and ``value`` and are bounded by the scalar helper.
     """
     if not edits:
         return text, []
+    scalar_edits: list[dict[str, Any]] = []
+    structural_edits: list[dict[str, Any]] = []
+    for edit in edits:
+        if isinstance(edit, Mapping) and "section" in edit:
+            if "validator_id" in edit or "mode_id" in edit:
+                raise ProtocolEditError("each edit must not mix section with validator_id or mode_id")
+            scalar_edits.append(edit)
+        else:
+            structural_edits.append(edit)
     try:
         original = yaml.safe_load(text)
     except yaml.YAMLError as exc:
@@ -417,7 +429,7 @@ def apply_protocol_edits(text: str, edits: list[dict[str, Any]]) -> tuple[str, l
     lines, newline = _lines(text)
     changes: list[dict[str, Any]] = []
     mapping = {"type": "validator_type", "phase": "evaluation_phase", "severity_cap": "severity_cap", "tools": "tools", "criteria": "criteria"}
-    for edit in edits:
+    for edit in structural_edits:
         if "validator_id" in edit:
             vid = str(edit["validator_id"])
             validator = next((v for v in original.get("validators", []) if v.get("validator_id") == vid), None)
@@ -483,4 +495,10 @@ def apply_protocol_edits(text: str, edits: list[dict[str, Any]]) -> tuple[str, l
                 actual = []
         if actual != change["after"]:
             raise ProtocolEditError(f"validator {change['validator']!r} field {change['field']}: requested change is not visible")
+    if scalar_edits:
+        try:
+            result, scalar_changes = apply_scalar_edits(result, scalar_edits)
+        except ScalarEditError as exc:
+            raise ProtocolEditError(str(exc)) from exc
+        changes.extend(scalar_changes)
     return result, changes

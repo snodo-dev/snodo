@@ -3,10 +3,19 @@
 import hashlib
 from pathlib import Path
 
+import pytest
 import yaml
+from pydantic import ValidationError
 from starlette.testclient import TestClient
 
+from snodo.compiler.models import ExecutionConfig, QueueConfig
 from snodo.mcp.schema import build_protocol_schema_publication
+from snodo.protocol_scalar_edit import (
+    SCALAR_FIELDS,
+    ScalarEditError,
+    _INT_FIELDS,
+    apply_scalar_edits,
+)
 from snodo.web.app import create_app
 from snodo.web.projects import Project
 
@@ -123,3 +132,87 @@ def test_protocol_api_returns_configured_base_branch(tmp_path):
         "max_total_fix_attempts": 10, "branch_prefix": "task", "base_branch": "release",
         "delivery": "local_merge", "auto_merge": None, "parallel_runs": 1, "non_blocking": False,
     }
+
+SCALAR_MODELS = {"execution": ExecutionConfig, "queue": QueueConfig}
+SCALAR_TEXT = """protocol_id: "demo"
+execution:
+  max_retries: 3
+  branch_ttl_days: 7
+  max_recovery_depth: 3
+  max_total_fix_attempts: 10
+  branch_prefix: "task"
+queue:
+  parallel_runs: 1
+  non_blocking: false
+"""
+
+
+def test_scalar_allow_list_matches_config_models():
+    assert set(SCALAR_FIELDS) == set(SCALAR_MODELS)
+    assert SCALAR_FIELDS["queue"] == frozenset(QueueConfig.model_fields)
+    assert SCALAR_FIELDS["execution"] == frozenset(ExecutionConfig.model_fields) - {
+        "delivery", "delivery_remote", "auto_merge", "prepare_command",
+    }
+    expected_ints = {
+        field
+        for section, fields in SCALAR_FIELDS.items()
+        for field in fields
+        if SCALAR_MODELS[section].model_fields[field].annotation is int
+    }
+    assert _INT_FIELDS == expected_ints
+
+
+def test_scalar_integer_bounds_match_config_models():
+    for section, fields in SCALAR_FIELDS.items():
+        model = SCALAR_MODELS[section]
+        for field in fields:
+            model_field = model.model_fields[field]
+            if model_field.annotation is not int:
+                continue
+            lower = next((item.ge for item in model_field.metadata if hasattr(item, "ge")), None)
+            upper = next((item.le for item in model_field.metadata if hasattr(item, "le")), None)
+            if lower is not None:
+                output, _ = apply_scalar_edits(
+                    SCALAR_TEXT,
+                    [{"section": section, "field": field, "value": lower}],
+                )
+                assert yaml.safe_load(output)[section][field] == lower
+                with pytest.raises(ScalarEditError):
+                    apply_scalar_edits(
+                        SCALAR_TEXT,
+                        [{"section": section, "field": field, "value": lower - 1}],
+                    )
+            if upper is not None:
+                output, _ = apply_scalar_edits(
+                    SCALAR_TEXT,
+                    [{"section": section, "field": field, "value": upper}],
+                )
+                assert yaml.safe_load(output)[section][field] == upper
+                with pytest.raises(ScalarEditError):
+                    apply_scalar_edits(
+                        SCALAR_TEXT,
+                        [{"section": section, "field": field, "value": upper + 1}],
+                    )
+
+
+@pytest.mark.parametrize("value", [
+    "current", "main", "feature/x", "abc123", "a" * 40,
+    "", " ", "main branch", "-bad", "tab\tx", "line\nbreak", 5,
+])
+def test_scalar_base_branch_rule_matches_execution_config(value):
+    try:
+        ExecutionConfig(base_branch=value)
+    except ValidationError:
+        model_accepts = False
+    else:
+        model_accepts = True
+    try:
+        apply_scalar_edits(
+            SCALAR_TEXT,
+            [{"section": "execution", "field": "base_branch", "value": value}],
+        )
+    except ScalarEditError:
+        helper_accepts = False
+    else:
+        helper_accepts = True
+    assert helper_accepts == model_accepts

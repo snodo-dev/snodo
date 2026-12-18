@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 
+import pytest
 import yaml
 from starlette.testclient import TestClient
 
@@ -92,3 +93,143 @@ def test_save_replaces_file_atomically(tmp_path, monkeypatch):
     assert before == original
     assert yaml.safe_load(complete_temp)["validators"][0]["evaluation_phase"] == "post_execute"
     assert path.read_text(encoding="utf-8") == complete_temp
+
+def test_preview_scalar_edit_changes_only_its_line(tmp_path):
+    client, path, original, data, _ = _setup(tmp_path)
+    edit = {"section": "execution", "field": "max_recovery_depth", "value": 5}
+    response = client.post(
+        "/api/protocol/preview",
+        json={"project": "demo", "etag": data["etag"], "edits": [edit]},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["valid"]
+    assert body["changes"] == [
+        {"section": "execution", "field": "max_recovery_depth", "before": 3, "after": 5}
+    ]
+    diff_lines = body["diff"].splitlines()
+    removed = [line for line in diff_lines if line.startswith("-") and not line.startswith("---")]
+    added = [line for line in diff_lines if line.startswith("+") and not line.startswith("+++")]
+    assert len(removed) == 1 and len(added) == 1
+    assert "max_recovery_depth: 3" in removed[0]
+    assert "max_recovery_depth: 5" in added[0]
+    assert path.read_text(encoding="utf-8") == original
+
+
+def test_preview_combines_validator_and_scalar_edits(tmp_path):
+    client, path, original, data, validator_edits = _setup(tmp_path)
+    scalar = {"section": "queue", "field": "parallel_runs", "value": 2}
+    response = client.post(
+        "/api/protocol/preview",
+        json={"project": "demo", "etag": data["etag"], "edits": [*validator_edits, scalar]},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["valid"]
+    assert len(body["changes"]) == 2
+    assert body["changes"][0]["validator"] == validator_edits[0]["validator_id"]
+    assert body["changes"][1] == {
+        "section": "queue", "field": "parallel_runs", "before": 1, "after": 2,
+    }
+    assert 'evaluation_phase: "post_execute"' in body["diff"]
+    assert "+  parallel_runs: 2" in body["diff"]
+    assert path.read_text(encoding="utf-8") == original
+
+
+def test_save_scalar_edit_writes_backup_and_returns_refreshed_view(tmp_path):
+    client, path, original, data, _ = _setup(tmp_path)
+    edit = {"section": "execution", "field": "max_recovery_depth", "value": 5}
+    response = client.post(
+        "/api/protocol/save",
+        json={
+            "project": "demo",
+            "etag": data["etag"],
+            "edits": [edit],
+            "page_token": data["page_token"],
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["etag"] == hashlib.sha256(path.read_bytes()).hexdigest()
+    assert body["etag"] != data["etag"]
+    assert body["execution"]["max_recovery_depth"] == 5
+    assert body["page_token"] == data["page_token"]
+    backup_name = body["backup"]
+    assert backup_name.startswith("protocol.yml.bak-")
+    assert (path.parent / backup_name).read_text(encoding="utf-8") == original
+    assert yaml.safe_load(path.read_text(encoding="utf-8"))["execution"]["max_recovery_depth"] == 5
+
+
+@pytest.mark.parametrize("edit", [
+    {"section": "execution", "field": "unknown", "value": 3},
+    {"section": "execution", "field": "max_recovery_depth", "value": 21},
+    {"section": "queue", "field": "parallel_runs", "value": 0},
+    {"section": "execution", "field": "delivery", "value": "push_branch"},
+    {"section": "execution", "field": "max_retries", "value": 3, "validator_id": "security"},
+])
+def test_refused_scalar_edit_answers_422_and_file_is_unchanged(tmp_path, edit):
+    client, path, original, data, _ = _setup(tmp_path)
+    preview = client.post(
+        "/api/protocol/preview",
+        json={"project": "demo", "etag": data["etag"], "edits": [edit]},
+    )
+    assert preview.status_code == 422
+    response = client.post(
+        "/api/protocol/save",
+        json={
+            "project": "demo",
+            "etag": data["etag"],
+            "edits": [edit],
+            "page_token": data["page_token"],
+        },
+    )
+    assert response.status_code == 422
+    assert path.read_text(encoding="utf-8") == original
+    assert list(path.parent.glob("protocol.yml.bak-*")) == []
+
+
+def test_scalar_edit_stale_etag_returns_409_and_does_not_write(tmp_path):
+    client, path, original, data, _ = _setup(tmp_path)
+    path.write_text(original + "\n# external change\n", encoding="utf-8")
+    changed = path.read_text(encoding="utf-8")
+    edit = {"section": "execution", "field": "max_recovery_depth", "value": 5}
+    response = client.post(
+        "/api/protocol/save",
+        json={
+            "project": "demo",
+            "etag": data["etag"],
+            "edits": [edit],
+            "page_token": data["page_token"],
+        },
+    )
+    assert response.status_code == 409
+    assert path.read_text(encoding="utf-8") == changed
+
+
+def test_restore_after_scalar_save_returns_the_original_file(tmp_path):
+    client, path, original, data, _ = _setup(tmp_path)
+    edit = {"section": "queue", "field": "parallel_runs", "value": 2}
+    saved = client.post(
+        "/api/protocol/save",
+        json={
+            "project": "demo",
+            "etag": data["etag"],
+            "edits": [edit],
+            "page_token": data["page_token"],
+        },
+    ).json()
+    assert yaml.safe_load(path.read_text(encoding="utf-8"))["queue"]["parallel_runs"] == 2
+    response = client.post(
+        "/api/protocol/restore",
+        json={
+            "project": "demo",
+            "name": saved["backup"],
+            "etag": saved["etag"],
+            "page_token": data["page_token"],
+        },
+    )
+    assert response.status_code == 200
+    restored = response.json()
+    assert path.read_text(encoding="utf-8") == original
+    assert restored["etag"] == hashlib.sha256(path.read_bytes()).hexdigest()
+    assert restored["page_token"] == data["page_token"]
