@@ -1,0 +1,16 @@
+intent: snodo ready takes over 75 seconds on a workstation with many registered Snodo
+  MCP entries because it starts one import-check subprocess per entry, one after another,
+  even when many entries use the same launcher. Check each distinct launcher once
+  and run the distinct checks together, so the readiness report stays the same and
+  the command finishes in a few seconds.
+name: ready-probe-once
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_probe_each_launcher_once
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog_ready_probe_once

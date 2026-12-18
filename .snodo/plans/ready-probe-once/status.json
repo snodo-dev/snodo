@@ -1,0 +1,21 @@
+{
+  "tasks": {
+    "1.1_probe_each_launcher_once": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d25aa68c3022accd"
+    },
+    "2.1_changelog_ready_probe_once": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e52f0885255a24f3"
+    }
+  },
+  "integration": {
+    "branch": "plan/ready-probe-once/integration",
+    "base_sha": "402df7f7c8cfe220003eddca32131bba382289dc",
+    "base_branch": "main"
+  }
+}
