@@ -1,0 +1,37 @@
+intent: 'Add a read-only Config view to the web dashboard and the terminal dashboard
+  that shows a small allowlisted set of user settings: the model selection policy
+  and the turn and timeout limits of the coder and validators. The view never shows
+  secrets, credentials, endpoints or key references. Along the way, make the user
+  config schema accept the model_selection section that the rest of the code already
+  reads. Editing settings from the dashboard is a separate later step that needs its
+  own decision record.'
+name: config-view
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_user_config_accepts_model_selection
+  - 1.2_config_view_projection
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_web_config_endpoint
+  - 2.2_terminal_config_widget
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_web_config_view
+  - 3.2_terminal_config_tab
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_document_web_config_view
+  - 4.2_document_terminal_config_tab
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_changelog_config_view

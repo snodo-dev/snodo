@@ -1,0 +1,63 @@
+{
+  "tasks": {
+    "1.1_user_config_accepts_model_selection": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e0a7017cc040f628"
+    },
+    "1.2_config_view_projection": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "09886a4771925eae"
+    },
+    "2.1_web_config_endpoint": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "01347e9285ce1e88"
+    },
+    "2.2_terminal_config_widget": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4b7422e1fb633acf"
+    },
+    "3.1_web_config_view": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "496a6be26c623f13"
+    },
+    "3.2_terminal_config_tab": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "18ead6d1feff5e63"
+    },
+    "4.1_document_web_config_view": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "623280685d02c1c6"
+    },
+    "4.2_document_terminal_config_tab": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ce68ad32ad03d672"
+    },
+    "5.1_changelog_config_view": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8f5376ca71169b00"
+    }
+  },
+  "integration": {
+    "branch": "plan/config-view/integration",
+    "base_sha": "3b4d8dcbfe82cc93fa0b9eafb6b43e4282721332",
+    "base_branch": "main"
+  }
+}
