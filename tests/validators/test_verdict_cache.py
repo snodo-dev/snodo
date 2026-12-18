@@ -1029,3 +1029,198 @@ def test_cache_drops_malformed_entries(tmp_path):
     assert len(cache) == 1
     assert cache.get(key) is not None
     assert cache.get("bad") is None
+
+
+# ---------------------------------------------------------------------------
+# Batched writes and process-local parse reuse
+# ---------------------------------------------------------------------------
+
+
+def _put_verdict(cache, *, validator_id="v", subject="fixture", severity="pass"):
+    question = _stored_question(validator_id=validator_id, subject=subject)
+    key = question_key(question)
+    cache.put(
+        key,
+        ValidatorResult(
+            validator_id=validator_id,
+            severity=severity,
+            justification="ok",
+        ),
+        question=question,
+    )
+    return key
+
+
+def test_many_puts_replace_the_file_far_fewer_times_than_puts(tmp_path):
+    import snodo.validators.verdict_cache as verdict_cache_module
+
+    cache = VerdictCache(tmp_path / "verdict_cache.json", project_root=str(tmp_path))
+    real_replace = verdict_cache_module.os.replace
+    replaces = []
+
+    def counting_replace(src, dst):
+        replaces.append((src, dst))
+        return real_replace(src, dst)
+
+    with patch.object(
+        verdict_cache_module.os, "replace", side_effect=counting_replace
+    ):
+        for index in range(100):
+            _put_verdict(
+                cache,
+                validator_id=f"v{index}",
+                subject=f"subject-{index}",
+            )
+        assert len(replaces) < 20
+        assert len(replaces) <= 10
+        cache.flush()
+
+    payload = json.loads(cache.path.read_text(encoding="utf-8"))
+    assert payload["schema"] == SCHEMA_VERSION
+    assert payload["project"] == str(tmp_path)
+    assert len(payload["entries"]) == 100
+    assert len(replaces) <= 10
+
+
+def test_entries_are_persisted_by_the_flush_hook(tmp_path):
+    path = tmp_path / "verdict_cache.json"
+    cache = VerdictCache(path, project_root=str(tmp_path))
+    keys = [_put_verdict(cache, validator_id=f"v{i}", subject=f"s{i}") for i in range(4)]
+
+    cache.flush()
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert set(payload["entries"]) == set(keys)
+
+    cache.close()
+    assert json.loads(path.read_text(encoding="utf-8"))["entries"].keys() == (
+        payload["entries"].keys()
+    )
+
+
+def test_entries_are_persisted_when_a_run_ends_with_an_error(tmp_path):
+    path = tmp_path / "verdict_cache.json"
+    try:
+        with VerdictCache(path, project_root=str(tmp_path)) as cache:
+            for i in range(4):
+                _put_verdict(cache, validator_id=f"v{i}", subject=f"s{i}")
+            raise RuntimeError("run failed")
+    except RuntimeError:
+        pass
+
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert len(payload["entries"]) == 4
+
+
+@pytest.mark.parametrize("exit_kind", ["normal", "error"])
+def test_process_exit_persists_stored_verdicts(tmp_path, exit_kind):
+    import subprocess
+    import sys
+
+    path = tmp_path / "verdict_cache.json"
+    script = """
+import sys
+from snodo.core.interfaces import ValidatorResult
+from snodo.validators.verdict_cache import (
+    VerdictCache, compute_verdict_question, question_key,
+)
+path, root, exit_kind = sys.argv[1], sys.argv[2], sys.argv[3]
+cache = VerdictCache(path, project_root=root)
+for i in range(2):
+    question = compute_verdict_question(
+        validator_id=f"v{i}", validator_type="security", criteria=["safe"],
+        tools=[], model="test-model", protocol_id="p_cache",
+        protocol_version="1", mode_id="producer", phase="pre_execute",
+        subject=f"subject-{i}", subject_kind="spec", subject_id="t1",
+        max_tokens=1500, max_tool_turns=6,
+    )
+    cache.put(
+        question_key(question),
+        ValidatorResult(
+            validator_id=f"v{i}", severity="pass", justification="ok"
+        ),
+        question=question,
+    )
+if exit_kind == "error":
+    raise RuntimeError("error exit")
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(path), str(tmp_path), exit_kind],
+        capture_output=True,
+        text=True,
+    )
+    if exit_kind == "error":
+        assert result.returncode != 0
+    else:
+        assert result.returncode == 0, result.stderr
+
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert len(payload["entries"]) == 2
+
+
+def test_second_cache_on_unchanged_file_does_not_reparse(tmp_path):
+    path = tmp_path / "verdict_cache.json"
+    first = VerdictCache(path, project_root=str(tmp_path))
+    key = _put_verdict(first, validator_id="v", subject="fixture")
+    first.flush()
+
+    real_loads = json.loads
+    with patch(
+        "snodo.validators.verdict_cache.json.loads", side_effect=real_loads
+    ) as loads:
+        second = VerdictCache(path, project_root=str(tmp_path))
+        assert len(second) == 1
+        assert second.get(key) is not None
+    assert loads.call_count == 0
+
+
+def test_changed_cache_file_is_parsed_again(tmp_path):
+    path = tmp_path / "verdict_cache.json"
+    first = VerdictCache(path, project_root=str(tmp_path))
+    _put_verdict(first, validator_id="v1", subject="one")
+    first.flush()
+
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    added_question = _stored_question(validator_id="v2", subject="two")
+    added_key = question_key(added_question)
+    payload["entries"][added_key] = {
+        "validator_id": "v2",
+        "severity": "pass",
+        "justification": "ok",
+        "cited_criteria": [],
+        "tool_access_missing": None,
+        "question": added_question,
+        "stored_at": 1.0,
+        "last_used": 1.0,
+    }
+    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+    second = VerdictCache(path, project_root=str(tmp_path))
+    assert second.get(added_key) is not None
+
+
+def test_eviction_survives_flush_and_reload(tmp_path):
+    path = tmp_path / "verdict_cache.json"
+    cache = VerdictCache(path, project_root=str(tmp_path), max_entries=2)
+    keys = {}
+    for label in ("a", "b", "c"):
+        keys[label] = _put_verdict(cache, validator_id=label, subject=label)
+    cache.flush()
+
+    reloaded = VerdictCache(path, project_root=str(tmp_path), max_entries=2)
+    assert len(reloaded) == 2
+    assert reloaded.get(keys["a"]) is None
+    assert reloaded.get(keys["c"]) is not None
+
+
+def test_reads_still_deep_copy_served_entries(tmp_path):
+    cache = _cache(tmp_path)
+    key = _put_verdict(cache, validator_id="v", subject="fixture")
+
+    served = cache.get(key)
+    assert served is not None
+    served["question"]["subject"]["id"] = "mutated"
+    served["cited_criteria"].append("mutated")
+
+    fresh = cache.get(key)
+    assert fresh["question"]["subject"]["id"] == "t1"
+    assert fresh["cited_criteria"] == []
