@@ -142,3 +142,104 @@ def test_quit_does_not_wait_for_blocked_refresh(tmp_path, monkeypatch):
     finally:
         release.set()
         threading.excepthook = old_excepthook
+
+def _protocol_payload(name="Demo Protocol", protocol_id="demo-protocol"):
+    return {
+        "protocol": {
+            "id": protocol_id,
+            "name": name,
+            "version": "1.0.0",
+            "initial_mode": "producer",
+            "effective_delivery": "local_merge",
+            "disagreement_policy": "majority",
+        },
+        "modes": [],
+        "validators": [],
+        "execution": {
+            "max_retries": 3,
+            "branch_ttl_days": 7,
+            "max_recovery_depth": 3,
+            "max_total_fix_attempts": 10,
+            "branch_prefix": "task",
+            "delivery": "local_merge",
+            "auto_merge": False,
+            "parallel_runs": 2,
+            "non_blocking": True,
+        },
+    }
+
+
+def _protocol_text(app):
+    return str(app.query_one("#protocol-text", Static).render())
+
+
+def test_protocol_old_request_id_result_is_dropped_after_refresh(tmp_path, monkeypatch):
+    old_started, release_old = threading.Event(), threading.Event()
+    calls = []
+
+    def load(root):
+        calls.append(root)
+        if len(calls) == 1:
+            old_started.set()
+            assert release_old.wait(3)
+            return _protocol_payload("Old Protocol", "old")
+        return _protocol_payload("Fresh Protocol", "fresh")
+
+    monkeypatch.setattr("snodo.dashboard.now_app.protocol_snapshot", load)
+    monkeypatch.setattr("snodo.dashboard.now_app.build_snapshot", lambda root: _snapshot("scripted"))
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        try:
+            async with app.run_test() as pilot:
+                await pilot.pause()
+                await pilot.press("7")
+                await _until(pilot, old_started.is_set)
+                assert "Loading protocol…" in _protocol_text(app)
+                await pilot.press("r")
+                await _until(pilot, lambda: "Fresh Protocol" in _protocol_text(app))
+                release_old.set()
+                await pilot.pause(0.1)
+                assert "Fresh Protocol" in _protocol_text(app)
+                assert "Old Protocol" not in _protocol_text(app)
+                assert calls == [str(tmp_path), str(tmp_path)]
+        finally:
+            release_old.set()
+
+    asyncio.run(run())
+
+
+def test_protocol_previous_project_result_is_dropped_after_switch(tmp_path, monkeypatch):
+    roots = [tmp_path / "one", tmp_path / "two"]
+    old_started, release_old = threading.Event(), threading.Event()
+    calls = []
+
+    def load(root):
+        calls.append(root)
+        if root == str(roots[0]):
+            old_started.set()
+            assert release_old.wait(3)
+            return _protocol_payload("Old Project", "old")
+        return _protocol_payload("New Project", "new")
+
+    monkeypatch.setattr("snodo.dashboard.now_app.protocol_snapshot", load)
+    monkeypatch.setattr("snodo.dashboard.now_app.build_snapshot", lambda root: _snapshot("scripted"))
+
+    async def run():
+        app = NowApp(project_roots=[str(root) for root in roots])
+        try:
+            async with app.run_test() as pilot:
+                await pilot.pause()
+                await pilot.press("7")
+                await _until(pilot, old_started.is_set)
+                await pilot.press("p")
+                await _until(pilot, lambda: "New Project" in _protocol_text(app))
+                release_old.set()
+                await pilot.pause(0.1)
+                assert "New Project" in _protocol_text(app)
+                assert "Old Project" not in _protocol_text(app)
+                assert calls == [str(roots[0]), str(roots[1])]
+        finally:
+            release_old.set()
+
+    asyncio.run(run())

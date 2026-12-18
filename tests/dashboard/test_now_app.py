@@ -1,6 +1,8 @@
 """Pilot tests for the Now-first dashboard shell."""
 
 import asyncio
+from pathlib import Path
+import threading
 from unittest.mock import patch
 
 from textual.widgets import TabbedContent
@@ -754,3 +756,239 @@ def test_config_tab_failure_shows_widget_unavailable_text(tmp_path, monkeypatch)
             assert text == "Configuration unavailable."
             assert "secret" not in text and "RuntimeError" not in text
     asyncio.run(run())
+
+def _protocol_payload(name="Demo Protocol", protocol_id="demo-protocol"):
+    return {
+        "protocol": {
+            "id": protocol_id,
+            "name": name,
+            "version": "1.0.0",
+            "initial_mode": "producer",
+            "effective_delivery": "local_merge",
+            "disagreement_policy": "majority",
+        },
+        "modes": [],
+        "validators": [],
+        "execution": {
+            "max_retries": 3,
+            "branch_ttl_days": 7,
+            "max_recovery_depth": 3,
+            "max_total_fix_attempts": 10,
+            "branch_prefix": "task",
+            "delivery": "local_merge",
+            "auto_merge": False,
+            "parallel_runs": 2,
+            "non_blocking": True,
+        },
+    }
+
+
+def _protocol_text(app):
+    from textual.widgets import Static
+
+    return str(app.query_one("#protocol-text", Static).render())
+
+
+def test_protocol_tab_exists_and_key_seven_selects_it(tmp_path, monkeypatch):
+    from textual.widgets import TabPane
+    from snodo.dashboard.widgets.protocol_view import ProtocolView
+
+    monkeypatch.setattr(
+        "snodo.dashboard.now_app.protocol_snapshot",
+        lambda root: _protocol_payload(),
+    )
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            pane = app.query_one("#protocol", TabPane)
+            assert pane.id == "protocol"
+            assert app.query_one("#protocol-view", ProtocolView)
+            tabs = app.query_one("#dashboard-tabs", TabbedContent)
+            await pilot.press("7")
+            await pilot.pause()
+            assert tabs.active == "protocol"
+            await _wait_for_dashboard(
+                pilot,
+                lambda: "Demo Protocol" in _protocol_text(app),
+            )
+            await pilot.press("1")
+            await pilot.pause()
+            assert tabs.active == "now"
+
+    asyncio.run(run())
+
+
+def test_protocol_tab_loads_after_background_request_with_loading_text(tmp_path, monkeypatch):
+    started, release = threading.Event(), threading.Event()
+    calls = []
+
+    def load(root):
+        calls.append(root)
+        started.set()
+        assert release.wait(3)
+        return _protocol_payload()
+
+    monkeypatch.setattr("snodo.dashboard.now_app.protocol_snapshot", load)
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        try:
+            async with app.run_test() as pilot:
+                await pilot.pause()
+                await pilot.press("7")
+                assert "Loading protocol…" in _protocol_text(app)
+                await _wait_for_dashboard(pilot, started.is_set)
+                release.set()
+                await _wait_for_dashboard(
+                    pilot,
+                    lambda: "Demo Protocol" in _protocol_text(app),
+                )
+                assert calls == [str(tmp_path)]
+                assert "demo-protocol" in _protocol_text(app)
+        finally:
+            release.set()
+
+    asyncio.run(run())
+
+
+def test_protocol_tab_failure_shows_visible_message(tmp_path, monkeypatch):
+    def fail(root):
+        raise RuntimeError("protocol disk unreadable")
+
+    monkeypatch.setattr("snodo.dashboard.now_app.protocol_snapshot", fail)
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("7")
+            await _wait_for_dashboard(
+                pilot,
+                lambda: "Protocol unavailable: protocol disk unreadable" in _protocol_text(app),
+            )
+            assert _protocol_text(app) == "Protocol unavailable: protocol disk unreadable"
+
+    asyncio.run(run())
+
+
+def test_protocol_tab_renders_error_dictionary_message(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "snodo.dashboard.now_app.protocol_snapshot",
+        lambda root: {"error": "Protocol file is invalid."},
+    )
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("7")
+            await _wait_for_dashboard(
+                pilot,
+                lambda: _protocol_text(app) == "Protocol file is invalid.",
+            )
+            assert _protocol_text(app) == "Protocol file is invalid."
+
+    asyncio.run(run())
+
+
+def test_protocol_stale_request_id_and_previous_project_results_dropped(tmp_path, monkeypatch):
+    roots = [tmp_path / "one", tmp_path / "two"]
+
+    def load(root):
+        if root == str(roots[0]):
+            return _protocol_payload("First Project", "first")
+        return _protocol_payload("Second Project", "second")
+
+    monkeypatch.setattr("snodo.dashboard.now_app.protocol_snapshot", load)
+
+    async def run():
+        app = NowApp(project_roots=[str(root) for root in roots])
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("7")
+            await _wait_for_dashboard(
+                pilot,
+                lambda: "First Project" in _protocol_text(app),
+            )
+            old_request = app._protocol_request_id
+            await pilot.press("p")
+            await _wait_for_dashboard(
+                pilot,
+                lambda: "Second Project" in _protocol_text(app),
+            )
+            app._protocol_ready(old_request, _protocol_payload("Old Request", "old"))
+            app._protocol_ready(
+                app._protocol_request_id,
+                _protocol_payload("Wrong Project", "wrong"),
+                str(roots[0]),
+            )
+            await pilot.pause()
+            text = _protocol_text(app)
+            assert "Second Project" in text
+            assert "Old Request" not in text and "Wrong Project" not in text
+
+    asyncio.run(run())
+
+
+def test_status_line_lists_protocol_tab_key(tmp_path):
+    from textual.widgets import Static
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app._snapshot_ready(_snapshot())
+            await pilot.pause()
+            status = app.query_one("#dashboard-status", Static).render().plain
+            assert "1-7 tabs" in status
+
+    asyncio.run(run())
+
+
+def test_protocol_tab_is_read_only_and_leaves_protocol_files_unchanged(tmp_path, monkeypatch):
+    from snodo.dashboard.protocol_snapshot import protocol_snapshot as real_snapshot
+
+    source = (Path(__file__).resolve().parents[2] / ".snodo" / "protocol.yml").read_bytes()
+    (tmp_path / ".snodo").mkdir()
+    protocol_path = tmp_path / ".snodo" / "protocol.yml"
+    protocol_path.write_bytes(source)
+
+    def tree_state(root):
+        return {
+            str(path.relative_to(root)): (path.read_bytes() if path.is_file() else None)
+            for path in sorted(root.rglob("*"))
+        }
+
+    before = tree_state(tmp_path)
+    finished = []
+
+    def load(root):
+        result = real_snapshot(root)
+        finished.append(root)
+        return result
+
+    monkeypatch.setattr("snodo.dashboard.now_app.protocol_snapshot", load)
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("7")
+            await _wait_for_dashboard(
+                pilot,
+                lambda: "snodo-public" in _protocol_text(app),
+            )
+            await pilot.press("r")
+            await _wait_for_dashboard(pilot, lambda: len(finished) >= 2)
+            await pilot.press("1")
+            await pilot.pause()
+            await pilot.press("7")
+            await pilot.pause()
+            await pilot.press("1")
+            await pilot.pause()
+
+    asyncio.run(run())
+    assert protocol_path.read_bytes() == source
+    assert tree_state(tmp_path) == before
