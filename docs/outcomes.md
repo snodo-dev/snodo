@@ -286,6 +286,18 @@ remain inconsistent or the cause requires environment/engine repair.
 `snodo authorize` is needed only if independent validator output is
 `escalate`, never just because the exit is non-zero.
 
+## After an incomplete run: genuine catch, or room to improve the protocol?
+
+When a job, plan, task or queue ends without completing, take a short look at why before the next attempt. Read the evidence first: the halt reason, the validator verdicts, the job log and the audit events. Then name the cause and place it in one of three groups.
+
+A genuine catch is a validator or guard stopping work that needed stopping, for example a contradiction with an accepted decision record, an unverified merge, a dirty main, or a real workspace escape. This is the protocol doing its job. Fix the work (the spec, the code or the decision record) and rerun.
+
+The protocol could improve when a validator misfires (a criterion it cannot verify, a rename read as a deletion), when an infrastructure fault is reported as a code failure (an unreachable gate host, a full disk, a stale lock, a provider usage limit), when a guard fires on a file the operator owns, when recovery starts although nothing can be fixed, or when the message does not say what to do next. For each of these, suggest one concrete improvement: the protocol field, validator criterion or code change that would have avoided the stop, with the evidence that supports it.
+
+Anything else is an environment or operator matter (a killed process, a credential, a quota). Say so plainly and move on.
+
+Record each finding in one line: task, reason, which group, suggested improvement. Suggest changes to the protocol and leave making them to the operator.
+
 ## Keep status and judgement separate
 
 `record_task_status` records an operator's account outside the engine loop; it

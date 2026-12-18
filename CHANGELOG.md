@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Add guidance to the outcomes guide for reviewing every incomplete run: genuine catch, protocol improvement or environment matter, with one suggested improvement per finding.
 - Show protocol backups in the Protocol tab, mention the backup a save wrote, and let a backup be restored with confirmation. Fixes #1801
 - Let the web dashboard list and restore protocol backups, with every save backing up the replaced file. Fixes #1800
 - Cache the models.dev catalog in memory and price each model once per history scan, so starting a wave no longer re-parses the catalog for every past model call (about an hour with 100,000 recorded calls).
