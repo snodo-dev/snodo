@@ -5,6 +5,7 @@ FILE: snodo/cli/commands/plan_cmd.py
 
 import logging
 import json
+import os
 import re
 import shutil
 import sys
@@ -126,6 +127,7 @@ def plan_run(
     fresh_start: bool = exec_option("fresh_start"),
     no_isolation: bool = exec_option("no_isolation"),
     fixture: Optional[str] = exec_option("fixture"),
+    base_branch: Optional[str] = exec_option("base_branch"),
     token_stats: bool = exec_option("token_stats"),
 ):
     """Execute a plan's tasks through the protocol loop."""
@@ -137,7 +139,7 @@ def plan_run(
         verbose=verbose, mock=mock,
         fresh_start=fresh_start,
         retain_worktree=retain_worktree, no_isolation=no_isolation, fixture=fixture,
-        token_stats=token_stats,
+        base_branch=base_branch, token_stats=token_stats,
     )
     return _plan_run(args)
 
@@ -853,9 +855,21 @@ def _plan_run(args) -> int:
     to ``snodo.cli.commands.plan_run._run_plan`` (Fixes #130). Imported inside
     the function so ``snodo run --plan`` keeps working unchanged.
     """
+    from snodo.cli.commands.launch_base import LaunchBaseError, pin_launch_base, restore_launch_base
     from snodo.cli.commands.plan_run import _run_plan
+    from snodo.infrastructure.paths import require_project_root
+    from snodo.tools.git import BASE_BRANCH_ENV, GitError
 
-    return _run_plan(args)
+    previous_base = os.environ.get(BASE_BRANCH_ENV)
+    try:
+        project_root = require_project_root()
+        print(pin_launch_base(project_root, args))
+        return _run_plan(args)
+    except (GitError, LaunchBaseError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+    finally:
+        restore_launch_base(previous_base)
 
 
 _TASK_ID_RE = re.compile(r"^\d+\.\d+_[A-Za-z0-9_-]+$")
