@@ -32,6 +32,11 @@ from snodo.dashboard.widgets.delivery_view import DeliveryView
 from snodo.dashboard.widgets.stats_view import StatsView
 from snodo.config_view import get_config_view
 from snodo.dashboard.widgets.config_view import ConfigView
+from snodo.dashboard import protocol_snapshot as protocol_snapshot_module
+from snodo.dashboard.protocol_snapshot import protocol_snapshot
+from snodo.dashboard.widgets.protocol_view import ProtocolView
+
+_ORIGINAL_PROTOCOL_SNAPSHOT = protocol_snapshot
 
 
 class FilterScreen(ModalScreen[str | None]):
@@ -78,6 +83,7 @@ class NowApp(App[None]):
         Binding("a", "gate_all", "All send-backs", priority=True),
         Binding("5", "tab('stats')", "Stats", priority=True),
         Binding("6", "tab('config')", "Config", priority=True),
+        Binding("7", "tab('protocol')", "Protocol", priority=True),
         Binding("w", "window", "Window", priority=True),
         Binding("p", "next_project", "Project", priority=True),
         Binding("o", "open_task", "Open", priority=True),
@@ -122,6 +128,9 @@ class NowApp(App[None]):
         self._stats_data: dict | None = None
         self._config_request_id = 0
         self._config_data: dict | None = None
+        self._protocol_last_requested = 0.0
+        self._protocol_request_id = 0
+        self._protocol_data: dict | None = None
         register_themes(self)
 
     def compose(self) -> ComposeResult:
@@ -141,6 +150,8 @@ class NowApp(App[None]):
                 yield StatsView(id="stats-view")
             with TabPane("Config", id="config"):
                 yield ConfigView(id="config-view")
+            with TabPane("Protocol", id="protocol"):
+                yield ProtocolView(id="protocol-view")
         yield Static("Starting…", id="dashboard-status")
         yield Footer()
 
@@ -149,6 +160,7 @@ class NowApp(App[None]):
         self.set_interval(2, self._request_snapshot)
         self.set_interval(1, self._maybe_request_delivery)
         self.set_interval(1, self._maybe_request_stats)
+        self.set_interval(1, self._maybe_request_protocol)
 
     def _project_label(self) -> str:
         name = Path(self.project_root).name or self.project_root
@@ -165,10 +177,13 @@ class NowApp(App[None]):
         self.snapshot = {}
         self._delivery_data = None
         self._stats_data = None
+        self._protocol_data = None
         self._delivery_request_id += 1
         self._stats_request_id += 1
+        self._protocol_request_id += 1
         self._delivery_last_requested = 0.0
         self._stats_last_requested = 0.0
+        self._protocol_last_requested = 0.0
         self._dashboard_query("#project-name", Static).update(self._project_label())
         self._apply_snapshot({})
         self._request_snapshot()
@@ -178,6 +193,9 @@ class NowApp(App[None]):
         if self._dashboard_query("#dashboard-tabs", TabbedContent).active == "stats":
             self._dashboard_query("#stats-view", StatsView).update("Loading stats…")
             self._maybe_request_stats(force=True)
+        if self._dashboard_query("#dashboard-tabs", TabbedContent).active == "protocol":
+            self._dashboard_query("#protocol-view", ProtocolView).update("Loading protocol…")
+            self._maybe_request_protocol(force=True)
 
     def _request_snapshot(self) -> None:
         root = self.project_root
@@ -263,7 +281,7 @@ class NowApp(App[None]):
             except (TypeError, ValueError):
                 pass
         state = " · frozen" if self.frozen else ""
-        self._dashboard_query("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1-6 tabs  c recons  o open  s jump  r refresh  space freeze  ? help  q quit")
+        self._dashboard_query("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1-7 tabs  c recons  o open  s jump  r refresh  space freeze  ? help  q quit")
         if self._dashboard_query("#dashboard-tabs", TabbedContent).active == "plans":
             self._schedule_tab_focus("plans")
 
@@ -271,7 +289,7 @@ class NowApp(App[None]):
         status = self._dashboard_query("#dashboard-status", Static)
         text = status.render().plain.replace(" · frozen", "")
         if self.frozen:
-            text = text.replace("  ·  1-6 tabs", " · frozen  ·  1-6 tabs")
+            text = text.replace("  ·  1-7 tabs", " · frozen  ·  1-7 tabs")
         status.update(text)
 
     def action_tab(self, tab_id: str) -> None:
@@ -281,12 +299,20 @@ class NowApp(App[None]):
             self._maybe_request_delivery(force=self._delivery_data is None)
         elif tab_id == "stats":
             self._maybe_request_stats(force=self._stats_data is None)
+        elif tab_id == "protocol":
+            if self._protocol_data is None:
+                self._dashboard_query("#protocol-view", ProtocolView).update("Loading protocol…")
+            self._maybe_request_protocol(force=self._protocol_data is None)
 
     def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
         if event.tabbed_content.id == "dashboard-tabs":
             self._schedule_tab_focus(event.pane.id)
             if event.pane.id == "config" and self._config_data is None:
                 self._request_config()
+            if event.pane.id == "protocol" and self._protocol_last_requested == 0.0:
+                if self._protocol_data is None:
+                    self._dashboard_query("#protocol-view", ProtocolView).update("Loading protocol…")
+                self._maybe_request_protocol(force=True)
 
     def _schedule_tab_focus(self, tab_id: str) -> None:
         def focus_plans() -> None:
@@ -391,6 +417,51 @@ class NowApp(App[None]):
     def _delivery_failed(self, request_id: int, message: str) -> None:
         if request_id == self._delivery_request_id and self._dashboard_query("#dashboard-tabs", TabbedContent).active == "delivery":
             self._dashboard_query("#delivery-view", DeliveryView).update(f"Delivery data unavailable: {message}")
+
+    def _maybe_request_protocol(self, force: bool = False) -> None:
+        import time
+        if not self.is_running or self._dashboard_query("#dashboard-tabs", TabbedContent).active != "protocol":
+            return
+        now = time.monotonic()
+        if not force and now - self._protocol_last_requested < 10:
+            return
+        self._protocol_last_requested = now
+        self._protocol_request_id += 1
+        self._request_protocol(self._protocol_request_id, self.project_root)
+
+    def _request_protocol(self, request_id: int, root: str) -> None:
+        self._start_background_request(self._run_protocol_request, request_id, root)
+
+    def _run_protocol_request(self, request_id: int, root: str) -> None:
+        try:
+            snapshotter = protocol_snapshot
+            if snapshotter is _ORIGINAL_PROTOCOL_SNAPSHOT:
+                snapshotter = protocol_snapshot_module.protocol_snapshot
+            result = snapshotter(root)
+        except Exception as exc:
+            self._call_from_request_thread(self._protocol_failed, request_id, str(exc), root)
+        else:
+            self._call_from_request_thread(self._protocol_ready, request_id, result, root)
+
+    def _protocol_ready(self, request_id: int, data: dict, root: str | None = None) -> None:
+        if root is not None and root != self.project_root:
+            return
+        if request_id != self._protocol_request_id:
+            return
+        if self._dashboard_query("#dashboard-tabs", TabbedContent).active != "protocol":
+            return
+        self._protocol_data = data
+        self._dashboard_query("#protocol-view", ProtocolView).update_data(data)
+
+    def _protocol_failed(self, request_id: int, message: str, root: str | None = None) -> None:
+        if root is not None and root != self.project_root:
+            return
+        if request_id != self._protocol_request_id:
+            return
+        if self._dashboard_query("#dashboard-tabs", TabbedContent).active != "protocol":
+            return
+        self._protocol_data = None
+        self._dashboard_query("#protocol-view", ProtocolView).update(f"Protocol unavailable: {message}")
 
     def _request_config(self) -> None:
         self._config_request_id += 1
@@ -582,6 +653,8 @@ class NowApp(App[None]):
     def action_refresh(self) -> None:
         if self._dashboard_query("#dashboard-tabs", TabbedContent).active == "config":
             self._request_config()
+        if self._dashboard_query("#dashboard-tabs", TabbedContent).active == "protocol":
+            self._maybe_request_protocol(force=True)
         self._request_snapshot()
 
     def action_freeze(self) -> None:
