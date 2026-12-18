@@ -1,0 +1,31 @@
+intent: Give the web dashboard a read-only Orchestrator view that shows, without starting
+  any process, which tools a snodo producer server would offer for the protocol's
+  initial mode and what the opencode launch contract and confinement look like today,
+  labelled as proposed and illustrative because ADR 068 is Proposed. The tool resolution
+  and the confinement are shared with the real code (no copies), the response never
+  carries environment values, credentials or absolute paths, and nothing executes
+  an orchestrator.
+name: orchestrator-view
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_opencode_confinement_constant
+  - 1.2_tool_resolution_extract
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_orchestrator_view_module
+  - 2.2_orchestrator_static_view
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_orchestrator_route
+  - 3.2_document_orchestrator_view
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog_orchestrator_view
