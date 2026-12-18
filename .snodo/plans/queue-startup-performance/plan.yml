@@ -1,0 +1,31 @@
+intent: 'Plan and queue runs slowed to a crawl as the project history grew: two wave
+  starts stalled for 52 and 57 minutes while one core parsed 100,000 recorded model
+  calls, and a cloud liveness thread re-reads the 578 MB rotated audit file about
+  every 90 seconds. The first cause is already fixed. Bound the remaining work that
+  grows with accumulated history (audit logs, job folders, session files, the verdict
+  cache and the configuration file) so a run costs about the same on a long history
+  as on a short one.'
+name: queue-startup-performance
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_liveness_delivery_check_reuse
+  - 1.2_live_specs_archive_scan
+  - 1.3_session_lookup_memo
+  - 1.4_plan_running_check
+  - 1.5_halt_outcome_job_lookup
+  - 1.6_verdict_cache_flush
+  - 1.7_config_load_cache
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_liveness_queue_attribution
+  - 2.2_live_specs_lookup_index
+  - 2.3_model_history_job_scan
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog_queue_performance
