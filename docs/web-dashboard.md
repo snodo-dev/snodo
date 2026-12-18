@@ -86,14 +86,23 @@ The dashboard has seven views:
 - **Protocol** shows the schema state in its head, with **Reload from disk**, six
   summary tiles, the initial-mode pipeline, validator groups with expandable row
   editors, execution settings, and the rules checked on save. You can edit a
-  validator's type, phase, severity cap, tools, and criteria. The
-  initial-mode pipeline is shown, but changing whether a validator runs there is
-  not saved.
-  Adding validators is not available. Saving first
+  validator's type, phase, severity cap, tools, and criteria. The Execution
+  section lets you edit `max_retries`, `branch_ttl_days`, `max_recovery_depth`,
+  `max_total_fix_attempts`, `branch_prefix`, and `base_branch`, and the queue
+  settings `parallel_runs` and `non_blocking`. The server refuses every other
+  setting and checks the ranges: `max_retries` 0 to 10, `branch_ttl_days` 1 to
+  30, `max_recovery_depth` 0 to 20, `max_total_fix_attempts` 1 to 100, and
+  `parallel_runs` at least 1. An empty value for an optional setting removes the
+  key so the default applies. The view shows `delivery` and `auto_merge`, and
+  they are not edited there. `delivery`, `auto_merge`, tools granted to modes,
+  integrations, rules, paths, and `prepare_command` are changed in the file by
+  hand. These edits use the same review diff, backup, and restore as validator
+  edits. The initial-mode pipeline is shown, but changing whether a validator
+  runs there is not saved. Adding validators is not available. Saving first
   lets you review a diff, then writes `.snodo/protocol.yml`; committing and
-  pushing stay with you. Comments and formatting outside edited validators are
-  kept. A file changed on disk or an invalid result stops the save with a
-  message. Every save first copies the file it replaces to a backup beside
+  pushing stay with you. Comments and formatting outside edited validators and
+  settings are kept. A file changed on disk or an invalid result stops the save
+  with a message. Every save first copies the file it replaces to a backup beside
   `.snodo/protocol.yml`, with a timestamp in its name. **Backups** in the view
   head lists those copies newest first with their time and size. Restoring one
   asks for confirmation, saves a backup of the current file first, and reloads
