@@ -7,7 +7,7 @@
       "spec_hash": "0e3a5c23c0d4c618"
     },
     "2.1_protocol_backups_and_restore": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f4e4910f26e9bad1"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/protocol-backup-restore/integration",
-    "base_sha": "22978fb2aaab80e97c268437b1249feb4553335b"
+    "base_sha": "a8433a26d9753fa90465a0edc5428cb7fd6efe1e"
   }
 }
