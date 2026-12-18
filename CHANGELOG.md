@@ -8,6 +8,13 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Declare the opencode task confinement once. Fixes #1857
+- Resolve the tools of a protocol mode in a function that needs no running server. Fixes #1858
+- Describe the orchestrator tool list and the opencode launch contract read-only. Fixes #1860
+- Add a read-only Orchestrator tab to the web dashboard, showing the tools and the opencode launch contract, labelled as proposed. Fixes #1859
+- Serve the orchestrator description from the local web dashboard. Fixes #1861
+- Document the web dashboard Orchestrator tab. Fixes #1862
+- Record the Orchestrator tab changes in the changelog, including the read-only tab with the tools and opencode launch contract labelled as proposed, the confinement of opencode task runs declared once, and the tool resolution of a mode running without a server. Fixes #1863
 - Record the web protocol editing changes in the changelog, including the editable execution and queue settings. Fixes #1856
 - Document the editable execution settings in the web Protocol view. Fixes #1855
 - Make the web Protocol view Execution section editable for max_retries, branch_ttl_days, max_recovery_depth, max_total_fix_attempts, branch_prefix, base_branch, parallel_runs and non_blocking. Fixes #1854
