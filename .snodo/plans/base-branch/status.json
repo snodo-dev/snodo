@@ -85,7 +85,7 @@
       "spec_hash": "c3be5085f0a2b085"
     },
     "5.1_changelog_base_branch": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f5525716dedea575"
@@ -93,6 +93,6 @@
   },
   "integration": {
     "branch": "plan/base-branch/integration",
-    "base_sha": "b456073313c468f46ddbe9ecc9ba7e71ce07608f"
+    "base_sha": "61f4251c24e641559299be12c5dc7d8fc5daaaf4"
   }
 }
