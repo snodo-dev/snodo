@@ -11,6 +11,7 @@ Uses GitPython for all git operations (no subprocess calls).
 
 import logging
 import os
+import re
 from pathlib import Path
 from typing import List, Optional
 
@@ -660,28 +661,133 @@ def get_git(project_root: Optional[str] = None) -> GitMCP:
     return _git_instance
 
 
+#: Environment variable carrying the base branch (or full commit sha) pinned
+#: at launch. Child processes — task runs, plan runs, queue runs — inherit it
+#: so every caller of :func:`resolve_base_branch` sees the same base.
+BASE_BRANCH_ENV = "SNODO_BASE_BRANCH"
+
+_HEX_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
+
+
+def is_commit_sha(value: str) -> bool:
+    """Return True when *value* is a full 40-character hexadecimal commit sha."""
+    return bool(re.fullmatch(r"[0-9a-fA-F]{40}", value or ""))
+
+
 def resolve_base_branch(project_root: str) -> str:
-    """Resolve the repository's base (default) branch.
+    """Resolve the repository's base branch.
 
     Order of resolution:
-    1. The remote's default branch (``refs/remotes/origin/HEAD``).
-    2. ``main``.
+    1. ``SNODO_BASE_BRANCH`` when set and non-empty — a base pinned at launch.
+    2. The remote's default branch (``refs/remotes/origin/HEAD``), keeping the
+       full branch name including any slash-separated path components.
+    3. ``main``.
 
     This is the single source of truth for "which branch do task branches
     diverge from and merge back into" — never assume ``main`` unconditionally.
     """
+    pinned = os.environ.get(BASE_BRANCH_ENV, "")
+    if pinned:
+        return pinned
+
     try:
         with open_repo(str(Path(project_root))) as repo:
             # Remote default branch (e.g. origin/HEAD -> refs/remotes/origin/main).
             try:
-                remote_head = repo.git.symbolic_ref("refs/remotes/origin/HEAD")
-                return remote_head.split("/")[-1]
+                remote_head = repo.git.symbolic_ref("refs/remotes/origin/HEAD").strip()
+                prefix = "refs/remotes/origin/"
+                if remote_head.startswith(prefix):
+                    name = remote_head[len(prefix):]
+                    if name:
+                        return name
+                else:
+                    return remote_head.split("/")[-1]
             except GitCommandError:
                 pass
     except InvalidGitRepositoryError:
         return "main"
 
     return "main"
+
+
+def _base_request_error(requested: str) -> GitError:
+    return GitError(
+        f"Unknown base {requested!r}: expected an existing branch name, "
+        f"'current', or a commit sha (at least 7 hex characters)"
+    )
+
+
+def _branch_exists(repo, name: str) -> bool:
+    """Return True when *name* is a local branch or a branch of remote origin."""
+    for ref in (f"refs/heads/{name}", f"refs/remotes/origin/{name}"):
+        try:
+            repo.git.show_ref("--verify", "--quiet", ref)
+            return True
+        except GitCommandError:
+            continue
+    return False
+
+
+def resolve_base_branch_to_pin(
+    project_root: str, requested: Optional[str] = None
+) -> str:
+    """Resolve the concrete value to pin in ``SNODO_BASE_BRANCH``.
+
+    Args:
+        project_root: Repository root used for every git lookup.
+        requested: Base requested at launch, or ``None``/empty for today's
+            resolution. Accepted forms:
+            - an existing local branch or branch of remote ``origin``;
+            - ``current`` — the checked-out branch, or the full commit sha
+              when HEAD is detached;
+            - a hexadecimal commit prefix of at least 7 characters that is
+              not a branch name — resolved to its full 40-character sha.
+
+    Returns:
+        A branch name or a full 40-character commit sha.
+
+    Raises:
+        GitError: when *requested* is not one of the accepted forms.
+    """
+    if not requested:
+        return resolve_base_branch(project_root)
+    if requested.startswith("-"):
+        raise _base_request_error(requested)
+
+    try:
+        with open_repo(str(Path(project_root))) as repo:
+            if requested == "current":
+                try:
+                    if repo.head.is_detached:
+                        return repo.head.commit.hexsha
+                    return repo.head.reference.name
+                except Exception as e:
+                    raise GitError(f"Could not resolve current base: {e}") from e
+
+            valid_branch_name = True
+            try:
+                repo.git.check_ref_format("--branch", requested)
+            except GitCommandError:
+                valid_branch_name = False
+            if valid_branch_name and _branch_exists(repo, requested):
+                return requested
+
+            if _HEX_SHA_RE.fullmatch(requested):
+                try:
+                    return repo.git.rev_parse(
+                        "--verify", f"{requested}^{{commit}}"
+                    ).strip()
+                except GitCommandError:
+                    pass
+
+            raise _base_request_error(requested)
+    except InvalidGitRepositoryError as e:
+        raise _base_request_error(requested) from e
+
+
+def pin_base_branch(value: str) -> None:
+    """Pin *value* as the base for this process and the children it launches."""
+    os.environ[BASE_BRANCH_ENV] = value
 
 
 def _has_merge_conflict(repo) -> bool:

@@ -9,6 +9,7 @@ Tests cover:
 - 100% coverage
 """
 
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -913,3 +914,180 @@ def test_diff_between_refs_accepts_ref_range_and_two_refs(temp_git_repo):
 
     with pytest.raises(GitError, match="Could not read diff"):
         git_mcp.diff_between_refs("not-a-real-ref", "HEAD")
+
+
+# ========== BASE BRANCH PINNING TESTS ==========
+
+def _git_out(cwd, *args):
+    return subprocess.run(
+        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def _set_remote_head(cwd, branch):
+    subprocess.run(
+        ["git", "symbolic-ref", "refs/remotes/origin/HEAD", f"refs/remotes/origin/{branch}"],
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+    )
+
+
+def test_resolve_base_branch_pin_wins_over_remote_default(temp_git_repo, monkeypatch):
+    from snodo.tools.git import resolve_base_branch
+
+    _, tmpdir = temp_git_repo
+    subprocess.run(["git", "branch", "release/v1"], cwd=tmpdir, check=True, capture_output=True)
+    _set_remote_head(tmpdir, "release/v1")
+    monkeypatch.setenv("SNODO_BASE_BRANCH", "pinned-base")
+
+    assert resolve_base_branch(tmpdir) == "pinned-base"
+
+
+def test_resolve_base_branch_without_pin_is_unchanged(temp_git_repo, monkeypatch):
+    from snodo.tools.git import resolve_base_branch
+
+    _, tmpdir = temp_git_repo
+    monkeypatch.delenv("SNODO_BASE_BRANCH", raising=False)
+
+    assert resolve_base_branch(tmpdir) == "main"
+
+
+def test_resolve_base_branch_keeps_slashes_in_remote_default(temp_git_repo, monkeypatch):
+    from snodo.tools.git import resolve_base_branch
+
+    _, tmpdir = temp_git_repo
+    subprocess.run(["git", "branch", "release/v1"], cwd=tmpdir, check=True, capture_output=True)
+    _set_remote_head(tmpdir, "release/v1")
+    monkeypatch.delenv("SNODO_BASE_BRANCH", raising=False)
+
+    assert resolve_base_branch(tmpdir) == "release/v1"
+
+
+def test_resolve_base_branch_empty_pin_is_ignored(temp_git_repo, monkeypatch):
+    from snodo.tools.git import resolve_base_branch
+
+    _, tmpdir = temp_git_repo
+    subprocess.run(["git", "branch", "release/v1"], cwd=tmpdir, check=True, capture_output=True)
+    _set_remote_head(tmpdir, "release/v1")
+    monkeypatch.setenv("SNODO_BASE_BRANCH", "")
+
+    assert resolve_base_branch(tmpdir) == "release/v1"
+
+
+def test_resolve_base_to_pin_current_on_branch(temp_git_repo):
+    from snodo.tools.git import resolve_base_branch_to_pin
+
+    _, tmpdir = temp_git_repo
+    subprocess.run(
+        ["git", "checkout", "-b", "release/current"], cwd=tmpdir, check=True, capture_output=True
+    )
+
+    assert resolve_base_branch_to_pin(tmpdir, "current") == "release/current"
+
+
+def test_resolve_base_to_pin_current_detached_gives_sha(temp_git_repo):
+    from snodo.tools.git import resolve_base_branch_to_pin
+
+    _, tmpdir = temp_git_repo
+    head = _git_out(tmpdir, "rev-parse", "HEAD")
+    subprocess.run(
+        ["git", "checkout", "--detach", "HEAD"], cwd=tmpdir, check=True, capture_output=True
+    )
+
+    assert resolve_base_branch_to_pin(tmpdir, "current") == head
+
+
+def test_resolve_base_to_pin_full_and_short_sha(temp_git_repo):
+    from snodo.tools.git import resolve_base_branch_to_pin
+
+    _, tmpdir = temp_git_repo
+    head = _git_out(tmpdir, "rev-parse", "HEAD")
+
+    assert resolve_base_branch_to_pin(tmpdir, head) == head
+    assert resolve_base_branch_to_pin(tmpdir, head[:7]) == head
+
+
+def test_resolve_base_to_pin_branch_named_like_hex_wins(temp_git_repo):
+    from snodo.tools.git import resolve_base_branch_to_pin
+
+    _, tmpdir = temp_git_repo
+    subprocess.run(["git", "branch", "abcdef0"], cwd=tmpdir, check=True, capture_output=True)
+
+    assert resolve_base_branch_to_pin(tmpdir, "abcdef0") == "abcdef0"
+
+
+def test_resolve_base_to_pin_remote_branch(temp_git_repo):
+    from snodo.tools.git import resolve_base_branch_to_pin
+
+    _, tmpdir = temp_git_repo
+    subprocess.run(
+        ["git", "update-ref", "refs/remotes/origin/release/remote", "HEAD"],
+        cwd=tmpdir,
+        check=True,
+        capture_output=True,
+    )
+
+    assert resolve_base_branch_to_pin(tmpdir, "release/remote") == "release/remote"
+
+
+def test_resolve_base_to_pin_nothing_uses_today_resolution(temp_git_repo, monkeypatch):
+    from snodo.tools.git import resolve_base_branch_to_pin
+
+    _, tmpdir = temp_git_repo
+    monkeypatch.delenv("SNODO_BASE_BRANCH", raising=False)
+
+    assert resolve_base_branch_to_pin(tmpdir, None) == "main"
+
+
+def test_resolve_base_to_pin_unknown_value_names_value_and_forms(temp_git_repo):
+    from snodo.tools.git import resolve_base_branch_to_pin
+
+    _, tmpdir = temp_git_repo
+
+    with pytest.raises(GitError) as exc_info:
+        resolve_base_branch_to_pin(tmpdir, "not-a-base")
+
+    message = str(exc_info.value)
+    assert "not-a-base" in message
+    assert "current" in message
+    assert "branch" in message
+    assert "sha" in message
+
+
+def test_resolve_base_to_pin_rejects_option_like_value(temp_git_repo):
+    from snodo.tools.git import resolve_base_branch_to_pin
+
+    _, tmpdir = temp_git_repo
+
+    with pytest.raises(GitError, match="--upload-pack"):
+        resolve_base_branch_to_pin(tmpdir, "--upload-pack=evil")
+
+
+def test_resolve_base_to_pin_rejects_non_commit_sha(temp_git_repo):
+    from snodo.tools.git import resolve_base_branch_to_pin
+
+    _, tmpdir = temp_git_repo
+    tree = _git_out(tmpdir, "rev-parse", "HEAD^{tree}")
+
+    with pytest.raises(GitError, match=tree):
+        resolve_base_branch_to_pin(tmpdir, tree)
+
+
+def test_pin_base_branch_sets_environment(monkeypatch):
+    from snodo.tools.git import pin_base_branch
+
+    # A tracked write lets monkeypatch restore the pre-test value even though
+    # the helper writes to os.environ directly.
+    monkeypatch.setenv("SNODO_BASE_BRANCH", "before")
+    pin_base_branch("release/v2")
+
+    assert os.environ["SNODO_BASE_BRANCH"] == "release/v2"
+
+
+def test_is_commit_sha_recognizes_full_sha():
+    from snodo.tools.git import is_commit_sha
+
+    assert is_commit_sha("a" * 40)
+    assert not is_commit_sha("a" * 7)
+    assert not is_commit_sha("main")
