@@ -437,6 +437,10 @@ TOOL_REGISTRY = {
                 "mock": {"type": "boolean", "description": "Use the mock coder instead of a real LLM"},
                 "no_isolation": {"type": "boolean", "description": "Run tasks in the working tree instead of isolated worktrees"},
                 "protocol": {"type": "string", "description": "Protocol file path (default: .snodo/protocol.yml)"},
+                "base_branch": {
+                    "type": "string",
+                    "description": "Optional base branch: a branch name, the word current, or a commit sha; takes precedence over the protocol field",
+                },
                 "wait": {"type": "boolean", "description": "Opt in to blocking until the run finishes (default false); returns final status or names the still-running job on timeout"},
                 "timeout": {"type": "number", "description": "Seconds to wait when wait=true (default 3600)"},
             },
@@ -486,6 +490,10 @@ TOOL_REGISTRY = {
             "non_blocking": {"type": "boolean", "description": "Continue past unfinished plans"},
             "parallel_run": {"type": "integer", "minimum": 1, "description": "Maximum concurrent plans per queue"},
             "protocol": {"type": "string", "default": ".snodo/protocol.yml", "description": "Protocol file path"},
+            "base_branch": {
+                "type": "string",
+                "description": "Optional base branch: a branch name, the word current, or a commit sha; takes precedence over the protocol field",
+            },
             "mock": {"type": "boolean", "description": "Use mock coder"},
         }},
         "mcp": None, "method": None,
@@ -498,6 +506,10 @@ TOOL_REGISTRY = {
                 "task_spec": {"type": "string", "description": "Task specification to dispatch"},
                 "coding_model": {"type": "string", "description": "Optional model for the coder (overrides config default)"},
                 "module": {"type": "string", "description": "Optional declared module scope for a task confined to one module; selects its test command and bounds writable paths."},
+                "base_branch": {
+                    "type": "string",
+                    "description": "Optional base branch: a branch name, the word current, or a commit sha; takes precedence over the protocol field",
+                },
             },
             "required": ["task_spec"],
         },

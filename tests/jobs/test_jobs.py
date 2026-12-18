@@ -1177,6 +1177,37 @@ class TestRunner:
         assert "--replace-spec" not in cmd
         assert cmd[cmd.index("run") + 1] == "do the thing"
 
+    def test_build_command_passes_base_branch_for_task_job(self):
+        cmd = build_command("/job", {
+            "description": "do the thing", "base_branch": "release/v2",
+        })
+        index = cmd.index("--base-branch")
+        assert cmd[index + 1] == "release/v2"
+
+    def test_build_command_passes_base_branch_for_plan_job_before_early_return(self):
+        cmd = build_command("/job", {
+            "plan_name": "ship", "base_branch": "current", "wave": 2,
+        })
+        index = cmd.index("--base-branch")
+        assert cmd[index + 1] == "current"
+        assert cmd[index + 2:index + 4] == ["--wave", "2"]
+
+    def test_build_command_passes_base_branch_for_queue_job(self):
+        cmd = build_command("/job", {
+            "queue_run": True, "queues": "default", "base_branch": "a1b2c3d",
+        })
+        index = cmd.index("--base-branch")
+        assert cmd[index + 1] == "a1b2c3d"
+
+    def test_build_command_omits_base_branch_when_not_given(self):
+        commands = [
+            build_command("/job", {"description": "task"}),
+            build_command("/job", {"plan_name": "ship"}),
+            build_command("/job", {"queue_run": True, "queues": "default"}),
+        ]
+        for cmd in commands:
+            assert "--base-branch" not in cmd
+
 
 # === CLI Integration Tests ===
 

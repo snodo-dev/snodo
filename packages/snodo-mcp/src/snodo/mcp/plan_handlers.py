@@ -386,6 +386,12 @@ class PlanToolHandler:
         raises naming the still-running job if the wait itself expires.
         """
         from snodo.mcp.server import MCPError
+        from snodo.jobs.runner import base_branch_from_arguments
+
+        try:
+            base_branch = base_branch_from_arguments(arguments)
+        except ValueError as e:
+            raise MCPError(str(e)) from e
 
         plan_name = str(arguments.get("plan_name") or "")
         plan_dir = self._plan_dir(plan_name)
@@ -409,6 +415,8 @@ class PlanToolHandler:
         protocol = arguments.get("protocol")
         if protocol:
             task_args["protocol"] = str(protocol)
+        if base_branch is not None:
+            task_args["base_branch"] = base_branch
         wave = arguments.get("wave")
         if wave is not None:
             task_args["wave"] = wave
