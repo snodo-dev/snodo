@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Check each distinct installed MCP launcher once and run the checks together in snodo ready, cutting its run time on workstations with many registered entries. Fixes #1828
 - Document the base branch launch option for snodo run, snodo plan run and snodo queue run, and how a queue reuses its base on resume. Fixes #1826
 - Add journey tests covering the base branch launch option, protocol field, plan integration, task worktrees, delivery and queue base pinning. Fixes #1825
 - Deliver finished work to the chosen base branch, keep commit-based work on the integration branch with a manual-merge message, and target change requests at the chosen base. Fixes #1824
