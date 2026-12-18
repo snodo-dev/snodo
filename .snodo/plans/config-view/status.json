@@ -49,7 +49,7 @@
       "spec_hash": "ce68ad32ad03d672"
     },
     "5.1_changelog_config_view": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8f5376ca71169b00"
@@ -57,7 +57,7 @@
   },
   "integration": {
     "branch": "plan/config-view/integration",
-    "base_sha": "8e008b10ec9f0d1515d2737cc3291859643bcb86",
+    "base_sha": "a836b7bc33bf15c5336425fa0a5212f0500a2723",
     "base_branch": "main"
   }
 }
