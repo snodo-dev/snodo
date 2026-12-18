@@ -21,7 +21,10 @@ from unittest.mock import Mock, patch
 
 import git as _gitpython  # noqa: F401  # GitPython must initialize before any test mocks subprocess.Popen
 import pytest
-from snodo.coders.opencode_cli_adapter import OpenCodeCLIAdapter
+from snodo.coders.opencode_cli_adapter import (
+    OPENCODE_TASK_CONFINEMENT,
+    OpenCodeCLIAdapter,
+)
 from snodo.core.interfaces import TaskSpec
 from snodo.tools.workspace import WorkspaceMCP
 
@@ -541,6 +544,60 @@ class TestSnodoCloudProvider:
 
 class TestOpenCodeConfigConfinement:
     """_subprocess_env merges confinement into OPENCODE_CONFIG_CONTENT safely."""
+
+    def test_task_confinement_constant_has_expected_content(self):
+        assert OPENCODE_TASK_CONFINEMENT == {
+            "permission": {"edit": "deny"},
+            "tools": {"session_move": False, "worktree_create": False},
+        }
+
+    def test_subprocess_env_contains_declared_confinement(self, tmp_path):
+        adapter = OpenCodeCLIAdapter(model="opencode-cli/test", workspace=tmp_path)
+
+        with patch("snodo.coders.opencode_cli_adapter.subprocess_env_for_coder", return_value={}):
+            env = adapter._subprocess_env()
+
+        config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+        assert config == dict(OPENCODE_TASK_CONFINEMENT)
+
+    def test_inherited_value_is_merged_as_before(self, tmp_path):
+        adapter = OpenCodeCLIAdapter(model="opencode-cli/test", workspace=tmp_path)
+        existing = {
+            "unrelated": {"keep": True},
+            "permission": {"edit": "allow", "other": "value"},
+            "tools": {"session_move": True, "other_tool": True},
+        }
+
+        with patch("snodo.coders.opencode_cli_adapter.subprocess_env_for_coder") as env_factory:
+            env_factory.return_value = {"OPENCODE_CONFIG_CONTENT": json.dumps(existing)}
+            env = adapter._subprocess_env()
+
+        config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+        assert config == {
+            "unrelated": {"keep": True},
+            "permission": {"edit": "deny", "other": "value"},
+            "tools": {"session_move": False, "worktree_create": False, "other_tool": True},
+        }
+
+    def test_caller_cannot_change_later_runs_by_mutating_received_values(self, tmp_path):
+        adapter = OpenCodeCLIAdapter(model="opencode-cli/test", workspace=tmp_path)
+
+        with pytest.raises(TypeError):
+            OPENCODE_TASK_CONFINEMENT["permission"]["edit"] = "allow"
+        with pytest.raises(TypeError):
+            OPENCODE_TASK_CONFINEMENT["tools"]["session_move"] = True
+
+        with patch("snodo.coders.opencode_cli_adapter.subprocess_env_for_coder", return_value={}):
+            env = adapter._subprocess_env()
+            received = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+            received["permission"]["edit"] = "allow"
+            received["tools"]["session_move"] = True
+            env["OPENCODE_CONFIG_CONTENT"] = "{}"
+            later = adapter._subprocess_env()
+
+        later_config = json.loads(later["OPENCODE_CONFIG_CONTENT"])
+        assert later_config["permission"]["edit"] == "deny"
+        assert later_config["tools"] == {"session_move": False, "worktree_create": False}
 
     @pytest.mark.parametrize("inherited", [
         "not-json",

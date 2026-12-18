@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, List, Optional
 
 from snodo.coders.base import CoderTimeoutError, CoderUnavailableError
@@ -41,6 +42,14 @@ class OpenCodeCLI2Adapter:
 
 
 OPENCODE_CLI_ADAPTERS = {1: OpenCodeCLI1Adapter, 2: OpenCodeCLI2Adapter}
+
+# OpenCode 2.x exposes session relocation and worktree creation as built-in
+# tools. Deny them per process for every dispatched task run. Nested mapping
+# proxies keep callers from mutating the shared declaration.
+OPENCODE_TASK_CONFINEMENT = MappingProxyType({
+    "permission": MappingProxyType({"edit": "deny"}),
+    "tools": MappingProxyType({"session_move": False, "worktree_create": False}),
+})
 
 
 class OpenCodeCLIAdapter(SubprocessCoderAdapter):
@@ -122,19 +131,13 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
 
     def _subprocess_env(self) -> dict[str, str]:
         env = subprocess_env_for_coder()
-        # OpenCode 2.x exposes session relocation and worktree creation as
-        # built-in tools. Deny them per process for dispatched task runs.
-        confinement = {
-            "permission": {"edit": "deny"},
-            "tools": {"session_move": False, "worktree_create": False},
-        }
         try:
             existing = json.loads(env.get("OPENCODE_CONFIG_CONTENT", "{}"))
         except (TypeError, ValueError):
             existing = {}
         if not isinstance(existing, dict):
             existing = {}
-        for key, rules in confinement.items():
+        for key, rules in OPENCODE_TASK_CONFINEMENT.items():
             prior = existing.get(key)
             existing[key] = {**(prior if isinstance(prior, dict) else {}), **rules}
         env["OPENCODE_CONFIG_CONTENT"] = json.dumps(existing)
