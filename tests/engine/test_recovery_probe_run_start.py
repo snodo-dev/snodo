@@ -196,3 +196,83 @@ def test_bounded_empty_run_does_not_recover_plan_history(protocol, plan_repo, bo
     )
     assert result["metadata"]["post_validation"]["outcome"] == "skipped"
     assert "work_already_present" not in [c.args[0] for c in audit.append_event.call_args_list]
+
+
+class _RecoveryExecutor:
+    """Minimal executor surface used by the recovery probe."""
+
+    def __init__(self):
+        self.events = []
+        self.progress = []
+
+    def _active_branch_is_task_branch(self, branch):
+        return branch.startswith("task/")
+
+    def _audit(self, event, payload):
+        self.events.append((event, payload))
+
+    def _progress(self, message):
+        self.progress.append(message)
+
+
+def _pinned_recovery_repo(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_repo(project)
+    _git("git", "checkout", "-qb", "release/v1", cwd=project)
+    (project / "base.txt").write_text("release base\n")
+    _git("git", "add", ".", cwd=project)
+    _git("git", "commit", "-qm", "release base", cwd=project)
+    fork_sha = _git("git", "rev-parse", "HEAD", cwd=project).stdout.strip()
+    _git("git", "checkout", "-qb", "task/example/feature", cwd=project)
+    (project / "feature.py").write_text("answer = 42\n")
+    _git("git", "add", ".", cwd=project)
+    _git("git", "commit", "-qm", "task work", cwd=project)
+    return project, fork_sha
+
+
+@pytest.mark.parametrize("pin_kind", ["branch", "sha"])
+def test_recovery_uses_pinned_base_branch_or_commit(tmp_path, monkeypatch, pin_kind):
+    from snodo.engine.nodes.work_recovery import existing_task_branch_work
+    from snodo.tools.git import GitMCP
+
+    project, fork_sha = _pinned_recovery_repo(tmp_path)
+    monkeypatch.delenv("SNODO_PLAN_INTEGRATION_BRANCH", raising=False)
+    monkeypatch.setenv(
+        "SNODO_BASE_BRANCH", "release/v1" if pin_kind == "branch" else fork_sha
+    )
+    executor = _RecoveryExecutor()
+    result = existing_task_branch_work(
+        executor,
+        GitMCP(str(project)),
+        task=SimpleNamespace(id="t", plan_name="example"),
+    )
+    assert result == (fork_sha, ["feature.py"])
+
+
+def test_recovery_resolver_failure_keeps_ambiguous_fallback(tmp_path, monkeypatch):
+    import snodo.tools.git as git_tools
+    from snodo.engine.nodes.work_recovery import existing_task_branch_work
+    from snodo.tools.git import GitMCP
+
+    project, fork_sha = _pinned_recovery_repo(tmp_path)
+    monkeypatch.delenv("SNODO_PLAN_INTEGRATION_BRANCH", raising=False)
+
+    def fail_resolution(_root):
+        raise RuntimeError("base unavailable")
+
+    monkeypatch.setattr(git_tools, "resolve_base_branch", fail_resolution)
+    executor = _RecoveryExecutor()
+    result = existing_task_branch_work(
+        executor,
+        GitMCP(str(project)),
+        base_ref=fork_sha,
+        task=SimpleNamespace(id="t", plan_name="example"),
+    )
+    assert result is None
+    records = [
+        payload for event, payload in executor.events
+        if event == "execution_failed" and payload.get("op") == "work_recovery_probe"
+    ]
+    assert records[0]["verdict"] == "ambiguous"
+    assert records[0]["base_ref"] == fork_sha

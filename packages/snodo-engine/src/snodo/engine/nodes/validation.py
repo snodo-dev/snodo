@@ -11,13 +11,19 @@ from snodo.coders.base import (
     TurnBudgetExhausted,
 )
 from snodo.infrastructure.tokens import TokenStoreError
-from snodo.tools.git import resolve_base_branch
+from snodo.engine.nodes.work_recovery import merge_base_for_ref
 from snodo.validators.mass_deletion import mass_deletion_result
 from snodo.engine.policy import PolicyAction, policy_decision_to_dict
 from snodo.engine.nodes.writeback import _coder_registry_name
 from snodo.engine.absent_claims import detect_absent_claims
 
 _logger = logging.getLogger(__name__)
+
+
+def resolve_base_branch(project_root: Any) -> str:
+    """Resolve through the shared git resolver at call time."""
+    from snodo.tools import git as git_tools
+    return git_tools.resolve_base_branch(str(project_root))
 
 
 def _pre_execute_warn_briefing(results):
@@ -789,10 +795,7 @@ class ValidationNodeMixin:
         ) if ref]
         for ref in candidates:
             try:
-                merge_bases = self.git_mcp.repo.merge_base(
-                    self.git_mcp.repo.commit(ref),
-                    self.git_mcp.repo.commit(head),
-                )
+                merge_base = merge_base_for_ref(self.git_mcp.repo, ref, head)
             except Exception:
                 # An unusable base-branch tip (e.g. only tracked remotely) is a
                 # reason to try the captured ref, not a reason to stop checking.
@@ -801,8 +804,8 @@ class ValidationNodeMixin:
                 if ref != loop_state.base_ref:
                     continue
                 raise
-            if merge_bases:
-                return merge_bases[0].hexsha
+            if merge_base is not None:
+                return merge_base.hexsha
         return loop_state.base_ref
 
     def _detect_validator_contradictions(
