@@ -62,8 +62,8 @@ def test_protocol_api_returns_dashboard_shape_and_rules(tmp_path):
     assert data["validators"][0]["phase"] == "pre_execute"
     assert data["execution"] == {
         "max_retries": 3, "branch_ttl_days": 7, "max_recovery_depth": 3,
-        "max_total_fix_attempts": 10, "branch_prefix": "task", "delivery": "local_merge",
-        "auto_merge": None, "parallel_runs": 1, "non_blocking": False,
+        "max_total_fix_attempts": 10, "branch_prefix": "task", "base_branch": None,
+        "delivery": "local_merge", "auto_merge": None, "parallel_runs": 1, "non_blocking": False,
     }
     rules = data["rules"]
     published = build_protocol_schema_publication()["x-snodo-cross-field-rules"]
@@ -110,3 +110,16 @@ def test_protocol_api_resolves_mode_delivery_and_legacy_auto_merge(tmp_path):
     data = client.get("/api/protocol", params={"project": "demo"}).json()
     assert data["protocol"]["effective_delivery"] == "leave_unmerged"
     assert data["execution"]["auto_merge"] is False
+
+
+def test_protocol_api_returns_configured_base_branch(tmp_path):
+    protocol = yaml.safe_load(_valid_protocol())
+    protocol["execution"]["base_branch"] = "release"
+    client, _ = _client_for_protocol(tmp_path, yaml.safe_dump(protocol, sort_keys=False))
+    data = client.get("/api/protocol", params={"project": "demo"}).json()
+    assert data["execution"]["base_branch"] == "release"
+    assert data["execution"] == {
+        "max_retries": 3, "branch_ttl_days": 7, "max_recovery_depth": 3,
+        "max_total_fix_attempts": 10, "branch_prefix": "task", "base_branch": "release",
+        "delivery": "local_merge", "auto_merge": None, "parallel_runs": 1, "non_blocking": False,
+    }
