@@ -355,6 +355,7 @@ def reset_liveness_state() -> None:
         _gate_cache["checked_at"] = 0.0
     with _audit_cache_lock:
         _audit_cache.clear()
+        _queue_cache.clear()
 
 
 def _now_iso() -> str:
@@ -798,32 +799,49 @@ def build_liveness_snapshot(
     return snapshot
 
 
+#: Per-process incremental cache for plan-run queue attribution, keyed by
+#: audit log path: ``(identity, offset, queues)``. Each call reads only the
+#: bytes appended since the previous one; a changed file identity (rotation)
+#: or a size below the offset (truncation) restarts from the first line.
+#: Shares ``_audit_cache_lock`` with the delivery-log cache.
+_queue_cache: dict[Path, tuple] = {}
+
+
 def _queue_by_running_plan(audit_path: Path) -> dict[str, str]:
-    """Return queue attribution from each plan's latest start record."""
-    if not audit_path.is_file():
-        return {}
-    queues: dict[str, str] = {}
-    try:
-        with audit_path.open(encoding="utf-8") as stream:
-            for line in stream:
+    """Return queue attribution from each plan's latest start record.
+
+    Scans only bytes appended since the previous call and skips lines that
+    cannot be a plan_run without decoding them. Rotation or truncation
+    restarts from the start; the mapping equals a full read of the log.
+    """
+    with _audit_cache_lock:
+        try:
+            with audit_path.open("rb") as stream:
+                stat = os.fstat(stream.fileno())
+                identity = (stat.st_dev, stat.st_ino)
+                entry = _queue_cache.get(audit_path)
+                offset, queues = (entry[1], dict(entry[2])) if entry and entry[0] == identity and stat.st_size >= entry[1] else (0, {})
+                stream.seek(offset)
+                data = stream.read()
+        except OSError:
+            _queue_cache.pop(audit_path, None)
+            return {}
+        for raw in data.splitlines(keepends=True):
+            offset += len(raw)
+            if b"plan_run" in raw:
                 try:
-                    event = json.loads(line)
-                except (json.JSONDecodeError, TypeError):
+                    event = json.loads(raw)
+                except (ValueError, TypeError):
                     continue
-                if event.get("event_type") != "plan_run":
-                    continue
-                data = event.get("data") or {}
-                plan = data.get("plan_name") or data.get("name")
-                if not plan:
-                    continue
-                queue = data.get("queue") if data.get("trigger") == "queue" else None
-                if queue:
-                    queues[str(plan)] = str(queue)
-                else:
-                    queues.pop(str(plan), None)
-    except OSError:
-        return {}
-    return queues
+                if isinstance(event, dict) and event.get("event_type") == "plan_run":
+                    info = event.get("data") or {}
+                    plan = info.get("plan_name") or info.get("name")
+                    if plan and info.get("trigger") == "queue" and info.get("queue"):
+                        queues[str(plan)] = str(info["queue"])
+                    elif plan:
+                        queues.pop(str(plan), None)
+        _queue_cache[audit_path] = (identity, offset, queues)
+        return dict(queues)
 
 
 def _collect_recons(recons_dir: Path, now: float) -> list[LivenessRecon]:
