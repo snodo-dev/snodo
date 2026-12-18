@@ -32,8 +32,8 @@ def _audit_events(log_path: Path) -> Iterable[dict[str, Any]]:
             continue
 
 
-def _model_cost_usd(model: str, input_tokens: int | float, output_tokens: int | float) -> float | None:
-    """Price a call using catalog input/output rates and their declared unit."""
+def _model_rates(model: str) -> tuple[float, float, int] | None:
+    """Return (input rate, output rate, divisor) from the catalog, or None."""
     try:
         pricing = lookup(model)
         input_cost, output_cost = pricing.get("input_cost"), pricing.get("output_cost")
@@ -43,9 +43,25 @@ def _model_cost_usd(model: str, input_tokens: int | float, output_tokens: int | 
         divisor = 1_000_000 if unit == "per_1m" else 1 if unit == "per_token" else None
         if divisor is None:
             return None
-        return (float(input_cost) * input_tokens + float(output_cost) * output_tokens) / divisor
+        return float(input_cost), float(output_cost), divisor
     except (TypeError, ValueError, OverflowError):
         return None
+
+
+def _cost_from_rates(
+    rates: tuple[float, float, int] | None, input_tokens: int | float, output_tokens: int | float
+) -> float | None:
+    if rates is None:
+        return None
+    try:
+        return (rates[0] * input_tokens + rates[1] * output_tokens) / rates[2]
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _model_cost_usd(model: str, input_tokens: int | float, output_tokens: int | float) -> float | None:
+    """Price a call using catalog input/output rates and their declared unit."""
+    return _cost_from_rates(_model_rates(model), input_tokens, output_tokens)
 
 
 def _valid_number(value: Any) -> bool:
@@ -162,8 +178,11 @@ def _build_stats(grouped: dict[str, list[tuple[bool | None, Any, Any, Any]]]) ->
             sum(a + b for a, b in zip(input_tokens, output_tokens)) / len(entries)
             if complete_tokens else None
         )
+        # Look the rates up once per model: a catalog lookup per entry made
+        # history scans of ~100k calls take about an hour.
+        rates = _model_rates(model)
         costs = [
-            _model_cost_usd(model, a, b) if a is not None and b is not None else None
+            _cost_from_rates(rates, a, b) if a is not None and b is not None else None
             for a, b in zip(input_tokens, output_tokens)
         ]
         avg_cost = sum(costs) / len(costs) if costs and all(v is not None for v in costs) else None

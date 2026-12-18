@@ -317,3 +317,35 @@ def test_describe_is_single_line_and_capped(catalog, monkeypatch):
     line = model_catalog.describe("ollama/deepseek-v4-pro")
     assert "\n" not in line
     assert len(line) <= 400
+
+
+def test_cached_catalog_is_parsed_once_and_reloaded_when_the_file_changes(tmp_path, monkeypatch):
+    path = tmp_path / "catalog.json"
+    monkeypatch.setattr(model_catalog, "_cache_path", lambda: path)
+    path.write_text(json.dumps({"fetched_at": time.time(), "catalog": {"providers": {"a": {}}}}))
+    loads = []
+    real_loads = json.loads
+
+    def counting_loads(text, *args, **kwargs):
+        loads.append(1)
+        return real_loads(text, *args, **kwargs)
+
+    monkeypatch.setattr(model_catalog.json, "loads", counting_loads)
+    assert model_catalog._read_cached() == {"providers": {"a": {}}}
+    for _ in range(50):
+        assert model_catalog._read_cached() == {"providers": {"a": {}}}
+    assert len(loads) == 1
+
+    path.write_text(json.dumps({"fetched_at": time.time(), "catalog": {"providers": {"b": {}}}}))
+    assert model_catalog._read_cached() == {"providers": {"b": {}}}
+    assert len(loads) == 2
+
+
+def test_memory_cached_catalog_still_expires_with_the_ttl(tmp_path, monkeypatch):
+    path = tmp_path / "catalog.json"
+    monkeypatch.setattr(model_catalog, "_cache_path", lambda: path)
+    path.write_text(json.dumps({"fetched_at": time.time(), "catalog": {"providers": {}}}))
+    assert model_catalog._read_cached() == {"providers": {}}
+    now = time.time()
+    monkeypatch.setattr(model_catalog.time, "time", lambda: now + model_catalog._CACHE_TTL + 1)
+    assert model_catalog._read_cached() is None

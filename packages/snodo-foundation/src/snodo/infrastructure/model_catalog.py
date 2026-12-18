@@ -59,15 +59,30 @@ def _fetch_catalog() -> Optional[dict]:
         return None
 
 
+# In-process copy of the parsed cache file, keyed by path and validated against
+# the file's mtime and size. The catalog is megabytes of JSON and ``lookup`` is
+# called once per priced model call, so re-parsing it on every call turned a
+# history scan of ~100k calls into an hour-long stall.
+_MEM_CACHE: dict[str, tuple[tuple[int, int], float, Optional[dict]]] = {}
+
+
 def _read_cached() -> Optional[dict]:
     cp = _cache_path()
-    if not cp.exists():
-        return None
     try:
-        data = json.loads(cp.read_text())
-        age = time.time() - data.get("fetched_at", 0)
-        if age < _CACHE_TTL:
-            return data.get("catalog")
+        st = cp.stat()
+    except OSError:
+        return None
+    stamp = (st.st_mtime_ns, st.st_size)
+    try:
+        hit = _MEM_CACHE.get(str(cp))
+        if hit is not None and hit[0] == stamp:
+            fetched_at, catalog = hit[1], hit[2]
+        else:
+            data = json.loads(cp.read_text())
+            fetched_at, catalog = data.get("fetched_at", 0), data.get("catalog")
+            _MEM_CACHE[str(cp)] = (stamp, fetched_at, catalog)
+        if time.time() - fetched_at < _CACHE_TTL:
+            return catalog
     except Exception as e:
         _logger.debug("Failed to read cached catalog from %s: %s", cp, e)
     return None

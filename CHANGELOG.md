@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Cache the models.dev catalog in memory and price each model once per history scan, so starting a wave no longer re-parses the catalog for every past model call (about an hour with 100,000 recorded calls).
 - Add timestamped protocol backups, backup listing and validated restore to the shared protocol store. Fixes #1799
 - Move protocol preview, validation and atomic save into the shared `snodo.protocol_store` module with no web imports. Fixes #1798
 - Set the demo arm protocols to the coder and validator limits earlier runs used from operator config (100 coder turns, 7200 s timeout, 40 validator turns). Fixes #1797

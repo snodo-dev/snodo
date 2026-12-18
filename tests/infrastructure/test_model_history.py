@@ -136,3 +136,20 @@ def test_coder_usage_counts_calls_but_keeps_gate_quality_unknown(tmp_path, monke
     assert model_history.get_model_history(
         tmp_path, activity="coder", models=["anthropic/claude-haiku"]
     )[0].calls == 1
+
+
+def test_each_model_is_priced_once_however_many_calls_it_has(tmp_path, monkeypatch):
+    lookups = []
+
+    def counting_lookup(model):
+        lookups.append(model)
+        return {"input_cost": 1, "output_cost": 2, "cost_unit": "per_token"}
+
+    monkeypatch.setattr(model_history, "lookup", counting_lookup)
+    audit = tmp_path / ".snodo" / "audit.log"
+    _write(audit, _event([_usage(agent=f"a{n}") for n in range(200)]),
+           _event([_usage(agent="b", model="other/model")]))
+    stats = {item.model: item for item in model_history.get_model_history(tmp_path)}
+    assert sorted(lookups) == ["other/model", "provider/model"]
+    assert stats["provider/model"].calls == 200
+    assert stats["provider/model"].avg_cost_usd == 16
