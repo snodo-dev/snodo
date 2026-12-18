@@ -9,6 +9,7 @@ import os
 import re
 import threading
 import time
+from contextvars import ContextVar
 from pathlib import Path
 from urllib.parse import quote
 
@@ -25,6 +26,12 @@ _CACHE_LIMIT = 5000
 _suppression_lock = threading.Lock()
 _suppression_scanned: dict[tuple[str, str], dict[str, tuple[int, int, int, int]]] = {}
 _suppression_mocked: set[tuple[str, str]] = set()
+# In-memory uploaded-hash cache keyed by path, validated by mtime_ns and size.
+_uploaded_cache: dict[str, tuple[tuple[int, int], frozenset[str]]] = {}
+_uploaded_cache_lock = threading.Lock()
+_snapshot_uploaded: ContextVar[frozenset[str] | None] = ContextVar(
+    "snodo_live_specs_snapshot_uploaded", default=None,
+)
 
 
 def spec_hash(spec: str) -> str | None:
@@ -57,13 +64,19 @@ def prepare_snapshot(snapshot: dict, root: str, base_url: str, api_key: str) -> 
     from copy import deepcopy
 
     result = deepcopy(snapshot)
-    for task in _task_entries(result):
-        spec = _read_spec(Path(root), task["id"])
-        if spec is None or len(spec) > MAX_SPEC_CHARACTERS:
-            continue
-        digest = schedule_upload(spec, base_url, api_key)
-        if digest is not None:
-            task["spec_hash"] = digest
+    root_path = Path(root)
+    plan_specs = _plan_spec_index(root_path)
+    token = _snapshot_uploaded.set(_load_uploaded_hashes())
+    try:
+        for task in _task_entries(result):
+            spec = _read_spec(root_path, task["id"], plan_specs)
+            if spec is None or len(spec) > MAX_SPEC_CHARACTERS:
+                continue
+            digest = schedule_upload(spec, base_url, api_key)
+            if digest is not None:
+                task["spec_hash"] = digest
+    finally:
+        _snapshot_uploaded.reset(token)
     return result
 
 
@@ -165,15 +178,35 @@ def _task_entries(snapshot: dict):
             yield from wave.get("tasks", [])
 
 
-def _read_spec(root: Path, task_id: str) -> str | None:
+def _plan_spec_index(root: Path) -> dict[str, Path]:
+    """Index retained plan specs by task id in one walk of the plans tree."""
+    plans = root / ".snodo" / "plans"
+    if not plans.is_dir():
+        return {}
+    index: dict[str, Path] = {}
+    for dirpath, _dirnames, filenames in os.walk(plans):
+        for name in filenames:
+            if not name.endswith("_task.md"):
+                continue
+            task_id = name[: -len("_task.md")]
+            index.setdefault(task_id, Path(dirpath) / name)
+    return index
+
+
+def _read_spec(
+    root: Path, task_id: str, plan_specs: dict[str, Path] | None = None,
+) -> str | None:
     """Read known task-spec locations without ever putting text in liveness."""
     snodo = root / ".snodo"
     candidates = [
         snodo / "tasks" / task_id / name
         for name in ("task.md", "spec.md", "description.md", "task.json", "state.json")
     ]
-    for path in snodo.glob(f"plans/**/{task_id}_task.md"):
-        candidates.append(path)
+    if plan_specs is None:
+        plan_specs = _plan_spec_index(root)
+    plan_spec = plan_specs.get(task_id)
+    if plan_spec is not None:
+        candidates.append(plan_spec)
     for path in candidates:
         try:
             if path.is_file():
@@ -191,12 +224,36 @@ def _cache_path() -> Path:
     return resolve_home() / "cloud_live_specs.json"
 
 
-def is_uploaded(digest: str) -> bool:
+def _load_uploaded_hashes() -> frozenset[str]:
+    path = _cache_path()
+    key = str(path)
     try:
-        data = json.loads(_cache_path().read_text(encoding="utf-8"))
-        return digest in data.get("hashes", [])
-    except (OSError, ValueError, AttributeError):
-        return False
+        stat = os.stat(path)
+    except OSError:
+        with _uploaded_cache_lock:
+            _uploaded_cache.pop(key, None)
+        return frozenset()
+    stamp = (stat.st_mtime_ns, stat.st_size)
+    with _uploaded_cache_lock:
+        cached = _uploaded_cache.get(key)
+        if cached is not None and cached[0] == stamp:
+            return cached[1]
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        hashes = data.get("hashes", [])
+        result = frozenset(item for item in hashes if isinstance(item, str))
+    except (OSError, ValueError, AttributeError, TypeError):
+        result = frozenset()
+    with _uploaded_cache_lock:
+        _uploaded_cache[key] = (stamp, result)
+    return result
+
+
+def is_uploaded(digest: str) -> bool:
+    snapshot = _snapshot_uploaded.get()
+    if snapshot is not None:
+        return digest in snapshot
+    return digest in _load_uploaded_hashes()
 
 
 def _mark_uploaded(digest: str) -> None:
@@ -209,6 +266,8 @@ def _mark_uploaded(digest: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     hashes = [item for item in hashes if item != digest] + [digest]
     path.write_text(json.dumps({"hashes": hashes[-_CACHE_LIMIT:]}), encoding="utf-8")
+    with _uploaded_cache_lock:
+        _uploaded_cache.pop(str(path), None)
 
 
 def _upload(digest: str, spec: str, base_url: str, api_key: str) -> None:
