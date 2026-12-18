@@ -6,6 +6,7 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, ValidationError, model_validator
 
+from snodo.compiler.models import ModelSelectionConfig
 from snodo.config import ConfigManager, ProviderConfig
 from snodo.infrastructure.config import LlmConfig
 
@@ -86,6 +87,7 @@ class _UserConfig(BaseModel):
     opencode: _OpenCodeConfig = Field(default_factory=_OpenCodeConfig)
     llm: LlmConfig = Field(default_factory=LlmConfig)
     notifications: _NotificationsConfig = Field(default_factory=_NotificationsConfig)
+    model_selection: ModelSelectionConfig | None = None
 
 
 _SECRET_PARTS = ("api_key", "token", "secret", "password", "credential")

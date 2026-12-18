@@ -584,6 +584,48 @@ class TestCLIConfigValidate:
         assert '"schema": "snodo.config.validate.v1"' in output
         assert secret not in output
 
+    def test_valid_config_with_model_selection_passes(self, cli_config_dir, capsys):
+        cli_config_dir.config_path.write_text(
+            "model_selection:\n"
+            "  selector: jev\n"
+            "  objective: quality\n"
+            "  applied_to: [recon, coder]\n"
+            "  scorer: shadow\n"
+        )
+        assert main(["config", "validate"]) == 0
+        assert "valid" in capsys.readouterr().out
+
+    def test_config_without_model_selection_passes(self, cli_config_dir, capsys):
+        cli_config_dir.config_path.write_text("model: gpt-4o\n")
+        assert main(["config", "validate"]) == 0
+        assert "valid" in capsys.readouterr().out
+
+    @pytest.mark.parametrize("yaml_text,offending,path", [
+        (
+            "model_selection:\n  selector: jev\n  mystery_setting: mystery-value\n",
+            "mystery-value",
+            "model_selection.mystery_setting",
+        ),
+        (
+            "model_selection:\n  selector: jev\n  objective: ultra-quality\n",
+            "ultra-quality",
+            "model_selection.objective",
+        ),
+        (
+            "model_selection:\n  selector: jev\n  scorer: aggressive\n",
+            "aggressive",
+            "model_selection.scorer",
+        ),
+    ])
+    def test_invalid_model_selection_reports_path_without_value(
+        self, cli_config_dir, capsys, yaml_text, offending, path
+    ):
+        cli_config_dir.config_path.write_text(yaml_text)
+        assert main(["config", "validate"]) == 1
+        output = capsys.readouterr().out
+        assert path in output
+        assert offending not in output
+
 
 class TestCLIConfigResolvedKeys:
     def test_provider_cloud_notification_set_and_get(self, cli_config_dir, capsys):
