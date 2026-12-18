@@ -26,7 +26,9 @@ from snodo.cli.commands.plan_delivery import (
 )
 
 from snodo.cli.commands.plan_format import _format_duration, _format_timestamp
-from snodo.cli.commands.plan_integration import refresh_plan_integration
+from snodo.cli.commands.plan_integration import (
+    PlanIntegrationError, prepare_plan_integration, refresh_plan_integration, restore_plan_base,
+)
 
 _verify_queue_merge_head = verify_queue_merge_head
 _remote_branch_matches = _remote_branch_matches_impl
@@ -340,12 +342,12 @@ def _correct_stale_unmerged(planner, args, task_id: str, spec: str) -> bool:
     from snodo.tools.git import resolve_base_branch
 
     project_root = str(planner.project_root)
-    if task_branch_is_merged(project_root, task_id, spec, args.plan) is not True:
+    base = resolve_base_branch(project_root)
+    if task_branch_is_merged(project_root, task_id, spec, args.plan, target_ref=base) is not True:
         return False
 
     from snodo.infrastructure.worktree import _task_identity
     _, branch = _task_identity(project_root, task_id, spec, args.plan)
-    base = resolve_base_branch(project_root)
     reason = f"branch {branch} is already on {base}"
 
     planner.update_status(
@@ -1112,47 +1114,17 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
         # reconnect to exactly the same branch and starting point.
         status_data = planner.get_status(args.plan)
         integration = status_data.get("integration") or {}
-        integration_branch = integration.get("branch")
-        if not integration_branch:
-            from snodo.infrastructure.worktree import _name_component, worktree_dir
-            from snodo.tools.git import open_repo, resolve_base_branch
-            try:
-                base_ref = resolve_base_branch(str(project_root))
-                with open_repo(str(project_root)) as repo:
-                    base_sha = repo.commit(base_ref).hexsha
-                    integration_branch = f"plan/{_name_component(args.plan)}/integration"
-                    integration_path = worktree_dir(str(project_root)) / _name_component(args.plan) / "integration"
-                    integration_path.parent.mkdir(parents=True, exist_ok=True)
-                    if integration_branch not in repo.heads:
-                        repo.git.worktree("add", str(integration_path), "-b", integration_branch, base_ref)
-                    elif not integration_path.exists():
-                        repo.git.worktree("add", str(integration_path), integration_branch)
-                from snodo.infrastructure.state import atomic_update_json
-                atomic_update_json(plan_dir, "status.json", lambda data: data.update(
-                    integration={"branch": integration_branch, "base_sha": base_sha}
-                ), strict=True)
-            except Exception as e:
-                # Validation/mock and explicitly non-isolated runs are used
-                # without a Git checkout; they do not dispatch isolated task
-                # branches that could land on the producer checkout.
-                if getattr(args, "mock", False) or getattr(args, "no_isolation", False):
-                    _logger.info("Plan integration worktree unavailable for non-isolated run: %s", e)
-                    integration_branch = None
-                else:
-                    print(
-                        f"Error: Cannot establish the integration branch for plan '{args.plan}': {e}. "
-                        "Run this command from a writable Git checkout and repair the repository/worktree, then retry.",
-                        file=sys.stderr,
-                    )
-                    return 1
-        if not integration_branch and not (
-            getattr(args, "mock", False) or getattr(args, "no_isolation", False)
-        ):
-            print(
-                f"Error: Plan '{args.plan}' has no integration branch. Repair its integration state before dispatching tasks.",
-                file=sys.stderr,
+        try:
+            integration_branch, previous_base_pin = prepare_plan_integration(
+                str(project_root), args.plan, plan_dir, integration,
+                allow_unavailable=bool(
+                    getattr(args, "mock", False) or getattr(args, "no_isolation", False)
+                ),
             )
+        except PlanIntegrationError as e:
+            print(f"Error: {e}", file=sys.stderr)
             return 1
+
         from snodo.compiler.verifier import verify_plan
         verification = verify_plan(plan_model, plan_dir=plan_dir, workspace_root=planner.project_root)
 
@@ -1165,6 +1137,7 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
             print(f"Error: Plan verification failed for '{args.plan}':", file=sys.stderr)
             for err in verification.errors:
                 print(f"  - {err}", file=sys.stderr)
+            restore_plan_base(previous_base_pin)
             return 1
 
         if trigger != "mcp":
@@ -1197,6 +1170,7 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
         all_waves = plan_data.get("waves", [])
         waves = filter_plan_waves(all_waves, getattr(args, "wave", None))
         if waves is None:
+            restore_plan_base(previous_base_pin)
             return 1
 
         # Queue runs drain already-finished plans without repeating their headers.
@@ -1224,6 +1198,7 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
                 f"Error: --interactive is incompatible with concurrent wave execution (concurrency={effective_concurrency}).",
                 file=sys.stderr,
             )
+            restore_plan_base(previous_base_pin)
             return 1
 
         previous_integration_branch = os.environ.get("SNODO_PLAN_INTEGRATION_BRANCH")
@@ -1311,4 +1286,5 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
             str(project_root), args.plan, plan_data, final_status.get("tasks", {}),
             (final_status.get("integration") or {}).get("branch"),
         )
+        restore_plan_base(previous_base_pin)
         return 1 if failed else 0
