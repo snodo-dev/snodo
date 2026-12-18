@@ -43,7 +43,7 @@
       "spec_hash": "dd054e1b429077a7"
     },
     "4.1_document_execution_edits": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f95e57ed892e2b68"
@@ -57,7 +57,7 @@
   },
   "integration": {
     "branch": "plan/protocol-web-edit/integration",
-    "base_sha": "13602d59e943ba7432cf0b9f9906b90f12732d71",
+    "base_sha": "24f9a62d19a39c9654c207ca4ee0aad5439dd586",
     "base_branch": "main"
   }
 }
