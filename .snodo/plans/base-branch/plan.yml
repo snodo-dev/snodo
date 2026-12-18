@@ -1,0 +1,41 @@
+intent: Make the base branch configurable. Add the protocol field execution.base_branch
+  (a branch name, the reserved word current, or a commit sha) and a --base-branch
+  launch option on snodo run, snodo plan run and snodo queue run (also in the MCP
+  launch tools). The launch resolves the base once, pins it for the whole run and
+  records it. A named branch or current merges back as usual; a commit sha starts
+  work from that commit and leaves the result on the plan's integration branch for
+  a manual merge.
+name: base-branch
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_resolver_honors_pinned_base
+  - 1.2_protocol_base_branch_field
+  - 1.3_amend_adr_018_base_branch
+  - 1.4_executor_base_selection
+  - 1.5_validation_recovery_base
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_worktree_helpers_accept_commit
+  - 2.2_run_and_plan_run_launch_option
+  - 2.3_queue_run_launch_option
+  - 2.4_mcp_launch_base_branch
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_plan_integration_pinned_base
+  - 3.2_delivery_to_pinned_base
+  - 3.3_retry_and_diff_use_recorded_base
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_base_branch_journey_tests
+  - 4.2_document_base_branch
+- id: 5
+  tasks:
+  - 5.1_changelog_base_branch

@@ -1,0 +1,98 @@
+{
+  "tasks": {
+    "1.1_resolver_honors_pinned_base": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "87efe117d6c7858d"
+    },
+    "1.2_protocol_base_branch_field": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "520c8cb32f1125fd"
+    },
+    "1.3_amend_adr_018_base_branch": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d464872a1a24fa76"
+    },
+    "1.4_executor_base_selection": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "151b12454c43e9cb"
+    },
+    "1.5_validation_recovery_base": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4b818c40cb0947d0"
+    },
+    "2.1_worktree_helpers_accept_commit": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9c77b43d468340f4"
+    },
+    "2.2_run_and_plan_run_launch_option": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6fefef020e5419a9"
+    },
+    "2.3_queue_run_launch_option": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "41fd4fc4b57c7155"
+    },
+    "2.4_mcp_launch_base_branch": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "857f613da8b034a4"
+    },
+    "3.1_plan_integration_pinned_base": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "68fd184bf170aea5"
+    },
+    "3.2_delivery_to_pinned_base": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1d7501b8ca47578c"
+    },
+    "3.3_retry_and_diff_use_recorded_base": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2f63f9e96ae69d7b"
+    },
+    "4.1_base_branch_journey_tests": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6375016f3edc0bbc"
+    },
+    "4.2_document_base_branch": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c3be5085f0a2b085"
+    },
+    "5.1_changelog_base_branch": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f5525716dedea575"
+    }
+  },
+  "integration": {
+    "branch": "plan/base-branch/integration",
+    "base_sha": "b0c1412b3fb74e9f615dcd9c3b7585e7c5724d7b"
+  }
+}
