@@ -35,10 +35,18 @@ fresh judgement and a debug line — never a halt, never a governance change.
 The audit log never holds cache entries; a reused verdict reaches the audit
 trail through the result it is, flagged ``reused``. Its provenance names the
 original question and gathering time using identifiers and digests only.
+
+Writes are batched: the whole-file atomic replace is kept, but a run rewrites
+the file only on its first store, every ``FLUSH_BATCH_SIZE`` new verdicts,
+after ``FLUSH_INTERVAL_SECONDS``, when explicitly flushed/closed, and on normal
+process exit.  A process also remembers the parsed content of each cache file
+it has read, keyed by path, mtime and size, so launching another task in the
+same process reuses those entries without re-reading or re-parsing the file.
 """
 
 from __future__ import annotations
 
+import atexit
 import copy
 import hashlib
 import json
@@ -47,6 +55,7 @@ import os
 import tempfile
 import threading
 import time
+import weakref
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -63,6 +72,74 @@ SCHEMA_VERSION = 2
 #: project cannot grow it without limit; least-recently-used entries are
 #: dropped first.
 DEFAULT_MAX_ENTRIES = 2000
+
+#: Rewrite the whole cache file after at most this many new verdicts.
+FLUSH_BATCH_SIZE = 32
+
+#: Rewrite the whole cache file after at most this many seconds of dirty use.
+FLUSH_INTERVAL_SECONDS = 1.0
+
+
+class _ParsedFile:
+    """The parsed payload of one cache file, tied to its stat signature."""
+
+    __slots__ = ("mtime_ns", "size", "payload")
+
+    def __init__(self, mtime_ns: int, size: int, payload: Any) -> None:
+        self.mtime_ns = mtime_ns
+        self.size = size
+        self.payload = payload
+
+
+_PARSED_CACHE_LOCK = threading.Lock()
+_PARSED_CACHE: Dict[str, _ParsedFile] = {}
+
+_LIVE_CACHES: "weakref.WeakSet[VerdictCache]" = weakref.WeakSet()
+
+
+def _parsed_cache_key(path: Path) -> str:
+    try:
+        return os.path.abspath(os.fspath(path))
+    except Exception:  # noqa: BLE001 — path quirks must not break the cache
+        return str(path)
+
+
+def _cached_parsed_payload(path: Path, st: os.stat_result) -> Any:
+    """Return this process's parsed payload when *path*'s stat is unchanged."""
+    key = _parsed_cache_key(path)
+    with _PARSED_CACHE_LOCK:
+        snapshot = _PARSED_CACHE.get(key)
+        if (
+            snapshot is not None
+            and snapshot.mtime_ns == st.st_mtime_ns
+            and snapshot.size == st.st_size
+        ):
+            return snapshot.payload
+    return None
+
+
+def _remember_parsed_payload(path: Path, st: os.stat_result, payload: Any) -> None:
+    key = _parsed_cache_key(path)
+    with _PARSED_CACHE_LOCK:
+        _PARSED_CACHE[key] = _ParsedFile(st.st_mtime_ns, st.st_size, payload)
+
+
+def _forget_parsed_payload(path: Path) -> None:
+    key = _parsed_cache_key(path)
+    with _PARSED_CACHE_LOCK:
+        _PARSED_CACHE.pop(key, None)
+
+
+def _flush_live_caches() -> None:
+    """Best-effort flush of every cache still alive at process exit."""
+    for cache in list(_LIVE_CACHES):
+        try:
+            cache.flush()
+        except BaseException:  # noqa: BLE001 — exit must not be disturbed
+            continue
+
+
+atexit.register(_flush_live_caches)
 
 
 def question_key(question: Dict[str, Any]) -> str:
@@ -175,7 +252,12 @@ class VerdictCache:
         self.max_entries = max(1, int(max_entries))
         self._lock = threading.Lock()
         self._entries: Dict[str, Dict[str, Any]] = {}
+        self._dirty = False
+        self._pending_writes = 0
+        self._has_flushed = False
+        self._last_flush_at = time.monotonic()
         self._load()
+        _LIVE_CACHES.add(self)
 
     # ------------------------------------------------------------------
     # Read / write
@@ -229,20 +311,58 @@ class VerdictCache:
             with self._lock:
                 self._entries[key] = record
                 self._evict_locked()
-                self._flush_locked()
+                self._dirty = True
+                self._pending_writes += 1
+                now_monotonic = time.monotonic()
+                if (
+                    not self._has_flushed
+                    or self._pending_writes >= FLUSH_BATCH_SIZE
+                    or now_monotonic - self._last_flush_at >= FLUSH_INTERVAL_SECONDS
+                ):
+                    self._flush_locked()
         except Exception as e:  # noqa: BLE001 — cache writes must never halt
             logger.debug("Verdict cache store failed: %s", e)
+
+    def flush(self) -> None:
+        """Persist any pending entries now; a failure is a debug line only."""
+        try:
+            with self._lock:
+                if self._dirty:
+                    self._flush_locked()
+        except Exception as e:  # noqa: BLE001 — flush must never halt
+            logger.debug("Verdict cache flush failed: %s", e)
+
+    def close(self) -> None:
+        """Flush pending entries; kept as an explicit end-of-run hook."""
+        self.flush()
+
+    def __enter__(self) -> "VerdictCache":
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        try:
+            self.flush()
+        except BaseException:  # noqa: BLE001 — destructuring must not raise
+            return
 
     def clear(self) -> None:
         """Drop every entry and delete the on-disk file."""
         with self._lock:
             self._entries = {}
-        try:
-            self.path.unlink()
-        except FileNotFoundError:
-            return
-        except OSError as e:  # noqa: BLE001 — clearing is best-effort
-            logger.debug("Could not delete verdict cache %s: %s", self.path, e)
+            self._dirty = False
+            self._pending_writes = 0
+            self._has_flushed = False
+            self._last_flush_at = time.monotonic()
+            _forget_parsed_payload(self.path)
+            try:
+                self.path.unlink()
+            except FileNotFoundError:
+                return
+            except OSError as e:  # noqa: BLE001 — clearing is best-effort
+                logger.debug("Could not delete verdict cache %s: %s", self.path, e)
 
     def __len__(self) -> int:
         with self._lock:
@@ -265,12 +385,26 @@ class VerdictCache:
             self._entries.pop(key, None)
 
     def _load(self) -> None:
-        """Load entries from disk; any problem starts from a clean slate."""
+        """Load entries from disk; any problem starts from a clean slate.
+
+        A file whose mtime and size match this process's cached parse is
+        served from that parse without reading or decoding it again.
+        """
         try:
             if not self.path.is_file():
+                _forget_parsed_payload(self.path)
                 return
-            raw = self.path.read_text(encoding="utf-8")
-            payload = json.loads(raw)
+            st = self.path.stat()
+            payload = _cached_parsed_payload(self.path, st)
+            if payload is None:
+                raw = self.path.read_text(encoding="utf-8")
+                payload = json.loads(raw)
+                try:
+                    st = self.path.stat()
+                except OSError:
+                    st = None
+                if st is not None:
+                    _remember_parsed_payload(self.path, st, payload)
             if not isinstance(payload, dict):
                 return
             if payload.get("schema") != SCHEMA_VERSION:
@@ -292,17 +426,18 @@ class VerdictCache:
             cleaned: Dict[str, Dict[str, Any]] = {}
             for key, entry in entries.items():
                 if isinstance(key, str) and isinstance(entry, dict):
-                    cleaned[key] = entry
+                    cleaned[key] = copy.deepcopy(entry)
             self._entries = cleaned
             self._evict_locked()
         except Exception as e:  # noqa: BLE001 — corrupt cache is a miss
+            _forget_parsed_payload(self.path)
             logger.debug(
                 "Verdict cache %s could not be read (%s: %s); starting empty",
                 self.path, type(e).__name__, e,
             )
             self._entries = {}
 
-    def _flush_locked(self) -> None:
+    def _flush_locked(self) -> bool:
         """Atomically persist entries; a write failure is a debug line only.
 
         The file is written whole and replaced atomically, so a reader never
@@ -313,6 +448,11 @@ class VerdictCache:
         judgement, never correctness — and not a defect to "fix" with a lock
         the audit path would have to share.
         """
+        if not self._dirty:
+            return True
+        self._pending_writes = 0
+        self._last_flush_at = time.monotonic()
+        self._has_flushed = True
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             payload = {
@@ -341,3 +481,20 @@ class VerdictCache:
                 "with fresh judgements",
                 self.path, type(e).__name__, e,
             )
+            return False
+        self._dirty = False
+        try:
+            st = self.path.stat()
+            snapshot = {
+                "schema": SCHEMA_VERSION,
+                "project": self.project_root,
+                "entries": copy.deepcopy(self._entries),
+            }
+            _remember_parsed_payload(self.path, st, snapshot)
+        except Exception as e:  # noqa: BLE001 — snapshot is an optimisation
+            _forget_parsed_payload(self.path)
+            logger.debug(
+                "Verdict cache %s snapshot could not be updated: %s",
+                self.path, e,
+            )
+        return True
