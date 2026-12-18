@@ -61,8 +61,8 @@ def test_valid_protocol_matches_web_view_shape_and_values(tmp_path):
     }
     assert set(result["execution"]) == {
         "max_retries", "branch_ttl_days", "max_recovery_depth",
-        "max_total_fix_attempts", "branch_prefix", "delivery", "auto_merge",
-        "parallel_runs", "non_blocking",
+        "max_total_fix_attempts", "branch_prefix", "base_branch", "delivery",
+        "auto_merge", "parallel_runs", "non_blocking",
     }
     assert result["validators"][-1]["modes"] == []
 

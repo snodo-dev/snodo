@@ -82,6 +82,7 @@ def protocol_snapshot(project_root: str | Path) -> dict[str, Any]:
                 "max_recovery_depth": execution.max_recovery_depth,
                 "max_total_fix_attempts": execution.max_total_fix_attempts,
                 "branch_prefix": execution.branch_prefix,
+                "base_branch": execution.base_branch,
                 "delivery": execution.delivery,
                 "auto_merge": execution.auto_merge,
                 "parallel_runs": protocol.queue.parallel_runs,
