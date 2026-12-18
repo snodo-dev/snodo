@@ -14,9 +14,10 @@ snodo dashboard --web --root ~/Dev
 
 The dashboard listens on `127.0.0.1`, so it is available on this machine. It
 writes only `.snodo/protocol.yml` and backups beside it, from the Protocol view,
-after an explicit save or restore. Other views remain read-only. Projects are
-found by scanning the root folders for a `.snodo/` directory. The selected
-roots are remembered in `web.yml` in your Snodo folder.
+after an explicit save or restore. The Now, Config, Delivery, Stats, Gates, and
+Plans views are read-only. Projects are found by scanning the root folders for
+a `.snodo/` directory. The selected roots are remembered in `web.yml` in your
+Snodo folder.
 
 To show a specific set of project directories instead of scanning roots, pass
 them as a comma-separated list with `--projects`. Each directory must already
@@ -31,7 +32,7 @@ Without `--projects`, use `--root` to scan folders and remember those roots for
 later launches. `--projects` also works with the terminal dashboard; it cannot
 be combined with `--json`.
 
-The dashboard has five views:
+The dashboard has seven views:
 
 - **Now** covers activity in the last 24 hours. Its page head shows how old the
   data is and provides a **Refetch** control. Six counter cards summarize
@@ -103,6 +104,12 @@ The dashboard has five views:
   known project's protocol file can be written. The visual
   reference, [`docs/design/protocol-editor.html`](design/protocol-editor.html),
   uses web fonts and sample data that the shipped page does not.
+- **Config** shows the model selection policy (selector, objective, applied_to,
+  and scorer) and the coder and validator limits: `max_tool_turns` for both,
+  and `timeout_seconds` and `silence_timeout_seconds` for the coder. It reads
+  the user configuration in your Snodo folder, filling in defaults when a
+  setting is absent. The view is read-only and never shows provider keys,
+  credentials, endpoints, addresses, or key references.
 - **Delivery** reports flow over 7, 30, or 90 days. Its five cards show landed
   tasks, typical cycle time, first-try rate, flow load, and flow efficiency.
   Three blocks below the cards show weekly landed-task counts, flow-time ranges
