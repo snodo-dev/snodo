@@ -13,13 +13,13 @@
       "spec_hash": "aed0153883ade988"
     },
     "2.1_orchestrator_view_module": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "795d9e5d76be0881"
     },
     "2.2_orchestrator_static_view": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "61550e738dc68e2e"
@@ -45,7 +45,7 @@
   },
   "integration": {
     "branch": "plan/orchestrator-view/integration",
-    "base_sha": "5243cdf4ceb18b206993f718fd65fcad45ae8216",
+    "base_sha": "002a928e2f91b087bc76968db5073bb3921b35bf",
     "base_branch": "main"
   }
 }
