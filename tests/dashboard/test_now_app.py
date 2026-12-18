@@ -633,3 +633,124 @@ def test_project_switcher_cycles_and_discards_stale_snapshot(tmp_path):
             assert app.project_root == str(roots[0])
             assert app.query_one("#project-name", Static).render().plain.strip() == "alpha (1/3)"
     asyncio.run(run())
+
+async def _wait_for_dashboard(pilot, predicate, timeout=2.0):
+    import time
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        await pilot.pause(0.01)
+        if predicate():
+            return
+    assert predicate()
+
+
+def _config_projection(selector="jev"):
+    return {
+        "available": True,
+        "model_selection": {
+            "configured": True,
+            "selector": selector,
+            "objective": "cost",
+            "applied_to": ["coder", "validators"],
+            "scorer": "shadow",
+        },
+        "llm": {
+            "coder": {
+                "max_tool_turns": 12,
+                "timeout_seconds": 900,
+                "silence_timeout_seconds": 120,
+            },
+            "validator": {"max_tool_turns": 3},
+        },
+    }
+
+
+def test_config_tab_exists_and_key_six_selects_it(tmp_path, monkeypatch):
+    from textual.widgets import Static, TabPane
+    from snodo.dashboard.widgets.config_view import ConfigView
+
+    monkeypatch.setattr("snodo.dashboard.now_app.get_config_view", lambda: {"available": False})
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            pane = app.query_one("#config", TabPane)
+            assert pane.id == "config"
+            assert app.query_one("#config-view", ConfigView)
+            tabs = app.query_one("#dashboard-tabs", TabbedContent)
+            await pilot.press("6")
+            await pilot.pause()
+            assert tabs.active == "config"
+            await _wait_for_dashboard(
+                pilot,
+                lambda: "Configuration unavailable." in str(app.query_one("#config-text", Static).render()),
+            )
+            await pilot.press("1")
+            await pilot.pause()
+            assert tabs.active == "now"
+    asyncio.run(run())
+
+
+def test_config_tab_loads_projection_once_and_reloads_on_refresh(tmp_path, monkeypatch):
+    from textual.widgets import Static
+    from snodo.dashboard.widgets.config_view import ConfigView
+
+    calls = []
+
+    def load():
+        calls.append(len(calls) + 1)
+        return _config_projection("jev" if len(calls) == 1 else "fresh")
+
+    monkeypatch.setattr("snodo.dashboard.now_app.get_config_view", load)
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            assert calls == []
+            await pilot.press("6")
+            await _wait_for_dashboard(
+                pilot,
+                lambda: "jev" in str(app.query_one("#config-text", Static).render()),
+            )
+            text = str(app.query_one("#config-text", Static).render())
+            assert "Model selection" in text and "900" in text
+            assert app.query_one("#config-view", ConfigView)
+            assert calls == [1]
+            await pilot.press("1")
+            await pilot.pause()
+            await pilot.press("6")
+            await pilot.pause()
+            assert calls == [1]
+            await pilot.press("r")
+            await _wait_for_dashboard(
+                pilot,
+                lambda: "fresh" in str(app.query_one("#config-text", Static).render()),
+            )
+            assert calls == [1, 2]
+    asyncio.run(run())
+
+
+def test_config_tab_failure_shows_widget_unavailable_text(tmp_path, monkeypatch):
+    from textual.widgets import Static
+
+    def fail():
+        raise RuntimeError("secret path /tmp/token-value")
+
+    monkeypatch.setattr("snodo.dashboard.now_app.get_config_view", fail)
+
+    async def run():
+        app = NowApp(str(tmp_path))
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("6")
+            await _wait_for_dashboard(
+                pilot,
+                lambda: "Configuration unavailable." in str(app.query_one("#config-text", Static).render()),
+            )
+            text = str(app.query_one("#config-text", Static).render())
+            assert text == "Configuration unavailable."
+            assert "secret" not in text and "RuntimeError" not in text
+    asyncio.run(run())

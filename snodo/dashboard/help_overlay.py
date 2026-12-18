@@ -31,7 +31,7 @@ class HelpScreen(ModalScreen[None]):
             yield Static("Dashboard help", id="help-title")
             with Horizontal(id="help-keys"):
                 yield Static(
-                    "[bold]1 / 2 / 3 / 4 / 5[/]  Now / Plans / Delivery / Gate / Stats\n"
+                    "[bold]1 / 2 / 3 / 4 / 5 / 6[/]  Now / Plans / Delivery / Gate / Stats / Config\n"
                     "[bold]w[/]  Cycle Delivery or Stats window (7d / 30d / 90d)\n"
                     "[bold]p[/]  Switch project\n"
                     "[bold]↑ / ↓[/]  Move selection\n"
