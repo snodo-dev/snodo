@@ -37,7 +37,7 @@
       "spec_hash": "2085429b34c5382f"
     },
     "4.1_changelog_orchestrator_view": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c28a9b09b9138f5b"
@@ -45,7 +45,7 @@
   },
   "integration": {
     "branch": "plan/orchestrator-view/integration",
-    "base_sha": "96f6ef846eddceefd49db5a7ca74e306a7bccead",
+    "base_sha": "6805345daaae8c48108ebba3b1ce1bf0e92e71f8",
     "base_branch": "main"
   }
 }
