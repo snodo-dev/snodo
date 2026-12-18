@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import threading
 from types import SimpleNamespace
 
@@ -319,3 +320,252 @@ def test_plan_is_running_status_shortcut_returns_before_jobs(tmp_path, monkeypat
 
     monkeypatch.setattr("snodo.jobs.JobManager", fail_manager)
     assert _plan_is_running(tmp_path, "alpha") is True
+
+
+# --- Base branch launch option (queue run) ---
+
+_BASE_ENV = "SNODO_BASE_BRANCH"
+
+
+@pytest.fixture(autouse=True)
+def _clear_base_branch_pin(monkeypatch):
+    monkeypatch.delenv(_BASE_ENV, raising=False)
+
+
+def _git(root, *args):
+    return subprocess.run(
+        ["git", *args], cwd=root, check=True, capture_output=True, text=True,
+    )
+
+
+def _git_project(tmp_path, branches=("release",)):
+    root = tmp_path / "repo"
+    root.mkdir()
+    _git(root, "init", "-b", "main")
+    (root / "README.md").write_text("base\n")
+    _git(root, "add", "README.md")
+    _git(root, "-c", "user.name=Test", "-c", "user.email=test@example.com",
+         "commit", "-m", "initial")
+    for branch in branches:
+        if branch != "main":
+            _git(root, "branch", branch)
+    return root
+
+
+def _queue_protocol(protocol_base=None, delivery="local_merge"):
+    protocol = SimpleNamespace(
+        queue=SimpleNamespace(non_blocking=False, parallel_runs=1),
+        execution=SimpleNamespace(base_branch=protocol_base),
+        initial_mode="producer",
+    )
+    protocol.delivery_for = lambda _mode: delivery
+    return protocol
+
+
+def _wire_queue_project(tmp_path, monkeypatch, root, protocol, plans=("work",)):
+    store = QueueStore(root)
+    for plan in plans:
+        store.add(plan)
+    monkeypatch.setattr(
+        "snodo.cli.commands.queue_run_cmd.require_project_root", lambda: root,
+    )
+    monkeypatch.setattr("snodo.cli.commands.load_protocol", lambda _: protocol)
+    return store
+
+
+@pytest.mark.parametrize(
+    ("option", "protocol_base", "expected_requested", "expected_pin"),
+    [
+        ("option-base", "protocol-base", "option-base", "option-base"),
+        (None, "protocol-base", "protocol-base", "protocol-base"),
+        (None, None, None, "default-base"),
+    ],
+)
+def test_queue_run_base_branch_precedence(
+    tmp_path, monkeypatch, capsys, option, protocol_base, expected_requested, expected_pin,
+):
+    root = tmp_path / "project"
+    root.mkdir()
+    requested = []
+    pins = {"option-base": "option-base", "protocol-base": "protocol-base", None: "default-base"}
+
+    def fake_resolve(project_root, value=None):
+        requested.append(value)
+        return pins[value]
+
+    monkeypatch.setattr("snodo.tools.git.resolve_base_branch_to_pin", fake_resolve)
+    protocol = _queue_protocol(protocol_base=protocol_base)
+    _wire_queue_project(tmp_path, monkeypatch, root, protocol)
+    seen = []
+    monkeypatch.setattr(
+        "snodo.cli.commands.plan_run._run_plan",
+        lambda args: seen.append((args.plan, os.environ.get(_BASE_ENV))) or 0,
+    )
+
+    assert _queue_run(base_branch=option) == 0
+    assert requested == [expected_requested]
+    assert seen == [("work", expected_pin)]
+    out = capsys.readouterr().out
+    assert f"Base branch: {expected_pin}" in out
+    assert _BASE_ENV not in os.environ
+
+
+def test_queue_run_resolves_base_once_for_all_plans(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "project"
+    root.mkdir()
+    calls = []
+
+    def fake_resolve(project_root, value=None):
+        calls.append(value)
+        return "release"
+
+    monkeypatch.setattr("snodo.tools.git.resolve_base_branch_to_pin", fake_resolve)
+    protocol = _queue_protocol()
+    _wire_queue_project(tmp_path, monkeypatch, root, protocol, plans=("first", "second"))
+    seen = []
+    monkeypatch.setattr(
+        "snodo.cli.commands.plan_run._run_plan",
+        lambda args: seen.append((args.plan, os.environ.get(_BASE_ENV))) or 0,
+    )
+
+    assert _queue_run(base_branch="release") == 0
+    assert calls == ["release"]
+    assert seen == [("first", "release"), ("second", "release")]
+    out = capsys.readouterr().out
+    assert out.count("Base branch: release") == 1
+    assert _BASE_ENV not in os.environ
+
+
+def test_queue_run_records_base_branch_in_integration_file(tmp_path, monkeypatch):
+    root = _git_project(tmp_path)
+    protocol = _queue_protocol(delivery="change_request")
+    _wire_queue_project(tmp_path, monkeypatch, root, protocol)
+    seen = []
+    monkeypatch.setattr(
+        "snodo.cli.commands.plan_run._run_plan",
+        lambda args: seen.append(os.environ.get(_BASE_ENV)) or 1,
+    )
+
+    assert _queue_run(base_branch="release") == 1
+    assert seen == ["release"]
+    meta = root / ".snodo" / "queue-integration" / "default.json"
+    record = json.loads(meta.read_text())
+    assert record["base_branch"] == "release"
+    assert record["branch"] == "queue/default/integration"
+    assert record["base_sha"] == _git(root, "rev-parse", "release").stdout.strip()
+    assert _BASE_ENV not in os.environ
+
+
+def test_queue_run_resume_reuses_recorded_base(tmp_path, monkeypatch, capsys):
+    root = _git_project(tmp_path)
+    meta_dir = root / ".snodo" / "queue-integration"
+    meta_dir.mkdir(parents=True)
+    meta = meta_dir / "default.json"
+    meta.write_text(json.dumps({
+        "branch": "queue/default/integration",
+        "base_sha": _git(root, "rev-parse", "main").stdout.strip(),
+        "base_branch": "release",
+    }))
+    # The protocol field now names another base; the recorded base still wins
+    # when no option is given on resume.
+    protocol = _queue_protocol(protocol_base="main")
+    _wire_queue_project(tmp_path, monkeypatch, root, protocol)
+    resolve_calls = []
+
+    def fake_resolve(project_root, value=None):
+        resolve_calls.append(value)
+        return value or "main"
+
+    monkeypatch.setattr("snodo.tools.git.resolve_base_branch_to_pin", fake_resolve)
+    seen = []
+    monkeypatch.setattr(
+        "snodo.cli.commands.plan_run._run_plan",
+        lambda args: seen.append(os.environ.get(_BASE_ENV)) or 0,
+    )
+
+    assert _queue_run() == 0
+    assert resolve_calls == []
+    assert seen == ["release"]
+    out = capsys.readouterr().out
+    assert "Base branch: release" in out
+    assert json.loads(meta.read_text())["base_branch"] == "release"
+    assert _BASE_ENV not in os.environ
+
+
+def test_queue_run_refuses_different_base_on_resume(tmp_path, monkeypatch, capsys):
+    root = _git_project(tmp_path)
+    meta_dir = root / ".snodo" / "queue-integration"
+    meta_dir.mkdir(parents=True)
+    (meta_dir / "default.json").write_text(json.dumps({
+        "branch": "queue/default/integration",
+        "base_sha": _git(root, "rev-parse", "main").stdout.strip(),
+        "base_branch": "release",
+    }))
+    protocol = _queue_protocol()
+    _wire_queue_project(tmp_path, monkeypatch, root, protocol)
+    seen = []
+    monkeypatch.setattr(
+        "snodo.cli.commands.plan_run._run_plan",
+        lambda args: seen.append(args.plan) or 0,
+    )
+
+    assert _queue_run(base_branch="main") == 1
+    assert seen == []
+    captured = capsys.readouterr()
+    assert "release" in captured.err
+    assert "main" in captured.err
+    assert "cannot change base" in captured.err
+    assert "Base branch:" not in captured.out
+    assert _BASE_ENV not in os.environ
+
+
+def test_queue_run_refuses_different_base_already_pinned(tmp_path, monkeypatch, capsys):
+    root = _git_project(tmp_path)
+    protocol = _queue_protocol()
+    _wire_queue_project(tmp_path, monkeypatch, root, protocol)
+    monkeypatch.setenv(_BASE_ENV, "main")
+    seen = []
+    monkeypatch.setattr(
+        "snodo.cli.commands.plan_run._run_plan",
+        lambda args: seen.append(args.plan) or 0,
+    )
+
+    assert _queue_run(base_branch="release") == 1
+    assert seen == []
+    captured = capsys.readouterr()
+    assert "release" in captured.err
+    assert "main" in captured.err
+    assert "already pinned" in captured.err
+    assert os.environ[_BASE_ENV] == "main"
+
+
+def test_queue_run_without_base_behaves_as_before(tmp_path, monkeypatch, capsys):
+    root = _git_project(tmp_path)
+    protocol = _queue_protocol()
+    _wire_queue_project(tmp_path, monkeypatch, root, protocol)
+    through_plan = []
+    monkeypatch.setattr(
+        "snodo.cli.commands.plan_run._run_plan",
+        lambda args: through_plan.append(os.environ.get(_BASE_ENV)) or 0,
+    )
+
+    assert _queue_run() == 0
+    assert through_plan == ["main"]
+    assert "Base branch: main" in capsys.readouterr().out
+    assert _BASE_ENV not in os.environ
+
+
+def test_queue_run_cli_accepts_base_branch(monkeypatch):
+    import snodo.cli.commands.queue_run_cmd as queue_run_cmd
+    from snodo.cli.main import app
+    from typer.testing import CliRunner
+
+    captured = []
+    monkeypatch.setattr(
+        queue_run_cmd, "_queue_run",
+        lambda *args: captured.append(args) or 0,
+    )
+    result = CliRunner().invoke(app, ["queue", "run", "--base-branch", "release"])
+    assert result.exit_code == 0, result.output
+    assert captured and captured[0][6] == "release"
+    assert captured[0][7] is False
