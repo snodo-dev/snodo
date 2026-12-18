@@ -197,35 +197,36 @@ _HALT_OUTCOME_LABELS = {
 }
 
 
-def _halt_outcome_from_task_state(session, task_id: str) -> Optional[str]:
+def _halt_outcome_from_task_state(session, task_id: str, job_id: Optional[str] = None) -> Optional[str]:
     """Return the engine's canonical halt outcome for *task_id* from job state.
 
     Reads the job state.json records (the engine's own writes, produced by
-    ``WritebackMixin._auto_write_halt_payload``) for the task. The outcome is
-    the canonical ``final_decision`` / ``halt_type`` — one of the five-outcome
-    vocabulary (escalate, blocker, validator_error, internal_error,
-    environment_error; ADR 015). Returns
-    None when no matching job halt was recorded.
+    ``WritebackMixin._auto_write_halt_payload``) for the task. The job that
+    just ran the task (*job_id*, when known to the runner) is checked first;
+    otherwise jobs are inspected newest first, stopping at the first matching
+    halt so old job history is not parsed. The outcome is the canonical
+    ``final_decision`` / ``halt_type`` — one of the five-outcome vocabulary
+    (escalate, blocker, validator_error, internal_error, environment_error;
+    ADR 015). Returns None when no matching job halt was recorded.
     """
-    project_root = str(getattr(session, "project_root", "") or "")
-    jobs_dir = Path(project_root) / ".snodo" / "jobs"
-    if jobs_dir.is_dir():
-        for job_path in sorted(jobs_dir.iterdir()):
-            state_path = job_path / "state.json"
-            if not state_path.is_file():
-                continue
-            try:
-                data = json.loads(state_path.read_text())
-            except (OSError, ValueError, TypeError):
-                continue
-            if not isinstance(data, dict):
-                continue
-            halt = data.get("halt")
-            if not isinstance(halt, dict) or halt.get("task_id") != task_id:
-                continue
-            decision = halt.get("final_decision") or halt.get("halt_type")
-            if decision in _HALT_OUTCOME_LABELS:
-                return decision
+    jobs_dir = Path(str(getattr(session, "project_root", "") or "")) / ".snodo" / "jobs"
+    if not jobs_dir.is_dir():
+        return None
+    entries = sorted((p for p in jobs_dir.iterdir() if p.name != str(job_id) and (p / "state.json").is_file()), key=lambda p: ((p / "state.json").stat().st_mtime_ns, p.name), reverse=True)
+    entries = ([jobs_dir / str(job_id)] if job_id else []) + entries
+    for job_path in entries:
+        if not (state_path := job_path / "state.json").is_file():
+            continue
+        try:
+            data = json.loads(state_path.read_text())
+        except (OSError, ValueError, TypeError):
+            continue
+        halt = data.get("halt") if isinstance(data, dict) else None
+        if not isinstance(halt, dict) or halt.get("task_id") != task_id:
+            continue
+        decision = halt.get("final_decision") or halt.get("halt_type")
+        if decision in _HALT_OUTCOME_LABELS:
+            return decision
     return None
 
 
@@ -252,20 +253,20 @@ def _halt_outcome_from_session(session, task_id: str) -> Optional[str]:
     return None
 
 
-def _halt_outcome(session, task_id: str) -> Optional[str]:
+def _halt_outcome(session, task_id: str, job_id: Optional[str] = None) -> Optional[str]:
     """Return the engine's canonical halt outcome for *task_id*.
 
     Prefers the persisted job state, then the session checkpoint. None when no
     halt was recorded — an outcome that is not one of the five (e.g. the halt
     record is entirely absent) keeps today's generic classification.
     """
-    outcome = _halt_outcome_from_task_state(session, task_id)
+    outcome = _halt_outcome_from_task_state(session, task_id, job_id=job_id)
     if outcome is None:
         outcome = _halt_outcome_from_session(session, task_id)
     return outcome
 
 
-def _task_record_status(planner, plan: str, task_id: str, exit_code: int, session) -> str:
+def _task_record_status(planner, plan: str, task_id: str, exit_code: int, session, job_id: Optional[str] = None) -> str:
     """Record the plan status for a finished task, honoring the engine outcome.
 
     The status the plan layer records must not lose the operator-facing
@@ -281,7 +282,7 @@ def _task_record_status(planner, plan: str, task_id: str, exit_code: int, sessio
 
     Returns the status actually recorded.
     """
-    outcome = _halt_outcome(session, task_id)
+    outcome = _halt_outcome(session, task_id, job_id=job_id)
     if outcome in ("validator_error", "internal_error", "environment_error"):
         planner.update_status(plan, task_id, "errored")
         return "errored"
@@ -751,7 +752,7 @@ def _execute_wave_tasks_concurrent(
                 if status in TERMINAL_STATUSES:
                     exit_code = st.get("exit_code")
                     session = _session_for_task(args, planner, protocol, t_id)
-                    outcome = _halt_outcome(session, t_id)
+                    outcome = _halt_outcome(session, t_id, job_id=j_id)
                     now_mono, now_wall = time.monotonic(), time.time()
                     job_started = st.get("started_at")
                     job_completed = st.get("completed_at")
@@ -779,7 +780,7 @@ def _execute_wave_tasks_concurrent(
                         )
                         wave_failed = True
                     else:
-                        _task_record_status(planner, args.plan, t_id, exit_code or 1, session)
+                        _task_record_status(planner, args.plan, t_id, exit_code or 1, session, job_id=j_id)
                         err_msg = st.get("error") or "execution failed"
                         print(
                             f"{_task_outcome_line(t_id, outcome)} {dur_str} "

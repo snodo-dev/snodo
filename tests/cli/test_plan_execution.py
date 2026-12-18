@@ -1563,6 +1563,124 @@ def test_halt_outcome_resolves_from_job_state_before_session(plan_project_env, c
     assert _halt_outcome(session, "task_1_1") == "blocker"
 
 
+def _write_halt_job(project_dir, job_id, task_id, outcome, mtime=None):
+    """Create a job state.json carrying a halt for *task_id*."""
+    import json
+    import os
+
+    job_dir = project_dir / ".snodo" / "jobs" / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    state_path = job_dir / "state.json"
+    state_path.write_text(json.dumps({
+        "halt": {
+            "task_id": task_id,
+            "status": "blocked",
+            "halt_type": outcome,
+            "final_decision": outcome,
+            "raw_halt_type": outcome,
+        }
+    }))
+    if mtime is not None:
+        os.utime(state_path, (mtime, mtime))
+    return state_path
+
+
+def test_halt_outcome_uses_most_recent_job_for_task(plan_project_env):
+    """When retries recorded a halt, the newest job decides the outcome."""
+    from snodo.cli.commands.plan_run import _halt_outcome_from_task_state
+
+    session = SimpleNamespace(project_root=plan_project_env)
+    _write_halt_job(plan_project_env, "j_0001", "task_1_1", "blocker", mtime=1000)
+    _write_halt_job(plan_project_env, "j_ffff", "task_1_1", "validator_error", mtime=2000)
+
+    assert _halt_outcome_from_task_state(session, "task_1_1") == "validator_error"
+
+
+def test_halt_outcome_checks_known_job_before_newer_jobs(plan_project_env):
+    """The runner's known job id is checked first even if another job is newer."""
+    from snodo.cli.commands.plan_run import _halt_outcome
+
+    session = SimpleNamespace(project_root=plan_project_env)
+    _write_halt_job(plan_project_env, "j_known", "task_1_1", "escalate", mtime=1000)
+    _write_halt_job(plan_project_env, "j_newer", "task_1_1", "internal_error", mtime=2000)
+
+    assert _halt_outcome(session, "task_1_1", job_id="j_known") == "escalate"
+
+
+def test_halt_outcome_stops_parsing_after_first_match(plan_project_env, monkeypatch):
+    """Older job state files are not parsed once the newest match is found."""
+    import json
+
+    from snodo.cli.commands.plan_run import _halt_outcome_from_task_state
+
+    session = SimpleNamespace(project_root=plan_project_env)
+    _write_halt_job(plan_project_env, "j_old", "task_1_1", "blocker", mtime=1000)
+    _write_halt_job(plan_project_env, "j_new", "task_1_1", "environment_error", mtime=2000)
+    calls = []
+    real_loads = json.loads
+
+    def counting_loads(value):
+        calls.append(value)
+        return real_loads(value)
+
+    monkeypatch.setattr("snodo.cli.commands.plan_run.json.loads", counting_loads)
+
+    assert _halt_outcome_from_task_state(session, "task_1_1") == "environment_error"
+    assert len(calls) == 1
+
+
+def test_halt_outcome_skips_unreadable_and_malformed_job_states(plan_project_env, monkeypatch):
+    """Unreadable, non-dict and partial state files are skipped."""
+    import json
+
+    from snodo.cli.commands.plan_run import _halt_outcome_from_task_state
+
+    session = SimpleNamespace(project_root=plan_project_env)
+    _write_halt_job(plan_project_env, "j_valid", "task_1_1", "blocker", mtime=1000)
+    bad_path = plan_project_env / ".snodo" / "jobs" / "j_unreadable" / "state.json"
+    bad_path.parent.mkdir(parents=True)
+    bad_path.write_text("{}")
+    bad_path.touch()
+    import os
+    os.utime(bad_path, (2000, 2000))
+    malformed_path = plan_project_env / ".snodo" / "jobs" / "j_malformed" / "state.json"
+    malformed_path.parent.mkdir(parents=True)
+    malformed_path.write_text("{not json")
+    os.utime(malformed_path, (3000, 3000))
+    list_path = plan_project_env / ".snodo" / "jobs" / "j_list" / "state.json"
+    list_path.parent.mkdir(parents=True)
+    list_path.write_text(json.dumps(["not", "a", "dict"]))
+    os.utime(list_path, (4000, 4000))
+    partial_path = plan_project_env / ".snodo" / "jobs" / "j_partial" / "state.json"
+    partial_path.parent.mkdir(parents=True)
+    partial_path.write_text(json.dumps({"halt": "not a dict"}))
+    os.utime(partial_path, (5000, 5000))
+
+    real_read_text = Path.read_text
+
+    def guarded_read_text(self, *args, **kwargs):
+        if self == bad_path:
+            raise OSError("permission denied")
+        return real_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", guarded_read_text)
+
+    assert _halt_outcome_from_task_state(session, "task_1_1") == "blocker"
+
+
+def test_halt_outcome_returns_none_when_no_job_matches(plan_project_env):
+    """A job history with no matching halt returns None."""
+    from snodo.cli.commands.plan_run import _halt_outcome_from_task_state
+
+    session = SimpleNamespace(project_root=plan_project_env)
+    _write_halt_job(plan_project_env, "j_other", "task_2_1", "blocker", mtime=1000)
+    job_dir = plan_project_env / ".snodo" / "jobs" / "j_nohalt"
+    job_dir.mkdir(parents=True)
+    (job_dir / "state.json").write_text("{}")
+
+    assert _halt_outcome_from_task_state(session, "task_1_1") is None
+
+
 def test_concurrent_job_failure_names_engine_outcome(plan_project_env, capsys):
     """The concurrent path names the outcome the engine recorded, not a generic FAILED."""
     from snodo.infrastructure.config import LlmConfig, CoderConfig
