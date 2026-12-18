@@ -19,13 +19,13 @@
       "spec_hash": "b9179648b6fd50e2"
     },
     "2.1_wire_scalar_edits_into_preview": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "67796924e0b9eb68"
     },
     "2.2_page_scalar_draft_state": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "59a15791288a6586"
@@ -57,7 +57,7 @@
   },
   "integration": {
     "branch": "plan/protocol-web-edit/integration",
-    "base_sha": "5bef15d5b3f67fb79a910f72e385e566d6a84fb1",
+    "base_sha": "32fd0bf79f259f9337b6c61881cd5825a9afb145",
     "base_branch": "main"
   }
 }
