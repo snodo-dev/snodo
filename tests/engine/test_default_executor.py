@@ -1272,3 +1272,107 @@ def test_base_branch_commit_unrelated_to_worktree_owned_paths_passes(
         assert builder._escaped_repo_commit(mcp, before, task) is None
     finally:
         mcp.repo.close()
+
+
+def _base_selection_repo(tmp_path, branch="develop"):
+    root = (tmp_path / "project").resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    _git(root, "init", "-b", "main")
+    _git(root, "config", "user.email", "test@example.com")
+    _git(root, "config", "user.name", "Test")
+    (root / "owned.py").write_text("original")
+    _git(root, "add", ".")
+    _git(root, "commit", "-m", "initial")
+    _git(root, "checkout", "-b", branch)
+    (root / "branch.txt").write_text("branch")
+    _git(root, "add", ".")
+    _git(root, "commit", "-m", "branch commit")
+    commit = _git(root, "rev-parse", "HEAD")
+    _git(root, "checkout", "main")
+    return root, commit
+
+
+def _selected_owned_paths_anchor(builder, task, root, monkeypatch):
+    seen = {}
+
+    def fake_task_owned_paths(spec, worktree, base_ref):
+        seen["base_ref"] = base_ref
+        return {"owned.py"}
+
+    monkeypatch.setattr(
+        "snodo.engine.nodes.executor.task_owned_paths", fake_task_owned_paths
+    )
+    builder._worktree_path = str(root)
+    workspace = MagicMock(project_root=str(root))
+    assert builder._task_owned_paths(task, workspace) == {"owned.py"}
+    return seen["base_ref"]
+
+
+def test_task_base_selection_prefers_pinned_branch_over_literals(
+    tmp_path, sample_protocol, monkeypatch
+):
+    from snodo.tools.git import open_repo
+
+    root, _ = _base_selection_repo(tmp_path)
+    monkeypatch.setattr(
+        "snodo.engine.nodes.executor.resolve_base_branch", lambda root: "develop"
+    )
+    builder = GraphBuilder(sample_protocol)
+    task = Task(id="task", spec="Files that may change: owned.py\nDo the thing.")
+    with open_repo(str(root), search_parent_directories=False) as repo:
+        assert builder._task_base_branch(repo, task, str(root)) == "develop"
+    assert _selected_owned_paths_anchor(builder, task, root, monkeypatch) == "develop"
+
+
+def test_task_base_selection_accepts_pinned_commit(
+    tmp_path, sample_protocol, monkeypatch
+):
+    from snodo.tools.git import open_repo
+
+    root, commit = _base_selection_repo(tmp_path)
+    monkeypatch.setattr(
+        "snodo.engine.nodes.executor.resolve_base_branch", lambda root: commit
+    )
+    builder = GraphBuilder(sample_protocol)
+    task = Task(id="task", spec="Files that may change: owned.py\nDo the thing.")
+    with open_repo(str(root), search_parent_directories=False) as repo:
+        assert builder._task_base_branch(repo, task, str(root)) == commit
+    assert _selected_owned_paths_anchor(builder, task, root, monkeypatch) == commit
+
+
+def test_task_base_selection_without_pin_keeps_main_fallback(
+    tmp_path, sample_protocol, monkeypatch
+):
+    from snodo.tools.git import open_repo
+
+    root, _ = _base_selection_repo(tmp_path)
+    builder = GraphBuilder(sample_protocol)
+    task = Task(id="task", spec="Files that may change: owned.py\nDo the thing.")
+    with open_repo(str(root), search_parent_directories=False) as repo:
+        assert builder._task_base_branch(repo, task, str(root)) == "main"
+    assert _selected_owned_paths_anchor(builder, task, root, monkeypatch) == "main"
+
+
+def test_task_base_selection_skips_unusable_candidates(
+    tmp_path, sample_protocol, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from snodo.tools.git import open_repo
+
+    root, _ = _base_selection_repo(tmp_path)
+    monkeypatch.setattr(
+        "snodo.engine.nodes.executor.resolve_base_branch",
+        lambda root: "missing-pinned-base",
+    )
+    builder = GraphBuilder(sample_protocol)
+    task = SimpleNamespace(
+        id="task",
+        spec="Files that may change: owned.py\nDo the thing.",
+        base="missing-task-base",
+        plan_name=None,
+        root_spec=None,
+    )
+    with open_repo(str(root), search_parent_directories=False) as repo:
+        assert builder._task_base_branch(repo, task, str(root)) == "main"
+    assert _selected_owned_paths_anchor(builder, task, root, monkeypatch) == "main"
