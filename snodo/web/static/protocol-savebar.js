@@ -90,6 +90,7 @@
       state.data = result; state.original = JSON.parse(JSON.stringify(result));
       state.validators = JSON.parse(JSON.stringify(result.validators || []));
       preview = null;
+      api.clearScalars();
       api.notify();
     } catch (error) { statusMessage = error.message; overlay?.classList.remove("show"); render(state); }
   }
@@ -109,7 +110,9 @@
       state.container.append(bar);
       discard.addEventListener("click", () => {
         state.validators = JSON.parse(JSON.stringify(state.original.validators || []));
-        preview = null; statusMessage = ""; api.notify();
+        preview = null; statusMessage = "";
+        api.clearScalars();
+        api.notify();
       });
       reviewButton.addEventListener("click", review); saveButton.addEventListener("click", review);
       bar._parts = { count, message, discard, reviewButton, saveButton };
@@ -117,7 +120,8 @@
     const current = edits(state); const bad = emptyCriterion(state); const blocked = bad || failsRule(state);
     const parts = bar._parts;
     parts.count.textContent = `${current.length} ${current.length === 1 ? "change" : "changes"}`;
-    parts.message.textContent = statusMessage || (bad ? "A criterion is empty. Fill it or remove it before saving." : current.length ? `Unsaved edits in ${[...new Set(current.map((edit) => edit.validator_id))].join(", ")}.` : "No unsaved edits.");
+    const labels = current.map((edit) => edit.validator_id ?? (edit.section && edit.field ? `${edit.section}.${edit.field}` : null)).filter(Boolean);
+    parts.message.textContent = statusMessage || (bad ? "A criterion is empty. Fill it or remove it before saving." : current.length ? `Unsaved edits in ${[...new Set(labels)].join(", ")}.` : "No unsaved edits.");
     parts.discard.disabled = !current.length;
     parts.reviewButton.disabled = parts.saveButton.disabled = !current.length || blocked;
     updateSchemaPill(state, bad);

@@ -252,3 +252,90 @@ assert.equal(find(root, (node) => node.className === 'sec backups-section'), nul
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout == ""
+
+
+def test_savebar_counts_describes_discards_and_saves_scalar_edits() -> None:
+    node = shutil.which("node")
+    assert node is not None
+    source = SOURCE.read_text(encoding="utf-8")
+    harness = r"""
+const assert = require('node:assert/strict');
+(async () => {
+class E {
+  constructor(tag) { this.tagName=tag; this.children=[]; this.className=''; this.textContent=''; this.disabled=false; this.listeners={}; this.isConnected=true; this.classList={add:c=>{this.className += ` ${c}`},remove:c=>{this.className=this.className.split(' ').filter(x=>x!==c).join(' ')}}; }
+  append(...nodes) { this.children.push(...nodes); }
+  appendChild(node) { this.append(node); }
+  replaceChildren(...nodes) { this.children=nodes; }
+  addEventListener(name,fn) { this.listeners[name]=fn; }
+  setAttribute() {}
+  querySelector(selector) { return selector === '.live .pill' ? pill : null; }
+  click() { return this.listeners.click?.(); }
+}
+const pill = new E('span');
+pill.className='pill pass'; pill.textContent='schema valid';
+global.document={createElement:tag=>new E(tag),createTextNode:text=>({textContent:text})};
+global.window={};
+const protocol = process.argv[1], savebar = process.argv[2];
+eval(protocol); const api=window.snodoProtocol; const root=new E('root');
+api.state.container=root; api.state.project='demo';
+const validators=[{id:'v',type:'quality',phase:'pre_execute',severity_cap:'none',tools:[],criteria:['original']}];
+const execution={max_retries:3,parallel_runs:1};
+api.state.data={etag:'etag-1',page_token:'token-1',execution,validators,rules:[]};
+api.state.original=JSON.parse(JSON.stringify(api.state.data));
+api.state.validators=JSON.parse(JSON.stringify(validators));
+root.querySelector=()=>pill;
+let responses=[], calls=[];
+global.fetch=async (url,opts)=>{calls.push({url,body:JSON.parse(opts.body)}); const item=responses.shift(); return {ok:item.ok,json:async()=>item.body};};
+api.registerRenderer(()=>{}); eval(savebar);
+const find=(node,pred)=>{if(pred(node))return node;for(const child of node.children||[]){const found=find(child,pred);if(found)return found;}return null;};
+const parts=()=>({bar:find(root,n=>n.className==='bar'),buttons:(find(root,n=>n.className==='sp')||{}).children||[]});
+let p=parts();
+assert.equal(find(p.bar,n=>n.className==='dim').textContent,'No unsaved edits.');
+assert.deepEqual(p.buttons.map(b=>b.disabled),[true,true,true]);
+api.setScalar('execution.max_retries','5'); p=parts();
+assert.equal(find(p.bar,n=>n.className==='pill aut').textContent,'1 change');
+assert.equal(find(p.bar,n=>n.className==='dim').textContent,'Unsaved edits in execution.max_retries.');
+assert.deepEqual(p.buttons.map(b=>b.disabled),[false,false,false]);
+api.state.validators[0].criteria=['edited'];
+api.state.validators[0].phase='post_execute';
+api.setScalar('queue.parallel_runs','2');
+p=parts();
+assert.equal(find(p.bar,n=>n.className==='pill aut').textContent,'4 changes');
+assert.equal(find(p.bar,n=>n.className==='dim').textContent,'Unsaved edits in v, execution.max_retries, queue.parallel_runs.');
+assert.deepEqual(p.buttons.map(b=>b.disabled),[false,false,false]);
+await p.buttons[0].click(); p=parts();
+assert.deepEqual(api.state.scalars,{});
+assert.equal(api.state.validators[0].criteria[0],'original');
+assert.equal(api.state.validators[0].phase,'pre_execute');
+assert.equal(find(p.bar,n=>n.className==='pill aut').textContent,'0 changes');
+assert.equal(find(p.bar,n=>n.className==='dim').textContent,'No unsaved edits.');
+assert.deepEqual(p.buttons.map(b=>b.disabled),[true,true,true]);
+api.state.validators[0].criteria=['saved-candidate']; api.notify();
+api.setScalar('execution.max_retries','7');
+api.setScalar('queue.parallel_runs','2');
+p=parts();
+assert.equal(find(p.bar,n=>n.className==='dim').textContent,'Unsaved edits in v, execution.max_retries, queue.parallel_runs.');
+responses.push({ok:true,body:{diff:'diff',changes:[{},{},{}],valid:true,rules:[]}});
+await p.buttons[2].click();
+let overlay=find(root,n=>n.className==='diff show'); assert.ok(overlay);
+responses.push({ok:true,body:{etag:'etag-2',page_token:'token-2',execution:{max_retries:7,parallel_runs:2},validators:[{...validators[0],criteria:['saved-candidate']}],rules:[]}});
+await find(overlay,n=>n.textContent==='Write file').click();
+assert.deepEqual(calls[1],{url:'/api/protocol/save',body:{project:'demo',etag:'etag-1',page_token:'token-1',edits:[{validator_id:'v',criteria:['saved-candidate']},{section:'execution',field:'max_retries',value:7},{section:'queue',field:'parallel_runs',value:2}]}});
+assert.deepEqual(api.state.scalars,{});
+assert.deepEqual(api.changes(),[]);
+assert.equal(api.state.data.etag,'etag-2');
+assert.equal(api.state.data.execution.max_retries,7);
+assert.equal(api.state.validators[0].criteria[0],'saved-candidate');
+p=parts();
+assert.equal(find(p.bar,n=>n.className==='pill aut').textContent,'0 changes');
+assert.deepEqual(p.buttons.map(b=>b.disabled),[true,true,true]);
+api.setScalar('execution.max_retries','9'); api.notify();
+await parts().buttons[0].click(); p=parts();
+assert.deepEqual(api.state.scalars,{});
+assert.equal(find(p.bar,n=>n.className==='dim').textContent,'No unsaved edits.');
+})().catch(error => { console.error(error); process.exitCode=1; });
+"""
+    protocol = (ROOT / "snodo/web/static/protocol.js").read_text(encoding="utf-8")
+    result = subprocess.run([node, "-e", harness, protocol, source], check=False, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
