@@ -7,7 +7,7 @@
       "spec_hash": "d25aa68c3022accd"
     },
     "2.1_changelog_ready_probe_once": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e52f0885255a24f3"
@@ -15,7 +15,7 @@
   },
   "integration": {
     "branch": "plan/ready-probe-once/integration",
-    "base_sha": "402df7f7c8cfe220003eddca32131bba382289dc",
+    "base_sha": "7c0924ec31f41236f0f9621d30ce2aa5323a6520",
     "base_branch": "main"
   }
 }
