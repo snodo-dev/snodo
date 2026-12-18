@@ -71,3 +71,4 @@ Snodo design decisions extracted from the development audit log and `.snodo/boot
 | [065](065-guard-package-contract.md) | TypeScript guard package contract | 2026-12-03 | @snodo/guard contract (Fixes #1419) |
 | [066](066-operator-owned-plan-files-are-not-workspace-escapes.md) | Operator-owned plan files are not workspace escapes | 2026-12-05 | Amends ADR 058 clarification (2026-10-30); amendment 2026-12-16; Fixes #1488, #1770 |
 | [067](067-optional-plugins-come-from-a-catalogue.md) | Optional plugin packages come from a catalogue | 2026-12-10 | Fixes #1639 |
+| [068](068-dashboard-hosts-an-existing-agent-as-orchestrator.md) | The dashboard hosts an existing agent as orchestrator | 2026-12-18 | Proposed; Fixes #1845 |
