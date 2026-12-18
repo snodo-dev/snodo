@@ -35,7 +35,7 @@ def run_harness(script: str) -> dict:
     return json.loads(result.stdout)
 
 
-def test_execution_and_rules_render_inputs_bounds_values_defaults_and_failures() -> None:
+def test_execution_and_rules_render_values_defaults_and_failures() -> None:
     rendered = run_harness(r"""
 global.window={snodoProtocol:{state:null,registerRenderer(fn){(this.renderers ||= []).push(fn);},setScalar(){}}};
 eval(process.argv[1]);
