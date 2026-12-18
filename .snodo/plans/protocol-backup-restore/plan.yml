@@ -1,0 +1,26 @@
+intent: The Protocol tab of the web dashboard can edit and save .snodo/protocol.yml
+  but keeps no copy of what it overwrites. Move the protocol preview, validate and
+  save logic into one module that does not depend on the web layer, add timestamped
+  backups beside the file with a validated restore, expose them through the web dashboard,
+  and show them in the Protocol tab.
+name: protocol-backup-restore
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_protocol_store_module
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_protocol_backups_and_restore
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_web_protocol_backup_endpoints
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_protocol_tab_backups_ui
