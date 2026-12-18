@@ -12,6 +12,12 @@
     container: null,
   };
 
+  let backupsOpen = false;
+  let backupsLoaded = false;
+  let backupsBusy = false;
+  let backups = [];
+  let backupsNotice = "";
+
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right);
 
@@ -60,6 +66,122 @@
     container.replaceChildren(card);
   }
 
+  function formatBackupTime(value) {
+    const date = new Date(value);
+    if (!value || Number.isNaN(date.getTime())) return "time unknown";
+    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" }).format(date);
+  }
+
+  function formatBackupSize(value) {
+    const size = Number(value);
+    if (!Number.isFinite(size) || size < 0) return "size unknown";
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function resetBackups() {
+    backupsOpen = false;
+    backupsLoaded = false;
+    backupsBusy = false;
+    backups = [];
+    backupsNotice = "";
+  }
+
+  function renderBackups(container) {
+    if (!state.container || !state.data) return;
+    const existing = container.querySelector?.(".backups-section");
+    if (!backupsOpen) { if (existing) existing.remove(); return; }
+    const section = el("section", undefined, "sec backups-section");
+    const head = el("div", undefined, "sec-h");
+    const title = el("div");
+    title.append(el("div", "Backups", "eyebrow"), el("div", "Saved copies of .snodo/protocol.yml, newest first. Restoring saves the current file as a backup first.", "sub"));
+    head.append(title);
+    const card = el("div", undefined, "card");
+    if (backupsBusy && !backups.length) {
+      card.append(el("div", "Reading backups…", "empty"));
+    } else if (!backups.length) {
+      card.append(el("div", backupsLoaded ? "No backups yet. Saving the protocol makes one." : "No backups to show.", "empty"));
+    } else {
+      const list = el("ul", undefined, "rules");
+      const sorted = [...backups].sort((left, right) => {
+        const leftTime = new Date(left.modified).getTime() || 0;
+        const rightTime = new Date(right.modified).getTime() || 0;
+        return rightTime - leftTime;
+      });
+      for (const item of sorted) {
+        const row = el("li");
+        row.append(el("code", item.name));
+        row.append(el("span", formatBackupTime(item.modified), "dim"));
+        row.append(el("span", formatBackupSize(item.size), "dim"));
+        const restore = el("button", "Restore", "btn");
+        restore.type = "button";
+        restore.disabled = backupsBusy;
+        restore.addEventListener("click", () => restoreBackup(item));
+        row.append(restore);
+        list.append(row);
+      }
+      card.append(list);
+    }
+    section.append(head, card);
+    if (backupsNotice) section.append(el("p", backupsNotice, "view-message"));
+    if (existing) existing.replaceWith(section); else container.append(section);
+  }
+
+  async function loadBackups() {
+    backupsBusy = true;
+    backupsNotice = "";
+    render();
+    try {
+      const query = state.project ? `?project=${encodeURIComponent(state.project)}` : "";
+      const response = await fetch(`/api/protocol/backups${query}`);
+      const data = await response.json();
+      const error = data && data.error;
+      if (!response.ok || error) throw new Error(error || "Backups could not be read.");
+      backups = Array.isArray(data) ? data : [];
+      backupsLoaded = true;
+    } catch (error) {
+      backups = [];
+      backupsLoaded = false;
+      backupsNotice = error.message || "Backups could not be read.";
+    }
+    backupsBusy = false;
+    render();
+  }
+
+  function toggleBackups() {
+    backupsOpen = !backupsOpen;
+    backupsNotice = "";
+    if (!backupsOpen) { render(); return; }
+    backups = [];
+    backupsLoaded = false;
+    return loadBackups();
+  }
+
+  async function restoreBackup(item) {
+    const confirmed = window.confirm(`Restore ${item.name}? The current file is saved as a backup first; committing and pushing stay with you.`);
+    if (!confirmed) return;
+    backupsBusy = true;
+    backupsNotice = "";
+    render();
+    try {
+      const response = await fetch("/api/protocol/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: state.project, name: item.name, etag: state.data.etag, page_token: state.data.page_token }) });
+      const result = await response.json();
+      const error = result && result.error;
+      if (!response.ok || error) throw new Error(error || "That backup could not be restored.");
+      state.data = result;
+      state.original = clone(result);
+      state.validators = clone(result.validators || []);
+      state.openValidator = null;
+      state.loaded = true;
+      backupsNotice = result.backup ? `Restored ${item.name}. The previous file was saved as ${result.backup}.` : `Restored ${item.name}. Commit and push when ready.`;
+    } catch (error) {
+      backupsNotice = error.message || "That backup could not be restored.";
+    }
+    backupsBusy = false;
+    render();
+  }
+
   async function fetchProtocol() {
     const query = state.project ? `?project=${encodeURIComponent(state.project)}` : "";
     const response = await fetch(`/api/protocol${query}`);
@@ -92,13 +214,18 @@
         option.selected = project.name === state.project;
         select.append(option);
       }
-      select.addEventListener("change", () => { state.project = select.value; state.loaded = false; renderView(container); });
+      select.addEventListener("change", () => { state.project = select.value; state.loaded = false; resetBackups(); renderView(container); });
       live.append(select);
     }
     const reload = el("button", "Reload from disk", "btn");
     reload.type = "button";
     reload.addEventListener("click", () => { state.loaded = false; renderView(container); });
     live.append(reload);
+    const backupsButton = el("button", "Backups", "btn");
+    backupsButton.type = "button";
+    backupsButton.setAttribute("aria-expanded", String(backupsOpen));
+    backupsButton.addEventListener("click", toggleBackups);
+    live.append(backupsButton);
     head.append(title, live);
     container.replaceChildren(head);
   }
@@ -106,6 +233,7 @@
   function render() {
     if (!state.container || !state.data) return;
     renderHead(state.container);
+    renderBackups(state.container);
     renderers.forEach((renderer) => renderer(state));
   }
 

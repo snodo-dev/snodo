@@ -84,7 +84,9 @@
         overlay?.classList.remove("show"); render(state); return;
       }
       overlay?.classList.remove("show");
-      statusMessage = "Written to .snodo/protocol.yml. Commit and push when ready.";
+      statusMessage = result.backup
+        ? `Written to .snodo/protocol.yml. Backup saved as ${result.backup}. Commit and push when ready.`
+        : "Written to .snodo/protocol.yml. Commit and push when ready.";
       state.data = result; state.original = JSON.parse(JSON.stringify(result));
       state.validators = JSON.parse(JSON.stringify(result.validators || []));
       preview = null;

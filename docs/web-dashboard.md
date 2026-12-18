@@ -13,10 +13,10 @@ snodo dashboard --web --root ~/Dev
 ```
 
 The dashboard listens on `127.0.0.1`, so it is available on this machine. It
-writes only the `.snodo/protocol.yml` file, from the Protocol view, after an
-explicit save. Other views remain read-only. Projects are found by scanning the
-root folders for a `.snodo/` directory. The selected roots are remembered in
-`web.yml` in your Snodo folder.
+writes only `.snodo/protocol.yml` and backups beside it, from the Protocol view,
+after an explicit save or restore. Other views remain read-only. Projects are
+found by scanning the root folders for a `.snodo/` directory. The selected
+roots are remembered in `web.yml` in your Snodo folder.
 
 To show a specific set of project directories instead of scanning roots, pass
 them as a comma-separated list with `--projects`. Each directory must already
@@ -92,9 +92,15 @@ The dashboard has five views:
   lets you review a diff, then writes `.snodo/protocol.yml`; committing and
   pushing stay with you. Comments and formatting outside edited validators are
   kept. A file changed on disk or an invalid result stops the save with a
-  message. The write routes are restricted to loopback Host values; a supplied
-  Origin must match the Host, and saves require JSON and the per-process page
-  token. Only the known project's protocol file can be written. The visual
+  message. Every save first copies the file it replaces to a backup beside
+  `.snodo/protocol.yml`, with a timestamp in its name. **Backups** in the view
+  head lists those copies newest first with their time and size. Restoring one
+  asks for confirmation, saves a backup of the current file first, and reloads
+  the view; an error from the endpoint is shown as a message in the tab.
+  Committing and pushing the restored file stay with you. The write routes are
+  restricted to loopback Host values; a supplied Origin must match the Host,
+  and saves and restores require JSON and the per-process page token. Only the
+  known project's protocol file can be written. The visual
   reference, [`docs/design/protocol-editor.html`](design/protocol-editor.html),
   uses web fonts and sample data that the shipped page does not.
 - **Delivery** reports flow over 7, 30, or 90 days. Its five cards show landed
