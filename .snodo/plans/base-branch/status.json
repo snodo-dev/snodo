@@ -31,25 +31,25 @@
       "spec_hash": "4b818c40cb0947d0"
     },
     "2.1_worktree_helpers_accept_commit": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9c77b43d468340f4"
     },
     "2.2_run_and_plan_run_launch_option": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6fefef020e5419a9"
     },
     "2.3_queue_run_launch_option": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "41fd4fc4b57c7155"
     },
     "2.4_mcp_launch_base_branch": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "857f613da8b034a4"
@@ -93,6 +93,6 @@
   },
   "integration": {
     "branch": "plan/base-branch/integration",
-    "base_sha": "b0c1412b3fb74e9f615dcd9c3b7585e7c5724d7b"
+    "base_sha": "5628fb65280a8c4d0f8dc44ccb8a14376c2d1f97"
   }
 }
