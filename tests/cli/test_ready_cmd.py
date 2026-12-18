@@ -12,6 +12,7 @@ PROVES:
 """
 
 import json
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -459,3 +460,270 @@ def test_ready_skips_remote_mcp_entries_and_distinguishes_clients(tmp_path, monk
     assert all("snodo-remote" not in d for d in descriptions)
     assert "Claude Desktop" in descriptions[0] and "claude.json" in descriptions[0]
     assert "Codex" in descriptions[1] and "codex.json" in descriptions[1]
+
+
+def test_ready_mcp_probe_runs_once_for_ten_entries_sharing_a_launcher(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from snodo.cli.commands.ready_cmd import _append_mcp_install_findings
+    from snodo.mcp.installer import ClientTarget
+
+    launcher = tmp_path / "python"
+    launcher.touch()
+    launcher.chmod(0o755)
+    servers = {
+        f"snodo-entry-{i}": {"command": str(launcher), "args": ["-m", "snodo", "serve"]}
+        for i in range(10)
+    }
+    config = tmp_path / "claude.json"
+    config.write_text(json.dumps({"mcpServers": servers}))
+    target = ClientTarget("Claude Desktop", config, "mcpServers", "json")
+    monkeypatch.setattr("snodo.mcp.installer.known_client_targets", lambda: [target])
+    calls = []
+
+    def fake_run(command, *args, **kwargs):
+        calls.append(tuple(command))
+        return SimpleNamespace(returncode=1)
+
+    monkeypatch.setattr("snodo.cli.commands.ready_cmd.subprocess.run", fake_run)
+    assessment = SimpleNamespace(workstation_findings=[])
+
+    _append_mcp_install_findings(assessment)
+
+    assert calls == [(str(launcher), "-c", "import snodo.cli.main; import snodo.mcp.server")]
+    assert len(assessment.workstation_findings) == 10
+    assert {f.id for f in assessment.workstation_findings} == {
+        f"mcp_install_snodo-entry-{i}" for i in range(10)
+    }
+    assert all("cannot import Snodo CLI/MCP dependencies" in f.description
+               for f in assessment.workstation_findings)
+
+
+def test_ready_mcp_probe_runs_once_per_distinct_command(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from snodo.cli.commands.ready_cmd import _append_mcp_install_findings
+    from snodo.mcp.installer import ClientTarget
+
+    first = tmp_path / "python-a"
+    second = tmp_path / "python-b"
+    for launcher in (first, second):
+        launcher.touch()
+        launcher.chmod(0o755)
+    config = tmp_path / "claude.json"
+    config.write_text(json.dumps({"mcpServers": {
+        "snodo-a-1": {"command": str(first), "args": ["-m", "snodo"]},
+        "snodo-a-2": {"command": str(first), "args": ["-m", "snodo"]},
+        "snodo-b-1": {"command": str(second), "args": ["-m", "snodo"]},
+        "snodo-b-2": {"command": str(second), "args": ["-m", "snodo"]},
+    }}))
+    target = ClientTarget("Claude Desktop", config, "mcpServers", "json")
+    monkeypatch.setattr("snodo.mcp.installer.known_client_targets", lambda: [target])
+    calls = []
+
+    def fake_run(command, *args, **kwargs):
+        calls.append(command[0])
+        return SimpleNamespace(returncode=1)
+
+    monkeypatch.setattr("snodo.cli.commands.ready_cmd.subprocess.run", fake_run)
+    assessment = SimpleNamespace(workstation_findings=[])
+
+    _append_mcp_install_findings(assessment)
+
+    assert sorted(calls) == sorted([str(first), str(second)])
+    assert len(assessment.workstation_findings) == 4
+
+
+def test_ready_mcp_probe_distinguishes_launcher_arguments(tmp_path, monkeypatch):
+    from collections import Counter
+    from types import SimpleNamespace
+    from snodo.cli.commands.ready_cmd import _append_mcp_install_findings
+    from snodo.mcp.installer import ClientTarget
+
+    launcher = tmp_path / "python"
+    launcher.touch()
+    launcher.chmod(0o755)
+    config = tmp_path / "claude.json"
+    config.write_text(json.dumps({"mcpServers": {
+        "snodo-serve": {"command": str(launcher), "args": ["-m", "snodo", "serve"]},
+        "snodo-stdio": {"command": str(launcher), "args": ["-m", "snodo"]},
+    }}))
+    target = ClientTarget("Claude Desktop", config, "mcpServers", "json")
+    monkeypatch.setattr("snodo.mcp.installer.known_client_targets", lambda: [target])
+    calls = []
+
+    def fake_run(command, *args, **kwargs):
+        calls.append(command[0])
+        return SimpleNamespace(returncode=1)
+
+    monkeypatch.setattr("snodo.cli.commands.ready_cmd.subprocess.run", fake_run)
+    assessment = SimpleNamespace(workstation_findings=[])
+
+    _append_mcp_install_findings(assessment)
+
+    assert Counter(calls) == Counter({str(launcher): 2})
+    assert len(assessment.workstation_findings) == 2
+
+
+@pytest.mark.parametrize("failure", ["timeout", "oserror"])
+def test_ready_mcp_probe_failure_marks_only_entries_using_that_launcher(tmp_path, monkeypatch, failure):
+    from collections import Counter
+    from types import SimpleNamespace
+    from snodo.cli.commands.ready_cmd import _append_mcp_install_findings
+    from snodo.mcp.installer import ClientTarget
+
+    good = tmp_path / "python-good"
+    bad = tmp_path / "python-bad"
+    for launcher in (good, bad):
+        launcher.touch()
+        launcher.chmod(0o755)
+    config = tmp_path / "claude.json"
+    config.write_text(json.dumps({"mcpServers": {
+        "snodo-good-1": {"command": str(good), "args": ["-m", "snodo"]},
+        "snodo-good-2": {"command": str(good), "args": ["-m", "snodo"]},
+        "snodo-bad-1": {"command": str(bad), "args": ["-m", "snodo"]},
+        "snodo-bad-2": {"command": str(bad), "args": ["-m", "snodo"]},
+    }}))
+    target = ClientTarget("Claude Desktop", config, "mcpServers", "json")
+    monkeypatch.setattr("snodo.mcp.installer.known_client_targets", lambda: [target])
+    calls = []
+
+    def fake_run(command, *args, **kwargs):
+        calls.append(command[0])
+        if command[0] == str(bad):
+            if failure == "timeout":
+                raise subprocess.TimeoutExpired(command, 5)
+            raise OSError("cannot execute")
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr("snodo.cli.commands.ready_cmd.subprocess.run", fake_run)
+    assessment = SimpleNamespace(workstation_findings=[])
+
+    _append_mcp_install_findings(assessment)
+
+    assert Counter(calls) == Counter({str(good): 1, str(bad): 1})
+    assert [f.id for f in assessment.workstation_findings] == [
+        "mcp_install_snodo-bad-1", "mcp_install_snodo-bad-2",
+    ]
+    assert all("cannot execute or import Snodo CLI/MCP dependencies" in f.description
+               for f in assessment.workstation_findings)
+
+
+def test_ready_mcp_probe_non_executable_absolute_launcher_needs_no_subprocess(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from snodo.cli.commands.ready_cmd import _append_mcp_install_findings
+    from snodo.mcp.installer import ClientTarget
+
+    missing = tmp_path / "snodo"
+    existing = tmp_path / "python"
+    existing.touch()
+    existing.chmod(0o644)
+    config = tmp_path / "claude.json"
+    config.write_text(json.dumps({"mcpServers": {
+        "snodo-missing": {"command": str(missing), "args": []},
+        "snodo-not-executable": {"command": str(existing), "args": ["-m", "snodo"]},
+    }}))
+    target = ClientTarget("Claude Desktop", config, "mcpServers", "json")
+    monkeypatch.setattr("snodo.mcp.installer.known_client_targets", lambda: [target])
+
+    def fail_run(*args, **kwargs):
+        raise AssertionError("subprocess.run must not be called for a non-executable launcher")
+
+    monkeypatch.setattr("snodo.cli.commands.ready_cmd.subprocess.run", fail_run)
+    assessment = SimpleNamespace(workstation_findings=[])
+
+    _append_mcp_install_findings(assessment)
+
+    assert [f.id for f in assessment.workstation_findings] == [
+        "mcp_install_snodo-missing", "mcp_install_snodo-not-executable",
+    ]
+    assert all("local Snodo launcher is not an executable absolute path" in f.description
+               for f in assessment.workstation_findings)
+
+
+def test_ready_mcp_findings_match_per_entry_reference_for_mixed_entries(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from snodo.cli.commands.ready_cmd import _append_mcp_install_findings
+    from snodo.mcp.installer import ClientTarget
+
+    good = tmp_path / "python-good"
+    bad = tmp_path / "python-bad"
+    oserr = tmp_path / "python-oserror"
+    for launcher in (good, bad, oserr):
+        launcher.touch()
+        launcher.chmod(0o755)
+    missing = tmp_path / "snodo"
+    configs = [
+        ClientTarget("Claude Desktop", tmp_path / "claude.json", "mcpServers", "json"),
+        ClientTarget("Codex", tmp_path / "codex.json", "mcp_servers", "json"),
+    ]
+    configs[0].config_path.write_text(json.dumps({"mcpServers": {
+        "snodo-ok-1": {"command": str(good), "args": ["-m", "snodo"]},
+        "snodo-fail-1": {"command": str(bad), "args": ["-m", "snodo", "serve"]},
+        "snodo-fail-2": {"command": str(bad), "args": ["-m", "snodo", "serve"]},
+        "snodo-oserror": {"command": str(oserr), "args": ["-m", "snodo"]},
+        "snodo-missing": {"command": str(missing), "args": []},
+        "snodo-remote": {"command": "ssh", "args": ["host", "snodo"]},
+        "other-tool": {"command": str(good), "args": ["-m", "snodo"]},
+    }}))
+    configs[1].config_path.write_text(json.dumps({"mcp_servers": {
+        "snodo-ok-2": {"command": str(good), "args": ["-m", "snodo"]},
+        "snodo-fail-3": {"command": str(bad), "args": ["-m", "snodo", "serve"]},
+        "snodo-fail-args": {"command": str(bad), "args": ["-m", "snodo", "serve", "--stdio"]},
+    }}))
+    monkeypatch.setattr("snodo.mcp.installer.known_client_targets", lambda: configs)
+    calls = []
+
+    def fake_run(command, *args, **kwargs):
+        calls.append(tuple(command))
+        if command[0] == str(bad):
+            return SimpleNamespace(returncode=1)
+        if command[0] == str(oserr):
+            raise OSError("cannot execute")
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr("snodo.cli.commands.ready_cmd.subprocess.run", fake_run)
+    assessment = SimpleNamespace(workstation_findings=[])
+    _append_mcp_install_findings(assessment)
+
+    def per_entry_reference():
+        expected = []
+        for target in configs:
+            config = json.loads(target.config_path.read_text())
+            for name, entry in config.get(target.servers_key, {}).items():
+                if not name.startswith("snodo-") or not isinstance(entry, dict):
+                    continue
+                command = entry.get("command", "")
+                args = entry.get("args", [])
+                local_snodo = (
+                    isinstance(command, str)
+                    and Path(command).is_absolute()
+                    and (Path(command).name in {"snodo", "snodo.exe"}
+                         or (isinstance(args, list) and len(args) >= 2
+                             and args[0] == "-m" and args[1] == "snodo"))
+                )
+                if not local_snodo:
+                    continue
+                launchable = bool(Path(command).is_file() and os.access(command, os.X_OK))
+                reason = None
+                if launchable:
+                    try:
+                        result = fake_run([command, "-c", "import snodo.cli.main; import snodo.mcp.server"])
+                        if result.returncode != 0:
+                            reason = "cannot import Snodo CLI/MCP dependencies"
+                    except (OSError, subprocess.TimeoutExpired):
+                        reason = "cannot execute or import Snodo CLI/MCP dependencies"
+                else:
+                    reason = "local Snodo launcher is not an executable absolute path"
+                if reason:
+                    from snodo.readiness.models import FindingSeverity, ReadinessFinding, ReadinessKind
+                    expected.append(ReadinessFinding(
+                        id=f"mcp_install_{name}", kind=ReadinessKind.WORKSTATION,
+                        severity=FindingSeverity.WARN, modes=["all"],
+                        description=(f"Installed MCP entry '{name}' for {target.name} "
+                                     f"in {target.config_path} {reason}."),
+                        remediation="Reinstall with 'snodo serve --mcp-install' to point at the current installation and refresh its dependencies.",
+                        fix_cost=3,
+                    ).to_dict())
+        return expected
+
+    assert len(calls) == 4
+    assert [f.to_dict() for f in assessment.workstation_findings] == per_entry_reference()

@@ -18,6 +18,7 @@ payload discipline (no absolute paths or machine details).
 import os
 import sys
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Optional
@@ -292,11 +293,34 @@ def _append_cloud_sync_finding(assessment) -> None:
         ))
 
 
+def _probe_mcp_launcher(command: str) -> Optional[str]:
+    """Return the failure reason when a local Snodo launcher cannot import."""
+    try:
+        result = subprocess.run(  # noqa: S603 - argv list, no shell; absolute interpreter from installed MCP config
+            [command, "-c", "import snodo.cli.main; import snodo.mcp.server"],
+            capture_output=True, text=True, timeout=5, check=False,
+        )
+        if result.returncode != 0:
+            return "cannot import Snodo CLI/MCP dependencies"
+    except (OSError, subprocess.TimeoutExpired):
+        return "cannot execute or import Snodo CLI/MCP dependencies"
+    return None
+
+
+def _mcp_launcher_key(command: str, args) -> tuple:
+    """Identify a launcher by its command together with its arguments."""
+    if isinstance(args, list):
+        return (command, tuple(args))
+    return (command, repr(args))
+
+
 def _append_mcp_install_findings(assessment) -> None:
     """Report registered MCP commands that cannot launch this Snodo install."""
     from snodo.readiness.models import FindingSeverity, ReadinessFinding, ReadinessKind
     from snodo.mcp.installer import known_client_targets, _read_target
 
+    entries = []
+    launchers = {}
     for target in known_client_targets():
         config = _read_target(target)
         for name, entry in config.get(target.servers_key, {}).items():
@@ -316,28 +340,40 @@ def _append_mcp_install_findings(assessment) -> None:
             if not local_snodo:
                 continue
             launchable = bool(Path(command).is_file() and os.access(command, os.X_OK))
-            reason = None
             if launchable:
-                try:
-                    result = subprocess.run(  # noqa: S603 - argv list, no shell; absolute interpreter from installed MCP config
-                        [command, "-c", "import snodo.cli.main; import snodo.mcp.server"],
-                        capture_output=True, text=True, timeout=5, check=False,
-                    )
-                    if result.returncode != 0:
-                        reason = "cannot import Snodo CLI/MCP dependencies"
-                except (OSError, subprocess.TimeoutExpired):
-                    reason = "cannot execute or import Snodo CLI/MCP dependencies"
+                key = _mcp_launcher_key(command, args)
+                launchers.setdefault(key, command)
+                entries.append((target, name, None, key))
             else:
-                reason = "local Snodo launcher is not an executable absolute path"
-            if reason:
-                assessment.workstation_findings.append(ReadinessFinding(
-                    id=f"mcp_install_{name}", kind=ReadinessKind.WORKSTATION,
-                    severity=FindingSeverity.WARN, modes=["all"],
-                    description=(f"Installed MCP entry '{name}' for {target.name} "
-                                 f"in {target.config_path} {reason}."),
-                    remediation="Reinstall with 'snodo serve --mcp-install' to point at the current installation and refresh its dependencies.",
-                 fix_cost=3,
+                entries.append((
+                    target, name,
+                    "local Snodo launcher is not an executable absolute path",
+                    None,
                 ))
+
+    results = {}
+    if launchers:
+        with ThreadPoolExecutor(max_workers=min(4, len(launchers))) as pool:
+            futures = {
+                pool.submit(_probe_mcp_launcher, command): key
+                for key, command in launchers.items()
+            }
+            for future, key in futures.items():
+                results[key] = future.result()
+
+    for target, name, reason, key in entries:
+        if reason is None:
+            reason = results[key]
+        if not reason:
+            continue
+        assessment.workstation_findings.append(ReadinessFinding(
+            id=f"mcp_install_{name}", kind=ReadinessKind.WORKSTATION,
+            severity=FindingSeverity.WARN, modes=["all"],
+            description=(f"Installed MCP entry '{name}' for {target.name} "
+                         f"in {target.config_path} {reason}."),
+            remediation="Reinstall with 'snodo serve --mcp-install' to point at the current installation and refresh its dependencies.",
+            fix_cost=3,
+        ))
 
 
 def _append_provider_findings(assessment, project_root: Path, protocol) -> None:
