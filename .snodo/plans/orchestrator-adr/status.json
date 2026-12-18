@@ -1,0 +1,21 @@
+{
+  "tasks": {
+    "1.1_adr_dashboard_hosts_orchestrator_agent": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4f45abe66ef2afc9"
+    },
+    "2.1_adr_dashboard_edits_user_config": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9cf87d9ff7b7e64a"
+    }
+  },
+  "integration": {
+    "branch": "plan/orchestrator-adr/integration",
+    "base_sha": "2d4b6a8cca4baa27df0a10bfeb5b9665d4bf95cb",
+    "base_branch": "main"
+  }
+}

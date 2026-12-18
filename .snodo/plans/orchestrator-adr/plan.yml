@@ -1,0 +1,15 @@
+intent: 'Record two Proposed decision records for the dashboard orchestrator track:
+  hosting an existing coding agent (opencode) as the orchestrator behind the dashboard,
+  and editing the user config from the dashboard. Documentation only; the records
+  state verified facts and list the open boundary decisions for the maintainer.'
+name: orchestrator-adr
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_adr_dashboard_hosts_orchestrator_agent
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_adr_dashboard_edits_user_config
