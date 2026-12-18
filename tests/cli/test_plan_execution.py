@@ -2869,3 +2869,161 @@ def test_replaced_blocked_task_wave_starts_from_current_base(plan_project_env):
     assert not (Path(fresh_path) / "leftover.txt").exists()
     assert Repo(old_path).active_branch.name == old_branch
     assert (Path(old_path) / "leftover.txt").read_text() == "stale attempt\n"
+
+
+# ---------------------------------------------------------------------------
+# Pinned base in plan integration records
+# ---------------------------------------------------------------------------
+
+def _git_plan_repo(plan_project_env, plan_name, branch="release"):
+    """Create a mock plan in a git repo with a non-default branch ahead of main."""
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_mock_plan(planner, plan_name)
+    repo = _init_git_project(plan_project_env)
+    repo.git.checkout("-b", branch)
+    (plan_project_env / "release.txt").write_text("release\n")
+    repo.index.add(["release.txt"])
+    repo.index.commit("release work")
+    release_sha = repo.head.commit.hexsha
+    repo.heads["main"].checkout()
+    return planner, plan_name, repo, release_sha
+
+
+def _seed_integration(planner, plan_name, record, repo, start):
+    from snodo.infrastructure.state import atomic_update_json
+    from snodo.infrastructure.worktree import worktree_dir
+
+    atomic_update_json(
+        planner.plans_dir / plan_name,
+        "status.json",
+        lambda data: data.update(integration=record),
+        strict=True,
+    )
+    branch = record["branch"]
+    if branch not in repo.heads:
+        path = worktree_dir(str(planner.project_root)) / plan_name / "integration"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        repo.git.worktree("add", "-b", branch, str(path), start)
+
+
+def test_plan_run_creates_integration_from_pinned_branch_and_records_it(plan_project_env, monkeypatch):
+    import os
+    from snodo.infrastructure.worktree import worktree_dir
+
+    planner, plan_name, repo, release_sha = _git_plan_repo(
+        plan_project_env, "pinned_branch_plan",
+    )
+    monkeypatch.delenv("SNODO_BASE_BRANCH", raising=False)
+    monkeypatch.setenv("SNODO_BASE_BRANCH", "release")
+    with patch("snodo.cli.commands.plan_run._execute_waves", return_value=False):
+        assert _run_plan(_make_plan_args(plan_name, wave=1)) == 0
+
+    status = planner.get_status(plan_name)
+    integration = status["integration"]
+    branch = integration["branch"]
+    assert branch == "plan/pinned_branch_plan/integration"
+    assert integration["base_branch"] == "release"
+    assert integration["base_sha"] == release_sha
+    assert repo.commit(branch).hexsha == release_sha
+    assert (worktree_dir(str(plan_project_env)) / "pinned_branch_plan" / "integration" / "release.txt").read_text() == "release\n"
+    assert os.environ.get("SNODO_BASE_BRANCH") == "release"
+    repo.close()
+
+
+def test_plan_run_creates_integration_from_pinned_commit(plan_project_env, monkeypatch):
+    planner, plan_name, repo, release_sha = _git_plan_repo(
+        plan_project_env, "pinned_commit_plan",
+    )
+    monkeypatch.delenv("SNODO_BASE_BRANCH", raising=False)
+    monkeypatch.setenv("SNODO_BASE_BRANCH", release_sha)
+    with patch("snodo.cli.commands.plan_run._execute_waves", return_value=False):
+        assert _run_plan(_make_plan_args(plan_name, wave=1)) == 0
+
+    integration = planner.get_status(plan_name)["integration"]
+    assert integration["base_branch"] == release_sha
+    assert integration["base_sha"] == release_sha
+    assert repo.commit(integration["branch"]).hexsha == release_sha
+    repo.close()
+
+
+def test_plan_run_resume_reuses_recorded_base_when_unpinned(plan_project_env, monkeypatch):
+    import os
+
+    planner, plan_name, repo, release_sha = _git_plan_repo(
+        plan_project_env, "resume_base_plan",
+    )
+    branch = f"plan/{plan_name}/integration"
+    _seed_integration(
+        planner, plan_name,
+        {"branch": branch, "base_sha": release_sha, "base_branch": "release"},
+        repo, release_sha,
+    )
+    monkeypatch.delenv("SNODO_BASE_BRANCH", raising=False)
+    observed = []
+
+    def fake_waves(*_args, **_kwargs):
+        observed.append(os.environ.get("SNODO_BASE_BRANCH"))
+        return False
+
+    with patch("snodo.cli.commands.plan_run._execute_waves", side_effect=fake_waves):
+        assert _run_plan(_make_plan_args(plan_name, wave=1)) == 0
+
+    assert observed == ["release"]
+    assert "SNODO_BASE_BRANCH" not in os.environ
+    integration = planner.get_status(plan_name)["integration"]
+    assert integration == {
+        "branch": branch, "base_sha": release_sha, "base_branch": "release",
+    }
+    repo.close()
+
+
+def test_plan_run_resume_refuses_different_pinned_base(plan_project_env, monkeypatch, capsys):
+    planner, plan_name, repo, release_sha = _git_plan_repo(
+        plan_project_env, "mismatch_base_plan",
+    )
+    branch = f"plan/{plan_name}/integration"
+    _seed_integration(
+        planner, plan_name,
+        {"branch": branch, "base_sha": release_sha, "base_branch": "release"},
+        repo, release_sha,
+    )
+    monkeypatch.setenv("SNODO_BASE_BRANCH", "main")
+    opened = []
+    with patch("snodo.cli.commands.plan_run._execute_waves", side_effect=lambda *a, **k: opened.append(True)):
+        assert _run_plan(_make_plan_args(plan_name, wave=1)) == 1
+
+    assert opened == []
+    err = capsys.readouterr().err
+    assert "release" in err and "main" in err and "cannot change base" in err
+    assert planner.get_status(plan_name)["integration"]["base_branch"] == "release"
+    repo.close()
+
+
+def test_plan_run_resume_record_without_base_key_keeps_old_behaviour(plan_project_env, monkeypatch):
+    import os
+
+    planner, plan_name, repo, _ = _git_plan_repo(
+        plan_project_env, "legacy_record_plan",
+    )
+    main_sha = repo.commit("main").hexsha
+    branch = f"plan/{plan_name}/integration"
+    _seed_integration(
+        planner, plan_name,
+        {"branch": branch, "base_sha": main_sha},
+        repo, main_sha,
+    )
+    monkeypatch.delenv("SNODO_BASE_BRANCH", raising=False)
+    observed = []
+
+    def fake_waves(*_args, **_kwargs):
+        observed.append(os.environ.get("SNODO_BASE_BRANCH"))
+        return False
+
+    with patch("snodo.cli.commands.plan_run._execute_waves", side_effect=fake_waves):
+        assert _run_plan(_make_plan_args(plan_name, wave=1)) == 0
+
+    assert observed == [None]
+    integration = planner.get_status(plan_name)["integration"]
+    assert integration == {"branch": branch, "base_sha": main_sha}
+    assert "SNODO_BASE_BRANCH" not in os.environ
+    repo.close()
