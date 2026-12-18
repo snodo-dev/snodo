@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Record the bookkeeping for this release: queue startup (#1812), base_branch changelog (#1827), ready-probe changelog (#1829), config-view changelog (#1838), protocol tab changelog (#1844), and the Proposed decision records for a dashboard orchestrator agent (#1845) and dashboard config editing (#1846).
 - Document the terminal dashboard Protocol tab. Fixes #1843
 - Add a read-only Protocol tab to the terminal dashboard. Fixes #1842
 - List the Protocol tab key in the terminal dashboard help overlay. Fixes #1841
