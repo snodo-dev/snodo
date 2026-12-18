@@ -779,3 +779,175 @@ def test_plan_and_logs_views_share_engine_status_markers(plan_env, capsys):
         marker = f"[{status_marker(status)}] {task_id}: {status}"
         assert marker in plan_output
         assert marker in logs_output
+
+
+# ============================================================================
+# --base-branch launch pin
+# ============================================================================
+
+def _base_plan_repo(tmp_path, base_branch=None):
+    import subprocess
+    from pathlib import Path
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.email", "t@t.com"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+    (repo / "README.md").write_text("init\n")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "init"], cwd=repo, check=True)
+    subprocess.run(["git", "branch", "release"], cwd=repo, check=True)
+    subprocess.run(["git", "branch", "feature"], cwd=repo, check=True)
+    snodo_dir = repo / ".snodo"
+    snodo_dir.mkdir()
+    content = (
+        'protocol_id: "test_plan_base"\n'
+        'name: "Test Plan Base"\n'
+        'version: "1.0.0"\n'
+        'initial_mode: "producer"\n'
+        'modes:\n'
+        '  - mode_id: "producer"\n'
+        '    name: "Producer"\n'
+        '    tools: ["edit"]\n'
+        '    validators: ["quality"]\n'
+        'validators:\n'
+        '  - validator_id: "quality"\n'
+        '    validator_type: "quality"\n'
+        '    tooling:\n'
+        '      test_command: "true"\n'
+        '    criteria: ["Pass"]\n'
+        'disagreement_policy: "unanimous"\n'
+    )
+    if base_branch:
+        content += f'execution:\n  base_branch: "{base_branch}"\n'
+    (snodo_dir / "protocol.yml").write_text(content)
+    return Path(repo)
+
+
+@pytest.mark.parametrize(
+    ("protocol_base", "option", "expected"),
+    [
+        (None, None, "main"),
+        ("release", None, "release"),
+        ("release", "feature", "feature"),
+    ],
+)
+def test_plan_run_base_branch_precedence(
+    tmp_path, monkeypatch, capsys, protocol_base, option, expected,
+):
+    import os
+    from snodo.cli.commands import plan_cmd
+    from snodo.tools.git import BASE_BRANCH_ENV
+
+    repo = _base_plan_repo(tmp_path, base_branch=protocol_base)
+    monkeypatch.setenv(BASE_BRANCH_ENV, "")
+    monkeypatch.setattr("snodo.infrastructure.paths.require_project_root", lambda: str(repo))
+    seen = []
+
+    def fake_run_plan(args):
+        seen.append(os.environ.get(BASE_BRANCH_ENV))
+        return 0
+
+    monkeypatch.setattr("snodo.cli.commands.plan_run._run_plan", fake_run_plan)
+
+    result = plan_cmd.plan_run(
+        "p1", protocol=".snodo/protocol.yml", base_branch=option, mock=True,
+    )
+    assert result == 0
+    assert seen == [expected]
+    assert f"Base branch pinned: {expected}" in capsys.readouterr().out
+
+
+def test_plan_run_current_is_resolved_once_and_fixed_when_checkout_changes(tmp_path, monkeypatch):
+    import os
+    import subprocess
+    from snodo.cli.commands import plan_cmd
+    from snodo.tools.git import BASE_BRANCH_ENV, resolve_base_branch
+
+    repo = _base_plan_repo(tmp_path)
+    subprocess.run(["git", "checkout", "-q", "feature"], cwd=repo, check=True)
+    monkeypatch.setenv(BASE_BRANCH_ENV, "")
+    monkeypatch.setattr("snodo.infrastructure.paths.require_project_root", lambda: str(repo))
+    observed = []
+
+    def fake_run_plan(args):
+        observed.append(os.environ.get(BASE_BRANCH_ENV))
+        subprocess.run(["git", "checkout", "-q", "main"], cwd=repo, check=True)
+        observed.append(os.environ.get(BASE_BRANCH_ENV))
+        observed.append(resolve_base_branch(str(repo)))
+        return 0
+
+    monkeypatch.setattr("snodo.cli.commands.plan_run._run_plan", fake_run_plan)
+
+    result = plan_cmd.plan_run(
+        "p1", protocol=".snodo/protocol.yml", base_branch="current", mock=True,
+    )
+    assert result == 0
+    assert observed == ["feature", "feature", "feature"]
+
+
+def test_plan_run_commit_sha_is_pinned(tmp_path, monkeypatch):
+    import os
+    import subprocess
+    from snodo.cli.commands import plan_cmd
+    from snodo.tools.git import BASE_BRANCH_ENV
+
+    repo = _base_plan_repo(tmp_path)
+    subprocess.run(["git", "checkout", "-q", "feature"], cwd=repo, check=True)
+    (repo / "second.txt").write_text("second\n")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-qm", "second"], cwd=repo, check=True)
+    first = subprocess.run(
+        ["git", "rev-parse", "HEAD~1"], cwd=repo, capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    subprocess.run(["git", "checkout", "-q", "main"], cwd=repo, check=True)
+    monkeypatch.setenv(BASE_BRANCH_ENV, "")
+    monkeypatch.setattr("snodo.infrastructure.paths.require_project_root", lambda: str(repo))
+    seen = []
+    monkeypatch.setattr(
+        "snodo.cli.commands.plan_run._run_plan",
+        lambda args: seen.append(os.environ.get(BASE_BRANCH_ENV)) or 0,
+    )
+
+    result = plan_cmd.plan_run(
+        "p1", protocol=".snodo/protocol.yml", base_branch=first[:7], mock=True,
+    )
+    assert result == 0
+    assert seen == [first]
+
+
+def test_plan_run_unknown_base_fails_before_any_worktree(tmp_path, monkeypatch, capsys):
+    from snodo.cli.commands import plan_cmd
+    from snodo.tools.git import BASE_BRANCH_ENV
+
+    repo = _base_plan_repo(tmp_path)
+    monkeypatch.setenv(BASE_BRANCH_ENV, "")
+    monkeypatch.setattr("snodo.infrastructure.paths.require_project_root", lambda: str(repo))
+    called = []
+    monkeypatch.setattr(
+        "snodo.cli.commands.plan_run._run_plan",
+        lambda args: called.append(args) or 0,
+    )
+
+    result = plan_cmd.plan_run(
+        "p1", protocol=".snodo/protocol.yml", base_branch="does-not-exist", mock=True,
+    )
+    assert result == 1
+    assert called == []
+    assert not (tmp_path / ".snodo-worktrees").exists()
+    assert "Unknown base 'does-not-exist'" in capsys.readouterr().err
+
+
+def test_plan_run_command_accepts_base_branch_option(monkeypatch):
+    from typer.testing import CliRunner
+    from snodo.cli.commands import plan_cmd
+
+    received = []
+    monkeypatch.setattr(plan_cmd, "_plan_run", lambda args: received.append(args) or 0)
+
+    result = CliRunner().invoke(plan_cmd.app, ["run", "example", "--base-branch", "current"])
+    assert result.exit_code == 0, result.output
+    assert len(received) == 1
+    assert received[0].base_branch == "current"
+    assert "--base-branch" in CliRunner().invoke(plan_cmd.app, ["run", "--help"]).output

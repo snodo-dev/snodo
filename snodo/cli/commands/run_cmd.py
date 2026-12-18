@@ -6,7 +6,6 @@ FILE: snodo/cli/commands/run_cmd.py
 import json
 import logging
 import os
-import subprocess
 import sys
 import time
 from dataclasses import dataclass
@@ -21,7 +20,7 @@ from snodo.core.spec import same_spec, spec_text, spec_with_guidance
 from snodo.config import ConfigManager, provider_env
 from snodo.cli.commands import load_protocol, followup
 from snodo.infrastructure import cloud_liveness, worktree
-from snodo.cli.commands.retry_workspace import setup_attempt, attempt_workspace_facts, workspace_identity, _persist_job_task_id
+from snodo.cli.commands.retry_workspace import setup_attempt, attempt_workspace_facts, _persist_job_task_id
 # Task start/completion recording moved to task_record.py (Fixes #382);
 # the names stay importable from here — callers and tests reach them at
 # this path, and _execute_task below calls them through this module.
@@ -37,6 +36,15 @@ from snodo.cli.commands.run_merge import (
     _verified_commit_matches_merge_target,  # noqa: F401
 )
 from snodo.cli.commands.run_unmerged import _report_unmerged_branch  # noqa: F401
+from snodo.cli.commands.launch_base import (
+    LaunchBaseError,
+    _auto_merge_block_reason,  # noqa: F401
+    _print_worktree_retained,
+    _should_auto_merge,
+    pin_launch_base,
+    restore_launch_base,
+)
+from snodo.tools.git import BASE_BRANCH_ENV, GitError
 from snodo.cli.outcome_banner import build_outcome_banner
 from snodo.coder_model_selection import resolve_coder_model
 
@@ -94,6 +102,9 @@ def _build_execution_options() -> dict:
                                         help="Keep the task worktree regardless of outcome"),
         "fixture": typer.Option(None, "--fixture",
                                  help="Run a plan from an external benchmark fixture repository"),
+        "base_branch": typer.Option(None, "--base-branch",
+                                     help="Base branch name, 'current', or commit sha to start from "
+                                          "(overrides protocol execution.base_branch)"),
         "token_stats": typer.Option(False, "--token-stats",
                                     help="Print token usage tables"),
     }
@@ -128,6 +139,7 @@ class RunArgs:
     no_isolation: bool = False
     fixture: Optional[str] = None
     token_stats: bool = False
+    base_branch: Optional[str] = None
     audit_log: Optional[Any] = None
     session_manager: Optional[Any] = None
     trigger: str = "cli"
@@ -185,6 +197,7 @@ def register(app: typer.Typer) -> None:
         fresh_start: bool = _execution_option("fresh_start"),
         no_isolation: bool = _execution_option("no_isolation"),
         fixture: Optional[str] = _execution_option("fixture"),
+        base_branch: Optional[str] = _execution_option("base_branch"),
         token_stats: bool = _execution_option("token_stats"),
     ):
         """Execute a task through the protocol."""
@@ -196,7 +209,7 @@ def register(app: typer.Typer) -> None:
             append_spec=append_spec, replace_spec=replace_spec,
             retain_worktree=retain_worktree, no_isolation=no_isolation,
             fresh_start=fresh_start,
-            fixture=fixture, token_stats=token_stats,
+            fixture=fixture, base_branch=base_branch, token_stats=token_stats,
         )
         return run_command(args)
 
@@ -302,6 +315,15 @@ def _print_missing_template_validators(protocol) -> None:
 
 def run_command(args) -> int:
     """Execute task through protocol loop - REAL EXECUTION."""
+    previous_base = os.environ.get(BASE_BRANCH_ENV)
+    try:
+        return _run_command(args)
+    finally:
+        restore_launch_base(previous_base)
+
+
+def _run_command(args) -> int:
+    """Execute a command body while run_command guards the base pin."""
     from snodo.infrastructure.audit import get_audit_log
     from snodo.infrastructure.session import SessionManager
     from snodo.infrastructure.paths import require_project_root
@@ -319,6 +341,20 @@ def run_command(args) -> int:
     spec_flag_error = _retry_spec_conflict(args)
     if spec_flag_error:
         print(f"Error: {spec_flag_error}", file=sys.stderr)
+        return 1
+
+    # Pin the launch base before any session, job or worktree exists so every
+    # child process (task, validator, plan run) inherits it.
+    launch_protocol_path = Path(getattr(args, "protocol", ".snodo/protocol.yml"))
+    if not launch_protocol_path.is_absolute():
+        launch_protocol_path = Path(project_root) / launch_protocol_path
+    launch_protocol = (
+        load_protocol(launch_protocol_path) if launch_protocol_path.is_file() else None
+    )
+    try:
+        print(pin_launch_base(project_root, args, launch_protocol))
+    except (GitError, LaunchBaseError) as e:
+        print(f"Error: {e}", file=sys.stderr)
         return 1
 
     from snodo.project import get_project_id
@@ -349,7 +385,7 @@ def run_command(args) -> int:
     protocol_path = Path(args.protocol)
     if not protocol_path.is_absolute():
         protocol_path = Path(project_root) / args.protocol
-    protocol = load_protocol(protocol_path)
+    protocol = launch_protocol if launch_protocol is not None else load_protocol(protocol_path)
     if not protocol:
         return 1
 
@@ -1100,61 +1136,6 @@ def _execute_task(args, protocol: Protocol, task: Task, model: str) -> int:
         else:
             os.environ.pop("SNODO_PROJECT_ROOT", None)
 
-
-
-def _print_worktree_retained(project_root, task, worktree_path_val, plan_name: Optional[str] = None) -> None:
-    """Tell the user where the retained worktree is and how to inspect/remove it."""
-    from snodo.infrastructure.worktree import _task_identity
-    spec_for_branch = getattr(task, "root_spec", None) or task.spec
-    try:
-        result = subprocess.run(  # noqa: S603 - fixed git subcommand; worktree path is internal
-            ["git", "-C", str(worktree_path_val), "symbolic-ref", "--quiet", "--short", "HEAD"],  # noqa: S607 - git is the required repository tool
-            capture_output=True, text=True, check=True,
-        )
-        branch = result.stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        _, branch = _task_identity(project_root, task.id, spec_for_branch, plan_name)
-    print()
-    print(f"Worktree preserved for inspection: {worktree_path_val}")
-    print(f"  Branch: {branch}")
-    print(f"  Inspect: {followup.task_inspect(task.id)}")
-    print(f"  List/remove: snodo worktree list / snodo worktree remove {workspace_identity(task.id, worktree_path_val)}")
-
-
-def _auto_merge_block_reason(protocol, mode, closure_tree, worktree_path_val, worktree_degraded, project_root: Optional[str] = None, task: Optional[Any] = None, plan_name: Optional[str] = None):
-    """Return None when the branch should be merged, else the reason it will not be.
-
-    Tests the three conditions in order and names the first that blocks the
-    merge: auto-merge not enabled for this mode (protocol + mode override), the
-    closure not genuinely resolved, and isolation degraded (no worktree was
-    created — the work is already in the working tree, so there is no branch to
-    merge). Used by both the decision (``_should_auto_merge``) and the loud
-    report of a resolved-but-unmerged branch, so the reason a run shows is the
-    same reason the decision used.
-    """
-    if os.environ.get("SNODO_BENCHMARK") == "1" or not getattr(protocol, "auto_merge_enabled", lambda _m: False)(mode):
-        return f"auto-merge not enabled for mode '{mode}'"
-    if closure_tree is None or closure_tree.outcome != "resolved":
-        return "closure not resolved"
-    if worktree_degraded:
-        return "isolation degraded (no task worktree — work is in the working tree)"
-    if not worktree_path_val:
-        return "no task worktree (work is in the working tree)"
-    if project_root and task:
-        from snodo.infrastructure.worktree import task_branch_has_no_changes
-        spec = getattr(task, "root_spec", None) or getattr(task, "spec", "")
-        if task_branch_has_no_changes(project_root, workspace_identity(task.id, worktree_path_val), spec, plan_name):
-            return "no changes on task branch"
-    return None
-
-
-def _should_auto_merge(protocol, mode, closure_tree, worktree_path_val, worktree_degraded, project_root: Optional[str] = None, task: Optional[Any] = None, plan_name: Optional[str] = None) -> bool:
-    """Decide whether a completed task's branch should be merged."""
-    return _auto_merge_block_reason(
-        protocol, mode, closure_tree, worktree_path_val, worktree_degraded,
-        project_root=project_root, task=task,
-        plan_name=plan_name,
-    ) is None
 
 
 def _resolve_session(args, session_manager, protocol, project_root):
