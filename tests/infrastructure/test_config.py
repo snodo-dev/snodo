@@ -638,3 +638,101 @@ def test_invalid_validator_reasoning_effort_names_allowed_values():
             load_llm_config(config_dir=tmpdir)
     message = str(error.value)
     assert "low" in message and "medium" in message and "high" in message
+
+
+# ========== ConfigManager parsed-config cache ==========
+
+
+def test_config_manager_caches_unchanged_file_parse(monkeypatch):
+    """Two loads of an unchanged config.yml parse the file only once."""
+    import snodo.config as config_module
+
+    calls = 0
+    real_safe_load = yaml.safe_load
+
+    def counting_safe_load(stream):
+        nonlocal calls
+        calls += 1
+        return real_safe_load(stream)
+
+    monkeypatch.setattr(config_module.yaml, "safe_load", counting_safe_load)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text("model: gpt-4o\n")
+        mgr = config_module.ConfigManager(config_dir=Path(tmpdir))
+        assert mgr.load()["model"] == "gpt-4o"
+        assert mgr.load()["model"] == "gpt-4o"
+        assert calls == 1
+
+
+def test_config_manager_cache_picks_up_rewritten_file():
+    from snodo.config import ConfigManager
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        path = Path(tmpdir, "config.yml")
+        path.write_text("model: gpt-4o\n")
+        mgr = ConfigManager(config_dir=Path(tmpdir))
+        assert mgr.load()["model"] == "gpt-4o"
+
+        path.write_text("model: claude-sonnet-4-20250514\n")
+        assert mgr.load()["model"] == "claude-sonnet-4-20250514"
+
+
+def test_config_manager_cache_returns_isolated_copies():
+    from snodo.config import ConfigManager
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text(
+            "model: gpt-4o\n"
+            "engine:\n"
+            "  max_subtask_depth: 4\n"
+            "providers:\n"
+            "  ollama:\n"
+            "    base_url: http://localhost:11434\n"
+        )
+        mgr = ConfigManager(config_dir=Path(tmpdir))
+        first = mgr.load()
+        first["model"] = "mutated"
+        first["engine"]["max_subtask_depth"] = 99
+        first["providers"]["ollama"]["base_url"] = "http://mutated"
+        first["providers"]["new"] = {}
+
+        second = mgr.load()
+        assert second["model"] == "gpt-4o"
+        assert second["engine"]["max_subtask_depth"] == 4
+        assert second["providers"]["ollama"]["base_url"] == "http://localhost:11434"
+        assert "new" not in second["providers"]
+
+
+def test_config_manager_missing_file_returns_default_isolation():
+    from snodo.config import ConfigManager, DEFAULT_MODEL
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        mgr = ConfigManager(config_dir=Path(tmpdir))
+        first = mgr.load()
+        assert first["model"] == DEFAULT_MODEL
+        first["engine"]["max_subtask_depth"] = 99
+        second = mgr.load()
+        assert second["model"] == DEFAULT_MODEL
+        assert second["engine"]["max_subtask_depth"] == 3
+
+
+def test_config_manager_legacy_and_invalid_yaml_raise_every_call():
+    from snodo.config import ConfigError, ConfigManager
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        path = Path(tmpdir, "config.yml")
+        mgr = ConfigManager(config_dir=Path(tmpdir))
+
+        path.write_text("api_keys:\n  openai: sk-test\n")
+        for _ in range(2):
+            with pytest.raises(ConfigError, match="Legacy api_keys"):
+                mgr.load()
+
+        path.write_text("model: [unterminated\n")
+        for _ in range(2):
+            with pytest.raises(ConfigError, match="Invalid config file"):
+                mgr.load()
+
+        # A failed parse is not cached: fixing the file makes it load.
+        path.write_text("model: fixed-model\n")
+        assert mgr.load()["model"] == "fixed-model"
