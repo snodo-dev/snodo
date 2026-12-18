@@ -31,7 +31,7 @@
       "spec_hash": "5b9e91168a9845d6"
     },
     "4.1_changelog_protocol_tui": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f78ef9d5cc6816a2"
@@ -39,7 +39,7 @@
   },
   "integration": {
     "branch": "plan/protocol-tui/integration",
-    "base_sha": "eda97d0a13bf752ea16de1a55b6c7cb96354c9b9",
+    "base_sha": "bddc6edbe1a032047e89453ff1df13e9f81d1fa0",
     "base_branch": "main"
   }
 }
