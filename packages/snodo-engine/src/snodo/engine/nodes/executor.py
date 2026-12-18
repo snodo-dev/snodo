@@ -248,10 +248,37 @@ class ExecutorMixin:
             _logger.debug("Could not snapshot repository refs: %s", e)
             return {}
 
+    @staticmethod
+    def _base_candidate_usable(repo: Any, candidate: Optional[str]) -> bool:
+        """True when *candidate* is a local branch head or resolves to a commit."""
+        if not candidate:
+            return False
+        try:
+            if candidate in repo.heads:
+                return True
+        except Exception as e:
+            _logger.debug("Could not check local branch %r: %s", candidate, e)
+        try:
+            repo.commit(candidate)
+            return True
+        except Exception as e:
+            _logger.debug("Could not resolve base candidate %r: %s", candidate, e)
+            return False
+
+    @classmethod
+    def _select_base_candidate(
+        cls, repo: Any, candidates: List[Optional[str]]
+    ) -> Optional[str]:
+        """Return the first usable base candidate, or None."""
+        for candidate in candidates:
+            if cls._base_candidate_usable(repo, candidate):
+                return candidate
+        return None
+
     def _task_base_branch(
         self, repo: Any, task: Optional[Task], root: str
     ) -> Optional[str]:
-        """Resolve the base branch the same way task owned paths do."""
+        """Resolve the base branch or commit the same way task owned paths do."""
         if task is None:
             return None
         candidates = [getattr(task, "base", None)]
@@ -260,10 +287,7 @@ class ExecutorMixin:
         except Exception as e:
             _logger.debug("Could not resolve base branch for ref check: %s", e)
         candidates.extend(["main", "master"])
-        for candidate in candidates:
-            if candidate and candidate in repo.heads:
-                return candidate
-        return None
+        return self._select_base_candidate(repo, candidates)
 
     @staticmethod
     def _commit_range_paths(repo: Any, old: str, new: str) -> Optional[List[str]]:
@@ -423,16 +447,13 @@ class ExecutorMixin:
                 _logger.debug("Could not resolve base branch for task owned paths: %s", e)
             candidates.extend(["main", "master"])
             base_ref = "main"
-            for candidate in candidates:
-                if not candidate:
-                    continue
-                try:
-                    with open_repo(str(worktree), search_parent_directories=False) as repo:
-                        repo.commit(candidate)
-                    base_ref = candidate
-                    break
-                except Exception:
-                    continue
+            try:
+                with open_repo(str(worktree), search_parent_directories=False) as repo:
+                    base_ref = (
+                        self._select_base_candidate(repo, candidates) or base_ref
+                    )
+            except Exception as e:
+                _logger.debug("Could not open repository for task owned paths: %s", e)
         spec = getattr(task, "root_spec", None) or task.spec
         return task_owned_paths(spec, worktree or "", base_ref)
 
