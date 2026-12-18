@@ -13,7 +13,7 @@
       "spec_hash": "f4e4910f26e9bad1"
     },
     "3.1_web_protocol_backup_endpoints": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "634ec4f10fcffe86"
@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/protocol-backup-restore/integration",
-    "base_sha": "54903a9d48f9d9b66e0580aeaa3b2895abe0b909"
+    "base_sha": "abd209c748319035ce1014c1335c18cb8ed79cd3"
   }
 }
