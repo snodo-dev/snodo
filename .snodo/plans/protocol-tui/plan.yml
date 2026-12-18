@@ -1,0 +1,27 @@
+intent: Add a read-only Protocol tab to the terminal dashboard (snodo dashboard --cli)
+  that shows the project protocol as parsed fields, mirroring the web Protocol view
+  without importing web code, without raw file text, without absolute paths and without
+  any write path.
+name: protocol-tui
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_protocol_snapshot_reader
+  - 1.2_protocol_view_widget
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_protocol_tab_wiring
+  - 2.2_protocol_tab_help
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_document_protocol_tab
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog_protocol_tui
