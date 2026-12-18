@@ -7,6 +7,7 @@ import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Lock
 
 import typer
 import yaml
@@ -17,6 +18,108 @@ from snodo.infrastructure.paths import require_project_root
 # Attached to the single `snodo queue` group owned by queue_cmd; defining a
 # second Typer named "queue" here would replace that group at discovery.
 from snodo.cli.commands import queue_cmd as _queue_group
+
+_BASE_PIN_LOCK = Lock()
+
+
+def _queue_meta_path(project_root: Path, queue_name: str) -> Path:
+    return project_root / ".snodo" / "queue-integration" / f"{queue_name}.json"
+
+
+def _read_queue_record(project_root: Path, queue_name: str) -> dict:
+    meta = _queue_meta_path(project_root, queue_name)
+    if not meta.exists():
+        return {}
+    try:
+        data = json.loads(meta.read_text())
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Could not read queue integration record {meta}: {exc}") from exc
+    return data if isinstance(data, dict) else {}
+
+
+def _protocol_base_branch(protocol_config) -> str | None:
+    execution = getattr(protocol_config, "execution", None)
+    return getattr(execution, "base_branch", None)
+
+
+def _recorded_base_branch(data: dict) -> str | None:
+    value = data.get("base_branch") or data.get("base")
+    return str(value) if value else None
+
+
+def _resolve_queue_base(project_root: Path, option: str | None, protocol_config,
+                        queue_names: list[str]) -> tuple[str | None, str | None]:
+    """Resolve one concrete base for a queue run, or return an error message.
+
+    The launch option wins over the protocol field. A recorded base in a queue
+    integration file is reused on resume unless the option names a different
+    base, which is refused so a queue cannot change base halfway.
+    """
+    from snodo.tools.git import GitError, resolve_base_branch_to_pin
+
+    recorded: dict[str, str] = {}
+    for name in queue_names:
+        try:
+            data = _read_queue_record(project_root, name)
+        except ValueError as exc:
+            return None, str(exc)
+        value = _recorded_base_branch(data)
+        if value:
+            recorded[name] = value
+    if len(set(recorded.values())) > 1:
+        detail = ", ".join(f"{name}={value}" for name, value in sorted(recorded.items()))
+        return None, (
+            f"Selected queues were started with different bases ({detail}); "
+            "run them separately."
+        )
+    recorded_base = next(iter(recorded.values()), None)
+    if recorded_base is not None:
+        if option is not None:
+            try:
+                requested_base = resolve_base_branch_to_pin(str(project_root), option)
+            except GitError as exc:
+                return None, str(exc)
+            if requested_base != recorded_base:
+                return None, (
+                    f"Queue base is already recorded as {recorded_base!r}; "
+                    f"--base-branch {option!r} resolves to {requested_base!r}, "
+                    "and a queue cannot change base on resume"
+                )
+        return recorded_base, None
+
+    requested = option if option is not None else _protocol_base_branch(protocol_config)
+    if not requested:
+        requested = None
+    try:
+        return resolve_base_branch_to_pin(str(project_root), requested), None
+    except GitError as exc:
+        return None, str(exc)
+
+
+def _pin_queue_base(base: str) -> tuple[str | None, str | None]:
+    """Pin *base* in this process; refuse to replace a different existing pin."""
+    from snodo.tools.git import BASE_BRANCH_ENV, pin_base_branch
+
+    with _BASE_PIN_LOCK:
+        previous = os.environ.get(BASE_BRANCH_ENV)
+        existing = previous or ""
+        if existing and existing != base:
+            return previous, (
+                f"Base {base!r} conflicts with the base already pinned in this "
+                f"process ({existing!r}); concurrent queues cannot use different bases."
+            )
+        pin_base_branch(base)
+        return previous, None
+
+
+def _restore_queue_base(previous: str | None) -> None:
+    from snodo.tools.git import BASE_BRANCH_ENV
+
+    with _BASE_PIN_LOCK:
+        if previous is None:
+            os.environ.pop(BASE_BRANCH_ENV, None)
+        else:
+            os.environ[BASE_BRANCH_ENV] = previous
 
 
 @_queue_group.app.command("run")
@@ -32,11 +135,18 @@ def queue_run(
         None, "--parallel-run", min=1, help="Maximum concurrent plans per queue",
     ),
     protocol: str = typer.Option(".snodo/protocol.yml", "--protocol", help="Protocol file"),
+    base_branch: str | None = typer.Option(
+        None, "--base-branch",
+        help="Base branch name, 'current', or commit sha for every plan in the queue",
+    ),
     mock: bool = typer.Option(False, "--mock", help="Use mock coder"),
     token_stats: bool = typer.Option(False, "--token-stats", help="Print token usage tables"),
 ):
     """Run queued plans until each queue is empty or blocked."""
-    return _queue_run(queues, all_queues, non_blocking, parallel_run, protocol, mock, token_stats)
+    return _queue_run(
+        queues, all_queues, non_blocking, parallel_run, protocol, mock,
+        base_branch, token_stats,
+    )
 
 
 def _queue_run(
@@ -46,6 +156,7 @@ def _queue_run(
     parallel_run: int | None = None,
     protocol: str = ".snodo/protocol.yml",
     mock: bool = False,
+    base_branch: str | None = None,
     token_stats: bool = False,
 ) -> int:
     from snodo.cli.commands import load_protocol
@@ -84,36 +195,93 @@ def _queue_run(
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
+    resolved_base, base_error = _resolve_queue_base(
+        project_root, base_branch, protocol_obj, selected,
+    )
+    if base_error:
+        print(f"Error: {base_error}", file=sys.stderr)
+        return 1
+    previous_base, pin_error = _pin_queue_base(resolved_base)
+    if pin_error:
+        print(f"Error: {pin_error}", file=sys.stderr)
+        return 1
+    print(f"Base branch: {resolved_base}")
+    pinned_base = resolved_base
+
     def run_named_queue(queue_name: str) -> int:
         try:
             with store.lock(queue_name):
                 return _run_queue(store, queue_name, project_root, _run_plan, RunArgs,
                                   protocol, mock, skip_blocked, concurrency,
-                                  protocol_config=protocol_obj, token_stats=token_stats)
+                                  protocol_config=protocol_obj, token_stats=token_stats,
+                                  pinned_base=pinned_base)
         except QueueError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 1
 
     from snodo.infrastructure import cloud_liveness
-    cloud_liveness.install()
     try:
-        if not all_queues and len(selected) > 1:
-            with ThreadPoolExecutor(max_workers=len(selected)) as pool:
-                results = list(pool.map(run_named_queue, selected))
+        cloud_liveness.install()
+        try:
+            if not all_queues and len(selected) > 1:
+                with ThreadPoolExecutor(max_workers=len(selected)) as pool:
+                    results = list(pool.map(run_named_queue, selected))
+                return 1 if any(results) else 0
+            results = [run_named_queue(name) for name in selected]
             return 1 if any(results) else 0
-        results = [run_named_queue(name) for name in selected]
-        return 1 if any(results) else 0
+        finally:
+            cloud_liveness.uninstall()
     finally:
-        cloud_liveness.uninstall()
+        _restore_queue_base(previous_base)
 
 
 def _run_queue(store, queue_name, project_root, run_plan, run_args, protocol, mock,
                non_blocking: bool, concurrency: int, protocol_config=None,
-               token_stats: bool = False) -> int:
+               token_stats: bool = False, base_branch: str | None = None,
+               pinned_base: str | None = None) -> int:
+    """Run one locked queue with one pinned base and restore the environment."""
+    previous_base = None
+    pinned_here = False
+    if pinned_base is None:
+        try:
+            recorded = _read_queue_record(project_root, queue_name)
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        has_selection = base_branch is not None or bool(_protocol_base_branch(protocol_config))
+        has_record = bool(_recorded_base_branch(recorded))
+        resolved, error = _resolve_queue_base(
+            project_root, base_branch, protocol_config, [queue_name],
+        )
+        if error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        previous_base, conflict = _pin_queue_base(resolved)
+        if conflict:
+            print(f"Error: {conflict}", file=sys.stderr)
+            return 1
+        pinned_here = True
+        pinned_base = resolved
+        if has_selection or has_record:
+            print(f"Base branch: {resolved}")
+    try:
+        return _run_queue_body(
+            store, queue_name, project_root, run_plan, run_args, protocol, mock,
+            non_blocking, concurrency, protocol_config=protocol_config,
+            token_stats=token_stats, pinned_base=pinned_base,
+        )
+    finally:
+        if pinned_here:
+            _restore_queue_base(previous_base)
+
+
+def _run_queue_body(store, queue_name, project_root, run_plan, run_args, protocol, mock,
+                    non_blocking: bool, concurrency: int, protocol_config=None,
+                    token_stats: bool = False, pinned_base: str | None = None) -> int:
     """Run one locked queue, retaining skipped plans in their original positions."""
     initial = store.list_queues().get(queue_name, [])
     queue_branch = None
-    queue_meta = project_root / ".snodo" / "queue-integration" / f"{queue_name}.json"
+    queue_meta = _queue_meta_path(project_root, queue_name)
     from snodo.infrastructure.state import read_state
     state = read_state(project_root)
     policy = protocol_config or protocol
@@ -123,11 +291,21 @@ def _run_queue(store, queue_name, project_root, run_plan, run_args, protocol, mo
         try:
             from snodo.infrastructure.state import atomic_update_json
             from snodo.infrastructure.worktree import _name_component, worktree_dir
-            from snodo.tools.git import open_repo, resolve_base_branch
+            from snodo.tools.git import open_repo, resolve_base_branch_to_pin
             state = json.loads(queue_meta.read_text()) if queue_meta.exists() else {}
             queue_branch = state.get("branch")
+            recorded_base = _recorded_base_branch(state)
+            if recorded_base and pinned_base and recorded_base != pinned_base:
+                print(
+                    f"Error: Queue base is already recorded as {recorded_base!r}; "
+                    f"refusing to switch to {pinned_base!r}",
+                    file=sys.stderr,
+                )
+                return 1
+            base_ref = recorded_base or pinned_base
+            if not base_ref:
+                base_ref = resolve_base_branch_to_pin(str(project_root), None)
             if not queue_branch:
-                base_ref = resolve_base_branch(str(project_root))
                 with open_repo(str(project_root)) as repo:
                     base_sha = repo.commit(base_ref).hexsha
                     queue_branch = f"queue/{_name_component(queue_name)}/integration"
@@ -138,7 +316,12 @@ def _run_queue(store, queue_name, project_root, run_plan, run_args, protocol, mo
                     elif not queue_path.exists():
                         repo.git.worktree("add", str(queue_path), queue_branch)
                 atomic_update_json(queue_meta.parent, queue_meta.name,
-                                   lambda data: data.update(branch=queue_branch, base_sha=base_sha), strict=True)
+                                   lambda data: data.update(
+                                       branch=queue_branch, base_sha=base_sha,
+                                       base_branch=base_ref), strict=True)
+            elif not recorded_base:
+                atomic_update_json(queue_meta.parent, queue_meta.name,
+                                   lambda data: data.update(base_branch=base_ref), strict=True)
             previous = os.environ.get("SNODO_QUEUE_INTEGRATION_BRANCH")
             os.environ["SNODO_QUEUE_INTEGRATION_BRANCH"] = queue_branch
         except Exception as exc:
