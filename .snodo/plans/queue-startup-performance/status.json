@@ -43,19 +43,19 @@
       "spec_hash": "1cefd3bad4e362df"
     },
     "2.1_liveness_queue_attribution": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "4fde34607c32d98f"
     },
     "2.2_live_specs_lookup_index": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "028ba6572bef10f7"
     },
     "2.3_model_history_job_scan": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9819e7c9b1c8702c"
@@ -69,6 +69,6 @@
   },
   "integration": {
     "branch": "plan/queue-startup-performance/integration",
-    "base_sha": "5f911cc89401aa4a53683bea2d611f0ab6f6e563"
+    "base_sha": "e69c3790e72d0f766b632e529b34f27e5d3b2b11"
   }
 }
