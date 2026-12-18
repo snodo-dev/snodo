@@ -1024,3 +1024,48 @@ def test_validator_reasoning_effort_defaults_and_validates():
         assert Validator(validator_id="v1", validator_type="architecture", reasoning_effort=effort).reasoning_effort == effort
     with pytest.raises(ValidationError):
         Validator(validator_id="v1", validator_type="architecture", reasoning_effort="extreme")
+
+
+# ========== execution.base_branch configuration ==========
+
+def _base_branch_protocol(base_branch=None):
+    execution = {} if base_branch is None else {"base_branch": base_branch}
+    return Protocol(
+        protocol_id="base_branch",
+        name="Base Branch Protocol",
+        modes=[Mode(mode_id="start", name="Start")],
+        validators=[Validator(validator_id="v1", validator_type="security")],
+        initial_mode="start",
+        execution=execution,
+    )
+
+
+@pytest.mark.parametrize("value", ["main", "current", "0" * 40, "release/1.2"])
+def test_base_branch_parses_accepted_forms(value):
+    p = _base_branch_protocol(value)
+    assert p.execution.base_branch == value
+
+
+def test_base_branch_defaults_to_unset():
+    p = _base_branch_protocol()
+    assert p.execution.base_branch is None
+
+
+@pytest.mark.parametrize("value", ["", "main branch", " main", "main\n", "-main", "--option"])
+def test_base_branch_rejects_invalid_values(value):
+    with pytest.raises(ValidationError, match="a branch name, 'current', or a commit sha"):
+        _base_branch_protocol(value)
+
+
+def test_protocol_without_base_branch_loads_as_before():
+    from snodo.compiler.models import ExecutionConfig
+    p = Protocol(
+        protocol_id="legacy",
+        name="Legacy",
+        modes=[Mode(mode_id="start", name="Start")],
+        validators=[Validator(validator_id="v1", validator_type="security")],
+        initial_mode="start",
+    )
+    assert p.execution == ExecutionConfig()
+    assert p.execution.base_branch is None
+    assert p.model_dump()["execution"]["base_branch"] is None
