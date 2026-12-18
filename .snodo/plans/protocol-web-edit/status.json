@@ -31,13 +31,13 @@
       "spec_hash": "59a15791288a6586"
     },
     "3.1_execution_section_inputs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "bb189680d403a6f5"
     },
     "3.2_savebar_scalar_edits": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "dd054e1b429077a7"
@@ -57,7 +57,7 @@
   },
   "integration": {
     "branch": "plan/protocol-web-edit/integration",
-    "base_sha": "32fd0bf79f259f9337b6c61881cd5825a9afb145",
+    "base_sha": "13602d59e943ba7432cf0b9f9906b90f12732d71",
     "base_branch": "main"
   }
 }
