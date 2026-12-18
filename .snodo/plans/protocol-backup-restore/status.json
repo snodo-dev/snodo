@@ -27,6 +27,6 @@
   },
   "integration": {
     "branch": "plan/protocol-backup-restore/integration",
-    "base_sha": "a8433a26d9753fa90465a0edc5428cb7fd6efe1e"
+    "base_sha": "3be1adbc0d1f1ca695792b85ef7edefd9010f60e"
   }
 }
