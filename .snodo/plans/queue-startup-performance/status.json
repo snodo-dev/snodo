@@ -61,7 +61,7 @@
       "spec_hash": "9819e7c9b1c8702c"
     },
     "3.1_changelog_queue_performance": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8e5e8a33920fdcbc"
@@ -69,6 +69,6 @@
   },
   "integration": {
     "branch": "plan/queue-startup-performance/integration",
-    "base_sha": "e69c3790e72d0f766b632e529b34f27e5d3b2b11"
+    "base_sha": "b3427495f188d3274a100a259d8311f1124fc1af"
   }
 }
