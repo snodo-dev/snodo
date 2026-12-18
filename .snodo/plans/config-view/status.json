@@ -13,13 +13,13 @@
       "spec_hash": "09886a4771925eae"
     },
     "2.1_web_config_endpoint": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "01347e9285ce1e88"
     },
     "2.2_terminal_config_widget": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "4b7422e1fb633acf"
@@ -57,7 +57,7 @@
   },
   "integration": {
     "branch": "plan/config-view/integration",
-    "base_sha": "3b4d8dcbfe82cc93fa0b9eafb6b43e4282721332",
+    "base_sha": "6cce9fa797fa79514558d7e5ec9f838306f38ec9",
     "base_branch": "main"
   }
 }
