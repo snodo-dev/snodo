@@ -153,3 +153,181 @@ def test_each_model_is_priced_once_however_many_calls_it_has(tmp_path, monkeypat
     assert sorted(lookups) == ["other/model", "provider/model"]
     assert stats["provider/model"].calls == 200
     assert stats["provider/model"].avg_cost_usd == 16
+
+
+def _write_job_state(tmp_path, job_id, usage):
+    path = tmp_path / ".snodo" / "jobs" / job_id / "state.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"usage": usage}))
+    return path
+
+
+def _count_state_reads(monkeypatch):
+    from pathlib import Path
+
+    reads = []
+    real_read_text = Path.read_text
+
+    def counting_read_text(self, *args, **kwargs):
+        if self.name == "state.json":
+            reads.append(self)
+        return real_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", counting_read_text)
+    return reads
+
+
+def test_second_call_does_not_reparse_unchanged_job_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(model_history, "lookup", lambda model: {
+        "input_cost": "unknown", "output_cost": "unknown", "cost_unit": "per_1m"})
+    model_history._job_cache.clear()
+    _write_job_state(tmp_path, "one", [
+        {"role": "validator:security", "model": "deepseek-flash",
+         "outcome": "success", "duration_ms": 12, "input_tokens": 3, "output_tokens": 4},
+    ])
+    _write_job_state(tmp_path, "two", [
+        {"role": "validator:policy", "model": "deepseek-flash",
+         "outcome": "error", "duration_ms": 20, "input_tokens": 5, "output_tokens": 5},
+    ])
+    reads = _count_state_reads(monkeypatch)
+
+    first = model_history.get_model_history(tmp_path, activity="validators")
+    assert len(reads) == 2
+    reads.clear()
+
+    second = model_history.get_model_history(tmp_path, activity="validators")
+    assert reads == []
+    assert second == first
+
+
+def test_changed_and_new_jobs_are_picked_up(tmp_path, monkeypatch):
+    monkeypatch.setattr(model_history, "lookup", lambda model: {
+        "input_cost": 1, "output_cost": 1, "cost_unit": "per_token"})
+    model_history._job_cache.clear()
+    _write_job_state(tmp_path, "one", [
+        {"role": "validator:security", "model": "deepseek-flash", "outcome": "success",
+         "duration_ms": 10, "input_tokens": 1, "output_tokens": 1},
+    ])
+    assert model_history.get_model_history(tmp_path, activity="validators")[0].calls == 1
+
+    _write_job_state(tmp_path, "one", [
+        {"role": "validator:security", "model": "deepseek-flash", "outcome": "success",
+         "duration_ms": 10, "input_tokens": 1, "output_tokens": 1},
+        {"role": "validator:security", "model": "deepseek-flash", "outcome": "success",
+         "duration_ms": 30, "input_tokens": 7, "output_tokens": 9},
+    ])
+    _write_job_state(tmp_path, "two", [
+        {"role": "validator:policy", "model": "deepseek-flash", "outcome": "error",
+         "duration_ms": 20, "input_tokens": 3, "output_tokens": 3},
+    ])
+
+    stats = model_history.get_model_history(tmp_path, activity="validators")
+    assert len(stats) == 1
+    assert stats[0].model == "deepseek-flash"
+    assert stats[0].calls == 3
+    assert stats[0].successes == 2
+    assert stats[0].median_duration_ms == 20
+
+
+def test_removed_job_drops_out_of_history(tmp_path, monkeypatch):
+    import shutil
+
+    monkeypatch.setattr(model_history, "lookup", lambda model: {
+        "input_cost": "unknown", "output_cost": "unknown", "cost_unit": "per_1m"})
+    model_history._job_cache.clear()
+    _write_job_state(tmp_path, "one", [
+        {"role": "coder", "model": "deepseek-flash",
+         "outcome": "success", "duration_ms": 10, "input_tokens": 1, "output_tokens": 1},
+    ])
+    _write_job_state(tmp_path, "two", [
+        {"role": "coder", "model": "deepseek-flash",
+         "outcome": "success", "duration_ms": 20, "input_tokens": 1, "output_tokens": 1},
+    ])
+    assert model_history.get_model_history(tmp_path, activity="coder")[0].calls == 2
+
+    shutil.rmtree(tmp_path / ".snodo" / "jobs" / "one")
+    stats = model_history.get_model_history(tmp_path, activity="coder")
+    assert len(stats) == 1
+    assert stats[0].calls == 1
+
+
+def test_disk_cache_serves_unchanged_jobs_without_reading_state_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(model_history, "lookup", lambda model: {
+        "input_cost": "unknown", "output_cost": "unknown", "cost_unit": "per_1m"})
+    model_history._job_cache.clear()
+    _write_job_state(tmp_path, "one", [
+        {"role": "validator:security", "model": "deepseek-flash",
+         "outcome": "success", "duration_ms": 12, "input_tokens": 3, "output_tokens": 4},
+    ])
+    baseline = model_history.get_model_history(tmp_path, activity="validators")
+    cache_path = tmp_path / ".snodo" / model_history._JOB_CACHE_FILE
+    assert cache_path.is_file()
+
+    model_history._job_cache.clear()
+    reads = _count_state_reads(monkeypatch)
+    cached = model_history.get_model_history(tmp_path, activity="validators")
+    assert reads == []
+    assert cached == baseline
+
+
+def test_corrupt_missing_or_foreign_cache_falls_back_to_full_scan(tmp_path, monkeypatch):
+    monkeypatch.setattr(model_history, "lookup", lambda model: {
+        "input_cost": "unknown", "output_cost": "unknown", "cost_unit": "per_1m"})
+    model_history._job_cache.clear()
+    _write_job_state(tmp_path, "one", [
+        {"role": "validator:security", "model": "deepseek-flash",
+         "outcome": "success", "duration_ms": 12, "input_tokens": 3, "output_tokens": 4},
+    ])
+    baseline = model_history.get_model_history(tmp_path, activity="validators")
+    cache_path = tmp_path / ".snodo" / model_history._JOB_CACHE_FILE
+
+    for payload in (
+        "{not json",
+        json.dumps({"schema": 999, "jobs": {}}),
+        json.dumps({"schema": model_history._JOB_CACHE_SCHEMA, "jobs": "not-a-map"}),
+    ):
+        cache_path.write_text(payload)
+        model_history._job_cache.clear()
+        reads = _count_state_reads(monkeypatch)
+        assert model_history.get_model_history(tmp_path, activity="validators") == baseline
+        assert len(reads) == 1
+
+    cache_path.unlink()
+    model_history._job_cache.clear()
+    reads = _count_state_reads(monkeypatch)
+    assert model_history.get_model_history(tmp_path, activity="validators") == baseline
+    assert len(reads) == 1
+    assert cache_path.is_file()
+
+
+def test_cached_statistics_match_full_scan_with_filters_fallback_and_invalid_numbers(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(model_history, "lookup", lambda model: {
+        "input_cost": 1, "output_cost": 2, "cost_unit": "per_token"})
+    model_history._job_cache.clear()
+    _write_job_state(tmp_path, "one", [
+        {"role": "validator:security", "model": "", "served_model": "served/name",
+         "outcome": "success", "duration_ms": 10, "input_tokens": 4, "output_tokens": 6},
+        {"role": "validator:security", "model": "deepseek-flash",
+         "outcome": "error", "duration_ms": -1, "input_tokens": True, "output_tokens": -3},
+        {"role": "coder", "model": "deepseek-flash", "outcome": "success",
+         "duration_ms": 5, "input_tokens": 2, "output_tokens": 3},
+    ])
+    _write_job_state(tmp_path, "two", [
+        {"role": "validator:policy", "model": "deepseek-flash", "outcome": "success",
+         "duration_ms": float("nan"), "input_tokens": 1, "output_tokens": 2},
+        {"role": "coder", "served_model": "served/name",
+         "outcome": "failed", "duration_ms": 9, "input_tokens": 8, "output_tokens": 7},
+    ])
+    cache_path = tmp_path / ".snodo" / model_history._JOB_CACHE_FILE
+    for activity in ("validators", "coder"):
+        for models in (None, ["deepseek/deepseek-flash", "served/name"]):
+            model_history._job_cache.clear()
+            if cache_path.exists():
+                cache_path.unlink()
+            full = model_history.get_model_history(
+                tmp_path, activity=activity, models=models)
+            cached = model_history.get_model_history(
+                tmp_path, activity=activity, models=models)
+            assert cached == full

@@ -5,12 +5,24 @@ from __future__ import annotations
 import json
 import math
 import statistics
+import threading
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterable
 
+from snodo.infrastructure.atomic_json import atomic_write_json
 from snodo.infrastructure.model_catalog import lookup
 from snodo.infrastructure.model_scorer import ModelStats
+
+_JOB_CACHE_FILE = "model_history_cache.json"
+_JOB_CACHE_SCHEMA = 1
+_UsageEntry = tuple[str, str, bool | None, Any, Any, Any]
+
+# In-process extracted job usage keyed by state file path and validated by
+# (mtime_ns, size). Finished jobs never change, so repeated validator/coder
+# history reads in one process only parse new or modified job state files.
+_job_cache: dict[str, tuple[tuple[int, int], tuple[_UsageEntry, ...]]] = {}
+_job_cache_lock = threading.Lock()
 
 
 def _audit_events(log_path: Path) -> Iterable[dict[str, Any]]:
@@ -68,6 +80,159 @@ def _valid_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
+def _extract_job_usage(state: Any) -> tuple[_UsageEntry, ...]:
+    """Extract the validator/coder usage records relevant to model history."""
+    if not isinstance(state, dict) or not isinstance(state.get("usage"), list):
+        return ()
+    entries: list[_UsageEntry] = []
+    for item in state["usage"]:
+        if not isinstance(item, dict):
+            continue
+        role = item.get("role")
+        if not isinstance(role, str) or not (role == "coder" or role.startswith("validator:")):
+            continue
+        model = item.get("model") or item.get("served_model")
+        if not isinstance(model, str) or not model:
+            continue
+        duration = item.get("duration_ms")
+        inp, out = item.get("input_tokens"), item.get("output_tokens")
+        if not _valid_number(duration) or duration < 0:
+            duration = None
+        if not _valid_number(inp) or inp < 0:
+            inp = None
+        if not _valid_number(out) or out < 0:
+            out = None
+        success = item.get("outcome") == "success" if role.startswith("validator:") else None
+        entries.append((role, model, success, duration, inp, out))
+    return tuple(entries)
+
+
+def _load_disk_jobs(cache_path: Path) -> dict[str, Any]:
+    """Load well-formed job entries from the best-effort disk cache."""
+    try:
+        document = json.loads(cache_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(document, dict):
+        return {}
+    schema = document.get("schema")
+    if isinstance(schema, bool) or schema != _JOB_CACHE_SCHEMA:
+        return {}
+    jobs = document.get("jobs")
+    return jobs if isinstance(jobs, dict) else {}
+
+
+def _cached_usage(
+    disk_jobs: dict[str, Any], key: str, stamp: tuple[int, int]
+) -> tuple[_UsageEntry, ...] | None:
+    """Return a disk-cache entry only if its schema, stamp and shape are valid."""
+    entry = disk_jobs.get(key)
+    if not isinstance(entry, dict):
+        return None
+    mtime_ns, size = entry.get("mtime_ns"), entry.get("size")
+    if type(mtime_ns) is not int or type(size) is not int:
+        return None
+    if (mtime_ns, size) != stamp:
+        return None
+    raw_usage = entry.get("usage")
+    if not isinstance(raw_usage, list):
+        return None
+    entries: list[_UsageEntry] = []
+    for raw in raw_usage:
+        if not isinstance(raw, list) or len(raw) != 6:
+            return None
+        role, model, success, duration, inp, out = raw
+        if not isinstance(role, str) or not (role == "coder" or role.startswith("validator:")):
+            return None
+        if not isinstance(model, str) or not model:
+            return None
+        if success is not None and not isinstance(success, bool):
+            return None
+        valid = True
+        for value in (duration, inp, out):
+            if value is not None and (not _valid_number(value) or value < 0):
+                valid = False
+                break
+        if not valid:
+            return None
+        entries.append((role, model, success, duration, inp, out))
+    return tuple(entries)
+
+
+def _write_disk_cache(cache_path: Path, jobs: dict[str, Any]) -> None:
+    """Best-effort atomic write; reads never depend on the cache existing."""
+    try:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_json(
+            cache_path, {"schema": _JOB_CACHE_SCHEMA, "jobs": jobs}
+        )
+    except (OSError, TypeError, ValueError):
+        pass
+
+
+def _collect_job_usage(project_root: Path) -> list[tuple[_UsageEntry, ...]]:
+    """Return extracted usage per current job, reading only new or changed files."""
+    jobs_dir = project_root / ".snodo" / "jobs"
+    cache_path = project_root / ".snodo" / _JOB_CACHE_FILE
+    try:
+        job_dirs = sorted(path for path in jobs_dir.iterdir() if path.is_dir())
+    except OSError:
+        job_dirs = []
+
+    disk_jobs: dict[str, Any] = {}
+    disk_loaded = False
+    current: dict[str, Any] = {}
+    usages: list[tuple[_UsageEntry, ...]] = []
+    changed = False
+
+    for job_dir in job_dirs:
+        state_path = job_dir / "state.json"
+        key = str(state_path)
+        try:
+            stat_result = state_path.stat()
+        except OSError:
+            continue
+        stamp = (stat_result.st_mtime_ns, stat_result.st_size)
+        with _job_cache_lock:
+            hit = _job_cache.get(key)
+        if hit is not None and hit[0] == stamp:
+            usage = hit[1]
+        else:
+            if not disk_loaded:
+                disk_jobs = _load_disk_jobs(cache_path)
+                disk_loaded = True
+            cached = _cached_usage(disk_jobs, key, stamp)
+            if cached is not None:
+                usage = cached
+            else:
+                try:
+                    text = state_path.read_text(encoding="utf-8")
+                except OSError:
+                    continue
+                except UnicodeDecodeError:
+                    usage = ()
+                else:
+                    try:
+                        state = json.loads(text)
+                    except json.JSONDecodeError:
+                        usage = ()
+                    else:
+                        usage = _extract_job_usage(state)
+                changed = True
+            with _job_cache_lock:
+                _job_cache[key] = (stamp, usage)
+        usages.append(usage)
+        current[key] = {
+            "mtime_ns": stamp[0],
+            "size": stamp[1],
+            "usage": [list(entry) for entry in usage],
+        }
+
+    if changed:
+        _write_disk_cache(cache_path, current)
+    return usages
+
+
 def get_model_history(
     project_root: str | Path,
     activity: str = "recon",
@@ -85,45 +250,20 @@ def get_model_history(
     grouped: dict[str, list[tuple[bool | None, Any, Any, Any]]] = defaultdict(list)
 
     if activity in {"validators", "coder"}:
-        jobs_dir = Path(project_root) / ".snodo" / "jobs"
-        try:
-            job_dirs = sorted(path for path in jobs_dir.iterdir() if path.is_dir())
-        except OSError:
-            job_dirs = []
-        for job_dir in job_dirs:
-            try:
-                state = json.loads((job_dir / "state.json").read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError, UnicodeDecodeError):
-                continue
-            if not isinstance(state, dict) or not isinstance(state.get("usage"), list):
-                continue
-            for item in state["usage"]:
-                if not isinstance(item, dict):
-                    continue
-                role = item.get("role")
+        for usage in _collect_job_usage(Path(project_root)):
+            for role, model, success, duration, inp, out in usage:
                 if activity == "validators":
-                    if not isinstance(role, str) or not role.startswith("validator:"):
+                    if not role.startswith("validator:"):
                         continue
                 elif role != "coder":
-                    continue
-                model = item.get("model") or item.get("served_model")
-                if not isinstance(model, str) or not model:
                     continue
                 if allowed is not None and model not in allowed:
                     matches = [candidate for candidate in allowed if candidate.endswith("/" + model)]
                     if len(matches) != 1:
                         continue
                     model = matches[0]
-                duration = item.get("duration_ms")
-                inp, out = item.get("input_tokens"), item.get("output_tokens")
-                if not _valid_number(duration) or duration < 0:
-                    duration = None
-                if not _valid_number(inp) or inp < 0:
-                    inp = None
-                if not _valid_number(out) or out < 0:
-                    out = None
                 # Coder usage outcomes describe provider calls, not task gate results.
-                grouped[model].append((item.get("outcome") == "success" if activity == "validators" else None, duration, inp, out))
+                grouped[model].append((success if activity == "validators" else None, duration, inp, out))
         if activity == "coder":
             return [ModelStats(item.model, item.calls, None, item.median_duration_ms,
                                item.avg_total_tokens, item.avg_cost_usd)
