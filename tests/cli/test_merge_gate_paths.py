@@ -752,3 +752,263 @@ def test_unwritable_branch_move_journal_does_not_fail_plan_record_commit(tmp_pat
     _commit_plan_record(str(project), "journal-unwritable")
     with Repo(str(project)) as repo:
         assert repo.head.commit.message.strip() == "chore: record plan journal-unwritable"
+
+
+def test_change_request_targets_pinned_base_not_checked_out_branch(tmp_path, monkeypatch):
+    from git import Repo
+    from snodo.cli.commands.run_merge import _merge_on_success
+    from snodo.core.interfaces import Task
+    from snodo.infrastructure.audit import AuditLog
+    from snodo.infrastructure.worktree import task_branch_name
+
+    project, base = _repository(tmp_path, remote=True)
+    with Repo(str(project)) as repo:
+        repo.git.branch("release", base)
+        repo.git.checkout("main")
+    task = Task(id="task_cr_pinned", spec="change request to pinned base")
+    branch = task_branch_name(task.id, task.spec)
+    _path, commit = _branch(project, base, branch, "feature.txt")
+    audit = AuditLog(str(tmp_path / "audit.log"))
+    _verification(audit, task.id, commit)
+    calls = []
+
+    class Provider:
+        def create_change_request(self, source, title, body, target_branch=None):
+            calls.append((source, target_branch))
+            return "cr-1"
+
+    monkeypatch.setattr("snodo.providers.registry.detect_provider", lambda *_: Provider())
+    monkeypatch.setenv("SNODO_BASE_BRANCH", "release")
+
+    result, preserve, value = _merge_on_success(
+        str(project), task, 0, None, audit,
+        delivery="change_request", remote="origin",
+    )
+
+    assert (result, preserve, value) == (0, False, (branch, "cr-1"))
+    assert calls == [(branch, "release")]
+    with Repo(str(project)) as repo:
+        assert repo.active_branch.name == "main"
+
+
+@pytest.mark.parametrize("delivery", ["local_merge", "push_branch", "change_request"])
+def test_plan_delivery_with_commit_base_keeps_work_on_integration_branch(
+    tmp_path, delivery, monkeypatch, capsys,
+):
+    from git import Repo
+    from snodo.cli.commands.run_merge import _deliver_plan_integration
+    from snodo.infrastructure.audit import AuditLog
+
+    project, base = _repository(tmp_path, remote=delivery != "local_merge")
+    branch = "plan/commit-base/integration"
+    integration, commit = _branch(project, base, branch, "combined.txt")
+    audit = AuditLog(str(tmp_path / "audit.log"))
+    record = project / ".snodo" / "plans" / "commit-base"
+    record.mkdir(parents=True)
+    (record / "plan.yml").write_text("name: commit-base\n")
+    monkeypatch.setenv("SNODO_BASE_BRANCH", base)
+    calls = []
+
+    class Provider:
+        def create_change_request(self, *_args, **_kwargs):
+            calls.append(_args)
+            return "cr-1"
+
+    monkeypatch.setattr("snodo.providers.registry.detect_provider", lambda *_: Provider())
+    protocol = SimpleNamespace(
+        delivery_for=lambda _mode: delivery,
+        execution=SimpleNamespace(delivery_remote="origin"),
+        metadata={"provider": "test"}, validators=[],
+    )
+
+    result = _deliver_plan_integration(
+        str(project), branch, "commit-base", "intent", protocol, "producer", audit,
+        integration_path=integration,
+    )
+
+    assert result == 0
+    output = capsys.readouterr().out
+    with Repo(str(project)) as repo:
+        assert repo.active_branch.name == "main"
+        assert repo.commit("main").hexsha == base
+        assert branch in repo.heads
+        assert "combined.txt" in repo.git.ls_tree("-r", branch)
+        if delivery == "local_merge":
+            assert branch in output
+            assert "commit" in output
+            assert "manual merge" in output
+            assert integration.exists()
+            assert not audit.get_history("task_merged")
+        else:
+            with Repo(str(tmp_path / "remote.git")) as remote:
+                assert remote.commit(branch).hexsha == commit
+            if delivery == "change_request":
+                assert not calls
+                assert branch in output
+                assert "commit" in output
+                assert "manual merge" in output
+
+
+def test_already_delivered_check_uses_pinned_base_not_checked_out_branch(
+    tmp_path, monkeypatch, capsys,
+):
+    from git import Repo
+    from snodo.cli.commands import plan_delivery
+
+    project, base = _repository(tmp_path)
+    with Repo(str(project)) as repo:
+        repo.git.branch("release", base)
+    branch = "plan/pinned-delivered/integration"
+    _path, _commit = _branch(project, base, branch, "plan.txt")
+    with Repo(str(project)) as repo:
+        repo.git.checkout("release")
+        repo.git.merge(branch, "--no-edit")
+        repo.git.checkout("main")
+    monkeypatch.setenv("SNODO_BASE_BRANCH", "release")
+    calls = []
+    monkeypatch.setattr(
+        plan_delivery, "_deliver_plan_integration",
+        lambda *args, **kwargs: calls.append((args, kwargs)) or 0,
+    )
+    protocol = SimpleNamespace(
+        delivery_for=lambda _mode: "local_merge",
+        execution=SimpleNamespace(delivery_remote="origin"),
+    )
+
+    assert not plan_delivery.deliver_healthy_plan_wave(
+        str(project), branch, "pinned-delivered", {}, protocol, "producer", None,
+    )
+    assert "already delivered" in capsys.readouterr().out
+    assert calls == []
+
+
+def test_already_delivered_check_does_not_use_head_instead_of_pinned_base(
+    tmp_path, monkeypatch,
+):
+    from git import Repo
+    from snodo.cli.commands import plan_delivery
+
+    project, base = _repository(tmp_path)
+    with Repo(str(project)) as repo:
+        repo.git.branch("release", base)
+    branch = "plan/pinned-undelivered/integration"
+    _path, _commit = _branch(project, base, branch, "plan.txt")
+    with Repo(str(project)) as repo:
+        repo.git.merge(branch, "--no-edit")
+        repo.git.checkout("main")
+    monkeypatch.setenv("SNODO_BASE_BRANCH", "release")
+    calls = []
+    monkeypatch.setattr(
+        plan_delivery, "_deliver_plan_integration",
+        lambda *args, **kwargs: calls.append((args, kwargs)) or 0,
+    )
+    protocol = SimpleNamespace(
+        delivery_for=lambda _mode: "local_merge",
+        execution=SimpleNamespace(delivery_remote="origin"),
+    )
+
+    assert not plan_delivery.deliver_healthy_plan_wave(
+        str(project), branch, "pinned-undelivered", {}, protocol, "producer", None,
+    )
+    assert len(calls) == 1
+
+
+def test_commit_base_already_delivered_check_counts_existing_integration_branch(
+    tmp_path, monkeypatch, capsys,
+):
+    from snodo.cli.commands import plan_delivery
+
+    project, base = _repository(tmp_path)
+    branch = "plan/commit-delivered/integration"
+    _path, _commit = _branch(project, base, branch, "plan.txt")
+    monkeypatch.setenv("SNODO_BASE_BRANCH", base)
+    calls = []
+    monkeypatch.setattr(
+        plan_delivery, "_deliver_plan_integration",
+        lambda *args, **kwargs: calls.append((args, kwargs)) or 0,
+    )
+    protocol = SimpleNamespace(
+        delivery_for=lambda _mode: "local_merge",
+        execution=SimpleNamespace(delivery_remote="origin"),
+    )
+
+    assert not plan_delivery.deliver_healthy_plan_wave(
+        str(project), branch, "commit-delivered", {}, protocol, "producer", None,
+    )
+    output = capsys.readouterr().out
+    assert "already delivered" in output
+    assert "manual merge" in output
+    assert calls == []
+
+
+def test_plan_record_commit_lands_on_pinned_base_not_checked_out_branch(tmp_path, monkeypatch):
+    from git import Repo
+    from snodo.cli.commands.run_merge import _commit_plan_record
+    from snodo.infrastructure.branch_move_journal import is_snodo_move
+
+    project, base = _repository(tmp_path)
+    with Repo(str(project)) as repo:
+        repo.git.branch("release", base)
+    plan_dir = project / ".snodo" / "plans" / "pinned-record"
+    plan_dir.mkdir(parents=True)
+    (plan_dir / "plan.yml").write_text("name: pinned-record\n")
+    monkeypatch.setenv("SNODO_BASE_BRANCH", "release")
+
+    _commit_plan_record(str(project), "pinned-record")
+
+    with Repo(str(project)) as repo:
+        assert repo.active_branch.name == "main"
+        assert repo.commit("main").hexsha == base
+        release_head = repo.commit("release").hexsha
+        assert repo.commit("release").message.strip() == "chore: record plan pinned-record"
+        assert "plan.yml" in repo.git.ls_tree("-r", "release", "--", ".snodo/plans/pinned-record")
+    assert is_snodo_move(str(project), "release", release_head, since=0)
+
+
+def test_plan_record_commit_skips_unrelated_checkout_with_commit_base(tmp_path, monkeypatch):
+    from git import Repo
+    from snodo.cli.commands.run_merge import _commit_plan_record
+
+    project, base = _repository(tmp_path)
+    plan_dir = project / ".snodo" / "plans" / "commit-record"
+    plan_dir.mkdir(parents=True)
+    (plan_dir / "plan.yml").write_text("name: commit-record\n")
+    monkeypatch.setenv("SNODO_BASE_BRANCH", base)
+
+    _commit_plan_record(str(project), "commit-record")
+
+    with Repo(str(project)) as repo:
+        assert repo.active_branch.name == "main"
+        assert repo.head.commit.hexsha == base
+        assert repo.head.commit.message.strip() == "base"
+
+
+def test_unpinned_change_request_targets_default_base_branch(tmp_path, monkeypatch):
+    from snodo.cli.commands.run_merge import _merge_on_success
+    from snodo.core.interfaces import Task
+    from snodo.infrastructure.audit import AuditLog
+    from snodo.infrastructure.worktree import task_branch_name
+
+    project, base = _repository(tmp_path, remote=True)
+    task = Task(id="task_cr_default", spec="change request default base")
+    branch = task_branch_name(task.id, task.spec)
+    _path, commit = _branch(project, base, branch, "feature.txt")
+    audit = AuditLog(str(tmp_path / "audit.log"))
+    _verification(audit, task.id, commit)
+    calls = []
+
+    class Provider:
+        def create_change_request(self, source, title, body, target_branch=None):
+            calls.append((source, target_branch))
+            return "cr-2"
+
+    monkeypatch.setattr("snodo.providers.registry.detect_provider", lambda *_: Provider())
+    monkeypatch.delenv("SNODO_BASE_BRANCH", raising=False)
+
+    result, preserve, value = _merge_on_success(
+        str(project), task, 0, None, audit,
+        delivery="change_request", remote="origin",
+    )
+
+    assert (result, preserve, value) == (0, False, (branch, "cr-2"))
+    assert calls == [(branch, "main")]

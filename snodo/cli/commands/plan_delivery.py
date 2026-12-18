@@ -6,8 +6,8 @@ from snodo.infrastructure.plan_delivery_judgement import completed_wave_delivery
 
 from snodo.cli.commands.run_merge import _deliver_plan_integration
 from snodo.core.interfaces import Task
-from snodo.infrastructure.worktree import _name_component, worktree_dir
-from snodo.tools.git import open_repo
+from snodo.infrastructure.worktree import _base_ref, _name_component, worktree_dir
+from snodo.tools.git import is_commit_sha, open_repo
 
 
 def _remote_branch_matches(repo, remote: str, branch: str, local_sha: str) -> bool:
@@ -24,14 +24,29 @@ def deliver_healthy_plan_wave(project_root, integration_branch, plan_name,
                               plan_data, protocol, mode, audit_log) -> bool:
     """Deliver the current integration head; return whether delivery failed."""
     delivery_mode = protocol.delivery_for(mode)
+    base_ref = None
+    commit_base = False
     try:
         with open_repo(project_root) as repo:
+            try:
+                base_ref = _base_ref(project_root, None)
+            except Exception:
+                base_ref = "HEAD"
+            commit_base = is_commit_sha(base_ref)
             if integration_branch not in repo.heads:
                 already_delivered = delivery_mode == "local_merge"
             elif delivery_mode == "local_merge":
-                already_delivered = repo.git.merge_base(
-                    "--is-ancestor", integration_branch, "HEAD", with_exceptions=False
-                ) == 0
+                if commit_base:
+                    already_delivered = True
+                else:
+                    ancestry = repo.git.merge_base(
+                        "--is-ancestor", integration_branch, base_ref,
+                        with_exceptions=False, with_extended_output=True,
+                    )
+                    if isinstance(ancestry, tuple):
+                        already_delivered = ancestry[0] == 0
+                    else:
+                        already_delivered = ancestry == 0
             elif delivery_mode in {"push_branch", "change_request"}:
                 local_sha = repo.commit(integration_branch).hexsha
                 remote = getattr(protocol.execution, "delivery_remote", "origin")
@@ -46,7 +61,13 @@ def deliver_healthy_plan_wave(project_root, integration_branch, plan_name,
     except Exception:
         already_delivered = False
     if already_delivered:
-        print(f"Plan integration for wave is already delivered ({integration_branch}); nothing to merge.")
+        if delivery_mode == "local_merge" and commit_base:
+            print(
+                f"Plan integration for wave is already delivered ({integration_branch}); "
+                f"base {base_ref} is a commit, so the work stays there and needs a manual merge."
+            )
+        else:
+            print(f"Plan integration for wave is already delivered ({integration_branch}); nothing to merge.")
         return False
     result = _deliver_plan_integration(
         str(project_root), integration_branch, str(plan_data.get("name", plan_name)),
