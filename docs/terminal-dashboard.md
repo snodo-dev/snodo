@@ -108,6 +108,15 @@ the number of landed tasks attributed to that model from coder records; and
 Tasks without a coder record are left out of **Landed** and **First try** and are
 included in the table's unattributed-task note.
 
+## Config
+
+Config shows a read-only view of the allowlisted user settings. It lists the
+model selection policy, including its selector, objective, applied-to targets,
+and scorer, and the coder and validator limits. The coder limits cover maximum
+tool turns, timeout, and silence timeout, and the validator limit covers maximum
+tool turns. Defaults are shown when the user config sets nothing for these
+values. The tab never shows keys, credentials, endpoints, or addresses.
+
 ## Keys
 
 | Key | Action |
@@ -117,6 +126,7 @@ included in the table's unattributed-task note.
 | `3` | Show Delivery |
 | `4` | Show Gate |
 | `5` | Show Stats |
+| `6` | Show Config |
 | `w` | Cycle the 7d/30d/90d window on Delivery or Stats |
 | `↑` / `↓` | Move the selection |
 | `c` | Move focus to the recons table in Now |
