@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Let the web dashboard list and restore protocol backups, with every save backing up the replaced file. Fixes #1800
 - Cache the models.dev catalog in memory and price each model once per history scan, so starting a wave no longer re-parses the catalog for every past model call (about an hour with 100,000 recorded calls).
 - Add timestamped protocol backups, backup listing and validated restore to the shared protocol store. Fixes #1799
 - Move protocol preview, validation and atomic save into the shared `snodo.protocol_store` module with no web imports. Fixes #1798
