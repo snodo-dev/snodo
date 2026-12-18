@@ -1560,3 +1560,130 @@ class TestDeliveryAuditCache:
         assert cloud_liveness._delivery_skip_reason(
             str(unreadable), "sess_broken",
         ) is None
+
+
+# ------------------------------------------------------------------ #
+# Queue attribution reads only appended plan_run lines (performance)
+# ------------------------------------------------------------------ #
+
+
+class TestQueueAttributionScan:
+    @staticmethod
+    def _event(event_type: str = "plan_run", data: dict | None = None) -> str:
+        return json.dumps({
+            "sequence": 1,
+            "timestamp": "2026-09-02T21:10:04+00:00",
+            "event_type": event_type,
+            "data": data or {},
+        })
+
+    def _audit(self, tmp_path: Path) -> Path:
+        audit = tmp_path / ".snodo" / "audit.log"
+        audit.parent.mkdir(parents=True, exist_ok=True)
+        return audit
+
+    def _count_decodes(self, monkeypatch) -> list:
+        decoded = []
+        real_loads = json.loads
+
+        def counting_loads(raw, *args, **kwargs):
+            decoded.append(raw)
+            return real_loads(raw, *args, **kwargs)
+
+        monkeypatch.setattr(cloud_liveness.json, "loads", counting_loads)
+        return decoded
+
+    def test_mapping_with_unrelated_and_several_plan_run_events(self, tmp_path, monkeypatch):
+        audit = self._audit(tmp_path)
+        lines = [
+            self._event("session_decision_updated", {"key": "x", "value": i})
+            for i in range(200)
+        ]
+        lines.extend([
+            self._event("plan_run", {
+                "plan_name": "alpha", "trigger": "queue", "queue": "nightly",
+            }),
+            self._event("dispatch", {"task_ref": "alpha/1"}),
+            self._event("plan_run", {"plan_name": "alpha", "trigger": "cli"}),
+            self._event("plan_run", {
+                "plan_name": "beta", "trigger": "queue", "queue": "release",
+            }),
+        ])
+        audit.write_text("\n".join(lines) + "\n")
+        decoded = self._count_decodes(monkeypatch)
+
+        assert cloud_liveness._queue_by_running_plan(audit) == {"beta": "release"}
+        # Only the three plan_run lines were JSON-decoded.
+        assert len(decoded) == 3
+
+    def test_appended_event_is_seen_without_rereading_earlier_bytes(self, tmp_path, monkeypatch):
+        audit = self._audit(tmp_path)
+        audit.write_text("\n".join([
+            self._event("plan_run", {
+                "plan_name": "alpha", "trigger": "queue", "queue": "nightly",
+            }),
+            self._event("plan_run", {
+                "plan_name": "beta", "trigger": "queue", "queue": "ops",
+            }),
+        ]) + "\n")
+        assert cloud_liveness._queue_by_running_plan(audit) == {
+            "alpha": "nightly", "beta": "ops",
+        }
+
+        decoded = self._count_decodes(monkeypatch)
+        with audit.open("a", encoding="utf-8") as stream:
+            stream.write(self._event("plan_run", {
+                "plan_name": "alpha", "trigger": "queue", "queue": "weekly",
+            }) + "\n")
+
+        assert cloud_liveness._queue_by_running_plan(audit) == {
+            "alpha": "weekly", "beta": "ops",
+        }
+        # Earlier lines are not read or decoded again: only the appended one.
+        assert len(decoded) == 1
+
+    def test_truncated_file_is_read_from_the_start(self, tmp_path):
+        audit = self._audit(tmp_path)
+        audit.write_text(self._event("plan_run", {
+            "plan_name": "alpha", "trigger": "queue", "queue": "nightly",
+        }) + "\n")
+        assert cloud_liveness._queue_by_running_plan(audit) == {"alpha": "nightly"}
+
+        audit.write_text(self._event("plan_run", {
+            "plan_name": "gamma", "trigger": "queue", "queue": "q",
+        }) + "\n")
+        assert cloud_liveness._queue_by_running_plan(audit) == {"gamma": "q"}
+
+    def test_rotated_file_is_read_from_the_start(self, tmp_path):
+        audit = self._audit(tmp_path)
+        audit.write_text(self._event("plan_run", {
+            "plan_name": "alpha", "trigger": "queue", "queue": "nightly",
+        }) + "\n")
+        assert cloud_liveness._queue_by_running_plan(audit) == {"alpha": "nightly"}
+
+        audit.rename(audit.with_name("audit.log.1"))
+        lines = [self._event("dispatch", {"i": i}) for i in range(50)]
+        lines.append(self._event("plan_run", {
+            "plan_name": "beta", "trigger": "queue", "queue": "release",
+        }))
+        # Longer than the old file, so only the changed identity signals rotation.
+        audit.write_text("\n".join(lines) + "\n")
+
+        assert cloud_liveness._queue_by_running_plan(audit) == {"beta": "release"}
+
+    def test_missing_file_returns_an_empty_mapping_and_recreation_starts_fresh(self, tmp_path):
+        audit = self._audit(tmp_path)
+        assert cloud_liveness._queue_by_running_plan(audit) == {}
+
+        audit.write_text(self._event("plan_run", {
+            "plan_name": "alpha", "trigger": "queue", "queue": "nightly",
+        }) + "\n")
+        assert cloud_liveness._queue_by_running_plan(audit) == {"alpha": "nightly"}
+
+        audit.unlink()
+        assert cloud_liveness._queue_by_running_plan(audit) == {}
+
+        audit.write_text(self._event("plan_run", {
+            "plan_name": "delta", "trigger": "queue", "queue": "late",
+        }) + "\n")
+        assert cloud_liveness._queue_by_running_plan(audit) == {"delta": "late"}
