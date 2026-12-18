@@ -8,6 +8,20 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Document the base branch launch option for snodo run, snodo plan run and snodo queue run, and how a queue reuses its base on resume. Fixes #1826
+- Add journey tests covering the base branch launch option, protocol field, plan integration, task worktrees, delivery and queue base pinning. Fixes #1825
+- Deliver finished work to the chosen base branch, keep commit-based work on the integration branch with a manual-merge message, and target change requests at the chosen base. Fixes #1824
+- Use the base recorded by a plan run for later task retries and task diffs instead of resolving a new one. Fixes #1823
+- Start a plan integration branch from the chosen base, record it across resumes and wave refreshes, and skip base merges when the base is a commit. Fixes #1822
+- Accept an optional base branch in the MCP task, plan and queue launch tools and pass it to the launched command. Fixes #1821
+- Add the base branch option to snodo run and snodo plan run, pinning it once before any worktree is created. Fixes #1820
+- Add the base branch option to snodo queue run and pin one base for every plan in the queue across resumes. Fixes #1819
+- Let worktree helpers treat the base as a branch or a commit, including merged and empty-change checks, and refuse merging into a commit with a manual-merge message. Fixes #1818
+- Compute protected path, change size and work recovery merge bases from the chosen branch or commit without reading the task checkout. Fixes #1817
+- Let the executor choose a pinned branch or commit as a task base and diff anchor ahead of the main and master fallbacks. Fixes #1816
+- Honor a base branch pinned at launch in the shared git resolver and resolve remote default branch names with slashes fully. Fixes #1815
+- Add the optional execution.base_branch protocol field so a project can choose its base branch, and publish it in the protocol schema. Fixes #1814
+- Amend decision record 018 to describe the configurable base branch and the commit-base behaviour. Fixes #1813
 - Reuse the parsed audit log when checking whether a liveness delivery can be skipped, so the check no longer slows down as the audit log grows. Fixes #1803
 - Cache live spec archive scans during the delivery check so repeated checks avoid rescanning unchanged history. Fixes #1804
 - Cache active session lookups and incremental audit checks so sessions and dangling-pointer checks no longer rescan unchanged history. Fixes #1802
