@@ -816,6 +816,12 @@ class CoreToolHandler:
         task_spec = arguments.get("task_spec")
         if not task_spec:
             raise MCPError("dispatch_task requires task_spec")
+        from snodo.jobs.runner import base_branch_from_arguments
+
+        try:
+            base_branch = base_branch_from_arguments(arguments)
+        except ValueError as e:
+            raise MCPError(str(e)) from e
         coding_model = arguments.get("coding_model", "")
         module_id = arguments.get("module")
         if module_id is not None:
@@ -843,6 +849,8 @@ class CoreToolHandler:
             task_args["model"] = coding_model
         if module_id is not None:
             task_args["module_id"] = module_id
+        if base_branch is not None:
+            task_args["base_branch"] = base_branch
         if self.server.mode_id:
             task_args["mode"] = self.server.mode_id
 

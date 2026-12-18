@@ -7,7 +7,31 @@ Builds the command line and spawns the wrapper process.
 
 import subprocess
 import sys
-from typing import List
+from typing import List, Optional
+
+
+def validate_base_branch(value: object) -> str:
+    """Validate a base branch launch value before it reaches argv.
+
+    The value is a branch name, the reserved word ``current``, or a commit
+    sha. It must be a non-empty string without whitespace and cannot start
+    with a dash, so it always travels as a single option value and is never
+    mistaken for another option.
+    """
+    accepted = "a branch name, 'current', or a commit sha"
+    if not isinstance(value, str) or not value or any(ch.isspace() for ch in value):
+        raise ValueError(f"base_branch must be {accepted} without whitespace")
+    if value.startswith("-"):
+        raise ValueError(f"base_branch must be {accepted}; it cannot start with a dash")
+    return value
+
+
+def base_branch_from_arguments(arguments: dict) -> Optional[str]:
+    """Return the validated optional ``base_branch`` launch argument."""
+    value = arguments.get("base_branch")
+    if value is None:
+        return None
+    return validate_base_branch(value)
 
 
 def build_command(job_dir: str, task_args: dict) -> List[str]:
@@ -66,6 +90,10 @@ def build_command(job_dir: str, task_args: dict) -> List[str]:
     protocol = task_args.get("protocol")
     if protocol:
         cmd.extend(["--protocol", protocol])
+
+    base_branch = task_args.get("base_branch")
+    if base_branch is not None:
+        cmd.extend(["--base-branch", validate_base_branch(base_branch)])
 
     model = task_args.get("model")
     if model:

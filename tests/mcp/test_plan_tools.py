@@ -822,3 +822,67 @@ def test_propose_validate_run_lifecycle_through_the_tool_surface(server, project
     later = ProtocolMCPServer(Protocol(**_PROTOCOL_DATA), project_dir)
     fetched = later.call_tool("get_plan", {"plan_name": "lifecycle"})
     assert fetched["tasks"] == {"1.1_first": "completed", "2.1_second": "completed"}
+
+
+# === Base branch launch argument ===
+
+class TestBaseBranchLaunchArgument:
+    def _plan(self, server, name):
+        _propose(server, name=name)
+        _add_task(server, name, "1.1_x", "INTENT: X.\nCONSTRAINTS: None.")
+
+    def test_run_plan_accepts_and_forwards_base_branch(self, server):
+        self._plan(server, "based")
+        with patch("snodo.jobs.JobManager") as MockJM:
+            MockJM.return_value.submit.return_value = "j_base1"
+            result = server.call_tool("run_plan", {
+                "plan_name": "based", "base_branch": "release/v2",
+            })
+        assert result["job_id"] == "j_base1"
+        submitted = MockJM.return_value.submit.call_args.args[0]
+        assert submitted["base_branch"] == "release/v2"
+
+    def test_run_plan_omits_base_branch_when_not_given(self, server):
+        self._plan(server, "nobase")
+        with patch("snodo.jobs.JobManager") as MockJM:
+            MockJM.return_value.submit.return_value = "j_base2"
+            server.call_tool("run_plan", {"plan_name": "nobase"})
+        submitted = MockJM.return_value.submit.call_args.args[0]
+        assert "base_branch" not in submitted
+
+    @pytest.mark.parametrize("value", ["--main", "-x", "", "two words", " main"])
+    def test_run_plan_refuses_invalid_base_branch_before_job(self, server, value):
+        self._plan(server, "badbase")
+        with patch("snodo.jobs.JobManager") as MockJM:
+            with pytest.raises(MCPError):
+                server.call_tool("run_plan", {
+                    "plan_name": "badbase", "base_branch": value,
+                })
+            MockJM.return_value.submit.assert_not_called()
+
+    def test_dispatch_task_accepts_and_forwards_base_branch(self, server):
+        with patch("snodo.coders.check_coder_available", return_value=None), \
+                patch("snodo.jobs.JobManager") as MockJM:
+            MockJM.return_value.submit.return_value = "j_dispatch_base"
+            result = server.call_tool("dispatch_task", {
+                "task_spec": "do something", "base_branch": "current",
+            })
+        assert result["task_id"] == "j_dispatch_base"
+        submitted = MockJM.return_value.submit.call_args.args[0]
+        assert submitted["base_branch"] == "current"
+
+    def test_dispatch_task_omits_base_branch_when_not_given(self, server):
+        with patch("snodo.coders.check_coder_available", return_value=None), \
+                patch("snodo.jobs.JobManager") as MockJM:
+            MockJM.return_value.submit.return_value = "j_dispatch_nobase"
+            server.call_tool("dispatch_task", {"task_spec": "do something"})
+        submitted = MockJM.return_value.submit.call_args.args[0]
+        assert "base_branch" not in submitted
+
+    def test_dispatch_task_refuses_dash_base_branch_before_job(self, server):
+        with patch("snodo.jobs.JobManager") as MockJM:
+            with pytest.raises(MCPError, match="cannot start with a dash"):
+                server.call_tool("dispatch_task", {
+                    "task_spec": "do something", "base_branch": "--main",
+                })
+            MockJM.assert_not_called()

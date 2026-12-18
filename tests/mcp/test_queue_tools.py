@@ -108,3 +108,43 @@ def test_queue_run_returns_submitted_job_id_without_waiting(project, monkeypatch
     assert submitted["queue_run"] is True
     assert submitted["queues"] is None
     assert submitted["mock"] is True
+    assert "base_branch" not in submitted
+
+
+def test_queue_run_accepts_and_forwards_base_branch(project, monkeypatch):
+    server = ProtocolMCPServer(_protocol(["queue"]), str(project), mode_id="orchestrator")
+    monkeypatch.setattr("snodo.protocols.load_protocol", lambda path: SimpleNamespace(queue=object()))
+    submitted = {}
+
+    class Manager:
+        def __init__(self, root):
+            assert root == str(project)
+
+        def submit(self, args):
+            submitted.update(args)
+            return "j_queue_base"
+
+    monkeypatch.setattr("snodo.jobs.JobManager", Manager)
+    result = server.call_tool("queue_run", {
+        "mock": True, "base_branch": "release/v2",
+    })
+    assert result["job_id"] == "j_queue_base"
+    assert submitted["base_branch"] == "release/v2"
+    command = build_command("/jobs/j_queue_base", submitted)
+    index = command.index("--base-branch")
+    assert command[index + 1] == "release/v2"
+
+
+def test_queue_run_refuses_dash_base_branch_before_job(project, monkeypatch):
+    server = ProtocolMCPServer(_protocol(["queue"]), str(project), mode_id="orchestrator")
+    monkeypatch.setattr("snodo.protocols.load_protocol", lambda path: SimpleNamespace(queue=object()))
+    started = []
+
+    class Manager:
+        def __init__(self, root):
+            started.append(root)
+
+    monkeypatch.setattr("snodo.jobs.JobManager", Manager)
+    with pytest.raises(MCPError, match="cannot start with a dash"):
+        server.call_tool("queue_run", {"mock": True, "base_branch": "--main"})
+    assert started == []

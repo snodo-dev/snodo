@@ -98,7 +98,13 @@ class QueueToolHandler:
         """Submit the same queue CLI operation as a background job."""
         from snodo.infrastructure.queue_store import QueueError, QueueStore
         from snodo.jobs import JobError, JobManager
+        from snodo.jobs.runner import base_branch_from_arguments
         from snodo.protocols import load_protocol
+
+        try:
+            base_branch = base_branch_from_arguments(arguments)
+        except ValueError as exc:
+            self._error(str(exc))
 
         queue_names = arguments.get("queues")
         all_queues = bool(arguments.get("all", False))
@@ -138,6 +144,8 @@ class QueueToolHandler:
             "mock": bool(arguments.get("mock", False)),
             "cwd": str(self.project_root),
         }
+        if base_branch is not None:
+            task_args["base_branch"] = base_branch
         try:
             job_id = JobManager(str(self.project_root)).submit(task_args)
         except (JobError, ValueError, OSError) as exc:
