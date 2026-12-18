@@ -12,7 +12,7 @@ from typing import Any, Optional
 
 from snodo.compiler.models import Protocol
 from snodo.core.interfaces import Task
-from snodo.tools.git import open_repo
+from snodo.tools.git import is_commit_sha, open_repo
 
 _logger = logging.getLogger(__name__)
 
@@ -167,35 +167,49 @@ def _plan_task_ids(project_root: str, plan_name: str) -> set[str]:
 
 
 def _commit_plan_record(project_root: str, plan_name: str) -> None:
-    """Commit only this plan's changed record directory without touching the index."""
+    """Commit this plan's record directory onto the branch that received the work.
+
+    The target is the pinned base branch, not whatever the operator happens to
+    have checked out. A commit base has no branch to receive the record, so do
+    not commit it onto an unrelated checkout.
+    """
     from git import Repo
-    from snodo.infrastructure.worktree import merge_lock
+    from snodo.infrastructure.worktree import _validate_ref, merge_lock
+    from snodo.tools.git import resolve_base_branch
 
     record_path = Path(".snodo") / "plans" / plan_name
     try:
+        base_ref = _validate_ref(resolve_base_branch(str(project_root)), "base ref")
+        if is_commit_sha(base_ref):
+            return
         with merge_lock(project_root):
             with Repo(project_root) as repo:
                 if not (Path(project_root) / record_path).is_dir():
                     return
+                try:
+                    active_branch = repo.active_branch.name
+                except Exception:
+                    active_branch = None
                 with tempfile.NamedTemporaryFile(prefix="snodo-plan-index-") as index:
                     env = {**os.environ, "GIT_INDEX_FILE": index.name}
-                    repo.git.read_tree("HEAD", env=env)
+                    repo.git.read_tree(base_ref, env=env)
                     repo.git.add("--", record_path.as_posix(), env=env)
                     tree = repo.git.write_tree(env=env)
-                    head = repo.head.commit.hexsha
+                    head = repo.commit(base_ref).hexsha
                     if tree == repo.git.rev_parse(f"{head}^{{tree}}"):
                         return
                     commit = repo.git.commit_tree(
                         tree, "-p", head, m="chore: record plan " + plan_name,
                         env=env,
                     ).strip()
-                    repo.git.update_ref("HEAD", commit, head)
+                    repo.git.update_ref(f"refs/heads/{base_ref}", commit, head)
                     try:
                         from snodo.infrastructure.branch_move_journal import record_move
-                        record_move(project_root, repo.active_branch.name, commit)
+                        record_move(project_root, base_ref, commit)
                     except Exception as journal_exc:
                         _logger.debug("Could not record plan-record branch move: %s", journal_exc)
-                    repo.git.reset("-q", "HEAD", "--", record_path.as_posix())
+                    if active_branch == base_ref:
+                        repo.git.reset("-q", "HEAD", "--", record_path.as_posix())
     except Exception as exc:
         print(
             f"Could not commit records for plan {plan_name}: {exc}",
@@ -313,13 +327,20 @@ def _merge_on_success(
                     repo.git.push(remote, f"{target_commit}:refs/heads/{branch}")
             print(f"✓ Pushed {branch} to {remote}")
             if delivery == "change_request":
+                from snodo.infrastructure.worktree import _base_ref
+                target_branch = _base_ref(project_root, None)
+                if is_commit_sha(target_branch):
+                    print(
+                        f"Skipped change request for {branch}: base {target_branch} is a "
+                        f"commit with no target branch, so the work stays on {branch} for a manual merge."
+                    )
+                    return result, False, branch
                 from snodo.providers.registry import detect_provider
                 provider = detect_provider(project_root, protocol_metadata)
                 from snodo.providers.local import LocalProvider
                 if isinstance(provider, LocalProvider):
                     raise RuntimeError("no code-host provider is configured; install/configure a provider plugin and its credentials")
                 with open_repo(str(Path(project_root))) as repo:
-                    target_branch = repo.active_branch.name
                     title, body = change_request_content or _change_request_content(repo, branch, task)
                 reference = provider.create_change_request(
                     branch, title, body,
@@ -358,9 +379,11 @@ def _merge_on_success(
                     "branch": branch, "error": message, "session_id": session_id,
                 })
             return 1, True, None
-        base_sha = _merge_target_sha(project_root, target_ref)
-
         try:
+            from snodo.infrastructure.worktree import _base_ref
+            effective_target = _base_ref(project_root, target_ref)
+            commit_target = is_commit_sha(effective_target)
+            base_sha = _merge_target_sha(project_root, effective_target)
             from git import Repo
             with Repo(project_root) as repo:
                 current_commit = repo.commit(branch).hexsha
@@ -369,6 +392,12 @@ def _merge_on_success(
                     branch, task, target_commit, session_id, audit_log,
                     action="merge",
                 )
+            if commit_target:
+                print(
+                    f"Base {effective_target} is a commit with no branch to merge into; "
+                    f"the work stays on {branch} and needs a manual merge."
+                )
+                return result, True, branch
             res = merge_task_branch(project_root, target_commit, target_ref=target_ref)
             if isinstance(res, tuple):
                 outcome, conflicting_paths = res
