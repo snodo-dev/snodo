@@ -30,6 +30,8 @@ from snodo.dashboard.widgets.gate_view import GateView, gate_row_key
 from snodo.dashboard.widgets.tile import StateChip
 from snodo.dashboard.widgets.delivery_view import DeliveryView
 from snodo.dashboard.widgets.stats_view import StatsView
+from snodo.config_view import get_config_view
+from snodo.dashboard.widgets.config_view import ConfigView
 
 
 class FilterScreen(ModalScreen[str | None]):
@@ -75,6 +77,7 @@ class NowApp(App[None]):
         Binding("4", "tab('gate')", "Gate", priority=True),
         Binding("a", "gate_all", "All send-backs", priority=True),
         Binding("5", "tab('stats')", "Stats", priority=True),
+        Binding("6", "tab('config')", "Config", priority=True),
         Binding("w", "window", "Window", priority=True),
         Binding("p", "next_project", "Project", priority=True),
         Binding("o", "open_task", "Open", priority=True),
@@ -117,6 +120,8 @@ class NowApp(App[None]):
         self._stats_last_requested = 0.0
         self._stats_request_id = 0
         self._stats_data: dict | None = None
+        self._config_request_id = 0
+        self._config_data: dict | None = None
         register_themes(self)
 
     def compose(self) -> ComposeResult:
@@ -134,6 +139,8 @@ class NowApp(App[None]):
                 yield GateView(id="history-view")
             with TabPane("Stats", id="stats"):
                 yield StatsView(id="stats-view")
+            with TabPane("Config", id="config"):
+                yield ConfigView(id="config-view")
         yield Static("Starting…", id="dashboard-status")
         yield Footer()
 
@@ -256,7 +263,7 @@ class NowApp(App[None]):
             except (TypeError, ValueError):
                 pass
         state = " · frozen" if self.frozen else ""
-        self._dashboard_query("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1-5 tabs  c recons  o open  s jump  r refresh  space freeze  ? help  q quit")
+        self._dashboard_query("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1-6 tabs  c recons  o open  s jump  r refresh  space freeze  ? help  q quit")
         if self._dashboard_query("#dashboard-tabs", TabbedContent).active == "plans":
             self._schedule_tab_focus("plans")
 
@@ -264,7 +271,7 @@ class NowApp(App[None]):
         status = self._dashboard_query("#dashboard-status", Static)
         text = status.render().plain.replace(" · frozen", "")
         if self.frozen:
-            text = text.replace("  ·  1-5 tabs", " · frozen  ·  1-5 tabs")
+            text = text.replace("  ·  1-6 tabs", " · frozen  ·  1-6 tabs")
         status.update(text)
 
     def action_tab(self, tab_id: str) -> None:
@@ -278,6 +285,8 @@ class NowApp(App[None]):
     def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
         if event.tabbed_content.id == "dashboard-tabs":
             self._schedule_tab_focus(event.pane.id)
+            if event.pane.id == "config" and self._config_data is None:
+                self._request_config()
 
     def _schedule_tab_focus(self, tab_id: str) -> None:
         def focus_plans() -> None:
@@ -382,6 +391,30 @@ class NowApp(App[None]):
     def _delivery_failed(self, request_id: int, message: str) -> None:
         if request_id == self._delivery_request_id and self._dashboard_query("#dashboard-tabs", TabbedContent).active == "delivery":
             self._dashboard_query("#delivery-view", DeliveryView).update(f"Delivery data unavailable: {message}")
+
+    def _request_config(self) -> None:
+        self._config_request_id += 1
+        self._start_background_request(self._run_config_request, self._config_request_id)
+
+    def _run_config_request(self, request_id: int) -> None:
+        try:
+            data = get_config_view()
+        except Exception:
+            self._call_from_request_thread(self._config_failed, request_id)
+        else:
+            self._call_from_request_thread(self._config_ready, request_id, data)
+
+    def _config_ready(self, request_id: int, data: dict) -> None:
+        if request_id != self._config_request_id:
+            return
+        self._config_data = data
+        self._dashboard_query("#config-view", ConfigView).update_data(data)
+
+    def _config_failed(self, request_id: int) -> None:
+        if request_id != self._config_request_id:
+            return
+        self._config_data = None
+        self._dashboard_query("#config-view", ConfigView).update_data({"available": False})
 
     def action_recons(self) -> None:
         if self.query_one("#dashboard-tabs", TabbedContent).active != "now":
@@ -547,6 +580,8 @@ class NowApp(App[None]):
         table.focus()
 
     def action_refresh(self) -> None:
+        if self._dashboard_query("#dashboard-tabs", TabbedContent).active == "config":
+            self._request_config()
         self._request_snapshot()
 
     def action_freeze(self) -> None:
