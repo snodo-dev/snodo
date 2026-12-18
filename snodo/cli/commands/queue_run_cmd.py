@@ -248,7 +248,8 @@ def _run_queue(store, queue_name, project_root, run_plan, run_args, protocol, mo
 
 
 def _plan_is_running(project_root: Path, plan: str) -> bool:
-    plan_status = project_root / ".snodo" / "plans" / plan / "status.json"
+    plan_dir = project_root / ".snodo" / "plans" / plan
+    plan_status = plan_dir / "status.json"
     try:
         tasks = json.loads(plan_status.read_text()).get("tasks", {})
         if any(
@@ -260,12 +261,49 @@ def _plan_is_running(project_root: Path, plan: str) -> bool:
     except (OSError, ValueError, TypeError, AttributeError):
         pass
     try:
-        from snodo.jobs import JobManager
+        from snodo.jobs import JobError, JobManager
 
-        return any(
-            job.get("plan") == plan and job.get("status") in {"queued", "running"}
-            for job in JobManager(str(project_root)).list_jobs()
-        )
+        manager = JobManager(str(project_root))
+        jobs_dir = manager.jobs_dir
+        if not jobs_dir.exists():
+            return False
+
+        # The plan's own record is the cutoff for jobs that could still be
+        # live: a job folder older than the last plan status write is
+        # historical. Directory metadata is cheap to read and lets us avoid
+        # opening task or state files for finished history. Do not use
+        # list_jobs(): its reconciliation probes processes and may rewrite
+        # state of unrelated jobs merely because they were displayed.
+        cutoff = None
+        for marker in (plan_status, plan_dir / "plan.yml", plan_dir):
+            try:
+                cutoff = marker.stat().st_mtime
+                break
+            except OSError:
+                continue
+
+        for entry in jobs_dir.iterdir():
+            if not entry.is_dir() or not entry.name.startswith("j_"):
+                continue
+            try:
+                if cutoff is not None:
+                    if entry.stat().st_mtime < cutoff:
+                        continue
+                    state_path = entry / "state.json"
+                    try:
+                        if state_path.stat().st_mtime < cutoff:
+                            continue
+                    except OSError:
+                        pass
+                task = manager._load_task(entry)
+                if not isinstance(task, dict) or task.get("plan_name") != plan:
+                    continue
+                state = manager._load_state(entry)
+            except (JobError, json.JSONDecodeError, OSError):
+                continue
+            if isinstance(state, dict) and state.get("status") in {"queued", "running"}:
+                return True
+        return False
     except (ValueError, OSError):
         return False
 
