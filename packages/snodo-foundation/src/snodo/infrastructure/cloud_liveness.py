@@ -353,6 +353,8 @@ def reset_liveness_state() -> None:
         _gate_cache["value"] = None
         _gate_cache["config"] = None
         _gate_cache["checked_at"] = 0.0
+    with _audit_cache_lock:
+        _audit_cache.clear()
 
 
 def _now_iso() -> str:
@@ -1411,13 +1413,53 @@ _ARM_COUNT = 0
 _INSTALL_LOCK = threading.Lock()
 
 
+#: Per-process audit-log cache for the delivery skip decision. Keyed by log
+#: path and validated by the file's identity/size/timestamps: an unchanged log
+#: is parsed once, while an append from this process or another writer moves
+#: the signature and forces a fresh load. Guards construction so concurrent
+#: liveness callers do not parse the same log twice.
+_audit_cache_lock = threading.Lock()
+_audit_cache: dict[str, tuple[tuple, Any]] = {}
+
+
+def _audit_file_signature(path: Path) -> tuple:
+    """Cheap change detector for one audit log file."""
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return ("missing",)
+    return (
+        stat.st_dev, stat.st_ino, stat.st_size,
+        stat.st_mtime_ns, stat.st_ctime_ns,
+    )
+
+
+def _delivery_audit_log(project_root: str) -> Any:
+    """The audit log backing the delivery skip check, parsed once per change."""
+    from snodo.infrastructure.audit import AuditLog
+
+    path = Path(project_root) / ".snodo" / "audit.log"
+    key = str(path)
+    signature = _audit_file_signature(path)
+    with _audit_cache_lock:
+        cached = _audit_cache.get(key)
+        if cached is not None and cached[0] == signature:
+            return cached[1]
+        try:
+            audit_log = AuditLog(key)
+        except Exception as exc:  # noqa: BLE001 — liveness is opportunistic
+            _logger.debug("liveness: could not inspect delivery policy: %s", exc)
+            return None
+        _audit_cache[key] = (signature, audit_log)
+        return audit_log
+
+
 def _delivery_skip_reason(project_root: str, session_id: str, *, include_mock: bool = False) -> Optional[str]:
     """Apply the shared run-level cloud-delivery exclusion to liveness."""
-    from snodo.infrastructure.audit import AuditLog
     from snodo.infrastructure.cloud_delivery import cloud_delivery_skip_reason
 
     try:
-        audit_log = AuditLog(str(Path(project_root) / ".snodo" / "audit.log"))
+        audit_log = _delivery_audit_log(project_root)
     except Exception as exc:  # noqa: BLE001 — liveness is opportunistic
         _logger.debug("liveness: could not inspect delivery policy: %s", exc)
         audit_log = None

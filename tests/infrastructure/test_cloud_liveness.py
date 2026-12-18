@@ -1480,3 +1480,83 @@ def test_successful_push_clears_liveness_failure_count(tmp_path):
     info = state.get_summary()["sess_recovered"]
     assert "liveness_failure_count" not in info
     assert "last_liveness_error" not in info
+
+
+# ------------------------------------------------------------------ #
+# Delivery skip decision reuses the parsed audit log (performance)
+# ------------------------------------------------------------------ #
+
+
+class TestDeliveryAuditCache:
+    def test_unchanged_log_is_parsed_once_across_calls(self, tmp_path, monkeypatch):
+        from snodo.infrastructure.audit import AuditLog
+
+        root = tmp_path / "cached"
+        log = AuditLog(
+            str(root / ".snodo" / "audit.log"), project_id="local:test",
+        )
+        log.append_event("session_started", {"session_id": "sess_cached"})
+
+        parses = []
+        real_load = AuditLog._load_existing_log
+
+        def counting_load(self):
+            parses.append(self.log_path)
+            return real_load(self)
+
+        monkeypatch.setattr(AuditLog, "_load_existing_log", counting_load)
+
+        assert cloud_liveness._delivery_skip_reason(str(root), "sess_cached") is None
+        assert cloud_liveness._delivery_skip_reason(str(root), "sess_cached") is None
+        assert len(parses) == 1
+
+    def test_event_appended_by_another_writer_is_seen_on_next_call(self, tmp_path):
+        from snodo.infrastructure.audit import AuditLog
+
+        root = tmp_path / "appended"
+        audit_path = str(root / ".snodo" / "audit.log")
+        AuditLog(audit_path, project_id="local:test").append_event(
+            "session_started", {"session_id": "sess_other"},
+        )
+        assert cloud_liveness._delivery_skip_reason(str(root), "sess_other") is None
+
+        # A separate AuditLog instance writes to the same file, standing in
+        # for a task job in another process of the same session.
+        AuditLog(audit_path, project_id="local:test").append_event(
+            "task_usage", {"session_id": "sess_other", "coder": "mock"},
+        )
+
+        assert cloud_liveness._delivery_skip_reason(
+            str(root), "sess_other",
+        ) == "mock coder run"
+
+    def test_cached_mock_run_still_suppresses_the_push(self, project):
+        root, _ = project
+        from snodo.infrastructure.audit import AuditLog
+
+        AuditLog(str(root / ".snodo" / "audit.log"), project_id="local:test123").append_event(
+            "task_usage", {"session_id": "sess_test_1", "coder": "mock"},
+        )
+        posts = _Posts()
+        with patch("httpx.post", posts):
+            assert cloud_liveness._delivery_skip_reason(
+                str(root), "sess_test_1",
+            ) == "mock coder run"
+            cloud_liveness.note_transition(str(root), session_id="sess_test_1")
+            cloud_liveness.note_transition(str(root), session_id="sess_test_1")
+            cloud_liveness.wait_for_pushes()
+        assert posts.calls == []
+
+    def test_unreadable_log_does_not_raise(self, tmp_path):
+        malformed = tmp_path / "malformed"
+        (malformed / ".snodo").mkdir(parents=True)
+        (malformed / ".snodo" / "audit.log").write_text("not json\n")
+        assert cloud_liveness._delivery_skip_reason(
+            str(malformed), "sess_broken",
+        ) is None
+
+        unreadable = tmp_path / "unreadable"
+        (unreadable / ".snodo" / "audit.log").mkdir(parents=True)
+        assert cloud_liveness._delivery_skip_reason(
+            str(unreadable), "sess_broken",
+        ) is None
