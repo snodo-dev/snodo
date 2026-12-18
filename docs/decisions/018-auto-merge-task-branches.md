@@ -68,3 +68,13 @@ checkout.
   `merge_failed_escalated`.
 - A conflicting auto-merge leaves a task branch and worktree behind for manual
   resolution — `snodo task list`/`snodo task abandon` already expose these.
+
+## Amendment — Configurable base branch (2026-12-18)
+
+The base branch is now selectable per project and per launch. `resolve_base_branch()` resolves a base in this order: a base pinned at launch, then the remote default (`origin/HEAD`), then `main`. A launch pin is set from the base branch launch option or from the protocol field `execution.base_branch`. This amendment explains why: running from a branch other than the remote default, and running against a fixed commit, were not possible.
+
+The accepted forms of a base are a branch name, `current` (the branch checked out at launch), and a commit sha. `current` and the chosen base are resolved once at launch and recorded, and the pin is fixed for the run.
+
+A run based on a commit sha has no branch to merge back into, so its result stays on the plan's integration branch for a manual merge. This is the commit-base consequence of allowing a fixed commit as the base.
+
+ADR 058's comparison of a task branch with the merge base of the task branch and the base branch remains true under this amendment: the resolved base is still the base branch for that comparison, whether it is a branch name or a commit sha.
