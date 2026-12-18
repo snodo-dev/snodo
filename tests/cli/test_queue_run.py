@@ -1,6 +1,7 @@
 """Tests for queue runner orchestration (ADR 053)."""
 
 import json
+import os
 import threading
 from types import SimpleNamespace
 
@@ -234,3 +235,87 @@ def test_named_queues_run_in_parallel(tmp_path, monkeypatch):
     monkeypatch.setattr("snodo.cli.commands.plan_run._run_plan", run)
     assert _queue_run(queues="default,other") == 0
     assert sorted(calls) == ["one", "two"]
+
+
+def test_plan_is_running_finds_running_job_of_plan(tmp_path):
+    from snodo.cli.commands.queue_run_cmd import _plan_is_running
+
+    plan_dir = tmp_path / ".snodo" / "plans" / "alpha"
+    plan_dir.mkdir(parents=True)
+    status = plan_dir / "status.json"
+    status.write_text(json.dumps({"tasks": {}}))
+    os.utime(status, (100, 100))
+
+    job_dir = tmp_path / ".snodo" / "jobs" / "j_running"
+    job_dir.mkdir(parents=True)
+    (job_dir / "task.json").write_text(json.dumps({"plan_name": "alpha"}))
+    (job_dir / "state.json").write_text(json.dumps({"status": "running"}))
+
+    assert _plan_is_running(tmp_path, "alpha") is True
+
+
+def test_plan_is_running_ignores_finished_job_and_other_plan(tmp_path):
+    from snodo.cli.commands.queue_run_cmd import _plan_is_running
+
+    plan_dir = tmp_path / ".snodo" / "plans" / "alpha"
+    plan_dir.mkdir(parents=True)
+    status = plan_dir / "status.json"
+    status.write_text(json.dumps({"tasks": {}}))
+    os.utime(status, (100, 100))
+
+    finished = tmp_path / ".snodo" / "jobs" / "j_finished"
+    finished.mkdir(parents=True)
+    (finished / "task.json").write_text(json.dumps({"plan_name": "alpha"}))
+    (finished / "state.json").write_text(json.dumps({"status": "completed"}))
+
+    other = tmp_path / ".snodo" / "jobs" / "j_other"
+    other.mkdir(parents=True)
+    (other / "task.json").write_text(json.dumps({"plan_name": "beta"}))
+    (other / "state.json").write_text(json.dumps({"status": "running"}))
+
+    assert _plan_is_running(tmp_path, "alpha") is False
+
+
+def test_plan_is_running_does_not_open_finished_job_state(tmp_path, monkeypatch):
+    from snodo.cli.commands.queue_run_cmd import _plan_is_running
+    from snodo.jobs import JobManager
+
+    plan_dir = tmp_path / ".snodo" / "plans" / "alpha"
+    plan_dir.mkdir(parents=True)
+    status = plan_dir / "status.json"
+    status.write_text(json.dumps({"tasks": {}}))
+    os.utime(status, (100, 100))
+
+    finished = tmp_path / ".snodo" / "jobs" / "j_finished"
+    finished.mkdir(parents=True)
+    (finished / "task.json").write_text(json.dumps({"plan_name": "alpha"}))
+    (finished / "state.json").write_text(json.dumps({"status": "completed"}))
+    os.utime(finished, (50, 50))
+
+    loaded = []
+    real_load_state = JobManager._load_state
+
+    def counting_load_state(self, job_dir):
+        loaded.append(job_dir.name)
+        return real_load_state(self, job_dir)
+
+    monkeypatch.setattr(JobManager, "_load_state", counting_load_state)
+
+    assert _plan_is_running(tmp_path, "alpha") is False
+    assert "j_finished" not in loaded
+
+
+def test_plan_is_running_status_shortcut_returns_before_jobs(tmp_path, monkeypatch):
+    from snodo.cli.commands.queue_run_cmd import _plan_is_running
+
+    plan_dir = tmp_path / ".snodo" / "plans" / "alpha"
+    plan_dir.mkdir(parents=True)
+    (plan_dir / "status.json").write_text(json.dumps({
+        "tasks": {"1.1_build": {"status": "in_progress"}},
+    }))
+
+    def fail_manager(*args, **kwargs):
+        raise AssertionError("status.json should short-circuit before jobs are read")
+
+    monkeypatch.setattr("snodo.jobs.JobManager", fail_manager)
+    assert _plan_is_running(tmp_path, "alpha") is True
