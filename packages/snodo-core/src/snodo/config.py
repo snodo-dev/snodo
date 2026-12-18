@@ -8,6 +8,7 @@ Manages user configuration stored at ~/.snodo/config.yml:
 - Key validation via liteLLM
 """
 
+import copy
 import os
 import re
 import shlex
@@ -15,6 +16,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import threading
 from fnmatch import fnmatchcase
 from contextlib import contextmanager
 from pathlib import Path
@@ -120,6 +122,10 @@ DEFAULT_CLOUD_LIVENESS_URL = "https://app.snodo.dev"
 DEFAULT_CLOUD_OAUTH_METADATA_URL = "https://mcp-auth.snodo.dev/.well-known/oauth-authorization-server"
 _cloud_model_credential_resolver = None
 _chatgpt_oauth_credential_resolver = None
+
+# In-memory parsed-config cache keyed by (path, mtime_ns, size).
+_config_cache: dict[tuple[str, int, int], dict] = {}
+_config_cache_lock = threading.Lock()
 
 
 def register_cloud_model_credential_resolver(resolver) -> None:
@@ -330,8 +336,16 @@ class ConfigManager:
             ConfigError: If config.yml uses the legacy ``api_keys`` format
                 instead of the ``providers`` section.
         """
-        if not self.config_path.exists():
-            return self._default_config()
+        try:
+            stat_result = os.stat(self.config_path)
+        except FileNotFoundError:
+            return copy.deepcopy(self._default_config())
+
+        key = (str(self.config_path), stat_result.st_mtime_ns, stat_result.st_size)
+        with _config_cache_lock:
+            cached = _config_cache.get(key)
+        if cached is not None:
+            return copy.deepcopy(cached)
 
         try:
             with open(self.config_path) as f:
@@ -349,6 +363,8 @@ class ConfigManager:
         # Ensure required keys exist
         data.setdefault("model", DEFAULT_MODEL)
         data.setdefault("engine", {"max_subtask_depth": 3, "max_session_age_days": 30, "token_ttl_seconds": 600})
+        with _config_cache_lock:
+            _config_cache[key] = copy.deepcopy(data)
         return data
 
     def _default_config(self) -> dict:
