@@ -14,10 +14,10 @@ snodo dashboard --web --root ~/Dev
 
 The dashboard listens on `127.0.0.1`, so it is available on this machine. It
 writes only `.snodo/protocol.yml` and backups beside it, from the Protocol view,
-after an explicit save or restore. The Now, Config, Delivery, Stats, Gates, and
-Plans views are read-only. Projects are found by scanning the root folders for
-a `.snodo/` directory. The selected roots are remembered in `web.yml` in your
-Snodo folder.
+after an explicit save or restore. The Now, Config, Delivery, Stats, Gates,
+Plans, and Orchestrator views are read-only. Projects are found by scanning the
+root folders for a `.snodo/` directory. The selected roots are remembered in
+`web.yml` in your Snodo folder.
 
 To show a specific set of project directories instead of scanning roots, pass
 them as a comma-separated list with `--projects`. Each directory must already
@@ -32,7 +32,7 @@ Without `--projects`, use `--root` to scan folders and remember those roots for
 later launches. `--projects` also works with the terminal dashboard; it cannot
 be combined with `--json`.
 
-The dashboard has seven views:
+The dashboard has eight views:
 
 - **Now** covers activity in the last 24 hours. Its page head shows how old the
   data is and provides a **Refetch** control. Six counter cards summarize
@@ -175,9 +175,27 @@ The dashboard has seven views:
   plan has no recorded task statuses, the task fraction is 0 / 0 and its bar is
   empty.
 
+- **Orchestrator** shows, for the selected project, the tools that a snodo
+  producer server offers for the initial mode of the protocol. Each tool lists
+  its name, its origin (granted by the mode, always present, or paired with a
+  work starting tool), and a note where one applies. The list includes
+  `validate_task`, which runs the validators and records a token, so it
+  describes what a server offers and contains tools with side effects. The
+  launch section shows the opencode launch contract for major versions 1 and 2
+  with placeholders, the confinement snodo applies to opencode task runs, the
+  name of the environment variable that carries it (`OPENCODE_CONFIG_CONTENT`),
+  and notes. It describes how a task coder is launched today and is marked
+  Proposed and illustrative. The view calls the read-only
+  `GET /api/orchestrator` route and starts no process. It does not start an
+  orchestrator; the decision to do so is open in
+  [ADR 068](decisions/068-dashboard-hosts-an-existing-agent-as-orchestrator.md).
+  The view never shows environment values, credentials, or absolute paths.
+
 The dashboard header identifies the project by name and Git remote. When the
 project id is itself the remote, that identity is shown only once. The read-only
-`GET /api/identity` route provides this header identity.
+`GET /api/identity` route provides this header identity. The read-only
+`GET /api/orchestrator` route provides the Orchestrator view's description for
+the selected project and starts no process.
 
 The read-only `GET /api/now/spec` route takes the query values `project`,
 `plan`, and `task`. It returns JSON with `project`, `plan`, `task`, and
