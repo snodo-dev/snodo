@@ -8,6 +8,15 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Record the web protocol editing changes in the changelog, including the editable execution and queue settings. Fixes #1856
+- Document the editable execution settings in the web Protocol view. Fixes #1855
+- Make the web Protocol view Execution section editable for max_retries, branch_ttl_days, max_recovery_depth, max_total_fix_attempts, branch_prefix, base_branch, parallel_runs and non_blocking. Fixes #1854
+- Count and save scalar drafts in the protocol save bar. Fixes #1853
+- Keep protocol execution and queue draft edits on the web page until saved. Fixes #1852
+- Accept bounded execution and queue scalar edits in protocol preview and save. Fixes #1851
+- Remove the duplicate protocol editor from the web package, keeping the single shared editor. Fixes #1850
+- Add a bounded scalar edit helper for protocol execution and queue settings. Fixes #1849
+- Return the configured base_branch from the web Protocol view. Fixes #1848
 
 ## [0.35.0] — 2026-12-18
 - Record the bookkeeping for this release: queue startup (#1812), base_branch changelog (#1827), ready-probe changelog (#1829), config-view changelog (#1838), protocol tab changelog (#1844), and the Proposed decision records for a dashboard orchestrator agent (#1845) and dashboard config editing (#1846).
