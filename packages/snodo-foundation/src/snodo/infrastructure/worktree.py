@@ -121,6 +121,29 @@ def _branch_exists(project_root: str, branch: str) -> bool:
         return False
 
 
+def _validate_ref(value: str, label: str = "ref") -> str:
+    """Refuse option-like refs before they reach git as a separate argument."""
+    if not isinstance(value, str) or not value or value.startswith("-"):
+        from snodo.tools.git import GitError
+
+        raise GitError(f"Invalid {label}: {value!r}")
+    return value
+
+
+def _base_ref(project_root: str, target_ref: Optional[str] = None) -> str:
+    """Return a validated explicit target, or the shared resolver result.
+
+    The value may be a branch name or a commit; callers resolve it through
+    ``repo.commit`` or pass it to git's ``--merged`` query, which accepts
+    commit-ish targets. An option-like value never reaches git.
+    """
+    if target_ref:
+        return _validate_ref(target_ref, "target ref")
+    from snodo.tools.git import resolve_base_branch
+
+    return _validate_ref(resolve_base_branch(project_root), "base ref")
+
+
 def task_worktree_branch(path: str) -> str:
     """Return the branch checked out by a task worktree."""
     from snodo.tools.git import open_repo
@@ -576,6 +599,8 @@ def create_worktree(
     wt_path, resolved_branch = _task_identity(project_root, task_id, spec, plan_name)
     branch_name = branch or resolved_branch
     base_branch = base or resolve_base_branch(project_root)
+    _validate_ref(branch_name, "branch name")
+    _validate_ref(base_branch, "base ref")
     # Retrying must not erase work from a halted attempt. This also covers the
     # legacy plan identity; the selected path is the task's durable workspace.
     if wt_path.exists():
@@ -834,21 +859,43 @@ def merge_task_branch(
 ) -> Tuple[str, List[str]]:
     """Merge *branch* into the resolved base branch.
 
+    The target must be a branch: a commit has no branch to move, so merging
+    into a commit is refused and the work stays on its branch for a manual
+    merge.
+
     Returns:
         Tuple of ``(status, conflicting_paths)`` where status is ``"merged"`` or
         ``"conflict"`` (the merge is aborted and the source branch/worktree are left
         intact).
 
     Raises:
-        GitError: on any other git failure.
+        GitError: on any other git failure, including a commit target.
     """
     from snodo.tools.git import (
-        GitMCP, MergeConflictError, open_repo, resolve_base_branch,
+        GitError, GitMCP, MergeConflictError, open_repo,
     )
 
+    _validate_ref(branch, "branch name")
+    base_branch = _base_ref(project_root, target_ref)
+    with open_repo(project_root) as repo:
+        if base_branch not in repo.heads:
+            try:
+                target_sha = repo.commit(base_branch).hexsha
+            except Exception:
+                target_sha = None
+            if target_sha is not None:
+                label = (
+                    target_sha
+                    if base_branch == target_sha
+                    else f"{base_branch} ({target_sha})"
+                )
+                raise GitError(
+                    f"Cannot merge branch {branch!r} into commit {label}: "
+                    "a commit has no branch to move, so the work stays on "
+                    "its branch for a manual merge."
+                )
     with merge_lock(project_root):
         git = GitMCP(project_root)
-        base_branch = target_ref or resolve_base_branch(project_root)
         try:
             with open_repo(project_root) as repo:
                 previous_head = repo.commit(base_branch).hexsha
@@ -873,6 +920,7 @@ def merge_task_branch(
 
 def delete_task_branch(project_root: str, branch: str) -> None:
     """Delete the task branch (best-effort, after a successful merge)."""
+    _validate_ref(branch, "branch name")
     with merge_lock(project_root):
         try:
             from git import GitCommandError
@@ -941,9 +989,9 @@ def delete_merged_task_branches(
     """
     deleted: List[str] = []
     with merge_lock(project_root):
+        base = _base_ref(project_root, target_ref)
         try:
-            from snodo.tools.git import open_repo, resolve_base_branch
-            base = target_ref or resolve_base_branch(project_root)
+            from snodo.tools.git import open_repo
             with open_repo(project_root) as repo:
                 try:
                     raw = repo.git.branch("--merged", base)
@@ -980,15 +1028,16 @@ def task_branch_is_merged(
     plan_name: Optional[str] = None,
     target_ref: Optional[str] = None,
 ) -> Optional[bool]:
-    """Whether *task_id*'s branch is already contained in the base branch.
+    """Whether *task_id*'s branch is already contained in the target.
 
-    Ground truth is the repository — the branch's tip and its relationship to
-    the resolved base branch — not the plan's status record, which is exactly
-    the thing that can be stale (an operator may merge the branch by hand and
-    leave ``unmerged`` behind). Returns:
+    The target may be a branch name or a commit. Ground truth is the
+    repository — the branch's tip and its relationship to the resolved target —
+    not the plan's status record, which is exactly the thing that can be stale
+    (an operator may merge the branch by hand and leave ``unmerged`` behind).
+    Returns:
 
-    * ``True``  — the branch exists and its tip is an ancestor of the base tip.
-    * ``False`` — the branch exists and its tip is not contained in the base.
+    * ``True``  — the branch exists and its tip is an ancestor of the target.
+    * ``False`` — the branch exists and its tip is not contained in the target.
     * ``None``  — the branch does not exist, or git cannot answer. Callers
       keep their existing behaviour rather than treating an unreadable
       repository as a merge.
@@ -996,11 +1045,11 @@ def task_branch_is_merged(
     "No branch" is deliberately not folded into "not merged": a task with no
     branch at all is unaffected by this check.
     """
-    from snodo.tools.git import open_repo, resolve_base_branch
+    from snodo.tools.git import open_repo
 
     _, branch = _task_identity(project_root, task_id, spec, plan_name)
+    base = _base_ref(project_root, target_ref)
     try:
-        base = target_ref or resolve_base_branch(project_root)
         with open_repo(project_root) as repo:
             # A plan task may have been merged under either its plan-scoped
             # branch (current identity) or the exact legacy branch (older
@@ -1088,19 +1137,22 @@ def list_worktrees(project_root: str) -> list:
     return [identifier for _, identifier in entries]
 
 
-def list_task_branches(project_root: str) -> Tuple[bool, dict]:
+def list_task_branches(
+    project_root: str, target_ref: Optional[str] = None
+) -> Tuple[bool, dict]:
     """Return (git_available, task_branches) for all task/* branches in project_root.
 
     task_branches maps branch task_id/prefix to {name, commit_date, is_merged}.
-    Containment in the resolved base branch is evaluated as ground truth via git.
+    Containment in the resolved target (a branch or a commit) is evaluated as
+    ground truth via git.
     """
     from datetime import datetime, timezone
-    from snodo.tools.git import GitMCP, resolve_base_branch
+    from snodo.tools.git import GitMCP
 
+    base_branch = _base_ref(project_root, target_ref)
     git_task_branches: dict = {}
     try:
         git = GitMCP(project_root)
-        base_branch = resolve_base_branch(project_root)
         git_merged_branches = set()
         try:
             raw = git.repo.git.branch("--merged", base_branch)
@@ -1162,17 +1214,20 @@ def task_branch_has_no_changes(
     task_id: str,
     spec: str = "",
     plan_name: Optional[str] = None,
+    target_ref: Optional[str] = None,
 ) -> bool:
-    """True when the task branch HEAD matches the base branch commit (no diff produced)."""
+    """True when the task branch HEAD matches the target branch or commit."""
+    base = _base_ref(project_root, target_ref)
     try:
-        from snodo.tools.git import open_repo, resolve_base_branch
+        from snodo.tools.git import open_repo
         _, branch = _task_identity(project_root, task_id, spec, plan_name)
         with open_repo(str(Path(project_root))) as repo:
-            base = resolve_base_branch(project_root)
-            return bool(
-                branch in repo.heads
-                and base in repo.heads
-                and repo.heads[branch].commit == repo.heads[base].commit
-            )
+            if branch not in repo.heads:
+                return False
+            try:
+                base_commit = repo.commit(base)
+            except Exception:
+                return False
+            return repo.heads[branch].commit == base_commit
     except Exception:
         return False

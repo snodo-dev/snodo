@@ -895,3 +895,230 @@ def test_branch_journal_write_failure_does_not_fail_delivery(repo, monkeypatch):
 
     assert merge_task_branch(str(repo), branch) == ("merged", [])
     assert (repo / "journal-failure.txt").exists()
+
+
+# === commit bases ===
+
+def _rev_parse(root: Path, ref: str) -> str:
+    return subprocess.check_output(
+        ["git", "rev-parse", ref], cwd=root, text=True,
+    ).strip()
+
+
+def _commit_on_new_branch(root: Path, branch: str, filename: str) -> str:
+    subprocess.run(["git", "checkout", "-qb", branch], cwd=root, check=True)
+    (root / filename).write_text("work\n")
+    subprocess.run(["git", "add", filename], cwd=root, check=True)
+    subprocess.run(["git", "commit", "-qm", "work"], cwd=root, check=True)
+    subprocess.run(["git", "checkout", "-q", "main"], cwd=root, check=True)
+    return _rev_parse(root, branch)
+
+
+def test_create_worktree_from_commit_base(tmp_path):
+    root = tmp_path / "proj"
+    root.mkdir()
+    _init_repo_on_main(root)
+    base = _rev_parse(root, "HEAD")
+    (root / "later.txt").write_text("later\n")
+    subprocess.run(["git", "add", "later.txt"], cwd=root, check=True)
+    subprocess.run(["git", "commit", "-qm", "later"], cwd=root, check=True)
+
+    wt = create_worktree(
+        str(root), "task_commit", "start at commit", base=base,
+    )
+
+    assert wt.exists()
+    assert not (wt / "later.txt").exists()
+    branch = task_branch_name("task_commit", "start at commit")
+    assert _rev_parse(root, branch) == base
+
+
+def test_reuse_worktree_keeps_original_commit_start_point(tmp_path, monkeypatch):
+    root = tmp_path / "proj"
+    root.mkdir()
+    _init_repo_on_main(root)
+    base = _rev_parse(root, "HEAD")
+    wt = create_worktree(
+        str(root), "task_reuse_commit", "keep start", base=base,
+    )
+    branch = task_branch_name("task_reuse_commit", "keep start")
+    (root / "later.txt").write_text("later\n")
+    subprocess.run(["git", "add", "later.txt"], cwd=root, check=True)
+    subprocess.run(["git", "commit", "-qm", "later"], cwd=root, check=True)
+    monkeypatch.setenv("SNODO_BASE_BRANCH", "main")
+
+    reused = create_worktree(str(root), "task_reuse_commit", "keep start")
+
+    assert reused == wt
+    assert _rev_parse(root, branch) == base
+
+
+def test_reuse_branch_keeps_original_commit_start_point(tmp_path, monkeypatch):
+    root = tmp_path / "proj"
+    root.mkdir()
+    _init_repo_on_main(root)
+    base = _rev_parse(root, "HEAD")
+    wt = create_worktree(
+        str(root), "task_reuse_branch", "keep branch start", base=base,
+    )
+    branch = task_branch_name("task_reuse_branch", "keep branch start")
+    subprocess.run(["git", "worktree", "remove", "--force", str(wt)], cwd=root, check=True)
+    (root / "later.txt").write_text("later\n")
+    subprocess.run(["git", "add", "later.txt"], cwd=root, check=True)
+    subprocess.run(["git", "commit", "-qm", "later"], cwd=root, check=True)
+    monkeypatch.setenv("SNODO_BASE_BRANCH", "main")
+
+    reused = create_worktree(str(root), "task_reuse_branch", "keep branch start")
+
+    assert reused == wt
+    assert reused.exists()
+    assert _rev_parse(root, branch) == base
+
+
+def test_merged_check_against_commit_target(tmp_path, monkeypatch):
+    from snodo.infrastructure.worktree import task_branch_is_merged
+
+    root = tmp_path / "proj"
+    root.mkdir()
+    _init_repo_on_main(root)
+    base = _rev_parse(root, "HEAD")
+    branch = _make_task_branch_with_work(root)
+
+    # A branch with work off the commit is not merged into that commit.
+    assert task_branch_is_merged(
+        str(root), "1.1_x", "Add feature", target_ref=base,
+    ) is False
+
+    subprocess.run(["git", "merge", "-q", "--no-ff", "-m", "merge", branch], cwd=root, check=True)
+    merge_commit = _rev_parse(root, "HEAD")
+    monkeypatch.setenv("SNODO_BASE_BRANCH", merge_commit)
+
+    assert task_branch_is_merged(str(root), "1.1_x", "Add feature") is True
+
+
+def test_list_task_branches_against_commit_target(tmp_path, monkeypatch):
+    from snodo.infrastructure.worktree import list_task_branches
+
+    root = tmp_path / "proj"
+    root.mkdir()
+    _init_repo_on_main(root)
+    merged = task_branch_name("1.1_merged", "Merged task")
+    _commit_on_new_branch(root, merged, "merged.txt")
+    subprocess.run(["git", "merge", "-q", "--no-ff", "-m", "merge", merged], cwd=root, check=True)
+    target = _rev_parse(root, "HEAD")
+    unmerged = task_branch_name("2.2_unmerged", "Unmerged task")
+    _commit_on_new_branch(root, unmerged, "unmerged.txt")
+    monkeypatch.setenv("SNODO_BASE_BRANCH", target)
+
+    available, branches = list_task_branches(str(root))
+
+    assert available
+    assert branches["1.1_merged"]["is_merged"] is True
+    assert branches["2.2_unmerged"]["is_merged"] is False
+
+
+def test_empty_change_check_against_commit_target(tmp_path, monkeypatch):
+    from snodo.infrastructure.worktree import task_branch_has_no_changes
+
+    root = tmp_path / "proj"
+    root.mkdir()
+    _init_repo_on_main(root)
+    base = _rev_parse(root, "HEAD")
+    wt = create_worktree(
+        str(root), "task_empty_commit", "empty task", base=base,
+    )
+    monkeypatch.setenv("SNODO_BASE_BRANCH", base)
+
+    assert task_branch_has_no_changes(
+        str(root), "task_empty_commit", "empty task",
+    ) is True
+
+    (wt / "work.txt").write_text("work\n")
+    subprocess.run(["git", "add", "work.txt"], cwd=wt, check=True)
+    subprocess.run(["git", "commit", "-qm", "work"], cwd=wt, check=True)
+
+    assert task_branch_has_no_changes(
+        str(root), "task_empty_commit", "empty task",
+    ) is False
+
+
+def test_cleanup_merged_branches_against_commit_target(tmp_path, monkeypatch):
+    from snodo.infrastructure.worktree import delete_merged_task_branches
+
+    root = tmp_path / "proj"
+    root.mkdir()
+    _init_repo_on_main(root)
+    merged = task_branch_name("1.1_merged", "Merged task")
+    _commit_on_new_branch(root, merged, "merged.txt")
+    subprocess.run(["git", "merge", "-q", "--no-ff", "-m", "merge", merged], cwd=root, check=True)
+    target = _rev_parse(root, "HEAD")
+    unmerged = task_branch_name("2.2_unmerged", "Unmerged task")
+    _commit_on_new_branch(root, unmerged, "unmerged.txt")
+    monkeypatch.setenv("SNODO_BASE_BRANCH", target)
+
+    assert delete_merged_task_branches(str(root), "1.1_merged") == [merged]
+    assert delete_merged_task_branches(str(root), "2.2_unmerged") == []
+
+    branches = _branches(root)
+    assert merged not in branches
+    assert unmerged in branches
+
+
+def test_merge_into_commit_target_is_refused_without_changes(tmp_path):
+    root = tmp_path / "proj"
+    root.mkdir()
+    _init_repo_on_main(root)
+    base = _rev_parse(root, "HEAD")
+    branch = _make_task_branch_with_work(root)
+    branch_head = _rev_parse(root, branch)
+    main_head = _rev_parse(root, "main")
+
+    with pytest.raises(GitError) as excinfo:
+        merge_task_branch(str(root), branch, target_ref=base)
+
+    message = str(excinfo.value)
+    assert base in message
+    assert "stays on its branch" in message
+    assert "manual merge" in message
+    assert _rev_parse(root, branch) == branch_head
+    assert _rev_parse(root, "main") == main_head
+    assert _current_branch(root) == "main"
+    assert branch in _branches(root)
+    assert not (root / ".git" / "snodo-branch-move-journal.jsonl").exists()
+    assert not (root / ".snodo").exists()
+    assert subprocess.check_output(
+        ["git", "status", "--porcelain"], cwd=root, text=True,
+    ) == ""
+
+
+def test_merge_into_pinned_commit_base_is_refused(tmp_path, monkeypatch):
+    root = tmp_path / "proj"
+    root.mkdir()
+    _init_repo_on_main(root)
+    base = _rev_parse(root, "HEAD")
+    branch = _make_task_branch_with_work(root)
+    monkeypatch.setenv("SNODO_BASE_BRANCH", base)
+
+    with pytest.raises(GitError) as excinfo:
+        merge_task_branch(str(root), branch)
+
+    assert base in str(excinfo.value)
+    assert "manual merge" in str(excinfo.value)
+    assert branch in _branches(root)
+
+
+def test_worktree_helpers_refuse_option_like_target_ref(tmp_path):
+    from snodo.infrastructure.worktree import (
+        delete_merged_task_branches, list_task_branches, task_branch_is_merged,
+    )
+
+    root = tmp_path / "proj"
+    root.mkdir()
+    _init_repo_on_main(root)
+
+    with pytest.raises(GitError, match="target ref"):
+        task_branch_is_merged(str(root), "1.1_x", "spec", target_ref="--all")
+    with pytest.raises(GitError, match="target ref"):
+        delete_merged_task_branches(str(root), "1.1_x", target_ref="-D")
+    with pytest.raises(GitError, match="target ref"):
+        list_task_branches(str(root), target_ref="--merged")
