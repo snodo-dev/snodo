@@ -4,6 +4,7 @@
   const state = {
     original: null,
     validators: [],
+    scalars: {},
     openValidator: null,
     data: null,
     project: "",
@@ -20,6 +21,49 @@
 
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+  const INT_FIELDS = new Set(["max_retries", "branch_ttl_days", "max_recovery_depth", "max_total_fix_attempts", "parallel_runs"]);
+  const STRING_FIELDS = new Set(["branch_prefix", "base_branch"]);
+
+  function scalarValue(field, value) {
+    if (STRING_FIELDS.has(field) && value === "") return null;
+    if (INT_FIELDS.has(field) && typeof value === "string" && value.trim() !== "") {
+      const number = Number(value);
+      if (Number.isFinite(number)) return number;
+    }
+    return value;
+  }
+
+  function originalScalar(section, field) {
+    const execution = state.original.execution || {};
+    if (section === "execution") return execution[field];
+    if (section === "queue") return field in execution ? execution[field] : (state.original.queue || {})[field];
+    return undefined;
+  }
+
+  function scalarChanges() {
+    const edits = [];
+    for (const [key, raw] of Object.entries(state.scalars)) {
+      const dot = key.indexOf(".");
+      if (dot < 0) continue;
+      const section = key.slice(0, dot);
+      const field = key.slice(dot + 1);
+      const value = scalarValue(field, raw);
+      const before = originalScalar(section, field);
+      if (value === before || (value == null && before == null)) continue;
+      edits.push({ section, field, value });
+    }
+    return edits;
+  }
+
+  function setScalar(key, value) {
+    state.scalars[key] = value;
+    notify();
+  }
+
+  function clearScalars() {
+    state.scalars = {};
+    notify();
+  }
 
   function changes() {
     if (!state.original) return [];
@@ -32,6 +76,7 @@
         if (!equal(row[key], before[key])) edits.push({ validator_id: row.id, [field]: clone(row[key]) });
       }
     }
+    edits.push(...scalarChanges());
     return edits;
   }
 
@@ -172,6 +217,7 @@
       state.data = result;
       state.original = clone(result);
       state.validators = clone(result.validators || []);
+      state.scalars = {};
       state.openValidator = null;
       state.loaded = true;
       backupsNotice = result.backup ? `Restored ${item.name}. The previous file was saved as ${result.backup}.` : `Restored ${item.name}. Commit and push when ready.`;
@@ -190,6 +236,7 @@
     state.data = data;
     state.original = clone(data);
     state.validators = clone(data.validators || []);
+    state.scalars = {};
     state.openValidator = null;
     state.loaded = true;
     notify();
@@ -255,7 +302,7 @@
     }
   }
 
-  window.snodoProtocol = { state, changes, isChanged, subscribe, notify, registerRenderer, renderHead };
+  window.snodoProtocol = { state, changes, isChanged, subscribe, notify, registerRenderer, renderHead, setScalar, clearScalars };
   window.snodoViews = window.snodoViews || {};
   window.snodoViews.protocol = renderView;
 })();
