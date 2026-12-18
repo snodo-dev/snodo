@@ -29,9 +29,9 @@ from snodo.tools.shell import ShellMCP
 from snodo.mcp.pr import PrMCP
 from snodo.mcp.planner import PlannerMCP
 from snodo.mcp.tools import (
-    TOOL_REGISTRY, MODE_TOOL_MAP, PROJECT_DIAGNOSTIC_TOOLS,
-    WORK_STARTING_TOOLS, unknown_capability_warnings,
+    TOOL_REGISTRY, MODE_TOOL_MAP, unknown_capability_warnings,
 )
+from snodo.mcp.tool_resolution import resolve_tool_names
 from snodo.mcp.job_handlers import JobToolHandler
 from snodo.mcp.model_handlers import ModelToolHandler
 from snodo.mcp.decision_handlers import DecisionToolHandler
@@ -263,45 +263,11 @@ class ProtocolMCPServer:
         Returns:
             Dict of tool_name -> tool schema for all available tools.
         """
-        tools: Dict[str, dict] = {}
-
         mode_id = self.mode_id or self._active_mode()
-        mode = self.protocol.get_mode(mode_id)
-        if mode is None:
+        resolved = resolve_tool_names(self.protocol, mode_id)
+        if resolved is None:
             raise MCPError(f"Mode not found in protocol: {mode_id}")
-        modes = [mode]
-
-        for mode in modes:
-            for proto_tool in mode.tools:  # type: ignore[union-attr]
-                concrete_names = MODE_TOOL_MAP.get(proto_tool, [])
-                for name in concrete_names:
-                    if name in TOOL_REGISTRY and name not in tools:
-                        tools[name] = TOOL_REGISTRY[name]
-
-        # Always include validate_task (meta-tool: runs the pre-execute
-        # quorum; a pass records the single-use token dispatch consumes)
-        tools["validate_task"] = TOOL_REGISTRY["validate_task"]
-
-        # Project diagnostics are read-only, like guide, and are available in
-        # every mode so an orchestrator can understand the project before acting.
-        for name in PROJECT_DIAGNOSTIC_TOOLS:
-            tools[name] = TOOL_REGISTRY[name]
-
-        # The planning surface and the job surface are one surface: a
-        # server that can start work must be able to report on it. Enforced
-        # here, after every grant is resolved, so the pairing cannot be
-        # broken by a protocol whose modes never say "dispatch" (a real
-        # project shipped a server that handed out a job_id and withheld
-        # every tool that could ask after it — the orchestrator read
-        # .snodo/jobs/<id>/ files off disk to cope). Only read-only
-        # observers travel; no mutating tool is granted to a mode that does
-        # not hold it.
-        for starter, observers in WORK_STARTING_TOOLS.items():
-            if starter in tools:
-                for name in observers:
-                    tools[name] = TOOL_REGISTRY[name]
-
-        return tools
+        return {name: TOOL_REGISTRY[name] for name, _ in resolved}
 
     def get_tools(self) -> List[dict]:
         """Return MCP tool list for tools/list response.
