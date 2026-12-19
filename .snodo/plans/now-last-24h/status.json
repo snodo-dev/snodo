@@ -1,0 +1,33 @@
+{
+  "tasks": {
+    "1.1_counters-read-jobs-once": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8328414129412140"
+    },
+    "2.1_counters-commits-in-window": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f5cd073a7bc1d065"
+    },
+    "3.1_now-read-budget-test": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f4bc67e7a38cdf79"
+    },
+    "4.1_changelog-now-window": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "05ba175c4a9de80f"
+    }
+  },
+  "integration": {
+    "branch": "plan/now-last-24h/integration",
+    "base_sha": "65c71237694713b5bd6cff9f44b26f0e8fe475a0",
+    "base_branch": "main"
+  }
+}

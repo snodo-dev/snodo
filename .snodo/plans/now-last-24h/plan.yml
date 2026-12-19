@@ -1,0 +1,23 @@
+intent: Make the dashboard's Now tab load quickly on a project with a long history
+  by reading only what the last 24 hours need, with the same payload as today.
+name: now-last-24h
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_counters-read-jobs-once
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_counters-commits-in-window
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_now-read-budget-test
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog-now-window
