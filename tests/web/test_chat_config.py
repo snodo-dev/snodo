@@ -19,7 +19,6 @@ SECRET_LIKE_KEYS = (
     "credential",
     "auth",
     "env",
-    "environment",
     "apikey",
 )
 
@@ -42,6 +41,9 @@ def _expected_config(root: str) -> dict:
                     "type": "local",
                     "command": list(EXPECTED_COMMAND),
                     "cwd": root,
+                    "codemode": False,
+                    "timeout": {"execution": 1_800_000},
+                    "environment": {"SNODO_CHAT_ASK": "1"},
                 },
             },
         },
@@ -106,6 +108,9 @@ def test_mutating_a_result_does_not_change_later_results(tmp_path) -> None:
     first["tools"]["session_move"] = True
     first["mcp"]["servers"]["snodo"]["command"].append("--extra")
     first["mcp"]["servers"]["snodo"]["cwd"] = "/somewhere/else"
+    first["mcp"]["servers"]["snodo"]["environment"]["SNODO_CHAT_ASK"] = "0"
+    first["mcp"]["servers"]["snodo"]["codemode"] = True
+    first["mcp"]["servers"]["snodo"]["timeout"]["execution"] = 1
     first["model"] = "other/model"
 
     second = build_chat_config(tmp_path, "provider/model")
@@ -145,3 +150,22 @@ def test_only_the_caller_project_root_path_appears(tmp_path) -> None:
 
     assert config["mcp"]["servers"]["snodo"]["cwd"] == relative_root
     assert str(tmp_path) not in json.dumps(config)
+
+
+def test_snodo_entry_offers_named_tools_with_long_timeout_and_one_env(tmp_path) -> None:
+    entry = build_chat_config(tmp_path)["mcp"]["servers"]["snodo"]
+
+    assert entry["codemode"] is False
+    assert entry["timeout"] == {"execution": 1_800_000}
+    assert entry["environment"] == {"SNODO_CHAT_ASK": "1"}
+    assert list(entry["environment"]) == ["SNODO_CHAT_ASK"]
+    assert entry["command"] == EXPECTED_COMMAND
+    assert entry["cwd"] == str(tmp_path)
+
+
+def test_snodo_entry_keeps_permissions_while_offering_ordinary_tools(tmp_path) -> None:
+    config = build_chat_config(tmp_path)
+
+    assert config["mcp"]["servers"]["snodo"]["codemode"] is False
+    assert config["permission"]["question"] == "deny"
+    assert config["permission"]["bash"] == "ask"
