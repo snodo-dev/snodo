@@ -19,7 +19,7 @@
       "spec_hash": "f4bc67e7a38cdf79"
     },
     "4.1_changelog-now-window": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "05ba175c4a9de80f"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/now-last-24h/integration",
-    "base_sha": "99cb514cb2d79de833691baf668fc258c7dd0f9b",
+    "base_sha": "20308d03c433b0c617c2a4a5c5c22141f5a07b29",
     "base_branch": "main"
   }
 }
