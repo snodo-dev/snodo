@@ -37,13 +37,13 @@
       "spec_hash": "4ae88e9ab65ecbed"
     },
     "4.1_chat-static-tests": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "37d09cad283a43fc"
     },
     "4.2_chat-ui-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "7d06d1c041835ef5"
@@ -57,7 +57,7 @@
   },
   "integration": {
     "branch": "plan/orch-chat-ui/integration",
-    "base_sha": "71eb5dd31728733190a8b711b5d32dee96a39f7e",
+    "base_sha": "9818a1e32e34792148c80a2102334d9b59b935ad",
     "base_branch": "main"
   }
 }
