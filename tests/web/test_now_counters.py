@@ -133,3 +133,37 @@ def test_recon_counters_use_started_and_completed_window_and_effective_state(tmp
     result = project_now_counters(project, NOW)
 
     assert result["recons"] == {"count": 3, "running": 1, "completed": 1}
+
+
+def test_job_records_are_read_once_not_once_per_plan(tmp_path: Path, monkeypatch) -> None:
+    project = tmp_path / "project"
+    _repo(project)
+    jobs_dir = project / ".snodo" / "jobs"
+    for index in range(24):
+        _job(project, f"old-job-{index}", f"old-task-{index}", "completed",
+             NOW - 3 * 86400, f"plan-{index % 3}")
+    for index in range(3):
+        plan = _plan(project, f"plan-{index}", {f"old-task-{index}": "completed"}, [])
+        os.utime(plan / "status.json", (NOW - 3 * 86400, NOW - 3 * 86400))
+
+    opened: list[Path] = []
+    original_open = Path.open
+
+    def counting_open(path: Path, *args, **kwargs):
+        if jobs_dir in path.parents and path.name in {"state.json", "task.json"}:
+            opened.append(path)
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", counting_open)
+
+    project_now_counters(project, NOW)
+    assert len(opened) == 2 * 24
+    assert len(set(opened)) == len(opened)
+
+    opened.clear()
+    for index in range(3, 12):
+        plan = _plan(project, f"plan-{index}", {}, [])
+        os.utime(plan / "status.json", (NOW - 3 * 86400, NOW - 3 * 86400))
+    project_now_counters(project, NOW)
+    assert len(opened) == 2 * 24
+    assert len(set(opened)) == len(opened)

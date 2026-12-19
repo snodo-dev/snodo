@@ -56,6 +56,7 @@ def project_now_counters(project_path: str | Path, now: datetime | float) -> dic
         queues_data = _read_json(queue_file) if queue_file.exists() else None
         queue_map = queues_data if isinstance(queues_data, dict) else {}
         plan_dirs = [p for p in plans_dir.iterdir() if p.is_dir()] if plans_dir.is_dir() else []
+        plan_names = {plan.name for plan in plan_dirs}
         recent_plans: set[str] = set()
         task_statuses: Counter[str] = Counter()
         all_tasks: dict[str, tuple[str, str]] = {}
@@ -67,31 +68,47 @@ def project_now_counters(project_path: str | Path, now: datetime | float) -> dic
                 for task_id, entry in tasks.items():
                     status = entry if isinstance(entry, str) else (entry.get("status") if isinstance(entry, dict) else None)
                     all_tasks[f"{plan.name}:{task_id}"] = (plan.name, status) if isinstance(status, str) else (plan.name, "")
-            moved = False
             try:
-                moved = status_path.stat().st_mtime >= cutoff
+                if status_path.stat().st_mtime >= cutoff:
+                    recent_plans.add(plan.name)
             except OSError:
                 pass
-            for job in (snodo / "jobs").iterdir() if (snodo / "jobs").is_dir() else ():
-                state = _read_json(job / "state.json") if job.is_dir() else None
-                task = _read_json(job / "task.json") if job.is_dir() else None
+
+        outside_tasks: dict[str, str] = {}
+        if plan_dirs:
+            jobs_dir = snodo / "jobs"
+            for job in jobs_dir.iterdir() if jobs_dir.is_dir() else ():
+                if not job.is_dir():
+                    continue
+                state = _read_json(job / "state.json")
+                task = _read_json(job / "task.json")
                 if not state or not task:
                     continue
                 task_id = task.get("task_id") or task.get("retry_task_id")
                 ref = str(task_id or "")
                 stamps = [_timestamp(state.get(key)) for key in ("created_at", "started_at", "completed_at")]
-                if any(value is not None and value >= cutoff for value in stamps):
-                    owner = str(task.get("plan_name") or "")
-                    if owner == plan.name or ref.startswith(plan.name + ":"):
-                        moved = True
-                    if not owner and ref and ref not in all_tasks:
-                        status = state.get("status")
-                        if isinstance(status, str):
-                            all_tasks[ref] = ("", status)
-            if moved:
-                recent_plans.add(plan.name)
-        recent_tasks = {ref: status for ref, (plan, status) in all_tasks.items()
-                        if plan in recent_plans or (not plan and _task_recent(ref, snodo, cutoff))}
+                if not any(value is not None and value >= cutoff for value in stamps):
+                    continue
+                owner = str(task.get("plan_name") or "")
+                if owner in plan_names:
+                    recent_plans.add(owner)
+                start = 0
+                while True:
+                    colon = ref.find(":", start)
+                    if colon == -1:
+                        break
+                    if ref[:colon] in plan_names:
+                        recent_plans.add(ref[:colon])
+                    start = colon + 1
+                if not owner and ref and ref not in all_tasks and ref not in outside_tasks:
+                    status = state.get("status")
+                    if isinstance(status, str):
+                        outside_tasks[ref] = status
+
+        recent_tasks = {
+            ref: status for ref, (plan, status) in all_tasks.items() if plan in recent_plans
+        }
+        recent_tasks.update(outside_tasks)
         task_statuses.update(status for status in recent_tasks.values() if status)
         try:
             repo = open_repo(str(root))
@@ -110,20 +127,6 @@ def project_now_counters(project_path: str | Path, now: datetime | float) -> dic
         }
     except (OSError, PermissionError):
         return {key: UNAVAILABLE.copy() for key in ("active", "plans_queues", "waves", "tasks", "recons", "commits")}
-
-
-def _task_recent(ref: str, snodo: Path, cutoff: float) -> bool:
-    jobs = snodo / "jobs"
-    try:
-        for job in jobs.iterdir():
-            task = _read_json(job / "task.json")
-            state = _read_json(job / "state.json")
-            if task and state and str(task.get("task_id") or task.get("retry_task_id") or "") == ref:
-                return any((stamp := _timestamp(state.get(key))) is not None and stamp >= cutoff
-                           for key in ("created_at", "started_at", "completed_at"))
-    except OSError:
-        return False
-    return False
 
 
 def _plan_waves(plan: Path) -> list[Any]:
