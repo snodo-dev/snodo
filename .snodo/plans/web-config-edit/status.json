@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "1.1_config_edit_store": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "eb7239f566f50dd2"
+    },
+    "1.2_config_view_editor": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bd3f233c1a148e53"
+    },
+    "2.1_config_write_routes": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f81d6b30bc507470"
+    },
+    "2.2_document_config_edits": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1fdb87d4e7b5d237"
+    },
+    "3.1_changelog_config_edits": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b3dbaebb918d3a52"
+    }
+  },
+  "integration": {
+    "branch": "plan/web-config-edit/integration",
+    "base_sha": "4b799fb65f12965722f8ceee9576e44ce22fe229",
+    "base_branch": "main"
+  }
+}

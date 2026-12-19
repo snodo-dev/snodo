@@ -1,0 +1,25 @@
+intent: Let the web dashboard Config view edit four low-risk numeric LLM limits (coder
+  max_tool_turns, timeout_seconds, silence_timeout_seconds and validator max_tool_turns)
+  through guarded, allowlisted preview and save routes that verify the file etag,
+  preserve comments and unrelated settings byte-for-byte, validate the whole user
+  config, never return or diff secrets, and back up the replaced config with owner-only
+  permissions; keep model selection, credentials and every other setting read-only,
+  and document the change.
+name: web-config-edit
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_config_edit_store
+  - 1.2_config_view_editor
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_config_write_routes
+  - 2.2_document_config_edits
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog_config_edits
