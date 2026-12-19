@@ -279,6 +279,21 @@ export function sessionRole(session: SessionRoleInput): SessionRole {
 export const getSessionRole = sessionRole;
 export const classifySession = sessionRole;
 
+/** Fill the session fields that opencode may leave out, so the page can rely on them. */
+function normalizeSession(raw: Session): Session {
+  const time: Partial<SessionTime> = raw.time ?? {};
+  const created = typeof time.created === "number" ? time.created : 0;
+  const updated = typeof time.updated === "number" ? time.updated : created;
+  const directory = raw.location?.directory;
+  return {
+    ...raw,
+    title: typeof raw.title === "string" ? raw.title : "",
+    metadata: raw.metadata ?? {},
+    location: { directory: typeof directory === "string" ? directory : "" },
+    time: { ...time, created, updated },
+  };
+}
+
 export class ChatApiError extends Error {
   readonly status: number;
 
@@ -642,7 +657,7 @@ export class ChatApiClient {
   ): Promise<Session[]> {
     const query = `project=${encodeURIComponent(projectID)}&limit=${encodeURIComponent(String(limit))}`;
     const body = await this.request<unknown>(opencodePath(`/api/session?${query}`));
-    return unwrapList<Session>(body, ["sessions"]);
+    return unwrapList<Session>(body, ["sessions"]).map(normalizeSession);
   }
 
   async sessions(
@@ -657,7 +672,7 @@ export class ChatApiClient {
       method: "POST",
       body: input,
     });
-    return unwrapData<Session>(body);
+    return normalizeSession(unwrapData<Session>(body));
   }
 
   async updateSession(
@@ -668,7 +683,7 @@ export class ChatApiClient {
       opencodePath(`/api/session/${encodeURIComponent(sessionID)}`),
       { method: "PATCH", body: patch },
     );
-    return unwrapData<Session>(body);
+    return normalizeSession(unwrapData<Session>(body));
   }
 
   async archiveSession(sessionID: string): Promise<Session> {
