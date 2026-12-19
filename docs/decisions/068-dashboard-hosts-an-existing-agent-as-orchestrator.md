@@ -4,6 +4,10 @@
 
 Proposed (2026-12-18), not scheduled.
 
+Decision record ADR 070 (`070-orchestrator-chat-talks-through-the-dashboard.md`)
+proposes answers to the open questions below. It is also Proposed, and nothing
+changes in behaviour until one of the two records is accepted.
+
 ## Context
 
 Today opencode is launched only as a task coder. The host adapter in
