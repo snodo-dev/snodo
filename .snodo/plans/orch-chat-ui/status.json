@@ -49,7 +49,7 @@
       "spec_hash": "7d06d1c041835ef5"
     },
     "5.1_changelog-chat-ui": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "41dd0ebf53546d5b"
@@ -57,7 +57,7 @@
   },
   "integration": {
     "branch": "plan/orch-chat-ui/integration",
-    "base_sha": "9818a1e32e34792148c80a2102334d9b59b935ad",
+    "base_sha": "24586ad665a34c10cafed0a1d5aa313c17626a8c",
     "base_branch": "main"
   }
 }
