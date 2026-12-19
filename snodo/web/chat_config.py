@@ -21,9 +21,13 @@ _PRODUCER_COMMAND = ("snodo", "serve", "--mode", "producer")
 
 
 def _permission() -> dict[str, Any]:
-    """Return the permission block: shared edit confinement plus bash ask."""
+    """Return the permission block: shared edit confinement, bash ask, no question tool.
+
+    opencode 2.x gives the page no way to answer its built-in question tool, so
+    the agent asks in plain chat instead.
+    """
     confinement = opencode_cli_adapter.OPENCODE_TASK_CONFINEMENT
-    return {**dict(confinement["permission"]), "bash": "ask"}
+    return {**dict(confinement["permission"]), "bash": "ask", "question": "deny"}
 
 
 def _tools() -> dict[str, Any]:

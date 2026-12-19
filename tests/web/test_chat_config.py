@@ -45,7 +45,7 @@ def _expected_config(root: str) -> dict:
                 },
             },
         },
-        "permission": {"edit": "deny", "bash": "ask"},
+        "permission": {"edit": "deny", "bash": "ask", "question": "deny"},
         "tools": {"session_move": False, "worktree_create": False},
     }
 
@@ -76,6 +76,7 @@ def test_permissions_stay_denied_and_shell_stays_on_ask(tmp_path) -> None:
         config = build_chat_config(tmp_path, model)
         assert config["permission"]["edit"] == "deny"
         assert config["permission"]["bash"] == "ask"
+        assert config["permission"]["question"] == "deny"
 
 
 def test_confinement_values_come_from_the_shared_constant(tmp_path, monkeypatch) -> None:
@@ -95,7 +96,7 @@ def test_confinement_values_come_from_the_shared_constant(tmp_path, monkeypatch)
 
     changed = build_chat_config(tmp_path)
     assert changed["tools"] == replacement["tools"]
-    assert changed["permission"] == {"edit": "deny", "bash": "ask"}
+    assert changed["permission"] == {"edit": "deny", "bash": "ask", "question": "deny"}
 
 
 def test_mutating_a_result_does_not_change_later_results(tmp_path) -> None:
