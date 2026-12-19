@@ -24,6 +24,7 @@ import asyncio
 import inspect
 import json
 import logging
+import os
 import re
 import sys
 import time
@@ -38,6 +39,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from snodo.mcp.server import MCPError, ProtocolMCPServer
 from snodo.mcp.tools import TOOL_REGISTRY
 from snodo.mcp.guide import guide_menu, guide_text
+from snodo.mcp.operator_ask import ask_operator
 from snodo.mcp.watch_job import (
     WATCH_JOB_HTML, WATCH_JOB_RESOURCE_URI, WatchJobASGI, WatchLinkIssuer,
 )
@@ -590,6 +592,8 @@ def build_mcp_server(
     if "watch_job" in {tool["name"] for tool in protocol_server.get_tools()}:
         _register_watch_job_resource(mcp)
     _register_guide(mcp, protocol_server)
+    if os.environ.get("SNODO_CHAT_ASK") == "1":
+        _register_ask(mcp, protocol_server)
 
     if verbose:
         _enable_mcp_traffic_logging(mcp)
@@ -678,6 +682,31 @@ def _register_guide(mcp: MCPServer, protocol_server: ProtocolMCPServer) -> None:
         return f"Serving mode: {mode_id}.\n\n" + guide_text(
             protocol_server.project_root, exposed, topic
         )
+
+
+def _register_ask(mcp: MCPServer, protocol_server: ProtocolMCPServer) -> None:
+    """Register the dashboard chat's blocking operator-question tool."""
+    project_root = protocol_server.project_root
+
+    @mcp.tool(
+        name="ask",
+        description=(
+            "Ask the user and wait for their answer. Use whenever you need a "
+            "decision or missing information from the user. Give two to four "
+            "short option labels with the recommended one first, and ask "
+            "several related questions in one call."
+        ),
+    )
+    async def ask(
+        questions: list[dict[str, Any]],
+        timeout_seconds: int = 1500,
+    ) -> str:
+        try:
+            return await ask_operator(
+                project_root, questions, timeout=timeout_seconds
+            )
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
 
 
 def _register_watch_job_resource(mcp: MCPServer) -> None:
