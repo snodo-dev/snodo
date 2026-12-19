@@ -323,6 +323,13 @@ snodo config get providers.ollama.base_url
 Secret fields are redacted by `config get`; use `snodo config add/remove` for
 provider API-key management.
 
+The local web dashboard (`snodo dashboard --web`) can also edit four low-risk
+numeric LLM limits in its Config view: `llm.coder.max_tool_turns` (1–200),
+`llm.coder.timeout_seconds` (at least 1),
+`llm.coder.silence_timeout_seconds` (at least 1), and
+`llm.validator.max_tool_turns` (1–200). All other settings remain in the file or
+the `snodo config` command line. See [Web dashboard](web-dashboard.md).
+
 ## Integration credentials
 
 The top-level `credentials` mapping in `~/.snodo/config.yml` stores credentials

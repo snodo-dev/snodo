@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-18), not scheduled.
+Accepted (2026-12-19). Fixes #1846.
 
 ## Context
 
@@ -12,11 +12,11 @@ check, JSON bodies and a per-process page token, with an etag check and an
 atomic replace. That record states that the dashboard never commits, pushes or
 runs git.
 
-The dashboard now has a read-only config view backed by an allowlisted
-projection of the user config in the module `snodo.config_view`. It shows the
-model selection policy and the coder and validator tool-turn and timeout
-limits. It has no write route. It shows no credentials, key references,
-account identifiers, endpoint addresses or notification addresses.
+The dashboard had a read-only config view backed by an allowlisted projection
+of the user config in the module `snodo.config_view`. It showed the model
+selection policy and the coder and validator tool-turn and timeout limits. It
+had no write route. It shows no credentials, key references, account
+identifiers, endpoint addresses or notification addresses.
 
 The user config is written today by the config manager in
 `packages/snodo-core/src/snodo/config.py` with an atomic write and file mode
@@ -31,64 +31,64 @@ fail loudly), ADR 062 (the dashboard writes the protocol file).
 
 ## Decision
 
-Direction only: any dashboard edit of the user config would be limited to a
-positive allowlist of non-secret keys, the same keys the config view shows. It
-would reuse the preview, etag, token and atomic-replace pattern of ADR 062,
-would validate with the existing config validation, and would never read,
-return or write credentials or key references.
+Accepted. This record builds on ADR 062's preview, etag, token, validation and
+atomic-replace pattern without changing the protocol write record.
 
-The boundary questions below remain open for the maintainer; this record
-chooses none of them.
+The dashboard's Config view may edit only four low-risk numeric LLM limits in
+the user config: `llm.coder.max_tool_turns` (1 to 200),
+`llm.coder.timeout_seconds` (at least 1),
+`llm.coder.silence_timeout_seconds` (at least 1), and
+`llm.validator.max_tool_turns` (1 to 200). The allowlist is closed and lives on
+the server. Model selection, provider configuration, credentials, key
+references, endpoints, notification targets, integrations and every other key
+stay read-only and are never shown, returned, diffed or written through this
+path.
 
-## Open questions for the maintainer
+Resolved boundary decisions:
 
-- **Browser writes to a file that holds credentials.** Is any browser write to
-  the user config acceptable given that the same file holds provider
-  credentials and key references? Options: allow writes only to the allowlisted
-  projection, forbid browser writes to this file entirely, or move the
-  non-secret settings to a separate file first. Allowing writes keeps one file
-  and one config path, at the cost of a browser-reachable write into a
-  credential-bearing file. Forbidding them keeps the config command line as the
-  only writer. Splitting the file narrows the blast radius and adds a migration.
-- **Which keys qualify.** Which keys are eligible for editing? Options: exactly
-  the keys the config view shows, a smaller set of model selection keys, or a
-  curated subset that excludes limits an operator may want to set
-  deliberately. The answer fixes the write surface and how the allowlist stays
-  in step with the view.
-- **Editing without touching other sections or echoing secrets.** How would a
-  write update only the chosen keys while leaving other sections of the file
-  intact, and without echoing secrets in diffs or errors? Options: line-level
-  text edits like the protocol preview, a parse and re-serialise that preserves
-  the rest of the document, or a targeted loader that reads only the
-  allowlisted keys and never materialises credential fields. Each trades
-  fidelity of comments and formatting against how much of the file a write
-  touches, and each needs a rule for error text that stays free of secret
-  values.
-- **Backup and restore.** Are backup and restore needed as for the protocol?
-  Options: no backup, a one-step previous-version restore as ADR 062 provides,
-  or a timestamped backup beside the config file. A backup adds a recovery path
-  and also leaves a copy of a credential-bearing file on disk.
-- **Project config first.** Is the project config a safer first target than the
-  user config? Options: start with a project-scoped config edited through the
-  protocol editor pattern, start with the user config, or do both together. A
-  project file does not carry user-wide credentials, while it adds a second
-  config location and its own precedence rules.
-- **Interaction with a running plan.** How does an edit interact with a running
-  plan? Options: edits apply to new runs only, take effect at the next task or
-  recon boundary, or are refused while a plan runs. Each changes what an
-  operator expects after a save.
-- **Vehicle for acceptance.** Once accepted, is a new decision record or an
-  amendment of ADR 062 the right vehicle? Options: a new accepted record that
-  builds on ADR 062, or an amendment that widens ADR 062's single write scope.
-  A new record keeps the protocol write record stable; an amendment keeps the
-  dashboard write rules in one place.
+- **Browser writes to a credential-bearing file.** The dashboard writes the
+  user config only through the closed allowlist above. The write path reads and
+  returns only the allowlisted projection and the edited lines; credentials
+  and other settings are never read into responses, diffs, findings or errors.
+  The file is not split and no project-scoped config is added.
+- **Which keys qualify.** Only the four numeric LLM limits above. Model
+  selection and every other setting shown in the view remain read-only and are
+  edited in the file or with the config command line.
+- **Editing without touching other sections or echoing secrets.** Edits are
+  comment-preserving text edits to the chosen scalar lines, leaving comments,
+  formatting and unrelated bytes intact. A preview returns a context-free
+  unified diff naming only `config.yml` and containing only the changed
+  allowlisted lines, never surrounding context. The server validates the
+  candidate with the existing strict config validation. Findings and errors use
+  fixed safe messages or paths and never echo secret values or config lines.
+- **Backup and restore.** A save backs up an existing config file to a
+  timestamped sibling beside `config.yml` with mode `0600` and reports the
+  backup name. No restore route is exposed for the user config; backups are
+  owner-only copies kept beside the config.
+- **Project versus user config.** This decision covers the user config only.
+  Project configuration and the protocol file remain on the ADR 062 path.
+- **Guards and atomic write.** Preview and save use the loopback Host,
+  Origin-equals-Host, JSON content-type and per-process page-token protections.
+  Both check the on-disk etag and validate the whole candidate, and save
+  atomically replaces the file with mode `0600`. A stale etag, refused edit or
+  invalid config writes nothing.
+- **Interaction with a running plan.** Saved edits affect later runs and config
+  reads; running jobs are not interrupted.
+- **Vehicle for acceptance.** This record is accepted as the new decision;
+  ADR 062 and its protocol write record are unchanged.
+- **Version control.** The dashboard does not commit, push or run git for
+  config edits.
 
 ## Consequences
 
-Nothing changes in behaviour until these questions are decided. The config view
-remains read-only and the config command line remains the only writer. A later
-accepted record or an amendment supersedes the Proposed status. No new state,
-status, severity, halt type or audit event is introduced here.
+The dashboard can now persist intentional edits to the credential-bearing user
+config, but only inside the four-limit allowlisted surface. A replaced file is
+backed up as an owner-only copy beside the config, and no restore route is
+exposed. The config command line and hand edits remain available. The config
+view's other settings, including model selection and secrets, stay read-only
+and unreadable through the write path. Saved edits affect later runs and
+config reads; running jobs are not interrupted. No new state, status, severity,
+halt type or audit event is introduced here.
 
 ## Alternatives
 

@@ -13,8 +13,9 @@ snodo dashboard --web --root ~/Dev
 ```
 
 The dashboard listens on `127.0.0.1`, so it is available on this machine. It
-writes only `.snodo/protocol.yml` and backups beside it, from the Protocol view,
-after an explicit save or restore. The Now, Config, Delivery, Stats, Gates, and
+writes only `.snodo/protocol.yml` and backups beside it from the Protocol view,
+and the user `config.yml` and a backup beside it from the Config view, after an
+explicit save (or a protocol restore). The Now, Delivery, Stats, Gates, and
 Plans views are read-only. Projects are found by scanning the
 root folders for a `.snodo/` directory. The selected roots are remembered in
 `web.yml` in your Snodo folder.
@@ -114,11 +115,24 @@ The dashboard has eight views:
   reference, [`docs/design/protocol-editor.html`](design/protocol-editor.html),
   uses web fonts and sample data that the shipped page does not.
 - **Config** shows the model selection policy (selector, objective, applied_to,
-  and scorer) and the coder and validator limits: `max_tool_turns` for both,
-  and `timeout_seconds` and `silence_timeout_seconds` for the coder. It reads
-  the user configuration in your Snodo folder, filling in defaults when a
-  setting is absent. The view is read-only and never shows provider keys,
-  credentials, endpoints, addresses, or key references.
+  and scorer) and the coder and validator limits. It reads the user
+  configuration in your Snodo folder, filling in defaults when a setting is
+  absent. Four numeric limits are editable: `llm.coder.max_tool_turns` (1 to
+  200), `llm.coder.timeout_seconds` (at least 1),
+  `llm.coder.silence_timeout_seconds` (at least 1), and
+  `llm.validator.max_tool_turns` (1 to 200). Use **Review diff** to see the
+  proposed change, then save it to the user `config.yml`; the diff contains only
+  the changed allowlisted lines. The server checks the loopback Host, a supplied
+  Origin matching the Host, and JSON bodies; save also requires the per-process
+  page token. Both routes check the on-disk etag and validate the whole config,
+  and save replaces the file atomically with mode `0600`. A replaced file is
+  backed up beside `config.yml` with mode `0600`, and the save reports the
+  backup name. Model selection remains read-only, and credentials, provider
+  keys, key references, endpoints, notification targets, integrations, and
+  every other setting are never shown, returned, diffed, or written. Other
+  settings are edited in the file or with the config command line. Saving does
+  not commit or run git. Saved edits affect later runs and config reads; running
+  jobs are not interrupted.
 - **Delivery** reports flow over 7, 30, or 90 days. Its five cards show landed
   tasks, typical cycle time, first-try rate, flow load, and flow efficiency.
   Three blocks below the cards show weekly landed-task counts, flow-time ranges
