@@ -8,6 +8,15 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Record the dashboard Chat tab in the changelog: the web dashboard gains an experimental Chat tab where an opencode orchestrator can be started for a project and talked to, with the conversation, tool calls and permission questions shown in the page, styled like the rest of the dashboard. Fixes #1885
+- Add the orchestrator chat UI source package. Fixes #1877
+- Add the chat UI API client module. Fixes #1878
+- Add the chat UI session hook. Fixes #1879
+- Style the dashboard chat with the dashboard tokens. Fixes #1880
+- Add the chat UI application. Fixes #1882
+- Add the Chat tab to the dashboard shell. Fixes #1881
+- Test the static contract of the dashboard chat files. Fixes #1883
+- Document the dashboard Chat tab. Fixes #1884
 - Record the dashboard chat server in the changelog: the web dashboard gains the server side of an experimental orchestrator chat that starts a private opencode server on request, forwards only a fixed list of its chat routes behind the dashboard's request guard, and needs opencode 2 or later. Fixes #1876
 - Detect a chat-capable opencode for the dashboard. Fixes #1868
 - Generate the opencode configuration for the dashboard chat. Fixes #1869
