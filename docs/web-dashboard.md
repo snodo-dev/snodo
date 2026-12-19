@@ -187,9 +187,50 @@ The dashboard has eight views:
   and notes. It describes how a task coder is launched today and is marked
   Proposed and illustrative. The view calls the read-only
   `GET /api/orchestrator` route and starts no process. It does not start an
-  orchestrator; the decision to do so is open in
-  [ADR 068](decisions/068-dashboard-hosts-an-existing-agent-as-orchestrator.md).
+  orchestrator; the direction is recorded in
+  [ADR 068](decisions/068-dashboard-hosts-an-existing-agent-as-orchestrator.md),
+  and the dashboard's chat server routes are described under
+  [Orchestrator chat (experimental)](#orchestrator-chat-experimental).
   The view never shows environment values, credentials, or absolute paths.
+
+## Orchestrator chat (experimental)
+
+The dashboard serves the server side of an experimental orchestrator chat. The
+chat page itself is added by a later plan; this section describes the server
+behaviour it will rely on. The direction is recorded in
+[ADR 070](decisions/070-orchestrator-chat-talks-through-the-dashboard.md).
+
+The chat needs `opencode` version 2 or later on `PATH`. The dashboard checks
+this when it reports chat status. When `opencode` is missing, the dashboard
+says so and gives an install hint. When it is present with an older or
+unreadable version, the dashboard says that the orchestrator chat needs
+opencode version 2 or later and that the coder path is unaffected.
+
+Opencode starts only after the operator clicks **Start**, and runs for one
+project at a time for the dashboard. It listens on loopback on a random port
+with a random password generated for that launch. The browser never sees the
+password, the address, or the private authentication header the dashboard adds
+when it forwards a request. The process stops on **Stop** or when the dashboard
+exits.
+
+In this first slice the agent has the snodo producer tools that the project's
+active protocol mode grants. File edits are denied, and shell commands require
+the operator's approval in the page. Session move and worktree creation are
+off.
+
+The dashboard serves chat routes under `/api/chat/`: status, start, stop, and a
+forwarding prefix. Only a fixed allow-list of opencode chat routes is forwarded
+through the prefix — project and session listing, session creation, archiving
+and renaming, message listing, prompts, interrupt, permission listing and
+reply, the event stream, and server info. Every other opencode route is
+refused. Chat routes check the loopback Host; state-changing routes check the
+Origin header against the Host and require JSON for a body; the start, stop and
+forwarding routes require the per-process page token. The status route hands
+the token to the dashboard page.
+
+Snodo handles no provider keys for the chat. Provider keys and the default
+model come from the operator's own opencode configuration; a start action may
+name a model for that launch.
 
 The dashboard header identifies the project by name and Git remote. When the
 project id is itself the remote, that identity is shown only once. The read-only
