@@ -19,16 +19,16 @@
       "spec_hash": "3f5456a39458edeb"
     },
     "2.1_chat-process": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "aaf36d6c873f6877"
+      "spec_hash": "84581445c180cc60"
     },
     "2.2_chat-proxy": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "996899a706a66bee"
+      "spec_hash": "4c4c4cc5b5d433e2"
     },
     "3.1_chat-routes": {
       "status": "pending",
@@ -63,7 +63,7 @@
   },
   "integration": {
     "branch": "plan/orch-chat-server/integration",
-    "base_sha": "8dac2ebd0d3fe8e1df9660338a5334f88210c4ff",
+    "base_sha": "5ad26cd3d25a0dcfedcb38a996cc2a56b35fff53",
     "base_branch": "main"
   }
 }
