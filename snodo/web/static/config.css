@@ -36,6 +36,28 @@
   font-variant-numeric: tabular-nums;
 }
 
+.config-control input {
+  width: 100%;
+  max-width: 16rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-2, 0.35rem);
+  background: var(--bg-3, var(--surface));
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.config-control input:focus {
+  outline: 1px solid var(--accent);
+  border-color: var(--accent);
+}
+
+.config-control input.config-dirty {
+  border-color: var(--amber);
+  background: var(--overlay);
+}
+
 .config-empty {
   margin: 0;
   color: var(--muted);
@@ -43,6 +65,142 @@
 
 .view-message {
   margin: 0;
+  color: var(--muted);
+}
+
+#view-config {
+  padding-bottom: 4.5rem;
+}
+
+#view-config .bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+#view-config .bar .wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  flex-wrap: wrap;
+}
+
+#view-config .bar .sp {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+#view-config .pill {
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+#view-config .pill.aut {
+  border-color: var(--teal-border, var(--border));
+  background: var(--teal-dim, var(--overlay));
+  color: var(--teal);
+}
+
+#view-config .dim {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+#view-config .btn {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-2, 0.35rem);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+#view-config .btn:hover {
+  background: var(--overlay);
+}
+
+#view-config .btn.pri {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-teal, var(--surface));
+  font-weight: 600;
+}
+
+#view-config .btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+#view-config .diff {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  padding: 5vh 1rem;
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
+}
+
+#view-config .diff.show {
+  display: block;
+}
+
+#view-config .box {
+  max-width: 760px;
+  max-height: 90vh;
+  margin: 0 auto;
+  padding: 1.25rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+#view-config .box h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.1rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+#view-config pre {
+  margin: 0.75rem 0;
+  padding: 0.65rem;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-2, 0.35rem);
+  background: var(--bg-3, var(--surface));
+  color: var(--text);
+  font-family: var(--mono, monospace);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  white-space: pre;
+}
+
+#view-config .diff .added {
+  display: block;
+  background: var(--pass-dim, var(--overlay));
+  color: var(--green, var(--text));
+}
+
+#view-config .diff .removed {
+  display: block;
+  background: var(--blocked-dim, var(--overlay));
+  color: var(--red, var(--text));
+}
+
+#view-config .diff .context {
+  display: block;
   color: var(--muted);
 }
 
@@ -54,5 +212,11 @@
 
   .config-value {
     margin-bottom: 0.55rem;
+  }
+
+  #view-config .bar .sp {
+    width: 100%;
+    margin-left: 0;
+    flex-wrap: wrap;
   }
 }
