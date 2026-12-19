@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -40,7 +41,7 @@ def test_config_assets_are_served() -> None:
     assert ".config-section" in stylesheet.text
 
 
-def test_config_view_registers_and_only_uses_the_config_endpoints() -> None:
+def test_config_view_registers_and_only_reads_the_config_endpoint() -> None:
     source = SCRIPT.read_text(encoding="utf-8")
 
     assert "window.snodoViews.config" in source
@@ -70,6 +71,118 @@ def test_config_assets_avoid_inserting_response_text_as_html() -> None:
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", stylesheet)
     assert "@import" not in stylesheet
     assert not re.search(r"https?://|url\(", stylesheet, re.IGNORECASE)
+
+
+def test_config_view_renders_sections_with_text_nodes() -> None:
+    node = shutil.which("node")
+    assert node is not None, "Node.js is required to exercise Config rendering"
+    source = SCRIPT.read_text(encoding="utf-8")
+    harness = r"""
+class Node {
+  constructor(tag) {
+    this.tagName = tag;
+    this.children = [];
+    this.className = "";
+    this.textContent = "";
+    this.value = "";
+    this.type = "";
+    this.min = "";
+    this.max = "";
+    this.name = "";
+    this.disabled = false;
+    this.listeners = {};
+    this.attrs = {};
+  }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = [...nodes]; }
+  addEventListener(name, fn) { this.listeners[name] = fn; }
+  setAttribute(name, value) { this.attrs[name] = value; }
+}
+global.document = {
+  createElement: (tag) => new Node(tag),
+  createDocumentFragment: () => new Node("fragment"),
+};
+global.window = {};
+const requested = [];
+let payload = {
+  available: true,
+  etag: "etag-1",
+  page_token: "token-1",
+  model_selection: {
+    configured: true,
+    selector: "jev",
+    objective: "cost",
+    applied_to: ["coder"],
+    scorer: "shadow",
+  },
+  llm: {
+    coder: { max_tool_turns: 12, timeout_seconds: 900, silence_timeout_seconds: 120 },
+    validator: { max_tool_turns: 3 },
+  },
+};
+let fail = false;
+global.fetch = async (url) => {
+  requested.push(url);
+  if (fail) throw new Error("down");
+  return { ok: true, json: async () => payload };
+};
+eval(process.argv[1]);
+const flatten = (item) => [item, ...(item.children || []).flatMap(flatten)];
+const render = async (data, shouldFail = false) => {
+  payload = data;
+  fail = shouldFail;
+  const container = new Node("section");
+  await window.snodoViews.config(container);
+  const nodes = flatten(container);
+  return {
+    text: nodes.map((item) => item.textContent).filter(Boolean),
+    classes: nodes.map((item) => item.className).filter(Boolean),
+    values: nodes.filter((item) => item.tagName === "input").map((item) => item.value),
+  };
+};
+(async () => {
+  const configured = await render(payload);
+  const unconfigured = await render({
+    available: true,
+    etag: "etag-u",
+    page_token: "token-u",
+    model_selection: { configured: false },
+    llm: { coder: { max_tool_turns: 4 }, validator: { max_tool_turns: 2 } },
+  });
+  const unavailable = await render({ available: false, reason: "User configuration is unavailable." });
+  const failed = await render(payload, true);
+  console.log(JSON.stringify({ requested, configured, unconfigured, unavailable, failed }));
+})();
+"""
+    result = subprocess.run(
+        [node, "-e", harness, source], check=True, capture_output=True, text=True
+    )
+    rendered = json.loads(result.stdout)
+
+    assert rendered["requested"] == ["/api/config"] * 4
+    configured = rendered["configured"]
+    for text in (
+        "Model selection",
+        "Selector",
+        "jev",
+        "Objective",
+        "cost",
+        "Applied to",
+        "coder",
+        "Scorer",
+        "shadow",
+        "Coder limits",
+        "Max tool turns",
+        "Timeout (seconds)",
+        "Silence timeout (seconds)",
+        "Validator limits",
+    ):
+        assert text in configured["text"]
+    assert configured["values"] == ["12", "900", "120", "3"]
+    assert "config-list" in configured["classes"]
+    assert "Model selection is not configured." in rendered["unconfigured"]["text"]
+    assert "User configuration is unavailable." in rendered["unavailable"]["text"]
+    assert "The config dashboard could not be reached." in rendered["failed"]["text"]
 
 
 def test_config_view_edits_previews_saves_and_discards_limits() -> None:
