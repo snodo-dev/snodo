@@ -58,6 +58,7 @@ _ROUTES = (
         frozenset({"limit", "order", "cursor", "type"}),
     ),
     _Route("POST", ("api", "session", "{sessionID}", "prompt")),
+    _Route("POST", ("api", "session", "{sessionID}", "model")),
     _Route(
         "POST",
         ("api", "session", "{sessionID}", "interrupt"),

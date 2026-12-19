@@ -29,6 +29,7 @@ ALLOWED_ROUTES: list[tuple[str, str, str, set[str]]] = [
         {"limit", "order", "cursor", "type"},
     ),
     ("POST", "/api/session/ses_123-A/prompt", "/api/session/{sessionID}/prompt", set()),
+    ("POST", "/api/session/ses_123-A/model", "/api/session/{sessionID}/model", set()),
     (
         "POST",
         "/api/session/ses_123-A/interrupt",
@@ -75,6 +76,42 @@ def test_each_allowed_query_key_passes_alone(
 ) -> None:
     for key in query_keys:
         assert is_allowed(method, path, {key: "1"}) is True
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("POST", "/api/session/ses_1/model"),
+        ("GET", "/api/session/ses_1/agent"),
+        ("POST", "/api/session/ses_1/agent"),
+        ("GET", "/api/model"),
+        ("GET", "/api/provider"),
+        ("GET", "/api/provider/anthropic"),
+    ],
+)
+def test_session_model_route_allows_only_post(method: str, path: str) -> None:
+    assert is_allowed(method, path) is (method == "POST" and path == "/api/session/ses_1/model")
+
+
+@pytest.mark.parametrize(
+    "bad_id",
+    [
+        "",
+        "a.b",
+        "a%2eb",
+        "a/b",
+        "a\\b",
+        "a b",
+        "a@b",
+        "a+b",
+        "a:b",
+        "a*b",
+        "\u00e9",
+        "a\x00b",
+    ],
+)
+def test_session_model_route_refuses_unsafe_session_ids(bad_id: str) -> None:
+    assert is_allowed("POST", f"/api/session/{bad_id}/model") is False
 
 
 def test_parameter_segment_accepts_letters_digits_underscore_and_hyphen() -> None:
@@ -131,6 +168,7 @@ def test_unreachable_routes_are_refused(method: str, path: str) -> None:
         ("PUT", "/api/session/ses_1"),
         ("POST", "/api/session/ses_1"),
         ("GET", "/api/session/ses_1/prompt"),
+        ("GET", "/api/session/ses_1/model"),
         ("PATCH", "/api/session/ses_1/message"),
         ("GET", "/api/session/ses_1/interrupt"),
         ("POST", "/api/session/ses_1/permission"),
