@@ -8,6 +8,16 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Record the dashboard chat server in the changelog: the web dashboard gains the server side of an experimental orchestrator chat that starts a private opencode server on request, forwards only a fixed list of its chat routes behind the dashboard's request guard, and needs opencode 2 or later. Fixes #1876
+- Detect a chat-capable opencode for the dashboard. Fixes #1868
+- Generate the opencode configuration for the dashboard chat. Fixes #1869
+- Add the opencode route allow-list for the dashboard chat. Fixes #1867
+- Start and stop a private opencode server for the dashboard chat. Fixes #1870
+- Forward allow-listed opencode routes for the dashboard chat. Fixes #1871
+- Add the dashboard chat routes. Fixes #1872
+- Register the dashboard chat routes and extend the request guard. Fixes #1873
+- Test the dashboard chat server end to end. Fixes #1874
+- Document the dashboard orchestrator chat server. Fixes #1875
 - Record the orchestrator chat decision record in the changelog: a proposed decision record describes how an orchestrator chat in the web dashboard will reach opencode, and decision record 068 points to it. Fixes #1866
 - Record a proposed decision record describing how an orchestrator chat in the web dashboard will reach opencode. Fixes #1865
 - Point decision record 068 at the orchestrator chat decision record. Fixes #1864
