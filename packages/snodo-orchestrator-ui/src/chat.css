@@ -968,3 +968,45 @@
     padding: 0.7rem;
   }
 }
+
+.chat-activity {
+  min-width: 0;
+  margin: 0.15rem 0 0.5rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--r-2);
+  background: var(--code-bg);
+}
+
+.chat-activity-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.4rem 0.65rem;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--fs-small);
+  cursor: pointer;
+  user-select: none;
+}
+
+.chat-activity-title {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.chat-activity-live {
+  color: var(--running);
+  text-transform: uppercase;
+  font-size: var(--fs-micro);
+  letter-spacing: 0.06em;
+}
+
+.chat-activity-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.35rem 0.65rem 0.65rem;
+  border-top: 1px dashed var(--border);
+}

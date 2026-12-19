@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useExternalStoreRuntime,
   type AppendMessage,
@@ -34,6 +34,7 @@ export interface UseChatResult {
   permissions: PermissionRequest[];
   reply: (requestId: string, decision: PermissionDecision) => Promise<void>;
   error: string | null;
+  agentInfo: AgentInfo | null;
 }
 
 interface DeltaEntry {
@@ -240,6 +241,7 @@ function toThreadMessage(
     id: message.id,
     createdAt,
     content,
+    metadata: { custom: agentCustom(message) },
   };
   if (hasError) {
     return {
@@ -252,6 +254,62 @@ function toThreadMessage(
     };
   }
   return converted;
+}
+
+export interface AgentInfo {
+  agent: string;
+  model: string;
+}
+
+function modelLabel(model: AssistantMessage["model"]): string {
+  if (model === undefined) {
+    return "";
+  }
+  return model.providerID.length > 0 ? `${model.providerID}/${model.id}` : model.id;
+}
+
+function agentCustom(message: AssistantMessage): Record<string, string> {
+  return { agent: message.agent ?? "", model: modelLabel(message.model) };
+}
+
+/** The agent and model of the newest assistant reply, when opencode names them. */
+export function latestAgentInfo(messages: readonly Message[]): AgentInfo | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.type === "assistant" && (message.agent !== undefined || message.model !== undefined)) {
+      return { agent: message.agent ?? "", model: modelLabel(message.model) };
+    }
+  }
+  return null;
+}
+
+/**
+ * Join the assistant messages that follow one another into one reply, so the
+ * page can fold the agent's working steps under a single heading and show the
+ * closing answer on its own.
+ */
+function mergeAssistantRuns(messages: readonly ThreadMessageLike[]): ThreadMessageLike[] {
+  const merged: ThreadMessageLike[] = [];
+  for (const message of messages) {
+    const previous = merged[merged.length - 1];
+    if (
+      message.role !== "assistant" ||
+      previous === undefined ||
+      previous.role !== "assistant" ||
+      typeof previous.content === "string" ||
+      typeof message.content === "string"
+    ) {
+      merged.push(message);
+      continue;
+    }
+    merged[merged.length - 1] = {
+      ...previous,
+      content: [...previous.content, ...message.content],
+      metadata: message.metadata ?? previous.metadata,
+      status: message.status ?? previous.status,
+    };
+  }
+  return merged;
 }
 
 function orderMessages(messages: readonly Message[]): Message[] {
@@ -602,19 +660,20 @@ export function useChat(
     [currentSession],
   );
 
-  const convertMessage = useCallback(
-    (message: Message): ThreadMessageLike => toThreadMessage(message, deltas),
-    [deltas],
+  const displayMessages = useMemo(
+    () => mergeAssistantRuns(messages.map((message) => toThreadMessage(message, deltas))),
+    [messages, deltas],
   );
+  const agentInfo = useMemo(() => latestAgentInfo(messages), [messages]);
 
-  const runtime = useExternalStoreRuntime<Message>({
-    messages,
-    convertMessage,
+  const runtime = useExternalStoreRuntime<ThreadMessageLike>({
+    messages: displayMessages,
+    convertMessage: (message) => message,
     isRunning: running,
     isSendDisabled: readOnly,
     onNew: send,
     onCancel: stop,
   });
 
-  return { runtime, permissions, reply, error };
+  return { runtime, permissions, reply, error, agentInfo };
 }

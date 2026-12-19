@@ -719,6 +719,102 @@ function ChatComposer({ readOnly }: { readOnly: boolean }) {
   );
 }
 
+interface PartGroup {
+  groupKey: string | undefined;
+  indices: number[];
+}
+
+const ACTIVITY_KEY = "agent-activity";
+
+/** Fold reasoning, tool calls and earlier narration into one group; the closing text stays outside it. */
+function groupAgentParts(parts: readonly { type: string }[]): PartGroup[] {
+  let lastTool = -1;
+  parts.forEach((part, index) => {
+    if (part.type === "tool-call") {
+      lastTool = index;
+    }
+  });
+  const activity: number[] = [];
+  const reply: number[] = [];
+  parts.forEach((part, index) => {
+    if (part.type === "text" && index > lastTool) {
+      reply.push(index);
+    } else {
+      activity.push(index);
+    }
+  });
+  if (reply.length === 0) {
+    // The newest thing the agent said stays in view, even while it is still working.
+    for (let index = activity.length - 1; index >= 0; index -= 1) {
+      if (parts[activity[index]]?.type === "text") {
+        reply.push(activity.splice(index, 1)[0]);
+        break;
+      }
+    }
+  }
+  const groups: PartGroup[] = [];
+  if (activity.length > 0) {
+    groups.push({ groupKey: ACTIVITY_KEY, indices: activity });
+  }
+  for (const index of reply) {
+    groups.push({ groupKey: undefined, indices: [index] });
+  }
+  return groups;
+}
+
+function AgentActivityGroup({
+  groupKey,
+  indices,
+  children,
+}: {
+  groupKey: string | undefined;
+  indices: number[];
+  children?: ReactNode;
+}) {
+  const content = useAuiState((state) => state.message.content);
+  const status = useAuiState((state) => state.message.status);
+  if (groupKey !== ACTIVITY_KEY) {
+    return <>{children}</>;
+  }
+  let tools = 0;
+  let thinking = false;
+  let notes = 0;
+  for (const index of indices) {
+    const part = content[index];
+    if (part === undefined) {
+      continue;
+    }
+    if (part.type === "tool-call") {
+      tools += 1;
+    } else if (part.type === "reasoning") {
+      thinking = true;
+    } else if (part.type === "text") {
+      notes += 1;
+    }
+  }
+  const working = status?.type === "running";
+  const bits: string[] = [];
+  if (tools > 0) {
+    bits.push(`${tools} tool call${tools === 1 ? "" : "s"}`);
+  }
+  if (thinking) {
+    bits.push("reasoning");
+  }
+  if (notes > 0) {
+    bits.push(`${notes} note${notes === 1 ? "" : "s"}`);
+  }
+  return (
+    <details className="chat-activity">
+      <summary className="chat-activity-summary">
+        <span className="chat-activity-title">Agent activity</span>
+        <span className="chat-activity-detail">{bits.join(" · ")}</span>
+        {working ? <span className="chat-activity-live">working</span> : null}
+      </summary>
+      <div className="chat-activity-body">{children}</div>
+    </details>
+  );
+}
+
 function ChatMessage() {
   const role = useAuiState((state) => state.message.role);
   const messageStatus = useAuiState((state) => state.message.status);
@@ -736,7 +832,14 @@ function ChatMessage() {
   return (
     <MessagePrimitive.Root className={classes.join(" ")}>
       <div className="chat-message-bubble">
-        <MessagePrimitive.Parts components={MESSAGE_COMPONENTS} />
+        {role === "user" ? (
+          <MessagePrimitive.Parts components={MESSAGE_COMPONENTS} />
+        ) : (
+          <MessagePrimitive.Unstable_PartsGrouped
+            groupingFunction={groupAgentParts}
+            components={{ ...MESSAGE_COMPONENTS, Group: AgentActivityGroup }}
+          />
+        )}
       </div>
       {errorText !== null ? (
         <div className="chat-message-error" role="alert">
@@ -768,7 +871,7 @@ function ChatThread({
   subscribe: ChatEventSubscriber;
 }) {
   const readOnly = session !== null && sessionRole(session) === "coder";
-  const { runtime, permissions, reply, error } = useChat(
+  const { runtime, permissions, reply, error, agentInfo } = useChat(
     session?.id ?? null,
     subscribe,
     readOnly,
@@ -799,7 +902,15 @@ function ChatThread({
         <ThreadPrimitive.Root className="chat-thread">
           <div className="chat-thread-header">
             <h2 className="chat-thread-title">{sessionTitle(session)}</h2>
-            <span className="chat-thread-meta">{roleDescription(session)}</span>
+            <span className="chat-thread-meta">
+              {roleDescription(session)}
+              {agentInfo !== null && agentInfo.agent.length > 0
+                ? ` · agent ${agentInfo.agent}`
+                : ""}
+              {agentInfo !== null && agentInfo.model.length > 0
+                ? ` · ${agentInfo.model}`
+                : ""}
+            </span>
           </div>
           <ThreadPrimitive.Viewport className="chat-thread-viewport">
             <ErrorBox

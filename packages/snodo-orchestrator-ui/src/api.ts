@@ -148,9 +148,17 @@ export interface UserMessage {
   time: MessageTime;
 }
 
+export interface ModelRef {
+  id: string;
+  providerID: string;
+  variant?: string;
+}
+
 export interface AssistantMessage {
   id: string;
   type: "assistant";
+  agent?: string;
+  model?: ModelRef;
   content: Part[];
   time: MessageTime;
   error?: MessageError | string | null;
@@ -352,7 +360,26 @@ function normalizeMessage(raw: unknown, index: number): Message | null {
       }
     }
   }
-  return { ...(raw as object), id, type: "assistant", content, time } as AssistantMessage;
+  const message: AssistantMessage = {
+    ...(raw as object),
+    id,
+    type: "assistant",
+    content,
+    time,
+  } as AssistantMessage;
+  delete message.agent;
+  delete message.model;
+  if (typeof raw.agent === "string" && raw.agent.length > 0) {
+    message.agent = raw.agent;
+  }
+  if (isPlainRecord(raw.model) && typeof raw.model.id === "string") {
+    message.model = {
+      id: raw.model.id,
+      providerID: typeof raw.model.providerID === "string" ? raw.model.providerID : "",
+      ...(typeof raw.model.variant === "string" ? { variant: raw.model.variant } : {}),
+    };
+  }
+  return message;
 }
 
 /** Make a permission request from opencode safe to render. */
