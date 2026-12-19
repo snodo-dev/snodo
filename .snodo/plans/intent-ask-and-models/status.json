@@ -37,19 +37,19 @@
       "spec_hash": "1cc3f81a889f74eb"
     },
     "2.1_register-ask-tool": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "fa0d6d0c347e8ec0"
     },
     "2.2_chat-question-routes": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "98dfe1603daf4d10"
     },
     "2.3_chat-model-routes": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "fe36a4757a384475"
@@ -75,7 +75,7 @@
   },
   "integration": {
     "branch": "plan/intent-ask-and-models/integration",
-    "base_sha": "f812f9ebc294b5b5675e7b5db4073d0bbb8b4772",
+    "base_sha": "599a0605a2748ef3ef9becec78ca4518ef594ec5",
     "base_branch": "main"
   }
 }
