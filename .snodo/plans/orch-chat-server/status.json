@@ -31,7 +31,7 @@
       "spec_hash": "4c4c4cc5b5d433e2"
     },
     "3.1_chat-routes": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5bdc1e9a22f4e724"
@@ -63,7 +63,7 @@
   },
   "integration": {
     "branch": "plan/orch-chat-server/integration",
-    "base_sha": "5ad26cd3d25a0dcfedcb38a996cc2a56b35fff53",
+    "base_sha": "195d93d4902e7ec4f581970681204ac89d7aade0",
     "base_branch": "main"
   }
 }
