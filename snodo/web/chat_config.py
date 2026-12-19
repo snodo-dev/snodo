@@ -3,8 +3,11 @@
 The dashboard chat runs one private opencode server per project. This module
 owns the mapping serialized into ``OPENCODE_CONFIG_CONTENT`` for that process:
 the snodo producer MCP server for the project, the shared task confinement with
-shell commands set to ask, and an optional default model. No credentials,
-environment values or paths other than the caller's project root are included.
+shell commands set to ask, and an optional default model. The snodo server entry
+offers its tools as ordinary named tools (``codemode`` false), allows a long
+execution timeout of thirty minutes, and passes only ``SNODO_CHAT_ASK=1`` in its
+environment. No credentials, other environment values or paths other than the
+caller's project root are included.
 """
 
 from __future__ import annotations
@@ -18,6 +21,8 @@ from snodo.coders import opencode_cli_adapter
 #: Local MCP server entry name and command confirmed against opencode 2.x.
 _MCP_SERVER_NAME = "snodo"
 _PRODUCER_COMMAND = ("snodo", "serve", "--mode", "producer")
+#: Longest snodo tool call permitted in the chat, in milliseconds (30 minutes).
+_TOOL_EXECUTION_TIMEOUT_MS = 1_800_000
 
 
 def _permission() -> dict[str, Any]:
@@ -48,6 +53,9 @@ def build_chat_config(
                     "type": "local",
                     "command": list(_PRODUCER_COMMAND),
                     "cwd": str(project_root),
+                    "codemode": False,
+                    "timeout": {"execution": _TOOL_EXECUTION_TIMEOUT_MS},
+                    "environment": {"SNODO_CHAT_ASK": "1"},
                 },
             },
         },
