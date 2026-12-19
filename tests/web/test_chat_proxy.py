@@ -502,7 +502,7 @@ def test_event_stream_arrives_chunk_by_chunk_and_closes_upstream(stub) -> None:
         # so seeing the first one proves the proxy did not buffer the stream.
         first = await read_until(b"data: first")
         assert b"data: first" in first
-        assert stub.recorder.first_sent.is_set()
+        assert stub.recorder.first_sent.wait(timeout=2.0)
         assert not stub.recorder.second_sent.is_set()
 
         stub.recorder.second_gate.set()
