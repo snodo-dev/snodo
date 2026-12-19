@@ -1,0 +1,63 @@
+{
+  "tasks": {
+    "1.1_ui-scaffold": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1453859046d58276"
+    },
+    "1.2_ui-api-client": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "678578fe37b79a25"
+    },
+    "2.1_ui-chat-runtime": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a645fa2cccc74f60"
+    },
+    "2.2_ui-styles": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7e1d3ec35295138d"
+    },
+    "3.1_ui-app": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a2496363d78f7e3c"
+    },
+    "3.2_shell-chat-tab": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4ae88e9ab65ecbed"
+    },
+    "4.1_chat-static-tests": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "37d09cad283a43fc"
+    },
+    "4.2_chat-ui-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7d06d1c041835ef5"
+    },
+    "5.1_changelog-chat-ui": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "41dd0ebf53546d5b"
+    }
+  },
+  "integration": {
+    "branch": "plan/orch-chat-ui/integration",
+    "base_sha": "49f651d5413fbd6288e9476cbf626a5047576825",
+    "base_branch": "main"
+  }
+}

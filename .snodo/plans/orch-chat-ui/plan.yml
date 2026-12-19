@@ -1,0 +1,34 @@
+intent: 'Give the local web dashboard a Chat tab: a React page, built from its own
+  source package into flat static files, that lists the project''s orchestrator and
+  coder sessions and lets the operator talk to an opencode orchestrator through the
+  dashboard''s chat routes.'
+name: orch-chat-ui
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_ui-scaffold
+  - 1.2_ui-api-client
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_ui-chat-runtime
+  - 2.2_ui-styles
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_ui-app
+  - 3.2_shell-chat-tab
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_chat-static-tests
+  - 4.2_chat-ui-docs
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_changelog-chat-ui
