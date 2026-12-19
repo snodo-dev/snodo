@@ -1,0 +1,33 @@
+{
+  "tasks": {
+    "1.1_drop-orchestrator-page": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "63c173e917a1e377"
+    },
+    "1.2_drop-orchestrator-route": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a852080fe2dbda96"
+    },
+    "2.1_docs-intent-tab": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7b77719c7dd7f4e1"
+    },
+    "3.1_changelog-intent-tab": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f57ae5124ef49536"
+    }
+  },
+  "integration": {
+    "branch": "plan/intent-tab/integration",
+    "base_sha": "c5ccd486dcf735546cdf5ef0f1a278dc855e3ccb",
+    "base_branch": "main"
+  }
+}

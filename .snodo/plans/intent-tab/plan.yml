@@ -1,0 +1,19 @@
+intent: Retire the dashboard's read-only Orchestrator tab and rename the experimental
+  Chat tab to Intent, so the dashboard has one tab for the orchestrator conversation.
+name: intent-tab
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_drop-orchestrator-page
+  - 1.2_drop-orchestrator-route
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_docs-intent-tab
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog-intent-tab
