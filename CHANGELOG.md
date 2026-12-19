@@ -8,6 +8,10 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Record the Intent tab in the changelog: the web dashboard drops the read-only Orchestrator tab and its route, and the experimental Chat tab is now called Intent. Fixes #1893
+- Document the Intent tab and the retired Orchestrator tab. Fixes #1892
+- Remove the dashboard's orchestrator route. Fixes #1891
+- Retire the Orchestrator tab and rename Chat to Intent in the dashboard shell. Fixes #1890
 - Record the faster Now tab in the changelog: the dashboard's Now tab loads quickly on projects with a long history because it reads each job record once and counts only recent commits. Fixes #1889
 - Test that the Now tab reads job records once. Fixes #1888
 - Count only recent commits in the Now counters. Fixes #1887
