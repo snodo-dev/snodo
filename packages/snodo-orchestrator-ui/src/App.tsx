@@ -21,6 +21,8 @@ import {
   type Project,
   type Session,
 } from "./api";
+import { AskForm, usePendingQuestions } from "./AskForm";
+import { ModelPicker, useModelChoices } from "./ModelPicker";
 import { useChat, type ChatEventSubscriber } from "./useChat";
 import "./chat.css";
 
@@ -865,12 +867,17 @@ function ChatThread({
   client,
   session,
   subscribe,
+  projectName,
 }: {
   client: ChatApiClient;
   session: Session | null;
   subscribe: ChatEventSubscriber;
+  projectName: string | null;
 }) {
   const readOnly = session !== null && sessionRole(session) === "coder";
+  const interactive = session !== null && !readOnly;
+  const { pending, remove } = usePendingQuestions(client, projectName, interactive);
+  const modelChoices = useModelChoices(client, interactive);
   const { runtime, permissions, reply, error, agentInfo } = useChat(
     session?.id ?? null,
     subscribe,
@@ -907,10 +914,18 @@ function ChatThread({
               {agentInfo !== null && agentInfo.agent.length > 0
                 ? ` · agent ${agentInfo.agent}`
                 : ""}
-              {agentInfo !== null && agentInfo.model.length > 0
+              {modelChoices.length === 0 && agentInfo !== null && agentInfo.model.length > 0
                 ? ` · ${agentInfo.model}`
                 : ""}
             </span>
+            {interactive ? (
+              <ModelPicker
+                client={client}
+                sessionID={session.id}
+                choices={modelChoices}
+                current={agentInfo !== null ? agentInfo.model : ""}
+              />
+            ) : null}
           </div>
           <ThreadPrimitive.Viewport className="chat-thread-viewport">
             <ErrorBox
@@ -925,6 +940,16 @@ function ChatThread({
             <ThreadPrimitive.Messages>
               {() => <ChatMessage />}
             </ThreadPrimitive.Messages>
+            {pending.map((entry) => (
+              <AskForm
+                key={entry.id}
+                entry={entry}
+                onSubmit={async (answers, declined) => {
+                  await client.answerQuestion(projectName ?? "", entry.id, answers, declined);
+                  remove(entry.id);
+                }}
+              />
+            ))}
             {permissions.map((permission) => (
               <PermissionBox
                 key={permission.id}
@@ -1169,6 +1194,7 @@ function Workspace({
           client={client}
           session={selectedSession}
           subscribe={subscribe}
+          projectName={status.project}
         />
       </ThreadBoundary>
     </div>

@@ -1010,3 +1010,127 @@
   padding: 0.35rem 0.65rem 0.65rem;
   border-top: 1px dashed var(--border);
 }
+
+.chat-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0.75rem 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-3);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.chat-ask-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.chat-ask-question {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.chat-ask-header {
+  padding: 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.chat-ask-text {
+  margin: 0;
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+}
+
+.chat-ask-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.5rem;
+  align-items: baseline;
+  cursor: pointer;
+  font-size: var(--fs-small);
+}
+
+.chat-ask-option-description {
+  grid-column: 2;
+  color: var(--text-dim);
+}
+
+.chat-ask-other {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--bg-2);
+  color: var(--text);
+  font-family: var(--body);
+  font-size: var(--fs-small);
+}
+
+.chat-ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chat-ask-send,
+.chat-ask-decline {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--body);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.chat-ask-send:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--teal-dim);
+}
+
+.chat-ask-send:disabled,
+.chat-ask-decline:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.chat-ask-failed,
+.chat-model-picker-failed {
+  margin: 0;
+  color: var(--blocked);
+  font-size: var(--fs-small);
+}
+
+.chat-model-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.chat-model-picker select {
+  max-width: 16rem;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--bg-2);
+  color: var(--text);
+  font-family: var(--body);
+  font-size: var(--fs-small);
+}

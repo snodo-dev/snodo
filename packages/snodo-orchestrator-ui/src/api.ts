@@ -13,6 +13,9 @@ export const CHAT_STATUS_PATH = "/api/chat/status";
 export const CHAT_START_PATH = "/api/chat/start";
 export const CHAT_STOP_PATH = "/api/chat/stop";
 export const OPENCODE_PREFIX = "/api/chat/oc";
+export const CHAT_QUESTIONS_PATH = "/api/chat/questions";
+export const CHAT_QUESTION_ANSWER_PATH = "/api/chat/questions/answer";
+export const CHAT_MODELS_PATH = "/api/chat/models";
 export const EVENT_RECONNECT_DELAY_MS = 1000;
 export const DEFAULT_SESSION_LIMIT = 500;
 export const DEFAULT_MESSAGE_LIMIT = 200;
@@ -398,6 +401,108 @@ export function normalizePermission(raw: unknown): PermissionRequest | null {
     resources,
     ...(typeof raw.message === "string" ? { message: raw.message } : {}),
   } as PermissionRequest;
+}
+
+export interface AskOption {
+  label: string;
+  description?: string;
+}
+
+export interface AskQuestion {
+  question: string;
+  header?: string;
+  options: AskOption[];
+  multiple: boolean;
+}
+
+export interface PendingQuestion {
+  id: string;
+  created: number;
+  questions: AskQuestion[];
+}
+
+export interface ModelChoice {
+  ref: string;
+  providerID: string;
+  modelID: string;
+  note?: string;
+}
+
+export interface ModelChoices {
+  models: ModelChoice[];
+  default: string | null;
+}
+
+function normalizeAskQuestion(raw: unknown): AskQuestion | null {
+  if (!isPlainRecord(raw) || typeof raw.question !== "string" || raw.question.length === 0) {
+    return null;
+  }
+  const options: AskOption[] = [];
+  if (Array.isArray(raw.options)) {
+    for (const entry of raw.options) {
+      if (isPlainRecord(entry) && typeof entry.label === "string" && entry.label.length > 0) {
+        options.push({
+          label: entry.label,
+          ...(typeof entry.description === "string" && entry.description.length > 0
+            ? { description: entry.description }
+            : {}),
+        });
+      }
+    }
+  }
+  return {
+    question: raw.question,
+    ...(typeof raw.header === "string" && raw.header.length > 0 ? { header: raw.header } : {}),
+    options,
+    multiple: raw.multiple === true,
+  };
+}
+
+export function normalizePendingQuestions(raw: unknown): PendingQuestion[] {
+  const list = isPlainRecord(raw) && Array.isArray(raw.questions) ? raw.questions : [];
+  const result: PendingQuestion[] = [];
+  for (const entry of list) {
+    if (!isPlainRecord(entry) || typeof entry.id !== "string" || !Array.isArray(entry.questions)) {
+      continue;
+    }
+    const questions = entry.questions
+      .map(normalizeAskQuestion)
+      .filter((question): question is AskQuestion => question !== null);
+    if (questions.length === 0) {
+      continue;
+    }
+    result.push({
+      id: entry.id,
+      created: typeof entry.created === "number" ? entry.created : 0,
+      questions,
+    });
+  }
+  return result;
+}
+
+export function normalizeModelChoices(raw: unknown): ModelChoices {
+  const models: ModelChoice[] = [];
+  const list = isPlainRecord(raw) && Array.isArray(raw.models) ? raw.models : [];
+  for (const entry of list) {
+    if (
+      isPlainRecord(entry) &&
+      typeof entry.ref === "string" &&
+      typeof entry.providerID === "string" &&
+      typeof entry.modelID === "string" &&
+      entry.ref.length > 0 &&
+      entry.providerID.length > 0 &&
+      entry.modelID.length > 0
+    ) {
+      models.push({
+        ref: entry.ref,
+        providerID: entry.providerID,
+        modelID: entry.modelID,
+        ...(typeof entry.note === "string" && entry.note.length > 0 ? { note: entry.note } : {}),
+      });
+    }
+  }
+  const fallback = isPlainRecord(raw) && typeof raw.default === "string" ? raw.default : null;
+  return { models, default: fallback };
 }
 
 export class ChatApiError extends Error {
@@ -874,6 +979,41 @@ export class ChatApiClient {
     decision: PermissionDecision,
   ): Promise<void> {
     return this.replyPermission(sessionID, requestID, decision);
+  }
+
+  async listQuestions(project: string): Promise<PendingQuestion[]> {
+    const body = await this.request<unknown>(
+      `${CHAT_QUESTIONS_PATH}?project=${encodeURIComponent(project)}`,
+    );
+    return normalizePendingQuestions(body);
+  }
+
+  async answerQuestion(
+    project: string,
+    id: string,
+    answers: string[][],
+    declined: boolean,
+  ): Promise<void> {
+    await this.request<unknown>(CHAT_QUESTION_ANSWER_PATH, {
+      method: "POST",
+      body: { project, id, answers: declined ? [] : answers, declined },
+    });
+  }
+
+  async listModelChoices(): Promise<ModelChoices> {
+    const body = await this.request<unknown>(CHAT_MODELS_PATH);
+    return normalizeModelChoices(body);
+  }
+
+  async switchSessionModel(
+    sessionID: string,
+    providerID: string,
+    modelID: string,
+  ): Promise<void> {
+    await this.request<unknown>(
+      opencodePath(`/api/session/${encodeURIComponent(sessionID)}/model`),
+      { method: "POST", body: { model: { providerID, id: modelID } } },
+    );
   }
 
   openEvents(
