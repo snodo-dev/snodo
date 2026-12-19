@@ -8,6 +8,9 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Record the orchestrator chat decision record in the changelog: a proposed decision record describes how an orchestrator chat in the web dashboard will reach opencode, and decision record 068 points to it. Fixes #1866
+- Record a proposed decision record describing how an orchestrator chat in the web dashboard will reach opencode. Fixes #1865
+- Point decision record 068 at the orchestrator chat decision record. Fixes #1864
 - Declare the opencode task confinement once. Fixes #1857
 - Resolve the tools of a protocol mode in a function that needs no running server. Fixes #1858
 - Describe the orchestrator tool list and the opencode launch contract read-only. Fixes #1860
