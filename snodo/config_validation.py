@@ -174,16 +174,12 @@ def _validated_user_config(raw: dict) -> dict:
         raise ConfigKeyError(message) from exc
 
 
-def validate_config(manager: ConfigManager) -> list[dict[str, str]]:
-    """Validate raw user YAML and return safe, path-aware findings."""
-    path: Path = manager.config_path
-    if not path.exists():
-        return []
+def _findings_for_text(text: str, invalid_yaml_path: str) -> list[dict[str, str]]:
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError):
+        raw = yaml.safe_load(text)
+    except yaml.YAMLError:
         # YAML parser messages can include source snippets; never echo them.
-        return [{"path": str(path), "section": "file", "message": "Invalid YAML.", "hint": "Correct the YAML syntax."}]
+        return [{"path": invalid_yaml_path, "section": "file", "message": "Invalid YAML.", "hint": "Correct the YAML syntax."}]
     if raw is None:
         raw = {}
     if not isinstance(raw, dict):
@@ -209,7 +205,24 @@ def validate_config(manager: ConfigManager) -> list[dict[str, str]]:
                 hint = "Check the expected type and constraints for this setting."
             # Error text is deliberately not included: pydantic messages can
             # include field values, and credential-like keys must never leak.
-            if any(part.lower().replace("-", "_").endswith(_SECRET_PARTS) for part in loc):
+            if any(str(part).lower().replace("-", "_").endswith(_SECRET_PARTS) for part in loc):
                 message = "Invalid secret configuration value."
             findings.append({"path": key_path, "section": section, "message": message, "hint": hint})
         return sorted(findings, key=lambda item: (item["path"], item["message"]))
+
+
+def validate_config_text(text: str) -> list[dict[str, str]]:
+    """Validate raw user YAML text and return safe, path-aware findings."""
+    return _findings_for_text(text, "$")
+
+
+def validate_config(manager: ConfigManager) -> list[dict[str, str]]:
+    """Validate raw user YAML and return safe, path-aware findings."""
+    path: Path = manager.config_path
+    if not path.exists():
+        return []
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return [{"path": str(path), "section": "file", "message": "Invalid YAML.", "hint": "Correct the YAML syntax."}]
+    return _findings_for_text(text, str(path))
