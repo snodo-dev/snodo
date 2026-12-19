@@ -1,0 +1,27 @@
+{
+  "tasks": {
+    "1.1_adr-orchestrator-chat": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "88a0a05c1a96db0b"
+    },
+    "1.2_adr-068-pointer": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fb1c010fc8c95a30"
+    },
+    "2.1_changelog-adr-orchestrator-chat": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c4cf57900c45017e"
+    }
+  },
+  "integration": {
+    "branch": "plan/orch-chat-decisions/integration",
+    "base_sha": "7bf922b1273d0b5ae3ab4ac70ec9a87e11b20aa6",
+    "base_branch": "main"
+  }
+}

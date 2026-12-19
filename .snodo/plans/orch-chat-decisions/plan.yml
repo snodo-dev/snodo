@@ -1,0 +1,16 @@
+intent: 'Record the decision for an orchestrator chat in the web dashboard as a new
+  decision record, so the server and UI plans that follow have a written boundary:
+  the page talks only to the dashboard, which forwards a fixed list of opencode routes
+  to a private opencode process.'
+name: orch-chat-decisions
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_adr-orchestrator-chat
+  - 1.2_adr-068-pointer
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog-adr-orchestrator-chat
