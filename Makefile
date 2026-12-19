@@ -117,6 +117,14 @@ release:
 	$(MAKE) deploy-docs
 
 # ──────────────────────────────────────────────
+# Orchestrator chat UI
+# ──────────────────────────────────────────────
+
+.PHONY: chat-ui
+chat-ui:
+	cd packages/snodo-orchestrator-ui && npm install && npm run build
+
+# ──────────────────────────────────────────────
 # Experiment task selection
 # ──────────────────────────────────────────────
 

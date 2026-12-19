@@ -7,7 +7,7 @@ exclude-dependencies = ["orjson"]
 
 [tool.uv.workspace]
 members = ["packages/*"]
-exclude = ["packages/snodo-guard"]
+exclude = ["packages/snodo-guard", "packages/snodo-orchestrator-ui"]
 
 [tool.uv.sources]
 snodo-core = { workspace = true }
