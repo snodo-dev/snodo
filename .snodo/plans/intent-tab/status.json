@@ -19,7 +19,7 @@
       "spec_hash": "7b77719c7dd7f4e1"
     },
     "3.1_changelog-intent-tab": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f57ae5124ef49536"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/intent-tab/integration",
-    "base_sha": "ad320f7032c7dc96785b6828f06c81028b2caa07",
+    "base_sha": "4e8e7c76939c132c05062f4b61a2c6d4683d9ce7",
     "base_branch": "main"
   }
 }
