@@ -55,13 +55,13 @@
       "spec_hash": "fe36a4757a384475"
     },
     "3.1_register-chat-routes": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "67ca453f15f6b41f"
     },
     "3.2_docs-ask-and-models": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "79483b1c3f04196f"
@@ -75,7 +75,7 @@
   },
   "integration": {
     "branch": "plan/intent-ask-and-models/integration",
-    "base_sha": "599a0605a2748ef3ef9becec78ca4518ef594ec5",
+    "base_sha": "0856be4a1b7ced61235fe77259fd19f412a86b96",
     "base_branch": "main"
   }
 }
