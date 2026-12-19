@@ -114,6 +114,7 @@
       <button type="button" data-view="protocol" data-hash="#/protocol">Protocol</button>
       <button type="button" data-view="config" data-hash="#/config">Config</button>
       <button type="button" data-view="orchestrator" data-hash="#/orchestrator">Orchestrator</button>
+      <button type="button" data-view="chat" data-hash="#/chat" title="Chat (experimental)">Chat</button>
     </nav>
     <div class="topbar-right"><span class="project-identity" id="project-identity"></span><span class="host" id="host"></span><time class="updated" id="updated" aria-live="polite"></time>
     <button class="theme-button" id="theme-toggle" type="button" aria-label="Toggle color theme">Theme</button></div>
@@ -128,6 +129,7 @@
     <section class="view" id="protocol-view" aria-label="Protocol" hidden></section>
     <section class="view" id="view-config" aria-label="Config" hidden></section>
     <section class="view" id="view-orchestrator" aria-label="Orchestrator" hidden></section>
+    <section class="view" id="view-chat" aria-label="Chat" hidden></section>
   </main>
   <link rel="stylesheet" href="/static/protocol.css">
   <script src="/static/protocol.js"></script>
@@ -142,6 +144,7 @@
     (() => {
       const names = ["now", "delivery", "stats", "gates", "plans", "protocol", "config"];
       names.push("orchestrator");
+      names.push("chat");
       const loaded = new Set(["protocol", "orchestrator"]);
       const failed = new Set();
       const rendered = new Set();
@@ -181,21 +184,37 @@
         updated.textContent = `updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
       }
 
+      const chatNotBuiltMessage = "The chat page has not been built; see packages/snodo-orchestrator-ui/README.md to build it.";
+
+      function viewContainer(name) {
+        return document.getElementById(name === "protocol" ? "protocol-view" : `view-${name}`);
+      }
+
       function loadView(name) {
         if (loaded.has(name) || failed.has(name)) return Promise.resolve();
         return new Promise((resolve) => {
+          let settled = false;
+          const fail = () => {
+            if (settled) return;
+            settled = true;
+            failed.add(name);
+            showMessage(viewContainer(name), name === "chat" ? chatNotBuiltMessage : "This view could not be loaded.");
+            resolve();
+          };
           const stylesheet = document.createElement("link");
           stylesheet.rel = "stylesheet";
           stylesheet.href = `/static/${name}.css`;
+          if (name === "chat") stylesheet.addEventListener("error", fail);
           document.head.append(stylesheet);
           const script = document.createElement("script");
           script.src = `/static/${name}.js`;
-          script.onload = () => { loaded.add(name); resolve(); };
-          script.onerror = () => {
-            failed.add(name);
-            showMessage(document.getElementById(name === "protocol" ? "protocol-view" : `view-${name}`), "This view could not be loaded.");
+          script.onload = () => {
+            if (settled) return;
+            settled = true;
+            loaded.add(name);
             resolve();
           };
+          script.onerror = fail;
           document.head.append(script);
         });
       }
