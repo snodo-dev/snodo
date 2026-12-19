@@ -53,6 +53,11 @@ export interface Project {
   canonical: string;
 }
 
+export interface DashboardProject {
+  name: string;
+  path: string;
+}
+
 export interface SessionLocation {
   directory: string;
 }
@@ -624,6 +629,11 @@ export class ChatApiClient {
 
   async projects(): Promise<Project[]> {
     return this.listProjects();
+  }
+
+  async listDashboardProjects(): Promise<DashboardProject[]> {
+    const body = await this.request<unknown>("/api/projects", { auth: false });
+    return unwrapList<DashboardProject>(body, ["projects"]);
   }
 
   async listSessions(
