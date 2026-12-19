@@ -294,6 +294,85 @@ function normalizeSession(raw: Session): Session {
   };
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+const TOOL_STATUSES: readonly string[] = ["streaming", "running", "completed", "error"];
+
+function normalizePart(raw: unknown): Part | null {
+  if (!isPlainRecord(raw)) {
+    return null;
+  }
+  if (raw.type === "text" || raw.type === "reasoning") {
+    return { type: raw.type, text: typeof raw.text === "string" ? raw.text : "" };
+  }
+  if (raw.type !== "tool") {
+    return null;
+  }
+  const state = isPlainRecord(raw.state) ? raw.state : {};
+  const content = Array.isArray(state.content)
+    ? state.content.filter(
+        (item): item is ToolContent =>
+          isPlainRecord(item) && item.type === "text" && typeof item.text === "string",
+      )
+    : [];
+  const status = typeof state.status === "string" && TOOL_STATUSES.includes(state.status)
+    ? (state.status as ToolStatus)
+    : "running";
+  const error = isPlainRecord(state.error) ? (state.error as MessageError) : null;
+  return {
+    type: "tool",
+    id: typeof raw.id === "string" ? raw.id : "",
+    name: typeof raw.name === "string" ? raw.name : "tool",
+    state: { status, input: state.input, content, error },
+  };
+}
+
+/** Make a message from opencode safe to render, whatever shape it arrives in. */
+function normalizeMessage(raw: unknown, index: number): Message | null {
+  if (!isPlainRecord(raw) || (raw.type !== "user" && raw.type !== "assistant")) {
+    return null;
+  }
+  const rawTime: Partial<MessageTime> = isPlainRecord(raw.time) ? (raw.time as Partial<MessageTime>) : {};
+  const time: MessageTime = {
+    ...rawTime,
+    created: typeof rawTime.created === "number" ? rawTime.created : index,
+  };
+  const id = typeof raw.id === "string" && raw.id.length > 0 ? raw.id : `message-${index}`;
+  if (raw.type === "user") {
+    return { id, type: "user", text: typeof raw.text === "string" ? raw.text : "", time };
+  }
+  const content: Part[] = [];
+  if (Array.isArray(raw.content)) {
+    for (const item of raw.content) {
+      const part = normalizePart(item);
+      if (part !== null) {
+        content.push(part);
+      }
+    }
+  }
+  return { ...(raw as object), id, type: "assistant", content, time } as AssistantMessage;
+}
+
+/** Make a permission request from opencode safe to render. */
+export function normalizePermission(raw: unknown): PermissionRequest | null {
+  if (!isPlainRecord(raw) || typeof raw.id !== "string") {
+    return null;
+  }
+  const resources = Array.isArray(raw.resources)
+    ? raw.resources.filter((item): item is string => typeof item === "string")
+    : [];
+  return {
+    ...(raw as object),
+    id: raw.id,
+    sessionID: typeof raw.sessionID === "string" ? raw.sessionID : "",
+    action: typeof raw.action === "string" ? raw.action : "",
+    resources,
+    ...(typeof raw.message === "string" ? { message: raw.message } : {}),
+  } as PermissionRequest;
+}
+
 export class ChatApiError extends Error {
   readonly status: number;
 
@@ -706,7 +785,9 @@ export class ChatApiClient {
     const body = await this.request<unknown>(
       opencodePath(`/api/session/${encodeURIComponent(sessionID)}/message?${query}`),
     );
-    return unwrapList<Message>(body, ["messages"]);
+    return unwrapList<unknown>(body, ["messages"])
+      .map(normalizeMessage)
+      .filter((message): message is Message => message !== null);
   }
 
   async messages(
@@ -738,7 +819,9 @@ export class ChatApiClient {
     const body = await this.request<unknown>(
       opencodePath(`/api/session/${encodeURIComponent(sessionID)}/permission`),
     );
-    return unwrapList<PermissionRequest>(body, ["permissions"]);
+    return unwrapList<unknown>(body, ["permissions"])
+      .map(normalizePermission)
+      .filter((request): request is PermissionRequest => request !== null);
   }
 
   async permissions(sessionID: string): Promise<PermissionRequest[]> {

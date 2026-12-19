@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AssistantRuntimeProvider,
   ComposerPrimitive,
@@ -262,6 +262,52 @@ function ErrorBox({
       </button>
     </div>
   );
+}
+
+interface ThreadBoundaryProps {
+  resetKey: string;
+  children: ReactNode;
+}
+
+interface ThreadBoundaryState {
+  failure: string | null;
+}
+
+/** Keeps a message the page cannot draw from blanking the whole tab. */
+class ThreadBoundary extends Component<ThreadBoundaryProps, ThreadBoundaryState> {
+  state: ThreadBoundaryState = { failure: null };
+
+  static getDerivedStateFromError(error: unknown): ThreadBoundaryState {
+    return { failure: error instanceof Error ? error.message : String(error) };
+  }
+
+  componentDidUpdate(previous: ThreadBoundaryProps): void {
+    if (previous.resetKey !== this.props.resetKey && this.state.failure !== null) {
+      this.setState({ failure: null });
+    }
+  }
+
+  render(): ReactNode {
+    if (this.state.failure === null) {
+      return this.props.children;
+    }
+    return (
+      <div className="chat-main">
+        <div className="chat-error-box" role="alert">
+          <span>
+            <strong>This conversation could not be drawn:</strong> {this.state.failure}
+          </span>
+          <button
+            type="button"
+            className="chat-error-dismiss"
+            onClick={() => this.setState({ failure: null })}
+          >
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
 }
 
 interface StartPanelProps {
@@ -1007,11 +1053,13 @@ function Workspace({
         stopping={stopping}
         notice={notice}
       />
-      <ChatThread
-        client={client}
-        session={selectedSession}
-        subscribe={subscribe}
-      />
+      <ThreadBoundary resetKey={selectedSession?.id ?? ""}>
+        <ChatThread
+          client={client}
+          session={selectedSession}
+          subscribe={subscribe}
+        />
+      </ThreadBoundary>
     </div>
   );
 }

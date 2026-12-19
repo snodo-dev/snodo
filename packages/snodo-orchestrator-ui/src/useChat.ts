@@ -8,6 +8,7 @@ import {
 import {
   ChatApiClient,
   DEFAULT_MESSAGE_LIMIT,
+  normalizePermission,
   type AssistantMessage,
   type ChatEvent,
   type ConnectionState,
@@ -424,12 +425,8 @@ export function useChat(
       }
 
       if (event.type === "permission.asked") {
-        const request = event.data as PermissionRequest | null | undefined;
-        if (
-          request === null ||
-          request === undefined ||
-          typeof request.id !== "string"
-        ) {
+        const request = normalizePermission(event.data);
+        if (request === null) {
           return;
         }
         setPermissions((previous) => {
