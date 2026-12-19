@@ -1,0 +1,761 @@
+/**
+ * Typed client for the dashboard chat routes and the opencode 2.x routes they
+ * forward. Every request is same-origin, so no base URL is accepted.
+ *
+ * This module is the only place that knows the dashboard chat paths and the
+ * opencode paths behind the `/api/chat/oc` prefix. The page token is held in
+ * memory only and is sent in `X-Snodo-Page-Token` on every request except
+ * `GET /api/chat/status`.
+ */
+
+export const PAGE_TOKEN_HEADER = "X-Snodo-Page-Token";
+export const CHAT_STATUS_PATH = "/api/chat/status";
+export const CHAT_START_PATH = "/api/chat/start";
+export const CHAT_STOP_PATH = "/api/chat/stop";
+export const OPENCODE_PREFIX = "/api/chat/oc";
+export const EVENT_RECONNECT_DELAY_MS = 1000;
+export const DEFAULT_SESSION_LIMIT = 500;
+export const DEFAULT_MESSAGE_LIMIT = 200;
+
+export interface OpencodeStatus {
+  found: boolean;
+  version: string;
+  major?: number | null;
+  supported: boolean;
+  message: string;
+}
+
+export interface ChatStatus {
+  opencode: OpencodeStatus;
+  running: boolean;
+  project: string | null;
+  page_token: string;
+  token?: string;
+}
+
+export interface ChatServerState {
+  running: boolean;
+  project: string | null;
+  version?: string | null;
+}
+
+export interface ChatStartRequest {
+  project: string;
+  model?: string;
+}
+
+export interface ServerInfo {
+  version: string;
+}
+
+export interface Project {
+  id: string;
+  canonical: string;
+}
+
+export interface SessionLocation {
+  directory: string;
+}
+
+export interface SessionTime {
+  created: number;
+  updated: number;
+  archived?: number | null;
+}
+
+export type SessionMetadata = Record<string, unknown>;
+
+export interface Session {
+  id: string;
+  projectID: string;
+  title: string;
+  metadata: SessionMetadata;
+  location: SessionLocation;
+  time: SessionTime;
+}
+
+export interface SessionCreateRequest {
+  title: string;
+  metadata: SessionMetadata;
+  location: SessionLocation;
+}
+
+export interface SessionUpdateRequest {
+  title?: string;
+  metadata?: SessionMetadata;
+  archived?: boolean;
+}
+
+export interface MessageTime {
+  created: number;
+  completed?: number;
+}
+
+export interface MessageError {
+  message: string;
+  name?: string;
+  [key: string]: unknown;
+}
+
+export interface MessageRetry {
+  attempt: number;
+  error: string;
+}
+
+export interface TextPart {
+  type: "text";
+  text: string;
+}
+
+export interface ReasoningPart {
+  type: "reasoning";
+  text: string;
+}
+
+export type ToolStatus = "streaming" | "running" | "completed" | "error";
+
+export interface ToolContent {
+  type: "text";
+  text: string;
+}
+
+export interface ToolState {
+  status: ToolStatus;
+  input: unknown;
+  content: ToolContent[];
+  error?: MessageError | null;
+}
+
+export interface ToolPart {
+  type: "tool";
+  id: string;
+  name: string;
+  state: ToolState;
+}
+
+export type Part = TextPart | ReasoningPart | ToolPart;
+export type MessagePart = Part;
+
+export interface UserMessage {
+  id: string;
+  type: "user";
+  text: string;
+  time: MessageTime;
+}
+
+export interface AssistantMessage {
+  id: string;
+  type: "assistant";
+  content: Part[];
+  time: MessageTime;
+  error?: MessageError | string | null;
+  retry?: MessageRetry | null;
+  finish?: string | null;
+}
+
+export type Message = UserMessage | AssistantMessage;
+
+export interface PermissionRequest {
+  id: string;
+  sessionID: string;
+  action: string;
+  resources: string[];
+  message?: string;
+}
+
+export type PermissionDecision = "once" | "always" | "reject";
+
+export interface ChatEvent<TType extends string = string, TData = unknown> {
+  type: TType;
+  data: TData;
+}
+
+export type OpencodeEvent<
+  TType extends string = string,
+  TData = unknown,
+> = ChatEvent<TType, TData>;
+
+export interface SessionDeltaData {
+  sessionID: string;
+  assistantMessageID: string;
+  ordinal: number;
+  delta: string;
+}
+
+export type SessionDeltaEvent = ChatEvent<
+  "session.text.delta" | "session.reasoning.delta",
+  SessionDeltaData
+>;
+
+export interface PermissionRepliedData {
+  sessionID: string;
+  requestID: string;
+}
+
+export type PermissionAskedEvent = ChatEvent<"permission.asked", PermissionRequest>;
+export type PermissionRepliedEvent = ChatEvent<"permission.replied", PermissionRepliedData>;
+
+export type SessionStepEventType = `session.step.${string}`;
+export type SessionToolEventType = `session.tool.${string}`;
+export type SessionExecutionEventType =
+  | "session.execution.started"
+  | "session.execution.succeeded"
+  | "session.execution.failed"
+  | "session.execution.interrupted";
+export type SessionLifecycleEventType =
+  | "session.created"
+  | "session.archived"
+  | "session.unarchived"
+  | "session.renamed"
+  | "session.metadata.updated";
+
+export type ChatEventType =
+  | "session.text.delta"
+  | "session.reasoning.delta"
+  | SessionStepEventType
+  | SessionToolEventType
+  | SessionExecutionEventType
+  | "session.idle"
+  | "permission.asked"
+  | "permission.replied"
+  | SessionLifecycleEventType;
+
+export type SessionStepEvent = ChatEvent<SessionStepEventType, Record<string, unknown>>;
+export type SessionToolEvent = ChatEvent<SessionToolEventType, Record<string, unknown>>;
+export type SessionExecutionEvent = ChatEvent<
+  SessionExecutionEventType,
+  { sessionID?: string } & Record<string, unknown>
+>;
+export type SessionIdleEvent = ChatEvent<
+  "session.idle",
+  { sessionID?: string } & Record<string, unknown>
+>;
+export type SessionLifecycleEvent = ChatEvent<
+  SessionLifecycleEventType,
+  Session | Record<string, unknown>
+>;
+
+export type KnownChatEvent =
+  | SessionDeltaEvent
+  | SessionStepEvent
+  | SessionToolEvent
+  | SessionExecutionEvent
+  | SessionIdleEvent
+  | PermissionAskedEvent
+  | PermissionRepliedEvent
+  | SessionLifecycleEvent;
+
+export type ConnectionState = "connecting" | "open" | "reconnecting" | "closed";
+export type EventStreamState = ConnectionState;
+
+export interface EventStreamOptions {
+  reconnectDelayMs?: number;
+}
+
+export type SessionRole = "orchestrator" | "coder" | "other";
+
+export interface SessionRoleInput {
+  metadata?: SessionMetadata | null;
+  location?: { directory?: string | null } | null;
+}
+
+/** Classify a session by its orchestrator metadata or worktree directory. */
+export function sessionRole(session: SessionRoleInput): SessionRole {
+  if (session.metadata?.snodoRole === "orchestrator") {
+    return "orchestrator";
+  }
+  const directory = session.location?.directory;
+  if (typeof directory === "string" && directory.includes("/.snodo-worktrees/")) {
+    return "coder";
+  }
+  return "other";
+}
+
+export const getSessionRole = sessionRole;
+export const classifySession = sessionRole;
+
+export class ChatApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`Chat request failed with status ${status}`);
+    this.name = "ChatApiError";
+    this.status = status;
+  }
+}
+
+interface RequestOptions {
+  method?: "GET" | "POST" | "PATCH";
+  body?: unknown;
+  auth?: boolean;
+}
+
+function opencodePath(path: string): string {
+  return `${OPENCODE_PREFIX}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function unwrapData<T>(payload: unknown, fallbackKeys: readonly string[] = []): T {
+  if (isRecord(payload)) {
+    if ("data" in payload) {
+      return payload.data as T;
+    }
+    for (const key of fallbackKeys) {
+      if (key in payload) {
+        return payload[key] as T;
+      }
+    }
+  }
+  return payload as T;
+}
+
+function unwrapList<T>(payload: unknown, fallbackKeys: readonly string[]): T[] {
+  if (Array.isArray(payload)) {
+    return payload as T[];
+  }
+  const unwrapped = unwrapData<unknown>(payload, fallbackKeys);
+  if (Array.isArray(unwrapped)) {
+    return unwrapped as T[];
+  }
+  throw new Error("Chat response was not a list");
+}
+
+function parseEvent(raw: string): ChatEvent | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isRecord(value) || typeof value.type !== "string") {
+    return null;
+  }
+  return { type: value.type, data: value.data };
+}
+
+/**
+ * Read the opencode event stream through the dashboard proxy with fetch and a
+ * stream reader, reconnecting after a short delay. Returns a stop function.
+ */
+export function openEventStream(
+  pageToken: string,
+  onEvent: (event: ChatEvent) => void,
+  onConnectionState: (state: ConnectionState) => void,
+  options: EventStreamOptions = {},
+): () => void {
+  if (!pageToken) {
+    throw new Error("Chat page token is missing");
+  }
+  const reconnectDelay = options.reconnectDelayMs ?? EVENT_RECONNECT_DELAY_MS;
+  let stopped = false;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let controller: AbortController | null = null;
+
+  const connect = async (): Promise<void> => {
+    if (stopped) {
+      return;
+    }
+    const currentController = new AbortController();
+    controller = currentController;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+
+    try {
+      const response = await fetch(opencodePath("/api/event"), {
+        method: "GET",
+        headers: {
+          Accept: "text/event-stream",
+          [PAGE_TOKEN_HEADER]: pageToken,
+        },
+        cache: "no-store",
+        signal: currentController.signal,
+      });
+      if (!response.ok) {
+        throw new ChatApiError(response.status);
+      }
+      if (!response.body) {
+        throw new Error("Chat event stream is unavailable");
+      }
+      if (stopped) {
+        return;
+      }
+
+      onConnectionState("open");
+      reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let dataLines: string[] = [];
+
+      const emitBlock = (): void => {
+        if (dataLines.length === 0) {
+          return;
+        }
+        const raw = dataLines.join("\n");
+        dataLines = [];
+        const event = parseEvent(raw);
+        if (event !== null) {
+          onEvent(event);
+        }
+      };
+
+      const processLine = (line: string): void => {
+        if (line === "") {
+          emitBlock();
+          return;
+        }
+        if (line.startsWith(":")) {
+          return;
+        }
+        if (line.startsWith("data:")) {
+          let value = line.slice(5);
+          if (value.startsWith(" ")) {
+            value = value.slice(1);
+          }
+          dataLines.push(value);
+        }
+      };
+
+      const consume = (text: string, final: boolean): void => {
+        buffer += text;
+        let lineStart = 0;
+        for (let index = 0; index < buffer.length; index += 1) {
+          const code = buffer.charCodeAt(index);
+          if (code === 10) {
+            let line = buffer.slice(lineStart, index);
+            if (line.endsWith("\r")) {
+              line = line.slice(0, -1);
+            }
+            processLine(line);
+            lineStart = index + 1;
+          } else if (code === 13) {
+            if (index + 1 < buffer.length) {
+              if (buffer.charCodeAt(index + 1) !== 10) {
+                processLine(buffer.slice(lineStart, index));
+                lineStart = index + 1;
+              }
+            } else if (final) {
+              processLine(buffer.slice(lineStart, index));
+              lineStart = index + 1;
+            }
+          }
+        }
+        buffer = buffer.slice(lineStart);
+        if (final) {
+          if (buffer.length > 0) {
+            processLine(buffer.endsWith("\r") ? buffer.slice(0, -1) : buffer);
+            buffer = "";
+          }
+          emitBlock();
+        }
+      };
+
+      while (!stopped) {
+        const { done, value } = await reader.read();
+        if (done) {
+          break;
+        }
+        if (value !== undefined) {
+          consume(decoder.decode(value, { stream: true }), false);
+        }
+      }
+      if (!stopped) {
+        consume(decoder.decode(), true);
+      }
+    } catch {
+      // Network and HTTP failures reconnect below without exposing a body.
+    } finally {
+      if (reader !== null) {
+        try {
+          await reader.cancel();
+        } catch {
+          // The stream is already closed or aborted.
+        }
+      }
+      if (controller === currentController) {
+        controller = null;
+      }
+    }
+
+    if (!stopped) {
+      onConnectionState("reconnecting");
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void connect();
+      }, reconnectDelay);
+    }
+  };
+
+  onConnectionState("connecting");
+  void connect();
+
+  return () => {
+    if (stopped) {
+      return;
+    }
+    stopped = true;
+    if (retryTimer !== null) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+    if (controller !== null) {
+      controller.abort();
+      controller = null;
+    }
+    onConnectionState("closed");
+  };
+}
+
+/** In-memory, same-origin client for the dashboard chat and opencode routes. */
+export class ChatApiClient {
+  private token: string | null;
+
+  constructor(token?: string | null) {
+    this.token = token ?? null;
+  }
+
+  setToken(token: string | null): void {
+    this.token = token;
+  }
+
+  clearToken(): void {
+    this.token = null;
+  }
+
+  private requireToken(): string {
+    if (!this.token) {
+      throw new Error("Chat page token is missing");
+    }
+    return this.token;
+  }
+
+  private async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    const auth = options.auth !== false;
+    if (auth) {
+      headers[PAGE_TOKEN_HEADER] = this.requireToken();
+    }
+
+    const init: RequestInit = {
+      method: options.method ?? "GET",
+      headers,
+    };
+    if (options.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(options.body);
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(path, init);
+    } catch {
+      throw new Error("Chat request failed");
+    }
+    if (!response.ok) {
+      throw new ChatApiError(response.status);
+    }
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    let text: string;
+    try {
+      text = await response.text();
+    } catch {
+      throw new Error("Chat response could not be read");
+    }
+    if (text.length === 0) {
+      return undefined as T;
+    }
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new Error("Chat response was not valid JSON");
+    }
+  }
+
+  async status(): Promise<ChatStatus> {
+    const body = await this.request<ChatStatus>(CHAT_STATUS_PATH, { auth: false });
+    const pageToken = typeof body.page_token === "string" && body.page_token
+      ? body.page_token
+      : body.token;
+    if (typeof pageToken === "string" && pageToken.length > 0) {
+      this.token = pageToken;
+    }
+    return body;
+  }
+
+  async start(project: string, model?: string | null): Promise<ChatServerState>;
+  async start(input: ChatStartRequest): Promise<ChatServerState>;
+  async start(
+    projectOrInput: string | ChatStartRequest,
+    model?: string | null,
+  ): Promise<ChatServerState> {
+    const payload: ChatStartRequest =
+      typeof projectOrInput === "string"
+        ? { project: projectOrInput }
+        : { project: projectOrInput.project, model: projectOrInput.model };
+    const chosenModel = typeof projectOrInput === "string" ? model : projectOrInput.model;
+    if (typeof chosenModel === "string" && chosenModel.length > 0) {
+      payload.model = chosenModel;
+    } else {
+      delete payload.model;
+    }
+    return this.request<ChatServerState>(CHAT_START_PATH, {
+      method: "POST",
+      body: payload,
+    });
+  }
+
+  async stop(): Promise<ChatServerState> {
+    return this.request<ChatServerState>(CHAT_STOP_PATH, { method: "POST" });
+  }
+
+  async info(): Promise<ServerInfo> {
+    const body = await this.request<unknown>(opencodePath("/api/info"));
+    return unwrapData<ServerInfo>(body);
+  }
+
+  async listProjects(): Promise<Project[]> {
+    const body = await this.request<unknown>(opencodePath("/api/project"));
+    return unwrapList<Project>(body, ["projects"]);
+  }
+
+  async projects(): Promise<Project[]> {
+    return this.listProjects();
+  }
+
+  async listSessions(
+    projectID: string,
+    limit: number = DEFAULT_SESSION_LIMIT,
+  ): Promise<Session[]> {
+    const query = `project=${encodeURIComponent(projectID)}&limit=${encodeURIComponent(String(limit))}`;
+    const body = await this.request<unknown>(opencodePath(`/api/session?${query}`));
+    return unwrapList<Session>(body, ["sessions"]);
+  }
+
+  async sessions(
+    projectID: string,
+    limit: number = DEFAULT_SESSION_LIMIT,
+  ): Promise<Session[]> {
+    return this.listSessions(projectID, limit);
+  }
+
+  async createSession(input: SessionCreateRequest): Promise<Session> {
+    const body = await this.request<unknown>(opencodePath("/api/session"), {
+      method: "POST",
+      body: input,
+    });
+    return unwrapData<Session>(body);
+  }
+
+  async updateSession(
+    sessionID: string,
+    patch: SessionUpdateRequest,
+  ): Promise<Session> {
+    const body = await this.request<unknown>(
+      opencodePath(`/api/session/${encodeURIComponent(sessionID)}`),
+      { method: "PATCH", body: patch },
+    );
+    return unwrapData<Session>(body);
+  }
+
+  async archiveSession(sessionID: string): Promise<Session> {
+    return this.updateSession(sessionID, { archived: true });
+  }
+
+  async unarchiveSession(sessionID: string): Promise<Session> {
+    return this.updateSession(sessionID, { archived: false });
+  }
+
+  async renameSession(sessionID: string, title: string): Promise<Session> {
+    return this.updateSession(sessionID, { title });
+  }
+
+  async listMessages(
+    sessionID: string,
+    limit: number = DEFAULT_MESSAGE_LIMIT,
+  ): Promise<Message[]> {
+    const query = `limit=${encodeURIComponent(String(limit))}`;
+    const body = await this.request<unknown>(
+      opencodePath(`/api/session/${encodeURIComponent(sessionID)}/message?${query}`),
+    );
+    return unwrapList<Message>(body, ["messages"]);
+  }
+
+  async messages(
+    sessionID: string,
+    limit: number = DEFAULT_MESSAGE_LIMIT,
+  ): Promise<Message[]> {
+    return this.listMessages(sessionID, limit);
+  }
+
+  async sendPrompt(sessionID: string, text: string): Promise<void> {
+    await this.request<unknown>(
+      opencodePath(`/api/session/${encodeURIComponent(sessionID)}/prompt`),
+      { method: "POST", body: { text } },
+    );
+  }
+
+  async prompt(sessionID: string, text: string): Promise<void> {
+    return this.sendPrompt(sessionID, text);
+  }
+
+  async interrupt(sessionID: string): Promise<void> {
+    await this.request<unknown>(
+      opencodePath(`/api/session/${encodeURIComponent(sessionID)}/interrupt`),
+      { method: "POST" },
+    );
+  }
+
+  async listPermissions(sessionID: string): Promise<PermissionRequest[]> {
+    const body = await this.request<unknown>(
+      opencodePath(`/api/session/${encodeURIComponent(sessionID)}/permission`),
+    );
+    return unwrapList<PermissionRequest>(body, ["permissions"]);
+  }
+
+  async permissions(sessionID: string): Promise<PermissionRequest[]> {
+    return this.listPermissions(sessionID);
+  }
+
+  async replyPermission(
+    sessionID: string,
+    requestID: string,
+    decision: PermissionDecision,
+  ): Promise<void> {
+    await this.request<unknown>(
+      opencodePath(
+        `/api/session/${encodeURIComponent(sessionID)}/permission/${encodeURIComponent(requestID)}/reply`,
+      ),
+      { method: "POST", body: { decision } },
+    );
+  }
+
+  async replyToPermission(
+    sessionID: string,
+    requestID: string,
+    decision: PermissionDecision,
+  ): Promise<void> {
+    return this.replyPermission(sessionID, requestID, decision);
+  }
+
+  openEvents(
+    onEvent: (event: ChatEvent) => void,
+    onConnectionState: (state: ConnectionState) => void,
+    options?: EventStreamOptions,
+  ): () => void {
+    return openEventStream(this.requireToken(), onEvent, onConnectionState, options);
+  }
+
+  streamEvents(
+    onEvent: (event: ChatEvent) => void,
+    onConnectionState: (state: ConnectionState) => void,
+    options?: EventStreamOptions,
+  ): () => void {
+    return this.openEvents(onEvent, onConnectionState, options);
+  }
+}
+
+export default ChatApiClient;
