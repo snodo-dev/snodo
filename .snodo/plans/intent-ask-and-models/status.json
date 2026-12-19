@@ -67,7 +67,7 @@
       "spec_hash": "79483b1c3f04196f"
     },
     "4.1_changelog-ask-and-models": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "22274e09bd215a11"
@@ -75,7 +75,7 @@
   },
   "integration": {
     "branch": "plan/intent-ask-and-models/integration",
-    "base_sha": "0856be4a1b7ced61235fe77259fd19f412a86b96",
+    "base_sha": "7785dd9bab2b1619484478d7fdbd64110b3cdbaf",
     "base_branch": "main"
   }
 }
