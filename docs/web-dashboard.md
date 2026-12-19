@@ -32,7 +32,7 @@ Without `--projects`, use `--root` to scan folders and remember those roots for
 later launches. `--projects` also works with the terminal dashboard; it cannot
 be combined with `--json`.
 
-The dashboard has eight views:
+The dashboard has nine views:
 
 - **Now** covers activity in the last 24 hours. Its page head shows how old the
   data is and provides a **Refetch** control. Six counter cards summarize
@@ -192,12 +192,15 @@ The dashboard has eight views:
   and the dashboard's chat server routes are described under
   [Orchestrator chat (experimental)](#orchestrator-chat-experimental).
   The view never shows environment values, credentials, or absolute paths.
+- **Chat** is the experimental orchestrator chat. Its start panel, session
+  list, conversation and build steps are described under
+  [Orchestrator chat (experimental)](#orchestrator-chat-experimental).
 
 ## Orchestrator chat (experimental)
 
-The dashboard serves the server side of an experimental orchestrator chat. The
-chat page itself is added by a later plan; this section describes the server
-behaviour it will rely on. The direction is recorded in
+The dashboard serves the server side of an experimental orchestrator chat, and
+the **Chat** tab shows its page. The tab is labelled experimental. The
+direction is recorded in
 [ADR 070](decisions/070-orchestrator-chat-talks-through-the-dashboard.md).
 
 The chat needs `opencode` version 2 or later on `PATH`. The dashboard checks
@@ -231,6 +234,44 @@ the token to the dashboard page.
 Snodo handles no provider keys for the chat. Provider keys and the default
 model come from the operator's own opencode configuration; a start action may
 name a model for that launch.
+
+### Chat tab
+
+The **Chat** tab opens on a start panel while no server is running. The panel
+checks `opencode` and, when version 2 or later is available, offers a
+**Project** picker, an optional **Model** field that uses opencode's default
+model when left empty, an experimental notice, and a **Start** button. When
+`opencode` is missing or too old, the panel shows the matching message in place
+of the form.
+
+After a start, the page becomes a workspace. Its sidebar selects the opencode
+project, offers **New orchestrator chat**, shows the opencode version, and has
+a **Stop** button. The session list is grouped into **Orchestrator sessions**,
+**Coder sessions**, and, when any exist, **Other opencode sessions**. Coder
+sessions also show the last two segments of their worktree path and open
+read-only, with the messages visible and a note in place of the composer.
+Archive controls appear on the orchestrator and other session rows. The lists
+are the operator's own opencode sessions for the project, so sessions created
+outside the dashboard appear there too.
+
+The thread renders messages from Markdown, shows reasoning text, and shows
+tool calls with their arguments and results. When the agent asks to run a shell
+command, the thread shows a permission question with the command and its
+resources, and offers **Allow once**, **Always allow (remembered)**, and
+**Deny**. The remembered answer applies to later actions in the project.
+
+When the built page files are absent, the tab shows a plain message pointing to
+the package README.
+
+### Building the chat page
+
+The page is a React application whose source lives in
+`packages/snodo-orchestrator-ui`. Its build writes `chat.js` and `chat.css` into
+`snodo/web/static`, and those built files are committed so the dashboard can
+serve the page without a front-end toolchain. Contributors rebuild them from
+the repository root with `make chat-ui`. Node is needed only for that rebuild;
+the package README, `packages/snodo-orchestrator-ui/README.md`, describes the
+build.
 
 The dashboard header identifies the project by name and Git remote. When the
 project id is itself the remote, that identity is shown only once. The read-only
