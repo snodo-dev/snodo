@@ -8,6 +8,10 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Record the faster Now tab in the changelog: the dashboard's Now tab loads quickly on projects with a long history because it reads each job record once and counts only recent commits. Fixes #1889
+- Test that the Now tab reads job records once. Fixes #1888
+- Count only recent commits in the Now counters. Fixes #1887
+- Read each job record once in the Now counters. Fixes #1886
 - Record the dashboard Chat tab in the changelog: the web dashboard gains an experimental Chat tab where an opencode orchestrator can be started for a project and talked to, with the conversation, tool calls and permission questions shown in the page, styled like the rest of the dashboard. Fixes #1885
 - Add the orchestrator chat UI source package. Fixes #1877
 - Add the chat UI API client module. Fixes #1878
