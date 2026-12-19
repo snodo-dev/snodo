@@ -8,6 +8,19 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Record the Intent ask tool and model choice in the changelog: the dashboard Intent chat gains a snodo ask tool that lets the agent put questions to the user and wait for the answer, with the pending questions and answers served by new dashboard routes, and a route that lists the coder models that run through opencode-cli for choosing the chat model. Fixes #1905
+- Add ADR 071 for operator questions and chat model choice. Fixes #1894
+- Add the blocking operator question module. Fixes #1896
+- Add the dashboard store for pending chat questions. Fixes #1895
+- Offer snodo tools as ordinary tools in the dashboard chat. Fixes #1897
+- Add the chat model candidates from the coder configuration. Fixes #1898
+- Allow switching the chat session model through the dashboard. Fixes #1899
+- Register the ask tool in the snodo MCP server for the dashboard chat. Fixes #1901
+- Add dashboard routes for pending chat questions and answers. Fixes #1902
+- Add the dashboard route that lists chat model choices. Fixes #1900
+- Serve the chat question and model routes from the dashboard app. Fixes #1903
+- Document the Intent chat questions and model choice. Fixes #1904
+- Record the Intent ask tool and model choice in the changelog. Fixes #1905
 - Record the Intent tab in the changelog: the web dashboard drops the read-only Orchestrator tab and its route, and the experimental Chat tab is now called Intent. Fixes #1893
 - Document the Intent tab and the retired Orchestrator tab. Fixes #1892
 - Remove the dashboard's orchestrator route. Fixes #1891
