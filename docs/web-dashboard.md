@@ -246,6 +246,27 @@ resources, and offers **Allow once**, **Always allow (remembered)**, and
 When the built page files are absent, the tab shows a plain message pointing to
 the package README.
 
+### Questions and model choice
+
+When the agent needs a decision, it calls the snodo `ask` tool. The page shows
+a form for the pending questions, the operator answers or declines, and the
+agent continues with the answer. opencode's own question tool is turned off for
+this chat, and the `ask` tool is offered only when the dashboard started the
+chat.
+
+Pending questions and answers pass through small transient files under
+`.snodo/questions` in the project directory, which Git ignores, and the files
+are removed once the call ends.
+
+The model choices are the coder models in the operator's configuration that run
+through `opencode-cli`: the `llm.coder.model` and `llm.coder.models` entries
+beginning with `opencode-cli/`. The operator can change a session's model at
+any time from the page.
+
+Under each reply, tool calls and the agent's reasoning sit in a collapsed
+**Agent activity** section. The thread header shows the agent and the provider
+and model of the latest reply.
+
 ### Building the chat page
 
 The page is a React application whose source lives in
