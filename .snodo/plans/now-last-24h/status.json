@@ -7,7 +7,7 @@
       "spec_hash": "8328414129412140"
     },
     "2.1_counters-commits-in-window": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f5cd073a7bc1d065"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/now-last-24h/integration",
-    "base_sha": "65c71237694713b5bd6cff9f44b26f0e8fe475a0",
+    "base_sha": "fc92d50a0e1ce3ec814af359186e3a0d5a3e89fc",
     "base_branch": "main"
   }
 }
