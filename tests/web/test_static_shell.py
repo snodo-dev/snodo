@@ -148,16 +148,31 @@ def test_static_shell_has_chat_tab_and_view() -> None:
 
     assert 'data-view="chat"' in html
     assert 'data-hash="#/chat"' in html
-    assert '>Chat</button>' in html
-    assert "experimental" in html
-    assert 'id="view-chat"' in html
+    assert 'title="Intent (experimental)"' in html
+    assert '>Intent</button>' in html
+    assert 'id="view-chat" aria-label="Intent"' in html
     assert 'names.push("chat")' in html
+
+
+def test_static_shell_no_longer_mentions_orchestrator_view() -> None:
+    html = SHELL.read_text(encoding="utf-8")
+
+    for retired in (
+        "data-view=\"orchestrator\"",
+        "id=\"view-orchestrator\"",
+        "names.push(\"orchestrator\")",
+        'href="/static/orchestrator.css"',
+        'src="/static/orchestrator.js"',
+        '"orchestrator"',
+        "Orchestrator",
+    ):
+        assert retired not in html
 
 
 def test_static_shell_explains_missing_chat_build() -> None:
     html = SHELL.read_text(encoding="utf-8")
 
-    assert "has not been built" in html
+    assert "The Intent page has not been built" in html
     assert "packages/snodo-orchestrator-ui/README.md" in html
     assert 'name === "chat" ? chatNotBuiltMessage' in html
     assert 'stylesheet.addEventListener("error", fail)' in html
