@@ -1,0 +1,32 @@
+intent: The Intent chat can ask the user questions through one snodo tool that works
+  the same under any agent, and lets the user pick and change the model from the coder
+  models that run through opencode-cli.
+name: intent-ask-and-models
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_adr-operator-questions
+  - 1.2_ask-rendezvous-module
+  - 1.3_chat-questions-store
+  - 1.4_chat-config-codemode
+  - 1.5_chat-model-candidates
+  - 1.6_allow-session-model-switch
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_register-ask-tool
+  - 2.2_chat-question-routes
+  - 2.3_chat-model-routes
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_register-chat-routes
+  - 3.2_docs-ask-and-models
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog-ask-and-models

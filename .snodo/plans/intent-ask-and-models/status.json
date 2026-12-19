@@ -1,0 +1,81 @@
+{
+  "tasks": {
+    "1.1_adr-operator-questions": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5439d2c867c893f8"
+    },
+    "1.2_ask-rendezvous-module": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f4e76a35eb927ee2"
+    },
+    "1.3_chat-questions-store": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4886db8cff4f1702"
+    },
+    "1.4_chat-config-codemode": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "740a2c038a36af9c"
+    },
+    "1.5_chat-model-candidates": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a6d8d2cbd1891d59"
+    },
+    "1.6_allow-session-model-switch": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1cc3f81a889f74eb"
+    },
+    "2.1_register-ask-tool": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fa0d6d0c347e8ec0"
+    },
+    "2.2_chat-question-routes": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "98dfe1603daf4d10"
+    },
+    "2.3_chat-model-routes": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fe36a4757a384475"
+    },
+    "3.1_register-chat-routes": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "67ca453f15f6b41f"
+    },
+    "3.2_docs-ask-and-models": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "79483b1c3f04196f"
+    },
+    "4.1_changelog-ask-and-models": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "22274e09bd215a11"
+    }
+  },
+  "integration": {
+    "branch": "plan/intent-ask-and-models/integration",
+    "base_sha": "f812f9ebc294b5b5675e7b5db4073d0bbb8b4772",
+    "base_branch": "main"
+  }
+}
