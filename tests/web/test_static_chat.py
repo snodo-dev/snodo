@@ -25,6 +25,10 @@ ALLOWED_BASE_URLS = (
     "http://www.w3.org/",
     "https://react.dev/errors/",
     "https://reactjs.org/docs/error-decoder.html",
+    # Links inside deprecation messages of the Markdown libraries; they are
+    # text in a console warning and are never fetched.
+    "https://github.com/remarkjs/",
+    "https://github.com/syntax-tree/",
 )
 
 
