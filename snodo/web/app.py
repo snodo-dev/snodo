@@ -21,6 +21,8 @@ from starlette.staticfiles import StaticFiles
 from snodo.web.chat_process import ChatProcessManager
 from snodo.web.projects import Project
 from snodo.web.routes_chat import MANAGER_STATE_ATTRIBUTE, chat_routes
+from snodo.web.routes_chat_models import chat_model_routes
+from snodo.web.routes_chat_questions import chat_question_routes
 from snodo.web.routes_config import handler as config_handler
 from snodo.web.routes_delivery import handler as delivery_handler
 from snodo.web.routes_gates import handler as gates_handler
@@ -176,6 +178,8 @@ def create_app(projects: Iterable[Project]) -> Starlette:
         Route("/api/stats", stats_handler, methods=["GET", "HEAD"]),
         Route("/api/gates", gates_handler, methods=["GET", "HEAD"]),
         *chat_routes(),
+        *chat_question_routes(),
+        *chat_model_routes(),
         Route("/", _index_handler, methods=["GET", "HEAD"]),
         Mount("/static", app=StaticFiles(directory=_STATIC_DIR, check_dir=False), name="static"),
     ]
