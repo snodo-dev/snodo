@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections import Counter
 from datetime import datetime, timezone
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -112,7 +113,14 @@ def project_now_counters(project_path: str | Path, now: datetime | float) -> dic
         task_statuses.update(status for status in recent_tasks.values() if status)
         try:
             repo = open_repo(str(root))
-            commits = sum(1 for commit in repo.iter_commits("--all") if commit.committed_date >= cutoff)
+            # --since-as-filter is a hard date filter, not a traversal cutoff:
+            # it still reaches recent commits behind an older-dated tip (clock
+            # skew) while keeping old commits out of GitPython. Keep the
+            # committed_date check for exact boundary and future-date behavior.
+            recent = repo.iter_commits(
+                "--all", since_as_filter=f"@{math.floor(cutoff)}"
+            )
+            commits = sum(1 for commit in recent if commit.committed_date >= cutoff)
         except Exception:
             commits = UNAVAILABLE.copy()
         moved = bool(recent_plans or recent_tasks or (isinstance(commits, int) and commits))

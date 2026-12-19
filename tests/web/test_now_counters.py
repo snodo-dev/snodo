@@ -167,3 +167,44 @@ def test_job_records_are_read_once_not_once_per_plan(tmp_path: Path, monkeypatch
     project_now_counters(project, NOW)
     assert len(opened) == 2 * 24
     assert len(set(opened)) == len(opened)
+
+
+def test_commit_counter_counts_window_boundary_and_future_dates(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    _repo(project)
+    (project / ".snodo").mkdir()
+    _commit(project, "at cutoff", NOW - 86400)
+    _commit(project, "future", NOW + 3600)
+    _commit(project, "old after recent", NOW - 2 * 86400)
+    _commit(project, "recent", NOW - 60)
+
+    result = project_now_counters(project, NOW)
+
+    assert result["commits"] == 3
+
+
+def test_commit_counter_is_zero_without_commits_in_window(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    _repo(project)
+    (project / ".snodo").mkdir()
+
+    result = project_now_counters(project, NOW)
+
+    assert result["commits"] == 0
+    assert result["active"] is False
+
+
+def test_commit_counter_reports_unavailable_when_git_cannot_be_read(
+    tmp_path: Path, monkeypatch
+) -> None:
+    project = tmp_path / "project"
+    _repo(project)
+    (project / ".snodo").mkdir()
+
+    def fail(_path: str):
+        raise OSError("git unavailable")
+
+    monkeypatch.setattr("snodo.web.now_counters.open_repo", fail)
+    result = project_now_counters(project, NOW)
+
+    assert result["commits"] == UNAVAILABLE
