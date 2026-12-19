@@ -1,0 +1,69 @@
+{
+  "tasks": {
+    "1.1_chat-opencode-discovery": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b8d36ad4ca66fef4"
+    },
+    "1.2_chat-config": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "716df006e4af8e04"
+    },
+    "1.3_chat-allowlist": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3f5456a39458edeb"
+    },
+    "2.1_chat-process": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "aaf36d6c873f6877"
+    },
+    "2.2_chat-proxy": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "996899a706a66bee"
+    },
+    "3.1_chat-routes": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5bdc1e9a22f4e724"
+    },
+    "4.1_chat-app-wiring": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "055f2dac307a783e"
+    },
+    "5.1_chat-integration-test": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fe4dc778e95f522c"
+    },
+    "5.2_chat-server-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6be4230e9240f5f7"
+    },
+    "6.1_changelog-chat-server": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2279e8b24b4bfb71"
+    }
+  },
+  "integration": {
+    "branch": "plan/orch-chat-server/integration",
+    "base_sha": "8dac2ebd0d3fe8e1df9660338a5334f88210c4ff",
+    "base_branch": "main"
+  }
+}

@@ -1,0 +1,38 @@
+intent: 'Give the local web dashboard the server side of an orchestrator chat: find
+  opencode 2.x, start it privately for one project on the operator''s click, and forward
+  a fixed list of its chat routes to the browser behind the dashboard''s request guard.'
+name: orch-chat-server
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_chat-opencode-discovery
+  - 1.2_chat-config
+  - 1.3_chat-allowlist
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_chat-process
+  - 2.2_chat-proxy
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_chat-routes
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_chat-app-wiring
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_chat-integration-test
+  - 5.2_chat-server-docs
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_changelog-chat-server
