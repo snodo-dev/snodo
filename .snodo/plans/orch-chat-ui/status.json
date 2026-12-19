@@ -28,10 +28,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "a2496363d78f7e3c"
+      "spec_hash": "8478526589bfbd36"
     },
     "3.2_shell-chat-tab": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "4ae88e9ab65ecbed"
@@ -57,7 +57,7 @@
   },
   "integration": {
     "branch": "plan/orch-chat-ui/integration",
-    "base_sha": "4f099ec70e48e6943cb68232bb61f86cbc4cfafd",
+    "base_sha": "21063638dfd7b4645ab1aeb102c377782cfae663",
     "base_branch": "main"
   }
 }
