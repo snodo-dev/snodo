@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 import secrets
 from urllib.parse import urlsplit
 import socket
@@ -10,13 +11,16 @@ from typing import Callable, Iterable
 
 import uvicorn
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware import Middleware
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from snodo.web.chat_process import ChatProcessManager
 from snodo.web.projects import Project
+from snodo.web.routes_chat import MANAGER_STATE_ATTRIBUTE, chat_routes
 from snodo.web.routes_config import handler as config_handler
 from snodo.web.routes_delivery import handler as delivery_handler
 from snodo.web.routes_gates import handler as gates_handler
@@ -37,8 +41,35 @@ from snodo.web.routes_stats import handler as stats_handler
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
+_CHAT_PREFIX = "/api/chat/"
+_PROTOCOL_WRITE_PATHS = {"/api/protocol/preview", "/api/protocol/save", "/api/protocol/restore"}
+
+
+async def _buffer_body(receive: Callable) -> tuple[bytes, Callable]:
+    """Read an HTTP request body and return it with a receive that replays it."""
+    chunks: list[bytes] = []
+    while True:
+        message = await receive()
+        if message["type"] != "http.request":
+            break
+        chunks.append(message.get("body", b""))
+        if not message.get("more_body", False):
+            break
+    body = b"".join(chunks)
+    delivered = False
+
+    async def replay() -> dict:
+        nonlocal delivered
+        if not delivered:
+            delivered = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        return await receive()
+
+    return body, replay
+
+
 class _RequestGuard:
-    """Reject non-read methods and non-loopback Host headers."""
+    """Reject non-read methods, non-loopback Host headers and cross-origin writes."""
 
     def __init__(self, app: Callable) -> None:
         self.app = app
@@ -49,10 +80,23 @@ class _RequestGuard:
             return
         headers = dict(scope.get("headers", []))
         host = headers.get(b"host", b"").decode("latin-1").lower()
+        path = scope.get("path", "")
+        method = scope["method"]
         if not _is_loopback_host(host):
             response: Response = PlainTextResponse("Invalid Host header", status_code=400)
-        elif scope["method"] == "POST":
-            if scope.get("path") not in {"/api/protocol/preview", "/api/protocol/save", "/api/protocol/restore"}:
+        elif path.startswith(_CHAT_PREFIX) and method in {"POST", "PATCH"}:
+            if headers.get(b"origin") and urlsplit(headers[b"origin"].decode("latin-1")).netloc.lower() != host:
+                response = PlainTextResponse("Invalid Origin header", status_code=403)
+            else:
+                body, replay = await _buffer_body(receive)
+                content_type = headers.get(b"content-type", b"").split(b";", 1)[0].strip().lower()
+                if body and content_type != b"application/json":
+                    response = PlainTextResponse("JSON content type required", status_code=415)
+                else:
+                    await self.app(scope, replay, send)
+                    return
+        elif method == "POST":
+            if path not in _PROTOCOL_WRITE_PATHS:
                 response = PlainTextResponse("Method not allowed", status_code=405)
             elif headers.get(b"content-type", b"").split(b";", 1)[0].strip().lower() != b"application/json":
                 response = PlainTextResponse("JSON content type required", status_code=415)
@@ -61,10 +105,10 @@ class _RequestGuard:
             else:
                 await self.app(scope, receive, send)
                 return
-        elif scope["method"] not in {"GET", "HEAD"}:
+        elif method not in {"GET", "HEAD"}:
             response = PlainTextResponse("Method not allowed", status_code=405)
         else:
-            if scope["method"] == "HEAD":
+            if method == "HEAD":
                 scope = {**scope, "method": "GET"}
 
                 async def send_without_body(message: dict) -> None:
@@ -104,6 +148,17 @@ async def _index_handler(request: Request) -> Response:
     return PlainTextResponse("Dashboard files are missing.")
 
 
+@asynccontextmanager
+async def _lifespan(app: Starlette):
+    """Stop the chat process manager when the dashboard shuts down."""
+    try:
+        yield
+    finally:
+        manager = getattr(app.state, MANAGER_STATE_ATTRIBUTE, None)
+        if manager is not None:
+            await run_in_threadpool(manager.stop)
+
+
 def create_app(projects: Iterable[Project]) -> Starlette:
     """Create the local dashboard application for the supplied projects."""
     routes = [
@@ -122,12 +177,14 @@ def create_app(projects: Iterable[Project]) -> Starlette:
         Route("/api/delivery", delivery_handler, methods=["GET", "HEAD"]),
         Route("/api/stats", stats_handler, methods=["GET", "HEAD"]),
         Route("/api/gates", gates_handler, methods=["GET", "HEAD"]),
+        *chat_routes(),
         Route("/", _index_handler, methods=["GET", "HEAD"]),
         Mount("/static", app=StaticFiles(directory=_STATIC_DIR, check_dir=False), name="static"),
     ]
-    app = Starlette(routes=routes, middleware=[Middleware(_RequestGuard)])
+    app = Starlette(routes=routes, middleware=[Middleware(_RequestGuard)], lifespan=_lifespan)
     app.state.projects = list(projects)
     app.state.page_token = secrets.token_urlsafe(32)
+    setattr(app.state, MANAGER_STATE_ATTRIBUTE, ChatProcessManager())
     return app
 
 
