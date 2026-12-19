@@ -73,3 +73,4 @@ Snodo design decisions extracted from the development audit log and `.snodo/boot
 | [067](067-optional-plugins-come-from-a-catalogue.md) | Optional plugin packages come from a catalogue | 2026-12-10 | Fixes #1639 |
 | [068](068-dashboard-hosts-an-existing-agent-as-orchestrator.md) | The dashboard hosts an existing agent as orchestrator | 2026-12-18 | Proposed; Fixes #1845 |
 | [069](069-dashboard-edits-the-user-config.md) | The dashboard edits the user config | 2026-12-18 | Proposed; Fixes #1846 |
+| [070](070-orchestrator-chat-talks-through-the-dashboard.md) | The orchestrator chat talks through the dashboard | 2026-12-18 | Proposed; Fixes #1865 |
