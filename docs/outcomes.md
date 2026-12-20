@@ -307,6 +307,10 @@ Anything else is an environment or operator matter (a killed process, a credenti
 
 Record each finding in one line: task, reason, which group, suggested improvement. Suggest changes to the protocol and leave making them to the operator.
 
+When a finding has a concrete protocol change behind it, offer it to the user in the conversation first. Say what you would change, the evidence that supports it, and what protection the change might remove. If the user agrees, call `propose_protocol_edit` with the edits, the etag you read from the current protocol, and the evidence references. That stores a proposal only; then give the user `snodo protocol apply` to run at a terminal, or point them to the Protocol view in the dashboard. The agent never applies the change itself: the operator reviews the diff and confirms it, and a backup file named after the time is written before the protocol is replaced. The protocol `version` field stays as it is.
+
+To judge a change later, run `snodo protocol analyze` and compare the periods before and after the backup. Read first-pass completion, recoveries, escalations and environment faults together with the review outcomes, and treat the numbers as an association with the change rather than proof of cause. Fewer blockers alone is not an improvement.
+
 ## Keep status and judgement separate
 
 `record_task_status` records an operator's account outside the engine loop; it
