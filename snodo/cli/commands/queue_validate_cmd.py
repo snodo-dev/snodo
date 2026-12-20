@@ -8,6 +8,7 @@ from pathlib import Path
 import typer
 
 from snodo.infrastructure.paths import require_project_root
+from snodo.infrastructure.queue_store import _format_lock_age
 from snodo.infrastructure.queue_validation import build_validation_report
 
 # Attached to the single `snodo queue` group owned by queue_cmd; defining a
@@ -40,7 +41,14 @@ def queue_validate(
 
 def _print_report(report: dict) -> None:
     for name, queue in report["queues"].items():
-        print(f"Queue {name}: runner {'active' if queue['runner_active'] else 'not active'}")
+        line = f"Queue {name}: runner {'active' if queue['runner_active'] else 'not active'}"
+        if (
+            queue["runner_active"]
+            and queue.get("runner_pid") is not None
+            and queue.get("runner_age") is not None
+        ):
+            line += f": pid {int(queue['runner_pid'])}, {_format_lock_age(queue['runner_age'])}"
+        print(line)
         front = queue["front"]
         if front is None:
             print("  Empty")

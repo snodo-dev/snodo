@@ -1,6 +1,8 @@
 """Tests for the read-only queue validation report."""
 
 import json
+import os
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -95,3 +97,41 @@ def test_queue_validate_is_registered_and_supports_json(tmp_path, monkeypatch):
     payload = json.loads(result.output)
     assert payload["schema"] == "snodo.queue_validate.v1"
     assert payload["queues"]["default"]["front"] is None
+
+
+def test_validate_reports_active_runner_holder_pid_and_age(tmp_path, monkeypatch):
+    snodo = tmp_path / ".snodo"
+    snodo.mkdir()
+    (snodo / "queues.json").write_text(json.dumps({"queues": {"default": []}}))
+    monkeypatch.setattr("snodo.cli.commands.queue_validate_cmd.require_project_root", lambda: tmp_path)
+    lock_path = snodo / "queue-locks" / "default.lock"
+    with QueueStore(tmp_path).lock("default"):
+        aged = time.time() - 125
+        os.utime(lock_path, (aged, aged))
+        report = build_validation_report(tmp_path)
+        assert report["queues"]["default"]["runner_active"] is True
+        assert report["queues"]["default"]["runner_pid"] == os.getpid()
+        assert 124 <= report["queues"]["default"]["runner_age"] < 130
+        result = CliRunner().invoke(app, ["queue", "validate"])
+
+    assert result.exit_code == 0
+    assert f"Queue default: runner active: pid {os.getpid()}, 2m 5s" in result.output
+
+
+def test_validate_prints_plain_runner_line_when_holder_is_unreadable(tmp_path, monkeypatch):
+    snodo = tmp_path / ".snodo"
+    snodo.mkdir()
+    (snodo / "queues.json").write_text(json.dumps({"queues": {"default": []}}))
+    monkeypatch.setattr("snodo.cli.commands.queue_validate_cmd.require_project_root", lambda: tmp_path)
+    lock_path = snodo / "queue-locks" / "default.lock"
+    with QueueStore(tmp_path).lock("default"):
+        lock_path.write_text("not-a-pid\n")
+        report = build_validation_report(tmp_path)
+        assert report["queues"]["default"]["runner_active"] is True
+        assert report["queues"]["default"]["runner_pid"] is None
+        assert report["queues"]["default"]["runner_age"] is None
+        result = CliRunner().invoke(app, ["queue", "validate"])
+
+    assert result.exit_code == 0
+    assert "Queue default: runner active\n" in result.output
+    assert "pid" not in result.output

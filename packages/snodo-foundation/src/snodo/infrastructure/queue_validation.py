@@ -9,6 +9,8 @@ from typing import Any
 
 import yaml
 
+from snodo.infrastructure.queue_store import queue_lock_holder
+
 
 def build_validation_report(project_root: Path, selected: str | None = None) -> dict[str, Any]:
     """Build a report without initializing or pruning the on-disk queue record."""
@@ -46,14 +48,18 @@ def build_validation_report(project_root: Path, selected: str | None = None) -> 
             for index, name in enumerate(plans)
             if isinstance(name, str)
         ]
+        runner_active = _lock_is_held(
+            project_root / ".snodo" / "queue-locks" / f"{queue_name}.lock"
+        )
+        holder = queue_lock_holder(project_root, queue_name) if runner_active else None
         report_queues[queue_name] = {
             "runnable": _front_is_runnable(entries[0]) if entries else False,
             "front": entries[0] if entries else None,
             "plans": entries,
             "order_problems": _order_problems(queue_name, entries, queues, plan_facts),
-            "runner_active": _lock_is_held(
-                project_root / ".snodo" / "queue-locks" / f"{queue_name}.lock"
-            ),
+            "runner_active": runner_active,
+            "runner_pid": holder.pid if holder is not None else None,
+            "runner_age": holder.age if holder is not None else None,
         }
 
     return {
