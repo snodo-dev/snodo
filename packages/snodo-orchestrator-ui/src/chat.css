@@ -240,8 +240,13 @@
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.15rem;
   min-width: 0;
+}
+
+.chat-thread-title-row .chat-thread-title {
+  margin: 0;
+  line-height: 1.3;
 }
 
 .chat-thread-rename {
