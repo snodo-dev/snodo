@@ -58,7 +58,7 @@ from snodo.validators.change import change_block_for, ensure_change_context
 from snodo.validators.context import ValidatorContext, ValidatorBase
 from snodo.validators.plugin_tool_support import (
     configured_tools, offer_definitions, execute_plugin_tool, is_tool_argument_error,
-    tool_access_instruction, BATCHED_READ_INSTRUCTION,
+    tool_access_instruction, BATCHED_READ_INSTRUCTION, NOT_APPLICABLE_INSTRUCTION,
     execute_builtin_tool,
     workspace_root,
 )
@@ -896,7 +896,7 @@ class LLMValidator(ValidatorBase):
             f"You have {total_turns} interaction turn(s) to inspect the repository and deliver a verdict.\n",
             "As you approach this limit, return a verdict based on the evidence you have gathered.\n",
             "An incomplete verdict from a judge who acted responsibly is preferable to running out of turns.\n",
-            "\n", "## Instructions\n", "Evaluate against EACH criterion.\n",
+            "\n## Instructions\nEvaluate against EACH criterion.\n" + NOT_APPLICABLE_INSTRUCTION,
             "Use tools to read files if needed.\n" + BATCHED_READ_INSTRUCTION,
             tool_access_instruction(self.validator_spec),
             "Then call submit_verdict with severity in [\"pass\", \"warn\", \"blocker\"]\n",
@@ -1072,7 +1072,7 @@ class LLMValidator(ValidatorBase):
             f"Evaluate the following task against the criteria below.\n"
             f"\n## Task\n{task.spec}\n{phase_section}"
             f"\n## Criteria\n{criteria_text}\n{change_block}"
-            f"\n## Instructions\nEvaluate the task against EACH criterion.\n"
+            f"\n## Instructions\nEvaluate the task against EACH criterion.\n{NOT_APPLICABLE_INSTRUCTION}"
             f"Return your evaluation as a JSON object with exactly two fields:\n"
             f"- \"severity\": one of \"pass\", \"warn\", or \"blocker\"\n"
             f"  - \"pass\" = all criteria satisfied\n"

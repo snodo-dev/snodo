@@ -14,6 +14,14 @@ BATCHED_READ_INSTRUCTION = (
     "read one at a time only when the next read depends on the last result.\n"
 )
 
+NOT_APPLICABLE_INSTRUCTION = (
+    "If a criterion concerns a surface the change does not touch, report that "
+    "criterion as satisfied and name it as \"not applicable\" with one line "
+    "saying why. A criterion that applies but cannot be checked (for example, "
+    "a file it needs is unreadable, or a tool is missing) is not \"not "
+    "applicable\": it keeps the existing handling and is never passed silently.\n"
+)
+
 
 def configured_tools(validator_spec: Any) -> dict[str, Mapping[str, Any]]:
     """Return configured plugin tool names and their options."""
