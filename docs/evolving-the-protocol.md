@@ -157,10 +157,24 @@ change by editing `.snodo/protocol.yml`, or deliberately regenerate from a
 template with `snodo init --force` and review the result.
 
 The orchestrator frames tasks, observes signals, and proposes a protocol
-change with evidence. A human decides whether the governance rule should
-change and edits `.snodo/protocol.yml`. The orchestrator does not silently
-write or loosen the rules used to judge its own work: Snodo protects
-`.snodo/` from agent tool-surface mutation (ADR 026,
+change with evidence. Survey and intake can also surface proposals for a person
+to review. There is a second route for an agent proposal: it calls the MCP tool
+`propose_protocol_edit` with the proposed edits, the protocol file's etag, and a
+justification. This stores a proposal only; nothing is written until the
+operator reviews the diff and confirms it with `snodo protocol apply` or in the
+web dashboard. Before writing, Snodo saves a backup at
+`.snodo/protocol.yml.bak-<UTC stamp>`. See the
+[command reference](command-reference.md) for apply
+and analyze details.
+
+Use `snodo protocol analyze` to compare outcomes for periods between those
+backups. Its cohorts are time-based and split at backups; their numbers describe
+what happened in a period, not proof that a protocol change caused the outcomes.
+See [interpreting protocol outcomes](outcomes.md#after-an-incomplete-run-genuine-catch-or-room-to-improve-the-protocol)
+for how to read the report.
+
+The orchestrator does not silently write or loosen the rules used to judge its
+own work: Snodo protects `.snodo/` from agent tool-surface mutation (ADR 026,
 [Protocol and Governance State Protected from Agent Mutation](decisions/026-protocol-protected-from-agent-mutation.md)).
 After a human-approved edit, validate the protocol, run `snodo ready`, and
 check the next representative task against the new gate. Keep the relevant
