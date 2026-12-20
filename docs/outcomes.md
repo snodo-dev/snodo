@@ -35,7 +35,11 @@ task completed; confirm the terminal job status and exit code.
 
 **Means:** A validator judged the task or its work and rejected it. The concern
 is a verdict, not an operational failure. In plan records the corresponding
-task status is `blocked`.
+task status is `blocked`. In a validator result, a criterion that does not
+touch the change is reported as satisfied and marked "not applicable" with a
+reason. A criterion that applies but cannot be checked, such as one whose file
+is unreadable or whose required tool is missing, is not "not applicable" and
+is still a blocker.
 
 **Next:** Inspect the returned validator result and, when necessary,
 `get_job_logs` and the current repository/worktree evidence. If the concern is
@@ -87,6 +91,11 @@ signing step.
 
 **Means:** A validator failed to produce a verdict. This says nothing adverse
 about the task's correctness and is not a decision for a human to adjudicate.
+When the gate itself cannot run (for example a failed connection to the gate
+host, a full disk, a git lock, or a provider quota), the run stops with a
+validator error whose message names the fault. No fix coder is started,
+because there is no code verdict to fix. The operator repairs the environment
+and reruns the task.
 
 **Next:** Inspect `get_job_logs` and the error payload, resolve the validator or
 provider problem, then retry the same task with `retry_job` when the job is a
