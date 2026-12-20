@@ -31,13 +31,13 @@
       "spec_hash": "f414014ac6305073"
     },
     "3.1_docs-outcomes": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8bef9d66fd41268a"
     },
     "3.2_docs-queues": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "449a1334cc504006"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/incident-fixes/integration",
-    "base_sha": "9655e6572418314c63467bdd1fdfa49592115998",
+    "base_sha": "96fef35115f7379b1c2adaa5d1e8459a197cbe35",
     "base_branch": "main"
   }
 }
