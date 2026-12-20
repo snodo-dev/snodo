@@ -272,10 +272,16 @@ Pending questions and answers pass through small transient files under
 `.snodo/questions` in the project directory, which Git ignores, and the files
 are removed once the call ends.
 
-The model choices are the coder models in the operator's configuration that run
-through `opencode-cli`: the `llm.coder.model` and `llm.coder.models` entries
-beginning with `opencode-cli/`. The operator can change a session's model at
-any time from the page.
+The model picker lists the coder models in the operator's configuration that
+run through `opencode-cli` first (the `llm.coder.model` and `llm.coder.models`
+entries beginning with `opencode-cli/`), then every other chat model opencode
+reports, grouped by provider. The operator can change a session's model at any
+time from the page.
+
+Sessions can be renamed from the sidebar or by double-clicking the title in the
+thread header. A new chat takes its name from the first sentence of the first
+message unless it has already been renamed. The chat uses the full width of the
+window.
 
 Under each reply, tool calls and the agent's reasoning sit in a collapsed
 **Agent activity** section. The thread header shows the agent and the provider

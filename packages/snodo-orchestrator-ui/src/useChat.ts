@@ -378,7 +378,10 @@ export function useChat(
   subscribe: ChatEventSubscriber,
   readOnly = false,
   providedClient?: ChatApiClient,
+  onPromptSent?: (text: string) => void,
 ): UseChatResult {
+  const promptSentRef = useRef(onPromptSent);
+  promptSentRef.current = onPromptSent;
   const currentSession =
     sessionId !== null && sessionId !== undefined && sessionId.length > 0
       ? sessionId
@@ -600,6 +603,7 @@ export function useChat(
       if (text.trim().length === 0) {
         return;
       }
+      promptSentRef.current?.(text);
       try {
         await ensureClientReady(clientRef.current);
         await clientRef.current.sendPrompt(target, text);

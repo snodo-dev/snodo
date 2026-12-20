@@ -50,6 +50,7 @@ ALLOWED_ROUTES: list[tuple[str, str, str, set[str]]] = [
         "/api/session/{sessionID}/form/{formID}/reply",
         set(),
     ),
+    ("GET", "/api/model", "/api/model", set()),
     ("GET", "/api/event", "/api/event", {"types"}),
 ]
 
@@ -84,7 +85,6 @@ def test_each_allowed_query_key_passes_alone(
         ("POST", "/api/session/ses_1/model"),
         ("GET", "/api/session/ses_1/agent"),
         ("POST", "/api/session/ses_1/agent"),
-        ("GET", "/api/model"),
         ("GET", "/api/provider"),
         ("GET", "/api/provider/anthropic"),
     ],

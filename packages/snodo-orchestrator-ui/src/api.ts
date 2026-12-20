@@ -426,6 +426,10 @@ export interface ModelChoice {
   providerID: string;
   modelID: string;
   note?: string;
+  /** Display name opencode reports for the model. */
+  name?: string;
+  /** True for models from the coder configuration. */
+  configured?: boolean;
 }
 
 export interface ModelChoices {
@@ -503,6 +507,43 @@ export function normalizeModelChoices(raw: unknown): ModelChoices {
   }
   const fallback = isPlainRecord(raw) && typeof raw.default === "string" ? raw.default : null;
   return { models, default: fallback };
+}
+
+/** Chat models opencode reports from GET /api/model, one choice per model. */
+export function normalizeOpencodeModels(raw: unknown): ModelChoice[] {
+  const list = unwrapData<unknown>(raw);
+  const result: ModelChoice[] = [];
+  const seen = new Set<string>();
+  if (!Array.isArray(list)) {
+    return result;
+  }
+  for (const entry of list) {
+    if (!isPlainRecord(entry) || entry.enabled === false) {
+      continue;
+    }
+    const providerID = typeof entry.providerID === "string" ? entry.providerID : "";
+    const modelID =
+      typeof entry.modelID === "string" && entry.modelID.length > 0
+        ? entry.modelID
+        : typeof entry.id === "string"
+          ? entry.id
+          : "";
+    if (providerID.length === 0 || modelID.length === 0) {
+      continue;
+    }
+    const ref = `${providerID}/${modelID}`;
+    if (seen.has(ref)) {
+      continue;
+    }
+    seen.add(ref);
+    result.push({
+      ref,
+      providerID,
+      modelID,
+      ...(typeof entry.name === "string" && entry.name.length > 0 ? { name: entry.name } : {}),
+    });
+  }
+  return result;
 }
 
 export class ChatApiError extends Error {
@@ -1003,6 +1044,11 @@ export class ChatApiClient {
   async listModelChoices(): Promise<ModelChoices> {
     const body = await this.request<unknown>(CHAT_MODELS_PATH);
     return normalizeModelChoices(body);
+  }
+
+  async listOpencodeModels(): Promise<ModelChoice[]> {
+    const body = await this.request<unknown>(opencodePath("/api/model"));
+    return normalizeOpencodeModels(body);
   }
 
   async switchSessionModel(

@@ -72,6 +72,7 @@
     .host, .updated { color:var(--text-muted); font:var(--fs-small) var(--mono); white-space:nowrap; }
     .theme-button { color:var(--text); border-color:var(--line-2); background:var(--bg-2); }
     main { position:relative; z-index:1; width:min(1480px,100%); margin:0 auto; padding:80px 32px 48px; }
+    main:has(#view-chat:not([hidden])) { width:100%; padding-left:16px; padding-right:16px; }
     .view { min-height:240px; }
     .view[hidden] { display:none; }
     .view-message { color:var(--muted); }

@@ -23,6 +23,8 @@ import {
 } from "./api";
 import { AskForm, usePendingQuestions } from "./AskForm";
 import { ModelPicker, useModelChoices } from "./ModelPicker";
+import { RenameField } from "./RenameField";
+import { isPlaceholderTitle, titleFromPrompt } from "./titles";
 import { useChat, type ChatEventSubscriber } from "./useChat";
 import "./chat.css";
 
@@ -422,12 +424,15 @@ function SessionRow({
   active,
   onSelect,
   onArchive,
+  onRename,
 }: {
   session: Session;
   active: boolean;
   onSelect: () => void;
   onArchive: () => void;
+  onRename: (title: string) => void;
 }) {
+  const [renaming, setRenaming] = useState(false);
   const role = sessionRole(session);
   const age = ageLabel(session.time.updated);
   const path =
@@ -436,11 +441,24 @@ function SessionRow({
       : null;
   return (
     <div className={`chat-session${active ? " chat-session-active" : ""}`}>
+      {renaming ? (
+        <RenameField
+          className="chat-rename-input"
+          label="Session name"
+          value={session.title}
+          onSave={(title) => {
+            setRenaming(false);
+            onRename(title);
+          }}
+          onCancel={() => setRenaming(false)}
+        />
+      ) : (
       <button
         type="button"
         className="chat-session-main"
         aria-current={active ? "true" : undefined}
         onClick={onSelect}
+        onDoubleClick={role !== "coder" ? () => setRenaming(true) : undefined}
       >
         <span className="chat-session-title">{sessionTitle(session)}</span>
         <span className="chat-session-meta">
@@ -450,6 +468,17 @@ function SessionRow({
           ) : null}
         </span>
       </button>
+      )}
+      {role !== "coder" && !renaming ? (
+        <button
+          type="button"
+          className="chat-session-rename"
+          title="Rename session"
+          onClick={() => setRenaming(true)}
+        >
+          Rename
+        </button>
+      ) : null}
       {role !== "coder" ? (
         <button
           type="button"
@@ -470,6 +499,7 @@ function SessionGroup({
   selectedSessionID,
   onSelectSession,
   onArchiveSession,
+  onRenameSession,
   showEmpty,
 }: {
   title: string;
@@ -477,6 +507,7 @@ function SessionGroup({
   selectedSessionID: string | null;
   onSelectSession: (sessionID: string) => void;
   onArchiveSession: (session: Session) => void;
+  onRenameSession: (session: Session, title: string) => void;
   showEmpty: boolean;
 }) {
   return (
@@ -492,6 +523,7 @@ function SessionGroup({
           active={session.id === selectedSessionID}
           onSelect={() => onSelectSession(session.id)}
           onArchive={() => onArchiveSession(session)}
+          onRename={(title) => onRenameSession(session, title)}
         />
       ))}
     </section>
@@ -508,6 +540,7 @@ interface SessionSidebarProps {
   selectedSessionID: string | null;
   onSelectSession: (sessionID: string) => void;
   onArchiveSession: (session: Session) => void;
+  onRenameSession: (session: Session, title: string) => void;
   version: string;
   onStop: () => void;
   stopping: boolean;
@@ -524,6 +557,7 @@ function SessionSidebar({
   selectedSessionID,
   onSelectSession,
   onArchiveSession,
+  onRenameSession,
   version,
   onStop,
   stopping,
@@ -605,6 +639,7 @@ function SessionSidebar({
           selectedSessionID={selectedSessionID}
           onSelectSession={onSelectSession}
           onArchiveSession={onArchiveSession}
+          onRenameSession={onRenameSession}
           showEmpty
         />
         <SessionGroup
@@ -613,6 +648,7 @@ function SessionSidebar({
           selectedSessionID={selectedSessionID}
           onSelectSession={onSelectSession}
           onArchiveSession={onArchiveSession}
+          onRenameSession={onRenameSession}
           showEmpty
         />
         {groups.other.length > 0 ? (
@@ -622,6 +658,7 @@ function SessionSidebar({
             selectedSessionID={selectedSessionID}
             onSelectSession={onSelectSession}
             onArchiveSession={onArchiveSession}
+            onRenameSession={onRenameSession}
             showEmpty={false}
           />
         ) : null}
@@ -868,12 +905,15 @@ function ChatThread({
   session,
   subscribe,
   projectName,
+  onRename,
 }: {
   client: ChatApiClient;
   session: Session | null;
   subscribe: ChatEventSubscriber;
   projectName: string | null;
+  onRename: (session: Session, title: string) => void;
 }) {
+  const [renaming, setRenaming] = useState(false);
   const readOnly = session !== null && sessionRole(session) === "coder";
   const interactive = session !== null && !readOnly;
   const { pending, remove } = usePendingQuestions(client, projectName, interactive);
@@ -883,12 +923,24 @@ function ChatThread({
     subscribe,
     readOnly,
     client,
+    (text) => {
+      if (session !== null && isPlaceholderTitle(session.title)) {
+        const title = titleFromPrompt(text);
+        if (title !== null) {
+          onRename(session, title);
+        }
+      }
+    },
   );
   const [dismissedError, setDismissedError] = useState<string | null>(null);
 
   useEffect(() => {
     setDismissedError(null);
   }, [error, session?.id]);
+
+  useEffect(() => {
+    setRenaming(false);
+  }, [session?.id]);
 
   if (session === null) {
     return (
@@ -908,7 +960,36 @@ function ChatThread({
       <div className="chat-main">
         <ThreadPrimitive.Root className="chat-thread">
           <div className="chat-thread-header">
-            <h2 className="chat-thread-title">{sessionTitle(session)}</h2>
+            {renaming && session !== null ? (
+              <RenameField
+                className="chat-rename-input chat-thread-title-input"
+                label="Session name"
+                value={session.title}
+                onSave={(title) => {
+                  setRenaming(false);
+                  onRename(session, title);
+                }}
+                onCancel={() => setRenaming(false)}
+              />
+            ) : (
+              <h2
+                className="chat-thread-title"
+                title={interactive ? "Double-click to rename" : undefined}
+                onDoubleClick={interactive ? () => setRenaming(true) : undefined}
+              >
+                {sessionTitle(session)}
+              </h2>
+            )}
+            {interactive && !renaming ? (
+              <button
+                type="button"
+                className="chat-thread-rename"
+                title="Rename session"
+                onClick={() => setRenaming(true)}
+              >
+                Rename
+              </button>
+            ) : null}
             <span className="chat-thread-meta">
               {roleDescription(session)}
               {agentInfo !== null && agentInfo.agent.length > 0
@@ -1147,6 +1228,23 @@ function Workspace({
     }
   };
 
+  const handleRenameSession = async (session: Session, title: string): Promise<void> => {
+    const previous = session.title;
+    setSessions((current) =>
+      current.map((entry) => (entry.id === session.id ? { ...entry, title } : entry)),
+    );
+    try {
+      await client.renameSession(session.id, title);
+    } catch (caught) {
+      setSessions((current) =>
+        current.map((entry) =>
+          entry.id === session.id ? { ...entry, title: previous } : entry,
+        ),
+      );
+      reportError(errorMessage(caught));
+    }
+  };
+
   const visibleSessions = useMemo(
     () =>
       sessions.filter(
@@ -1184,6 +1282,9 @@ function Workspace({
         onArchiveSession={(session) => {
           void handleArchiveSession(session);
         }}
+        onRenameSession={(session, title) => {
+          void handleRenameSession(session, title);
+        }}
         version={status.opencode.version}
         onStop={onStop}
         stopping={stopping}
@@ -1195,6 +1296,9 @@ function Workspace({
           session={selectedSession}
           subscribe={subscribe}
           projectName={status.project}
+          onRename={(session, title) => {
+            void handleRenameSession(session, title);
+          }}
         />
       </ThreadBoundary>
     </div>

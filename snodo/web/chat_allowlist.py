@@ -44,6 +44,7 @@ class _Route:
 _ROUTES = (
     _Route("GET", ("api", "info")),
     _Route("GET", ("api", "project")),
+    _Route("GET", ("api", "model")),
     _Route(
         "GET",
         ("api", "session"),
