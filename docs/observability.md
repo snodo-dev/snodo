@@ -12,6 +12,14 @@ Install the optional telemetry extra:
 
     pip install "snodo[telemetry]"
 
+For a tool installed with uv, use:
+
+    uv tool install "snodo[telemetry]"
+
+To add the extra to an existing uv tool installation, include `--force`:
+
+    uv tool install --force "snodo[telemetry]"
+
 Point the standard OTLP endpoint variable at an OpenTelemetry Collector and run
 Snodo commands as usual:
 
@@ -22,6 +30,27 @@ export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 The endpoint must include a scheme, such as `http://` or `https://`. The
 exporter uses OTLP over HTTP with protobuf payloads and appends the standard
 `/v1/metrics` and `/v1/logs` paths.
+
+### Try a local viewer
+
+You do not need to configure a collector and backend just to try telemetry. Run
+[otel-tui](https://github.com/ymtdzzz/otel-tui), a local OpenTelemetry viewer
+that listens for OTLP over HTTP on port 4318 (install it with Homebrew):
+
+```sh
+brew install otel-tui
+otel-tui
+```
+
+Or run the Grafana [otel-lgtm](https://github.com/grafana/docker-otel-lgtm)
+container for a local Grafana dashboard, with OTLP ports and the UI exposed:
+
+```sh
+docker run --rm -p 3000:3000 -p 4317:4317 -p 4318:4318 grafana/otel-lgtm
+```
+
+In either case, point `OTEL_EXPORTER_OTLP_ENDPOINT` at
+`http://localhost:4318` as above.
 
 ### Environment variables
 
@@ -48,7 +77,9 @@ A signal-specific endpoint overrides the destination for that signal. The base
 With `OTEL_EXPORTER_OTLP_ENDPOINT` unset, blank, or the extra missing, the
 process imports no OpenTelemetry package, starts no exporter, thread, or network
 connection, and every emission is an immediate no-op. Telemetry failures are
-swallowed and never change a command's output or exit status.
+swallowed and never change a command's output or exit status. Exporter errors
+are silent by default; set `SNODO_TELEMETRY_DEBUG` to any non-empty value to
+show them when diagnosing a collector that is down.
 
 ### Existing records are unchanged
 
@@ -108,6 +139,13 @@ values are `input`, `output`, `cache_read`, `cache_write`, `reasoning`, and
 `snodo.process.alive` is `1` for the running process, and
 `snodo.process.last_activity` carries the real timestamp of the latest audit
 event observed by that process.
+
+Expect metrics and logs only; Snodo does not export traces. A short, read-only
+command such as `snodo queue validate` may show nothing: it records no audit
+events, and the liveness gauge is not reported until about 60 seconds. A
+long-running process, such as the web dashboard or a plan or queue run, reports
+the liveness gauge after about a minute and emits audit, usage, and job metrics
+as work happens.
 
 ### Log records
 
