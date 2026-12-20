@@ -104,8 +104,18 @@ The dashboard has eight views:
   pushing stay with you. Comments and formatting outside edited validators and
   settings are kept. A file changed on disk or an invalid result stops the save
   with a message. Every save first copies the file it replaces to a backup beside
-  `.snodo/protocol.yml`, with a timestamp in its name. **Backups** in the view
-  head lists those copies newest first with their time and size. Restoring one
+  `.snodo/protocol.yml`, with a timestamp in its name. The view reads the
+  pending protocol proposal from `/api/protocol/proposal`. When an agent has
+  stored a proposal, the Protocol view shows a banner with its justification and
+  diff; **Review** loads the proposed edits into the editor so you can review
+  them and save like any other edit. Saving makes a backup first and clears the
+  proposal once it is applied. The MCP tool `propose_protocol_edit` only stores a
+  proposal: nothing changes in `.snodo/protocol.yml` until the operator saves it
+  in this view or runs `snodo protocol apply`. See the
+  [command reference](command-reference.md) for `snodo protocol apply` and the
+  [protocol reference](protocol.md) for `snodo protocol analyze` to judge a
+  change afterwards. **Backups** in the view head lists those copies newest
+  first with their time and size. Restoring one
   asks for confirmation, saves a backup of the current file first, and reloads
   the view; an error from the endpoint is shown as a message in the tab.
   Committing and pushing the restored file stay with you. The write routes are
