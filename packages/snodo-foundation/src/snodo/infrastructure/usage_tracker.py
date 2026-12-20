@@ -17,7 +17,50 @@ from typing import Optional
 
 from litellm import CustomLogger
 
+from snodo.infrastructure import telemetry
+
 _logger = logging.getLogger(__name__)
+
+_TELEMETRY_TOKENS = "snodo.usage.tokens"
+_TELEMETRY_COST_PROVIDER = "snodo.usage.cost.provider"
+_TELEMETRY_COST_ESTIMATE = "snodo.usage.cost.estimate"
+_TELEMETRY_DURATION = "snodo.usage.duration"
+_TELEMETRY_CALLS = "snodo.usage.calls"
+_TELEMETRY_CALL_LOG = "usage.record"
+
+_TOKEN_FIELDS = (
+    ("input", "input_tokens", "prompt_tokens"),
+    ("output", "output_tokens", "completion_tokens"),
+    ("cache_read", "cache_read_tokens", None),
+    ("cache_write", "cache_write_tokens", None),
+    ("reasoning", "reasoning_tokens", None),
+    ("total", "total_tokens", None),
+)
+
+_LOG_TEXT_FIELDS = (
+    "model",
+    "served_model",
+    "provider",
+    "outcome",
+    "error_class",
+    "cost_source",
+    "source",
+    "coder",
+)
+
+_LOG_NUMBER_FIELDS = (
+    "input_tokens",
+    "output_tokens",
+    "prompt_tokens",
+    "completion_tokens",
+    "cache_read_tokens",
+    "cache_write_tokens",
+    "reasoning_tokens",
+    "total_tokens",
+    "cost",
+    "duration_ms",
+    "timeout_seconds",
+)
 
 
 def usage_tokens_of(response, kind: str) -> Optional[int]:
@@ -161,6 +204,7 @@ class UsageTracker(CustomLogger):
             record["error_class"] = error_class
 
         self._calls.append(record)
+        _emit_usage_telemetry(record)
 
         if job_id != "unknown" and job_id.startswith("j_"):
             try:
@@ -172,6 +216,88 @@ class UsageTracker(CustomLogger):
                 _persist_task_usage(task_id, record)
             except Exception as e:
                 _logger.debug("Failed to persist usage for task %s: %s", task_id, e)
+
+
+def _telemetry_attributes(record: dict) -> dict:
+    """Build the bounded metric attributes shared by every usage measurement."""
+    attributes = {}
+    model = record.get("model")
+    if isinstance(model, str) and model.strip():
+        attributes["model"] = model
+    provider = record.get("provider")
+    if isinstance(provider, str) and provider.strip():
+        attributes["provider"] = provider
+    return attributes
+
+
+def _telemetry_log_fields(record: dict, job_id, task_id) -> dict:
+    """Build structured log fields from a usage record, never free text."""
+    fields = {}
+    if job_id:
+        fields["job_id"] = job_id
+    if task_id:
+        fields["task_id"] = task_id
+    role = record.get("role")
+    if isinstance(role, str) and role:
+        fields["role"] = role
+    for key in _LOG_TEXT_FIELDS:
+        value = record.get(key)
+        if isinstance(value, str) and value:
+            fields[key] = value
+    for key in _LOG_NUMBER_FIELDS:
+        value = record.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            fields[key] = value
+    if record.get("timed_out") is True:
+        fields["timed_out"] = True
+    return fields
+
+
+def _emit_usage_telemetry(record: dict, *, job_id=None, task_id=None) -> None:
+    """Emit one usage record through the telemetry facade, once per record.
+
+    Missing measurements are skipped rather than recorded as zero. Every
+    telemetry failure is swallowed so usage recording is never affected.
+    """
+    try:
+        if not telemetry.is_enabled():
+            return
+        attributes = _telemetry_attributes(record)
+
+        for kind, primary, alias in _TOKEN_FIELDS:
+            value = record.get(primary)
+            if value is None and alias is not None:
+                value = record.get(alias)
+            if value is not None:
+                telemetry.record_tokens(_TELEMETRY_TOKENS, value, kind, attributes)
+
+        cost = record.get("cost")
+        if cost is not None:
+            cost_name = (
+                _TELEMETRY_COST_ESTIMATE
+                if record.get("cost_source") == "estimate"
+                else _TELEMETRY_COST_PROVIDER
+            )
+            telemetry.record_cost(cost_name, cost, attributes)
+
+        duration_ms = record.get("duration_ms")
+        if duration_ms is not None:
+            telemetry.record_duration(_TELEMETRY_DURATION, duration_ms, attributes)
+
+        call_attributes = dict(attributes)
+        outcome = record.get("outcome")
+        if outcome is not None:
+            call_attributes["outcome"] = outcome
+        telemetry.record_counter(_TELEMETRY_CALLS, 1, call_attributes)
+
+        resolved_job_id = job_id or record.get("job_id")
+        resolved_task_id = task_id or record.get("task_id")
+        telemetry.record_log(
+            _TELEMETRY_CALL_LOG,
+            _telemetry_log_fields(record, resolved_job_id, resolved_task_id),
+        )
+    except Exception as e:
+        _logger.debug("Failed to emit usage telemetry: %s", type(e).__name__)
 
 
 def _optional_int(obj, *names):
@@ -376,9 +502,16 @@ def record_inplace_coder_run(
     resolved_task_id = task_id or ""
     if resolved_task_id.startswith("task_"):
         record.setdefault("task_id", resolved_task_id)
-
     if resolved_job_id.startswith("j_"):
         record["job_id"] = resolved_job_id
+
+    _emit_usage_telemetry(
+        record,
+        job_id=resolved_job_id or None,
+        task_id=resolved_task_id or None,
+    )
+
+    if resolved_job_id.startswith("j_"):
         try:
             _persist_usage(resolved_job_id, record)
         except Exception as e:
