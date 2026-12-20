@@ -8,8 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
-- Record the opt-in telemetry changes in the changelog: snodo can now emit OpenTelemetry metrics and logs when the operator opts in, with an optional telemetry extra, emission from audit events, usage records, background jobs and queue runs, a liveness gauge, a decision record and an operator page. Fixes #1920, #1921, #1922, #1923, #1924, #1925, #1926, #1927, #1928
-- Record the incident-fixes changes in the changelog: gate infrastructure faults halt as validator errors that name the fault, LLM validators can mark inapplicable criteria as not applicable, the busy queue lock message and `snodo queue validate` show the lock holder's pid and running time, and `snodo queue run` warns about a dirty or wrong-branch checkout before starting. Fixes #1918
+- Record the opt-in telemetry changes in the changelog: snodo can now emit OpenTelemetry metrics and logs when the operator opts in, with an optional telemetry extra, emission from audit events, usage records, background jobs and queue runs, a liveness gauge, a decision record and an operator page. Fixes #1919, #1920, #1921, #1922, #1923, #1924, #1925, #1926, #1927, #1928
+- Record the incident-fixes changes in the changelog: gate infrastructure faults halt as validator errors that name the fault, LLM validators can mark inapplicable criteria as not applicable, the busy queue lock message and `snodo queue validate` show the lock holder's pid and running time, and `snodo queue run` warns about a dirty or wrong-branch checkout before starting. Fixes #1916, #1917, #1918
 - Halt a gate infrastructure fault (connection to the gate host, disk full, git lock, or provider quota) as a validator error that names the fault and starts no fix coder, instead of treating it as a code verdict. Fixes #1911
 - Let LLM validators report a criterion that does not touch the change as satisfied and marked not applicable with a reason, while a criterion that applies but cannot be checked remains a blocker. Fixes #1913
 - Name the holder's pid and running time when a busy queue lock refuses to start another queue run. Fixes #1912
