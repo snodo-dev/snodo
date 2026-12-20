@@ -1,0 +1,63 @@
+{
+  "tasks": {
+    "1.1_analysis-note-lists": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "75f0b51c8726b46a"
+    },
+    "1.2_telemetry-quiet-exporter": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "92259afdfe31bb0c"
+    },
+    "2.1_analysis-tables": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "aeff3055c9494770"
+    },
+    "2.2_docs-observability": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "92ff8bd7cc0329b6"
+    },
+    "2.3_docs-dashboard-proposals": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "28cb9a8ba4d7ad78"
+    },
+    "2.4_docs-evolving-the-protocol": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "59e616768017bc31"
+    },
+    "3.1_docs-outcomes-analyze": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ee866be6caf22cf5"
+    },
+    "3.2_docs-whats-new": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "da073254ae48e570"
+    },
+    "4.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "918136aebc79a4a8"
+    }
+  },
+  "integration": {
+    "branch": "plan/docs-and-polish/integration",
+    "base_sha": "73c5e64a5d773673cadc003cf62b54adea96543a",
+    "base_branch": "main"
+  }
+}

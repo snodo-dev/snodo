@@ -1,0 +1,29 @@
+intent: Make the protocol analysis report easier to read and the telemetry quieter
+  when a collector is down, then bring the documentation up to date with the telemetry,
+  incident-fix and protocol-proposal features.
+name: docs-and-polish
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_analysis-note-lists
+  - 1.2_telemetry-quiet-exporter
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_analysis-tables
+  - 2.2_docs-observability
+  - 2.3_docs-dashboard-proposals
+  - 2.4_docs-evolving-the-protocol
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_docs-outcomes-analyze
+  - 3.2_docs-whats-new
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog
