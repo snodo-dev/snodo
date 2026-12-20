@@ -5,6 +5,7 @@ each refusal path, and that plan run reaches _run_plan with the same args
 `snodo run --plan` produces.
 """
 
+import re
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -950,4 +951,6 @@ def test_plan_run_command_accepts_base_branch_option(monkeypatch):
     assert result.exit_code == 0, result.output
     assert len(received) == 1
     assert received[0].base_branch == "current"
-    assert "--base-branch" in CliRunner().invoke(plan_cmd.app, ["run", "--help"]).output
+    help_output = CliRunner().invoke(plan_cmd.app, ["run", "--help"]).output
+    # Typer forces colour under GITHUB_ACTIONS, which splits flags with escape codes.
+    assert "--base-branch" in re.sub(r"\x1b\[[0-9;]*m", "", help_output)
