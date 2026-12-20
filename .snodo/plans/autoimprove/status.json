@@ -1,0 +1,93 @@
+{
+  "tasks": {
+    "1.1_propose-protocol-edit-tool": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6c0fe3005753db45"
+    },
+    "1.2_protocol-cohorts": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "247f476f398a32bb"
+    },
+    "1.3_authorize-protocol-edit-guard": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "89a69df8f662c657"
+    },
+    "2.1_protocol-proposal-helper": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e8385a5585ec82a0"
+    },
+    "2.2_analysis-validators-halts": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "217dc720fa3b9030"
+    },
+    "2.3_analysis-reviews-usage": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4a01df40976fbf39"
+    },
+    "3.1_protocol-apply-command": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "739162e03943680f"
+    },
+    "3.2_dashboard-proposal-route": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "048d54c524cc47c4"
+    },
+    "3.3_analysis-report-rendering": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5cc35a5df394aefc"
+    },
+    "4.1_protocol-analyze-command": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5ac6ec5519456dca"
+    },
+    "4.2_dashboard-proposal-ui": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7a6a636c3039212e"
+    },
+    "5.1_guide-protocol-proposals": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "94545e8b18b7e3e6"
+    },
+    "5.2_docs-protocol-commands": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b2a10fd93e8247b8"
+    },
+    "6.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "52e43fbe20e15c46"
+    }
+  },
+  "integration": {
+    "branch": "plan/autoimprove/integration",
+    "base_sha": "7174d0e9db9abef806dbbd4079c4146db991f8ce",
+    "base_branch": "main"
+  }
+}

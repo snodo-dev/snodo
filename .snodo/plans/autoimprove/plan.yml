@@ -1,0 +1,43 @@
+intent: Let an agent propose a change to the protocol through the MCP, and let the
+  operator review the exact diff and apply it from the CLI or the web dashboard, with
+  a backup made first. Add a read-only analysis that reports how a protocol performs
+  before and after each backup.
+name: autoimprove
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_propose-protocol-edit-tool
+  - 1.2_protocol-cohorts
+  - 1.3_authorize-protocol-edit-guard
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_protocol-proposal-helper
+  - 2.2_analysis-validators-halts
+  - 2.3_analysis-reviews-usage
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_protocol-apply-command
+  - 3.2_dashboard-proposal-route
+  - 3.3_analysis-report-rendering
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_protocol-analyze-command
+  - 4.2_dashboard-proposal-ui
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_guide-protocol-proposals
+  - 5.2_docs-protocol-commands
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_changelog
