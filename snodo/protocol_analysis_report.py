@@ -13,8 +13,7 @@ only joins and formats that data. It writes nothing, never reads prompt or
 completion text, and its renderers return strings instead of printing.
 
 Rates and averages over an empty denominator stay ``None`` and render as a
-dash. Every rendered rate carries its numerator and denominator beside it so an
-empty denominator cannot be mistaken for a zero rate.
+dash. Validator percentages use fresh verdicts as their denominator.
 """
 
 from __future__ import annotations
@@ -23,7 +22,12 @@ import json
 from collections import Counter
 from collections.abc import Mapping
 from pathlib import Path
+from io import StringIO
 from typing import Any
+
+from rich import box
+from rich.console import Console
+from rich.table import Table
 
 from snodo.cli.json_output import schema_name
 from snodo.protocol_analysis import analyze_protocol_cohorts
@@ -256,165 +260,101 @@ def _rate_text(rate: Any, numerator: Any, denominator: Any) -> str:
     )
 
 
-def _average_text(value: Any, numerator: Any, denominator: Any, unit: str) -> str:
-    rendered = "-" if value is None else f"{value:.2f}"
-    return (
-        f"{rendered} per task "
-        f"({_value_text(numerator)}/{_value_text(denominator)} {unit})"
-    )
+def _table(headers: tuple[str, ...], rows: list[tuple[str, ...]]) -> str:
+    output = StringIO()
+    console = Console(file=output, width=120, force_terminal=False, color_system=None)
+    table = Table(box=box.SIMPLE, show_edge=False, pad_edge=False, padding=(0, 0, 0, 1))
+    for header in headers:
+        table.add_column(header, overflow="fold")
+    for row in rows:
+        table.add_row(*row)
+    console.print(table)
+    return output.getvalue().rstrip()
 
 
-def _validator_totals(cohort: Mapping[str, Any]) -> dict[str, Any]:
-    counts = {"pass": 0, "warn": 0, "blocker": 0}
-    denominator = 0
+def _summary_table(cohorts: list[dict[str, Any]]) -> str:
+    rows = []
+    for index, cohort in enumerate(cohorts, 1):
+        first = cohort.get("first_pass") or {}
+        usage = cohort.get("usage") or {}
+        rows.append((
+            str(index), _value_text(cohort.get("start")), _value_text(cohort.get("end")),
+            _value_text(cohort.get("task_count")),
+            _rate_text(first.get("rate"), first.get("count", 0), first.get("denominator", 0)),
+            _value_text(cohort.get("recoveries_per_task")),
+            _value_text(cohort.get("escalations_per_task")),
+            _value_text(cohort.get("halt_count")),
+            _value_text((usage.get("totals") or {}).get("cost")),
+        ))
+    return _table(("Cohort", "Start", "End", "Tasks", "First pass", "Rec/task", "Esc/task", "Halts", "Cost"), rows)
+
+
+def _validator_table(cohort: Mapping[str, Any]) -> str:
+    entries = []
     validators = cohort.get("validators") or {}
-    if isinstance(validators, Mapping):
-        for phases in validators.values():
-            if not isinstance(phases, Mapping):
-                continue
-            for stats in phases.values():
-                if not isinstance(stats, Mapping):
-                    continue
-                stats_counts = stats.get("counts") or stats.get("severity_counts") or {}
-                for severity in counts:
-                    value = stats_counts.get(severity, 0)
-                    if isinstance(value, (int, float)) and not isinstance(value, bool):
-                        counts[severity] += int(value)
-                raw_denominator = stats.get("denominator", stats.get("verdict_count"))
-                if not isinstance(raw_denominator, (int, float)) or isinstance(
-                    raw_denominator, bool
-                ):
-                    raw_denominator = sum(
-                        int(stats_counts.get(severity, 0) or 0) for severity in counts
-                    )
-                denominator += int(raw_denominator)
-    rates = {
-        severity: (counts[severity] / denominator if denominator else None)
-        for severity in counts
-    }
-    return {"counts": counts, "denominator": denominator, "rates": rates}
-
-
-def _bounds_text(start: Any, end: Any) -> str:
-    return f"start {_value_text(start)}, end {_value_text(end)}"
+    for name, phases in validators.items():
+        for phase, stats in phases.items():
+            counts = stats.get("counts") or stats.get("severity_counts") or {}
+            fresh = int(stats.get("denominator", stats.get("verdict_count", 0)) or 0)
+            reused = int(stats.get("reused_count", 0) or 0)
+            runs = int(stats.get("total_count", fresh + reused) or 0)
+            entries.append((str(name), str(phase), runs, fresh, reused,
+                            *(int(counts.get(k, 0) or 0) for k in ("pass", "warn", "blocker"))))
+    runs_by_name: Counter[str] = Counter()
+    for name, _, runs, *_ in entries:
+        runs_by_name[name] += runs
+    regular = [entry for entry in entries if runs_by_name[entry[0]] >= 5]
+    small = [entry for entry in entries if runs_by_name[entry[0]] < 5]
+    regular.sort(key=lambda e: (-(e[7] / e[3] if e[3] else -1), -e[2], e[0], e[1]))
+    if small:
+        regular.append((f"Other ({len({e[0] for e in small})} validators)", "-",
+                        *(sum(e[i] for e in small) for i in range(2, 8))))
+    rows = []
+    for name, phase, runs, fresh, reused, passed, warned, blocked in regular:
+        def verdict(count: int) -> str:
+            return f"{count} ({_percent_text(count / fresh if fresh else None)})"
+        rows.append((name, phase, str(runs), verdict(passed), verdict(warned),
+                     verdict(blocked), str(reused)))
+    return _table(("Validator", "Phase", "Runs", "Pass", "Warn", "Blocker", "Reused"), rows)
 
 
 def _render_cohort(index: int, cohort: Mapping[str, Any]) -> list[str]:
-    task_count = int(cohort.get("task_count") or 0)
-    lines = [
-        f"Cohort {index}",
-        f"  Bounds: {_bounds_text(cohort.get('start'), cohort.get('end'))}",
-        f"  Tasks: {task_count}",
-    ]
-
-    totals = _validator_totals(cohort)
-    counts = totals["counts"]
-    denominator = totals["denominator"]
-    lines.append(
-        "  Validator rates: "
-        f"blocker {_rate_text(totals['rates']['blocker'], counts['blocker'], denominator)}, "
-        f"warn {_rate_text(totals['rates']['warn'], counts['warn'], denominator)}, "
-        f"pass {_rate_text(totals['rates']['pass'], counts['pass'], denominator)}"
-    )
-
+    counts = Counter()
+    for phases in (cohort.get("validators") or {}).values():
+        for stats in phases.values():
+            counts["blocker"] += int((stats.get("counts") or {}).get("blocker", 0))
+            counts["fresh"] += int(stats.get("denominator", 0) or 0)
+    blocker_rate = counts["blocker"] / counts["fresh"] if counts["fresh"] else None
     reviews = cohort.get("review_outcomes") or {}
     reviewed = reviews.get("reviewed", 0)
-    total_units = reviews.get("total", 0)
-    lines.append(
-        "  Review outcomes: "
-        f"accepted {reviews.get('accepted', 0)}, "
-        f"amended {reviews.get('amended', 0)}, "
-        f"discarded {reviews.get('discarded', 0)}, "
-        f"unreviewed {reviews.get('unreviewed', 0)}; "
-        f"reviewed {reviewed} of {total_units}; "
-        "acceptance rate "
-        f"{_rate_text(reviews.get('acceptance_rate'), reviews.get('accepted', 0), reviewed)}"
-    )
-
-    validators = cohort.get("validators") or {}
-    if not isinstance(validators, Mapping) or not validators:
-        lines.append("  Validators: none")
-    else:
-        for validator_id in sorted(validators):
-            phases = validators[validator_id]
-            if not isinstance(phases, Mapping):
-                continue
-            for phase in sorted(phases):
-                stats = phases[phase]
-                if not isinstance(stats, Mapping):
-                    continue
-                severity_counts = stats.get("counts") or stats.get("severity_counts") or {}
-                stats_denominator = stats.get("denominator", stats.get("verdict_count", 0))
-                lines.append(
-                    f"  Validator {validator_id} ({phase}): "
-                    f"pass {severity_counts.get('pass', 0)}, "
-                    f"warn {severity_counts.get('warn', 0)}, "
-                    f"blocker {severity_counts.get('blocker', 0)}; "
-                    "pass rate "
-                    f"{_rate_text(stats.get('pass_rate'), severity_counts.get('pass', 0), stats_denominator)}, "
-                    "warn rate "
-                    f"{_rate_text(stats.get('warn_rate'), severity_counts.get('warn', 0), stats_denominator)}, "
-                    "blocker rate "
-                    f"{_rate_text(stats.get('blocker_rate'), severity_counts.get('blocker', 0), stats_denominator)}; "
-                    f"reused {stats.get('reused_count', 0)} of total {stats.get('total_count', 0)}"
-                )
-
-    first_pass = cohort.get("first_pass") or {}
-    lines.append(
-        "  First pass: "
-        f"{_rate_text(first_pass.get('rate'), first_pass.get('count', 0), first_pass.get('denominator', 0))}; "
-        f"unknown {first_pass.get('unknown_count', 0)}"
-    )
-
-    lines.append(
-        "  Recoveries: "
-        f"{_value_text(cohort.get('recoveries', 0))} total, "
-        f"{_average_text(cohort.get('recoveries_per_task'), cohort.get('recoveries', 0), task_count, 'tasks')}; "
-        f"unknown {cohort.get('recovery_unknown_count', 0)}"
-    )
-    lines.append(
-        "  Escalations: "
-        f"{_value_text(cohort.get('escalations', 0))} total, "
-        f"{_average_text(cohort.get('escalations_per_task'), cohort.get('escalations', 0), task_count, 'tasks')}"
-    )
-
-    halts = cohort.get("halts") or {}
-    fault_numerator = halts.get(
-        "environment_faults", cohort.get("environment_fault_count", 0)
-    )
-    fault_denominator = halts.get("denominator", cohort.get("halt_count", 0))
-    lines.append(
-        "  Halts: "
-        f"{_value_text(cohort.get('halt_count', halts.get('count', 0)))}; "
-        "environment faults "
-        f"{_rate_text(cohort.get('environment_fault_share'), fault_numerator, fault_denominator)}"
-    )
-
     usage = cohort.get("usage") or {}
-    totals_usage = usage.get("totals") or {}
-    averages_usage = usage.get("averages") or {}
-    missing_counts = usage.get("missing_counts") or {}
-    lines.append(
-        f"  Usage: calls {_value_text(totals_usage.get('calls', 0))}; "
-        f"tasks with missing values {usage.get('tasks_with_missing_values', 0)}"
-    )
-    for measure in USAGE_MEASURES:
-        missing = int(missing_counts.get(measure, 0) or 0)
-        known = max(0, task_count - missing)
-        lines.append(
-            f"  Usage {measure}: total {_value_text(totals_usage.get(measure))}, "
-            f"average {_value_text(averages_usage.get(measure))} "
-            f"(known {known}/{task_count}, missing {missing})"
-        )
-    return lines
+    totals = usage.get("totals") or {}
+    averages = usage.get("averages") or {}
+    missing = usage.get("missing_counts") or {}
+    task_count = int(cohort.get("task_count") or 0)
+    rows = [(measure, _value_text(totals.get(measure)), _value_text(averages.get(measure)),
+             f"{max(0, task_count - int(missing.get(measure, 0) or 0))}/{task_count}")
+            for measure in USAGE_MEASURES]
+    return [
+        f"Cohort {index}",
+        f"Bounds: start {_value_text(cohort.get('start'))}, end {_value_text(cohort.get('end'))}",
+        f"Tasks: {task_count}; blocker {_rate_text(blocker_rate, counts['blocker'], counts['fresh'])}",
+        "Review outcomes: "
+        f"accepted {reviews.get('accepted', 0)}, amended {reviews.get('amended', 0)}, "
+        f"discarded {reviews.get('discarded', 0)}, unreviewed {reviews.get('unreviewed', 0)}; "
+        f"reviewed {reviewed} of {reviews.get('total', 0)}; acceptance rate "
+        f"{_rate_text(reviews.get('acceptance_rate'), reviews.get('accepted', 0), reviewed)}",
+        "Validators (runs include reused; verdict percentages exclude reused):",
+        _validator_table(cohort),
+        "Usage:",
+        _table(("Measure", "Total", "Average", "Tasks with value"), rows),
+    ]
 
 
 def render_protocol_analysis_text(analysis: Mapping[str, Any]) -> str:
     """Render an analysis result as readable text.
 
-    Each cohort has its own section with bounds, task count and measures. A
-    ``None`` value is a dash, every rate shows its denominator, and the closing
-    line reads the numbers as an association between a period and outcomes.
+    Cohort summaries and measures are tables; missing values are dashes.
     """
     cohorts = list(analysis.get("cohorts") or analysis.get("windows") or [])
     lines = [
@@ -430,6 +370,7 @@ def render_protocol_analysis_text(analysis: Mapping[str, Any]) -> str:
         lines.append(f"Note: {note}")
     lines.append("")
 
+    lines.extend(["Cohort summary:", _summary_table(cohorts), ""])
     for index, cohort in enumerate(cohorts, start=1):
         lines.extend(_render_cohort(index, cohort))
         lines.append("")

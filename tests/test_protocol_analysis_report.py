@@ -239,27 +239,19 @@ def test_two_cohort_text_shows_sections_bounds_rates_and_closing_association(tmp
     result = build_protocol_analysis_report(tmp_path)
     text = render_protocol_analysis_text(result)
 
-    assert "Cohort 1" in text
-    assert "Cohort 2" in text
-    assert f"Bounds: start -, end {BOUNDARY}" in text
-    assert f"Bounds: start {BOUNDARY}, end -" in text
-    assert "Tasks: 1" in text
-    assert "blocker 50.0% (1/2)" in text
-    assert "warn 0.0% (0/2)" in text
-    assert "First pass: 100.0% (1/1)" in text
+    assert "Cohort summary:" in text
+    assert "Cohort 1" in text and "Cohort 2" in text
+    assert text.count(BOUNDARY) == 4
+    assert "100.0% (1/1)" in text
     assert "acceptance rate 100.0% (1/1)" in text
     assert "acceptance rate 0.0% (0/1)" in text
-    assert "environment faults 100.0% (1/1)" in text
-    assert "Usage cost: total -, average - (known 0/1, missing 1)" in text
-    assert "Usage input_tokens: total 100, average 100 (known 1/1, missing 0)" in text
+    assert "input_tokens" in text and "duration_ms" in text
+    assert "Tasks with value" in text
     assert "unmatched review" in text
     assert ASSOCIATION_NOTE in text
-    assert "association" in text
-    assert "period" in text and "outcomes" in text
+    assert "\x1b[" not in text
+    assert max(map(len, (line for line in text.splitlines() if BOUNDARY in line))) <= 120
 
-    lines = text.splitlines()
-    validator_line = next(i for i, line in enumerate(lines) if "Validator rates:" in line)
-    assert "Review outcomes:" in lines[validator_line + 1]
 
 
 def test_json_rendering_round_trips_to_the_same_data(tmp_path):
@@ -295,14 +287,9 @@ def test_no_backup_is_one_unbounded_cohort_and_empty_values_render_as_dash(tmp_p
 
     assert "Cohort 1" in text
     assert "Cohort 2" not in text
-    assert "Bounds: start -, end -" in text
-    assert "Tasks: 0" in text
-    assert "blocker - (0/0)" in text
-    assert "warn - (0/0)" in text
+    assert "- (0/0)" in text
     assert "acceptance rate - (0/0)" in text
-    assert "environment faults - (0/0)" in text
-    assert "First pass: - (0/0)" in text
-    assert "Usage input_tokens: total -, average - (known 0/0, missing 0)" in text
+    assert "input_tokens" in text and "0/0" in text
     assert ASSOCIATION_NOTE in text
 
     parsed = json.loads(render_protocol_analysis_json(result))
@@ -361,8 +348,8 @@ def test_compact_text_note_preserves_full_json(monkeypatch, tmp_path):
     assert "6 spanning task(s): span-0, span-1, span-2, span-3, span-4, and 1 more" in text
     assert ("8 unmatched review(s): agent-a (3), agent-b (1), agent-c (1), "
             "agent-d (1), agent-e (1), and 1 more") in text
-    assert "Recoveries: 280 total, 0.20 per task (280/1366 tasks)" in text
-    assert "Escalations: 8 total, 0.01 per task (8/1366 tasks)" in text
+    assert "0.205" in text
+    assert "0.0059" in text
     parsed = json.loads(render_protocol_analysis_json(result))
     assert parsed == result
     assert parsed["missing"]["unassigned_ids"] == unassigned
@@ -370,3 +357,27 @@ def test_compact_text_note_preserves_full_json(monkeypatch, tmp_path):
     assert parsed["missing"]["unmatched_review_ids"] == unmatched
     assert parsed["cohorts"][0]["recoveries_per_task"] == 280 / 1366
     assert "task-6" in parsed["note"]
+
+
+def test_validator_sorting_and_folding():
+    def stats(passed, warned, blocked, reused=0):
+        fresh = passed + warned + blocked
+        return {"counts": {"pass": passed, "warn": warned, "blocker": blocked},
+                "denominator": fresh, "reused_count": reused, "total_count": fresh + reused}
+
+    cohort = {"validators": {
+        "low": {"pre": stats(2, 0, 0, 1)},
+        "tiny": {"post": stats(0, 1, 1)},
+        "less": {"pre": stats(8, 0, 2)},
+        "more": {"pre": stats(2, 0, 3)},
+        "tie": {"pre": stats(4, 0, 6)},
+    }}
+    text = render_protocol_analysis_text({"cohorts": [cohort]})
+    assert text.index("tie ") < text.index("more ") < text.index("less ") < text.index("Other (2 validators)")
+    folded = next(line for line in text.splitlines() if "Other (2 validators)" in line)
+    assert "5" in folded and "2 (50.0%)" in folded
+    assert folded.count("1 (25.0%)") == 2
+    assert folded.rstrip().endswith("1")
+    assert render_protocol_analysis_json({"cohorts": [cohort]}) == json.dumps(
+        {"schema": "snodo.protocol_analysis.v1", "cohorts": [cohort]}, indent=2, sort_keys=True
+    ) + "\n"
