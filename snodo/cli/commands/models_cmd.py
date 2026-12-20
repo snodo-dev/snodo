@@ -90,7 +90,7 @@ def register(app: typer.Typer) -> None:
             None,
             "--context-tokens",
             min=1,
-            help="Prepend a deterministic context of 1,000–200,000 estimated tokens.",
+            help="Prepend a deterministic context of 1,000–1,000,000 estimated tokens.",
         ),
         benchmark_runs: int = typer.Option(
             1,
@@ -1061,8 +1061,8 @@ def models_benchmark_command(args) -> int:
     if reject_unknown_workload(selected_workload):
         return 1
     context_tokens = getattr(args, "context_tokens", None)
-    if context_tokens is not None and not 1000 <= context_tokens <= 200000:
-        message = "--context-tokens must be between 1,000 and 200,000."
+    if context_tokens is not None and not 1000 <= context_tokens <= 1000000:
+        message = "--context-tokens must be between 1,000 and 1,000,000."
         if getattr(args, "json", False):
             from snodo.cli.json_output import emit_error
 

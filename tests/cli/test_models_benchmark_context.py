@@ -75,14 +75,14 @@ def test_context_option_runs_two_identical_prefix_calls(monkeypatch, capsys):
     assert "provider input tokens 1001" in output
 
 
-@pytest.mark.parametrize("value", [999, 200001])
+@pytest.mark.parametrize("value", [999, 1000001])
 def test_context_option_rejects_out_of_range(monkeypatch, capsys, value):
     from snodo.cli.commands.models_cmd import models_benchmark_command
     calls = []
     _prepare_command(monkeypatch, calls)
     assert models_benchmark_command(_benchmark_args(value)) == 1
     assert not calls
-    assert "between 1,000 and 200,000" in capsys.readouterr().err
+    assert "between 1,000 and 1,000,000" in capsys.readouterr().err
 
 
 def test_unset_context_sends_original_prompt(monkeypatch, capsys):
