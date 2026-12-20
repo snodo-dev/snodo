@@ -13,25 +13,25 @@
       "spec_hash": "92259afdfe31bb0c"
     },
     "2.1_analysis-tables": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "aeff3055c9494770"
     },
     "2.2_docs-observability": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "92ff8bd7cc0329b6"
     },
     "2.3_docs-dashboard-proposals": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "28cb9a8ba4d7ad78"
     },
     "2.4_docs-evolving-the-protocol": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "59e616768017bc31"
@@ -57,7 +57,7 @@
   },
   "integration": {
     "branch": "plan/docs-and-polish/integration",
-    "base_sha": "73c5e64a5d773673cadc003cf62b54adea96543a",
+    "base_sha": "18f64673ae0832dfc94fa3a15f5ff7864b4afd66",
     "base_branch": "main"
   }
 }
