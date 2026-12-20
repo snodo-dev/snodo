@@ -19,6 +19,11 @@ queue at a time: wait for it to stop before starting the next. Although one
 `queue_run` can run several queues (starting one runner per queue), use that
 capability only with care.
 
+Starting a queue that is already running is refused with
+`Queue is already running: <queue> (pid <pid>, running for <age>)`. The pid
+and age identify the runner holding the lock. A lock left by a dead runner
+never blocks, because the lock releases when its process exits.
+
 While a job runs, you can keep working anywhere in the checkout: add, edit, and
 commit files as you normally would. The workspace-escape check flags changes
 only to the files the running task owns, which are the paths named on the task
@@ -50,6 +55,12 @@ Each queue run uses one base for every plan in the queue. With `push_branch` or
 record; a resumed run reuses the recorded base, and a different base on resume
 is refused. Use `--base-branch` to choose it. See
 [choosing the base branch](configuration.md#choosing-the-base-branch).
+
+`snodo queue run` prints two checkout warnings before the `Base branch:` line:
+one when the main checkout has uncommitted changes to tracked files, and one
+when the checked-out branch differs from the resolved base. The warnings do
+not stop the run. Untracked files do not count, and a base of `current` gives
+no branch warning.
 
 For first-use cleanup of inherited plans, see the [queue triage guide](queue-triage.md).
 
@@ -85,7 +96,8 @@ more work:
   order. Shared files such as the changelog can still conflict when plans merge;
   resolve that with a corrective plan. Run queues one at a time by default.
 - **Runner active:** `runner_active` means that queue already has a runner.
-  Follow its `job_id` with `watch_job`; do not start another run for that queue.
+  `snodo queue validate` shows a live runner with its pid and age. Follow its
+  `job_id` with `watch_job`; do not start another run for that queue.
   A lock report is not a substitute for checking the job's terminal result.
 
 ## Keep the unattended loop alive
