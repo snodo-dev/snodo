@@ -960,36 +960,52 @@ function ChatThread({
       <div className="chat-main">
         <ThreadPrimitive.Root className="chat-thread">
           <div className="chat-thread-header">
-            {renaming && session !== null ? (
-              <RenameField
-                className="chat-rename-input chat-thread-title-input"
-                label="Session name"
-                value={session.title}
-                onSave={(title) => {
-                  setRenaming(false);
-                  onRename(session, title);
-                }}
-                onCancel={() => setRenaming(false)}
-              />
-            ) : (
-              <h2
-                className="chat-thread-title"
-                title={interactive ? "Double-click to rename" : undefined}
-                onDoubleClick={interactive ? () => setRenaming(true) : undefined}
-              >
-                {sessionTitle(session)}
-              </h2>
-            )}
-            {interactive && !renaming ? (
-              <button
-                type="button"
-                className="chat-thread-rename"
-                title="Rename session"
-                onClick={() => setRenaming(true)}
-              >
-                Rename
-              </button>
-            ) : null}
+            <div className="chat-thread-title-row">
+              {renaming && session !== null ? (
+                <RenameField
+                  className="chat-rename-input chat-thread-title-input"
+                  label="Session name"
+                  value={session.title}
+                  onSave={(title) => {
+                    setRenaming(false);
+                    onRename(session, title);
+                  }}
+                  onCancel={() => setRenaming(false)}
+                />
+              ) : (
+                <h2
+                  className="chat-thread-title"
+                  title={interactive ? "Double-click to rename" : undefined}
+                  onDoubleClick={interactive ? () => setRenaming(true) : undefined}
+                >
+                  {sessionTitle(session)}
+                </h2>
+              )}
+              {interactive && !renaming ? (
+                <button
+                  type="button"
+                  className="chat-thread-rename"
+                  title="Rename session"
+                  aria-label="Rename session"
+                  onClick={() => setRenaming(true)}
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    width="14"
+                    height="14"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M11 2.5l2.5 2.5L5.5 13H3v-2.5L11 2.5z" />
+                    <path d="M9.5 4l2.5 2.5" />
+                  </svg>
+                </button>
+              ) : null}
+            </div>
             <span className="chat-thread-meta">
               {roleDescription(session)}
               {agentInfo !== null && agentInfo.agent.length > 0

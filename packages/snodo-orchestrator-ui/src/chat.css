@@ -219,8 +219,7 @@
 }
 
 .chat-session-archive,
-.chat-session-rename,
-.chat-thread-rename {
+.chat-session-rename {
   flex: 0 0 auto;
   padding: 0.2rem 0.4rem;
   border: 1px solid var(--line-2);
@@ -232,9 +231,33 @@
   cursor: pointer;
 }
 
-.chat-session-rename:hover,
-.chat-thread-rename:hover {
+.chat-session-rename:hover {
   border-color: var(--accent);
+  color: var(--accent);
+}
+
+.chat-thread-title-row {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.chat-thread-rename {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: var(--r-1);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.chat-thread-rename:hover {
   color: var(--accent);
 }
 
