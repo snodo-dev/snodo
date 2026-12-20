@@ -87,6 +87,10 @@ docs = [
     "mkdocs>=1.6.0,<2",
     "mkdocs-material>=9.5.0,<10",
 ]
+telemetry = [
+    "opentelemetry-sdk>=1.45.2,<2",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.2,<2",
+]
 
 [project.scripts]
 snodo = "snodo.cli.main:main"
