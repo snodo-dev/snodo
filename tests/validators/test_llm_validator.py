@@ -3264,3 +3264,84 @@ def test_plan_validator_turn_telemetry_uses_existing_task_state(tmp_path, monkey
     assert record["tokens_in"] == 12
     assert record["tokens_out"] == 4
     assert record["elapsed_ms"] == 25
+
+
+class TestNotApplicableInstruction:
+    def test_shared_wording_appears_once_in_both_prompts(self, security_validator, task):
+        from snodo.validators.plugin_tool_support import NOT_APPLICABLE_INSTRUCTION
+
+        validator = LLMValidator(security_validator, _make_completion_fn())
+        context = ValidatorContext(
+            task=task,
+            completion_fn=validator._completion_fn,
+            model="gpt-4",
+            phase="post_execute",
+        )
+        single_shot_prompt = validator._build_prompt(task)
+        tool_loop_prompt = validator._build_tool_loop_prompt(context, {"read_file"})
+
+        for prompt in (single_shot_prompt, tool_loop_prompt):
+            assert prompt.count(NOT_APPLICABLE_INSTRUCTION) == 1
+
+    def test_wording_separates_not_applicable_from_unverifiable(self):
+        from snodo.validators.plugin_tool_support import NOT_APPLICABLE_INSTRUCTION
+
+        wording = NOT_APPLICABLE_INSTRUCTION.lower()
+        assert "not applicable" in wording
+        assert "satisfied" in wording
+        assert "surface the change does not touch" in wording
+        assert "applies but cannot be checked" in wording
+        assert "unreadable" in wording
+        assert "tool is missing" in wording
+        assert "never passed silently" in wording
+
+    def test_tool_access_missing_submission_path_is_unchanged(self, security_validator):
+        from snodo.validators.plugin_tool_support import (
+            NOT_APPLICABLE_INSTRUCTION,
+            tool_access_instruction,
+        )
+
+        spec = Validator(
+            validator_id="security",
+            validator_type="security",
+            evaluation_phase="post_execute",
+            criteria=["Validate request handling"],
+            tools=["read_file"],
+            check_tool_access=True,
+        )
+        missing_access = {
+            "criterion": "Validate request handling",
+            "capability": "runtime request inspection",
+        }
+        response = MagicMock()
+        response.choices = [MagicMock()]
+        call = MagicMock()
+        call.id = "verdict"
+        call.function.name = "submit_verdict"
+        call.function.arguments = json.dumps({
+            "task_id": "t1",
+            "severity": "blocker",
+            "justification": "Cannot verify request handling without runtime access.",
+            "tool_access_missing": missing_access,
+        })
+        response.choices[0].message.content = None
+        response.choices[0].message.tool_calls = [call]
+        completion = MagicMock(return_value=response)
+        validator = LLMValidator(spec, completion)
+        context = ValidatorContext(
+            task=Task(id="t1", spec="Update the README"),
+            completion_fn=completion,
+            model="gpt-4",
+            workspace_mcp=MagicMock(),
+            git_mcp=MagicMock(),
+            phase="post_execute",
+        )
+
+        result = validator.evaluate(context)
+
+        assert result.severity == "blocker"
+        assert result.error is False
+        assert result.tool_access_missing == missing_access
+        prompt = completion.call_args.kwargs["messages"][0]["content"]
+        assert NOT_APPLICABLE_INSTRUCTION in prompt
+        assert tool_access_instruction(spec) in prompt
