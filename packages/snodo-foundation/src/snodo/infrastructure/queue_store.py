@@ -12,7 +12,9 @@ import json
 import os
 import re
 import tempfile
+import time
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
@@ -25,6 +27,14 @@ class QueueError(ValueError):
 
 class QueueLockedError(QueueError):
     """Raised when another process currently holds a queue lock."""
+
+
+@dataclass(frozen=True)
+class QueueLockHolder:
+    """The process holding a queue lock and how long it has held it."""
+
+    pid: int
+    age: float
 
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -144,7 +154,11 @@ class QueueStore:
             try:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as exc:
-                raise QueueLockedError(f"Queue is already running: {queue}") from exc
+                message = f"Queue is already running: {queue}"
+                holder = queue_lock_holder(self.project_root, queue)
+                if holder is not None:
+                    message += f" (pid {holder.pid}, running for {_format_lock_age(holder.age)})"
+                raise QueueLockedError(message) from exc
             try:
                 handle.seek(0)
                 handle.truncate()
@@ -262,3 +276,43 @@ class QueueStore:
             except FileNotFoundError:
                 pass
             raise
+
+
+def queue_lock_holder(
+    project_root: str | Path, queue: str = "default"
+) -> QueueLockHolder | None:
+    """Read the pid and age of the process holding a queue lock, if any.
+
+    Read-only: this inspects the lock file and never takes, releases or writes
+    a lock. Returns None when the lock file is absent or its pid is unreadable
+    or not a number.
+    """
+    QueueStore._validate_name(queue, "queue")
+    path = (
+        Path(project_root).resolve()
+        / ".snodo"
+        / "queue-locks"
+        / f"{queue}.lock"
+    )
+    try:
+        with path.open("r", encoding="utf-8") as handle:
+            raw = handle.read().strip()
+            stat = os.fstat(handle.fileno())
+        pid = int(raw)
+    except (OSError, ValueError):
+        return None
+    if pid <= 0:
+        return None
+    return QueueLockHolder(pid=pid, age=max(0.0, time.time() - stat.st_mtime))
+
+
+def _format_lock_age(seconds: float) -> str:
+    """Render a lock age in seconds, minutes or hours."""
+    total = max(0, int(seconds))
+    if total < 60:
+        return f"{total}s"
+    minutes, seconds = divmod(total, 60)
+    if minutes < 60:
+        return f"{minutes}m {seconds}s" if seconds else f"{minutes}m"
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}h {minutes}m" if minutes else f"{hours}h"

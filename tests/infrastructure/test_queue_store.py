@@ -1,12 +1,19 @@
 """Tests for the ADR 053 persistent queue store."""
 
 import json
+import os
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from snodo.infrastructure.queue_store import QueueError, QueueLockedError, QueueStore
+from snodo.infrastructure.queue_store import (
+    QueueError,
+    QueueLockedError,
+    QueueStore,
+    queue_lock_holder,
+)
 
 
 def _plan(root: Path, name: str, tasks: list[str], states: dict | None = None) -> Path:
@@ -86,6 +93,61 @@ def test_queue_lock_refuses_concurrent_runner_and_releases(tmp_path):
                 pass
     with store.lock("default"):
         pass
+
+
+def test_queue_lock_message_names_holder_pid_and_age(tmp_path):
+    store = QueueStore(tmp_path)
+    lock_path = tmp_path / ".snodo" / "queue-locks" / "default.lock"
+    with store.lock("default"):
+        aged = time.time() - 125
+        os.utime(lock_path, (aged, aged))
+        with pytest.raises(QueueLockedError) as caught:
+            with QueueStore(tmp_path).lock("default"):
+                pass
+    assert str(caught.value) == (
+        f"Queue is already running: default (pid {os.getpid()}, running for 2m 5s)"
+    )
+
+
+def test_queue_lock_message_keeps_original_when_pid_is_unreadable(tmp_path):
+    store = QueueStore(tmp_path)
+    lock_path = tmp_path / ".snodo" / "queue-locks" / "default.lock"
+    with store.lock("default"):
+        lock_path.write_text("not-a-pid\n")
+        with pytest.raises(QueueLockedError) as caught:
+            with QueueStore(tmp_path).lock("default"):
+                pass
+    assert str(caught.value) == "Queue is already running: default"
+
+
+def test_queue_lock_holder_reads_pid_and_age_without_changing_file(tmp_path):
+    store = QueueStore(tmp_path)
+    lock_path = tmp_path / ".snodo" / "queue-locks" / "default.lock"
+    assert queue_lock_holder(tmp_path, "default") is None
+    with store.lock("default"):
+        aged = time.time() - 3725
+        os.utime(lock_path, (aged, aged))
+        before = lock_path.stat()
+        contents = lock_path.read_bytes()
+        holder = queue_lock_holder(tmp_path, "default")
+        after = lock_path.stat()
+        assert holder is not None
+        assert holder.pid == os.getpid()
+        assert 3724 <= holder.age < 3736
+        assert lock_path.read_bytes() == contents
+        assert after.st_mtime_ns == before.st_mtime_ns
+    assert queue_lock_holder(tmp_path, "missing") is None
+
+
+def test_queue_lock_holder_ignores_unreadable_pid(tmp_path):
+    lock_dir = tmp_path / ".snodo" / "queue-locks"
+    lock_dir.mkdir(parents=True)
+    (lock_dir / "default.lock").write_text("garbage\n")
+    assert queue_lock_holder(tmp_path, "default") is None
+    (lock_dir / "default.lock").write_text("123\n")
+    holder = queue_lock_holder(tmp_path, "default")
+    assert holder is not None
+    assert holder.pid == 123
 
 
 def test_dead_runner_lock_file_does_not_block_queue(tmp_path):
