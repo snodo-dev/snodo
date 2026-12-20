@@ -331,3 +331,42 @@ def test_builder_and_renderers_print_nothing_and_write_nothing(tmp_path, capsys)
         if path.is_file()
     }
     assert after == before
+
+
+def test_compact_text_note_preserves_full_json(monkeypatch, tmp_path):
+    unassigned = [f"task-{i}" for i in range(7)]
+    spanning = [f"span-{i}" for i in range(6)]
+    unmatched = ["agent-a", "agent-b", "agent-a", "agent-a", "agent-c", "agent-d", "agent-e", "agent-f"]
+    cohort = {
+        "task_count": 1366,
+        "recoveries": 280,
+        "recoveries_per_task": 280 / 1366,
+        "escalations": 8,
+        "escalations_per_task": 8 / 1366,
+    }
+    monkeypatch.setattr(
+        "snodo.protocol_analysis_report.analyze_protocol_cohorts",
+        lambda root: {"cohorts": [cohort], "unassigned_ids": unassigned,
+                      "unassigned_count": len(unassigned), "spanning_ids": spanning,
+                      "spanning_count": len(spanning)},
+    )
+    monkeypatch.setattr(
+        "snodo.protocol_analysis_report.review_and_usage_by_cohort",
+        lambda root, cohorts: {"unmatched_review_ids": unmatched,
+                               "unmatched_review_count": len(unmatched)},
+    )
+    result = build_protocol_analysis_report(tmp_path)
+    text = render_protocol_analysis_text(result)
+    assert "7 unassigned task(s): task-0, task-1, task-2, task-3, task-4, and 2 more" in text
+    assert "6 spanning task(s): span-0, span-1, span-2, span-3, span-4, and 1 more" in text
+    assert ("8 unmatched review(s): agent-a (3), agent-b (1), agent-c (1), "
+            "agent-d (1), agent-e (1), and 1 more") in text
+    assert "Recoveries: 280 total, 0.20 per task (280/1366 tasks)" in text
+    assert "Escalations: 8 total, 0.01 per task (8/1366 tasks)" in text
+    parsed = json.loads(render_protocol_analysis_json(result))
+    assert parsed == result
+    assert parsed["missing"]["unassigned_ids"] == unassigned
+    assert parsed["missing"]["spanning_ids"] == spanning
+    assert parsed["missing"]["unmatched_review_ids"] == unmatched
+    assert parsed["cohorts"][0]["recoveries_per_task"] == 280 / 1366
+    assert "task-6" in parsed["note"]

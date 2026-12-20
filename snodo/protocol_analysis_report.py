@@ -20,6 +20,7 @@ empty denominator cannot be mistaken for a zero rate.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -49,25 +50,41 @@ ASSOCIATION_NOTE = (
 )
 
 
-def _missing_fragments(analysis: Mapping[str, Any], cohorts: list[dict[str, Any]]) -> list[str]:
+def _id_list_text(ids: list[Any], *, compact: bool, grouped: bool = False) -> str:
+    if not compact:
+        return ", ".join(str(item) for item in ids)
+    if grouped:
+        counts = Counter(str(item) for item in ids)
+        items = [f"{item} ({count})" for item, count in counts.items()]
+    else:
+        items = [str(item) for item in ids]
+    text = ", ".join(items[:5])
+    if len(items) > 5:
+        text += f", and {len(items) - 5} more"
+    return text
+
+
+def _missing_fragments(
+    analysis: Mapping[str, Any], cohorts: list[dict[str, Any]], *, compact: bool = False
+) -> list[str]:
     fragments: list[str] = []
     unassigned_ids = list(analysis.get("unassigned_ids") or [])
     if unassigned_ids:
         fragments.append(
             f"{len(unassigned_ids)} unassigned task(s): "
-            + ", ".join(str(item) for item in unassigned_ids)
+            + _id_list_text(unassigned_ids, compact=compact)
         )
     spanning_ids = list(analysis.get("spanning_ids") or [])
     if spanning_ids:
         fragments.append(
             f"{len(spanning_ids)} spanning task(s): "
-            + ", ".join(str(item) for item in spanning_ids)
+            + _id_list_text(spanning_ids, compact=compact)
         )
     unmatched_ids = list(analysis.get("unmatched_review_ids") or [])
     if unmatched_ids:
         fragments.append(
             f"{len(unmatched_ids)} unmatched review(s): "
-            + ", ".join(str(item) for item in unmatched_ids)
+            + _id_list_text(unmatched_ids, compact=compact, grouped=True)
         )
     events_without_timestamp = int(analysis.get("events_without_timestamp") or 0)
     if events_without_timestamp:
@@ -240,9 +257,9 @@ def _rate_text(rate: Any, numerator: Any, denominator: Any) -> str:
 
 
 def _average_text(value: Any, numerator: Any, denominator: Any, unit: str) -> str:
-    rendered = "-" if value is None else _value_text(round(value, 2))
+    rendered = "-" if value is None else f"{value:.2f}"
     return (
-        f"{rendered} "
+        f"{rendered} per task "
         f"({_value_text(numerator)}/{_value_text(denominator)} {unit})"
     )
 
@@ -406,6 +423,10 @@ def render_protocol_analysis_text(analysis: Mapping[str, Any]) -> str:
     ]
     note = analysis.get("note")
     if note:
+        missing_note = analysis.get("missing_note")
+        if missing_note and isinstance(analysis.get("missing"), Mapping):
+            compact_note = "; ".join(_missing_fragments(analysis["missing"], cohorts, compact=True)) or "none"
+            note = note.replace(f"Missing or unmatched: {missing_note}.", f"Missing or unmatched: {compact_note}.")
         lines.append(f"Note: {note}")
     lines.append("")
 
