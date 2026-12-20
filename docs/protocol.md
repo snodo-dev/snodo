@@ -410,6 +410,22 @@ Each logical tool maps to one or more MCP operations:
 | `queue` | `queue_list`, `queue_create`, `queue_move`, `queue_remove`, `queue_validate`, `queue_run` |
 | `read` | `read_file`, `list_files` |
 
+`decide` includes `propose_protocol_edit`, which stores a proposal in the
+active session's pending decisions without writing `.snodo/protocol.yml`. The
+proposal carries edits against the protocol file's etag, a justification and
+optional evidence references; the operator applies it, not the agent.
+`snodo protocol apply` shows the justification, evidence references and unified
+diff at a terminal, asks for confirmation defaulting to no, backs up
+`.snodo/protocol.yml` beside the file as `.snodo/protocol.yml.bak-<UTC timestamp>`
+(for example `protocol.yml.bak-20260110T000000Z`, with `-1`, `-2` and so on
+when that name already exists), and writes the previewed text with the etag
+check; stale or invalid proposals write nothing. `snodo authorize` does not
+handle protocol proposals and refuses them in favor of `snodo protocol apply`.
+`snodo protocol analyze` is read-only and reports validator verdicts, halts,
+first-pass outcomes, review outcomes and model usage for time-based cohorts
+between saved protocol backups, as text or with `--json`; it writes nothing and
+does not apply proposals.
+
 For dispatched jobs, suggest the cloud live view at the configured cloud
 liveness/app URL with `?task_ref=<task_ref>` when cloud sync is configured and
 the job has a task reference; it shows task status and progress. Always suggest

@@ -66,6 +66,7 @@ reports the failure and exits with status 1.
 | `snodo protocol validate` | `[PATH]`, `--json` |
 | `snodo protocol diff` | `[PATH]`, `--template NAME`, `--json` |
 | `snodo protocol apply` | — (interactive terminal only) |
+| `snodo protocol analyze` | `--json` |
 | `snodo install` | `--protocol` |
 | `snodo integration list` | `--json` |
 | `snodo plugin list` | `--json`, `--group <entry-point-group>` |
@@ -137,11 +138,23 @@ selected. The command is read-only: review the report and adopt changes by
 editing `.snodo/protocol.yml` or, when appropriate, running `snodo init --force`.
 
 `snodo protocol apply` reviews the protocol edit proposal an agent stored through
-MCP. It prints the justification, evidence references and unified diff, then
-asks for confirmation defaulting to no. It has no non-interactive bypass and
-refuses to run without a terminal on stdin and stdout. On yes it backs up
-`.snodo/protocol.yml`, writes the previewed text with the etag check, and
-consumes that proposal; stale or invalid proposals write nothing.
+MCP (`propose_protocol_edit`). It prints the justification, evidence references
+and unified diff, then asks for confirmation defaulting to no. It has no
+non-interactive bypass and refuses to run without a terminal on stdin and
+stdout. On yes it backs up `.snodo/protocol.yml` beside the file as
+`.snodo/protocol.yml.bak-<UTC timestamp>` (for example
+`protocol.yml.bak-20260110T000000Z`, with `-1`, `-2` and so on when that name
+already exists), writes the previewed text with the etag check, and consumes
+that proposal; stale or invalid proposals write nothing. `snodo authorize` does
+not handle protocol proposals; it refuses them and points to this command.
+
+`snodo protocol analyze` is read-only and writes nothing. It splits completed
+tasks into time-based cohorts between saved protocol backups (not protocol
+versions) and reports validator verdicts, halts, first-pass outcomes, review
+outcomes and model usage, with counts beside every rate and a note on missing
+or unmatched records. Text output is the default; `--json` emits the
+`snodo.protocol_analysis.v1` document. Read the comparison as an association,
+not proof that a protocol change caused the difference.
 
 All CLI commands show a delayed wave when silent on an interactive terminal,
 for example `[▁▃▅▇▅] testing providers… 1.2s`. It is written only to stderr,
