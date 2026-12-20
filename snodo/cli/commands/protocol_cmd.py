@@ -1,4 +1,4 @@
-"""Read-only protocol schema publication commands."""
+"""Protocol inspection, validation, drift and operator-apply commands."""
 
 import json
 from dataclasses import asdict
@@ -22,6 +22,17 @@ def protocol_schema(
 ):
     """Print the generated JSON Schema for protocol.yml."""
     return protocol_schema_command(json_output=json_output)
+
+
+@app.command(name="apply")
+def protocol_apply():
+    """Review and apply the pending protocol edit proposal at a terminal."""
+    from snodo.cli.commands.protocol_apply import protocol_apply_command
+
+    code = protocol_apply_command()
+    if code:
+        raise typer.Exit(code=code)
+    return 0
 
 
 @app.command(name="validate")

@@ -65,6 +65,7 @@ reports the failure and exits with status 1.
 | `snodo protocol schema` | `--json` |
 | `snodo protocol validate` | `[PATH]`, `--json` |
 | `snodo protocol diff` | `[PATH]`, `--template NAME`, `--json` |
+| `snodo protocol apply` | — (interactive terminal only) |
 | `snodo install` | `--protocol` |
 | `snodo integration list` | `--json` |
 | `snodo plugin list` | `--json`, `--group <entry-point-group>` |
@@ -134,6 +135,13 @@ code 0 means no drift (or a bespoke protocol with no inferred template); code 1
 means drift, and code 2 means the protocol/template could not be loaded or
 selected. The command is read-only: review the report and adopt changes by
 editing `.snodo/protocol.yml` or, when appropriate, running `snodo init --force`.
+
+`snodo protocol apply` reviews the protocol edit proposal an agent stored through
+MCP. It prints the justification, evidence references and unified diff, then
+asks for confirmation defaulting to no. It has no non-interactive bypass and
+refuses to run without a terminal on stdin and stdout. On yes it backs up
+`.snodo/protocol.yml`, writes the previewed text with the etag check, and
+consumes that proposal; stale or invalid proposals write nothing.
 
 All CLI commands show a delayed wave when silent on an interactive terminal,
 for example `[▁▃▅▇▅] testing providers… 1.2s`. It is written only to stderr,
