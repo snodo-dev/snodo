@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock
@@ -12,12 +14,18 @@ from threading import Lock
 import typer
 import yaml
 
+from snodo.infrastructure import telemetry
 from snodo.infrastructure.paths import require_project_root
-
 
 # Attached to the single `snodo queue` group owned by queue_cmd; defining a
 # second Typer named "queue" here would replace that group at discovery.
 from snodo.cli.commands import queue_cmd as _queue_group
+
+_logger = logging.getLogger(__name__)
+
+QUEUE_RUN_COUNTER = "snodo.queue.runs"
+QUEUE_RUN_DURATION = "snodo.queue.duration"
+QUEUE_RUN_LOG = "queue.run"
 
 _BASE_PIN_LOCK = Lock()
 
@@ -120,6 +128,43 @@ def _restore_queue_base(previous: str | None) -> None:
             os.environ.pop(BASE_BRANCH_ENV, None)
         else:
             os.environ[BASE_BRANCH_ENV] = previous
+
+
+def _telemetry_failure(operation: str, exc: BaseException) -> None:
+    """Log a swallowed queue telemetry failure without exposing detail."""
+    try:
+        _logger.debug(
+            "queue telemetry %s failed (%s)", operation, type(exc).__name__
+        )
+    except Exception:
+        return
+
+
+def _record_queue_run(queue_name: str, outcome: str, duration_ms: float | None) -> None:
+    """Record one finished queue run; telemetry failures never escape."""
+    try:
+        if not telemetry.is_enabled():
+            return
+    except Exception as exc:
+        _telemetry_failure("enabled check", exc)
+        return
+
+    attributes = {"outcome": outcome}
+    try:
+        telemetry.record_counter(QUEUE_RUN_COUNTER, 1, attributes)
+    except Exception as exc:
+        _telemetry_failure("record counter", exc)
+    try:
+        telemetry.record_duration(QUEUE_RUN_DURATION, duration_ms, attributes)
+    except Exception as exc:
+        _telemetry_failure("record duration", exc)
+    fields = {"queue": queue_name, "outcome": outcome}
+    if duration_ms is not None:
+        fields["duration_ms"] = duration_ms
+    try:
+        telemetry.record_log(QUEUE_RUN_LOG, fields)
+    except Exception as exc:
+        _telemetry_failure("record log", exc)
 
 
 @_queue_group.app.command("run")
@@ -242,6 +287,31 @@ def _run_queue(store, queue_name, project_root, run_plan, run_args, protocol, mo
                non_blocking: bool, concurrency: int, protocol_config=None,
                token_stats: bool = False, base_branch: str | None = None,
                pinned_base: str | None = None) -> int:
+    """Run one locked queue and report its outcome and duration."""
+    started = time.monotonic()
+    outcome = "failed"
+    try:
+        code = _run_queue_locked(
+            store, queue_name, project_root, run_plan, run_args, protocol, mock,
+            non_blocking, concurrency, protocol_config=protocol_config,
+            token_stats=token_stats, base_branch=base_branch, pinned_base=pinned_base,
+        )
+        if code == 0:
+            outcome = "completed"
+        return code
+    finally:
+        try:
+            duration_ms = max(0.0, (time.monotonic() - started) * 1000.0)
+        except Exception as exc:
+            _telemetry_failure("duration", exc)
+            duration_ms = None
+        _record_queue_run(queue_name, outcome, duration_ms)
+
+
+def _run_queue_locked(store, queue_name, project_root, run_plan, run_args, protocol, mock,
+                      non_blocking: bool, concurrency: int, protocol_config=None,
+                      token_stats: bool = False, base_branch: str | None = None,
+                      pinned_base: str | None = None) -> int:
     """Run one locked queue with one pinned base and restore the environment."""
     previous_base = None
     pinned_here = False
