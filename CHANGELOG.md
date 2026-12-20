@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Let an agent propose protocol changes through MCP; operators can review the exact diff and apply it with `snodo protocol apply` or in the dashboard, with a backup made first, and `snodo protocol analyze` reports outcomes before and after each backup. Fixes #1942, #1929, #1930, #1931, #1932, #1933, #1934, #1935, #1936, #1937, #1938, #1939, #1940, #1941
 
 ## [0.37.0] — 2026-12-20
 - Record the opt-in telemetry changes in the changelog: snodo can now emit OpenTelemetry metrics and logs when the operator opts in, with an optional telemetry extra, emission from audit events, usage records, background jobs and queue runs, a liveness gauge, a decision record and an operator page. Fixes #1919, #1920, #1921, #1922, #1923, #1924, #1925, #1926, #1927, #1928
