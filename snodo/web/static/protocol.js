@@ -11,8 +11,12 @@
     projects: [],
     loaded: false,
     container: null,
+    proposal: null,
+    proposalTimestamp: null,
+    proposalReviewed: null,
   };
 
+  let proposalSection = null;
   let backupsOpen = false;
   let backupsLoaded = false;
   let backupsBusy = false;
@@ -85,8 +89,55 @@
   }
 
   function notify() {
+    if (!state.proposal && proposalSection) {
+      if (typeof proposalSection.remove === "function") proposalSection.remove();
+      proposalSection = null;
+    }
     subscribers.forEach((callback) => callback(state));
     renderers.forEach((render) => render(state));
+  }
+
+  function applyProposalEdits(edits) {
+    for (const edit of Array.isArray(edits) ? edits : []) {
+      if (!edit || typeof edit !== "object") continue;
+      if (typeof edit.section === "string" && typeof edit.field === "string") {
+        state.scalars[`${edit.section}.${edit.field}`] = clone(edit.value ?? null);
+        continue;
+      }
+      if (typeof edit.validator_id === "string") {
+        const validator = (state.validators || []).find((row) => row.id === edit.validator_id);
+        if (!validator) continue;
+        for (const field of ["type", "phase", "severity_cap", "tools", "criteria"]) {
+          if (Object.prototype.hasOwnProperty.call(edit, field)) validator[field] = clone(edit[field]);
+        }
+        continue;
+      }
+      if (typeof edit.mode_id === "string" && state.data) {
+        const mode = (state.data.modes || []).find((row) => (row.id || row.mode_id) === edit.mode_id);
+        if (!mode) continue;
+        mode.validators = Array.isArray(mode.validators) ? mode.validators : [];
+        if (Object.prototype.hasOwnProperty.call(edit, "add_validator")) {
+          const id = String(edit.add_validator);
+          if (!mode.validators.includes(id)) mode.validators.push(id);
+        } else if (Object.prototype.hasOwnProperty.call(edit, "remove_validator")) {
+          const id = String(edit.remove_validator);
+          mode.validators = mode.validators.filter((item) => item !== id);
+        }
+      }
+    }
+  }
+
+  function startProposalReview(proposal) {
+    if (!proposal || proposal.stale) return undefined;
+    applyProposalEdits(proposal.edits);
+    state.proposalTimestamp = typeof proposal.timestamp === "string" ? proposal.timestamp : null;
+    state.proposalReviewed = {
+      edits: clone(Array.isArray(proposal.edits) ? proposal.edits : []),
+      changes: clone(changes()),
+    };
+    notify();
+    const start = window.snodoProtocol && window.snodoProtocol.reviewProposal;
+    return typeof start === "function" ? start() : undefined;
   }
 
   function subscribe(callback) {
@@ -228,6 +279,19 @@
     render();
   }
 
+  async function fetchProposal() {
+    state.proposal = null;
+    try {
+      const query = state.project ? `?project=${encodeURIComponent(state.project)}` : "";
+      const response = await fetch(`/api/protocol/proposal${query}`);
+      const data = await response.json();
+      if (!response.ok || !data || typeof data !== "object" || Array.isArray(data) || !("justification" in data)) return;
+      state.proposal = data;
+    } catch (error) {
+      state.proposal = null;
+    }
+  }
+
   async function fetchProtocol() {
     const query = state.project ? `?project=${encodeURIComponent(state.project)}` : "";
     const response = await fetch(`/api/protocol${query}`);
@@ -238,7 +302,10 @@
     state.validators = clone(data.validators || []);
     state.scalars = {};
     state.openValidator = null;
+    state.proposalTimestamp = null;
+    state.proposalReviewed = null;
     state.loaded = true;
+    await fetchProposal();
     notify();
   }
 
@@ -277,9 +344,58 @@
     container.replaceChildren(head);
   }
 
+  function renderProposal(container) {
+    const proposal = state.proposal;
+    const found = container.querySelector ? container.querySelector(".proposal-section") : null;
+    const existing = found && typeof found.className === "string" && found.className.split(" ").includes("proposal-section") ? found : null;
+    if (!proposal) {
+      if (existing && typeof existing.remove === "function") existing.remove();
+      if (proposalSection && proposalSection !== existing && typeof proposalSection.remove === "function") proposalSection.remove();
+      proposalSection = null;
+      return;
+    }
+    const section = el("section", undefined, "sec proposal-section");
+    const head = el("div", undefined, "sec-h");
+    const title = el("div");
+    title.append(
+      el("div", "Pending proposal", "eyebrow"),
+      el("div", "An agent suggested this change to .snodo/protocol.yml. Review the diff before saving; nothing changes until you save.", "sub"),
+    );
+    head.append(title);
+    const card = el("div", undefined, "card proposal-banner");
+    const top = el("div", undefined, "grp");
+    top.append(
+      el("h3", "Suggested protocol change"),
+      el("span", proposal.stale ? "stale" : "awaiting review", proposal.stale ? "pill abs" : "pill aut"),
+    );
+    const body = el("div", undefined, "grp");
+    const copy = el("div");
+    copy.append(el("div", proposal.justification == null ? "" : String(proposal.justification), "dim justification"));
+    const refs = Array.isArray(proposal.evidence_refs) ? proposal.evidence_refs.map((ref) => String(ref)) : [];
+    copy.append(el("div", refs.length ? `Evidence: ${refs.join(", ")}` : "Evidence: none", "dim"));
+    const proposer = proposal.proposed_by == null ? "unknown" : String(proposal.proposed_by);
+    const time = proposal.timestamp == null ? "time unknown" : String(proposal.timestamp);
+    copy.append(el("div", `Proposed by ${proposer} · ${time}`, "dim"));
+    if (proposal.stale) {
+      copy.append(el("div", "This proposal is stale: .snodo/protocol.yml changed since it was proposed. Nothing was applied; ask for a fresh proposal.", "dim"));
+    }
+    body.append(copy);
+    if (!proposal.stale) {
+      const review = el("button", "Review", "btn");
+      review.type = "button";
+      review.addEventListener("click", () => startProposalReview(proposal));
+      body.append(review);
+    }
+    card.append(top, body);
+    section.append(head, card);
+    if (existing) existing.replaceWith(section); else container.append(section);
+    proposalSection = section;
+  }
+
   function render() {
     if (!state.container || !state.data) return;
     renderHead(state.container);
+    renderProposal(state.container);
     renderBackups(state.container);
     renderers.forEach((renderer) => renderer(state));
   }
@@ -302,7 +418,7 @@
     }
   }
 
-  window.snodoProtocol = { state, changes, isChanged, subscribe, notify, registerRenderer, renderHead, setScalar, clearScalars };
+  window.snodoProtocol = { state, changes, isChanged, subscribe, notify, registerRenderer, renderHead, setScalar, clearScalars, applyProposalEdits };
   window.snodoViews = window.snodoViews || {};
   window.snodoViews.protocol = renderView;
 })();

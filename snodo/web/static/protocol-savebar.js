@@ -11,7 +11,13 @@
   let preview = null;
   let statusMessage = "";
 
-  const edits = (state) => api.changes(state);
+  const same = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+  const edits = (state) => {
+    const current = api.changes(state);
+    const reviewed = state.proposalReviewed;
+    if (reviewed && same(current, reviewed.changes)) return reviewed.edits;
+    return current;
+  };
   const emptyCriterion = (state) => (state.validators || []).some((validator) =>
     (validator.criteria || []).some((criterion) => !String(criterion).trim()));
   const failsRule = (state) => (preview?.rules || state.data?.rules || []).some((rule) => rule.ok === false) || preview?.valid === false;
@@ -75,7 +81,9 @@
 
   async function save() {
     const state = api.state;
+    const carriesProposal = typeof state.proposalTimestamp === "string" && state.proposalTimestamp !== "";
     const body = { project: state.project, etag: state.data.etag, page_token: state.data.page_token, edits: edits(state) };
+    if (carriesProposal) body.timestamp = state.proposalTimestamp;
     try {
       const response = await fetch("/api/protocol/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const result = await response.json();
@@ -90,6 +98,11 @@
       state.data = result; state.original = JSON.parse(JSON.stringify(result));
       state.validators = JSON.parse(JSON.stringify(result.validators || []));
       preview = null;
+      if (carriesProposal) {
+        state.proposal = null;
+        state.proposalTimestamp = null;
+        state.proposalReviewed = null;
+      }
       api.clearScalars();
       api.notify();
     } catch (error) { statusMessage = error.message; overlay?.classList.remove("show"); render(state); }
@@ -110,6 +123,9 @@
       state.container.append(bar);
       discard.addEventListener("click", () => {
         state.validators = JSON.parse(JSON.stringify(state.original.validators || []));
+        if (state.original && state.original.modes) state.data.modes = JSON.parse(JSON.stringify(state.original.modes));
+        state.proposalTimestamp = null;
+        state.proposalReviewed = null;
         preview = null; statusMessage = "";
         api.clearScalars();
         api.notify();
@@ -126,5 +142,10 @@
     parts.reviewButton.disabled = parts.saveButton.disabled = !current.length || blocked;
     updateSchemaPill(state, bad);
   }
+  api.reviewProposal = async () => {
+    const state = api.state;
+    if (!state.data || !state.proposal || state.proposal.stale) return;
+    return review();
+  };
   api.registerRenderer(render);
 })();
