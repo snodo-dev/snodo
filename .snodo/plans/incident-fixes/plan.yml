@@ -1,0 +1,29 @@
+intent: 'Make runs stop for the right reason and say why: infrastructure faults on
+  the gate are reported as no verdict instead of code failures, inapplicable validator
+  criteria no longer block, and the queue run names the holder of a busy lock and
+  warns about a risky checkout.'
+name: incident-fixes
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_gate-infra-no-verdict
+  - 1.2_inapplicable-criteria
+  - 1.3_lock-holder-message
+  - 1.4_checkout-preflight
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_validate-lock-holder
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_docs-outcomes
+  - 3.2_docs-queues
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog

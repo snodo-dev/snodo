@@ -1,0 +1,57 @@
+{
+  "tasks": {
+    "1.1_gate-infra-no-verdict": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "dc834236a47f1c5a"
+    },
+    "1.2_inapplicable-criteria": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "299f11a493f42351"
+    },
+    "1.3_lock-holder-message": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1de24547cea58596"
+    },
+    "1.4_checkout-preflight": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c284f3373e042fd6"
+    },
+    "2.1_validate-lock-holder": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f414014ac6305073"
+    },
+    "3.1_docs-outcomes": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8bef9d66fd41268a"
+    },
+    "3.2_docs-queues": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "449a1334cc504006"
+    },
+    "4.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ab811dc4a3545d3e"
+    }
+  },
+  "integration": {
+    "branch": "plan/incident-fixes/integration",
+    "base_sha": "b9892c53b9ae8d9398cce7287f383ae2b335debc",
+    "base_branch": "main"
+  }
+}
