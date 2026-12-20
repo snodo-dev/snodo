@@ -61,3 +61,9 @@ def test_unknown_cost_differs_from_zero_and_inplace_usage_is_measured():
     assert unknown.cost_usd is None
     assert inplace.tokens == 10
     assert inplace.cost_usd is None
+
+
+def test_first_pass_accepts_the_engine_attempt_outcomes():
+    for outcome, expected in (("passed", True), ("warned", True), ("blocked", False), ("error", False)):
+        state = _state(attempts=[{"attempt": 1, "outcome": outcome}])
+        assert summarize_task("task", state).first_pass is expected

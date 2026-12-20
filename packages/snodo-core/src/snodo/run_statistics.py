@@ -50,11 +50,17 @@ def _records_cost(state: dict[str, Any]) -> tuple[float | None, str | None]:
     return float(amount), str(source)
 
 
+# The engine records each attempt as passed, warned, blocked or error; "resolved" is
+# kept for records written with the closure outcome name.
+_FIRST_PASS_OUTCOMES = ("resolved", "passed", "warned")
+
+
 def summarize_task(task_id: str, state: dict[str, Any]) -> TaskOutcome:
     """Extract metrics from one persisted job or task state record.
 
-    First-pass means the first recorded coder attempt has outcome ``resolved``
-    (case-insensitive); missing or incomplete attempt history is unknown.
+    First-pass means the first recorded coder attempt has outcome ``passed``,
+    ``warned`` or ``resolved`` (case-insensitive); missing or incomplete attempt
+    history is unknown.
     """
     halt = state.get("halt") if isinstance(state.get("halt"), dict) else {}
     attempts_data = halt.get("attempts") if isinstance(halt.get("attempts"), dict) else {}
@@ -63,7 +69,7 @@ def summarize_task(task_id: str, state: dict[str, Any]) -> TaskOutcome:
     coder_attempts = [item for item in history if isinstance(item, dict)]
     first_pass = None
     if coder_attempts:
-        first_pass = str(coder_attempts[0].get("outcome", "")).lower() == "resolved"
+        first_pass = str(coder_attempts[0].get("outcome", "")).lower() in _FIRST_PASS_OUTCOMES
     elif attempts_data.get("coder_dispatches") == 0:
         first_pass = None
     cost, cost_source = _records_cost(state)
