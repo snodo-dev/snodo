@@ -280,8 +280,8 @@ time from the page.
 
 Sessions can be renamed from the sidebar or by double-clicking the title in the
 thread header. A new chat takes its name from the first sentence of the first
-message unless it has already been renamed. The chat uses the full width of the
-window.
+message unless it has already been renamed. Replies use the full width of the
+chat panel.
 
 Under each reply, tool calls and the agent's reasoning sit in a collapsed
 **Agent activity** section. The thread header shows the agent and the provider

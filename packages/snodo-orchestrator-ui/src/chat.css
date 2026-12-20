@@ -335,8 +335,8 @@
 }
 
 .chat-message-assistant {
-  align-self: flex-start;
-  align-items: flex-start;
+  align-self: stretch;
+  align-items: stretch;
 }
 
 .chat-message-bubble,
