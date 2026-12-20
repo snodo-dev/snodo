@@ -43,7 +43,7 @@
       "spec_hash": "c4e1456b9b0a303b"
     },
     "3.1_liveness-gauge": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "37d6c9cca28b7f87"
@@ -63,7 +63,7 @@
   },
   "integration": {
     "branch": "plan/telemetry/integration",
-    "base_sha": "4a44633d96c1132c2d11bc420cb25baa1e318be1",
+    "base_sha": "76b7aa2e17dff2c5af8ee826853c0c3eff778a22",
     "base_branch": "main"
   }
 }
