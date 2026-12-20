@@ -257,6 +257,73 @@ add_slow_command_indicators(app)
 
 # === Entry point ===
 
+_COMMAND_TELEMETRY_ROLES = {
+    "run": "task",
+    "queue": "orchestrator",
+    "plan": "plan_runner",
+    "recon": "recon",
+    "dashboard": "dashboard",
+    "serve": "server",
+    "agent": "agent",
+    "task": "task",
+}
+
+
+def _telemetry_command(argv):
+    """Return the command token from *argv* (or sys.argv), ignoring options."""
+    arguments = sys.argv[1:] if argv is None else argv
+    for token in arguments:
+        if not isinstance(token, str) or not token or token.startswith("-"):
+            continue
+        return token
+    return ""
+
+
+def _telemetry_role(argv):
+    return _COMMAND_TELEMETRY_ROLES.get(_telemetry_command(argv), "cli")
+
+
+def _telemetry_failure(operation, exc):
+    """Log a swallowed telemetry failure at debug without output on stdout."""
+    try:
+        import logging
+
+        logging.getLogger(__name__).debug(
+            "cli telemetry %s failed (%s)", operation, type(exc).__name__
+        )
+    except Exception:
+        return
+
+
+def _start_telemetry(argv):
+    """Initialise telemetry once for this process; never fail the command."""
+    try:
+        from snodo.infrastructure import telemetry
+
+        if telemetry.is_enabled():
+            return
+        if not telemetry.init_telemetry(_telemetry_role(argv)):
+            return
+        try:
+            from snodo.infrastructure.telemetry_audit import register_audit_listener
+
+            register_audit_listener()
+        except Exception as exc:
+            _telemetry_failure("register audit listener", exc)
+    except Exception as exc:
+        _telemetry_failure("init", exc)
+
+
+def _flush_telemetry():
+    """Flush pending telemetry; never raise into the CLI."""
+    try:
+        from snodo.infrastructure import telemetry
+
+        telemetry.flush_telemetry()
+    except Exception as exc:
+        _telemetry_failure("flush", exc)
+
+
 def main(argv=None):
     """Main CLI entry point.
 
@@ -268,33 +335,37 @@ def main(argv=None):
     # and a lazy import afterwards then fails and turns a merged task into exit 1.
     from snodo.cli.stdio_shutdown import exit_stdio_if_disconnected
 
+    _start_telemetry(argv)
     try:
-        result = app(args=argv, standalone_mode=False)
-        exit_code = result if isinstance(result, int) else 0
-        if argv is None:
-            arguments = sys.argv[1:]
-            if "serve" in arguments:
-                serve_index = arguments.index("serve")
-                serve_arguments = arguments[serve_index + 1:]
-                transport = "stdio"
-                for index, argument in enumerate(serve_arguments):
-                    if argument == "--transport" and index + 1 < len(serve_arguments):
-                        transport = serve_arguments[index + 1]
-                        break
-                    if argument.startswith("--transport="):
-                        transport = argument.partition("=")[2]
-                        break
-                exit_stdio_if_disconnected(transport)
-        return exit_code
-    except SystemExit:
-        raise
-    except UsageError as e:
-        print(f"Error: {e.format_message()}", file=sys.stderr)
-        print("Run 'snodo --help' to see available commands.",
-              file=sys.stderr)
-        return 2
-    except click.exceptions.ClickException:
-        raise SystemExit(2) from None  # Click exception message already rendered; exit signal only
+        try:
+            result = app(args=argv, standalone_mode=False)
+            exit_code = result if isinstance(result, int) else 0
+            if argv is None:
+                arguments = sys.argv[1:]
+                if "serve" in arguments:
+                    serve_index = arguments.index("serve")
+                    serve_arguments = arguments[serve_index + 1:]
+                    transport = "stdio"
+                    for index, argument in enumerate(serve_arguments):
+                        if argument == "--transport" and index + 1 < len(serve_arguments):
+                            transport = serve_arguments[index + 1]
+                            break
+                        if argument.startswith("--transport="):
+                            transport = argument.partition("=")[2]
+                            break
+                    exit_stdio_if_disconnected(transport)
+            return exit_code
+        except SystemExit:
+            raise
+        except UsageError as e:
+            print(f"Error: {e.format_message()}", file=sys.stderr)
+            print("Run 'snodo --help' to see available commands.",
+                  file=sys.stderr)
+            return 2
+        except click.exceptions.ClickException:
+            raise SystemExit(2) from None  # Click exception message already rendered; exit signal only
+    finally:
+        _flush_telemetry()
 
 
 if __name__ == "__main__":
