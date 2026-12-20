@@ -927,26 +927,28 @@ export class ChatApiClient {
     return normalizeSession(unwrapData<Session>(body));
   }
 
+  /** Update a session; opencode may answer with an empty body, which gives null. */
   async updateSession(
     sessionID: string,
     patch: SessionUpdateRequest,
-  ): Promise<Session> {
+  ): Promise<Session | null> {
     const body = await this.request<unknown>(
       opencodePath(`/api/session/${encodeURIComponent(sessionID)}`),
       { method: "PATCH", body: patch },
     );
-    return normalizeSession(unwrapData<Session>(body));
+    const data = unwrapData<unknown>(body);
+    return isPlainRecord(data) ? normalizeSession(data as unknown as Session) : null;
   }
 
-  async archiveSession(sessionID: string): Promise<Session> {
+  async archiveSession(sessionID: string): Promise<Session | null> {
     return this.updateSession(sessionID, { archived: true });
   }
 
-  async unarchiveSession(sessionID: string): Promise<Session> {
+  async unarchiveSession(sessionID: string): Promise<Session | null> {
     return this.updateSession(sessionID, { archived: false });
   }
 
-  async renameSession(sessionID: string, title: string): Promise<Session> {
+  async renameSession(sessionID: string, title: string): Promise<Session | null> {
     return this.updateSession(sessionID, { title });
   }
 
