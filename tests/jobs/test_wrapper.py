@@ -350,3 +350,420 @@ class TestMain:
             [sys.executable, "-m", "snodo", "run", "my task", "--mock", "--verbose"],
             check=False,
         )
+
+
+# === Telemetry Tests ===
+
+class TestWrapperTelemetry:
+    def _guard_wrapper_env(self, monkeypatch):
+        for name in (
+            "SNODO_JOB_ID",
+            "SNODO_PROJECT_ROOT",
+            "SNODO_WORKTREE_PATH",
+            "SNODO_PLAN_JOB",
+            "SNODO_TASK_PLAN",
+            "SNODO_TASK_PLAN_WAVE",
+            "SNODO_PLAN_TRIGGER",
+            "SNODO_PLAN_QUEUE",
+            "SNODO_BENCHMARK",
+        ):
+            monkeypatch.setenv(name, "")
+
+    def _prepare_job_dir(self, tmp_path, initial_state=None):
+        if initial_state is None:
+            initial_state = {"status": "queued", "pid": None, "job_type": "task"}
+        _save_state(str(tmp_path), initial_state)
+        return str(tmp_path)
+
+    def _metrics_by_name(self, reader):
+        data = reader.get_metrics_data()
+        if data is None:
+            return {}
+        found = {}
+        for resource_metrics in data.resource_metrics:
+            for scope_metrics in resource_metrics.scope_metrics:
+                for metric in scope_metrics.metrics:
+                    found[metric.name] = (resource_metrics, metric)
+        return found
+
+    def _in_memory_log_exporter_class(self):
+        import importlib
+
+        candidates = (
+            ("opentelemetry.sdk.logs.export", ("InMemoryLogRecordExporter", "InMemoryLogExporter")),
+            ("opentelemetry.sdk._logs.export", ("InMemoryLogRecordExporter", "InMemoryLogExporter")),
+        )
+        for module_name, class_names in candidates:
+            try:
+                module = importlib.import_module(module_name)
+            except Exception:
+                continue
+            for class_name in class_names:
+                cls = getattr(module, class_name, None)
+                if cls is not None:
+                    return cls
+        return None
+
+    def _enable_in_memory(self, monkeypatch, roles):
+        from snodo.infrastructure import telemetry
+
+        try:
+            from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+        except Exception as exc:
+            pytest.skip(f"optional telemetry packages unavailable: {exc}")
+        log_exporter_cls = self._in_memory_log_exporter_class()
+        if log_exporter_cls is None:
+            pytest.skip("in-memory OpenTelemetry log exporter is unavailable")
+
+        reader = InMemoryMetricReader()
+        log_exporter = log_exporter_cls()
+        real_init = telemetry.init_telemetry
+
+        def init_with_exporters(role, **kwargs):
+            roles.append(role)
+            return real_init(
+                role, metric_reader=reader, log_exporter=log_exporter
+            )
+
+        telemetry.shutdown_telemetry()
+        monkeypatch.setenv(telemetry.OTEL_ENDPOINT_ENV, "http://collector.invalid:4318")
+        monkeypatch.setattr(telemetry, "init_telemetry", init_with_exporters)
+        return telemetry, reader, log_exporter
+
+    def _run_wrapper(self, job_dir, returncode, times=(1700000000.0, 1700000002.5)):
+        with patch("snodo.jobs.wrapper.time") as mock_time:
+            mock_time.time.side_effect = list(times)
+            with patch("snodo.jobs.wrapper.subprocess.run") as mock_run:
+                mock_run.return_value.returncode = returncode
+                with patch.object(sys, "argv", ["wrapper", job_dir, "run", "task"]):
+                    with pytest.raises(SystemExit) as exc_info:
+                        main()
+        return exc_info.value.code
+
+    def test_disabled_wrapper_behavior_unchanged_and_imports_no_otel(
+        self, tmp_path, monkeypatch
+    ):
+        """With telemetry disabled the wrapper behaves as before and loads nothing."""
+        from snodo.infrastructure import telemetry
+
+        self._guard_wrapper_env(monkeypatch)
+        telemetry.shutdown_telemetry()
+        monkeypatch.delenv(telemetry.OTEL_ENDPOINT_ENV, raising=False)
+        job_dir = self._prepare_job_dir(tmp_path)
+        (tmp_path / "task.json").write_text(
+            json.dumps({"task_id": "task_disabled", "task_plan": "plan-a"})
+        )
+        before = {
+            name for name in sys.modules
+            if name == "opentelemetry" or name.startswith("opentelemetry.")
+        }
+        had_audit_module = "snodo.infrastructure.telemetry_audit" in sys.modules
+
+        code = self._run_wrapper(job_dir, returncode=0)
+
+        assert code == 0
+        state = _load_state(job_dir)
+        assert state["status"] == "completed"
+        assert state["exit_code"] == 0
+        assert telemetry.is_enabled() is False
+        after = {
+            name for name in sys.modules
+            if name == "opentelemetry" or name.startswith("opentelemetry.")
+        }
+        assert after == before
+        if not had_audit_module:
+            assert "snodo.infrastructure.telemetry_audit" not in sys.modules
+
+    def test_enabled_completion_records_counter_duration_and_log(
+        self, tmp_path, monkeypatch
+    ):
+        roles = []
+        self._guard_wrapper_env(monkeypatch)
+        telemetry, reader, log_exporter = self._enable_in_memory(monkeypatch, roles)
+        try:
+            job_dir = self._prepare_job_dir(tmp_path)
+            (tmp_path / "task.json").write_text(
+                json.dumps({
+                    "task_id": "task_telemetry",
+                    "task_plan": "plan-telemetry",
+                    "task_wave": 2,
+                    "description": "secret task text /home/operator/private.py",
+                })
+            )
+
+            code = self._run_wrapper(
+                job_dir, returncode=0, times=(1700000000.0, 1700000002.5)
+            )
+
+            assert code == 0
+            assert roles == ["job wrapper"]
+            state = _load_state(job_dir)
+            assert state["status"] == "completed"
+            assert state["exit_code"] == 0
+
+            metrics = self._metrics_by_name(reader)
+            assert "snodo.jobs.task.finished" in metrics
+            resource_metrics, counter = metrics["snodo.jobs.task.finished"]
+            points = counter.data.data_points
+            assert len(points) == 1
+            assert points[0].value == 1
+            assert points[0].attributes == {
+                "role": "job_wrapper",
+                "outcome": "completed",
+            }
+            assert dict(resource_metrics.resource.attributes)["snodo.role"] == "job wrapper"
+
+            assert "snodo.jobs.task.duration" in metrics
+            _, duration = metrics["snodo.jobs.task.duration"]
+            assert duration.unit == "ms"
+            duration_point = duration.data.data_points[0]
+            assert duration_point.count == 1
+            assert duration_point.sum == pytest.approx(2500.0)
+            assert duration_point.attributes == {
+                "role": "job_wrapper",
+                "outcome": "completed",
+            }
+
+            finished = log_exporter.get_finished_logs()
+            assert len(finished) == 1
+            log_record = finished[0].log_record
+            assert log_record.event_name == "job.finished"
+            attributes = dict(log_record.attributes)
+            assert attributes["job_id"] == os.path.basename(job_dir)
+            assert attributes["plan"] == "plan-telemetry"
+            assert attributes["task"] == "task_telemetry"
+            assert attributes["wave"] == 2
+            assert attributes["status"] == "completed"
+            assert attributes["exit_code"] == 0
+            assert "description" not in attributes
+            assert "worktree_path" not in attributes
+            assert "secret" not in str(attributes)
+            assert "private.py" not in str(attributes)
+        finally:
+            telemetry.shutdown_telemetry()
+
+    def test_enabled_failure_records_counter_duration_and_log(
+        self, tmp_path, monkeypatch
+    ):
+        roles = []
+        self._guard_wrapper_env(monkeypatch)
+        telemetry, reader, log_exporter = self._enable_in_memory(monkeypatch, roles)
+        try:
+            job_dir = self._prepare_job_dir(
+                tmp_path, {"status": "queued", "pid": None, "job_type": "plan"}
+            )
+            (tmp_path / "task.json").write_text(
+                json.dumps({
+                    "plan_name": "plan-failure",
+                    "task_id": "plan-task",
+                    "wave": 3,
+                })
+            )
+
+            code = self._run_wrapper(
+                job_dir, returncode=1, times=(1700000000.0, 1700000000.25)
+            )
+
+            assert code == 1
+            assert roles == ["job wrapper"]
+            state = _load_state(job_dir)
+            assert state["status"] == "failed"
+            assert state["exit_code"] == 1
+
+            metrics = self._metrics_by_name(reader)
+            assert "snodo.jobs.plan.finished" in metrics
+            _, counter = metrics["snodo.jobs.plan.finished"]
+            point = counter.data.data_points[0]
+            assert point.value == 1
+            assert point.attributes == {
+                "role": "job_wrapper",
+                "outcome": "failed",
+            }
+
+            _, duration = metrics["snodo.jobs.plan.duration"]
+            assert duration.data.data_points[0].sum == pytest.approx(250.0)
+
+            finished = log_exporter.get_finished_logs()
+            assert len(finished) == 1
+            attributes = dict(finished[0].log_record.attributes)
+            assert attributes["job_id"] == os.path.basename(job_dir)
+            assert attributes["plan"] == "plan-failure"
+            assert attributes["task"] == "plan-task"
+            assert attributes["wave"] == 3
+            assert attributes["status"] == "failed"
+            assert attributes["exit_code"] == 1
+        finally:
+            telemetry.shutdown_telemetry()
+
+    def test_terminal_state_written_elsewhere_records_nothing(
+        self, tmp_path, monkeypatch
+    ):
+        roles = []
+        self._guard_wrapper_env(monkeypatch)
+        telemetry, reader, log_exporter = self._enable_in_memory(monkeypatch, roles)
+        try:
+            job_dir = self._prepare_job_dir(
+                tmp_path, {"status": "running", "pid": None, "exit_code": None}
+            )
+
+            def reconcile_during_run(*_args, **_kwargs):
+                _save_state(job_dir, {
+                    "status": "failed",
+                    "pid": os.getpid(),
+                    "exit_code": -1,
+                    "completed_at": 1700000000.0,
+                })
+                return type("Proc", (), {"returncode": 0})()
+
+            with patch("snodo.jobs.wrapper.time") as mock_time:
+                mock_time.time.return_value = 1700000000.0
+                with patch(
+                    "snodo.jobs.wrapper.subprocess.run",
+                    side_effect=reconcile_during_run,
+                ):
+                    with patch.object(sys, "argv", ["wrapper", job_dir, "run", "task"]):
+                        with pytest.raises(SystemExit):
+                            main()
+
+            state = _load_state(job_dir)
+            assert state["status"] == "failed"
+            assert state["exit_code"] == -1
+            assert self._metrics_by_name(reader) == {}
+            assert log_exporter.get_finished_logs() == ()
+        finally:
+            telemetry.shutdown_telemetry()
+
+    def test_failing_exporter_leaves_state_and_exit_code_untouched(
+        self, tmp_path, monkeypatch
+    ):
+        from snodo.infrastructure import telemetry
+
+        try:
+            from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+        except Exception as exc:
+            pytest.skip(f"optional telemetry packages unavailable: {exc}")
+
+        secret = "Bearer super-secret-token"
+
+        class ExplodingInstrument:
+            def add(self, *args, **kwargs):
+                raise RuntimeError(secret)
+
+            def record(self, *args, **kwargs):
+                raise RuntimeError(secret)
+
+        class ExplodingMeter:
+            def create_counter(self, *args, **kwargs):
+                return ExplodingInstrument()
+
+            def create_histogram(self, *args, **kwargs):
+                return ExplodingInstrument()
+
+        class ExplodingOtelLogger:
+            def emit(self, *args, **kwargs):
+                raise RuntimeError(secret)
+
+        class ExplodingProvider:
+            def get_meter(self, *args, **kwargs):
+                return ExplodingMeter()
+
+            def get_logger(self, *args, **kwargs):
+                return ExplodingOtelLogger()
+
+            def force_flush(self, *args, **kwargs):
+                raise RuntimeError(secret)
+
+            def shutdown(self, *args, **kwargs):
+                raise RuntimeError(secret)
+
+        real_init = telemetry.init_telemetry
+
+        def init_with_failing_exporters(role, **kwargs):
+            return real_init(
+                role,
+                metric_reader=InMemoryMetricReader(),
+                meter_provider=ExplodingProvider(),
+                logger_provider=ExplodingProvider(),
+            )
+
+        self._guard_wrapper_env(monkeypatch)
+        telemetry.shutdown_telemetry()
+        monkeypatch.setenv(telemetry.OTEL_ENDPOINT_ENV, "http://collector.invalid:4318")
+        monkeypatch.setattr(telemetry, "init_telemetry", init_with_failing_exporters)
+        try:
+            job_dir = self._prepare_job_dir(tmp_path)
+            (tmp_path / "task.json").write_text(
+                json.dumps({"task_id": "task_failing_exporter"})
+            )
+
+            code = self._run_wrapper(
+                job_dir, returncode=0, times=(1700000000.0, 1700000001.0)
+            )
+
+            assert code == 0
+            state = _load_state(job_dir)
+            assert state["status"] == "completed"
+            assert state["exit_code"] == 0
+            assert "error" not in state
+        finally:
+            telemetry.shutdown_telemetry()
+
+    def test_telemetry_exceptions_never_change_exit_code_or_state(
+        self, tmp_path, monkeypatch
+    ):
+        from snodo.infrastructure import telemetry
+
+        def fail(*_args, **_kwargs):
+            raise RuntimeError("telemetry unavailable")
+
+        self._guard_wrapper_env(monkeypatch)
+        telemetry.shutdown_telemetry()
+        monkeypatch.setenv(telemetry.OTEL_ENDPOINT_ENV, "http://collector.invalid:4318")
+        for name in (
+            "init_telemetry",
+            "is_enabled",
+            "record_counter",
+            "record_duration",
+            "record_log",
+            "flush_telemetry",
+        ):
+            monkeypatch.setattr(telemetry, name, fail)
+        try:
+            job_dir = self._prepare_job_dir(tmp_path)
+            code = self._run_wrapper(job_dir, returncode=1, times=(1700000000.0, 1700000001.0))
+            assert code == 1
+            state = _load_state(job_dir)
+            assert state["status"] == "failed"
+            assert state["exit_code"] == 1
+        finally:
+            monkeypatch.undo()
+            telemetry.shutdown_telemetry()
+
+    def test_enabled_start_registers_audit_listener(self, tmp_path, monkeypatch):
+        import types
+
+        roles = []
+        self._guard_wrapper_env(monkeypatch)
+        telemetry, _reader, _log_exporter = self._enable_in_memory(monkeypatch, roles)
+        called = []
+        fake_module = types.ModuleType("snodo.infrastructure.telemetry_audit")
+
+        def register_audit_listener():
+            called.append(True)
+
+        fake_module.register_audit_listener = register_audit_listener
+        import snodo.infrastructure as infrastructure
+
+        monkeypatch.setitem(
+            sys.modules, "snodo.infrastructure.telemetry_audit", fake_module
+        )
+        monkeypatch.setattr(
+            infrastructure, "telemetry_audit", fake_module, raising=False
+        )
+        try:
+            job_dir = self._prepare_job_dir(tmp_path)
+            code = self._run_wrapper(job_dir, returncode=0)
+            assert code == 0
+            assert called == [True]
+        finally:
+            telemetry.shutdown_telemetry()

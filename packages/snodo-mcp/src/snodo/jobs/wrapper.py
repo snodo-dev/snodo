@@ -23,6 +23,133 @@ from snodo.infrastructure.state import atomic_update_json
 
 _logger = logging.getLogger(__name__)
 
+_TERMINAL_STATUSES = {"completed", "failed", "cancelled", "unmerged"}
+_JOB_WRAPPER_ROLE = "job wrapper"
+
+
+def _telemetry_failure(operation: str, exc: BaseException) -> None:
+    """Log a swallowed telemetry failure without exposing exporter detail."""
+    _logger.debug(
+        "job wrapper telemetry %s failed (%s)", operation, type(exc).__name__
+    )
+
+
+def _register_audit_listener() -> None:
+    """Register the audit-derived telemetry listener when telemetry is on."""
+    try:
+        from snodo.infrastructure.telemetry_audit import register_audit_listener
+
+        register_audit_listener()
+    except Exception as exc:
+        _telemetry_failure("register audit listener", exc)
+
+
+def _start_telemetry() -> None:
+    """Initialise telemetry for this wrapper; never fail the job."""
+    try:
+        from snodo.infrastructure import telemetry
+
+        if telemetry.init_telemetry(_JOB_WRAPPER_ROLE):
+            _register_audit_listener()
+    except Exception as exc:
+        _telemetry_failure("init", exc)
+
+
+def _flush_telemetry() -> None:
+    """Flush pending telemetry before the wrapper exits; never raise."""
+    try:
+        from snodo.infrastructure import telemetry
+
+        telemetry.flush_telemetry()
+    except Exception as exc:
+        _telemetry_failure("flush", exc)
+
+
+def _resolve_job_type(state: dict, task_data: dict) -> str:
+    value = state.get("job_type") if isinstance(state, dict) else None
+    if not value:
+        if task_data.get("plan_name"):
+            value = "plan"
+        elif task_data.get("queue_run"):
+            value = "queue"
+    value = str(value or "task").strip().lower()
+    return value if value in {"plan", "queue", "task"} else "other"
+
+
+def _record_job_finished(
+    state: dict,
+    job_id: str,
+    task_data: dict,
+    fallback_task_id: str | None,
+) -> None:
+    """Record terminal job metrics and one structured log record.
+
+    Called after the terminal state write has succeeded, so a telemetry fault
+    can never perturb job state or the wrapper's exit code.
+    """
+    try:
+        from snodo.infrastructure import telemetry
+
+        if not telemetry.is_enabled():
+            return
+    except Exception as exc:
+        _telemetry_failure("enabled check", exc)
+        return
+
+    status = str(state.get("status") or "unknown")
+    job_type = _resolve_job_type(state, task_data)
+    attributes = {"role": "job_wrapper", "outcome": status}
+    plan = task_data.get("plan_name") or task_data.get("task_plan")
+    task = (
+        task_data.get("task_id")
+        or task_data.get("retry_task_id")
+        or task_data.get("retry")
+        or fallback_task_id
+    )
+    wave = task_data.get("wave")
+    if wave is None:
+        wave = task_data.get("task_wave")
+
+    started_at = state.get("started_at")
+    completed_at = state.get("completed_at")
+    duration_ms = None
+    if (
+        isinstance(started_at, (int, float))
+        and not isinstance(started_at, bool)
+        and isinstance(completed_at, (int, float))
+        and not isinstance(completed_at, bool)
+    ):
+        duration_ms = max(0.0, (float(completed_at) - float(started_at)) * 1000.0)
+
+    fields = {
+        "job_id": job_id,
+        "job_type": job_type,
+        "plan": plan,
+        "task": task,
+        "wave": wave,
+        "status": status,
+        "exit_code": state.get("exit_code"),
+    }
+    if duration_ms is not None:
+        fields["duration_ms"] = duration_ms
+
+    try:
+        telemetry.record_counter(
+            f"snodo.jobs.{job_type}.finished", 1, attributes
+        )
+    except Exception as exc:
+        _telemetry_failure("record counter", exc)
+    try:
+        telemetry.record_duration(
+            f"snodo.jobs.{job_type}.duration", duration_ms, attributes
+        )
+    except Exception as exc:
+        _telemetry_failure("record duration", exc)
+    try:
+        telemetry.record_log("job.finished", fields)
+    except Exception as exc:
+        _telemetry_failure("record log", exc)
+
 
 def _save_state(job_dir: str, state: dict) -> None:
     """Atomically write state.json for fixtures and initialization."""
@@ -57,6 +184,16 @@ def main():
     job_dir = sys.argv[1]
     argv = sys.argv[2:]  # Everything after job_dir goes to snodo CLI
 
+    _start_telemetry()
+    try:
+        exit_code = _run_job(job_dir, argv)
+    finally:
+        _flush_telemetry()
+    sys.exit(exit_code)
+
+
+def _run_job(job_dir: str, argv: list[str]) -> int:
+    """Run the wrapped CLI command and write its terminal job state."""
     # Export job_id + project_root so the engine can write to job state.json
     os.environ["SNODO_JOB_ID"] = Path(job_dir).name
     os.environ["SNODO_PROJECT_ROOT"] = str(Path(job_dir).parent.parent.parent)
@@ -68,6 +205,7 @@ def main():
     # apart and left debris behind a clean merge (Fixes #276).
     job_id = Path(job_dir).name
     task_id = None
+    task_data: dict = {}
     try:
         task_path = Path(job_dir) / "task.json"
         if task_path.exists():
@@ -109,7 +247,7 @@ def main():
 
     # Load current state and mark as running
     def mark_running(state: dict) -> None:
-        if state.get("status") not in {"completed", "failed", "cancelled", "unmerged"}:
+        if state.get("status") not in _TERMINAL_STATUSES:
             state["status"] = "running"
             state["pid"] = os.getpid()
             state["started_at"] = time.time()
@@ -151,18 +289,23 @@ def main():
         status = "unmerged"
     else:
         status = "failed"
+    terminal_written = False
+
     def write_final(state: dict) -> None:
-        if state.get("status") in {"completed", "failed", "cancelled", "unmerged"}:
+        nonlocal terminal_written
+        if state.get("status") in _TERMINAL_STATUSES:
             return
         state["status"] = status
         state["exit_code"] = exit_code
         state["completed_at"] = time.time()
         if wrapper_error:
             state["error"] = f"Job wrapper error: {wrapper_error}"
+        terminal_written = True
 
-    _update_state(job_dir, write_final)
-
-    sys.exit(exit_code)
+    updated_state = _update_state(job_dir, write_final)
+    if terminal_written:
+        _record_job_finished(updated_state, job_id, task_data, task_id)
+    return exit_code
 
 
 if __name__ == "__main__":
