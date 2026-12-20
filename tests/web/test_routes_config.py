@@ -140,7 +140,7 @@ def test_unavailable_projection_omits_etag_and_page_token(tmp_path, monkeypatch)
     assert "page_token" not in response.json()
 
 
-def test_post_put_patch_and_delete_are_rejected() -> None:
+def test_post_put_and_delete_are_rejected() -> None:
     client = _client()
     assert client.post("/api/config").status_code == 405
     assert client.put("/api/config").status_code == 405
