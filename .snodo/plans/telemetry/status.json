@@ -1,0 +1,69 @@
+{
+  "tasks": {
+    "1.1_telemetry-facade": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0491fc73ff441f71"
+    },
+    "1.2_telemetry-extra": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "efe7dc9dacefbb46"
+    },
+    "1.3_adr-telemetry": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a8565786373d2d63"
+    },
+    "2.1_audit-telemetry": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ed820ac63619d48d"
+    },
+    "2.2_usage-telemetry": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "748070ee52e8c5fa"
+    },
+    "2.3_job-telemetry": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1c5d82984de58701"
+    },
+    "2.4_cli-telemetry": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c4e1456b9b0a303b"
+    },
+    "3.1_liveness-gauge": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "37d6c9cca28b7f87"
+    },
+    "4.1_docs-observability": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "158cfbd25828527b"
+    },
+    "5.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d87aea9cd27d2c40"
+    }
+  },
+  "integration": {
+    "branch": "plan/telemetry/integration",
+    "base_sha": "78b6c252f4ab6347f74780c13f7f9743cbe8bf0d",
+    "base_branch": "main"
+  }
+}

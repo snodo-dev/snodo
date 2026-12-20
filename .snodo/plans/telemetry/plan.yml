@@ -1,0 +1,34 @@
+intent: Let snodo processes emit their own metrics and structured logs in OpenTelemetry
+  form, opt-in and off by default, so Prometheus and Loki can be fed through a collector
+  without touching the audit chain or the cloud wire.
+name: telemetry
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_telemetry-facade
+  - 1.2_telemetry-extra
+  - 1.3_adr-telemetry
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_audit-telemetry
+  - 2.2_usage-telemetry
+  - 2.3_job-telemetry
+  - 2.4_cli-telemetry
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_liveness-gauge
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_docs-observability
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_changelog
