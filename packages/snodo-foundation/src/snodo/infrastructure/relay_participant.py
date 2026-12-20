@@ -97,6 +97,10 @@ class RelayParticipant:
         task = asyncio.create_task(relay.run())
         with self._guard:
             self._loop, self._relay_task = loop, task
+            stopping = self._stop.is_set()
+        if stopping:
+            # stop() ran before the task was registered and could not cancel it.
+            task.cancel()
         try:
             await task
         except asyncio.CancelledError:
