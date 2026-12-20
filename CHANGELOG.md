@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+## [0.38.0] — 2026-12-20
 - `snodo protocol analyze` prints tables and a shorter note, telemetry export errors are silent unless `SNODO_TELEMETRY_DEBUG` is set, and the telemetry, protocol proposal, protocol analysis and what's-new documentation is brought up to date. Fixes #1951, #1943, #1944, #1945, #1946, #1947, #1948, #1949, #1950
 - Stop the cloud relay participant from hanging when it is stopped just after it starts.
 - Accept an explicit null `evidence_refs` in `propose_protocol_edit`, as MCP clients that fill optional fields send it.
