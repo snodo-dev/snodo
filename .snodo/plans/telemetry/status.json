@@ -19,25 +19,25 @@
       "spec_hash": "a8565786373d2d63"
     },
     "2.1_audit-telemetry": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ed820ac63619d48d"
     },
     "2.2_usage-telemetry": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "748070ee52e8c5fa"
     },
     "2.3_job-telemetry": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1c5d82984de58701"
     },
     "2.4_cli-telemetry": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c4e1456b9b0a303b"
@@ -63,7 +63,7 @@
   },
   "integration": {
     "branch": "plan/telemetry/integration",
-    "base_sha": "78b6c252f4ab6347f74780c13f7f9743cbe8bf0d",
+    "base_sha": "4a44633d96c1132c2d11bc420cb25baa1e318be1",
     "base_branch": "main"
   }
 }
