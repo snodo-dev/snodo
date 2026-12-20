@@ -320,6 +320,116 @@ class TestAuthorizeCommand:
         assert not [c for c in mgr.update_decision.call_args_list if c.args[1] == "decision_records"]
         assert "blocker" in capsys.readouterr().err.lower()
 
+    @pytest.mark.parametrize("task_id", ["protocol", "t_protocol"])
+    @pytest.mark.parametrize("yes", [False, True])
+    def test_protocol_edit_is_refused_without_signing_or_prompting(
+        self, task_id, yes, monkeypatch, capsys,
+    ):
+        """A protocol_edit proposal is not a decision: refuse it, sign nothing."""
+        from snodo.cli.commands.authorize_cmd import authorize_command
+
+        proposal = {
+            "type": "protocol_edit",
+            "justification": "Add a validator to the protocol",
+        }
+        session = _make_session_with_pending(task_id, proposal)
+        mgr = MagicMock()
+        mgr.get_active_session.return_value = session
+
+        def fail_if_prompted(_prompt):
+            raise AssertionError("authorize must not prompt for a protocol edit")
+
+        monkeypatch.setattr("builtins.input", fail_if_prompted)
+        with patch("snodo.cli.commands.authorize_cmd.SessionManager", return_value=mgr):
+            with patch("snodo.cli.commands.authorize_cmd.read_state",
+                       return_value=MagicMock(current_mode="producer")):
+                with patch("snodo.infrastructure.decisions.signing_issuer",
+                           side_effect=AssertionError("must not sign")):
+                    result = authorize_command(SimpleNamespace(task_id=task_id, yes=yes))
+
+        assert result == 1
+        captured = capsys.readouterr()
+        message = (captured.out + captured.err).lower()
+        assert "protocol edit" in message
+        assert "snodo protocol apply" in message
+        assert task_id in session.checkpoint.decisions["pending_decisions"]
+        assert session.checkpoint.decisions["decision_records"] == []
+        assert session.checkpoint.decisions["authorized_decisions"] == []
+        assert mgr.update_decision.call_count == 0
+
+    def test_reject_all_leaves_protocol_edit_in_place(self, monkeypatch):
+        """--reject-all rejects decisions but keeps protocol_edit proposals."""
+        from snodo.cli.commands.authorize_cmd import authorize_command
+        from snodo.infrastructure.signing_keys import load_public_key
+
+        session = _make_session_with_pending("t_adj", {
+            "type": "adjudicate",
+            "validator_id": "security",
+            "severity": "warn",
+            "decision": "proceed",
+            "justification": "Reviewed",
+        })
+        session.checkpoint.decisions["pending_decisions"]["protocol"] = {
+            "type": "protocol_edit",
+            "justification": "Add a validator",
+        }
+        mgr = MagicMock()
+        mgr.get_active_session.return_value = session
+        monkeypatch.setattr("builtins.input", lambda _prompt: "y")
+
+        with patch("snodo.cli.commands.authorize_cmd.SessionManager", return_value=mgr):
+            with patch("snodo.cli.commands.authorize_cmd.read_state",
+                       return_value=MagicMock(current_mode="producer")):
+                result = authorize_command(
+                    SimpleNamespace(task_id=None, yes=False, reject_all=True)
+                )
+
+        assert result == 0
+        pending = session.checkpoint.decisions["pending_decisions"]
+        assert "protocol" in pending
+        assert pending["protocol"]["type"] == "protocol_edit"
+        assert "t_adj" not in pending
+        records = session.checkpoint.decisions["decision_records"]
+        assert len(records) == 1
+        payload = _make_verify_issuer(load_public_key()).verify_record(
+            records[0], expected_task_ref="t_adj",
+        )
+        assert payload["decision"] == "reject"
+
+        pending_calls = [
+            c for c in mgr.update_decision.call_args_list
+            if c.args[1] == "pending_decisions"
+        ]
+        assert pending_calls
+        assert "protocol" in pending_calls[-1].args[2]
+
+    def test_reject_all_with_only_protocol_edit_does_not_prompt(self, monkeypatch, capsys):
+        """Only protocol edit pending → --reject-all leaves it and mints nothing."""
+        from snodo.cli.commands.authorize_cmd import authorize_command
+
+        session = _make_session_with_pending("protocol", {
+            "type": "protocol_edit",
+            "justification": "Add a validator",
+        })
+        mgr = MagicMock()
+        mgr.get_active_session.return_value = session
+
+        def fail_if_prompted(_prompt):
+            raise AssertionError("no decision to reject, so no prompt")
+
+        monkeypatch.setattr("builtins.input", fail_if_prompted)
+        with patch("snodo.cli.commands.authorize_cmd.SessionManager", return_value=mgr):
+            with patch("snodo.cli.commands.authorize_cmd.read_state",
+                       return_value=MagicMock(current_mode="producer")):
+                result = authorize_command(
+                    SimpleNamespace(task_id=None, yes=False, reject_all=True)
+                )
+
+        assert result == 0
+        assert "protocol" in session.checkpoint.decisions["pending_decisions"]
+        assert mgr.update_decision.call_count == 0
+        assert "snodo protocol apply" in capsys.readouterr().out
+
 
 # ------------------------------------------------------------------#
 # List pending decisions tests
@@ -418,3 +528,29 @@ class TestListPending:
         out = capsys.readouterr().out
         assert "t_xyz" in out
         assert "unknown_type" in out
+
+    def test_protocol_edit_listing_points_to_protocol_apply(self, capsys):
+        """Protocol edit proposals appear with the command that applies them."""
+        from snodo.cli.commands.authorize_cmd import _list_pending
+
+        session = MagicMock()
+        session.session_id = "sess_p"
+        session.mode = "producer"
+
+        pending = {
+            "protocol": {
+                "type": "protocol_edit",
+                "justification": "Add a validator",
+            },
+        }
+
+        result = _list_pending(session, pending)
+        assert result == 0
+        out = capsys.readouterr().out
+        line = next(
+            line for line in out.splitlines()
+            if "protocol_edit" in line and "protocol" in line
+        )
+        assert "protocol edit" in line.lower()
+        assert "snodo protocol apply" in line
+        assert "Add a validator" in line

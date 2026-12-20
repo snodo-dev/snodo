@@ -22,6 +22,15 @@ from snodo.infrastructure.paths import require_project_root
 from snodo.infrastructure.state import read_state
 from snodo.infrastructure.session import SessionManager
 
+# Cross-layer proposal contract (mirrored from the decision handlers that
+# write the pending entry; the CLI must not import the MCP package).
+PROTOCOL_EDIT_TYPE = "protocol_edit"
+PROTOCOL_APPLY_COMMAND = "snodo protocol apply"
+PROTOCOL_EDIT_MESSAGE = (
+    f"This is a protocol edit to review and apply with '{PROTOCOL_APPLY_COMMAND}', "
+    "not a decision to sign."
+)
+
 
 def register(app: typer.Typer) -> None:
     """Register top-level CLI commands onto app (called by discovery loop)."""
@@ -86,6 +95,10 @@ def authorize_command(args) -> int:
 
     proposal = pending[task_id]
     proposal_type = proposal.get("type", "unknown")
+
+    if proposal_type == PROTOCOL_EDIT_TYPE:
+        print(PROTOCOL_EDIT_MESSAGE, file=sys.stderr)
+        return 1
 
     # ----- RENDER the stored proposal to the human -----
     print(f"Pending decision for task: {task_id}")
@@ -219,6 +232,8 @@ def _list_pending(session, pending: dict) -> int:
             target = proposal.get("validator_id", "—")
         elif ptype == "set_model":
             target = proposal.get("scope", "—")
+        elif ptype == PROTOCOL_EDIT_TYPE:
+            target = f"protocol edit — applied with {PROTOCOL_APPLY_COMMAND}"
         else:
             target = "—"
         justification = proposal.get("justification", "—")
@@ -264,7 +279,8 @@ def _reject_all_decisions(session, pending: dict, session_mgr) -> int:
     """Bulk reject all pending decisions.
 
     Shows the list, prompts for confirmation, then mints a signed
-    reject record for each and clears them all.
+    reject record for each and clears them all. Protocol edit proposals
+    are not decisions: they stay in place to be applied or replaced.
     """
     if not isinstance(pending, dict) or not pending:
         print("No pending decisions to reject.")
@@ -272,7 +288,19 @@ def _reject_all_decisions(session, pending: dict, session_mgr) -> int:
 
     _list_pending(session, pending)
 
-    count = len(pending)
+    rejectable = {
+        task_id: proposal
+        for task_id, proposal in pending.items()
+        if proposal.get("type") != PROTOCOL_EDIT_TYPE
+    }
+    if not rejectable:
+        print(
+            "\nNothing to reject: protocol edits are reviewed and applied with "
+            f"'{PROTOCOL_APPLY_COMMAND}'."
+        )
+        return 0
+
+    count = len(rejectable)
     try:
         answer = input(f"\nReject all {count} pending decisions? [y/N] ").strip().lower()
     except (EOFError, KeyboardInterrupt):
@@ -283,8 +311,8 @@ def _reject_all_decisions(session, pending: dict, session_mgr) -> int:
         return 1
 
     rejected = 0
-    for task_id in sorted(pending.keys()):
-        proposal = pending[task_id]
+    for task_id in sorted(rejectable.keys()):
+        proposal = rejectable[task_id]
         _reject_decision(task_id, proposal, session, session_mgr)
         rejected += 1
 
@@ -297,12 +325,16 @@ def _reject_decision(task_id: str, proposal: dict, session, session_mgr) -> int:
 
     Returns 0 on success.
     """
+    proposal_type = proposal.get("type", "unknown")
+    if proposal_type == PROTOCOL_EDIT_TYPE:
+        print(PROTOCOL_EDIT_MESSAGE, file=sys.stderr)
+        return 1
+
     from snodo.infrastructure.decisions import signing_issuer, DecisionRecord
     from snodo.core.interfaces import ValidatorResult
     from datetime import datetime as dt, timezone
 
     issuer = signing_issuer()
-    proposal_type = proposal.get("type", "unknown")
     now = dt.now(timezone.utc)
 
     if proposal_type == "adjudicate":
