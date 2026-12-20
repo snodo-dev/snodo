@@ -53,6 +53,17 @@ _OUTPUT_FAILURE_PATTERNS = (
     re.compile(r"^.*:\d+:\d+:\s+[A-Z][A-Z0-9]+\b.*$"),
 )
 
+# Environment evidence that the gate itself could not run, as opposed to a
+# genuine test or lint failure. Each pattern is a precise phrase (or an exit
+# code reserved by SSH) so a failing test whose name merely contains a word
+# like "lock" or "timeout" remains a code verdict.
+_PROVIDER_QUOTA_PATTERNS = (
+    re.compile(r"\b(?:exceeded|reached|hit|exhausted)\b[^\n]{0,40}\b(?:usage limits?|quota)\b"),
+    re.compile(r"\b(?:usage limits?|quota)\b[^\n]{0,40}\b(?:exceeded|reached|exhausted)\b"),
+    re.compile(r"\binsufficient[ _]quota\b"),
+    re.compile(r"\bcredit balance is too low\b"),
+)
+
 # Pytest prints one node id per line in its failure summary.  Restricting the
 # baseline rerun to these ids is important: the normal test command may be a
 # large suite and a second full run would make a failing gate much more costly.
@@ -413,33 +424,37 @@ class QualityValidator(ValidatorBase):
                 )
 
             res = self._classify_failure(command, process.returncode, stdout, stderr)
-            baseline = self._rerun_failed_tests_on_base(
-                command, stdout, stderr, context
-            )
-            if baseline is True:
-                # Keep the existing blocker/error vocabulary.  error=True is
-                # the existing fail-closed route that cannot be severity-capped
-                # into recovery; the justification makes clear this is not a
-                # defect introduced by the task.
-                res.error = True
-                res.justification = (
-                    f"{res.justification} The same failing test(s) also fail "
-                    "on the task's base commit; this failure predates the "
-                    "task and is not routed to task recovery."
+            # An operational fault is not a code verdict, so there is no
+            # failure to attribute to the base commit and nothing for a fix
+            # coder to chase.
+            if not getattr(res, "error", False):
+                baseline = self._rerun_failed_tests_on_base(
+                    command, stdout, stderr, context
                 )
-            elif baseline is False:
-                res.justification = (
-                    f"{res.justification} The failing test(s) pass on the "
-                    "task's base commit, so the failure is treated as the "
-                    "task's defect. A pass on the baseline does not clear "
-                    "the failure; an intermittent rerun remains blocking."
-                )
-            elif baseline == "red-different":
-                res.justification = (
-                    f"{res.justification} The task's base commit also fails this "
-                    "gate, but with different failure evidence; this failure "
-                    "remains the task's responsibility."
-                )
+                if baseline is True:
+                    # Keep the existing blocker/error vocabulary.  error=True is
+                    # the existing fail-closed route that cannot be severity-capped
+                    # into recovery; the justification makes clear this is not a
+                    # defect introduced by the task.
+                    res.error = True
+                    res.justification = (
+                        f"{res.justification} The same failing test(s) also fail "
+                        "on the task's base commit; this failure predates the "
+                        "task and is not routed to task recovery."
+                    )
+                elif baseline is False:
+                    res.justification = (
+                        f"{res.justification} The failing test(s) pass on the "
+                        "task's base commit, so the failure is treated as the "
+                        "task's defect. A pass on the baseline does not clear "
+                        "the failure; an intermittent rerun remains blocking."
+                    )
+                elif baseline == "red-different":
+                    res.justification = (
+                        f"{res.justification} The task's base commit also fails this "
+                        "gate, but with different failure evidence; this failure "
+                        "remains the task's responsibility."
+                    )
             outcome = "error" if getattr(res, "error", False) else "fail"
             tail = self._output_tail(stdout, stderr)
             self._audit_verification(
@@ -656,6 +671,20 @@ class QualityValidator(ValidatorBase):
                 ),
             )
 
+        fault = self._infrastructure_fault(returncode, output)
+        if fault is not None:
+            tail = self._output_tail(stdout, stderr)
+            return ValidatorResult(
+                validator_id=self.validator_id,
+                severity="blocker",
+                error=True,
+                justification=(
+                    f"Quality gate infrastructure fault ({fault}): the gate "
+                    "could not run, so this is not a verdict on the code. "
+                    f"Command: '{command}' (exit {returncode}). Output: {tail}"
+                ),
+            )
+
         # A genuine test failure must carry the evidence the coder needs to fix
         # it: the bounded stdout/stderr tail, not a one-line summary.  The
         # summary collapses the failing test name, assertion and file into
@@ -667,6 +696,30 @@ class QualityValidator(ValidatorBase):
             severity="blocker",
             justification=f"Tests failed (exit {returncode}). Output:\n{tail}",
         )
+
+    @staticmethod
+    def _infrastructure_fault(returncode: int, output: str) -> Optional[str]:
+        """Name an environment fault that prevented the gate from running.
+
+        Only the command's exit code and a precise phrase from its output are
+        matched; nothing is executed and no bare word is enough. Returns the
+        operator-facing fault kind, or None for a genuine code verdict.
+        """
+        lowered = output.lower()
+        if returncode == 255 or "connection timed out" in lowered:
+            return "connection to the gate host"
+        if "no space left on device" in lowered:
+            return "disk full"
+        if ".git/index.lock" in lowered and (
+            "file exists" in lowered
+            or "unable to create" in lowered
+            or "could not create" in lowered
+            or "another git process" in lowered
+        ):
+            return "git lock"
+        if any(pattern.search(lowered) for pattern in _PROVIDER_QUOTA_PATTERNS):
+            return "provider quota"
+        return None
 
     @staticmethod
     def _evidence_command_not_found(output: str) -> bool:

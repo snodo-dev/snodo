@@ -1339,3 +1339,80 @@ class TestQualityDispatch:
         assert len(results) == 1
         assert results[0].severity == "warn"
         assert cap_originals.get("quality") == "blocker"
+
+
+class TestGateInfrastructureFaults:
+    """Environment faults are validator errors, not code verdicts."""
+
+    @staticmethod
+    def _evaluate_with_output(quality_spec, project_dir, returncode, stdout, stderr=""):
+        qv = QualityValidator(quality_spec, project_dir)
+        mock_result = MagicMock(returncode=returncode, stdout=stdout, stderr=stderr)
+        with patch(
+            "snodo.validators.quality._Popen", return_value=_mock_process(mock_result)
+        ):
+            return qv.evaluate()
+
+    def test_ssh_exit_255_is_connection_error(self, quality_spec, project_dir):
+        result = self._evaluate_with_output(
+            quality_spec, project_dir, 255, "", "ssh: connect to host gate.example port 22: Connection refused\n"
+        )
+        assert result.severity == "blocker"
+        assert result.error is True
+        assert "connection to the gate host" in result.justification
+
+    def test_connection_timed_out_phrase_is_connection_error(self, quality_spec, project_dir):
+        result = self._evaluate_with_output(
+            quality_spec, project_dir, 1, "ssh: connect to host gate.example port 22: Connection timed out\n"
+        )
+        assert result.severity == "blocker"
+        assert result.error is True
+        assert "connection to the gate host" in result.justification
+
+    def test_disk_full_is_operational_error(self, quality_spec, project_dir):
+        result = self._evaluate_with_output(
+            quality_spec, project_dir, 1,
+            "OSError: [Errno 28] No space left on device\n",
+        )
+        assert result.severity == "blocker"
+        assert result.error is True
+        assert "disk full" in result.justification
+
+    def test_git_index_lock_collision_is_operational_error(self, quality_spec, project_dir):
+        result = self._evaluate_with_output(
+            quality_spec, project_dir, 128,
+            "fatal: Unable to create '/tmp/repo/.git/index.lock': File exists.\n",
+        )
+        assert result.severity == "blocker"
+        assert result.error is True
+        assert "git lock" in result.justification
+
+    def test_provider_quota_text_is_operational_error(self, quality_spec, project_dir):
+        result = self._evaluate_with_output(
+            quality_spec, project_dir, 1,
+            "Error: You exceeded your current quota, please check your plan and billing details.\n",
+        )
+        assert result.severity == "blocker"
+        assert result.error is True
+        assert "provider quota" in result.justification
+
+    def test_provider_usage_limit_text_is_operational_error(self, quality_spec, project_dir):
+        result = self._evaluate_with_output(
+            quality_spec, project_dir, 1,
+            "provider error: usage limit reached for this account\n",
+        )
+        assert result.severity == "blocker"
+        assert result.error is True
+        assert "provider quota" in result.justification
+
+    def test_normal_failing_test_mentioning_lock_is_still_code_verdict(
+        self, quality_spec, project_dir
+    ):
+        result = self._evaluate_with_output(
+            quality_spec, project_dir, 1,
+            "FAILED tests/test_lock_recovery.py::test_lock_timeout - AssertionError\n1 failed\n",
+        )
+        assert result.severity == "blocker"
+        assert result.error is False
+        assert "Tests failed" in result.justification
+        assert "infrastructure fault" not in result.justification.lower()
