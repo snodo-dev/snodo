@@ -19,19 +19,19 @@
       "spec_hash": "89a69df8f662c657"
     },
     "2.1_protocol-proposal-helper": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e8385a5585ec82a0"
     },
     "2.2_analysis-validators-halts": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "217dc720fa3b9030"
     },
     "2.3_analysis-reviews-usage": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "4a01df40976fbf39"
@@ -87,7 +87,7 @@
   },
   "integration": {
     "branch": "plan/autoimprove/integration",
-    "base_sha": "7174d0e9db9abef806dbbd4079c4146db991f8ce",
+    "base_sha": "6574d40e549d569a2c750634f6dfa575c343b5b3",
     "base_branch": "main"
   }
 }
