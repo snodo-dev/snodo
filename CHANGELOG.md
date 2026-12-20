@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+## [0.36.0] — 2026-12-19
 - Polish the Dispatch tab: sessions can be renamed from the sidebar or with the pencil icon in the thread header, new chats take their name from the first sentence of the first message, the model picker lists every model opencode reports below the configured coders, replies fill the chat panel, and renaming or archiving a session no longer shows an error.
 - Record the web config edits in the changelog: the web dashboard Config view can now edit four low-risk numeric LLM limits in the user config, with guarded preview and save routes and ADR 069 describing the boundary. Fixes #1910
 - Document dashboard editing of the low-risk user-config limits and accept ADR 069. Fixes #1908
