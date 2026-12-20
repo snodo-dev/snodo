@@ -1,5 +1,45 @@
 # What is new
 
+## 0.38
+
+### Protocol proposals and outcome analysis
+
+Agents can propose protocol edits through MCP; review the diff and apply it with `snodo protocol apply` or from the dashboard. `snodo protocol analyze` compares outcomes around protocol backups, including first-pass results. See [outcomes and recovery](outcomes.md), [the web dashboard](web-dashboard.md), and [evolving the protocol](evolving-the-protocol.md).
+
+### First-pass statistics
+
+First-pass rates now count a successful or warning first attempt correctly in `snodo stats`, the dashboards, and `snodo protocol analyze`. See [reading overnight results](reading-overnight-results.md) and [evolving the protocol](evolving-the-protocol.md).
+
+## 0.37
+
+### OpenTelemetry
+
+Opt in to export OpenTelemetry metrics and structured logs over OTLP from Snodo, including queue and job activity. Telemetry remains off by default. See the [observability guide](observability.md).
+
+### Queue and gate feedback
+
+Gate infrastructure faults now stop as validator errors that name the fault; validators can mark criteria that do not apply as not applicable. Busy queue messages identify the lock holder and run time, and queue runs warn before starting from a dirty or unexpected branch. See [validator outcomes](outcomes.md) and [queues](queues.md).
+
+## 0.36
+
+### Dispatch chat
+
+The web dashboard adds an experimental Dispatch chat for talking with an opencode orchestrator, including tool calls and operator questions. You can choose its model and rename sessions. See [Dispatch in the web dashboard](web-dashboard.md#dispatch-experimental).
+
+### Dashboard configuration
+
+The dashboard can edit a bounded set of low-risk numeric LLM limits in user configuration, with a preview before saving. The terminal dashboard also has read-only Config and Protocol tabs. See the [web dashboard](web-dashboard.md) and [terminal dashboard](terminal-dashboard.md).
+
+## 0.35
+
+### Choosing a base branch
+
+Choose a branch or commit for work with `--base-branch` on `snodo run`, `snodo plan run`, or `snodo queue run`; a plan keeps using its pinned base when resumed. See [choosing the base branch](configuration.md#choosing-the-base-branch).
+
+### Dashboard configuration and protocol
+
+The web and terminal dashboards now include read-only Config views, and the terminal dashboard adds a read-only Protocol tab. See the [web dashboard](web-dashboard.md) and [terminal dashboard](terminal-dashboard.md).
+
 ## 0.34
 
 ### Working in the checkout during a job
