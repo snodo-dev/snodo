@@ -1,6 +1,7 @@
 """Protocol inspection, validation, drift and operator-apply commands."""
 
 import json
+import sys
 from dataclasses import asdict
 from pathlib import Path
 
@@ -35,6 +36,15 @@ def protocol_apply():
     return 0
 
 
+# Hidden from help until docs/command-reference.md lists it (docs-coverage ratchet).
+@app.command(name="analyze", hidden=True)
+def protocol_analyze(
+    json_output: bool = typer.Option(False, "--json", help="Emit the analysis report as JSON"),
+):
+    """Show how the protocol performed before and after each saved change."""
+    return protocol_analyze_command(json_output=json_output)
+
+
 @app.command(name="validate")
 def protocol_validate(
     path: str = typer.Argument(".snodo/protocol.yml", help="Protocol YAML file to validate"),
@@ -52,6 +62,39 @@ def protocol_diff(
 ):
     """Show read-only drift between a project protocol and its shipped template."""
     return protocol_diff_command(path=path, template=template, json_output=json_output)
+
+
+def resolve_project_root() -> str | None:
+    """Resolve the current project root, keeping the lookup patchable."""
+    from snodo.infrastructure.paths import resolve_project_root as resolve
+
+    return resolve()
+
+
+def protocol_analyze_command(json_output: bool = False) -> int:
+    from snodo.protocol_analysis_report import (
+        build_protocol_analysis_report,
+        render_protocol_analysis,
+    )
+
+    root = resolve_project_root()
+    if root is None:
+        if json_output:
+            from snodo.cli.json_output import emit_error
+
+            return emit_error("protocol_analyze", "Not inside a snodo project.", 1)
+        print("Not inside a snodo project.", file=sys.stderr)
+        return 1
+
+    analysis = build_protocol_analysis_report(root)
+    output = render_protocol_analysis(analysis, as_json=json_output)
+    if not json_output:
+        cohorts = analysis.get("cohorts") or []
+        completed = sum(int(cohort.get("task_count") or 0) for cohort in cohorts)
+        if completed == 0:
+            output += "No completed tasks yet.\n"
+    print(output, end="")
+    return 0
 
 
 def protocol_validate_command(path: str = ".snodo/protocol.yml", json_output: bool = False) -> int:
