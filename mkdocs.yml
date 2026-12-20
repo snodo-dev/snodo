@@ -41,6 +41,7 @@ nav:
       - Command reference: command-reference.md
       - Web dashboard: web-dashboard.md
       - Terminal dashboard: terminal-dashboard.md
+      - Observability and telemetry: observability.md
       - Coder backends: coders.md
       - scikit-learn demo: demo.md
       - Model providers:
