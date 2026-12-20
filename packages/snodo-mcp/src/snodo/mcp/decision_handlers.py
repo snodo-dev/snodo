@@ -159,7 +159,7 @@ class DecisionToolHandler:
             raise MCPError("propose_protocol_edit requires a non-empty etag")
         if not isinstance(justification, str) or not justification.strip():
             raise MCPError("propose_protocol_edit requires a non-empty justification")
-        if "evidence_refs" in arguments:
+        if arguments.get("evidence_refs") is not None:
             evidence_refs = arguments["evidence_refs"]
             if not isinstance(evidence_refs, list) or not all(
                 isinstance(ref, str) for ref in evidence_refs

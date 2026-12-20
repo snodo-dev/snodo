@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Accept an explicit null `evidence_refs` in `propose_protocol_edit`, as MCP clients that fill optional fields send it.
 - Count a first coder attempt that passed or warned as a first pass in the run statistics, so the first-pass rate in `snodo stats`, the dashboards and `snodo protocol analyze` no longer reads 0%.
 - Let an agent propose protocol changes through MCP; operators can review the exact diff and apply it with `snodo protocol apply` or in the dashboard, with a backup made first, and `snodo protocol analyze` reports outcomes before and after each backup. Fixes #1942, #1929, #1930, #1931, #1932, #1933, #1934, #1935, #1936, #1937, #1938, #1939, #1940, #1941
 

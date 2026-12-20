@@ -281,6 +281,14 @@ class TestProposeProtocolEdit:
             result = handler.handle_propose_protocol_edit(args)
         assert "evidence_refs" not in result["proposal"]
 
+    def test_null_evidence_refs_treated_as_omitted(self):
+        handler = _handler()
+        session, mgr = _mock_active_session()
+        args = self._valid_args(evidence_refs=None)
+        with patch.object(handler, "_get_active_session", return_value=(session, mgr)):
+            result = handler.handle_propose_protocol_edit(args)
+        assert "evidence_refs" not in result["proposal"]
+
     def test_newer_proposal_replaces_older(self):
         handler = _handler()
         session, mgr = _mock_active_session()
@@ -340,7 +348,7 @@ class TestProposeProtocolEdit:
                 self._valid_args(justification=justification)
             )
 
-    @pytest.mark.parametrize("evidence_refs", [None, "t1", ["ok", 2], [None]])
+    @pytest.mark.parametrize("evidence_refs", ["t1", ["ok", 2], [None]])
     def test_invalid_evidence_refs_rejected(self, evidence_refs):
         with pytest.raises(MCPError):
             _handler().handle_propose_protocol_edit(
