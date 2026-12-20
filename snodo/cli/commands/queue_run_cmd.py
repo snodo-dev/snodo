@@ -201,6 +201,9 @@ def _queue_run(
     if base_error:
         print(f"Error: {base_error}", file=sys.stderr)
         return 1
+    from snodo.cli.commands.queue_preflight import checkout_warnings
+    for warning in checkout_warnings(project_root, resolved_base):
+        print(f"Warning: {warning}", file=sys.stderr)
     previous_base, pin_error = _pin_queue_base(resolved_base)
     if pin_error:
         print(f"Error: {pin_error}", file=sys.stderr)
@@ -263,6 +266,9 @@ def _run_queue(store, queue_name, project_root, run_plan, run_args, protocol, mo
         pinned_here = True
         pinned_base = resolved
         if has_selection or has_record:
+            from snodo.cli.commands.queue_preflight import checkout_warnings
+            for warning in checkout_warnings(project_root, resolved):
+                print(f"Warning: {warning}", file=sys.stderr)
             print(f"Base branch: {resolved}")
     try:
         return _run_queue_body(
