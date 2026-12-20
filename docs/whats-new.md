@@ -8,7 +8,7 @@ Agents can propose protocol edits through MCP; review the diff and apply it with
 
 ### First-pass statistics
 
-First-pass rates now count a successful or warning first attempt correctly in `snodo stats`, the dashboards, and `snodo protocol analyze`. See [reading overnight results](reading-overnight-results.md) and [evolving the protocol](evolving-the-protocol.md).
+First-pass rates now count a successful or warning first attempt correctly in `snodo models --stats`, the dashboards, and `snodo protocol analyze`. See [reading overnight results](reading-overnight-results.md) and [evolving the protocol](evolving-the-protocol.md).
 
 ## 0.37
 
