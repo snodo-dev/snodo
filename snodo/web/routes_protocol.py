@@ -10,6 +10,10 @@ from typing import Any
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from snodo.protocol_proposal import (
+    consume_protocol_proposal,
+    read_protocol_proposal,
+)
 from snodo.protocol_store import (
     PROTOCOL_INVALID_ERROR,
     ProtocolBackupError,
@@ -23,6 +27,7 @@ from snodo.protocol_store import (
     backup_protocol,
     list_protocol_backups,
     preview_protocol,
+    read_protocol,
     restore_protocol,
     write_protocol,
 )
@@ -98,6 +103,34 @@ async def handler(request: Request) -> JSONResponse:
     return JSONResponse(result, status_code=400 if "error" in result else 200)
 
 
+async def proposal_handler(request: Request) -> JSONResponse:
+    """Return the pending protocol proposal for the selected project."""
+    project_name = request.query_params.get("project")
+    if not project_name:
+        return JSONResponse({"error": "Missing required query value: project."}, status_code=400)
+    project = _project(request, project_name)
+    if project is None:
+        return JSONResponse({"error": "Project not found."}, status_code=404)
+    proposal = read_protocol_proposal(str(project.path))
+    if proposal is None:
+        return JSONResponse(None)
+    try:
+        current_etag = read_protocol(project).etag
+    except ProtocolReadError:
+        stale = True
+    else:
+        stale = proposal.get("etag") != current_etag
+    return JSONResponse({
+        "edits": proposal["edits"],
+        "etag": proposal["etag"],
+        "justification": proposal["justification"],
+        "evidence_refs": proposal.get("evidence_refs", []),
+        "proposed_by": proposal.get("proposed_by"),
+        "timestamp": proposal.get("timestamp"),
+        "stale": stale,
+    })
+
+
 async def write_handler(request: Request) -> JSONResponse:
     try:
         payload = await request.json()
@@ -146,6 +179,12 @@ async def save_handler(request: Request) -> JSONResponse:
         return JSONResponse({"error": str(exc)}, status_code=409)
     except ProtocolWriteError as exc:
         return JSONResponse({"error": str(exc)}, status_code=500)
+    timestamp = payload.get("timestamp")
+    if isinstance(timestamp, str):
+        consume_protocol_proposal(
+            str(project.path),
+            {"timestamp": timestamp, "etag": etag, "edits": edits},
+        )
     refreshed = protocol_view(project)
     refreshed["page_token"] = expected
     refreshed["backup"] = backup_name
