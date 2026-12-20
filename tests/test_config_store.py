@@ -331,3 +331,62 @@ def test_read_errors_are_generic(tmp_path, monkeypatch):
         config_store.backup_config(tmp_path)
     assert str(error.value) == config_store.CONFIG_READ_ERROR
     assert "secret" not in str(error.value).lower()
+
+
+def test_backup_prunes_to_five_newest_timestamped_copies(tmp_path, monkeypatch):
+    path, _ = _write_config(tmp_path)
+    stamps = iter(f"20261219T21300{index}Z" for index in range(7))
+    monkeypatch.setattr(config_store, "_utc_timestamp", lambda: next(stamps))
+    created = []
+    for index in range(7):
+        content = f"# version {index}\n" + _config_text()
+        path.write_text(content, encoding="utf-8")
+        name = config_store.backup_config(tmp_path)
+        assert name == f"config.yml.bak-20261219T21300{index}Z"
+        created.append(name)
+    remaining = sorted(entry.name for entry in tmp_path.glob("config.yml.bak-*"))
+    assert remaining == sorted(created[-5:])
+    for old in created[:-5]:
+        assert not (tmp_path / old).exists()
+    newest = tmp_path / created[-1]
+    assert newest.read_text(encoding="utf-8") == "# version 6\n" + _config_text()
+    for name in created[-5:]:
+        assert stat.S_IMODE((tmp_path / name).stat().st_mode) == 0o600
+    assert path.read_text(encoding="utf-8") == "# version 6\n" + _config_text()
+
+
+def test_backup_pruning_leaves_unrelated_files_and_directories(tmp_path, monkeypatch):
+    path, _ = _write_config(tmp_path)
+    unrelated_file = tmp_path / "config.yml.bak-manual"
+    unrelated_file.write_text("keep me", encoding="utf-8")
+    other_tool = tmp_path / "other.yml.bak-20200101T000000Z"
+    other_tool.write_text("other tool", encoding="utf-8")
+    notes = tmp_path / "notes.txt"
+    notes.write_text("notes", encoding="utf-8")
+    matching_directory = tmp_path / "config.yml.bak-20200101T000000Z"
+    matching_directory.mkdir()
+    stamps = iter(f"20261219T22000{index}Z" for index in range(7))
+    monkeypatch.setattr(config_store, "_utc_timestamp", lambda: next(stamps))
+    for index in range(7):
+        path.write_text(f"# content {index}\n" + _config_text(), encoding="utf-8")
+        config_store.backup_config(tmp_path)
+    assert path.exists()
+    assert unrelated_file.read_text(encoding="utf-8") == "keep me"
+    assert other_tool.read_text(encoding="utf-8") == "other tool"
+    assert notes.read_text(encoding="utf-8") == "notes"
+    assert matching_directory.is_dir()
+    assert len(list(tmp_path.glob("config.yml.bak-20261219*"))) == 5
+
+
+def test_backup_prune_failure_is_best_effort(tmp_path, monkeypatch):
+    path, original = _write_config(tmp_path)
+    stamps = iter(f"20261219T23000{index}Z" for index in range(6))
+    monkeypatch.setattr(config_store, "_utc_timestamp", lambda: next(stamps))
+    for index in range(5):
+        config_store.backup_config(tmp_path)
+    name = f"config.yml.bak-20261219T23000{5}Z"
+    monkeypatch.setattr(config_store.os, "unlink", lambda _target: (_ for _ in ()).throw(OSError("no")))
+    created = config_store.backup_config(tmp_path)
+    assert created == name
+    assert (tmp_path / name).read_text(encoding="utf-8") == original
+    assert stat.S_IMODE((tmp_path / name).stat().st_mode) == 0o600

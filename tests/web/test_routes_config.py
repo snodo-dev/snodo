@@ -1,7 +1,8 @@
-"""Tests for the read-only dashboard Config route."""
+"""Tests for the read-only dashboard Config route and write-route registration."""
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from starlette.testclient import TestClient
@@ -47,11 +48,15 @@ llm:
         encoding="utf-8",
     )
 
-    response = _client().get("/api/config")
+    app = create_app([Project("demo", Path("/tmp/demo"))])
+    response = TestClient(app, base_url="http://localhost").get("/api/config")
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("application/json")
-    assert response.json() == {
+    body = response.json()
+    assert body.pop("etag") == hashlib.sha256((tmp_path / "config.yml").read_bytes()).hexdigest()
+    assert body.pop("page_token") == app.state.page_token
+    assert body == {
         "available": True,
         "model_selection": {
             "configured": True,
@@ -118,10 +123,28 @@ integrations:
         assert all(secret not in item for item in walked)
 
 
-def test_post_put_and_delete_are_rejected() -> None:
+def test_unavailable_projection_omits_etag_and_page_token(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text(
+        "model_selection:\n  selector: not-a-selector\n", encoding="utf-8"
+    )
+
+    response = _client().get("/api/config")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "available": False,
+        "reason": "User configuration is unavailable.",
+    }
+    assert "etag" not in response.json()
+    assert "page_token" not in response.json()
+
+
+def test_post_put_patch_and_delete_are_rejected() -> None:
     client = _client()
     assert client.post("/api/config").status_code == 405
     assert client.put("/api/config").status_code == 405
+    assert client.patch("/api/config").status_code == 405
     assert client.delete("/api/config").status_code == 405
 
 
@@ -150,3 +173,15 @@ def test_route_is_registered_as_read_only() -> None:
     assert len(matching) == 1
     assert set(matching[0].methods) <= {"GET", "HEAD"}
     assert "GET" in matching[0].methods
+
+
+def test_write_routes_are_registered_as_post_only() -> None:
+    app = create_app([])
+    for path in ("/api/config/preview", "/api/config/save"):
+        matching = [
+            route
+            for route in app.routes
+            if getattr(route, "path", None) == path
+        ]
+        assert len(matching) == 1
+        assert set(matching[0].methods) == {"POST"}

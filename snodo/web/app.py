@@ -23,7 +23,11 @@ from snodo.web.projects import Project
 from snodo.web.routes_chat import MANAGER_STATE_ATTRIBUTE, chat_routes
 from snodo.web.routes_chat_models import chat_model_routes
 from snodo.web.routes_chat_questions import chat_question_routes
-from snodo.web.routes_config import handler as config_handler
+from snodo.web.routes_config import (
+    handler as config_handler,
+    preview_handler as config_handler_preview,
+    save_handler as config_handler_save,
+)
 from snodo.web.routes_delivery import handler as delivery_handler
 from snodo.web.routes_gates import handler as gates_handler
 from snodo.web.routes_identity import handler as identity_handler
@@ -44,6 +48,8 @@ _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 _CHAT_PREFIX = "/api/chat/"
 _PROTOCOL_WRITE_PATHS = {"/api/protocol/preview", "/api/protocol/save", "/api/protocol/restore"}
+_CONFIG_WRITE_PATHS = {"/api/config/preview", "/api/config/save"}
+_WRITE_PATHS = _PROTOCOL_WRITE_PATHS | _CONFIG_WRITE_PATHS
 
 
 async def _buffer_body(receive: Callable) -> tuple[bytes, Callable]:
@@ -97,7 +103,7 @@ class _RequestGuard:
                     await self.app(scope, replay, send)
                     return
         elif method == "POST":
-            if path not in _PROTOCOL_WRITE_PATHS:
+            if path not in _WRITE_PATHS:
                 response = PlainTextResponse("Method not allowed", status_code=405)
             elif headers.get(b"content-type", b"").split(b";", 1)[0].strip().lower() != b"application/json":
                 response = PlainTextResponse("JSON content type required", status_code=415)
@@ -165,6 +171,8 @@ def create_app(projects: Iterable[Project]) -> Starlette:
     routes = [
         Route("/api/projects", _projects_handler, methods=["GET", "HEAD"]),
         Route("/api/config", config_handler, methods=["GET", "HEAD"]),
+        Route("/api/config/preview", config_handler_preview, methods=["POST"]),
+        Route("/api/config/save", config_handler_save, methods=["POST"]),
         Route("/api/identity", identity_handler, methods=["GET", "HEAD"]),
         Route("/api/now", now_handler, methods=["GET", "HEAD"]),
         Route("/api/now/spec", spec_handler, methods=["GET", "HEAD"]),

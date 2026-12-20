@@ -11,6 +11,7 @@ import difflib
 import hashlib
 import hmac
 import os
+import re
 import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -28,6 +29,10 @@ CONFIG_EDIT_ERROR = "Config edit is invalid."
 CONFIG_WRITE_ERROR = "Config file could not be saved."
 CONFIG_BACKUP_ERROR = "Config file could not be backed up."
 CONFIG_SAVE_ERROR = CONFIG_WRITE_ERROR
+
+#: Keep this many newest timestamped config backups beside the config file.
+BACKUP_RETENTION = 5
+_BACKUP_TIMESTAMP_RE = re.compile(r"\.bak-(\d{8}T\d{6}Z)(?:-(\d+))?\Z")
 
 
 class ConfigStoreError(Exception):
@@ -222,4 +227,39 @@ def backup_config(config_dir: Path | str | None = None) -> str | None:
             except OSError:
                 pass
             raise ConfigWriteError(CONFIG_BACKUP_ERROR) from None
+        _prune_backups(path)
         return name
+
+
+def _prune_backups(path: Path) -> None:
+    """Keep only the newest bounded set of timestamped config backups."""
+    pattern = re.compile(
+        rf"^{re.escape(path.name)}\.bak-\d{{8}}T\d{{6}}Z(?:-\d+)?\Z"
+    )
+    try:
+        entries = list(path.parent.iterdir())
+    except OSError:
+        return
+    backups: list[Path] = []
+    for entry in entries:
+        if not pattern.fullmatch(entry.name):
+            continue
+        try:
+            if entry.is_symlink() or not entry.is_file():
+                continue
+        except OSError:
+            continue
+        backups.append(entry)
+
+    def sort_key(entry: Path) -> tuple[str, int]:
+        match = _BACKUP_TIMESTAMP_RE.search(entry.name)
+        if match is None:
+            return ("", 0)
+        return (match.group(1), int(match.group(2) or 0))
+
+    backups.sort(key=sort_key, reverse=True)
+    for entry in backups[BACKUP_RETENTION:]:
+        try:
+            os.unlink(entry)
+        except OSError:
+            continue
