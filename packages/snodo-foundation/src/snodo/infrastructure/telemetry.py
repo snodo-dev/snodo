@@ -454,6 +454,17 @@ def init_telemetry(
             role_value = "unknown"
 
         imports = _import_otel()
+        if not os.environ.get("SNODO_TELEMETRY_DEBUG"):
+            for name in (
+                "opentelemetry.exporter.otlp.proto.http.log_exporter",
+                "opentelemetry.exporter.otlp.proto.http.metric_exporter",
+                "opentelemetry.exporter.otlp.common.http",
+                "opentelemetry.sdk.metrics._internal.export",
+                "opentelemetry.sdk.logs._internal.export",
+                "opentelemetry.sdk._logs._internal.export",
+                "opentelemetry.sdk._shared_internal",
+            ):
+                logging.getLogger(name).setLevel(logging.CRITICAL + 1)
         resource = _build_resource(imports, role_value)
 
         with _lock:
