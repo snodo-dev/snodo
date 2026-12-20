@@ -163,6 +163,7 @@ validators:
       - "read_diff_between_refs"
     criteria:
       - "Judge the produced artifacts against the acceptance criteria in the task spec. A criterion that is verifiable from the tree and unmet is a warn; a criterion that cannot be verified from the tree (device behaviour, human judgement) is uncheckable and never a finding."
+      - "When an acceptance criterion names a test, check that the test exists in the tree and exercises the stated behaviour. A test that only asserts the code runs without error does not satisfy the criterion and is a warn."
 
 # NOTE: `quality` and `acceptance` are the two POST_EXECUTE validators. Under
 # `unanimous`, a phase with exactly one validator is an unopposed veto over
