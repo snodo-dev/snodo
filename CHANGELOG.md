@@ -8,6 +8,12 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Record the incident-fixes changes in the changelog: gate infrastructure faults halt as validator errors that name the fault, LLM validators can mark inapplicable criteria as not applicable, the busy queue lock message and `snodo queue validate` show the lock holder's pid and running time, and `snodo queue run` warns about a dirty or wrong-branch checkout before starting. Fixes #1918
+- Halt a gate infrastructure fault (connection to the gate host, disk full, git lock, or provider quota) as a validator error that names the fault and starts no fix coder, instead of treating it as a code verdict. Fixes #1911
+- Let LLM validators report a criterion that does not touch the change as satisfied and marked not applicable with a reason, while a criterion that applies but cannot be checked remains a blocker. Fixes #1913
+- Name the holder's pid and running time when a busy queue lock refuses to start another queue run. Fixes #1912
+- Show a live runner's pid and running time in `snodo queue validate`. Fixes #1915
+- Warn before `snodo queue run` when the main checkout has uncommitted changes to tracked files or is on a branch other than the resolved base. Fixes #1914
 
 ## [0.36.0] — 2026-12-19
 - Polish the Dispatch tab: sessions can be renamed from the sidebar or with the pencil icon in the thread header, new chats take their name from the first sentence of the first message, the model picker lists every model opencode reports below the configured coders, replies fill the chat panel, and renaming or archiving a session no longer shows an error.
