@@ -1,0 +1,333 @@
+"""Tests for building and rendering the protocol analysis report."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from snodo.protocol_analysis_report import (
+    ASSOCIATION_NOTE,
+    build_protocol_analysis_report,
+    render_protocol_analysis,
+    render_protocol_analysis_json,
+    render_protocol_analysis_text,
+)
+
+
+BOUNDARY = "2026-01-10T00:00:00+00:00"
+BACKUP = "protocol.yml.bak-20260110T000000Z"
+
+
+def _event(timestamp, event_type, data):
+    return {
+        "sequence": 1,
+        "timestamp": timestamp,
+        "event_type": event_type,
+        "project_id": "test",
+        "data": data,
+        "previous_hash": "",
+        "event_hash": "",
+    }
+
+
+def _write_audit(root: Path, events: list[dict]) -> None:
+    snodo = root / ".snodo"
+    snodo.mkdir(parents=True, exist_ok=True)
+    lines = [json.dumps(event) for event in events]
+    (snodo / "audit.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _write_backup(root: Path) -> None:
+    snodo = root / ".snodo"
+    snodo.mkdir(parents=True, exist_ok=True)
+    (snodo / BACKUP).write_text("protocol_id: test\n", encoding="utf-8")
+
+
+def _write_state(root: Path, task_id: str, state: dict) -> None:
+    task_dir = root / ".snodo" / "tasks" / task_id
+    task_dir.mkdir(parents=True, exist_ok=True)
+    (task_dir / "state.json").write_text(json.dumps(state), encoding="utf-8")
+
+
+def _state(completed_at, *, started_at=None, halt=None, usage=None):
+    state = {
+        "task_id": None,
+        "started_at": started_at,
+        "completed_at": completed_at,
+        "status": "completed",
+        "usage": usage or [],
+    }
+    if halt is not None:
+        state["halt"] = halt
+    return state
+
+
+def _validate(timestamp, phase, invoked, results):
+    return _event(
+        timestamp,
+        "validate",
+        {
+            "op": "validate",
+            "phase": phase,
+            "validators_invoked": invoked,
+            "results": results,
+        },
+    )
+
+
+def _verdict(validator_id, severity, reused=False):
+    return {"validator_id": validator_id, "severity": severity, "reused": reused}
+
+
+def _two_cohort_project(root: Path) -> None:
+    _write_backup(root)
+    events = [
+        _validate(
+            "2026-01-05T00:00:00Z",
+            "pre",
+            ["alpha"],
+            [_verdict("alpha", "pass"), _verdict("alpha", "blocker")],
+        ),
+        _validate(
+            "2026-01-11T00:00:00Z",
+            "pre",
+            ["beta"],
+            [_verdict("beta", "warn"), _verdict("beta", "pass")],
+        ),
+        _event(
+            "2026-01-05T12:00:00Z",
+            "task_merged",
+            {"op": "task_merged", "task_ref": "before", "merge_sha": "a" * 40},
+        ),
+        _event(
+            "2026-01-05T12:01:00Z",
+            "human_review_recorded",
+            {
+                "op": "human_review_recorded",
+                "task_ref": "before",
+                "merge_sha": "a" * 40,
+                "verdict": "accepted",
+            },
+        ),
+        _event(
+            "2026-01-11T12:00:00Z",
+            "task_merged",
+            {"op": "task_merged", "task_ref": "after", "merge_sha": "b" * 40},
+        ),
+        _event(
+            "2026-01-11T12:01:00Z",
+            "human_review_recorded",
+            {
+                "op": "human_review_recorded",
+                "task_ref": "after",
+                "merge_sha": "b" * 40,
+                "verdict": "amended",
+            },
+        ),
+        _event(
+            "2026-01-11T12:02:00Z",
+            "human_review_recorded",
+            {
+                "op": "human_review_recorded",
+                "task_ref": "missing-task",
+                "merge_sha": "e" * 40,
+                "verdict": "accepted",
+            },
+        ),
+    ]
+    _write_audit(root, events)
+    _write_state(
+        root,
+        "before",
+        _state(
+            "2026-01-05T12:00:00Z",
+            started_at="2026-01-05T11:00:00Z",
+            halt={
+                "halt_type": "blocker",
+                "raw_halt_type": "blocked",
+                "attempts": {
+                    "total": 1,
+                    "history": [{"attempt": 1, "outcome": "resolved"}],
+                },
+            },
+            usage=[{
+                "input_tokens": 100,
+                "output_tokens": 50,
+                "duration_ms": 1200,
+                "cost": 0.5,
+            }],
+        ),
+    )
+    _write_state(
+        root,
+        "after",
+        _state(
+            "2026-01-11T12:00:00Z",
+            started_at="2026-01-11T10:00:00Z",
+            halt={
+                "halt_type": "blocker",
+                "raw_halt_type": "execution_error",
+                "attempts": {
+                    "total": 2,
+                    "history": [
+                        {"attempt": 1, "outcome": "resolved"},
+                        {"attempt": 2, "outcome": "resolved"},
+                    ],
+                },
+            },
+            usage=[{
+                "input_tokens": 40,
+                "output_tokens": 20,
+                "duration_ms": 300,
+            }],
+        ),
+    )
+    _write_state(
+        root,
+        "no-completion",
+        _state(None, started_at="2026-01-09T00:00:00Z"),
+    )
+    _write_state(
+        root,
+        "spanning",
+        _state("2026-01-11T00:00:00Z", started_at="2026-01-09T23:00:00Z"),
+    )
+
+
+def test_two_cohort_result_builds_with_measures_and_missing_note(tmp_path):
+    _two_cohort_project(tmp_path)
+    result = build_protocol_analysis_report(tmp_path)
+
+    assert result["schema"].startswith("snodo.")
+    assert result["schema"].endswith(".v1")
+    assert result["cohort_count"] == 2
+    assert len(result["cohorts"]) == 2
+    assert result["windows"] == result["cohorts"]
+    assert result["cohorts_are_time_based"] is True
+    assert "time-based" in result["note"]
+    assert "not protocol versions" in result["note"]
+    assert "unmatched review" in result["note"]
+    assert "no-completion" in result["note"]
+    assert "spanning" in result["note"]
+    assert result["missing"]["unassigned_ids"] == ["no-completion"]
+    assert result["missing"]["spanning_ids"] == ["spanning"]
+    assert result["missing"]["unmatched_review_ids"] == ["e" * 40]
+    assert result["missing"]["usage_tasks_with_missing_values"] == 1
+
+    before, after = result["cohorts"]
+    assert before["start"] is None
+    assert before["end"] == BOUNDARY
+    assert after["start"] == BOUNDARY
+    assert after["end"] is None
+    assert before["task_count"] == 1
+    assert after["task_count"] == 1
+    assert before["validators"]["alpha"]["pre"]["blocker_count"] == 1
+    assert after["validators"]["beta"]["pre"]["warn_count"] == 1
+    assert before["halt_count"] == 1
+    assert after["environment_fault_count"] == 1
+    assert after["first_pass"]["rate"] == 1.0
+    assert before["review_outcomes"]["accepted"] == 1
+    assert before["review_outcomes"]["acceptance_rate"] == 1.0
+    assert after["review_outcomes"]["amended"] == 1
+    assert after["review_outcomes"]["acceptance_rate"] == 0.0
+    assert before["usage"]["totals"]["cost"] == 0.5
+    assert after["usage"]["totals"]["cost"] is None
+
+
+def test_two_cohort_text_shows_sections_bounds_rates_and_closing_association(tmp_path):
+    _two_cohort_project(tmp_path)
+    result = build_protocol_analysis_report(tmp_path)
+    text = render_protocol_analysis_text(result)
+
+    assert "Cohort 1" in text
+    assert "Cohort 2" in text
+    assert f"Bounds: start -, end {BOUNDARY}" in text
+    assert f"Bounds: start {BOUNDARY}, end -" in text
+    assert "Tasks: 1" in text
+    assert "blocker 50.0% (1/2)" in text
+    assert "warn 0.0% (0/2)" in text
+    assert "First pass: 100.0% (1/1)" in text
+    assert "acceptance rate 100.0% (1/1)" in text
+    assert "acceptance rate 0.0% (0/1)" in text
+    assert "environment faults 100.0% (1/1)" in text
+    assert "Usage cost: total -, average - (known 0/1, missing 1)" in text
+    assert "Usage input_tokens: total 100, average 100 (known 1/1, missing 0)" in text
+    assert "unmatched review" in text
+    assert ASSOCIATION_NOTE in text
+    assert "association" in text
+    assert "period" in text and "outcomes" in text
+
+    lines = text.splitlines()
+    validator_line = next(i for i, line in enumerate(lines) if "Validator rates:" in line)
+    assert "Review outcomes:" in lines[validator_line + 1]
+
+
+def test_json_rendering_round_trips_to_the_same_data(tmp_path):
+    _two_cohort_project(tmp_path)
+    result = build_protocol_analysis_report(tmp_path)
+
+    rendered = render_protocol_analysis_json(result)
+    parsed = json.loads(rendered)
+
+    assert parsed == result
+    assert list(parsed) == sorted(parsed)
+    assert parsed["schema"] == result["schema"]
+    assert parsed["cohorts"][1]["usage"]["totals"]["cost"] is None
+    assert render_protocol_analysis(result, as_json=True) == rendered
+
+
+def test_no_backup_is_one_unbounded_cohort_and_empty_values_render_as_dash(tmp_path):
+    result = build_protocol_analysis_report(tmp_path)
+    text = render_protocol_analysis_text(result)
+
+    assert result["cohort_count"] == 1
+    assert len(result["cohorts"]) == 1
+    cohort = result["cohorts"][0]
+    assert cohort["start"] is None
+    assert cohort["end"] is None
+    assert cohort["task_count"] == 0
+    assert cohort["first_pass"]["rate"] is None
+    assert cohort["environment_fault_share"] is None
+    assert cohort["review_outcomes"]["acceptance_rate"] is None
+    assert cohort["usage"]["totals"]["input_tokens"] is None
+    assert result["missing_note"] == "none"
+    assert "Missing or unmatched: none." in result["note"]
+
+    assert "Cohort 1" in text
+    assert "Cohort 2" not in text
+    assert "Bounds: start -, end -" in text
+    assert "Tasks: 0" in text
+    assert "blocker - (0/0)" in text
+    assert "warn - (0/0)" in text
+    assert "acceptance rate - (0/0)" in text
+    assert "environment faults - (0/0)" in text
+    assert "First pass: - (0/0)" in text
+    assert "Usage input_tokens: total -, average - (known 0/0, missing 0)" in text
+    assert ASSOCIATION_NOTE in text
+
+    parsed = json.loads(render_protocol_analysis_json(result))
+    assert parsed == result
+    assert parsed["cohorts"][0]["first_pass"]["rate"] is None
+
+
+def test_builder_and_renderers_print_nothing_and_write_nothing(tmp_path, capsys):
+    _two_cohort_project(tmp_path)
+    before = {
+        path.relative_to(tmp_path): path.read_bytes()
+        for path in tmp_path.rglob("*")
+        if path.is_file()
+    }
+
+    result = build_protocol_analysis_report(tmp_path)
+    render_protocol_analysis_text(result)
+    render_protocol_analysis_json(result)
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == ""
+    after = {
+        path.relative_to(tmp_path): path.read_bytes()
+        for path in tmp_path.rglob("*")
+        if path.is_file()
+    }
+    assert after == before
