@@ -49,7 +49,7 @@
       "spec_hash": "37d6c9cca28b7f87"
     },
     "4.1_docs-observability": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "158cfbd25828527b"
@@ -63,7 +63,7 @@
   },
   "integration": {
     "branch": "plan/telemetry/integration",
-    "base_sha": "76b7aa2e17dff2c5af8ee826853c0c3eff778a22",
+    "base_sha": "2d62bd184111c71ec39bd0394c4bf94f3f0f4b16",
     "base_branch": "main"
   }
 }
