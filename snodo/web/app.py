@@ -36,6 +36,7 @@ from snodo.web.routes_plans import handler as plans_handler
 from snodo.web.routes_protocol import (
     backups_handler as protocol_handler_backups,
     handler as protocol_handler,
+    proposal_handler as protocol_handler_proposal,
     restore_handler as protocol_handler_restore,
     save_handler as protocol_handler_save,
     write_handler as protocol_handler_write,
@@ -179,6 +180,7 @@ def create_app(projects: Iterable[Project]) -> Starlette:
         Route("/api/plans", plans_handler, methods=["GET", "HEAD"]),
         Route("/api/protocol", protocol_handler, methods=["GET", "HEAD"]),
         Route("/api/protocol/backups", protocol_handler_backups, methods=["GET", "HEAD"]),
+        Route("/api/protocol/proposal", protocol_handler_proposal, methods=["GET", "HEAD"]),
         Route("/api/protocol/preview", protocol_handler_write, methods=["POST"]),
         Route("/api/protocol/save", protocol_handler_save, methods=["POST"]),
         Route("/api/protocol/restore", protocol_handler_restore, methods=["POST"]),
