@@ -13,13 +13,13 @@
       "spec_hash": "bd3f233c1a148e53"
     },
     "2.1_config_write_routes": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "f81d6b30bc507470"
+      "spec_hash": "c5cf6ed494ceb50f"
     },
     "2.2_document_config_edits": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1fdb87d4e7b5d237"
@@ -33,7 +33,7 @@
   },
   "integration": {
     "branch": "plan/web-config-edit/integration",
-    "base_sha": "4b799fb65f12965722f8ceee9576e44ce22fe229",
+    "base_sha": "126dfc3306fe6349136411fb34fcb1cc299f7c55",
     "base_branch": "main"
   }
 }
