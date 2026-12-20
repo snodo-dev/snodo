@@ -336,7 +336,7 @@ function StartPanel({
   if (status === null) {
     return (
       <div className="chat-start-panel">
-        <h1 className="chat-start-title">Intent</h1>
+        <h1 className="chat-start-title">Dispatch</h1>
         <p className="chat-status-message">Checking opencode...</p>
       </div>
     );
@@ -352,7 +352,7 @@ function StartPanel({
           : "opencode was not found.";
     return (
       <div className="chat-start-panel">
-        <h1 className="chat-start-title">Intent</h1>
+        <h1 className="chat-start-title">Dispatch</h1>
         <p className="chat-start-message">{message}</p>
       </div>
     );
@@ -360,7 +360,7 @@ function StartPanel({
 
   return (
     <div className="chat-start-panel">
-      <h1 className="chat-start-title">Intent</h1>
+      <h1 className="chat-start-title">Dispatch</h1>
       <form
         className="chat-start-form"
         onSubmit={(event) => {
@@ -549,7 +549,7 @@ function SessionSidebar({
   return (
     <aside className="chat-sidebar">
       <div className="chat-sidebar-header">
-        <h2 className="chat-sidebar-title">Intent</h2>
+        <h2 className="chat-sidebar-title">Dispatch</h2>
         <div className="chat-sidebar-controls">
           <label className="chat-field">
             <span className="chat-label">Project</span>

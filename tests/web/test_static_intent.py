@@ -1,4 +1,4 @@
-"""Static tests for the Intent view and the retired Orchestrator view.
+"""Static tests for the Dispatch view and the retired Orchestrator view.
 
 The Orchestrator view was retired from the dashboard shell; these tests
 assert the retired assets and shell entries stay absent. The rendering case

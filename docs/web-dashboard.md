@@ -189,14 +189,14 @@ The dashboard has eight views:
   plan has no recorded task statuses, the task fraction is 0 / 0 and its bar is
   empty.
 
-- **Intent** is the experimental orchestrator chat. Its start panel, session
+- **Dispatch** is the experimental orchestrator chat. Its start panel, session
   list, conversation and build steps are described under
-  [Intent (experimental)](#intent-experimental).
+  [Dispatch (experimental)](#dispatch-experimental).
 
-## Intent (experimental)
+## Dispatch (experimental)
 
 The dashboard serves the server side of an experimental orchestrator chat, and
-the **Intent** tab shows its page. The tab is labelled experimental. The
+the **Dispatch** tab shows its page. The tab is labelled experimental. The
 direction is recorded in
 [ADR 070](decisions/070-orchestrator-chat-talks-through-the-dashboard.md).
 
@@ -232,9 +232,9 @@ Snodo handles no provider keys for the chat. Provider keys and the default
 model come from the operator's own opencode configuration; a start action may
 name a model for that launch.
 
-### Intent tab
+### Dispatch tab
 
-The **Intent** tab opens on a start panel while no server is running. The panel
+The **Dispatch** tab opens on a start panel while no server is running. The panel
 checks `opencode` and, when version 2 or later is available, offers a
 **Project** picker, an optional **Model** field that uses opencode's default
 model when left empty, an experimental notice, and a **Start** button. When

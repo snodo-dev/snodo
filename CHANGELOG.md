@@ -13,7 +13,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Add guarded dashboard routes for previewing and saving low-risk user-config edits. Fixes #1909
 - Make the web Config view edit the low-risk LLM limits. Fixes #1906
 - Add a bounded user-config edit helper and a guarded config store. Fixes #1907
-- Record the Intent ask tool and model choice in the changelog: the dashboard Intent chat gains a snodo ask tool that lets the agent put questions to the user and wait for the answer, with the pending questions and answers served by new dashboard routes, and a route that lists the coder models that run through opencode-cli for choosing the chat model. Fixes #1905
+- Record the Dispatch ask tool and model choice in the changelog: the dashboard Dispatch chat gains a snodo ask tool that lets the agent put questions to the user and wait for the answer, with the pending questions and answers served by new dashboard routes, and a route that lists the coder models that run through opencode-cli for choosing the chat model. Fixes #1905
 - Add ADR 071 for operator questions and chat model choice. Fixes #1894
 - Add the blocking operator question module. Fixes #1896
 - Add the dashboard store for pending chat questions. Fixes #1895
@@ -24,12 +24,12 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Add dashboard routes for pending chat questions and answers. Fixes #1902
 - Add the dashboard route that lists chat model choices. Fixes #1900
 - Serve the chat question and model routes from the dashboard app. Fixes #1903
-- Document the Intent chat questions and model choice. Fixes #1904
-- Record the Intent ask tool and model choice in the changelog. Fixes #1905
-- Record the Intent tab in the changelog: the web dashboard drops the read-only Orchestrator tab and its route, and the experimental Chat tab is now called Intent. Fixes #1893
-- Document the Intent tab and the retired Orchestrator tab. Fixes #1892
+- Document the Dispatch chat questions and model choice. Fixes #1904
+- Record the Dispatch ask tool and model choice in the changelog. Fixes #1905
+- Record the Dispatch tab in the changelog: the web dashboard drops the read-only Orchestrator tab and its route, and the experimental Chat tab is now called Dispatch. Fixes #1893
+- Document the Dispatch tab and the retired Orchestrator tab. Fixes #1892
 - Remove the dashboard's orchestrator route. Fixes #1891
-- Retire the Orchestrator tab and rename Chat to Intent in the dashboard shell. Fixes #1890
+- Retire the Orchestrator tab and rename Chat to Dispatch in the dashboard shell. Fixes #1890
 - Record the faster Now tab in the changelog: the dashboard's Now tab loads quickly on projects with a long history because it reads each job record once and counts only recent commits. Fixes #1889
 - Test that the Now tab reads job records once. Fixes #1888
 - Count only recent commits in the Now counters. Fixes #1887

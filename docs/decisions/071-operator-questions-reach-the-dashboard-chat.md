@@ -9,7 +9,7 @@ Proposed (2026-12-19), not scheduled. Fixes #1894.
 ADR 070 proposes that the dashboard host opencode as the orchestrator chat
 behind a fixed allow-list of opencode routes and the dashboard's request
 guard. ADR 062 accepts only the Protocol view's preview and save routes for
-POST. The Intent tab needs two additions to that chat: the agent asks the
+POST. The Dispatch tab needs two additions to that chat: the agent asks the
 operator a question and waits for an answer in the page, and the operator
 chooses the model for the conversation.
 
@@ -59,7 +59,7 @@ This record cites ADR 062 and ADR 070 and amends neither.
 3. **Dashboard question routes.** The dashboard serves a read route for
    pending questions and a write route for answers, both under `/api/chat/`,
    both behind the same loopback, origin, JSON and page-token checks as the
-   other chat routes. The Intent page draws a form for pending questions.
+   other chat routes. The Dispatch page draws a form for pending questions.
 4. **Ordinary tool display.** opencode's built-in question tool stays denied
    for the orchestrator chat, and the snodo server entry turns code mode off
    so the agent sees snodo tools as ordinary tools.
