@@ -79,7 +79,7 @@
       "spec_hash": "b2a10fd93e8247b8"
     },
     "6.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "52e43fbe20e15c46"
@@ -87,7 +87,7 @@
   },
   "integration": {
     "branch": "plan/autoimprove/integration",
-    "base_sha": "356f681ab59a3a6875e5c3606903bbbde3a855b1",
+    "base_sha": "f9f6108b25faf72a82ffa0c14948a0cc41b95aea",
     "base_branch": "main"
   }
 }
