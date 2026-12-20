@@ -8,6 +8,11 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- Record the web config edits in the changelog: the web dashboard Config view can now edit four low-risk numeric LLM limits in the user config, with guarded preview and save routes and ADR 069 describing the boundary. Fixes #1910
+- Document dashboard editing of the low-risk user-config limits and accept ADR 069. Fixes #1908
+- Add guarded dashboard routes for previewing and saving low-risk user-config edits. Fixes #1909
+- Make the web Config view edit the low-risk LLM limits. Fixes #1906
+- Add a bounded user-config edit helper and a guarded config store. Fixes #1907
 - Record the Intent ask tool and model choice in the changelog: the dashboard Intent chat gains a snodo ask tool that lets the agent put questions to the user and wait for the answer, with the pending questions and answers served by new dashboard routes, and a route that lists the coder models that run through opencode-cli for choosing the chat model. Fixes #1905
 - Add ADR 071 for operator questions and chat model choice. Fixes #1894
 - Add the blocking operator question module. Fixes #1896
