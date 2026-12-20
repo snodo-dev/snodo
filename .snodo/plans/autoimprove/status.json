@@ -55,13 +55,13 @@
       "spec_hash": "5cc35a5df394aefc"
     },
     "4.1_protocol-analyze-command": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5ac6ec5519456dca"
     },
     "4.2_dashboard-proposal-ui": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "7a6a636c3039212e"
@@ -87,7 +87,7 @@
   },
   "integration": {
     "branch": "plan/autoimprove/integration",
-    "base_sha": "c2a87e0d4f3fec3077578cc28551549d9717cd4d",
+    "base_sha": "cee90c7be66047d851845ff8670ba90f46ca0080",
     "base_branch": "main"
   }
 }
