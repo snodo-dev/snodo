@@ -37,13 +37,13 @@
       "spec_hash": "59e616768017bc31"
     },
     "3.1_docs-outcomes-analyze": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ee866be6caf22cf5"
     },
     "3.2_docs-whats-new": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "da073254ae48e570"
@@ -57,7 +57,7 @@
   },
   "integration": {
     "branch": "plan/docs-and-polish/integration",
-    "base_sha": "18f64673ae0832dfc94fa3a15f5ff7864b4afd66",
+    "base_sha": "fd6e835b519d244261224b8b532e880f272d838a",
     "base_branch": "main"
   }
 }
