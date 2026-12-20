@@ -670,6 +670,42 @@ TOOL_REGISTRY = {
         "mcp": None,
         "method": None,
     },
+    "propose_protocol_edit": {
+        "description": (
+            "Propose a change to the project protocol. Nothing is applied: the "
+            "proposal is stored for the operator, who runs "
+            "'snodo protocol apply' to preview and apply it."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "edits": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": (
+                        "Protocol edits in the format accepted by protocol preview "
+                        "(a non-empty list of edit objects)"
+                    ),
+                },
+                "etag": {
+                    "type": "string",
+                    "description": "Hash of the protocol file the edits were written against",
+                },
+                "justification": {
+                    "type": "string",
+                    "description": "Why the protocol change is needed",
+                },
+                "evidence_refs": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Optional task, job, or audit references supporting the edit",
+                },
+            },
+            "required": ["edits", "etag", "justification"],
+        },
+        "mcp": None,
+        "method": None,
+    },
     "list_models": {
         "description": "List available models across configured providers",
         "inputSchema": {

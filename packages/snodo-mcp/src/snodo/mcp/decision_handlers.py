@@ -12,10 +12,15 @@ from typing import Any, Dict
 
 from snodo.infrastructure.state import read_state
 from snodo.infrastructure.session import SessionManager
+from snodo.protocols.capabilities import (
+    PROTOCOL_APPLY_INSTRUCTION,
+    PROTOCOL_EDIT_TYPE,
+    PROTOCOL_PROPOSAL_KEY,
+)
 
 
 class DecisionToolHandler:
-    """Handles propose_adjudicate and propose_set_model tool calls."""
+    """Handles propose_adjudicate, propose_set_model and propose_protocol_edit calls."""
 
     def __init__(self, project_root: str):
         self.project_root = project_root
@@ -128,8 +133,70 @@ class DecisionToolHandler:
             "proposal": proposal,
         }
 
+    def handle_propose_protocol_edit(self, arguments: Dict[str, Any]) -> dict:
+        """Store a protocol edit proposal under the reserved key ``protocol``.
+
+        The handler never reads or writes the protocol file: the operator
+        previews and applies the stored edits later with the named command.
+
+        Args:
+            arguments: edits, etag, justification, optional evidence_refs.
+
+        Returns:
+            ``{"status": "pending", "instruction": "...", "proposal": ...}``
+        """
+        edits = arguments.get("edits")
+        etag = arguments.get("etag")
+        justification = arguments.get("justification")
+
+        from snodo.mcp.server import MCPError
+
+        if not isinstance(edits, list) or not edits or not all(
+            isinstance(edit, dict) for edit in edits
+        ):
+            raise MCPError("propose_protocol_edit requires a non-empty list of edit objects")
+        if not isinstance(etag, str) or not etag.strip():
+            raise MCPError("propose_protocol_edit requires a non-empty etag")
+        if not isinstance(justification, str) or not justification.strip():
+            raise MCPError("propose_protocol_edit requires a non-empty justification")
+        if "evidence_refs" in arguments:
+            evidence_refs = arguments["evidence_refs"]
+            if not isinstance(evidence_refs, list) or not all(
+                isinstance(ref, str) for ref in evidence_refs
+            ):
+                raise MCPError("propose_protocol_edit evidence_refs must be a list of strings")
+        else:
+            evidence_refs = None
+
+        session, mgr = self._get_active_session()
+
+        pending = session.checkpoint.decisions.get("pending_decisions", {})
+        if not isinstance(pending, dict):
+            pending = {}
+
+        proposal = {
+            "type": PROTOCOL_EDIT_TYPE,
+            "edits": edits,
+            "etag": etag,
+            "justification": justification,
+            "proposed_by": "agent",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "status": "pending",
+        }
+        if evidence_refs is not None:
+            proposal["evidence_refs"] = evidence_refs
+        pending[PROTOCOL_PROPOSAL_KEY] = proposal
+        mgr.update_decision(session.session_id, "pending_decisions", pending)
+
+        return {
+            "status": "pending",
+            "instruction": PROTOCOL_APPLY_INSTRUCTION,
+            "proposal": proposal,
+        }
+
     def tool_handlers(self) -> dict:
         return {
             "propose_adjudicate": self.handle_propose_adjudicate,
             "propose_set_model": self.handle_propose_set_model,
+            "propose_protocol_edit": self.handle_propose_protocol_edit,
         }

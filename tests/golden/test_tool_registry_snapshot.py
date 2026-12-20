@@ -57,6 +57,7 @@ EXPECTED_TOOL_KEYS = frozenset({
     "resolve_model",
     "propose_adjudicate",
     "propose_set_model",
+    "propose_protocol_edit",
     "validate_task",
     "recon",
     "get_recon_status",
@@ -104,6 +105,10 @@ class TestToolRegistrySnapshot:
         for name, entry in TOOL_REGISTRY.items():
             missing = required - set(entry.keys())
             assert not missing, f"Tool '{name}' missing fields: {missing}"
+
+    def test_no_registered_tool_applies_protocol_edits(self):
+        """Applying a protocol edit is operator-only; no MCP tool may do it."""
+        assert not [name for name in TOOL_REGISTRY if "apply" in name]
 
     def test_no_tool_carries_a_token_requirement(self):
         """A tool is governed by the protocol, not by a token the caller

@@ -222,3 +222,127 @@ class TestProposeSetModel:
             })
         pending = mgr.update_decision.call_args[0][2]
         assert isinstance(pending, dict)
+
+
+# ---------------------------------------------------------------------------
+# handle_propose_protocol_edit
+# ---------------------------------------------------------------------------
+
+class TestProposeProtocolEdit:
+    def _valid_args(self, **overrides):
+        args = {
+            "edits": [{"validator_id": "security", "criteria": ["review auth"]}],
+            "etag": "abc123",
+            "justification": "Tighten the security validator",
+            "evidence_refs": ["t1", "j_42", "audit:17"],
+        }
+        args.update(overrides)
+        return args
+
+    def test_success_returns_pending_instruction_and_proposal(self):
+        handler = _handler()
+        session, mgr = _mock_active_session()
+        with patch.object(handler, "_get_active_session", return_value=(session, mgr)):
+            result = handler.handle_propose_protocol_edit(self._valid_args())
+        assert result["status"] == "pending"
+        assert result["instruction"] == "Run: snodo protocol apply"
+        assert result["proposal"]["type"] == "protocol_edit"
+
+    def test_proposal_stored_under_protocol_key_with_all_fields(self):
+        from datetime import datetime
+
+        handler = _handler()
+        session, mgr = _mock_active_session()
+        args = self._valid_args()
+        with patch.object(handler, "_get_active_session", return_value=(session, mgr)):
+            result = handler.handle_propose_protocol_edit(args)
+        mgr.update_decision.assert_called_once()
+        session_id, key, pending = mgr.update_decision.call_args[0]
+        assert session_id == "sess-active"
+        assert key == "pending_decisions"
+        proposal = pending["protocol"]
+        assert proposal == result["proposal"]
+        assert proposal["type"] == "protocol_edit"
+        assert proposal["edits"] == args["edits"]
+        assert proposal["etag"] == "abc123"
+        assert proposal["justification"] == "Tighten the security validator"
+        assert proposal["evidence_refs"] == ["t1", "j_42", "audit:17"]
+        assert proposal["proposed_by"] == "agent"
+        assert proposal["status"] == "pending"
+        timestamp = datetime.fromisoformat(proposal["timestamp"])
+        assert timestamp.utcoffset().total_seconds() == 0
+
+    def test_evidence_refs_optional(self):
+        handler = _handler()
+        session, mgr = _mock_active_session()
+        args = self._valid_args()
+        del args["evidence_refs"]
+        with patch.object(handler, "_get_active_session", return_value=(session, mgr)):
+            result = handler.handle_propose_protocol_edit(args)
+        assert "evidence_refs" not in result["proposal"]
+
+    def test_newer_proposal_replaces_older(self):
+        handler = _handler()
+        session, mgr = _mock_active_session()
+        with patch.object(handler, "_get_active_session", return_value=(session, mgr)):
+            handler.handle_propose_protocol_edit(self._valid_args(etag="first"))
+            handler.handle_propose_protocol_edit(
+                self._valid_args(etag="second", justification="newer")
+            )
+        pending = mgr.update_decision.call_args[0][2]
+        assert list(key for key in pending if key == "protocol") == ["protocol"]
+        assert pending["protocol"]["etag"] == "second"
+        assert pending["protocol"]["justification"] == "newer"
+
+    def test_existing_task_keyed_entry_is_untouched(self):
+        existing = {
+            "t1": {
+                "type": "adjudicate",
+                "validator_id": "security",
+                "decision": "proceed",
+            }
+        }
+        handler = _handler()
+        session, mgr = _mock_active_session(
+            session_decisions={"pending_decisions": dict(existing)}
+        )
+        with patch.object(handler, "_get_active_session", return_value=(session, mgr)):
+            handler.handle_propose_protocol_edit(self._valid_args())
+        pending = mgr.update_decision.call_args[0][2]
+        assert pending["t1"] == existing["t1"]
+        assert pending["protocol"]["type"] == "protocol_edit"
+
+    def test_pending_not_dict_reset(self):
+        handler = _handler()
+        session, mgr = _mock_active_session(
+            session_decisions={"pending_decisions": "corrupt"}
+        )
+        with patch.object(handler, "_get_active_session", return_value=(session, mgr)):
+            handler.handle_propose_protocol_edit(self._valid_args())
+        pending = mgr.update_decision.call_args[0][2]
+        assert isinstance(pending, dict)
+        assert pending["protocol"]["type"] == "protocol_edit"
+
+    @pytest.mark.parametrize("edits", [None, [], "not-a-list", ["not-an-object"], [{} , "x"]])
+    def test_invalid_edits_rejected(self, edits):
+        with pytest.raises(MCPError):
+            _handler().handle_propose_protocol_edit(self._valid_args(edits=edits))
+
+    @pytest.mark.parametrize("etag", ["", "   ", None, 123, ["abc"]])
+    def test_invalid_etag_rejected(self, etag):
+        with pytest.raises(MCPError):
+            _handler().handle_propose_protocol_edit(self._valid_args(etag=etag))
+
+    @pytest.mark.parametrize("justification", ["", "   ", None, 123, []])
+    def test_invalid_justification_rejected(self, justification):
+        with pytest.raises(MCPError):
+            _handler().handle_propose_protocol_edit(
+                self._valid_args(justification=justification)
+            )
+
+    @pytest.mark.parametrize("evidence_refs", [None, "t1", ["ok", 2], [None]])
+    def test_invalid_evidence_refs_rejected(self, evidence_refs):
+        with pytest.raises(MCPError):
+            _handler().handle_propose_protocol_edit(
+                self._valid_args(evidence_refs=evidence_refs)
+            )

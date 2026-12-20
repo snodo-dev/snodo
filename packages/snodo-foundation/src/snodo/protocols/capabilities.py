@@ -1,9 +1,17 @@
 """Protocol capability names and their MCP tool expansions."""
 
+# Cross-layer contract for protocol edit proposals stored in
+# session.checkpoint.decisions["pending_decisions"]. The MCP layer writes
+# them and the CLI reads them without importing one another.
+PROTOCOL_PROPOSAL_KEY = "protocol"
+PROTOCOL_EDIT_TYPE = "protocol_edit"
+PROTOCOL_APPLY_COMMAND = "snodo protocol apply"
+PROTOCOL_APPLY_INSTRUCTION = f"Run: {PROTOCOL_APPLY_COMMAND}"
+
 MODE_TOOL_MAP = {
     "edit": ["integration_list", "read_file", "list_files", "list_models", "resolve_model", "recon", "get_recon_status", "get_recon_results"],
     "write": ["write_file"],
-    "decide": ["propose_adjudicate", "propose_set_model"],
+    "decide": ["propose_adjudicate", "propose_set_model", "propose_protocol_edit"],
     "dispatch": ["dispatch_task", "get_job_status", "list_jobs", "get_job_logs", "watch_job", "retry_job"],
     "test": ["run_tests"],
     "validate": ["run_tests"],
