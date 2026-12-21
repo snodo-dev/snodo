@@ -11,6 +11,9 @@ from snodo.compiler.models import Plan
 from snodo.infrastructure.intent_store import IntentStore
 from snodo.tools.git import open_repo
 from snodo.web.delivery import NO_BRANCH, _existing_refs, _merged_refs, _status_for_branch
+from snodo.web.plan_audit import read_plan_events
+from snodo.web.plan_siblings import sibling_plans
+from snodo.web.plan_timing import read_task_runs
 from snodo.web.task_spec import _safe_name
 
 
@@ -41,8 +44,7 @@ def _plan_dir(project: Path, name: str) -> Path | None:
     return None
 
 
-def build_plan_detail(project_path: str | Path, plan_name: str) -> dict | None:
-    """Return the available plan details, or None for an unsafe or absent plan."""
+def _build_plan_detail(project_path: str | Path, plan_name: str) -> dict | None:
     if not _safe_name(plan_name):
         return None
     project = Path(project_path)
@@ -93,8 +95,63 @@ def build_plan_detail(project_path: str | Path, plan_name: str) -> dict | None:
             entry = statuses.get(task_id)
             status = entry.get("status") if isinstance(entry, dict) else entry
             tasks[task_id] = {"status": status if isinstance(status, str) and status else "pending", "wave": wave.id}
+    window, events, siblings = _run_details(project, plan_name, plan.intent_ref, tasks)
     return {
+        "run_window": window, "events": events, "siblings": siblings,
         "name": plan_name, "intent": plan.intent, "intent_ref": plan.intent_ref,
         "intent_text": intent_text, "integration": integration, "delivery": delivery,
         "waves": waves, "tasks": tasks,
     }
+
+
+def _run_details(project, plan_name, intent_ref, tasks):
+    """Collect independent read-only enrichments and scope them to the latest run."""
+    for task_id, task in tasks.items():
+        try:
+            task["runs"] = read_task_runs(project, task_id)
+        except Exception:
+            task["runs"] = []
+    try:
+        plan_events = read_plan_events(project, plan_name, [])
+    except Exception:
+        plan_events = []
+    starts = [event["t"] for event in plan_events if event.get("type") == "plan_run"]
+    if not starts:
+        starts = [run["started_at"] for task in tasks.values() for run in task["runs"]
+                  if run.get("started_at") is not None]
+        anchor = min(starts) if starts else None
+    else:
+        anchor = max(starts)
+    start = anchor - 300 if anchor is not None else None
+    for task in tasks.values():
+        task["runs"] = [run for run in task["runs"] if run.get("started_at") is not None
+                        and start is not None and run["started_at"] >= start]
+    try:
+        events = read_plan_events(project, plan_name, list(tasks), since=start, until=None) if start is not None else []
+    except Exception:
+        events = []
+    times = [event["t"] for event in events]
+    times += [run["completed_at"] for task in tasks.values() for run in task["runs"]
+              if run.get("completed_at") is not None]
+    running = any(task["status"] in {"in_progress", "running"} for task in tasks.values())
+    running |= any(run.get("status") in {"in_progress", "running"} and run.get("completed_at") is None
+                   for task in tasks.values() for run in task["runs"])
+    end = max(times, default=None) if not running else None
+    if start is not None and end is not None:
+        try:
+            events = read_plan_events(project, plan_name, list(tasks), since=start, until=end)
+        except Exception:
+            events = []
+    try:
+        siblings = sibling_plans(project, plan_name, intent_ref)
+    except Exception:
+        siblings = {"intent_known": False, "siblings": []}
+    return {"start": start, "end": end}, events, siblings
+
+
+def build_plan_detail(project_path: str | Path, plan_name: str) -> dict | None:
+    """Return available plan details, or None if the plan cannot be read safely."""
+    try:
+        return _build_plan_detail(project_path, plan_name)
+    except Exception:
+        return None
