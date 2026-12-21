@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- The web dashboard serves a read-only plan detail at `/api/plan`, showing the full picture of one plan. Fixes #2000, #2001, #2002, #2003, #2004, #2005, #2006, #2007
 - The web and terminal dashboards have a read-only Mail tab showing registered orchestrators and their message threads. Fixes #1990, #1991, #1992, #1993, #1994, #1995, #1996, #1997, #1998, #1999
 - `snodo cloud sync` works after `snodo cloud login` with OAuth sign-in as well as an API key. Fixes #1985, #1986, #1987
 - Run records are sent to the cloud after `snodo cloud login` with OAuth sign-in as well as an API key. Fixes #1988, #1989
