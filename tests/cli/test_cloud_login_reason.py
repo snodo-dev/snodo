@@ -33,7 +33,7 @@ def test_oauth_error_reason(client, capsys, message):
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err.splitlines() == [
-        "Cloud sign-in failed. Check your connection and try `snodo cloud login` again.",
+        "Cloud sign-in failed. See the reason below, then run `snodo cloud login` again.",
         f"Reason: {message[:200]}",
     ]
 
@@ -52,12 +52,13 @@ def test_loopback_error_reason(client, monkeypatch, capsys, message, first_line)
     assert capsys.readouterr().err.splitlines() == [first_line, f"Reason: {message}"]
 
 
-def test_unreachable_oauth_error_keeps_specific_message(client, capsys):
-    client.discover.side_effect = CloudOAuthError("Network unreachable")
+@pytest.mark.parametrize("message", ["Network error", "Server unreachable"])
+def test_unreachable_oauth_error_keeps_specific_message(client, capsys, message):
+    client.discover.side_effect = CloudOAuthError(message)
     assert cloud_login_command() == 1
     assert capsys.readouterr().err.splitlines() == [
         "Cloud sign-in server is unreachable. Check your connection and try again.",
-        "Reason: Network unreachable",
+        f"Reason: {message}",
     ]
 
 
