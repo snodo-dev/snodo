@@ -55,7 +55,7 @@
       "spec_hash": "45cbb8c826d9ca9e"
     },
     "4.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "db069d0d5dec2062"
@@ -63,7 +63,7 @@
   },
   "integration": {
     "branch": "plan/mail-tab/integration",
-    "base_sha": "19d3bf5302999d0daab339fd43cc4c7636be532a",
+    "base_sha": "92869e7cccc509362115167e472d67f196c40b97",
     "base_branch": "main"
   }
 }
