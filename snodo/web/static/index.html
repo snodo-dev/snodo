@@ -126,6 +126,7 @@
     <section class="view" id="view-stats" aria-label="Stats" hidden></section>
     <section class="view" id="view-gates" aria-label="Gates" hidden></section>
     <section class="view" id="view-plans" aria-label="Plans" hidden></section>
+    <section class="view" id="view-plan" aria-label="Plan" data-nav-group="plans" hidden></section>
     <section class="view" id="view-mail" aria-label="Mail" hidden></section>
     <section class="view" id="protocol-view" aria-label="Protocol" hidden></section>
     <section class="view" id="view-config" aria-label="Config" hidden></section>
@@ -142,6 +143,7 @@
     (() => {
       const names = ["now", "delivery", "stats", "gates", "plans", "mail", "protocol", "config"];
       names.push("chat");
+      names.push("plan");
       const loaded = new Set(["protocol"]);
       const failed = new Set();
       const rendered = new Set();
@@ -269,15 +271,16 @@
       }
 
       function navigate() {
-        const requested = location.hash.replace(/^#\/?/, "");
+        const requested = location.hash.replace(/^#\/?/, "").split("?")[0];
         const name = names.includes(requested) ? requested : "now";
         if (!names.includes(requested)) history.replaceState(null, "", "#/now");
         active = name;
         document.querySelectorAll(".view").forEach((view) => {
           view.hidden = view.id !== (name === "protocol" ? "protocol-view" : `view-${name}`);
         });
+        const navGroup = viewContainer(name).dataset.navGroup || name;
         document.querySelectorAll("nav [data-view]").forEach((button) => {
-          if (button.dataset.view === name) button.setAttribute("aria-current", "page");
+          if (button.dataset.view === navGroup) button.setAttribute("aria-current", "page");
           else button.removeAttribute("aria-current");
         });
         clearInterval(refreshTimer);
