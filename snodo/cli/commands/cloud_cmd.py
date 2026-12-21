@@ -486,19 +486,18 @@ def cloud_sync_command(sync_all: bool = False, session_id: str = "", force: bool
     from snodo.config import ConfigManager, get_cloud_ingest_url, get_cloud_lease_url
     from snodo.infrastructure.paths import require_project_root
     from snodo.infrastructure.cloud_sync import CloudSyncDispatcher
+    from snodo.infrastructure.cloud_credentials import safe_cloud_sync_credential
     from snodo.infrastructure.audit import AuditLog, AuditError
 
     mgr = ConfigManager()
     config = mgr.load()
-    cloud = config.get("cloud", {}) if isinstance(config, dict) else {}
-
-    api_key = cloud.get("api_key", "")
+    api_key, oauth = safe_cloud_sync_credential(config)
     api_url = get_cloud_ingest_url(config)
     lease_url = get_cloud_lease_url(config)
 
     if not api_key:
         print("Error: Not connected to snodo cloud.", file=sys.stderr)
-        print("  Run: snodo cloud connect <api_key>", file=sys.stderr)
+        print("  Run: snodo cloud login or snodo cloud connect <api_key>", file=sys.stderr)
         return 1
 
     project_root = require_project_root()
@@ -571,7 +570,7 @@ def cloud_sync_command(sync_all: bool = False, session_id: str = "", force: bool
 
         result = dispatcher.sync(
             sid, proot, audit_log, api_key, api_url,
-            force=force, lease_url=lease_url,
+            force=force, lease_url=lease_url, oauth=oauth, config=config,
         )
 
         if include_mock:
