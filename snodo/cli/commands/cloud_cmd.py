@@ -173,7 +173,7 @@ def cloud_connect_command(api_key: str) -> int:
 def cloud_login_command(*, no_browser: bool = False) -> int:
     """Complete the public-client OAuth flow and enable cloud sync."""
     from snodo.config import ConfigManager
-    from snodo.infrastructure.cloud_oauth_client import CLOUD_CODE_REDIRECT_URI, CloudOAuthClient, CloudOAuthError, oauth_state, pkce_verifier
+    from snodo.infrastructure.cloud_oauth_client import CloudOAuthClient, CloudOAuthError, oauth_state, pkce_verifier
     from snodo.infrastructure.cloud_oauth_loopback import CloudOAuthLoopbackError, receive_authorization_code, receive_pasted_authorization_code
     from snodo.infrastructure.cloud_oauth_store import CloudOAuthState, load_oauth_state, save_oauth_state
 
@@ -198,8 +198,9 @@ def cloud_login_command(*, no_browser: bool = False) -> int:
             return client.authorization_url(client_id, redirect_uri, verifier, state)
 
         if no_browser:
+            redirect_uri = client.code_redirect_uri()
             code, actual_redirect_uri = receive_pasted_authorization_code(
-                auth_url(CLOUD_CODE_REDIRECT_URI), state,
+                auth_url(redirect_uri), state, redirect_uri=redirect_uri,
             )
         else:
             code, actual_redirect_uri = receive_authorization_code(auth_url, state)
