@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 - `snodo cloud sync` works after `snodo cloud login` with OAuth sign-in as well as an API key. Fixes #1985, #1986, #1987
+- Run records are sent to the cloud after `snodo cloud login` with OAuth sign-in as well as an API key. Fixes #1988, #1989
 - `snodo cloud login --no-browser` returns to the discovered sign-in server, so it works with a cloud on the user's own machine while the public cloud keeps its address. Fixes #1980, #1981, #1982, #1983, #1984
 - `snodo cloud login` works with a cloud on a loopback address over http, while other hosts still require HTTPS, and a refused sign-in address no longer suggests checking the connection. Fixes #1976, #1977, #1978, #1979
 - `snodo cloud discover` without an address offers the snodo cloud at https://app.snodo.dev/, and a failed `snodo cloud login` shows the reason. Fixes #1973, #1974, #1975
