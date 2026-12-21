@@ -173,7 +173,7 @@ disabled unless stderr is a terminal, and when
 `CI` is set, `NO_COLOR` is present, `TERM=dumb`, or running as the MCP server or
 a background job. Set `SNODO_NO_SPINNER=1` to turn it off.
 
-`snodo cloud discover <url>` fetches and previews a deployment’s service settings, then asks before applying them. Use `--yes` to apply without prompting or `--dry-run` to preview only. Services the cloud does not offer are left unset.
+`snodo cloud discover <url>` fetches and previews a deployment’s service settings, then asks before applying them. Use `--yes` to apply without prompting or `--dry-run` to preview only. Services the cloud does not offer are left unset. After applying the settings, run `snodo cloud login` to sign in; use `snodo cloud login --no-browser` for the pasted-code flow.
 
 `snodo cloud set-base-url <url>` sets `cloud.base_url`, validates the URL and optional service overrides, and prints each resolved service URL with its source. Each service uses its own key, then the base URL where applicable, then its default; models, tunnel and OAuth metadata require explicit values when the resolved ingest URL is custom. Use `--dry-run` to inspect without writing. Changing the resolved ingest URL clears stored sign-in and sync refusals while keeping cursors. Restart running `snodo serve` processes to refresh their links. `snodo cloud status` lists each service URL and source, with set options for missing values. See [self-hosted cloud](configuration.md#self-hosted-cloud).
 
