@@ -19,7 +19,7 @@
       "spec_hash": "828997c963f0b15a"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "646250d7b2868d77"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/cloud-loopback-oauth/integration",
-    "base_sha": "707374629413bd516b3d4319aa9a1f80163af611",
+    "base_sha": "7b51986fdecd5239f44dddcbba558a3cb13c5a40",
     "base_branch": "main"
   }
 }
