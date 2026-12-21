@@ -55,7 +55,7 @@
       "spec_hash": "e43a14d0428805a4"
     },
     "5.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a694e185d3bdd7ce"
@@ -63,7 +63,7 @@
   },
   "integration": {
     "branch": "plan/orchestrator-mail/integration",
-    "base_sha": "1da6b8fdb75f84bbcdf0a08b35dd4aea157fc549",
+    "base_sha": "61eb9eb614240b67ce89e516e01deabcb7f8de98",
     "base_branch": "main"
   }
 }
