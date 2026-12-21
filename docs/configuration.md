@@ -669,8 +669,9 @@ Start with `snodo cloud discover <url>`. It fetches the deployment's
 settings and configuration changes, and asks `Apply these settings? [y/N]`.
 Services the deployment does not offer are left unset. The community edition
 offers no tunnel service, so `snodo serve --tunnel` reports that it is not
-available. After applying the settings, run `snodo cloud login` to sign in;
-`snodo cloud login --no-browser` uses the pasted-code flow.
+available. After applying the settings it signs you in; `--no-browser` uses the
+pasted-code flow. If sign-in fails, the settings stay in place and
+`snodo cloud login` can be run again.
 Use `--yes` to apply without the confirmation question, or `--dry-run` to
 preview without writing settings.
 
