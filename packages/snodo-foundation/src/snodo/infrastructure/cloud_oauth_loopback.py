@@ -20,6 +20,7 @@ def receive_pasted_authorization_code(
     authorization_url: str,
     state: str,
     *,
+    redirect_uri: str = "https://mcp-auth.snodo.dev/cli/code",
     print_url: Callable[[str], object] = print,
     prompt: Callable[[str], str] = input,
 ) -> tuple[str, str]:
@@ -31,7 +32,7 @@ def receive_pasted_authorization_code(
         raise CloudOAuthLoopbackError("No authorization code was pasted.")
     if separator and returned_state != state:
         raise CloudOAuthLoopbackError("Pasted authorization code state did not match.")
-    return code, "https://mcp-auth.snodo.dev/cli/code"
+    return code, redirect_uri
 
 
 class _CallbackServer(http.server.HTTPServer):
