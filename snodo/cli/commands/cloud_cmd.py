@@ -235,14 +235,16 @@ def cloud_login_command(*, no_browser: bool = False) -> int:
             print("Cloud sign-in code state did not match. Copy the complete code#state value and try again.", file=sys.stderr)
         else:
             print("Cloud sign-in failed. Run `snodo cloud login` to try again.", file=sys.stderr)
+        print(f"Reason: {str(err)[:200]}", file=sys.stderr)
         return 1
     except Exception as err:
-        # OAuth helpers deliberately expose only credential-free errors.
         reason = str(err).lower()
         if "network" in reason or "unreachable" in reason:
             print("Cloud sign-in server is unreachable. Check your connection and try again.", file=sys.stderr)
         else:
             print("Cloud sign-in failed. Check your connection and try `snodo cloud login` again.", file=sys.stderr)
+        if isinstance(err, CloudOAuthError):
+            print(f"Reason: {str(err)[:200]}", file=sys.stderr)
         return 1
 
 
