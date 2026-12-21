@@ -31,7 +31,10 @@ def test_detail(client: TestClient, tmp_path: Path) -> None:
     detail = response.json()
     assert detail["name"] == "example"
     assert detail["intent"] == "Example intent"
-    assert set(detail) == {"name", "intent", "intent_ref", "intent_text", "integration", "delivery", "waves", "tasks"}
+    assert {
+        "name", "intent", "intent_ref", "intent_text", "integration", "delivery",
+        "waves", "tasks", "run_window", "events", "siblings",
+    } <= set(detail)
     assert str(tmp_path) not in response.text
 
 

@@ -33,6 +33,7 @@ from snodo.web.routes_gates import handler as gates_handler
 from snodo.web.routes_identity import handler as identity_handler
 from snodo.web.routes_mail import handler as mail_handler
 from snodo.web.routes_now import handler as now_handler
+from snodo.web.routes_plan_detail import handler as plan_detail_handler
 from snodo.web.routes_plans import handler as plans_handler
 from snodo.web.routes_protocol import (
     backups_handler as protocol_handler_backups,
@@ -179,6 +180,7 @@ def create_app(projects: Iterable[Project]) -> Starlette:
         Route("/api/now", now_handler, methods=["GET", "HEAD"]),
         Route("/api/now/spec", spec_handler, methods=["GET", "HEAD"]),
         Route("/api/plans", plans_handler, methods=["GET", "HEAD"]),
+        Route("/api/plan", plan_detail_handler, methods=["GET", "HEAD"]),
         Route("/api/mail", mail_handler, methods=["GET", "HEAD"]),
         Route("/api/protocol", protocol_handler, methods=["GET", "HEAD"]),
         Route("/api/protocol/backups", protocol_handler_backups, methods=["GET", "HEAD"]),
