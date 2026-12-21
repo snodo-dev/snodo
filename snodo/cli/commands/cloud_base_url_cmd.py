@@ -20,7 +20,7 @@ _SERVICES = (
 )
 
 
-def _validate_url(value: str, option: str) -> tuple[str | None, str | None]:
+def validate_url(value: str, option: str) -> tuple[str | None, str | None]:
     """Return normalized URL or a safe, option-specific validation error."""
     try:
         parsed = urlsplit(value)
@@ -39,7 +39,7 @@ def _validate_url(value: str, option: str) -> tuple[str | None, str | None]:
     return urlunsplit((parsed.scheme, parsed.netloc, parsed.path.rstrip("/"), "", "")), None
 
 
-def cloud_set_base_url_command(
+def store_cloud_service_urls(
     url: str,
     *,
     lease_url: str | None = None,
@@ -50,8 +50,13 @@ def cloud_set_base_url_command(
     dry_run: bool = False,
     keep_oauth: bool = False,
     resend_history: bool = False,
+    replace: bool = False,
+    next_step_hint: str = "run `snodo cloud connect <key>` with a key for the new deployment.",
 ) -> int:
-    """Validate, atomically store, and report cloud service URLs."""
+    """Validate, atomically store, and report URLs; optionally replace all service URLs.
+
+    The next-step hint is a sentence starting with a lowercase verb.
+    """
     values = {"base_url": ("--url", url)}
     values.update({key: (_URL_OPTIONS[key], value) for key, value in {
         "lease_url": lease_url, "liveness_url": liveness_url, "models_url": models_url,
@@ -59,7 +64,7 @@ def cloud_set_base_url_command(
     }.items() if value is not None})
     normalized = {}
     for key, (option, value) in values.items():
-        valid, error = _validate_url(value, option)
+        valid, error = validate_url(value, option)
         if error:
             import sys
             print(f"Error: {error}", file=sys.stderr)
@@ -79,6 +84,9 @@ def cloud_set_base_url_command(
     cloud = config.setdefault("cloud", {})
     if not isinstance(cloud, dict):
         cloud = config["cloud"] = {}
+    if replace:
+        for key in (*_URL_OPTIONS, "api_url"):
+            cloud.pop(key, None)
     cloud.update(normalized)
     if not dry_run:
         manager.save(config)
@@ -101,7 +109,7 @@ def cloud_set_base_url_command(
             print("Would clear stored cloud sign-in, including the registered client id (tokens will not be revoked at the old server)." if not keep_oauth else "Would keep the stored cloud sign-in.")
             print("Would clear all recorded cloud sync refusals.")
             print("Would reset cloud sync cursors for history resend." if resend_history else "Would keep cloud sync cursors.")
-            print("Afterward, run `snodo cloud connect <key>` with a key for the new deployment.")
+            print(f"Afterward, {next_step_hint}")
         else:
             if keep_oauth:
                 print("Kept stored cloud sign-in.")
@@ -119,7 +127,7 @@ def cloud_set_base_url_command(
                 print("Reset cloud sync cursors; history will be resent on the next sync.")
             else:
                 print("Kept cloud sync cursors.")
-            print("Run `snodo cloud connect <key>` with a key for the new deployment.")
+            print(next_step_hint[:1].upper() + next_step_hint[1:])
     else:
         print("Resolved ingest URL is unchanged; left stored cloud state alone.")
     for service, label, option in _SERVICES:
@@ -131,3 +139,23 @@ def cloud_set_base_url_command(
     if cloud.get("api_url"):
         print(f"cloud.api_url overrides the base URL: {cloud['api_url']}")
     return 0
+
+
+def cloud_set_base_url_command(
+    url: str,
+    *,
+    lease_url: str | None = None,
+    liveness_url: str | None = None,
+    models_url: str | None = None,
+    tunnel_api_url: str | None = None,
+    oauth_metadata_url: str | None = None,
+    dry_run: bool = False,
+    keep_oauth: bool = False,
+    resend_history: bool = False,
+) -> int:
+    """Implement the manual set-base-url command in merge mode."""
+    return store_cloud_service_urls(
+        url, lease_url=lease_url, liveness_url=liveness_url, models_url=models_url,
+        tunnel_api_url=tunnel_api_url, oauth_metadata_url=oauth_metadata_url,
+        dry_run=dry_run, keep_oauth=keep_oauth, resend_history=resend_history,
+    )

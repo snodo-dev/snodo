@@ -173,3 +173,96 @@ def test_unchanged_url_does_not_list_serve_processes(tmp_path, monkeypatch, caps
     assert cloud_set_base_url_command("https://same.example") == 0
     output = capsys.readouterr().out
     assert "serve process" not in output
+
+
+@pytest.mark.parametrize("replace", [False, True])
+def test_store_urls_merge_or_replace(tmp_path, monkeypatch, replace):
+    from snodo.cli.commands.cloud_base_url_cmd import store_cloud_service_urls
+
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    path = tmp_path / "config.yml"
+    original = {
+        "base_url": "https://old.example", "api_url": "https://api.example",
+        "lease_url": "https://lease.example", "liveness_url": "https://live.example",
+        "models_url": "https://models.example", "tunnel_api_url": "https://tunnel.example",
+        "oauth_metadata_url": "https://oauth.example", "other": "preserved",
+    }
+    path.write_text(yaml.safe_dump({"cloud": original}))
+    assert store_cloud_service_urls("https://new.example/", lease_url="https://new-lease.example/", replace=replace) == 0
+    cloud = yaml.safe_load(path.read_text())["cloud"]
+    assert cloud["base_url"] == "https://new.example"
+    assert cloud["lease_url"] == "https://new-lease.example"
+    assert cloud["other"] == "preserved"
+    for key in ("api_url", "liveness_url", "models_url", "tunnel_api_url", "oauth_metadata_url"):
+        assert (key not in cloud) if replace else (cloud[key] == original[key])
+
+
+@pytest.mark.parametrize("replace", [False, True])
+@pytest.mark.parametrize("invalid_override", [False, True])
+def test_store_invalid_urls_write_nothing(tmp_path, monkeypatch, capsys, replace, invalid_override):
+    from snodo.cli.commands.cloud_base_url_cmd import store_cloud_service_urls
+
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    path = tmp_path / "config.yml"
+    path.write_text("cloud:\n  api_url: https://old.example\n")
+    _seed_cloud_state(tmp_path)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    bad = "https://user:secret@example.com"
+    url = "https://new.example" if invalid_override else bad
+    assert store_cloud_service_urls(url, models_url=bad if invalid_override else None, replace=replace) == 1
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+    output = capsys.readouterr()
+    assert bad not in output.err and "secret" not in output.err
+
+
+@pytest.mark.parametrize("replace", [False, True])
+def test_store_dry_run_leaves_everything_unchanged(tmp_path, monkeypatch, replace):
+    from snodo.cli.commands.cloud_base_url_cmd import store_cloud_service_urls
+    from snodo.infrastructure import serve_registry
+
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    monkeypatch.setattr(serve_registry, "list_serve_processes", lambda: [])
+    (tmp_path / "config.yml").write_text("cloud:\n  base_url: https://old.example\n  models_url: https://models.example\n")
+    _seed_cloud_state(tmp_path)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    assert store_cloud_service_urls("https://new.example", replace=replace, dry_run=True) == 0
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_store_custom_next_step(tmp_path, monkeypatch, capsys, dry_run):
+    from snodo.cli.commands.cloud_base_url_cmd import store_cloud_service_urls
+
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text("cloud:\n  base_url: https://old.example\n")
+    assert store_cloud_service_urls("https://new.example", replace=True, dry_run=dry_run,
+                                    next_step_hint="sign in using your browser.") == 0
+    output = capsys.readouterr().out
+    assert ("Afterward, sign in using your browser." if dry_run else "Sign in using your browser.") in output
+    assert "connect <key>" not in output
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_replace_compares_resolved_ingest_for_state_reset(tmp_path, monkeypatch, changed):
+    import json
+    from snodo.cli.commands.cloud_base_url_cmd import store_cloud_service_urls
+
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    old = "https://old.example" if changed else "https://new.example"
+    (tmp_path / "config.yml").write_text(f"cloud:\n  base_url: https://ignored.example\n  api_url: {old}\n")
+    _seed_cloud_state(tmp_path)
+    before = {name: (tmp_path / name).read_bytes() for name in ("cloud_oauth.json", "cloud_sync.json")}
+    assert store_cloud_service_urls("https://new.example", replace=True) == 0
+    if changed:
+        assert not (tmp_path / "cloud_oauth.json").exists()
+        assert not json.loads((tmp_path / "cloud_sync.json").read_text())["session"]["refused"]
+    else:
+        assert {name: (tmp_path / name).read_bytes() for name in before} == before
+
+
+def test_public_validate_url():
+    from snodo.cli.commands.cloud_base_url_cmd import validate_url
+
+    assert validate_url("https://example.com/", "--url") == ("https://example.com", None)
+    normalized, error = validate_url("https://user:secret@example.com", "--url")
+    assert normalized is None and "secret" not in error
