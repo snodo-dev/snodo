@@ -1,0 +1,23 @@
+intent: Make the pasted-code sign-in (`snodo cloud login --no-browser`) return to
+  the sign-in server that was discovered, not to a fixed production address. The return
+  address becomes the origin of the discovered authorization endpoint plus /cli/code,
+  so production keeps https://mcp-auth.snodo.dev/cli/code and a cloud on the user's
+  own machine uses its own origin, for example http://localhost:44551/cli/code.
+name: cloud-code-redirect
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_code-redirect-from-origin
+  - 1.2_pasted-code-redirect-param
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_login-uses-derived-redirect
+  - 2.2_code-redirect-docs
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog

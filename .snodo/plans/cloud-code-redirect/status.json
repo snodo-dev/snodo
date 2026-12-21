@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "1.1_code-redirect-from-origin": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "85d3a727284e9b06"
+    },
+    "1.2_pasted-code-redirect-param": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d268418b2192d07e"
+    },
+    "2.1_login-uses-derived-redirect": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "548617b70b338a31"
+    },
+    "2.2_code-redirect-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ddefcac283b405ca"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3e92f96770e398e4"
+    }
+  },
+  "integration": {
+    "branch": "plan/cloud-code-redirect/integration",
+    "base_sha": "a3f06f0a249473c9c79049bf3126b09d15076403",
+    "base_branch": "main"
+  }
+}
