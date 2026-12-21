@@ -664,11 +664,21 @@ the force option explicitly retries refused sessions.
 
 ### Self-hosted cloud
 
-Set the deployment URLs with `snodo cloud set-base-url <url>`; see the [command reference](command-reference.md#project-configuration-and-services). Ingest resolves from `cloud.api_url`, then `cloud.base_url`, then the public default. Lease and liveness use their own configured URL first, then derive from resolved ingest. Models, tunnel, and OAuth metadata resolve from their own keys and use public defaults only when ingest resolves to the default deployment. A deployment is custom when its resolved ingest URL differs from `https://api.snodo.dev`; configure `cloud.models_url`, `cloud.tunnel_api_url`, and `cloud.oauth_metadata_url` for that deployment to use those services.
+Start with `snodo cloud discover <url>`. It fetches the deployment's
+`/.well-known/snodo-configuration` discovery document, previews the service
+settings and configuration changes, and asks `Apply these settings? [y/N]`.
+Services the deployment does not offer are left unset. The community edition
+offers no tunnel service, so `snodo serve --tunnel` reports that it is not
+available. After applying the settings, run `snodo cloud login` to sign in;
+`snodo cloud login --no-browser` uses the pasted-code flow.
+Use `--yes` to apply without the confirmation question, or `--dry-run` to
+preview without writing settings.
+
+To configure services by hand, set the deployment URLs with `snodo cloud set-base-url <url>`; see the [command reference](command-reference.md#project-configuration-and-services). Ingest resolves from `cloud.api_url`, then `cloud.base_url`, then the public default. Lease and liveness use their own configured URL first, then derive from resolved ingest. Models, tunnel, and OAuth metadata resolve from their own keys and use public defaults only when ingest resolves to the default deployment. A deployment is custom when its resolved ingest URL differs from `https://api.snodo.dev`; configure `cloud.models_url`, `cloud.tunnel_api_url`, and `cloud.oauth_metadata_url` for that deployment to use those services.
 
 `snodo cloud status` shows each service URL and its source, and gives the option to set for any unset service. The setter validates absolute HTTPS URLs (HTTP is accepted for loopback only), rejects credentials, query strings, and fragments, and supports `--lease-url`, `--liveness-url`, `--models-url`, `--tunnel-api-url`, `--oauth-metadata-url`, and `--dry-run`. A dry run reports what would change without writing configuration. When the resolved ingest URL changes, stored sign-in (including its registered client id) and recorded sync refusals are cleared; sync cursors remain, so history is not resent. The command has no option to retain OAuth or resend history; after the change, sign in again or run `snodo cloud connect <key>` for the new deployment. Restart any running `snodo serve` process: it keeps serving links for the old URLs until restarted.
 
-Audit events are posted to `{ingest URL}/i/{lease id}` using a short-lived lease token as bearer authorization. The API key is sent only to the lease mint endpoint. Self-hosted sign-in still uses the fixed redirect address at `mcp-auth.snodo.dev`. Without `cloud.oauth_metadata_url`, login stops with: “Cloud sign-in is not configured: set `cloud.oauth_metadata_url` with `snodo cloud set-base-url --oauth-metadata-url <url>`.” This message points to the required setting; the fixed redirect means self-hosted sign-in is not supported.
+Audit events are posted to `{ingest URL}/i/{lease id}` using a short-lived lease token as bearer authorization. The API key is sent only to the lease mint endpoint. Sign-in registers a localhost loopback redirect and normally uses `http://localhost:<port>/callback`. The pasted-code flow uses `https://mcp-auth.snodo.dev/cli/code`. Without `cloud.oauth_metadata_url`, login stops with: “Cloud sign-in is not configured: set `cloud.oauth_metadata_url` with `snodo cloud set-base-url --oauth-metadata-url <url>`.”
 
 ## Notifications
 
