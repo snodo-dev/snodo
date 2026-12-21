@@ -241,6 +241,8 @@ def cloud_login_command(*, no_browser: bool = False) -> int:
         reason = str(err).lower()
         if "network" in reason or "unreachable" in reason:
             print("Cloud sign-in server is unreachable. Check your connection and try again.", file=sys.stderr)
+        elif isinstance(err, CloudOAuthError):
+            print("Cloud sign-in failed. See the reason below, then run `snodo cloud login` again.", file=sys.stderr)
         else:
             print("Cloud sign-in failed. Check your connection and try `snodo cloud login` again.", file=sys.stderr)
         if isinstance(err, CloudOAuthError):
