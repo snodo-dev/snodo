@@ -1,0 +1,38 @@
+intent: 'Let the orchestrators working on different projects on one machine see each
+  other and leave messages for each other through snodo''s MCP tools: an orchestrator
+  registers once and gets an id, can list who is registered and when each was last
+  seen, can send a message to a project, and can read the messages left for its own
+  project. Storage is plain files in the user''s snodo home, and messages follow the
+  shape of the open A2A protocol''s Message object so a later A2A endpoint can serve
+  them unchanged.'
+name: orchestrator-mail
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_registry
+  - 1.2_mailbox
+  - 1.3_agent-card
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_mail-handlers
+  - 2.2_tool-specs
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_register-tools
+  - 3.2_server-handler
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_mail-guide
+  - 4.2_mail-flow-test
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_changelog

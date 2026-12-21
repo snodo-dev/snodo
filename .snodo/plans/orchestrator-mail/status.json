@@ -1,0 +1,69 @@
+{
+  "tasks": {
+    "1.1_registry": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bd7ef03d033b5ea7"
+    },
+    "1.2_mailbox": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "eb206035ddae5119"
+    },
+    "1.3_agent-card": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "55986f06d24ace1a"
+    },
+    "2.1_mail-handlers": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "72b7b1382637dc0f"
+    },
+    "2.2_tool-specs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "95c094e5b48d3e43"
+    },
+    "3.1_register-tools": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "46baf290d05dc2aa"
+    },
+    "3.2_server-handler": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e2ed4731f25084c8"
+    },
+    "4.1_mail-guide": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1f631400ceb464de"
+    },
+    "4.2_mail-flow-test": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e43a14d0428805a4"
+    },
+    "5.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a694e185d3bdd7ce"
+    }
+  },
+  "integration": {
+    "branch": "plan/orchestrator-mail/integration",
+    "base_sha": "76874736be45167c6211c8cbf647addb17568140",
+    "base_branch": "main"
+  }
+}
