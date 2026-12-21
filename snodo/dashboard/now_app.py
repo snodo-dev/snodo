@@ -30,6 +30,7 @@ from snodo.dashboard.widgets.gate_view import GateView, gate_row_key
 from snodo.dashboard.widgets.tile import StateChip
 from snodo.dashboard.widgets.delivery_view import DeliveryView
 from snodo.dashboard.widgets.stats_view import StatsView
+from snodo.dashboard.widgets.mail_view import MailView
 from snodo.config_view import get_config_view
 from snodo.dashboard.widgets.config_view import ConfigView
 from snodo.dashboard import protocol_snapshot as protocol_snapshot_module
@@ -84,6 +85,7 @@ class NowApp(App[None]):
         Binding("5", "tab('stats')", "Stats", priority=True),
         Binding("6", "tab('config')", "Config", priority=True),
         Binding("7", "tab('protocol')", "Protocol", priority=True),
+        Binding("8", "tab('mail')", "Mail", priority=True),
         Binding("w", "window", "Window", priority=True),
         Binding("p", "next_project", "Project", priority=True),
         Binding("o", "open_task", "Open", priority=True),
@@ -131,6 +133,8 @@ class NowApp(App[None]):
         self._protocol_last_requested = 0.0
         self._protocol_request_id = 0
         self._protocol_data: dict | None = None
+        self._mail_last_requested = 0.0
+        self._mail_request_id = 0
         register_themes(self)
 
     def compose(self) -> ComposeResult:
@@ -152,6 +156,8 @@ class NowApp(App[None]):
                 yield ConfigView(id="config-view")
             with TabPane("Protocol", id="protocol"):
                 yield ProtocolView(id="protocol-view")
+            with TabPane("Mail", id="mail"):
+                yield MailView(id="mail-view")
         yield Static("Starting…", id="dashboard-status")
         yield Footer()
 
@@ -161,6 +167,7 @@ class NowApp(App[None]):
         self.set_interval(1, self._maybe_request_delivery)
         self.set_interval(1, self._maybe_request_stats)
         self.set_interval(1, self._maybe_request_protocol)
+        self.set_interval(1, self._maybe_request_mail)
 
     def _project_label(self) -> str:
         name = Path(self.project_root).name or self.project_root
@@ -281,7 +288,7 @@ class NowApp(App[None]):
             except (TypeError, ValueError):
                 pass
         state = " · frozen" if self.frozen else ""
-        self._dashboard_query("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1-7 tabs  c recons  o open  s jump  r refresh  space freeze  ? help  q quit")
+        self._dashboard_query("#dashboard-status", Static).update(f"Updated {age}{state}  ·  1-8 tabs (8 Mail)  c recons  o open  s jump  r refresh  space freeze  ? help  q quit")
         if self._dashboard_query("#dashboard-tabs", TabbedContent).active == "plans":
             self._schedule_tab_focus("plans")
 
@@ -289,7 +296,7 @@ class NowApp(App[None]):
         status = self._dashboard_query("#dashboard-status", Static)
         text = status.render().plain.replace(" · frozen", "")
         if self.frozen:
-            text = text.replace("  ·  1-7 tabs", " · frozen  ·  1-7 tabs")
+            text = text.replace("  ·  1-8 tabs", " · frozen  ·  1-8 tabs")
         status.update(text)
 
     def action_tab(self, tab_id: str) -> None:
@@ -307,6 +314,8 @@ class NowApp(App[None]):
     def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
         if event.tabbed_content.id == "dashboard-tabs":
             self._schedule_tab_focus(event.pane.id)
+            if event.pane.id == "mail":
+                self._maybe_request_mail()
             if event.pane.id == "config" and self._config_data is None:
                 self._request_config()
             if event.pane.id == "protocol" and self._protocol_last_requested == 0.0:
@@ -417,6 +426,35 @@ class NowApp(App[None]):
     def _delivery_failed(self, request_id: int, message: str) -> None:
         if request_id == self._delivery_request_id and self._dashboard_query("#dashboard-tabs", TabbedContent).active == "delivery":
             self._dashboard_query("#delivery-view", DeliveryView).update(f"Delivery data unavailable: {message}")
+
+    def _maybe_request_mail(self) -> None:
+        import time
+        if not self.is_running or self._dashboard_query("#dashboard-tabs", TabbedContent).active != "mail":
+            return
+        now = time.monotonic()
+        if self._mail_last_requested and now - self._mail_last_requested < 10:
+            return
+        self._mail_last_requested = now
+        self._mail_request_id += 1
+        self._start_background_request(self._run_mail_request, self._mail_request_id, tuple(self.project_roots))
+
+    def _run_mail_request(self, request_id: int, roots: tuple[str, ...]) -> None:
+        try:
+            from snodo.web.mail import build_mail
+            from snodo.web.projects import Project
+            data = build_mail([Project(Path(root).name, Path(root)) for root in roots])
+        except Exception:
+            self._call_from_request_thread(self._mail_failed, request_id)
+        else:
+            self._call_from_request_thread(self._mail_ready, request_id, data)
+
+    def _mail_ready(self, request_id: int, data: dict) -> None:
+        if request_id == self._mail_request_id:
+            self._dashboard_query("#mail-view", MailView).update(data)
+
+    def _mail_failed(self, request_id: int) -> None:
+        if request_id == self._mail_request_id:
+            self._dashboard_query("#mail-view", MailView).update_message("Mail data unavailable.")
 
     def _maybe_request_protocol(self, force: bool = False) -> None:
         import time

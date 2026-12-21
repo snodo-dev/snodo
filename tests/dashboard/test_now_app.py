@@ -942,7 +942,7 @@ def test_status_line_lists_protocol_tab_key(tmp_path):
             app._snapshot_ready(_snapshot())
             await pilot.pause()
             status = app.query_one("#dashboard-status", Static).render().plain
-            assert "1-7 tabs" in status
+            assert "1-8 tabs" in status
 
     asyncio.run(run())
 
