@@ -1,0 +1,63 @@
+{
+  "tasks": {
+    "1.1_settings-apply": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1acc0d01db9cded8"
+    },
+    "1.2_discovery-fetch": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fe496e2a82ffd9db"
+    },
+    "1.3_discovery-parser": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b973f750c3e70e48"
+    },
+    "1.4_tunnel-message": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6a4cca8bb844e26d"
+    },
+    "2.1_discover-command": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e498e18e17411c11"
+    },
+    "2.2_status-hint": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "08ff74405b7b20ce"
+    },
+    "3.1_discover-login": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "873b66cd604e14b7"
+    },
+    "3.2_docs-self-hosted": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4194a56e3cb4713d"
+    },
+    "4.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "383ed1d3a71520b7"
+    }
+  },
+  "integration": {
+    "branch": "plan/cloud-discover/integration",
+    "base_sha": "32d7b7a7a5211c88552e8bb0be8a4f074bf74851",
+    "base_branch": "main"
+  }
+}

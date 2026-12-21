@@ -1,0 +1,29 @@
+intent: Let a user point snodo at a cloud deployment's address and have it read the
+  deployment's own list of service endpoints, store them, and sign in, so no endpoint
+  is typed by hand.
+name: cloud-discover
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_settings-apply
+  - 1.2_discovery-fetch
+  - 1.3_discovery-parser
+  - 1.4_tunnel-message
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_discover-command
+  - 2.2_status-hint
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_discover-login
+  - 3.2_docs-self-hosted
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog
