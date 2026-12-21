@@ -25,22 +25,22 @@
       "spec_hash": "33fbe12ca804ec79"
     },
     "2.1_plan-assemble": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "946e318e85f17c8e"
     },
     "2.2_plan-route": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "70b4381068b444ad"
     },
     "3.1_plan-wiring": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "730a8f01183571a8"
+      "spec_hash": "da3ba6a282367e61"
     },
     "4.1_changelog": {
       "status": "pending",
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/plan-detail/integration",
-    "base_sha": "11378b6f64b3ca96fe36fc8eaa6ad08ca22daaff",
+    "base_sha": "9d2dacb01b430fa726f74cad5011372b5817c1f0",
     "base_branch": "main"
   }
 }
