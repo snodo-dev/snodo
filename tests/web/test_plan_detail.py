@@ -34,13 +34,15 @@ def test_complete_plan(tmp_path):
         "integration": {"branch": "integration", "base_branch": "main", "base_sha": "abc"},
     }))
     assert build_plan_detail(tmp_path, "example") == {
+        "run_window": {"start": None, "end": None}, "events": [],
+        "siblings": {"intent_known": True, "siblings": []},
         "name": "example", "intent": "Build it", "intent_ref": "int_123abc",
         "intent_text": "Recorded intent", "delivery": "in_main",
         "integration": {"branch": "integration", "base_branch": "main", "base_sha": "abc"},
         "waves": [{"id": 1, "depends_on": [], "tasks": ["a", "b"]},
                   {"id": 2, "depends_on": [1], "tasks": ["c"]}],
-        "tasks": {"a": {"status": "done", "wave": 1}, "b": {"status": "running", "wave": 1},
-                  "c": {"status": "pending", "wave": 2}},
+        "tasks": {"a": {"status": "done", "wave": 1, "runs": []}, "b": {"status": "running", "wave": 1, "runs": []},
+                  "c": {"status": "pending", "wave": 2, "runs": []}},
     }
 
 
@@ -89,3 +91,58 @@ def test_symlinked_plan_and_files_do_not_escape(tmp_path):
     (plans / "example").mkdir()
     (plans / "example" / "plan.yml").symlink_to(outside / "plan.yml")
     assert build_plan_detail(tmp_path, "example")["intent"] == ""
+
+
+def test_run_details_are_scoped(tmp_path, monkeypatch):
+    from snodo.web import plan_detail
+
+    write_plan(tmp_path, intent_ref="int_123abc")
+    runs = {
+        "a": [{"started_at": 100, "completed_at": 150, "status": "done"},
+              {"started_at": 1010, "completed_at": 1100, "status": "done"}],
+        "b": [{"started_at": 1020, "completed_at": 1200, "status": "done"}],
+    }
+    monkeypatch.setattr(plan_detail, "read_task_runs", lambda project, task: runs.get(task, []))
+    def audit(project, name, task_ids, since=None, until=None, limit=2000):
+        events = [{"type": "plan_run", "t": 1000}, {"type": "dispatch", "t": 1050}]
+        return [event for event in events if (since is None or event["t"] >= since)
+                and (until is None or event["t"] <= until)]
+    monkeypatch.setattr(plan_detail, "read_plan_events", audit)
+    siblings = {"intent_known": True, "siblings": [{"name": "other"}]}
+    monkeypatch.setattr(plan_detail, "sibling_plans", lambda *args: siblings)
+    detail = build_plan_detail(tmp_path, "example")
+    assert detail["run_window"] == {"start": 700, "end": 1200}
+    assert detail["tasks"]["a"]["runs"] == runs["a"][1:]
+    assert detail["tasks"]["b"]["runs"] == runs["b"]
+    assert len(detail["events"]) == 2
+    assert detail["siblings"] == siblings
+
+
+@pytest.mark.parametrize("failed", ["read_task_runs", "read_plan_events", "sibling_plans"])
+def test_reader_failure_is_isolated(tmp_path, monkeypatch, failed):
+    from snodo.web import plan_detail
+
+    write_plan(tmp_path)
+    monkeypatch.setattr(plan_detail, "read_task_runs", lambda *args: [
+        {"started_at": 1000, "completed_at": 1100, "status": "done"}])
+    monkeypatch.setattr(plan_detail, "read_plan_events", lambda *args, **kwargs: [
+        {"type": "plan_run", "t": 1000}])
+    monkeypatch.setattr(plan_detail, "sibling_plans", lambda *args: {"intent_known": True, "siblings": [1]})
+    def fail(*args, **kwargs):
+        raise OSError("unavailable")
+    monkeypatch.setattr(plan_detail, failed, fail)
+    detail = build_plan_detail(tmp_path, "example")
+    assert bool(detail["tasks"]["a"]["runs"]) == (failed != "read_task_runs")
+    assert bool(detail["events"]) == (failed != "read_plan_events")
+    assert bool(detail["siblings"]["siblings"]) == (failed != "sibling_plans")
+
+
+def test_running_and_fallback_start(tmp_path, monkeypatch):
+    from snodo.web import plan_detail
+
+    directory = write_plan(tmp_path)
+    (directory / "status.json").write_text(json.dumps({"tasks": {"a": "in_progress"}}))
+    monkeypatch.setattr(plan_detail, "read_task_runs", lambda *args: [
+        {"started_at": 1000, "completed_at": None, "status": "in_progress"}])
+    detail = build_plan_detail(tmp_path, "example")
+    assert detail["run_window"] == {"start": 700, "end": None}
