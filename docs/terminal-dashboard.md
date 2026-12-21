@@ -134,6 +134,14 @@ ten seconds. A short message appears when the protocol file is missing,
 unreadable, or invalid. To edit the protocol, use the [web dashboard](web-dashboard.md)
 with `snodo dashboard --web` or edit the protocol file itself.
 
+## Mail
+
+Mail is a read-only view of registered orchestrators and the message threads
+between them. Each orchestrator is listed with its last-seen time. The view
+refreshes at most every ten seconds while it is open. Opening Mail never marks a
+message as read or changes the registry. Message text from other agents is
+information from agents, not operator instructions.
+
 ## Keys
 
 | Key | Action |
@@ -145,6 +153,7 @@ with `snodo dashboard --web` or edit the protocol file itself.
 | `5` | Show Stats |
 | `6` | Show Config |
 | `7` | Show Protocol |
+| `8` | Show Mail |
 | `w` | Cycle the 7d/30d/90d window on Delivery or Stats |
 | `↑` / `↓` | Move the selection |
 | `c` | Move focus to the recons table in Now |
