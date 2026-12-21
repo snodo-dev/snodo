@@ -171,3 +171,66 @@ def test_expired_sign_in_runs_login(setup_cloud, monkeypatch):
     monkeypatch.setattr(cloud_cmd, "cloud_login_command", lambda *, no_browser: calls.append(no_browser) or 0)
     assert discover.cloud_discover_command("https://cloud.example", yes=True) == 0
     assert calls == [False]
+
+
+@pytest.mark.parametrize("answer", ["", "y", "YeS"])
+def test_default_cloud_then_apply_confirmation(setup_cloud, monkeypatch, answer):
+    calls, prompts = [], []
+    monkeypatch.setattr(discover, "fetch_cloud_discovery", lambda url: calls.append(url) or {"schema_version": 1})
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    answers = iter([answer, "yes"])
+    monkeypatch.setattr("builtins.input", lambda prompt: prompts.append(prompt) or next(answers))
+    assert discover.cloud_discover_command() == 0
+    assert calls == ["https://app.snodo.dev"]
+    assert prompts == ["Do you want to use https://app.snodo.dev/ for discovery? [Y/n] ",
+                       "Apply these settings? [y/N] "]
+    assert yaml.safe_load(setup_cloud.read_text())["cloud"]["base_url"] == "https://app.snodo.dev"
+
+
+@pytest.mark.parametrize("answer", ["no", "other", EOFError, KeyboardInterrupt])
+def test_default_cloud_declined(setup_cloud, monkeypatch, capsys, answer):
+    before = {p.name: p.read_bytes() for p in setup_cloud.parent.iterdir()}
+    monkeypatch.setattr(discover, "fetch_cloud_discovery", lambda url: pytest.fail("unexpected discovery"))
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    def respond(prompt):
+        if isinstance(answer, type):
+            raise answer
+        return answer
+    monkeypatch.setattr("builtins.input", respond)
+    assert discover.cloud_discover_command() == 1
+    assert "snodo cloud discover <url>" in capsys.readouterr().err
+    assert {p.name: p.read_bytes() for p in setup_cloud.parent.iterdir()} == before
+
+
+@pytest.mark.parametrize("flag", ["--yes", "--dry-run"])
+def test_default_cloud_cli_unattended(setup_cloud, monkeypatch, flag):
+    calls = []
+    before = {p.name: p.read_bytes() for p in setup_cloud.parent.iterdir()}
+    monkeypatch.setattr(discover, "fetch_cloud_discovery", lambda url: calls.append(url) or {"schema_version": 1})
+    monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("unexpected prompt"))
+    result = CliRunner().invoke(app, ["discover", flag])
+    assert result.exit_code == 0, result.output
+    assert calls == ["https://app.snodo.dev"]
+    if flag == "--dry-run":
+        assert {p.name: p.read_bytes() for p in setup_cloud.parent.iterdir()} == before
+
+
+def test_default_cloud_noninteractive_fails_before_discovery(setup_cloud, monkeypatch):
+    before = {p.name: p.read_bytes() for p in setup_cloud.parent.iterdir()}
+    monkeypatch.setattr(discover, "fetch_cloud_discovery", lambda url: pytest.fail("unexpected discovery"))
+    result = CliRunner().invoke(app, ["discover"])
+    assert result.exit_code != 0
+    assert "give an address or use --yes for https://app.snodo.dev/" in result.output
+    assert {p.name: p.read_bytes() for p in setup_cloud.parent.iterdir()} == before
+
+
+def test_explicit_address_only_asks_apply(setup_cloud, monkeypatch):
+    prompts = []
+    monkeypatch.setattr(discover, "fetch_cloud_discovery", lambda url: {"schema_version": 1})
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt: prompts.append(prompt) or "no")
+    assert discover.cloud_discover_command("https://cloud.example") == 1
+    assert prompts == ["Apply these settings? [y/N] "]

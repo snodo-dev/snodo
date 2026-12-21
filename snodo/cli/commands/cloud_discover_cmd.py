@@ -1,6 +1,7 @@
 """Discover and confirm a cloud deployment's public service settings."""
 
 import sys
+from typing import Optional
 
 import typer
 
@@ -11,6 +12,7 @@ from snodo.config import ConfigManager
 from snodo.infrastructure.cloud_discovery_client import CloudDiscoveryError, fetch_cloud_discovery
 from snodo.version import __version__
 
+_DEFAULT_CLOUD = "https://app.snodo.dev/"
 _SERVICES = (
     ("API", "base_url"), ("lease", "lease_url"),
     ("liveness", "liveness_url"), ("models", "models_url"),
@@ -19,9 +21,22 @@ _SERVICES = (
 
 
 def cloud_discover_command(
-    url: str, *, yes: bool = False, dry_run: bool = False, no_browser: bool = False,
+    url: Optional[str] = None, *, yes: bool = False, dry_run: bool = False, no_browser: bool = False,
 ) -> int:
     """Preview discovery settings and apply them only with confirmation."""
+    if url is None:
+        if not (yes or dry_run):
+            if not (sys.stdin.isatty() and sys.stdout.isatty()):
+                print(f"Error: give an address or use --yes for {_DEFAULT_CLOUD}", file=sys.stderr)
+                return 1
+            try:
+                answer = input(f"Do you want to use {_DEFAULT_CLOUD} for discovery? [Y/n] ").strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                answer = None
+            if answer not in {"", "y", "yes"}:
+                print("Cancelled; nothing was written. `snodo cloud discover <url>` discovers another deployment.", file=sys.stderr)
+                return 1
+        url = _DEFAULT_CLOUD
     address, error = validate_url(url, "<url>")
     if error:
         print(f"Error: {error}", file=sys.stderr)
@@ -114,7 +129,7 @@ def cloud_discover_command(
 
 
 def cloud_discover(
-    url: str = typer.Argument(..., help="Cloud deployment address"),
+    url: Optional[str] = typer.Argument(None, help="Cloud deployment address; defaults to the snodo cloud"),
     yes: bool = typer.Option(False, "--yes", help="Apply without asking for confirmation"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Preview without writing"),
     no_browser: bool = typer.Option(False, "--no-browser", help="Sign in without opening a browser"),
