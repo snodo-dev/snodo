@@ -1,0 +1,33 @@
+{
+  "tasks": {
+    "1.1_loopback-http": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6a324a73d7c79e16"
+    },
+    "1.2_login-hint": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0016adde4f253361"
+    },
+    "1.3_oauth-docs": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "828997c963f0b15a"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "646250d7b2868d77"
+    }
+  },
+  "integration": {
+    "branch": "plan/cloud-loopback-oauth/integration",
+    "base_sha": "707374629413bd516b3d4319aa9a1f80163af611",
+    "base_branch": "main"
+  }
+}

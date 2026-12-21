@@ -1,0 +1,18 @@
+intent: Let `snodo cloud login` sign in to a cloud running on the same machine (http://localhost,
+  127.0.0.1 or [::1]) so a local cloud can be tested end to end. The OAuth client
+  keeps requiring HTTPS for every other host, and accepts plain http only when the
+  sign-in server itself is on a loopback address, the same rule `snodo cloud set-base-url`
+  already applies to service URLs.
+name: cloud-loopback-oauth
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_loopback-http
+  - 1.2_login-hint
+  - 1.3_oauth-docs
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog
