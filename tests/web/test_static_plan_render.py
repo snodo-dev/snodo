@@ -1,0 +1,75 @@
+"""Exercise the standalone plan renderer with the bundled D3 selection."""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+STATIC = Path(__file__).parents[2] / "snodo/web/static"
+NODE = shutil.which("node")
+
+
+def test_safe_standalone_script():
+    source = (STATIC / "plan-render.js").read_text()
+    for forbidden in ("innerHTML", "outerHTML", "insertAdjacentHTML", "http://", "https://"):
+        assert forbidden not in source
+    assert ".text(" in source or "textContent" in source
+    assert "window.snodoPlan.render = { create }" in source
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is not installed")
+@pytest.mark.parametrize("detail", [
+    {},
+    {"name": "chosen", "siblings": {"siblings": [{"name": "other"}]},
+     "waves": [{"id": 1, "tasks": ["a"]}],
+     "tasks": {"a": {"status": "done", "runs": [{"started_at": 1, "completed_at": 4}]}},
+     "events": [{"type": "dispatch", "task": "a", "coder": "c", "t": 1},
+                {"type": "validate", "task": "a", "validators": ["v"], "t": 3},
+                {"type": "task_merged", "task": "a", "t": 4}]},
+])
+def test_render_at_start_and_end(detail):
+    harness = r"""
+    const fs = require('fs'), vm = require('vm'), assert = require('assert');
+    class Element {
+      constructor(tag, doc) { this.tag = tag; this.ownerDocument = doc; this.namespaceURI = 'svg';
+        this.children = []; this.attrs = {}; this.style = {setProperty(){}, removeProperty(){}};
+        this.listeners = {}; this.parentNode = null; }
+      insertBefore(el, next) { if (el.parentNode) el.parentNode.removeChild(el);
+        const i = this.children.indexOf(next); this.children.splice(i < 0 ? this.children.length : i, 0, el);
+        el.parentNode = this; return el; }
+      appendChild(el) { return this.insertBefore(el, null); }
+      removeChild(el) { this.children.splice(this.children.indexOf(el), 1); el.parentNode = null; }
+      setAttribute(k,v) { this.attrs[k] = String(v); }
+      removeAttribute(k) { delete this.attrs[k]; }
+      addEventListener(k, fn) { this.listeners[k] = fn; }
+      removeEventListener(k) { delete this.listeners[k]; }
+      compareDocumentPosition(other) { return this.parentNode.children.indexOf(this) < this.parentNode.children.indexOf(other) ? 4 : 2; }
+      querySelectorAll(selector) { const [tag, cls] = selector.split('.'); let result = [];
+        for (const child of this.children) { if ((!tag || child.tag === tag) && (!cls || (child.attrs.class || '').split(' ').includes(cls))) result.push(child);
+          result = result.concat(child.querySelectorAll(selector)); } return result; }
+      querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+    }
+    const document = {createElementNS(ns, tag) { return new Element(tag, document); },
+      createElement(tag) { return new Element(tag, document); }};
+    document.documentElement = new Element('html', document);
+    const context = {window: {}, document, console}; vm.createContext(context);
+    for (const name of ['plan-d3.js', 'plan-layout.js', 'plan-timeline.js', 'plan-render.js'])
+      vm.runInContext(fs.readFileSync(process.argv[1] + '/' + name, 'utf8'), context);
+    const detail = JSON.parse(process.argv[2]);
+    const layout = context.window.snodoPlan.layout.build(detail);
+    const timeline = context.window.snodoPlan.timeline.build(detail);
+    const host = new Element('div', document); let selected;
+    const scene = context.window.snodoPlan.render.create(host, layout, timeline, {onSelectPlan: n => selected = n});
+    scene.draw(0); assert.equal(host.querySelector('p').textContent, 'Intent');
+    scene.draw(timeline.duration);
+    if (timeline.rail) { assert.equal(host.querySelector('p').textContent, 'Delivered');
+      assert.equal(host.querySelector('text.check').textContent, '✓'); }
+    const sibling = host.querySelectorAll('g').find(n => n.attrs.tabindex === '0');
+    if (sibling) { sibling.listeners.click.call(sibling, {}); assert.equal(selected, 'other');
+      sibling.listeners.keydown.call(sibling, {key:' ', preventDefault(){}}); assert.equal(selected, 'other'); }
+    scene.draw(0); assert.equal(host.querySelector('p').textContent, 'Intent');
+    scene.destroy(); assert.equal(host.children.length, 0);
+    """
+    subprocess.run([NODE, "-e", harness, str(STATIC), json.dumps(detail)],
+                   check=True, text=True)
