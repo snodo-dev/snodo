@@ -111,6 +111,7 @@
       <button type="button" data-view="stats" data-hash="#/stats">Stats</button>
       <button type="button" data-view="gates" data-hash="#/gates">Gates</button>
       <button type="button" data-view="plans" data-hash="#/plans">Plans</button>
+      <button type="button" data-view="mail" data-hash="#/mail">Mail</button>
       <button type="button" data-view="protocol" data-hash="#/protocol">Protocol</button>
       <button type="button" data-view="config" data-hash="#/config">Config</button>
       <button type="button" data-view="chat" data-hash="#/chat" title="Dispatch (experimental)">Dispatch</button>
@@ -125,6 +126,7 @@
     <section class="view" id="view-stats" aria-label="Stats" hidden></section>
     <section class="view" id="view-gates" aria-label="Gates" hidden></section>
     <section class="view" id="view-plans" aria-label="Plans" hidden></section>
+    <section class="view" id="view-mail" aria-label="Mail" hidden></section>
     <section class="view" id="protocol-view" aria-label="Protocol" hidden></section>
     <section class="view" id="view-config" aria-label="Config" hidden></section>
     <section class="view" id="view-chat" aria-label="Dispatch" hidden></section>
@@ -138,7 +140,7 @@
   <script src="/static/protocol-savebar.js"></script>
   <script>
     (() => {
-      const names = ["now", "delivery", "stats", "gates", "plans", "protocol", "config"];
+      const names = ["now", "delivery", "stats", "gates", "plans", "mail", "protocol", "config"];
       names.push("chat");
       const loaded = new Set(["protocol"]);
       const failed = new Set();
