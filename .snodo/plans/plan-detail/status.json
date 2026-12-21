@@ -1,0 +1,57 @@
+{
+  "tasks": {
+    "1.1_plan-base": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0e918a8098e5dd12"
+    },
+    "1.2_task-runs": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0384784342339d31"
+    },
+    "1.3_plan-events": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "901c0e4bc8bfdfc8"
+    },
+    "1.4_plan-siblings": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "33fbe12ca804ec79"
+    },
+    "2.1_plan-assemble": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "946e318e85f17c8e"
+    },
+    "2.2_plan-route": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "70b4381068b444ad"
+    },
+    "3.1_plan-wiring": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "730a8f01183571a8"
+    },
+    "4.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "96f2dac38a103fd7"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-detail/integration",
+    "base_sha": "11378b6f64b3ca96fe36fc8eaa6ad08ca22daaff",
+    "base_branch": "main"
+  }
+}

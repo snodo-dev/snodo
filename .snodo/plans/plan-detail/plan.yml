@@ -1,0 +1,33 @@
+intent: 'The web dashboard can return the full picture of one plan as JSON, read-only,
+  so that a plan view can show and replay how it ran: the intent behind it, the other
+  plans of the same intent, its waves and tasks with start and end times and earlier
+  attempts, the audit events of its run (dispatch, validation, merges with the merge
+  commit), its integration branch and whether it reached main. Task ids repeat between
+  plans, so records from other plans that used the same task id are never shown as
+  this plan''s.'
+intent_ref: int_1a28f6
+name: plan-detail
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_plan-base
+  - 1.2_task-runs
+  - 1.3_plan-events
+  - 1.4_plan-siblings
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_plan-assemble
+  - 2.2_plan-route
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_plan-wiring
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog
