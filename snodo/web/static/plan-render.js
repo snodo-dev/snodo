@@ -5,6 +5,9 @@
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const progress = (t, start, end) => start == null ? 0 :
     end == null || end <= start ? (t >= start ? 1 : 0) : clamp((t - start) / (end - start));
+  // Layout owns box widths; this fallback supports older layout producers.
+  const boxWidth = (n) => n.w == null ? Math.max(90, Math.min(210, (n.label || "").length * 6.2 + 24)) : n.w;
+  const MIN_WIDTH_RATIO = 0.75;
   const colors = {
     text: "var(--text, #202938)", muted: "var(--muted, #667085)",
     surface: "var(--surface, #ffffff)", line: "var(--border, #98a2b3)",
@@ -23,7 +26,7 @@
       .attr("viewBox", "0 0 " + layout.width + " " + layout.height)
       .attr("width", "100%").attr("height", "auto")
       .attr("role", "img").attr("aria-label", "Plan graph: " + (plan ? plan.planName : "Plan"))
-      .style("display", "block");
+      .style("display", "block").style("min-width", (layout.width * MIN_WIDTH_RATIO) + "px");
     const edgeLayer = svg.append("g").attr("fill", "none");
     const main = nodes.find((n) => n.kind === "main");
     if (main) edgeLayer.append("line").attr("x1", 20).attr("x2", layout.width - 20)
@@ -42,13 +45,14 @@
         }
       });
     const boxes = node.filter((n) => !["agent", "merge", "main"].includes(n.kind));
-    boxes.append("rect").attr("x", -45).attr("y", -17).attr("width", 90).attr("height", 34)
+    boxes.append("rect").attr("x", (n) => -boxWidth(n) / 2).attr("y", -17).attr("width", boxWidth).attr("height", 34)
       .attr("rx", 9).attr("fill", colors.surface).attr("stroke", colors.accent)
       .attr("stroke-width", (n) => n.selected ? 3 : 1.5);
     boxes.append("text").attr("text-anchor", "middle").attr("y", 4)
       .attr("fill", colors.text).attr("font-size", 10).text((n) => n.label);
+    boxes.filter((n) => n.title != null).append("title").text((n) => n.title);
     const agents = node.filter((n) => n.kind === "agent");
-    agents.append("circle").attr("r", 12).attr("fill", colors.surface).attr("stroke", colors.line).attr("stroke-width", 3);
+    agents.append("circle").attr("class", "agent-body").attr("r", 12).attr("fill", colors.surface).attr("stroke", colors.line).attr("stroke-width", 3);
     agents.append("circle").attr("class", "progress").attr("r", 12).attr("fill", "none")
       .attr("stroke", colors.accent).attr("stroke-width", 3).attr("transform", "rotate(-90)");
     agents.append("text").attr("text-anchor", "middle").attr("y", 4).attr("font-size", 10)
@@ -88,18 +92,10 @@
       };
       const delivered = timeline.rail && timeline.rail.at != null && t >= timeline.rail.at;
       node.attr("opacity", (n) => appear(n) * (n.clickable ? 0.6 : 1))
-        .attr("transform", (n) => {
-          let x = n.x, y = n.y, scale = 0.65 + 0.35 * appear(n);
-          if (n.kind === "agent") {
-            const a = agentFor(n), task = taskFor(n);
-            const target = nodes.find((m) => m.kind === "merge" && m.taskId === n.taskId);
-            if (target && task.mergeAt != null && a.end != null) {
-              const p = progress(t, a.end, Math.max(a.end, task.mergeAt));
-              x += (target.x - x) * p; y += (target.y - y) * p; scale *= 1 - 0.5 * p;
-            }
-          }
-          return "translate(" + x + "," + y + ") scale(" + scale + ")";
-        });
+        .attr("transform", (n) => "translate(" + n.x + "," + n.y + ") scale(" + (0.65 + 0.35 * appear(n)) + ")");
+      const finished = (n) => agentFor(n).end != null && t >= agentFor(n).end;
+      agents.select("circle.agent-body").attr("fill", (n) => finished(n) ? colors.accent : colors.surface);
+      agents.select("circle.progress").attr("opacity", (n) => finished(n) ? 0 : 1);
       agents.select("circle.progress").attr("stroke-dasharray", (n) => {
         const a = agentFor(n), circumference = 2 * Math.PI * 12;
         return (circumference * progress(t, a.start, a.end)) + " " + circumference;
@@ -114,6 +110,20 @@
       edge.attr("d", (e) => {
         const a = byId.get(e.from), b = byId.get(e.to);
         if (!a || !b) return "";
+        if (a.kind === "agent" && b.kind === "merge") {
+          const agent = agentFor(a), task = taskFor(a);
+          const p = agent.end == null || task.mergeAt == null ? 0 : progress(t, agent.end, task.mergeAt);
+          return "M" + a.x + "," + a.y + "L" + (a.x + (b.x - a.x) * p) + "," + (a.y + (b.y - a.y) * p);
+        }
+        if (a.kind === "wave" && b.kind === "task") {
+          return "M" + a.x + "," + (a.y + 17) + "V" + b.y + "H" + (b.x - boxWidth(b) / 2);
+        }
+        if (a.kind === "merge" && (b.kind === "wave" || b.kind === "integration")) {
+          const endX = b.kind === "integration" ? b.x - boxWidth(b) / 2 : b.x;
+          const endY = b.kind === "wave" ? b.y + 17 : b.y;
+          const channel = (a.x + endX) / 2;
+          return "M" + a.x + "," + a.y + "H" + channel + "V" + endY + "H" + endX;
+        }
         const p = appear(b);
         return "M" + a.x + "," + a.y + "L" + (a.x + (b.x - a.x) * p) + "," + (a.y + (b.y - a.y) * p);
       }).attr("opacity", (e) => {

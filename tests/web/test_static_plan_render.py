@@ -19,6 +19,7 @@ def test_safe_standalone_script():
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is not installed")
+@pytest.mark.parametrize("explicit_width", [False, True])
 @pytest.mark.parametrize("detail", [
     {},
     {"name": "chosen", "siblings": {"siblings": [{"name": "other"}]},
@@ -28,12 +29,12 @@ def test_safe_standalone_script():
                 {"type": "validate", "task": "a", "validators": ["v"], "t": 3},
                 {"type": "task_merged", "task": "a", "t": 4}]},
 ])
-def test_render_at_start_and_end(detail):
+def test_render_at_start_and_end(detail, explicit_width):
     harness = r"""
     const fs = require('fs'), vm = require('vm'), assert = require('assert');
     class Element {
       constructor(tag, doc) { this.tag = tag; this.ownerDocument = doc; this.namespaceURI = 'svg';
-        this.children = []; this.attrs = {}; this.style = {setProperty(){}, removeProperty(){}};
+        this.children = []; this.attrs = {}; this.style = {setProperty(k,v){this[k]=v;}, removeProperty(k){delete this[k];}};
         this.listeners = {}; this.parentNode = null; }
       insertBefore(el, next) { if (el.parentNode) el.parentNode.removeChild(el);
         const i = this.children.indexOf(next); this.children.splice(i < 0 ? this.children.length : i, 0, el);
@@ -59,10 +60,29 @@ def test_render_at_start_and_end(detail):
     const detail = JSON.parse(process.argv[2]);
     const layout = context.window.snodoPlan.layout.build(detail);
     const timeline = context.window.snodoPlan.timeline.build(detail);
+    if (process.argv[3] === 'true') {
+      for (const n of layout.nodes.filter(n => !['agent', 'merge', 'main'].includes(n.kind))) {
+        n.w = 154; n.title = 'Full ' + n.label;
+      }
+    }
     const host = new Element('div', document); let selected;
     const scene = context.window.snodoPlan.render.create(host, layout, timeline, {onSelectPlan: n => selected = n});
     scene.draw(0); assert.equal(host.querySelector('p').textContent, 'Intent');
     scene.draw(timeline.duration);
+    assert.equal(host.querySelector('svg').style['min-width'], (layout.width * 0.75) + 'px');
+    for (const group of host.querySelectorAll('g').filter(g => g.__data__ && g.attrs.class && g.attrs.class.startsWith('plan-node '))) {
+      const n = group.__data__;
+      if (n.kind === 'agent') {
+        assert.ok(group.attrs.transform.startsWith(`translate(${n.x},${n.y}) `));
+      } else if (!['merge', 'main'].includes(n.kind)) {
+        const width = n.w == null ? Math.max(90, Math.min(210, n.label.length * 6.2 + 24)) : n.w;
+        const rect = group.querySelector('rect');
+        assert.equal(Number(rect.attrs.width), width);
+        assert.equal(Number(rect.attrs.x), -width / 2);
+        assert.equal(group.querySelector('text').textContent, n.label);
+        if (n.title != null) assert.equal(group.querySelector('title').textContent, n.title);
+      }
+    }
     if (timeline.rail) { assert.equal(host.querySelector('p').textContent, 'Delivered');
       assert.equal(host.querySelector('text.check').textContent, '✓'); }
     const sibling = host.querySelectorAll('g').find(n => n.attrs.tabindex === '0');
@@ -71,5 +91,5 @@ def test_render_at_start_and_end(detail):
     scene.draw(0); assert.equal(host.querySelector('p').textContent, 'Intent');
     scene.destroy(); assert.equal(host.children.length, 0);
     """
-    subprocess.run([NODE, "-e", harness, str(STATIC), json.dumps(detail)],
+    subprocess.run([NODE, "-e", harness, str(STATIC), json.dumps(detail), json.dumps(explicit_width)],
                    check=True, text=True)
