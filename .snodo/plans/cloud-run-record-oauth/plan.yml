@@ -1,0 +1,14 @@
+intent: Let run records reach the cloud for a user who signed in with `snodo cloud
+  login`. Sending a run record today needs a stored API key and silently does nothing
+  for an OAuth-only user, although audit sync already accepts either sign-in.
+name: cloud-run-record-oauth
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_run-record-credential
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog
