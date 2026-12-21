@@ -601,7 +601,7 @@ Older `llm.wave.max_tokens` and `llm.wave.temperature` keys are migrated to
 | `cloud.base_url` | unset | Base URL for a cloud deployment. Each service uses its own configured key first, then this base where applicable, then its default. |
 | `cloud.api_url` | `https://api.snodo.dev` | Audit ingest URL; takes precedence over `cloud.base_url`. |
 | `cloud.tunnel_api_url` | `https://app.snodo.dev` | Cloud app base for tunnel provisioning; independent of `api_url`. |
-| `cloud.oauth_metadata_url` | `https://mcp-auth.snodo.dev/.well-known/oauth-authorization-server` | HTTPS OAuth authorization-server metadata URL. |
+| `cloud.oauth_metadata_url` | `https://mcp-auth.snodo.dev/.well-known/oauth-authorization-server` | HTTPS OAuth authorization-server metadata URL; HTTP is accepted for loopback addresses. |
 | `cloud.sync_enabled` | `false` | Enable cloud audit sync when an API key or OAuth login is available. |
 | `cloud.liveness_interval_seconds` | `60` | Liveness push cadence/throttle in seconds; non-positive or unreadable values use 60. |
 | `cloud.liveness_url` / `cloud.liveness_api_url` | Derived from `api_url` | Optional equivalent override for the liveness app base. A trailing `/v1` is removed. |
@@ -666,7 +666,9 @@ the force option explicitly retries refused sessions.
 
 Start with `snodo cloud discover <url>`. Without an address, the command offers
 https://app.snodo.dev/ for discovery. Give the address of a self-hosted
-deployment to discover it. It fetches the deployment's
+deployment to discover it. A cloud running on this machine, such as one started
+for local testing at `http://localhost`, can be signed in to over HTTP. Clouds on
+other hosts need HTTPS. It fetches the deployment's
 `/.well-known/snodo-configuration` discovery document, previews the service
 settings and configuration changes, and asks `Apply these settings? [y/N]`.
 Services the deployment does not offer are left unset. The community edition
