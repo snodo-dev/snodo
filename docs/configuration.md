@@ -661,6 +661,8 @@ while a run is executing. `snodo cloud status` reports per-session pending
 counts and the last sync error. If a session is marked as refused/blocked,
 `snodo cloud status` directs you to retry with `snodo cloud sync --all --force`;
 the force option explicitly retries refused sessions.
+`snodo cloud sync` works with either an API key or OAuth login. Sessions that
+used the mock coder are left out unless `--include-mock` is given.
 
 ### Self-hosted cloud
 
