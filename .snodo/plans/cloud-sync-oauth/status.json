@@ -13,7 +13,7 @@
       "spec_hash": "9e24f09f0bd1e834"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "78555ba147f07cd9"
@@ -21,7 +21,7 @@
   },
   "integration": {
     "branch": "plan/cloud-sync-oauth/integration",
-    "base_sha": "591b872f69675235a2ca19b02a69b993793b61cf",
+    "base_sha": "a63c4528b0260e66778bf0d42c673e9a9ece7a37",
     "base_branch": "main"
   }
 }
