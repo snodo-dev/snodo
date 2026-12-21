@@ -7,6 +7,7 @@ import yaml
 from typer.testing import CliRunner
 
 from snodo.cli.commands import cloud_discover_cmd as discover
+from snodo.cli.commands import cloud_cmd
 from snodo.cli.commands.cloud_cmd import app
 from snodo.infrastructure.cloud_discovery_client import CloudDiscoveryError
 
@@ -14,6 +15,7 @@ from snodo.infrastructure.cloud_discovery_client import CloudDiscoveryError
 @pytest.fixture
 def setup_cloud(tmp_path, monkeypatch):
     monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", lambda *, no_browser: pytest.fail("unexpected sign-in"))
     path = tmp_path / "config.yml"
     path.write_text(yaml.safe_dump({"cloud": {
         "api_url": "https://old.example", "models_url": "https://old.example/models",
@@ -34,6 +36,8 @@ def full_document():
 
 def test_confirm_full_document(setup_cloud, monkeypatch, capsys):
     doc = full_document()
+    calls = []
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", lambda *, no_browser: calls.append(no_browser) or 0)
     monkeypatch.setattr(discover, "fetch_cloud_discovery", lambda url: doc)
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
     monkeypatch.setattr("sys.stdout.isatty", lambda: True)
@@ -48,7 +52,8 @@ def test_confirm_full_document(setup_cloud, monkeypatch, capsys):
     assert "Edition: enterprise" in out and "Version: 2.0" in out
     assert all(doc[key] in out for key in doc if key.endswith("_url"))
     assert "sign-in and recorded sync refusals will be cleared" in out
-    assert "snodo cloud login" in out and "secret" not in out
+    assert calls == [False]
+    assert "snodo cloud login" not in out and "secret" not in out
 
 
 def test_partial_yes_replaces(setup_cloud, monkeypatch, capsys):
@@ -58,7 +63,9 @@ def test_partial_yes_replaces(setup_cloud, monkeypatch, capsys):
     cloud = yaml.safe_load(setup_cloud.read_text())["cloud"]
     assert cloud["base_url"] == "https://cloud.example"
     assert not {"api_url", "models_url", "tunnel_api_url"} & cloud.keys()
-    assert "models: not offered by this cloud" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "models: not offered by this cloud" in out
+    assert "Sign-in is not available" in out and "snodo cloud connect <key>" in out
 
 
 @pytest.mark.parametrize("answer", ["n", "", "no"])
@@ -117,4 +124,50 @@ def test_cli_returns_failure_and_registers_flags(setup_cloud, monkeypatch):
     result = CliRunner().invoke(app, ["discover", "https://cloud.example", "--yes"])
     assert result.exit_code == 1 and "missing schema_version" in result.output
     result = CliRunner().invoke(app, ["discover", "--help"])
-    assert result.exit_code == 0 and "--dry-run" in result.output and "--yes" in result.output
+    assert result.exit_code == 0 and "--dry-run" in result.output and "--yes" in result.output and "--no-browser" in result.output
+
+
+@pytest.mark.parametrize("no_browser", [False, True])
+def test_login_after_store(setup_cloud, monkeypatch, no_browser):
+    monkeypatch.setattr(discover, "fetch_cloud_discovery", lambda url: full_document())
+    calls = []
+    def login(*, no_browser):
+        assert yaml.safe_load(setup_cloud.read_text())["cloud"]["base_url"] == full_document()["base_url"]
+        calls.append(no_browser)
+        return 0
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", login)
+    args = ["discover", "https://cloud.example", "--yes"]
+    if no_browser:
+        args.append("--no-browser")
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0
+    assert calls == [no_browser]
+    assert "snodo cloud login" not in result.output
+
+
+def test_failed_login_preserves_settings(setup_cloud, monkeypatch, capsys):
+    monkeypatch.setattr(discover, "fetch_cloud_discovery", lambda url: full_document())
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", lambda *, no_browser: 1)
+    assert discover.cloud_discover_command("https://cloud.example", yes=True) == 1
+    assert yaml.safe_load(setup_cloud.read_text())["cloud"]["base_url"] == full_document()["base_url"]
+    assert "settings were stored" in capsys.readouterr().err
+
+
+def test_unchanged_signed_in_skips_login(setup_cloud, monkeypatch, capsys):
+    doc = full_document()
+    setup_cloud.write_text(yaml.safe_dump({"cloud": {k: v for k, v in doc.items() if k.endswith("_url")}}))
+    (setup_cloud.parent / "cloud_oauth.json").write_text(json.dumps({"access_token": "secret", "expires_at": 4102444800}))
+    monkeypatch.setattr(discover, "fetch_cloud_discovery", lambda url: doc)
+    assert discover.cloud_discover_command("https://cloud.example", yes=True) == 0
+    assert "Already signed in" in capsys.readouterr().out
+
+
+def test_expired_sign_in_runs_login(setup_cloud, monkeypatch):
+    doc = full_document()
+    setup_cloud.write_text(yaml.safe_dump({"cloud": {k: v for k, v in doc.items() if k.endswith("_url")}}))
+    (setup_cloud.parent / "cloud_oauth.json").write_text(json.dumps({"access_token": "secret", "expires_at": 1}))
+    monkeypatch.setattr(discover, "fetch_cloud_discovery", lambda url: doc)
+    calls = []
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", lambda *, no_browser: calls.append(no_browser) or 0)
+    assert discover.cloud_discover_command("https://cloud.example", yes=True) == 0
+    assert calls == [False]

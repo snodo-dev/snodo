@@ -18,7 +18,9 @@ _SERVICES = (
 )
 
 
-def cloud_discover_command(url: str, *, yes: bool = False, dry_run: bool = False) -> int:
+def cloud_discover_command(
+    url: str, *, yes: bool = False, dry_run: bool = False, no_browser: bool = False,
+) -> int:
     """Preview discovery settings and apply them only with confirmation."""
     address, error = validate_url(url, "<url>")
     if error:
@@ -88,10 +90,26 @@ def cloud_discover_command(url: str, *, yes: bool = False, dry_run: bool = False
             return 1
     result = store_cloud_service_urls(
         settings.pop("base_url"), **settings, replace=True,
-        next_step_hint="run `snodo cloud login` to sign in.",
+        next_step_hint="cloud settings were stored.",
     )
-    if result == 0 and old_api == new_api:
-        print("Run `snodo cloud login` to sign in.")
+    if result:
+        return result
+    if not settings.get("oauth_metadata_url"):
+        print("Sign-in is not available from this cloud. An API key works with `snodo cloud connect <key>`.")
+        return 0
+    if not changes:
+        from snodo.infrastructure.cloud_oauth_store import load_oauth_state
+
+        state = load_oauth_state()
+        if state.access_token and not state.is_expired():
+            print("Already signed in; skipping sign-in.")
+            return 0
+    # cloud_cmd registers this module, so importing its command must be deferred.
+    from snodo.cli.commands.cloud_cmd import cloud_login_command
+
+    result = cloud_login_command(no_browser=no_browser)
+    if result:
+        print("Cloud settings were stored. Run `snodo cloud login` to try signing in again.", file=sys.stderr)
     return result
 
 
@@ -99,8 +117,9 @@ def cloud_discover(
     url: str = typer.Argument(..., help="Cloud deployment address"),
     yes: bool = typer.Option(False, "--yes", help="Apply without asking for confirmation"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Preview without writing"),
+    no_browser: bool = typer.Option(False, "--no-browser", help="Sign in without opening a browser"),
 ):
     """Discover and apply cloud service URLs."""
-    code = cloud_discover_command(url, yes=yes, dry_run=dry_run)
+    code = cloud_discover_command(url, yes=yes, dry_run=dry_run, no_browser=no_browser)
     if code:
         raise typer.Exit(code=code)
