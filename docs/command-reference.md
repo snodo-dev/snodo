@@ -55,6 +55,7 @@ reports the failure and exits with status 1.
 | `snodo models shadow-report` | `--activity <name>` (omit to report all recorded activities), `--json` |
 | `snodo models` | `--provider`/`-p`, `--authenticate`, `--flush`, `--stats`, `--provenance`, `--provenance-limit`, `--check`, `--benchmark[=<provider>/<model>]`, `--benchmark-runs`, `--context-tokens`, `--workload`, `--set-baseline`, `--compare`, `--benchmark-run`, `--validator`, `--model`, `--plan`, `--task`/`--task-id`, `--job`, `--json`, `--id`, `--id-contains`, `--max-output-cost`, `--min-output-cost`, `--max-input-cost`, `--min-context`, `--usage-stats`, `--days`, `--role`; `--check` checks Jev when enabled by the project protocol or user config, and reports when Jev is not enabled |
 | `snodo cloud connect` | `<api_key>` |
+| `snodo cloud discover` | `<url>`, `--yes`, `--dry-run` |
 | `snodo cloud set-base-url` | `<url>`, `--lease-url`, `--liveness-url`, `--models-url`, `--tunnel-api-url`, `--oauth-metadata-url`, `--dry-run` |
 | `snodo cloud login` | `--no-browser` |
 | `snodo cloud logout` | — |
@@ -171,6 +172,8 @@ that take over the terminal are excluded: `dashboard` (full-screen UI),
 disabled unless stderr is a terminal, and when
 `CI` is set, `NO_COLOR` is present, `TERM=dumb`, or running as the MCP server or
 a background job. Set `SNODO_NO_SPINNER=1` to turn it off.
+
+`snodo cloud discover <url>` fetches and previews a deployment’s service settings, then asks before applying them. Use `--yes` to apply without prompting or `--dry-run` to preview only. Services the cloud does not offer are left unset.
 
 `snodo cloud set-base-url <url>` sets `cloud.base_url`, validates the URL and optional service overrides, and prints each resolved service URL with its source. Each service uses its own key, then the base URL where applicable, then its default; models, tunnel and OAuth metadata require explicit values when the resolved ingest URL is custom. Use `--dry-run` to inspect without writing. Changing the resolved ingest URL clears stored sign-in and sync refusals while keeping cursors. Restart running `snodo serve` processes to refresh their links. `snodo cloud status` lists each service URL and source, with set options for missing values. See [self-hosted cloud](configuration.md#self-hosted-cloud).
 

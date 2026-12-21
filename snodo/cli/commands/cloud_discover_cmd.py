@@ -1,0 +1,106 @@
+"""Discover and confirm a cloud deployment's public service settings."""
+
+import sys
+
+import typer
+
+from snodo.cli.commands.cloud_base_url_cmd import store_cloud_service_urls, validate_url
+from snodo.cloud_discovery import DiscoveryError, parse_cloud_discovery
+from snodo.cloud_urls import resolve_cloud_urls
+from snodo.config import ConfigManager
+from snodo.infrastructure.cloud_discovery_client import CloudDiscoveryError, fetch_cloud_discovery
+from snodo.version import __version__
+
+_SERVICES = (
+    ("API", "base_url"), ("lease", "lease_url"),
+    ("liveness", "liveness_url"), ("models", "models_url"),
+    ("tunnel", "tunnel_api_url"), ("OAuth metadata", "oauth_metadata_url"),
+)
+
+
+def cloud_discover_command(url: str, *, yes: bool = False, dry_run: bool = False) -> int:
+    """Preview discovery settings and apply them only with confirmation."""
+    address, error = validate_url(url, "<url>")
+    if error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    try:
+        document = parse_cloud_discovery(fetch_cloud_discovery(address), running_version=__version__)
+    except (CloudDiscoveryError, DiscoveryError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    if document.client_is_older:
+        print(f"Error: this cloud requires snodo {document.min_client_version} or newer; update snodo.", file=sys.stderr)
+        return 1
+
+    settings = document.cloud_config()
+    settings.setdefault("base_url", address)
+    # Check before displaying any document URL, and again in the settings writer.
+    for key, value in settings.items():
+        normalized, error = validate_url(value, key)
+        if error:
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
+        settings[key] = normalized
+
+    manager = ConfigManager()
+    config = manager.load()
+    cloud = config.get("cloud", {})
+    cloud = cloud if isinstance(cloud, dict) else {}
+    previous = dict(cloud)
+    if not manager.config_path.exists():
+        previous.pop("api_url", None)
+        previous.pop("tunnel_api_url", None)
+    updated = dict(previous)
+    for _, key in _SERVICES:
+        updated.pop(key, None)
+    updated.pop("api_url", None)
+    updated.update(settings)
+    old_api = resolve_cloud_urls({"cloud": previous})["ingest"]["url"]
+    new_api = resolve_cloud_urls({"cloud": updated})["ingest"]["url"]
+
+    if document.edition:
+        print(f"Edition: {document.edition}")
+    if document.version:
+        print(f"Version: {document.version}")
+    for label, key in _SERVICES:
+        print(f"{label}: {settings.get(key) or 'not offered by this cloud'}")
+    changes = [key for key in (*[key for _, key in _SERVICES], "api_url")
+               if previous.get(key) != updated.get(key) or (key in previous) != (key in updated)]
+    if changes:
+        print("Configuration changes: " + ", ".join(f"cloud.{key}" for key in changes))
+    else:
+        print("Configuration is unchanged.")
+    if old_api != new_api:
+        print("The stored cloud sign-in and recorded sync refusals will be cleared; sync cursors will be kept.")
+    if dry_run:
+        return 0
+    if not yes:
+        if not (sys.stdin.isatty() and sys.stdout.isatty()):
+            print("Error: confirmation is needed at a terminal; use --yes to apply.", file=sys.stderr)
+            return 1
+        try:
+            answer = input("Apply these settings? [y/N] ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            answer = ""
+        if answer not in {"y", "yes"}:
+            print("Cancelled; nothing was written.", file=sys.stderr)
+            return 1
+    result = store_cloud_service_urls(
+        settings.pop("base_url"), **settings, replace=True,
+        next_step_hint="run `snodo cloud login` to sign in.",
+    )
+    if result == 0 and old_api == new_api:
+        print("Run `snodo cloud login` to sign in.")
+    return result
+
+
+def cloud_discover(
+    url: str = typer.Argument(..., help="Cloud deployment address"),
+    yes: bool = typer.Option(False, "--yes", help="Apply without asking for confirmation"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Preview without writing"),
+):
+    """Discover and apply cloud service URLs."""
+    code = cloud_discover_command(url, yes=yes, dry_run=dry_run)
+    if code:
+        raise typer.Exit(code=code)
