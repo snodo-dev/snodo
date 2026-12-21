@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from snodo.cli.commands import serve_cmd
+from snodo.cli.commands.serve_tunnel_url import get_cloud_tunnel_api_url
 from snodo.config import ConfigManager, DEFAULT_TUNNEL_API_URL
 
 
@@ -27,9 +28,22 @@ def test_custom_deployment_without_tunnel_url_refuses_before_http(operation):
             else:
                 serve_cmd._deprovision_tunnel("secret", "project-tunnel.snodo.dev")
 
+    assert "no tunnel service configured" in str(exc.value)
+    assert "snodo serve --tunnel" in str(exc.value)
+    assert "not available" in str(exc.value)
     assert "cloud.tunnel_api_url" in str(exc.value)
+    assert "snodo cloud discover <url>" in str(exc.value)
+    assert "https://" not in str(exc.value)
+    assert "secret" not in str(exc.value)
     assert "snodo cloud set-base-url --tunnel-api-url <url>" in str(exc.value)
     assert requests == []
+
+
+def test_missing_tunnel_url_raises_value_error():
+    config = {"cloud": {"base_url": "https://cloud.custom.test"}}
+    with patch.object(ConfigManager, "load", return_value=config):
+        with pytest.raises(ValueError, match="no tunnel service configured"):
+            get_cloud_tunnel_api_url()
 
 
 @pytest.mark.parametrize(
