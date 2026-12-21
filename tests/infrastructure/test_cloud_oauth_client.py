@@ -1,3 +1,4 @@
+import json
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -128,7 +129,7 @@ def test_register_pkce_authorize_exchange_and_refresh():
     assert '"client_name":"snodo CLI (host-a)"' in requests[-1].read().decode()
     body = requests[-1].read().decode()
     assert 'http://localhost:*' in body
-    assert 'https://mcp-auth.snodo.dev/cli/code' in body
+    assert 'https://auth.example.test/cli/code' in body
     assert requests[-1].headers["User-Agent"] == "snodo/0.19.3"
     assert requests[-1].headers["X-Snodo-Device"] == "host-a"
     verifier = "a" * 43
@@ -164,3 +165,39 @@ def test_network_failure_is_safe():
     with pytest.raises(CloudOAuthError) as exc:
         client.discover()
     assert "secret-value" not in str(exc.value)
+
+
+@pytest.mark.parametrize("endpoint,expected", [
+    ("https://mcp-auth.snodo.dev/authorize?foo=bar", "https://mcp-auth.snodo.dev/cli/code"),
+    ("http://localhost:44551/nested/authorize?foo=bar#fragment", "http://localhost:44551/cli/code"),
+    ("http://[::1]:44551/authorize", "http://[::1]:44551/cli/code"),
+])
+def test_code_redirect_and_registration_use_discovered_origin(endpoint, expected):
+    requests = []
+    payload = {**_metadata(), "authorization_endpoint": endpoint}
+
+    def handler(request):
+        requests.append(request)
+        if request.method == "GET":
+            return httpx.Response(200, json=payload)
+        return httpx.Response(201, json={"client_id": "client-1"})
+
+    client = CloudOAuthClient(
+        {"cloud": {"oauth_metadata_url": "http://localhost:44551/metadata"}},
+        http_client=_transport(handler),
+    )
+    client.discover()
+    assert client.code_redirect_uri() == expected
+    assert len(requests) == 1
+    client.register_client()
+    assert json.loads(requests[-1].read())["redirect_uris"] == ["http://localhost:*", expected]
+    client.register_client("http://localhost:1234/callback")
+    assert json.loads(requests[-1].read())["redirect_uris"] == ["http://localhost:1234/callback"]
+
+
+def test_code_redirect_requires_discovery_without_request():
+    requests = []
+    client = _client_for_metadata("https://remote.example.test/metadata", _metadata(), requests)
+    with pytest.raises(CloudOAuthError, match="not discovered yet"):
+        client.code_redirect_uri()
+    assert not requests

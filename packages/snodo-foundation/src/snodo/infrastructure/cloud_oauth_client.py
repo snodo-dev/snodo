@@ -21,7 +21,6 @@ _REQUIRED_ENDPOINTS = (
     "jwks_uri",
 )
 CLOUD_CODE_REDIRECT_URI = "https://mcp-auth.snodo.dev/cli/code"
-_REGISTERED_REDIRECT_URIS = ["http://localhost:*", CLOUD_CODE_REDIRECT_URI]
 
 
 def _is_loopback(url: str) -> bool:
@@ -116,6 +115,13 @@ class CloudOAuthClient:
         self.metadata = OAuthMetadata(issuer=issuer, revocation_endpoint=revocation_endpoint, **values)
         return self.metadata
 
+    def code_redirect_uri(self) -> str:
+        """Return the discovered sign-in server origin's pasted-code page."""
+        if self.metadata is None:
+            raise CloudOAuthError("OAuth metadata not discovered yet")
+        endpoint = urlsplit(self.metadata.authorization_endpoint)
+        return f"{endpoint.scheme}://{endpoint.netloc}/cli/code"
+
     def register_client(self, redirect_uri: str | None = None) -> str:
         metadata = self._require_metadata()
         payload = self._json_request(
@@ -123,7 +129,7 @@ class CloudOAuthClient:
             metadata.registration_endpoint,
             json={
                 "client_name": self.client_name,
-                "redirect_uris": [redirect_uri] if redirect_uri else list(_REGISTERED_REDIRECT_URIS),
+                "redirect_uris": [redirect_uri] if redirect_uri else ["http://localhost:*", self.code_redirect_uri()],
                 "token_endpoint_auth_method": "none",
                 "grant_types": ["authorization_code", "refresh_token"],
                 "response_types": ["code"],
