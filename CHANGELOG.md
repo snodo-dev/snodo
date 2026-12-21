@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- The Plan view gives the intent, plans, tasks and agents their own space, sizes boxes to their text, and keeps every agent visible after its task has merged. Fixes #2019, #2020, #2021
 - The web dashboard has a Plan view that replays a plan as an animated graph, with sibling plans of the same intent one click away; plan names in the Plans table open it. Fixes #2008, #2009, #2010, #2012, #2013, #2014, #2015, #2016, #2017, #2018
 - The orchestrator mail guide tells registered agents to check their mailbox on a timer of about 10 minutes and to read mail on every other timer they already run. Fixes #2011
 - The web dashboard serves a read-only plan detail at `/api/plan`, showing the full picture of one plan. Fixes #2000, #2001, #2002, #2003, #2004, #2005, #2006, #2007
