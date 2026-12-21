@@ -664,14 +664,17 @@ the force option explicitly retries refused sessions.
 
 ### Self-hosted cloud
 
-Start with `snodo cloud discover <url>`. It fetches the deployment's
+Start with `snodo cloud discover <url>`. Without an address, the command offers
+https://app.snodo.dev/ for discovery. Give the address of a self-hosted
+deployment to discover it. It fetches the deployment's
 `/.well-known/snodo-configuration` discovery document, previews the service
 settings and configuration changes, and asks `Apply these settings? [y/N]`.
 Services the deployment does not offer are left unset. The community edition
 offers no tunnel service, so `snodo serve --tunnel` reports that it is not
 available. After applying the settings it signs you in; `--no-browser` uses the
 pasted-code flow. If sign-in fails, the settings stay in place and
-`snodo cloud login` can be run again.
+`snodo cloud login` can be run again. The failure message includes a `Reason:`
+line with the cause.
 Use `--yes` to apply without the confirmation question, or `--dry-run` to
 preview without writing settings.
 
