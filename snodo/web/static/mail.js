@@ -1,0 +1,105 @@
+(() => {
+  window.snodoViews = window.snodoViews || {};
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function age(seconds) {
+    if (seconds === null || seconds === undefined || !Number.isFinite(Number(seconds))) return "Unknown";
+    const value = Math.max(0, Number(seconds));
+    if (value < 60) return `${Math.floor(value)}s ago`;
+    if (value < 3600) return `${Math.floor(value / 60)}m ago`;
+    if (value < 86400) return `${Math.floor(value / 3600)}h ago`;
+    return `${Math.floor(value / 86400)}d ago`;
+  }
+
+  function timestamp(value) {
+    if (!value) return "Unknown time";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "Unknown time" : date.toLocaleString();
+  }
+
+  function timeValue(value) {
+    const time = Date.parse(value);
+    return Number.isNaN(time) ? 0 : time;
+  }
+
+  function participantName(participant) {
+    if (typeof participant === "string") return participant;
+    return participant && (participant.name || participant.id) || "Unknown";
+  }
+
+  function render(data) {
+    const fragment = document.createDocumentFragment();
+    fragment.append(element("p", data.notice || "", "mail-notice"));
+    const orchestrators = Array.isArray(data.orchestrators) ? data.orchestrators : [];
+    const threads = Array.isArray(data.threads) ? data.threads : [];
+    if (!orchestrators.length) {
+      fragment.append(element("p", "No orchestrator has registered yet.", "view-message"));
+    } else {
+      const section = element("section", undefined, "mail-section");
+      section.append(element("h2", "Orchestrators"));
+      const scroll = element("div", undefined, "mail-table-scroll");
+      const table = element("table", undefined, "mail-table");
+      const head = element("thead");
+      const heading = element("tr");
+      for (const title of ["Name", "Project", "Last seen"]) heading.append(element("th", title));
+      head.append(heading);
+      table.append(head);
+      const body = element("tbody");
+      for (const orchestrator of orchestrators) {
+        const row = element("tr");
+        row.append(element("td", orchestrator.name || orchestrator.id || "Unknown"),
+          element("td", orchestrator.project_name || orchestrator.project || "Unknown"),
+          element("td", age(orchestrator.seconds_since_seen)));
+        body.append(row);
+      }
+      table.append(body);
+      scroll.append(table);
+      section.append(scroll);
+      fragment.append(section);
+    }
+
+    const section = element("section", undefined, "mail-section");
+    section.append(element("h2", "Threads"));
+    if (!threads.length) section.append(element("p", "No messages yet.", "view-message"));
+    for (const thread of [...threads].sort((a, b) => timeValue(b.last_message_at) - timeValue(a.last_message_at))) {
+      const messages = Array.isArray(thread.messages) ? thread.messages : [];
+      const participants = Array.isArray(thread.participants) ? thread.participants.map(participantName).join(", ") : "";
+      const card = element("article", undefined, "mail-thread");
+      card.append(element("h3", participants || "Unknown participants"));
+      card.append(element("p", `${messages.length} messages · ${Number(thread.unread) || 0} unread`, "mail-meta"));
+      for (const message of [...messages].sort((a, b) => timeValue(a.sent_at) - timeValue(b.sent_at))) {
+        const sender = message.from || {};
+        const item = element("div", undefined, "mail-message");
+        const header = element("div", undefined, "mail-message-header");
+        header.append(element("strong", sender.name || sender.id || "Unknown"),
+          element("span", timestamp(message.sent_at), "mail-meta"));
+        item.append(header, element("p", message.text || "", "mail-text"));
+        card.append(item);
+      }
+      section.append(card);
+    }
+    fragment.append(section);
+    return fragment;
+  }
+
+  window.snodoViews.mail = async function mail(container) {
+    try {
+      const response = await fetch("/api/mail");
+      if (!response.ok) throw new Error("Request failed");
+      container.replaceChildren(render(await response.json()));
+    } catch (_) {
+      if (!container.querySelector("[data-mail-error]")) {
+        const error = element("p", "The mail dashboard could not be reached.", "view-message");
+        error.dataset.mailError = "true";
+        error.setAttribute("role", "status");
+        container.append(error);
+      }
+    }
+  };
+})();

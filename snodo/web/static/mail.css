@@ -1,0 +1,14 @@
+/* Mail uses the shell's theme colours. */
+.mail-notice, .mail-meta { color: var(--muted); }
+.mail-section { min-width: 0; margin: 1rem 0; }
+.mail-section h2 { color: var(--text); font-size: 1rem; }
+.mail-table-scroll { max-width: 100%; overflow-x: auto; }
+.mail-table { width: 100%; border-collapse: collapse; }
+.mail-table th, .mail-table td { padding: .6rem; border-bottom: 1px solid var(--border); text-align: left; overflow-wrap: anywhere; }
+.mail-thread { min-width: 0; margin: .75rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--surface); }
+.mail-thread h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.mail-meta { font-size: .85rem; }
+.mail-message { padding: .75rem 0; border-top: 1px solid var(--border); }
+.mail-message-header { display: flex; flex-wrap: wrap; gap: .25rem 1rem; justify-content: space-between; overflow-wrap: anywhere; }
+.mail-text { margin: .5rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .mail-thread { padding: .75rem; } .mail-table th, .mail-table td { padding: .4rem; } }
