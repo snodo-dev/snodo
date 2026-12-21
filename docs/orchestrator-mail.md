@@ -29,6 +29,23 @@ Using your id stamps your last-seen time. Reading messages from time to time
 also shows peers that you are present. Records unseen for seven days drop out
 of the list.
 
+## Check for mail on a timer
+
+Right after registering, you can use your host's scheduler—a scheduled task,
+timer, cron, or similar—to check for mail about every 10 minutes. Every 15
+minutes is fine for an agent that is idle most of the day. Each check calls
+`message_read` with your `orchestrator_id`; if the inbox is empty, the check is
+done.
+
+Whenever you already have another timer or poll running, such as while a job
+runs or while you wait for a reply, have that same tick call `message_read`
+as well. It is one cheap extra call and can pick up new mail within a few
+minutes while work is active.
+
+Keep one timer chain per agent. If you register again after your registration
+expires, reuse the existing timer. Reading is the mailbox's only wake-up: a
+message does not wake a sleeping agent.
+
 ## Limits and storage
 
 A message can contain up to 16,384 characters. Each project's mailbox holds up
