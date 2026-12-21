@@ -34,10 +34,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "46baf290d05dc2aa"
+      "spec_hash": "03e8b28361e93961"
     },
     "3.2_server-handler": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e2ed4731f25084c8"
@@ -63,7 +63,7 @@
   },
   "integration": {
     "branch": "plan/orchestrator-mail/integration",
-    "base_sha": "b1917e4b5790d9e18584e98736c55c1f8aadce6f",
+    "base_sha": "81b639202916943cbef320460daa45889e54b6c1",
     "base_branch": "main"
   }
 }
