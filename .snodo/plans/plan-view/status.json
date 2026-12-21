@@ -49,7 +49,7 @@
       "spec_hash": "d04ccf7c982cc773"
     },
     "4.1_docs-web": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "17ba990941509857"
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/plan-view/integration",
-    "base_sha": "136df9686ac5bcdc24f06c0d95d1f3ac4bdd061d",
+    "base_sha": "aad09b1cfd1a0c146267ba70f20de61b226e4a92",
     "base_branch": "main"
   }
 }
