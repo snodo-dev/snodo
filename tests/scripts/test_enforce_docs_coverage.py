@@ -364,6 +364,45 @@ class TestSurfaceCollection:
         docs_check.collect_mcp_tools_from(surface, path)
         assert surface.tools == {"read_file"}
 
+    @pytest.fixture
+    def registry_with_specs(self, tmp_path):
+        registry = tmp_path / "tools.py"
+        registry.write_text(
+            "from .mail_specs import ORCHESTRATOR_TOOL_SPECS\n"
+            'TOOL_REGISTRY = {"read_file": {}, **ORCHESTRATOR_TOOL_SPECS}\n',
+            encoding="utf-8",
+        )
+        specs = tmp_path / "mail_specs.py"
+        specs.write_text(
+            'ORCHESTRATOR_TOOL_SPECS = {"orchestrator_register": {}, '
+            '"orchestrator_list": {}, "message_send": {}, "message_read": {}}\n',
+            encoding="utf-8",
+        )
+        return registry, specs
+
+    def test_tool_registry_includes_all_imported_specs(self, registry_with_specs):
+        registry, _ = registry_with_specs
+        surface = docs_check.Surface()
+        docs_check.collect_mcp_tools_from(surface, registry)
+        assert not surface.errors
+        assert surface.tools == {
+            "read_file", "orchestrator_register", "orchestrator_list",
+            "message_send", "message_read",
+        }
+
+    @pytest.mark.parametrize("problem", ["renamed", "unreadable"])
+    def test_unavailable_specs_are_a_collection_error(self, registry_with_specs, problem):
+        registry, specs = registry_with_specs
+        if problem == "renamed":
+            specs.rename(specs.with_name("renamed.py"))
+        else:
+            specs.write_bytes(b"\xff")
+        surface = docs_check.Surface()
+        docs_check.collect_mcp_tools_from(surface, registry)
+        assert len(surface.errors) == 1
+        assert "cannot read MCP tool specs" in surface.errors[0]
+        assert str(specs) in surface.errors[0]
+
     def test_missing_registry_is_a_collection_error(self, tmp_path):
         path = tmp_path / "tools.py"
         path.write_text("TOOL_LIST = []\n", encoding="utf-8")

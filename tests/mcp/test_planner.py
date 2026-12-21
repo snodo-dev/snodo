@@ -521,6 +521,7 @@ class TestServerIntegration:
             "decompose", "generate_spec", "validate_plan",
             "propose_plan", "get_plan", "run_plan", "record_task_status",
             "record_intent", "get_intent", "list_intents",
+            "orchestrator_register", "orchestrator_list", "message_send", "message_read",
             "queue_list", "queue_create", "queue_move", "queue_remove", "queue_validate", "queue_run",
             "integration_run",
         }
@@ -565,6 +566,12 @@ class TestModeFiltering:
                     "tools": ["review", "plan"],
                     "validators": ["security"],
                 },
+                {
+                    "mode_id": "reader",
+                    "name": "Reader",
+                    "tools": ["read"],
+                    "validators": ["security"],
+                },
             ],
             "validators": [
                 {
@@ -584,6 +591,17 @@ class TestModeFiltering:
         assert "decompose" in tool_names
         assert "generate_spec" in tool_names
         assert "validate_plan" in tool_names
+
+    @pytest.mark.parametrize("mode_id, exposed", [("planner", True), ("reader", False)])
+    def test_orchestrator_mail_requires_plan(
+        self, protocol_with_planner, project_dir, mode_id, exposed
+    ):
+        from snodo.mcp.server import ProtocolMCPServer
+
+        server = ProtocolMCPServer(protocol_with_planner, project_dir, mode_id=mode_id)
+        tool_names = {tool["name"] for tool in server.get_tools()}
+        mail_tools = {"orchestrator_register", "orchestrator_list", "message_send", "message_read"}
+        assert tool_names & mail_tools == (mail_tools if exposed else set())
 
     def test_planner_has_review_tools(self, protocol_with_planner, project_dir):
         from snodo.mcp.server import ProtocolMCPServer

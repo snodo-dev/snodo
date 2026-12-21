@@ -10,6 +10,8 @@ task. Nothing here demands that the caller carry a validation token.
 
 from snodo.protocols.capabilities import MODE_TOOL_MAP
 
+from .orchestrator_tool_specs import ORCHESTRATOR_TOOL_NAMES, ORCHESTRATOR_TOOL_SPECS
+
 # Tool schemas: name -> {description, inputSchema, mcp, method}
 TOOL_REGISTRY = {
     "read_file": {
@@ -911,6 +913,7 @@ TOOL_REGISTRY = {
         "mcp": None,
         "method": None,
     },
+    **ORCHESTRATOR_TOOL_SPECS,
 }
 
 def unknown_capability_warnings(protocol) -> list[str]:
@@ -947,6 +950,7 @@ PLANNING_TOOLS = [
     "record_intent",
     "get_intent",
     "list_intents",
+    *ORCHESTRATOR_TOOL_NAMES,
     "queue_list",
     "queue_create",
     "queue_move",

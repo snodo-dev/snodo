@@ -173,10 +173,10 @@ def collect_mcp_tools(surface: Surface, repo_root: Path) -> None:
 
 
 def collect_mcp_tools_from(surface: Surface, path: Path) -> None:
-    """Tool names = keys of TOOL_REGISTRY (a literal dict; read statically)."""
+    """Read the literal TOOL_REGISTRY and any unpacked sibling spec dicts."""
     try:
         tree = ast.parse(path.read_text(encoding="utf-8"))
-    except (OSError, SyntaxError) as exc:
+    except (OSError, SyntaxError, UnicodeError) as exc:
         surface.errors.append(f"cannot read the MCP tool registry at {path}: {exc}")
         return
     value = _assigned_value(tree, "TOOL_REGISTRY")
@@ -186,11 +186,38 @@ def collect_mcp_tools_from(surface: Surface, path: Path) -> None:
             "surface moved; update scripts/enforce_docs_coverage.py to match."
         )
         return
-    surface.tools = {
-        key.value
-        for key in value.keys
-        if isinstance(key, ast.Constant) and isinstance(key.value, str)
+    surface.tools = _string_keys(value)
+    imports = {
+        alias.asname or alias.name: (node.module, alias.name)
+        for node in tree.body
+        if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module
+        for alias in node.names
     }
+    for key, entry in zip(value.keys, value.values):
+        if key is not None:
+            continue
+        if not isinstance(entry, ast.Name) or entry.id not in imports:
+            surface.errors.append(
+                f"cannot resolve TOOL_REGISTRY unpack at {path}:{entry.lineno}; "
+                "expected a dict imported from a sibling module."
+            )
+            continue
+        module, name = imports[entry.id]
+        specs_path = path.parent.joinpath(*module.split(".")).with_suffix(".py")
+        surface.tools.update(_collect_mcp_spec_keys(surface, specs_path, name))
+
+
+def _collect_mcp_spec_keys(surface: Surface, path: Path, name: str) -> set[str]:
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, UnicodeError) as exc:
+        surface.errors.append(f"cannot read MCP tool specs at {path}: {exc}")
+        return set()
+    value = _assigned_value(tree, name)
+    keys = _string_keys(value)
+    if not isinstance(value, ast.Dict) or len(keys) != len(value.keys):
+        surface.errors.append(f"{name} not found as a literal string-keyed dict in {path}")
+    return keys
 
 
 def _string_keys(node: ast.expr | None) -> set[str]:
