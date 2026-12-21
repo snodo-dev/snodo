@@ -87,3 +87,12 @@ def test_touch_on_use(peers):
     a.handle_message_read({"orchestrator_id": alice["id"]})
     record = next(r for r in a.handle_orchestrator_list({}) if r["id"] == alice["id"])
     assert record["seconds_since_seen"] < 10
+
+
+def test_read_accepts_null_optionals(peers):
+    a, b = peers
+    alice = a.handle_orchestrator_register({"name": "Alice"})
+    bob = b.handle_orchestrator_register({"name": "Bob"})
+    a.handle_message_send({"orchestrator_id": alice["id"], "to_project": "beta", "text": "hello"})
+    received = b.handle_message_read({"orchestrator_id": bob["id"], "limit": None, "include_read": None})
+    assert len(received["messages"]) == 1

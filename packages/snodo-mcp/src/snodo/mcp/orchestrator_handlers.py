@@ -85,10 +85,14 @@ class OrchestratorToolHandler:
 
     def handle_message_read(self, arguments: dict[str, Any]) -> dict:
         self._caller(arguments)
-        limit = arguments.get("limit", 50)
+        limit = arguments.get("limit")
+        if limit is None:
+            limit = 50
         if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
             _error("limit must be a positive integer")
-        include_read = arguments.get("include_read", False)
+        include_read = arguments.get("include_read")
+        if include_read is None:
+            include_read = False
         if not isinstance(include_read, bool):
             _error("include_read must be a boolean")
         try:
