@@ -448,6 +448,33 @@ class TestCloudStatus:
         assert "  API URL:" not in output
         assert "  Sync:" in output
 
+    @pytest.mark.parametrize(
+        ("cloud", "expected_count"),
+        [
+            ({"base_url": "https://self-hosted.example"}, 1),
+            ({"base_url": "https://self-hosted.example", "models_url": "https://models.example",
+              "tunnel_api_url": "https://tunnel.example"}, 1),
+            ({"base_url": "https://self-hosted.example", "models_url": "https://models.example",
+              "tunnel_api_url": "https://tunnel.example", "oauth_metadata_url": "https://oauth.example"}, 0),
+            ({}, 0),
+        ],
+    )
+    def test_status_discovery_hint(self, cloud, expected_count, capsys):
+        from snodo.cli.commands.cloud_cmd import cloud_status_command
+
+        with patch("snodo.config.ConfigManager") as manager, patch(
+            "snodo.infrastructure.cloud_sync.CloudSyncState"
+        ) as state:
+            manager.return_value.load.return_value = {"cloud": cloud}
+            state.return_value.get_summary.return_value = {}
+            assert cloud_status_command() == 0
+
+        output = capsys.readouterr().out
+        hint = "  Run `snodo cloud discover <url>` to read services from the deployment."
+        assert output.count(hint) == expected_count
+        if expected_count:
+            assert output.index(hint) > output.index("OAuth metadata URL:")
+
     def test_connected_reports_key_method_without_key(self, capsys):
         from snodo.cli.commands.cloud_cmd import cloud_status_command
 

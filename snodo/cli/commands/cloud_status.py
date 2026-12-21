@@ -121,4 +121,6 @@ def cloud_url_status_lines(config: dict) -> list[str]:
             )
         else:
             lines.append(f"  {label} URL: {url} ({source})")
+    if any(resolved["url"] is None for resolved in urls.values()):
+        lines.append("  Run `snodo cloud discover <url>` to read services from the deployment.")
     return lines
