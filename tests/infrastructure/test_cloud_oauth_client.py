@@ -32,12 +32,81 @@ def test_discovery_validates_required_https_endpoints():
         client = CloudOAuthClient(http_client=_transport(lambda request, p=payload: httpx.Response(200, json=p)))
         with pytest.raises(CloudOAuthError, match=message):
             client.discover()
-    client = CloudOAuthClient(
-        {"cloud": {"oauth_metadata_url": "http://localhost/metadata"}},
-        http_client=_transport(lambda request: httpx.Response(200, json=_metadata())),
+
+
+
+def _client_for_metadata(url, payload, requests):
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(200, json=payload)
+
+    return CloudOAuthClient(
+        {"cloud": {"oauth_metadata_url": url}}, http_client=_transport(handler),
     )
-    with pytest.raises(CloudOAuthError, match="must use HTTPS"):
+
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "[::1]"])
+@pytest.mark.parametrize("metadata_scheme", ["http", "https"])
+def test_loopback_discovery_accepts_loopback_http(host, metadata_scheme):
+    base = f"http://{host}:44551"
+    payload = {name: value.replace("https://auth.example.test", base) for name, value in _metadata().items()}
+    payload["revocation_endpoint"] = f"{base}/revoke"
+    requests = []
+    client = _client_for_metadata(f"{metadata_scheme}://{host}:44551/metadata", payload, requests)
+    metadata = client.discover()
+    assert metadata.issuer == base
+    assert metadata.token_endpoint == f"{base}/token"
+    assert metadata.revocation_endpoint == f"{base}/revoke"
+    assert len(requests) == 1
+
+
+@pytest.mark.parametrize("url", [
+    "http://remote.example.test/metadata",
+    "http://localhost.example.com/metadata",
+    "http://localhost@example.com/metadata",
+    "http://127.0.0.1.example.com/metadata",
+])
+def test_insecure_metadata_addresses_are_rejected_without_disclosure(url):
+    requests = []
+    client = _client_for_metadata(url, _metadata(), requests)
+    with pytest.raises(CloudOAuthError, match="OAuth metadata URL must use HTTPS") as exc:
         client.discover()
+    assert url not in str(exc.value)
+    assert not requests
+
+
+@pytest.mark.parametrize("metadata_url,bad_url", [
+    ("https://remote.example.test/metadata", "http://localhost:44551/token"),
+    ("http://localhost:44551/metadata", "http://remote.example.test/token"),
+    ("http://localhost:44551/metadata", "http://localhost.example.com/token"),
+    ("http://localhost:44551/metadata", "http://localhost@example.com/token"),
+    ("http://localhost:44551/metadata", "http://127.0.0.1.example.com/token"),
+])
+@pytest.mark.parametrize("field", ["authorization_endpoint", "token_endpoint", "registration_endpoint", "jwks_uri", "issuer"])
+def test_insecure_advertised_urls_are_rejected_without_disclosure(metadata_url, bad_url, field):
+    requests = []
+    client = _client_for_metadata(metadata_url, {**_metadata(), field: bad_url}, requests)
+    with pytest.raises(CloudOAuthError, match=field if field != "issuer" else "issuer") as exc:
+        client.discover()
+    assert bad_url not in str(exc.value)
+    assert len(requests) == 1
+
+
+def test_insecure_revocation_endpoint_is_ignored():
+    requests = []
+    client = _client_for_metadata(
+        "https://remote.example.test/metadata",
+        {**_metadata(), "revocation_endpoint": "http://localhost/revoke"}, requests,
+    )
+    assert client.discover().revocation_endpoint is None
+    assert len(requests) == 1
+
+
+def test_remote_https_discovery():
+    requests = []
+    client = _client_for_metadata("https://remote.example.test/metadata", _metadata(), requests)
+    assert client.discover().issuer == _metadata()["issuer"]
+    assert len(requests) == 1
 
 
 def test_register_pkce_authorize_exchange_and_refresh():

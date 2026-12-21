@@ -7,7 +7,7 @@ import hashlib
 import secrets
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 
@@ -22,6 +22,17 @@ _REQUIRED_ENDPOINTS = (
 )
 CLOUD_CODE_REDIRECT_URI = "https://mcp-auth.snodo.dev/cli/code"
 _REGISTERED_REDIRECT_URIS = ["http://localhost:*", CLOUD_CODE_REDIRECT_URI]
+
+
+def _is_loopback(url: str) -> bool:
+    try:
+        return urlsplit(url).hostname in {"localhost", "127.0.0.1", "::1"}
+    except ValueError:
+        return False
+
+
+def _allowed_url(url: str, allow_loopback: bool) -> bool:
+    return url.startswith("https://") or (allow_loopback and url.startswith("http://") and _is_loopback(url))
 
 
 class CloudOAuthError(RuntimeError):
@@ -84,7 +95,8 @@ class CloudOAuthClient:
     def discover(self) -> OAuthMetadata:
         if self.metadata_url is None:
             raise CloudOAuthError("No cloud sign-in server is configured")
-        if not self.metadata_url.startswith("https://"):
+        allow_loopback = _is_loopback(self.metadata_url)
+        if not _allowed_url(self.metadata_url, allow_loopback):
             raise CloudOAuthError("OAuth metadata URL must use HTTPS")
         payload = self._json_request("GET", self.metadata_url)
         values: dict[str, str] = {}
@@ -92,14 +104,14 @@ class CloudOAuthClient:
             value = payload.get(name)
             if not isinstance(value, str) or not value:
                 raise CloudOAuthError(f"OAuth metadata is missing required endpoint: {name}")
-            if not value.startswith("https://"):
+            if not _allowed_url(value, allow_loopback):
                 raise CloudOAuthError(f"OAuth metadata endpoint {name} must use HTTPS")
             values[name] = value
         issuer = payload.get("issuer", "")
-        if not isinstance(issuer, str) or not issuer.startswith("https://"):
+        if not isinstance(issuer, str) or not _allowed_url(issuer, allow_loopback):
             raise CloudOAuthError("OAuth metadata issuer must use HTTPS")
         revocation_endpoint = payload.get("revocation_endpoint")
-        if not isinstance(revocation_endpoint, str) or not revocation_endpoint.startswith("https://"):
+        if not isinstance(revocation_endpoint, str) or not _allowed_url(revocation_endpoint, allow_loopback):
             revocation_endpoint = None
         self.metadata = OAuthMetadata(issuer=issuer, revocation_endpoint=revocation_endpoint, **values)
         return self.metadata
