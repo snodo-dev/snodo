@@ -12,6 +12,8 @@ from pathlib import Path
 
 import typer
 
+from snodo.cli.commands.cloud_discover_cmd import cloud_discover
+
 # ---------------------------------------------------------------------------
 # Self-registering Typer app (discovered by snodo/cli/main.py discovery loop)
 # ---------------------------------------------------------------------------
@@ -26,6 +28,9 @@ def _cloud_callback(ctx: typer.Context):
     """Manage snodo cloud connection and audit sync."""
     if ctx.invoked_subcommand is None:
         print(ctx.get_help())
+
+
+app.command(name="discover")(cloud_discover)
 
 
 @app.command(name="set-base-url")
