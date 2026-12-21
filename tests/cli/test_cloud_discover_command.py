@@ -1,6 +1,7 @@
 """Cloud discovery previews and confirmation are safe before any writes."""
 
 import json
+import re
 
 import pytest
 import yaml
@@ -124,7 +125,8 @@ def test_cli_returns_failure_and_registers_flags(setup_cloud, monkeypatch):
     result = CliRunner().invoke(app, ["discover", "https://cloud.example", "--yes"])
     assert result.exit_code == 1 and "missing schema_version" in result.output
     result = CliRunner().invoke(app, ["discover", "--help"])
-    assert result.exit_code == 0 and "--dry-run" in result.output and "--yes" in result.output and "--no-browser" in result.output
+    help_text = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
+    assert result.exit_code == 0 and "--dry-run" in help_text and "--yes" in help_text and "--no-browser" in help_text
 
 
 @pytest.mark.parametrize("no_browser", [False, True])
