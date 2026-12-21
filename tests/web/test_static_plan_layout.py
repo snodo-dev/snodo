@@ -49,7 +49,7 @@ def test_layout_graph():
     }
     layout = build(detail)
     assert_valid(layout)
-    assert (layout["width"], layout["height"]) == (1100, 720)
+    assert layout["width"] >= 1100 and layout["height"] >= 720
     plans = [n for n in layout["nodes"] if n["kind"] == "plan"]
     assert next(n for n in plans if n["selected"])["clickable"] is False
     assert next(n for n in plans if not n["selected"])["clickable"] is True
@@ -59,7 +59,8 @@ def test_layout_graph():
     ]
     assert len([n for n in layout["nodes"] if n["kind"] == "merge"]) == 3
     assert next(n for n in layout["nodes"] if n["kind"] == "intent")["label"].endswith("…")
-    assert build(detail, {"width": 800, "height": 600})["width"] == 800
+    larger = build(detail, {"width": 3000, "height": 2000})
+    assert (larger["width"], larger["height"]) == (3000, 2000)
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is not installed")
@@ -71,3 +72,38 @@ def test_layout_graph():
 ])
 def test_partial_layout(detail):
     assert_valid(build(detail))
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is not installed")
+def test_content_spacing():
+    tasks = ["task-" + str(i) + "x" * (i * 5) for i in range(4)]
+    detail = {
+        "name": "chosen " * 15, "intent_text": "intent " * 20,
+        "siblings": {"siblings": [{"name": "sibling " * 15 + str(i)} for i in range(5)]},
+        "waves": [{"tasks": tasks}, {"tasks": ["next"]}],
+        "events": [event for task in tasks for event in (
+            {"type": "validate", "task": task, "validators": ["validator-" + str(i) for i in range(6)]},
+            {"type": "dispatch", "task": task, "coder": "coder"},
+        )],
+    }
+    layout = build(detail, {"width": 1, "height": 1})
+    assert_valid(layout)
+    boxes = [n for n in layout["nodes"] if n["kind"] in {"intent", "plan", "wave", "task", "integration"}]
+    for i, a in enumerate(boxes):
+        assert a["w"] == pytest.approx(max(90, min(210, len(a["label"]) * 6.2 + 24)))
+        assert "title" in a
+        for b in boxes[i + 1:]:
+            assert abs(a["x"] - b["x"]) >= (a["w"] + b["w"]) / 2 or abs(a["y"] - b["y"]) >= 34
+    assert next(n for n in boxes if n["kind"] == "intent")["title"] == detail["intent_text"]
+    rows = []
+    for task in tasks:
+        agents = [n for n in layout["nodes"] if n["kind"] == "agent" and n["taskId"] == task]
+        assert len(agents) == 7 and agents[0]["role"] == "coder"
+        assert all(b["y"] - a["y"] >= 22 for a, b in zip(agents, agents[1:]))
+        rows.append((agents[0]["y"] - 12, agents[-1]["y"] + 12))
+    assert all(a[1] <= b[0] for a, b in zip(rows, rows[1:]))
+    task_boxes = [n for n in boxes if n["kind"] == "task" and n["taskId"] in tasks]
+    assert max(n["x"] - n["w"] / 2 for n in task_boxes) == pytest.approx(
+        min(n["x"] - n["w"] / 2 for n in task_boxes))
+    assert layout["height"] >= rows[-1][1]
+    assert layout["width"] > 1100
