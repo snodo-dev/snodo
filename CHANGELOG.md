@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- `snodo cloud discover <url>` reads and shows a cloud deployment’s services, stores them on confirmation, and signs in; `snodo cloud status` points to discovery, and `snodo serve --tunnel` plainly says when a cloud offers no tunnel. Fixes #1952, #1953, #1954, #1955, #1956, #1957, #1958, #1959, #1960
 - The long-context benchmark reports the decode rate beside the overall rate, so the overall figure no longer reads as slow output when most of the time is prompt processing.
 - `snodo models --benchmark --context-tokens` accepts up to 1,000,000 tokens, for models with a 1M context window.
 
