@@ -7,7 +7,7 @@
       "spec_hash": "cc066a33b2e92cb4"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9cd3fb9b02b9249c"
@@ -15,7 +15,7 @@
   },
   "integration": {
     "branch": "plan/cloud-run-record-oauth/integration",
-    "base_sha": "07ea73c8d64c55af5d19b078d3881a8141f0addc",
+    "base_sha": "4d7b680938302122d3d7187199920544c125d6d9",
     "base_branch": "main"
   }
 }
