@@ -197,7 +197,20 @@ The dashboard has nine views:
   no delivery status is available. Task counts use the plan's recorded statuses;
   a missing status file modification time appears as **n/a** in Updated. If the
   plan has no recorded task statuses, the task fraction is 0 / 0 and its bar is
-  empty.
+  empty. Selecting a plan name opens its graph.
+- **Plan** opens from a plan name in the Plans table at
+  `#/plan?project=<project>&plan=<plan>`. The graph shows the plan's intent,
+  other plans with the same intent dimmed (select one to switch to it), its waves
+  and tasks, the coder and validators that ran for each task, merge points, and
+  the integration branch. A track along the bottom represents `main`, with a
+  check when the plan has been delivered. Use **Play** and **Pause**, **Restart**,
+  the position slider, and the **0.5x**, **1x**, and **2x** speed controls to
+  replay the run. With reduced motion enabled in the system settings, the graph
+  opens on its finished picture. Timing comes from audit events and task run
+  records; validator agents appear when their validate phase starts, since
+  per-turn timing is not recorded. The view is read-only and refreshes every ten
+  seconds while keeping the replay position. D3's selection module is included
+  as `plan-d3.js` under the ISC licence.
 
 - **Mail** lists the registered orchestrators with their last-seen time and the
   message threads between them. It is read-only: opening the tab does not mark
