@@ -19,19 +19,19 @@
       "spec_hash": "148230357568e4ab"
     },
     "2.1_mail-route": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "85fe7cc421718426"
     },
     "2.2_web-menu": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1e0f3380740b54b0"
     },
     "2.3_cli-tab": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "09726e661ab1ee08"
@@ -63,7 +63,7 @@
   },
   "integration": {
     "branch": "plan/mail-tab/integration",
-    "base_sha": "0a30fa82bbb77a40235b96e7362cc55cbc7edcaf",
+    "base_sha": "8877bc4cd818a0e3a0a3f29ba987a7242e9a3055",
     "base_branch": "main"
   }
 }
