@@ -49,7 +49,7 @@
       "spec_hash": "4194a56e3cb4713d"
     },
     "4.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "383ed1d3a71520b7"
@@ -57,7 +57,7 @@
   },
   "integration": {
     "branch": "plan/cloud-discover/integration",
-    "base_sha": "c0a6e091297297339fe00df51dbec836788239eb",
+    "base_sha": "27aef52b38c729cf9a004fc7ce544f34584791f9",
     "base_branch": "main"
   }
 }
