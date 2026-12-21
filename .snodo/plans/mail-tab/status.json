@@ -37,19 +37,19 @@
       "spec_hash": "09726e661ab1ee08"
     },
     "3.1_docs-web": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f4e70f0542ecd2be"
     },
     "3.2_docs-terminal": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "78160ae3f499e3ad"
     },
     "3.3_docs-mail": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "45cbb8c826d9ca9e"
@@ -63,7 +63,7 @@
   },
   "integration": {
     "branch": "plan/mail-tab/integration",
-    "base_sha": "8877bc4cd818a0e3a0a3f29ba987a7242e9a3055",
+    "base_sha": "19d3bf5302999d0daab339fd43cc4c7636be532a",
     "base_branch": "main"
   }
 }
