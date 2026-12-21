@@ -138,3 +138,23 @@ def test_pasted_code_rejects_wrong_state():
             "https://login.example/authorize", "expected", print_url=lambda _: None,
             prompt=lambda _: "auth-code#wrong",
         )
+
+
+def test_pasted_code_returns_caller_redirect_uri():
+    printed = []
+    result = receive_pasted_authorization_code(
+        "https://login.example/authorize", "expected",
+        redirect_uri="http://localhost:44551/cli/code", print_url=printed.append,
+        prompt=lambda _: "auth-code#expected",
+    )
+    assert result == ("auth-code", "http://localhost:44551/cli/code")
+    assert printed == ["https://login.example/authorize"]
+
+
+@pytest.mark.parametrize("pasted", ["", "   ", "#expected"])
+def test_pasted_code_rejects_empty_code(pasted):
+    with pytest.raises(CloudOAuthLoopbackError, match="No authorization code was pasted"):
+        receive_pasted_authorization_code(
+            "https://login.example/authorize", "expected", print_url=lambda _: None,
+            prompt=lambda _: pasted,
+        )
