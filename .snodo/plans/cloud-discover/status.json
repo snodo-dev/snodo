@@ -25,13 +25,13 @@
       "spec_hash": "6a4cca8bb844e26d"
     },
     "2.1_discover-command": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e498e18e17411c11"
     },
     "2.2_status-hint": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "08ff74405b7b20ce"
@@ -57,7 +57,7 @@
   },
   "integration": {
     "branch": "plan/cloud-discover/integration",
-    "base_sha": "32d7b7a7a5211c88552e8bb0be8a4f074bf74851",
+    "base_sha": "1d210e76bf13fa80e449bf5fce7c73e5157e9f7b",
     "base_branch": "main"
   }
 }
