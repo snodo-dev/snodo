@@ -43,13 +43,13 @@
       "spec_hash": "e2ed4731f25084c8"
     },
     "4.1_mail-guide": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1f631400ceb464de"
     },
     "4.2_mail-flow-test": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e43a14d0428805a4"
@@ -63,7 +63,7 @@
   },
   "integration": {
     "branch": "plan/orchestrator-mail/integration",
-    "base_sha": "a8e7562ac979425995b5a0fe1ce78ab0e06e8194",
+    "base_sha": "1da6b8fdb75f84bbcdf0a08b35dd4aea157fc549",
     "base_branch": "main"
   }
 }
