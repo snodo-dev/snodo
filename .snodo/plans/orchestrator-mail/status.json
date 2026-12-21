@@ -31,10 +31,10 @@
       "spec_hash": "95c094e5b48d3e43"
     },
     "3.1_register-tools": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "03e8b28361e93961"
+      "spec_hash": "b2941acdc00148b1"
     },
     "3.2_server-handler": {
       "status": "completed",
@@ -63,7 +63,7 @@
   },
   "integration": {
     "branch": "plan/orchestrator-mail/integration",
-    "base_sha": "81b639202916943cbef320460daa45889e54b6c1",
+    "base_sha": "a8e7562ac979425995b5a0fe1ce78ab0e06e8194",
     "base_branch": "main"
   }
 }
