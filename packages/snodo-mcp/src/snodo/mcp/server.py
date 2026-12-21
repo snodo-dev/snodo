@@ -38,6 +38,7 @@ from snodo.mcp.decision_handlers import DecisionToolHandler
 from snodo.mcp.recon_handlers import ReconToolHandler
 from snodo.mcp.plan_handlers import PlanToolHandler
 from snodo.mcp.intent_handlers import IntentToolHandler
+from snodo.mcp.orchestrator_handlers import OrchestratorToolHandler
 from snodo.mcp.queue_handlers import QueueToolHandler
 from snodo.mcp.watch_instruction import watch_command_instruction
 from snodo.mcp.diagnostic_handlers import DiagnosticToolHandler
@@ -155,17 +156,16 @@ class ProtocolMCPServer:
         self._plan_handler = PlanToolHandler(self)
         self._intent_handler = IntentToolHandler(project_root, audit_log=self._audit_log)
         self._queue_handler = QueueToolHandler(project_root)
+        self._orchestrator_handler = OrchestratorToolHandler(project_root)
 
         # Build registry of tool handlers, detecting collisions
         self._dispatch = {}
         handlers = [
-            self._job_handler,
-            self._model_handler,
-            self._decision_handler,
-            self._recon_handler,
+            self._job_handler, self._model_handler,
+            self._decision_handler, self._recon_handler,
             self._plan_handler,
             self._intent_handler,
-            self._queue_handler,
+            self._queue_handler, self._orchestrator_handler,
             self._diagnostic_handler,
             self._integration_handler,
             self._core_handler,
