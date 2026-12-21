@@ -31,19 +31,19 @@
       "spec_hash": "8c7139c25d4f99fc"
     },
     "3.1_plan-page": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "919513fbbb9837e8"
     },
     "3.2_plan-shell": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "08ce423460f7334b"
     },
     "3.3_plans-link": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d04ccf7c982cc773"
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/plan-view/integration",
-    "base_sha": "20afdcfa4faf7e8f9778750f15d9ae463686b204",
+    "base_sha": "136df9686ac5bcdc24f06c0d95d1f3ac4bdd061d",
     "base_branch": "main"
   }
 }
