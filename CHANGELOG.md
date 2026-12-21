@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- The long-context benchmark reports the decode rate beside the overall rate, so the overall figure no longer reads as slow output when most of the time is prompt processing.
 - `snodo models --benchmark --context-tokens` accepts up to 1,000,000 tokens, for models with a 1M context window.
 
 ## [0.38.0] — 2026-12-20

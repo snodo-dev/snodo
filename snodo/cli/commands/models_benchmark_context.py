@@ -32,7 +32,9 @@ def print_context_results(model: str, results: list) -> None:
         ttft_text = f"{ttft:.2f}s" if ttft is not None else "n/a"
         rate = result.get("overall_tok_per_sec")
         rate_text = f"{rate:.1f}" if rate is not None else "n/a"
+        decode = result.get("decode_tok_per_sec")
+        decode_text = f"{decode:.1f}" if decode is not None else "n/a"
         print(
             f"  {phase}: first token {ttft_text}, total {result['wall_seconds']:.2f}s, "
-            f"{rate_text} output tok/s, provider input tokens {result['prompt_tokens']}"
+            f"decode {decode_text} output tok/s, overall {rate_text} output tok/s, provider input tokens {result['prompt_tokens']}"
         )
