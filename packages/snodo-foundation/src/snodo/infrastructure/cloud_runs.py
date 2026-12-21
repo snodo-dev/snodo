@@ -12,6 +12,7 @@ import httpx
 
 from snodo.config import get_cloud_ingest_url, get_cloud_lease_url
 from snodo.infrastructure.cloud_backoff import cloud_backoff_seconds, retry_after_seconds
+from snodo.infrastructure.cloud_credentials import safe_cloud_sync_credential
 from snodo.infrastructure.cloud_lease import get_admission_lease
 from snodo.infrastructure.cloud_sync import CloudSyncState
 
@@ -28,16 +29,20 @@ def send_run_record(record: dict[str, Any], config: dict[str, Any]) -> bool:
         cloud = config.get("cloud", {}) if isinstance(config, dict) else {}
         if not isinstance(cloud, dict):
             return False
-        api_key = cloud.get("api_key", "")
-        if not cloud.get("sync_enabled") or not isinstance(api_key, str) or not api_key.strip():
+        if not cloud.get("sync_enabled"):
+            return False
+        credential, oauth = safe_cloud_sync_credential(config)
+        if not credential:
             return False
 
         api_url = get_cloud_ingest_url(config)
         lease = get_admission_lease(
-            api_key,
+            credential,
             get_cloud_lease_url(config),
             session_id=str(record.get("task_id", "")),
             sync_state=CloudSyncState(),
+            oauth=oauth,
+            config=config,
         )
         if lease is None:
             return False
@@ -67,14 +72,14 @@ def send_run_record(record: dict[str, Any], config: dict[str, Any]) -> bool:
                         continue
                 _logger.warning("Run record cloud send failed: HTTP %s", response.status_code)
                 return False
-            except Exception as exc:
+            except Exception:
                 if attempt < _MAX_RETRIES:
                     time.sleep(cloud_backoff_seconds(attempt + 1))
                     continue
-                _logger.warning("Run record cloud send failed: %s", exc)
+                _logger.warning("Run record cloud send failed")
                 return False
-    except Exception as exc:
-        _logger.warning("Run record cloud send failed before delivery: %s", exc)
+    except Exception:
+        _logger.warning("Run record cloud send failed before delivery")
         return False
 
 
