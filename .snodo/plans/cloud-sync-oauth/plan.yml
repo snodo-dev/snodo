@@ -1,0 +1,16 @@
+intent: Let `snodo cloud sync` use the OAuth sign-in. Today the command stops with
+  "Not connected to snodo cloud" unless an API key is stored, although the automatic
+  sync at the end of a run already works with either an API key or an OAuth login,
+  so a signed-in user cannot retry or force a sync by hand.
+name: cloud-sync-oauth
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_sync-uses-oauth-login
+  - 1.2_sync-docs
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog

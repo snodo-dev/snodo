@@ -1,0 +1,27 @@
+{
+  "tasks": {
+    "1.1_sync-uses-oauth-login": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fead101e257ab0f4"
+    },
+    "1.2_sync-docs": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9e24f09f0bd1e834"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "78555ba147f07cd9"
+    }
+  },
+  "integration": {
+    "branch": "plan/cloud-sync-oauth/integration",
+    "base_sha": "591b872f69675235a2ca19b02a69b993793b61cf",
+    "base_branch": "main"
+  }
+}
