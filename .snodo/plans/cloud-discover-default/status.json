@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "1.1_discover-default": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b100a4649a4c9779"
+    },
+    "1.2_login-reason": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8314cfbd82240a1b"
+    },
+    "2.1_reference-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5006b8e5beb5a4c7"
+    },
+    "2.2_configuration-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "532692d846de413c"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e3a578ba0e18ac84"
+    }
+  },
+  "integration": {
+    "branch": "plan/cloud-discover-default/integration",
+    "base_sha": "c8325842762df4b3ebb867b1b3cd8b1315486a60",
+    "base_branch": "main"
+  }
+}

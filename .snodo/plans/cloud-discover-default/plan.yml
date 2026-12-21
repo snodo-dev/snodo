@@ -1,0 +1,23 @@
+intent: 'Make `snodo cloud discover` usable without an address: when no address is
+  given it offers snodo''s own cloud at https://app.snodo.dev/ as the deployment to
+  discover, so a default discovery uses the snodo cloud service. Also make a failed
+  `snodo cloud login` say why it failed, with the HTTP status and the server''s error
+  code when there is one, instead of one generic message.'
+name: cloud-discover-default
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_discover-default
+  - 1.2_login-reason
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_reference-docs
+  - 2.2_configuration-docs
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
