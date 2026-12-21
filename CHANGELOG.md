@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- `snodo cloud login` works with a cloud on a loopback address over http, while other hosts still require HTTPS, and a refused sign-in address no longer suggests checking the connection. Fixes #1976, #1977, #1978, #1979
 - `snodo cloud discover` without an address offers the snodo cloud at https://app.snodo.dev/, and a failed `snodo cloud login` shows the reason. Fixes #1973, #1974, #1975
 - Orchestrators working on different projects can register and list one another with last-seen times, and leave and read messages through the MCP tools `orchestrator_register`, `orchestrator_list`, `message_send` and `message_read`, documented in the `mail` guide topic. Fixes #1961, #1962, #1963, #1964, #1965, #1966, #1967, #1968, #1969, #1970
 - `snodo cloud discover <url>` reads and shows a cloud deployment’s services, stores them on confirmation, and signs in; `snodo cloud status` points to discovery, and `snodo serve --tunnel` plainly says when a cloud offers no tunnel. Fixes #1952, #1953, #1954, #1955, #1956, #1957, #1958, #1959, #1960
