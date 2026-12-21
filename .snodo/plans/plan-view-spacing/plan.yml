@@ -1,0 +1,16 @@
+intent: 'The plan graph view reads clearly: the intent and its plans sit apart with
+  room for their labels, and every agent of a task stays visible as its own element,
+  also after the task has merged.'
+intent_ref: int_1a28f6
+name: plan-view-spacing
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_layout-spacing
+  - 1.2_render-fit
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog

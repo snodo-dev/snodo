@@ -1,0 +1,27 @@
+{
+  "tasks": {
+    "1.1_layout-spacing": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8e887efa9c9ba39f"
+    },
+    "1.2_render-fit": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e724d14d92f98b5f"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9aeb969fa80bc6fd"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-spacing/integration",
+    "base_sha": "01ee11e186bb42b261101db7567c83b82c9c82a3",
+    "base_branch": "main"
+  }
+}
