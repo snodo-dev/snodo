@@ -1,0 +1,37 @@
+intent: 'The web dashboard shows one plan as an animated graph: its intent becomes
+  plans, waves and tasks, each task spawns its agents, and the work merges back onto
+  the main track. The operator can pick a sibling plan of the same intent and replay
+  the run.'
+intent_ref: int_1a28f6
+name: plan-view
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_vendor-d3
+  - 1.2_plan-timeline
+  - 1.3_plan-layout
+  - 1.4_guide-polling
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_plan-render
+  - 2.2_plan-controls
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_plan-page
+  - 3.2_plan-shell
+  - 3.3_plans-link
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_docs-web
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_changelog

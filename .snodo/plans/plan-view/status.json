@@ -1,0 +1,75 @@
+{
+  "tasks": {
+    "1.1_vendor-d3": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a2f8197814067c67"
+    },
+    "1.2_plan-timeline": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b2f85c0605f934f3"
+    },
+    "1.3_plan-layout": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "dfe571d01b7dfc35"
+    },
+    "2.1_plan-render": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "badcd3dcb6759cf0"
+    },
+    "2.2_plan-controls": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8c7139c25d4f99fc"
+    },
+    "3.1_plan-page": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "919513fbbb9837e8"
+    },
+    "3.2_plan-shell": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "08ce423460f7334b"
+    },
+    "3.3_plans-link": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d04ccf7c982cc773"
+    },
+    "4.1_docs-web": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "17ba990941509857"
+    },
+    "5.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "56415086f1d37a58"
+    },
+    "1.4_guide-polling": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4875b21dba087b74"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view/integration",
+    "base_sha": "90f83fe1ef8c003b6770c91af23e8c3ff912ea23",
+    "base_branch": "main"
+  }
+}
