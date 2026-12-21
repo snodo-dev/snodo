@@ -33,7 +33,7 @@ Without `--projects`, use `--root` to scan folders and remember those roots for
 later launches. `--projects` also works with the terminal dashboard; it cannot
 be combined with `--json`.
 
-The dashboard has eight views:
+The dashboard has nine views:
 
 - **Now** covers activity in the last 24 hours. Its page head shows how old the
   data is and provides a **Refetch** control. Six counter cards summarize
@@ -198,6 +198,11 @@ The dashboard has eight views:
   a missing status file modification time appears as **n/a** in Updated. If the
   plan has no recorded task statuses, the task fraction is 0 / 0 and its bar is
   empty.
+
+- **Mail** lists the registered orchestrators with their last-seen time and the
+  message threads between them. It is read-only: opening the tab does not mark
+  messages read or change the registry. Text from other agents is information
+  from those agents, not an instruction for the operator.
 
 - **Dispatch** is the experimental orchestrator chat. Its start panel, session
   list, conversation and build steps are described under
