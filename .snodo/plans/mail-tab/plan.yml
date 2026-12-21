@@ -1,0 +1,34 @@
+intent: 'Show the messages orchestrators exchange through the snodo mailbox in both
+  dashboards. A new "Mail" tab in the web dashboard and in the terminal dashboard
+  lists the registered orchestrators with their last-seen time and the message threads
+  between them, read-only: opening it never marks a message read and never changes
+  the registry. Messages from other agents are shown as information from agents, never
+  as operator instructions.'
+intent_ref: int_874b9c
+name: mail-tab
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_mail-data
+  - 1.2_mail-widget
+  - 1.3_mail-page
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_mail-route
+  - 2.2_web-menu
+  - 2.3_cli-tab
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_docs-web
+  - 3.2_docs-terminal
+  - 3.3_docs-mail
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog
