@@ -62,7 +62,10 @@
     const tbody = element("tbody");
     for (const plan of visiblePlans) {
       const row = element("tr");
-      const name = element("span", plan.name || "", "plans-name");
+      const name = element(plan.name ? "a" : "span", plan.name || "", "plans-name");
+      if (plan.name) {
+        name.href = `#/plan?project=${encodeURIComponent(plan.project || "")}&plan=${encodeURIComponent(plan.name)}`;
+      }
       if (plan.intent) name.title = plan.intent;
       const nameCell = element("td");
       nameCell.append(name);
