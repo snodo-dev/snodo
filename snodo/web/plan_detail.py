@@ -107,8 +107,14 @@ def _build_plan_detail(project_path: str | Path, plan_name: str) -> dict | None:
         models = validator_models(project, plan_name, list(tasks))
     except Exception:
         models = {}
+    try:
+        from snodo.web.plan_selection import validator_selection
+
+        selection = validator_selection(project, plan_name, list(tasks))
+    except Exception:
+        selection = {}
     return {
-        "validator_models": models,
+        "validator_models": models, "validator_selection": selection,
         "run_window": window, "events": events, "siblings": siblings,
         "name": plan_name, "intent": plan.intent, "intent_ref": plan.intent_ref,
         "intent_text": intent_text, "integration": integration, "delivery": delivery,
