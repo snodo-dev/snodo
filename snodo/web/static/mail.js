@@ -35,6 +35,17 @@
 
   function render(data) {
     const fragment = document.createDocumentFragment();
+    // Keep chat presentation with the view until the mail stylesheet is updated.
+    fragment.append(element("style", `
+      .mail-thread .mail-row { display: flex; margin: .5rem 0; }
+      .mail-thread .mail-left { justify-content: flex-start; }
+      .mail-thread .mail-right { justify-content: flex-end; }
+      .mail-thread .mail-bubble { max-width: min(85%, 42rem); min-width: 0; padding: .65rem .8rem; border: 1px solid var(--border); border-radius: .75rem; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); overflow-wrap: anywhere; }
+      .mail-thread .mail-right .mail-bubble { background: color-mix(in srgb, var(--accent) 15%, var(--surface)); }
+      .mail-thread .mail-sender, .mail-thread .mail-bubble .mail-meta { display: block; }
+      .mail-thread .mail-bubble .mail-meta { margin-top: .4rem; }
+      .mail-thread .mail-day { margin: .75rem 0; text-align: center; color: var(--muted); font-size: .85rem; }
+    `));
     fragment.append(element("p", data.notice || "", "mail-notice"));
     const orchestrators = Array.isArray(data.orchestrators) ? data.orchestrators : [];
     const threads = Array.isArray(data.threads) ? data.threads : [];
