@@ -71,6 +71,19 @@
     return node;
   }
 
+  async function loadLinks(query) {
+    try {
+      const fetchLinks = fetch;
+      const response = await fetchLinks(`/api/plan/links?${query}`);
+      if (!response.ok) return undefined;
+      const links = await response.json();
+      if (!links || links.error || !Array.isArray(links.upstream) || !Array.isArray(links.downstream)) return undefined;
+      return links;
+    } catch (_) {
+      return undefined;
+    }
+  }
+
   window.snodoViews.plan = async function plan(container) {
     const hash = location.hash;
     const params = new URLSearchParams(hash.split("?")[1] || "");
@@ -88,16 +101,21 @@
     }
     const query = new URLSearchParams({ project, plan: name });
     try {
+      const linksRequest = loadLinks(query);
       const response = await fetch(`/api/plan?${query}`);
       if (!response.ok) {
         if (response.status === 404) throw new Error("not found");
         throw new Error("Request failed");
       }
-      const detail = await response.json();
+      const rawDetail = await response.json();
+      const detail = { ...rawDetail, links: await linksRequest };
       await loadModules();
       if (serial !== request || location.hash !== hash) return;
       const json = JSON.stringify(detail);
       if (current && current.container === container && current.key === query.toString() && current.json === json && current.root.parentNode === container) return;
+      const onSelectPlan = (selected, selectedProject) => {
+        location.hash = `/plan?${new URLSearchParams({ project: selectedProject || project, plan: selected })}`;
+      };
       const timeline = window.snodoPlan.timeline.build(detail);
       const layout = window.snodoPlan.layout.build(detail);
       if (!current || current.container !== container || current.key !== query.toString() || current.root.parentNode !== container) {
@@ -112,7 +130,7 @@
         const state = { container, key: query.toString(), json, root, heading, sceneHost,
           modal: window.snodoPlan.modal.create(), stageRequest: 0 };
         state.scene = window.snodoPlan.render.create(sceneHost, layout, timeline, {
-          onSelectPlan: (selected) => { location.hash = `/plan?${new URLSearchParams({ project, plan: selected })}`; },
+          onSelectPlan,
           onSelectStage: (stage) => selectStage(state, project, name, stage),
         });
         state.legend = window.snodoPlan.legend.create(legendHost);
@@ -126,7 +144,7 @@
         current.heading = nextHeader;
         current.scene.destroy();
         current.scene = window.snodoPlan.render.create(current.sceneHost, layout, timeline, {
-          onSelectPlan: (selected) => { location.hash = `/plan?${new URLSearchParams({ project, plan: selected })}`; },
+          onSelectPlan,
           onSelectStage: (stage) => selectStage(current, project, name, stage),
         });
         current.controls.setDuration(timeline.duration);
