@@ -194,3 +194,8 @@
   overscroll-behavior: contain;
   padding: 1rem;
 }
+
+.plan-strip-axis { stroke: var(--muted); stroke-width: 1; }
+.plan-strip-mark { stroke: var(--plan-main); stroke-width: 2; }
+.plan-strip-wave { fill: var(--border, #98a2b3); }
+.plan-strip text { fill: var(--muted); font-size: 10px; }
