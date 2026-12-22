@@ -1,0 +1,57 @@
+{
+  "tasks": {
+    "1.1_validator-models": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fe6952e221ffdade"
+    },
+    "1.2_layout-models": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "82cb465260eb70ce"
+    },
+    "2.1_detail-models": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2126b76de118c98e"
+    },
+    "2.2_render-models": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8ae8940ae0eb012b"
+    },
+    "3.1_layout-main": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5096f4dc46b468c0"
+    },
+    "3.2_render-main": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5ee3ca818742c629"
+    },
+    "4.1_docs-web": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e0cc4484a027dbc0"
+    },
+    "5.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "32dcb60215c259dd"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-models/integration",
+    "base_sha": "f16e93f4253b8a0bde0bf61507efe989c153c412",
+    "base_branch": "main"
+  }
+}

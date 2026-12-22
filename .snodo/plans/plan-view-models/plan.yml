@@ -1,0 +1,32 @@
+intent: Show the judging model of each validator next to its name in the plan graph,
+  read from the usage recorded by the task's job.
+intent_ref: int_e05ade
+name: plan-view-models
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_validator-models
+  - 1.2_layout-models
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_detail-models
+  - 2.2_render-models
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_layout-main
+  - 3.2_render-main
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_docs-web
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_changelog
