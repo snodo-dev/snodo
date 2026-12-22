@@ -12,7 +12,7 @@
     text: "var(--text, #202938)", muted: "var(--muted, #667085)",
     surface: "var(--surface, #ffffff)", line: "var(--border, #98a2b3)",
     intent: "var(--plan-intent, #526bd4)", plan: "var(--plan-plan, #526bd4)",
-    wave: "var(--plan-wave, #7c5cbf)", task: "var(--plan-task, #2876a3)",
+    wave: "var(--plan-wave, #7c5cbf)", noop: "var(--muted, #667085)", task: "var(--plan-task, #2876a3)",
     coder: "var(--plan-coder, #2876a3)", validator: "var(--plan-validator, #8755a4)",
     merge: "var(--plan-merge, #4f5d6a)", integration: "var(--plan-integration, #b65b37)",
     main: "var(--plan-main, #16805d)", pass: "var(--plan-pass, #16805d)",
@@ -145,7 +145,8 @@
     const boxes = node.filter((n) => !["agent", "merge", "main"].includes(n.kind));
     boxes.append("rect").attr("x", (n) => -boxWidth(n) / 2).attr("y", -17).attr("width", boxWidth).attr("height", 34)
       .attr("rx", 9).attr("fill", colors.surface).attr("stroke", nodeColor)
-      .attr("stroke-width", (n) => n.selected ? 3 : 1.5);
+      .attr("stroke-width", (n) => n.selected ? 3 : 1.5)
+      .attr("stroke-dasharray", (n) => n.kind === "noop" ? "5 4" : null);
     boxes.append("text").attr("text-anchor", "middle").attr("y", 4)
       .attr("fill", colors.text).attr("font-size", 10).text((n) => n.label);
     boxes.filter((n) => n.title != null).append("title").text((n) => n.title);
@@ -183,7 +184,7 @@
       const startFor = (n) => {
         if (n.kind === "intent" || n.kind === "main") return 0;
         if (n.kind === "plan") return intro * 0.2;
-        if (n.kind === "wave") return waveFor(n).start == null ? intro * 0.45 : Math.max(intro * 0.45, waveFor(n).start - 400);
+        if (n.kind === "wave" || n.kind === "noop") return waveFor(n).start == null ? intro * 0.45 : Math.max(intro * 0.45, waveFor(n).start - 400);
         if (n.kind === "task" || n.kind === "merge") return taskFor(n).start;
         if (n.kind === "agent") return agentFor(n).start;
         return timeline.rail && timeline.rail.at != null ? timeline.rail.at : null;
