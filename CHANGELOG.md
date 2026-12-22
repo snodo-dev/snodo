@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- The Plan view labels coder nodes with their model, shows the model on validator nodes, and shows the selector and confidence for automatically selected models. Fixes #2088, #2089, #2090, #2091, #2092, #2093, #2094, #2095, #2096, #2097
 - Plan replay starts on its own, with an Autoplay checkbox beside Play, and empty waves appear as No-Op steps pointing to the next wave. Fixes #2084, #2085, #2086, #2087
 
 ## [0.39.1] — 2026-12-22
