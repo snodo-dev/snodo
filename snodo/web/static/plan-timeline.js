@@ -146,7 +146,43 @@
         if (dispatch) active.push({ task: id, role: "coder", name: typeof dispatch.event.coder === "string" ? dispatch.event.coder : null });
       }
     });
-    return { duration, introEnd, state, waves, tasks, rail, live: { running: state === "running", active } };
+    // Keep clock times separate from replay timestamps, which may be filled or clamped.
+    const realTasks = Object.create(null);
+    const completed = [];
+    ids.forEach((id) => {
+      const runs = array(object(inputTasks[id]).runs).map(object);
+      const starts = runs.map((run) => time(run.started_at)).filter((t) => t !== null);
+      const ends = runs.map((run) => time(run.completed_at)).filter((t) => t !== null);
+      completed.push(...ends);
+      const taskEvents = events.filter((event) => event.task === id)
+        .map((event) => time(event.t)).filter((t) => t !== null);
+      const start = starts.length ? Math.min(...starts) : taskEvents.length ? taskEvents[0] : null;
+      const candidates = [...ends, ...(taskEvents.length ? [taskEvents[taskEvents.length - 1]] : [])];
+      const end = start === null ? null : candidates.length ? Math.max(start, ...candidates) : null;
+      realTasks[id] = { start, end };
+    });
+    const taskStarts = Object.values(realTasks).map((task) => task.start).filter((t) => t !== null);
+    const planRun = events.filter((event) => event.type === "plan_run").at(-1);
+    const start = (planRun ? time(planRun.t) : null) ?? (taskStarts.length ? Math.min(...taskStarts) : null);
+    const endTimes = [...known.filter((t) => t !== null), ...completed];
+    const end = state === "done" && endTimes.length ? Math.max(...endTimes) : null;
+    const lastMerge = events.filter((event) => event.type === "task_merged").at(-1);
+    const timing = {
+      start, end, mergedAt: lastMerge ? time(lastMerge.t) : null,
+      seconds: start !== null && end !== null ? end - start : null,
+      running: state === "running",
+      waves: inputWaves.map((wave) => {
+        const members = Array.from(ids).filter((id) => array(wave.tasks).includes(id) || object(inputTasks[id]).wave === wave.id)
+          .map((id) => realTasks[id]).filter((task) => task.start !== null);
+        const starts = members.map((task) => task.start);
+        const ends = members.map((task) => task.end).filter((t) => t !== null);
+        const waveStart = starts.length ? Math.min(...starts) : null;
+        const waveEnd = ends.length ? Math.max(...ends) : null;
+        return { id: wave.id == null ? null : wave.id, start: waveStart, end: waveEnd,
+          seconds: waveStart !== null && waveEnd !== null ? waveEnd - waveStart : null };
+      }),
+    };
+    return { duration, introEnd, state, waves, tasks, rail, live: { running: state === "running", active }, timing };
   }
 
   window.snodoPlan = window.snodoPlan || {};
