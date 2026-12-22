@@ -107,3 +107,40 @@ def test_content_spacing():
         min(n["x"] - n["w"] / 2 for n in task_boxes))
     assert layout["height"] >= rows[-1][1]
     assert layout["width"] > 1100
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is not installed")
+@pytest.mark.parametrize("validators", [None, {"validator-long-name-" + "x" * 30: "security"}])
+def test_stage_metadata_and_validator_categories(validators):
+    validator = "validator-long-name-" + "x" * 30
+    detail = {
+        "name": "chosen", "siblings": {"siblings": [{"name": "other"}]},
+        "waves": [{"id": "wave-a", "tasks": ["task-a"]}, {"tasks": ["task-b"]}],
+        "events": [
+            {"type": "dispatch", "task": "task-a", "coder": "coder"},
+            {"type": "validate", "task": "task-a", "validators": [validator, "missing"]},
+        ],
+    }
+    if validators is not None:
+        detail["validators"] = validators
+    nodes = build(detail)["nodes"]
+    for node in nodes:
+        kind = node["kind"]
+        if kind == "plan" and node["selected"]:
+            assert node["stage"] == {"kind": "plan", "ref": "chosen"}
+        elif kind == "plan":
+            assert node["clickable"] is True
+            assert "stage" not in node
+        elif kind == "wave":
+            assert node["stage"] == {"kind": "wave", "ref": node["wave"]}
+        elif kind == "task":
+            assert node["stage"] == {"kind": "task", "ref": node["taskId"]}
+        elif kind == "agent":
+            name = validator if node["label"].endswith("…") else node["label"]
+            assert node["stage"] == {"kind": "agent", "ref": "task-a", "agent": name}
+            if node["role"] == "validator":
+                assert node["category"] == (validators or {}).get(name)
+            else:
+                assert "category" not in node
+        else:
+            assert "stage" not in node

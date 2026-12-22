@@ -38,7 +38,7 @@
     const centerY = 40 + leftHeight / 2 - 24;
     const intent = add("intent", "intent", intentX, centerY, intentName);
     const plan = add("plan", "plan", planX, centerY, planName,
-      { planName, selected: true, clickable: false });
+      { planName, selected: true, clickable: false, stage: { kind: "plan", ref: planName } });
     connect(intent, plan, "flow");
     siblings.forEach((sibling, index) => {
       const id = add("sibling-" + index, "plan", planX, 40 + (index + 1) * 48, sibling.name,
@@ -63,7 +63,7 @@
       const taskX = nextX + taskWidth / 2;
       const agentX = nextX + taskWidth + 36;
       const waveNode = add("wave-" + wi, "wave", taskX, 40,
-        waveName, { wave: waveId });
+        waveName, { wave: waveId, stage: { kind: "wave", ref: waveId } });
       previous.forEach((id) => connect(id, waveNode, "flow"));
       const merges = [];
       let rowTop = 80;
@@ -93,7 +93,7 @@
         rowTop += rowHeight + 24;
         nameWidth = Math.max(nameWidth, ...shown.map((agent) => label(agent.name).length * 6.2), 0);
         const task = add("task-" + wi + "-" + ti, "task",
-          nextX + boxWidth(label(taskId)) / 2, y, taskId, { taskId, wave: waveId });
+          nextX + boxWidth(label(taskId)) / 2, y, taskId, { taskId, wave: waveId, stage: { kind: "task", ref: taskId } });
         connect(waveNode, task, "flow");
         const merge = add("merge-" + wi + "-" + ti, "merge", 0, y,
           "Merge", { taskId, wave: waveId });
@@ -101,8 +101,14 @@
         if (!shown.length) connect(task, merge, "merge");
         shown.forEach((agent, ai) => {
           const ay = y + (ai - (shown.length - 1) / 2) * 26;
+          const extra = { taskId, wave: waveId, role: agent.role,
+            stage: { kind: "agent", ref: taskId, agent: agent.name } };
+          if (agent.role === "validator") {
+            extra.category = detail.validators && Object.prototype.hasOwnProperty.call(detail.validators, agent.name)
+              ? detail.validators[agent.name] : null;
+          }
           const id = add("agent-" + wi + "-" + ti + "-" + ai, "agent",
-            agentX, ay, agent.name, { taskId, wave: waveId, role: agent.role });
+            agentX, ay, agent.name, extra);
           connect(task, id, "spawn");
           connect(id, merge, "merge");
         });
