@@ -122,11 +122,58 @@
     const integrationName = text(detail.integration && detail.integration.branch, "Integration");
     const integrationWidth = boxWidth(label(integrationName));
     const integration = add("integration", "integration", nextX + integrationWidth / 2, 40, integrationName);
-    const width = Math.max(minWidth, nextX + integrationWidth + 30);
-    const height = Math.max(minHeight, bottom + 100);
+    let width = Math.max(minWidth, nextX + integrationWidth + 30);
+    let height = Math.max(minHeight, bottom + 100);
     previous.forEach((id) => connect(id, integration, "flow"));
     const main = add("main", "main", width * 0.5, height - 45, "main");
     connect(integration, main, "merge");
+
+    // Append links after the original layout so its geometry remains unchanged.
+    const links = detail.links && typeof detail.links === "object" && !Array.isArray(detail.links)
+      ? detail.links : {};
+    const entries = (direction) => list(links[direction]).filter((entry) =>
+      entry && typeof entry === "object" && !Array.isArray(entry));
+    const upstream = entries("upstream");
+    const downstream = entries("downstream");
+    if (upstream.length || downstream.length) {
+      const y = height + 50;
+      let cursor = 30;
+      const linkNode = (id, name, extra) => {
+        const w = boxWidth(label(name));
+        const node = add(id, "link", cursor + w / 2, y, name, Object.assign({ w, title: name }, extra));
+        cursor += w + 24;
+        return node;
+      };
+      const remotePlan = (value) => value && typeof value === "object" && !Array.isArray(value) &&
+        typeof value.project === "string" && typeof value.plan === "string";
+      upstream.forEach((entry, index) => {
+        let remote;
+        if (remotePlan(entry.linked_plan)) {
+          const item = entry.linked_plan;
+          remote = linkNode("link-upstream-plan-" + index, item.project + " / " + item.plan,
+            { role: "plan", direction: "upstream", project: item.project, plan: item.plan });
+        }
+        const message = linkNode("link-upstream-message-" + index,
+          text(entry.message_id, "Message"), { role: "message", direction: "upstream", message_id: entry.message_id, sent_at: entry.sent_at,
+            from_project: entry.from_project, from_orchestrator: entry.from_orchestrator,
+            plan: entry.plan, task: entry.task, linked_plan: entry.linked_plan });
+        if (remote) connect(remote, message, "link");
+        connect(message, plan, "link");
+      });
+      downstream.forEach((entry, index) => {
+        const message = linkNode("link-downstream-message-" + index,
+          text(entry.message_id, "Message"), { role: "message", direction: "downstream", message_id: entry.message_id, sent_at: entry.sent_at,
+            to_project: entry.to_project, task: entry.task, plans: entry.plans });
+        connect(plan, message, "link");
+        list(entry.plans).filter(remotePlan).forEach((item, pi) => {
+          const remote = linkNode("link-downstream-plan-" + index + "-" + pi, item.project + " / " + item.plan,
+            { role: "plan", direction: "downstream", project: item.project, plan: item.plan });
+          connect(message, remote, "link");
+        });
+      });
+      width = Math.max(width, cursor + 6);
+      height = y + 50;
+    }
     return { width, height, nodes, edges };
   }
 
