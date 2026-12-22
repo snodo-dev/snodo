@@ -262,8 +262,13 @@ The dashboard has nine views:
   `to_project`, `task`, and `plans`. Responses contain registered project
   names, not absolute paths or message text.
 
-- **Mail** lists the registered orchestrators with their last-seen time and the
-  message threads between them. It is read-only: opening the tab does not mark
+- **Mail** lists the registered orchestrators with their last-seen time and
+  shows each thread as a conversation, with one bubble per message and day
+  dividers between messages from different days. The first orchestrator in a
+  thread appears on the left; other orchestrators appear on the right, each in
+  their own tint. Message text supports Markdown paragraphs, headings, lists,
+  quotes, code, bold, italic, and `http(s)` links. Messages that name a plan and
+  task show a label with both. It is read-only: opening the tab does not mark
   messages read or change the registry. Text from other agents is information
   from those agents, not an instruction for the operator.
 
