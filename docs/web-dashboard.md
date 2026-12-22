@@ -50,9 +50,11 @@ The dashboard has nine views:
 
   The **In flight** fleet card orders projects by recent activity. Project
   headers summarize liveness; each has plan rows with a segmented progress bar,
-  one segment per task, followed by waves and compact one-line task rows. Tasks
-  outside a plan appear in their own group. Completed waves are summarized as
-  counts. A project is described as **working**, **reporting but not
+  one segment per task, followed by waves and compact one-line task rows. Each
+  plan row has a **View graph** button that opens its live graph in a modal, which
+  refreshes every five seconds. Tasks outside a plan appear in their own group.
+  Completed waves are summarized as counts. A project is described as **working**,
+  **reporting but not
   progressing**, or **no recent signal**; these are liveness summaries, not task
   or plan states. Where local files cannot support a figure, it is shown as
   unavailable.
@@ -213,7 +215,13 @@ The dashboard has nine views:
   they work and take the outcome colour when finished. Replay time compresses
   long gaps on a logarithmic scale applied to the gaps between recorded times,
   preserving order and keeping longer waits visibly longer while the replay
-  length stays the same. Validators are coloured by category: security,
+  length stays the same. While a plan is running, its main track has no check,
+  and it is not shown as delivered until the plan is done. A pulsing live dot
+  marks the coder or validators still to report; it is derived from existing
+  audit events, where a validator is recorded only after it finishes. The
+  graph refreshes automatically while keeping your zoom and follows the live
+  end unless you move the replay slider back. Validators are coloured by category:
+  security,
   architecture, quality, and acceptance each have a colour; unknown categories
   use a neutral colour. Click the plan, a wave, task, coder, or validator to open
   a read-only stage modal with that stage's recorded events and relevant log:
