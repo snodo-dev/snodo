@@ -13,13 +13,13 @@
       "spec_hash": "82cb465260eb70ce"
     },
     "2.1_detail-models": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "2126b76de118c98e"
     },
     "2.2_render-models": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8ae8940ae0eb012b"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-models/integration",
-    "base_sha": "f16e93f4253b8a0bde0bf61507efe989c153c412",
+    "base_sha": "6fcdd2544fc70692158eaa6be1782c2a0b2f4b3a",
     "base_branch": "main"
   }
 }
