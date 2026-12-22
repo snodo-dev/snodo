@@ -1,0 +1,33 @@
+{
+  "tasks": {
+    "1.1_autoplay-toggle": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3c706096ab99fe27"
+    },
+    "1.2_noop-layout": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "dd7298553bfba6b9"
+    },
+    "1.3_noop-render": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ecde7dbc20e68753"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5061c4b09a8d9f60"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-autoplay-noop/integration",
+    "base_sha": "aef5fbbbaf6ce8611aba732f779dffca2085dbe6",
+    "base_branch": "main"
+  }
+}

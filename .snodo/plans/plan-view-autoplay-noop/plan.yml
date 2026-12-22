@@ -1,0 +1,17 @@
+intent: The Plan view replays a plan as soon as it opens, with an Autoplay toggle
+  beside the Play button that is on by default, and a wave without tasks shows as
+  an explicit No-Op step with an arrow to the next wave.
+intent_ref: int_65a11c
+name: plan-view-autoplay-noop
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_autoplay-toggle
+  - 1.2_noop-layout
+  - 1.3_noop-render
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog
