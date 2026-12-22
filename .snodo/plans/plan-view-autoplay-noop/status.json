@@ -19,7 +19,7 @@
       "spec_hash": "ecde7dbc20e68753"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5061c4b09a8d9f60"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-autoplay-noop/integration",
-    "base_sha": "aef5fbbbaf6ce8611aba732f779dffca2085dbe6",
+    "base_sha": "4a45c4d4b44dff2d0728ba56e9ce63131c077d76",
     "base_branch": "main"
   }
 }
