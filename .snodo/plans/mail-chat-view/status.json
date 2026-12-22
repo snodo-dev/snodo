@@ -13,13 +13,13 @@
       "spec_hash": "b9476097f9592c9f"
     },
     "2.1_markdown-chip": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6b8754320ddb1509"
     },
     "2.2_markdown-style": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b495c839ad138278"
@@ -39,7 +39,7 @@
   },
   "integration": {
     "branch": "plan/mail-chat-view/integration",
-    "base_sha": "f18fefffb5a76eaa21ac1f2160ff28e0d25d359c",
+    "base_sha": "24a535202d24f1c01286660c2160a82de24d850e",
     "base_branch": "main"
   }
 }
