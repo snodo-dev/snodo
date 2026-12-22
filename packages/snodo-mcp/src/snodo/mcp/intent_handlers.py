@@ -4,6 +4,7 @@ from typing import Any
 
 from snodo.infrastructure.intent_store import IntentError, IntentStore
 from snodo.infrastructure.intent_trace import plans_for_intent
+from snodo.infrastructure.orchestrator_mailbox import get_message
 
 
 class IntentToolHandler:
@@ -19,8 +20,17 @@ class IntentToolHandler:
 
     def handle_record_intent(self, arguments: dict[str, Any]) -> dict:
         try:
+            from_message = None
+            message_id = arguments.get("from_message")
+            if message_id is not None:
+                message = get_message(self.store.project_root, message_id)
+                if message is None:
+                    raise IntentError(f"Message {message_id!r} not found in this project's mailbox")
+                sender = message.get("metadata", {}).get("from") or {}
+                from_message = {"message_id": message_id, "from_project": sender.get("project"),
+                                "from_orchestrator": sender.get("id")}
             return self.store.record(arguments.get("text"), issue=arguments.get("issue"),
-                                     supersedes=arguments.get("supersedes"))
+                                     supersedes=arguments.get("supersedes"), from_message=from_message)
         except IntentError as exc:
             self._error(exc)
 

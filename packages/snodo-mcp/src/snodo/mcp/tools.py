@@ -364,6 +364,7 @@ TOOL_REGISTRY = {
             "text": {"type": "string", "description": "Intent text"},
             "issue": {"type": "string", "description": "Optional issue reference"},
             "supersedes": {"type": "string", "description": "Optional id of an earlier intent this replaces"},
+            "from_message": {"type": "string", "description": "Optional source message id"},
         }, "required": ["text"]},
         "mcp": None, "method": None,
     },

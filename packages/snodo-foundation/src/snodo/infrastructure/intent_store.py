@@ -15,6 +15,7 @@ class IntentError(ValueError):
 
 
 _ID_RE = re.compile(r"^int_[0-9a-f]{6}$")
+_MESSAGE_ID_RE = re.compile(r"^msg_[0-9a-f]{12}$")
 MAX_INTENT_TEXT_LENGTH = 10_000
 
 
@@ -26,11 +27,16 @@ class IntentStore:
         self.directory = self.project_root / ".snodo" / "intents"
         self._audit_log = audit_log
 
-    def record(self, text: str, issue: str | None = None, supersedes: str | None = None) -> dict:
+    def record(self, text: str, issue: str | None = None, supersedes: str | None = None,
+               from_message: dict | None = None) -> dict:
         if not isinstance(text, str) or not text.strip():
             raise IntentError("Intent text must be non-empty")
         if len(text) > MAX_INTENT_TEXT_LENGTH:
             raise IntentError(f"Intent text exceeds {MAX_INTENT_TEXT_LENGTH} characters")
+        if from_message is not None:
+            message_id = from_message.get("message_id") if isinstance(from_message, dict) else None
+            if not isinstance(message_id, str) or not _MESSAGE_ID_RE.fullmatch(message_id):
+                raise IntentError(f"Malformed message id: {message_id!r}")
         if supersedes is not None:
             self.get(supersedes)
         self.directory.mkdir(parents=True, exist_ok=True)
@@ -44,6 +50,8 @@ class IntentStore:
                 continue
         record = {"id": intent_id, "text": text, "created_at": datetime.now(UTC).isoformat(),
                   "issue": issue, "supersedes": supersedes}
+        if from_message is not None:
+            record["from_message"] = from_message
         atomic_write_json(record_dir / "intent.json", record, trailing_newline=True)
         if self._audit_log is None:
             from snodo.infrastructure.audit import get_audit_log
