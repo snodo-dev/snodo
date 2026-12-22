@@ -70,7 +70,20 @@
     return node;
   }
 
-  window.snodoPlan.mount = function mount(container, { project, plan: name, onSelectPlan } = {}) {
+  async function loadLinks(query) {
+    try {
+      const fetchLinks = fetch;
+      const response = await fetchLinks(`/api/plan/links?${query}`);
+      if (!response.ok) return undefined;
+      const links = await response.json();
+      if (!links || links.error || !Array.isArray(links.upstream) || !Array.isArray(links.downstream)) return undefined;
+      return links;
+    } catch (_) {
+      return undefined;
+    }
+  }
+
+  window.snodoPlan.mount = function mount(container, { project, plan: name, onSelectPlan, withLinks = false } = {}) {
     let current;
     let request = 0;
     let destroyed = false;
@@ -93,12 +106,14 @@
       if (destroyed) return;
       const serial = ++request;
       try {
+        const linksRequest = withLinks ? loadLinks(query) : undefined;
         const response = await fetch(`/api/plan?${query}`);
         if (!response.ok) {
           if (response.status === 404) throw new Error("not found");
           throw new Error("Request failed");
         }
-        const detail = await response.json();
+        const rawDetail = await response.json();
+        const detail = withLinks ? { ...rawDetail, links: await linksRequest } : rawDetail;
         await loadModules();
         if (destroyed || serial !== request) return;
         const json = JSON.stringify(detail);
@@ -178,7 +193,7 @@
     }
     if (!viewMount || viewMount.container !== container || viewMount.key !== key) {
       if (viewMount) viewMount.handle.destroy();
-      viewMount = { container, key, handle: window.snodoPlan.mount(container, { project, plan }) };
+      viewMount = { container, key, handle: window.snodoPlan.mount(container, { project, plan, withLinks: true }) };
     }
     return viewMount.handle.refresh();
   };

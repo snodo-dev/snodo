@@ -41,7 +41,8 @@ def test_main_below_integration(with_links, size):
     integration = next(node for node in nodes if node["id"] == "integration")
     main = next(node for node in nodes if node["id"] == "main")
     assert main["x"] == integration["x"]
-    assert main["y"] == layout["height"] - 45
+    # The timeline strip reserves 90 below the 45 that main keeps from the old bottom.
+    assert main["y"] == layout["height"] - 135
     assert all(main["y"] > node["y"] for node in nodes if node is not main)
     assert integration["x"] + integration["w"] / 2 <= layout["width"]
     assert any(edge["from"] == "integration" and edge["to"] == "main" and edge["kind"] == "merge"

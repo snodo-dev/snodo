@@ -77,10 +77,11 @@ eval(fs.readFileSync(process.argv[1], 'utf8'));
  assert.equal(host.children[0].children[0].href, '#/plans');
  location.hash = '#/plan?project=local&plan=first';
  await window.snodoViews.plan(host);
- assert.equal(calls[0], '/api/plan?project=local&plan=first');
+ assert.equal(calls[0], '/api/plan/links?project=local&plan=first');
+ assert.equal(calls[1], '/api/plan?project=local&plan=first');
  assert.equal(host.children[0].className, 'plan-view');
  await window.snodoViews.plan(host);
- assert.equal(calls.length, 2); assert.equal(handlers.length, 1);
+ assert.equal(calls.length, 4); assert.equal(handlers.length, 1);
  handlers[0].onSelectPlan('other/plan', 'remote & co');
  assert.equal(location.hash, '/plan?project=remote+%26+co&plan=other%2Fplan');
  location.hash = '#/plan?project=local&plan=first';
@@ -90,7 +91,7 @@ eval(fs.readFileSync(process.argv[1], 'utf8'));
  assert.equal(host.children[0].textContent, 'The plan graph could not be loaded.');
  status = 200; await window.snodoViews.plan(host);
  assert.equal(host.children[0].className, 'plan-view');
- assert(calls.every(url => url.startsWith('/api/plan?')));
+ assert(calls.every(url => url.startsWith('/api/plan')));
 })().catch(e => { console.error(e); process.exitCode = 1; });
 '''
     subprocess.run(["node", "-e", js, str(script)], check=True)

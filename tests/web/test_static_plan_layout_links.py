@@ -85,7 +85,9 @@ def test_existing_geometry_unchanged():
     detail = {"name": "chosen", "waves": [{"tasks": ["a", "b"]}]}
     baseline = build(detail)
     linked = build({**detail, "links": {"upstream": [{"message_id": "x", "linked_plan": None}]}})
-    assert linked["nodes"][:len(baseline["nodes"])] == baseline["nodes"]
+    # Main sits below the whole drawing, so it moves down when the link lane is added.
+    assert [n for n in linked["nodes"][:len(baseline["nodes"])] if n["id"] != "main"] == [
+        n for n in baseline["nodes"] if n["id"] != "main"]
     assert linked["edges"][:len(baseline["edges"])] == baseline["edges"]
     assert linked["height"] > baseline["height"]
     assert min(n["y"] for n in linked["nodes"] if n["kind"] == "link") > max(

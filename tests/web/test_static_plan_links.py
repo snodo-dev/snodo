@@ -41,7 +41,7 @@ const window = {snodoPlan: {
   timeline: {build(d) { timelines.push(d); return {duration: 10}; }},
   layout: {build(d) { layouts.push(d); return {}; }},
   modal: {create: () => ({close() {}})},
-  render: {create(host, layout, timeline, callbacks) { handlers.push(callbacks); return {destroy() {}, draw() {}}; }},
+  render: {create(host, layout, timeline, callbacks) { handlers.push(callbacks); return {destroy() {}, draw() {}, getView: () => undefined}; }},
   legend: {create: () => ({destroy() {}})},
   controls: {create: () => ({destroy() {}, setDuration() {}, getTime: () => 0})},
 }};
