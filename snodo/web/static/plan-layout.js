@@ -8,7 +8,7 @@
 
   // Geometry contract for box labels; renderers should use the supplied w.
   const boxWidth = (name) => Math.max(90, Math.min(210, name.length * 6.2 + 24));
-  const boxKinds = new Set(["intent", "plan", "wave", "task", "integration"]);
+  const boxKinds = new Set(["intent", "plan", "wave", "task", "noop", "integration"]);
 
   function build(detail, size) {
     detail = detail && typeof detail === "object" ? detail : {};
@@ -65,6 +65,16 @@
       const waveNode = add("wave-" + wi, "wave", taskX, 40,
         waveName, { wave: waveId, stage: { kind: "wave", ref: waveId } });
       previous.forEach((id) => connect(id, waveNode, "flow"));
+      if (!tasks.length) {
+        const noopWidth = 74;
+        const noopX = nextX + taskWidth + 40 + noopWidth / 2;
+        const noop = add("noop-" + wi, "noop", noopX, 40, "No-Op",
+          { w: noopWidth, wave: waveId, title: "No tasks ran in this wave" });
+        connect(waveNode, noop, "flow");
+        previous = [noop];
+        nextX = noopX + noopWidth / 2 + 50;
+        return;
+      }
       const merges = [];
       let rowTop = 80;
       let nameWidth = 0;
