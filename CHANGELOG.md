@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- The Plan view colours validators by category, and clicking a plan, wave, task, coder or validator opens a modal with the recorded events and the log for that stage, served read-only at `/api/plan/stage`. Fixes #2028, #2029, #2030, #2031, #2032, #2033, #2034, #2035, #2036, #2037, #2038
 - The Plan view colours elements by kind and outcome with a legend, shows each agent as a pie that fills while it works, and compresses long waits so one slow agent does not stretch the replay. Fixes #2022, #2023, #2024, #2025, #2026, #2027
 - The Plan view gives the intent, plans, tasks and agents their own space, sizes boxes to their text, and keeps every agent visible after its task has merged. Fixes #2019, #2020, #2021
 - The web dashboard has a Plan view that replays a plan as an animated graph, with sibling plans of the same intent one click away; plan names in the Plans table open it. Fixes #2008, #2009, #2010, #2012, #2013, #2014, #2015, #2016, #2017, #2018
