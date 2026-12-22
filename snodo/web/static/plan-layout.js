@@ -106,6 +106,14 @@
           if (agent.role === "validator") {
             extra.category = detail.validators && Object.prototype.hasOwnProperty.call(detail.validators, agent.name)
               ? detail.validators[agent.name] : null;
+            const models = detail.validator_models;
+            const taskModels = models && typeof models === "object" && !Array.isArray(models) &&
+              Object.prototype.hasOwnProperty.call(models, taskId) ? models[taskId] : null;
+            if (taskModels && typeof taskModels === "object" && !Array.isArray(taskModels) &&
+                Object.prototype.hasOwnProperty.call(taskModels, agent.name) &&
+                typeof taskModels[agent.name] === "string" && taskModels[agent.name]) {
+              extra.model = taskModels[agent.name];
+            }
           }
           const id = add("agent-" + wi + "-" + ti + "-" + ai, "agent",
             agentX, ay, agent.name, extra);
