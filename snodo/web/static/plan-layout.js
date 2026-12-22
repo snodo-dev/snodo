@@ -187,7 +187,8 @@
       height = y + 100;
       nodes.find((node) => node.id === main).y = height - 45;
     }
-    return { width, height, nodes, edges };
+    const strip = { y: nodes.find((node) => node.id === main).y + 70, x1: 20, x2: width - 20 };
+    return { width, height: height + 90, nodes, edges, strip };
   }
 
   window.snodoPlan = window.snodoPlan || {};
