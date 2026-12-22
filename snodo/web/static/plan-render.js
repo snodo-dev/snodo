@@ -20,6 +20,14 @@
   };
 
   const nodeColor = (n) => colors[n.kind === "agent" ? n.role : n.kind] || colors.task;
+  const validatorColors = new Map([
+    ["security", "var(--plan-validator-security, #863b91)"],
+    ["architecture", "var(--plan-validator-architecture, #245d99)"],
+    ["quality", "var(--plan-validator-quality, #626900)"],
+    ["acceptance", "var(--plan-validator-acceptance, #a12652)"]
+  ]);
+  const agentColor = (n) => n.role === "validator" ?
+    validatorColors.get(n.category) || "var(--plan-validator-other, #625b70)" : nodeColor(n);
   const outcomeColor = (outcome, fallback) => {
     if (["pass", "passed", "success", "completed", "done"].includes(outcome)) return colors.pass;
     if (["warn", "warning"].includes(outcome)) return colors.warn;
@@ -66,6 +74,15 @@
           if (options.onSelectPlan) options.onSelectPlan(n.planName);
         }
       });
+    node.filter((n) => n.stage).attr("tabindex", 0).attr("role", "button")
+      .attr("aria-label", (n) => "Show what happened in " + n.label).style("cursor", "pointer")
+      .on("click", (event, n) => { if (options.onSelectStage) options.onSelectStage(n.stage); })
+      .on("keydown", (event, n) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          if (options.onSelectStage) options.onSelectStage(n.stage);
+        }
+      });
     const boxes = node.filter((n) => !["agent", "merge", "main"].includes(n.kind));
     boxes.append("rect").attr("x", (n) => -boxWidth(n) / 2).attr("y", -17).attr("width", boxWidth).attr("height", 34)
       .attr("rx", 9).attr("fill", colors.surface).attr("stroke", nodeColor)
@@ -74,13 +91,13 @@
       .attr("fill", colors.text).attr("font-size", 10).text((n) => n.label);
     boxes.filter((n) => n.title != null).append("title").text((n) => n.title);
     const agents = node.filter((n) => n.kind === "agent");
-    agents.append("circle").attr("class", "agent-body").attr("r", 12).attr("fill", colors.surface).attr("stroke", nodeColor).attr("stroke-width", 2);
-    agents.append("path").attr("class", "progress").attr("fill", nodeColor);
+    agents.append("circle").attr("class", "agent-body").attr("r", 12).attr("fill", colors.surface).attr("stroke", agentColor).attr("stroke-width", 2);
+    agents.append("path").attr("class", "progress").attr("fill", agentColor);
     agents.append("text").attr("text-anchor", "middle").attr("y", 4).attr("font-size", 10)
       .attr("fill", colors.text).attr("stroke", colors.surface).attr("stroke-width", 3)
       .attr("paint-order", "stroke").text((n) => n.role === "coder" ? "C" : "V");
     agents.append("text").attr("x", 15).attr("y", 4).attr("font-size", 9)
-      .attr("fill", colors.muted).text((n) => n.label);
+      .attr("fill", (n) => n.role === "validator" ? agentColor(n) : colors.muted).text((n) => n.label);
     const merges = node.filter((n) => n.kind === "merge");
     merges.append("rect").attr("x", -9).attr("y", -9).attr("width", 18).attr("height", 18)
       .attr("transform", "rotate(45)").attr("stroke", colors.merge);
@@ -117,7 +134,7 @@
         .attr("transform", (n) => "translate(" + n.x + "," + n.y + ") scale(" + (0.65 + 0.35 * appear(n)) + ")");
       const finished = (n) => agentFor(n).end != null && t >= agentFor(n).end;
       agents.select("circle.agent-body").attr("stroke", (n) =>
-        finished(n) ? outcomeColor(agentFor(n).outcome, nodeColor(n)) : nodeColor(n));
+        finished(n) ? outcomeColor(agentFor(n).outcome, agentColor(n)) : agentColor(n));
       agents.select("path.progress").attr("d", (n) => {
         const a = agentFor(n);
         return pie(progress(t, a.start, a.end));

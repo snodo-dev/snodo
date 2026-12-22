@@ -19,6 +19,8 @@ def test_safe_standalone_script():
     for name in ("intent", "plan", "wave", "task", "coder", "validator", "merge",
                  "integration", "main", "pass", "warn", "fail"):
         assert f"var(--plan-{name}," in source
+    for category in ("security", "architecture", "quality", "acceptance", "other"):
+        assert f"var(--plan-validator-{category}," in source
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is not installed")
@@ -66,13 +68,22 @@ def test_render_at_start_and_end(detail, explicit_width):
     for (const task of Object.values(timeline.tasks)) {
       if (task.agents.length) task.agents[0].outcome = "unknown-outcome";
     }
+    for (const [i, category] of ['security', 'architecture', 'quality', 'acceptance', 'unknown', null, undefined].entries()) {
+      const n = {id: 'test-validator-' + i, kind: 'agent', role: 'validator', label: 'validator-' + i,
+        taskId: 'test-task', x: 10, y: 10, stage: {kind: 'agent', ref: 'test-task', agent: 'validator-' + i}};
+      if (category !== undefined) n.category = category;
+      layout.nodes.push(n);
+    }
+    timeline.tasks['test-task'] = {agents: layout.nodes.filter(n => n.taskId === 'test-task')
+      .map(n => ({name: n.label, role: 'validator', start: 0, end: timeline.duration, outcome: 'unknown-outcome'}))};
     if (process.argv[3] === 'true') {
       for (const n of layout.nodes.filter(n => !['agent', 'merge', 'main'].includes(n.kind))) {
         n.w = 154; n.title = 'Full ' + n.label;
       }
     }
-    const host = new Element('div', document); let selected;
-    const scene = context.window.snodoPlan.render.create(host, layout, timeline, {onSelectPlan: n => selected = n});
+    const host = new Element('div', document); let selected, selectedStage;
+    const scene = context.window.snodoPlan.render.create(host, layout, timeline,
+      {onSelectPlan: n => selected = n, onSelectStage: stage => selectedStage = stage});
     scene.draw(0); assert.equal(host.querySelector('p').textContent, 'Intent');
     scene.draw(timeline.duration / 2);
     const agentGroup = host.querySelectorAll('g').find(g => g.__data__ && g.__data__.kind === 'agent');
@@ -91,6 +102,7 @@ def test_render_at_start_and_end(detail, explicit_width):
       assert.ok(agentGroup.querySelector('circle.agent-body').attrs.stroke.includes('--plan-warn'));
       agent.outcome = 'fail'; scene.draw(agent.end);
       assert.ok(agentGroup.querySelector('circle.agent-body').attrs.stroke.includes('--plan-fail'));
+      if (n.taskId === 'test-task') agent.outcome = 'unknown-outcome';
     }
     scene.draw(timeline.duration);
     assert.equal(host.querySelector('svg').style['min-width'], (layout.width * 0.75) + 'px');
@@ -109,7 +121,31 @@ def test_render_at_start_and_end(detail, explicit_width):
     }
     if (timeline.rail) { assert.equal(host.querySelector('p').textContent, 'Delivered');
       assert.equal(host.querySelector('text.check').textContent, '✓'); }
-    const sibling = host.querySelectorAll('g').find(n => n.attrs.tabindex === '0');
+    for (const group of host.querySelectorAll('g').filter(g => g.__data__ && g.__data__.stage)) {
+      const n = group.__data__;
+      assert.equal(group.attrs.tabindex, '0'); assert.equal(group.attrs.role, 'button');
+      assert.equal(group.attrs['aria-label'], 'Show what happened in ' + n.label);
+      assert.equal(group.style.cursor, 'pointer');
+      selectedStage = null; group.listeners.click.call(group, {}); assert.strictEqual(selectedStage, n.stage);
+      for (const key of ['Enter', ' ']) {
+        let prevented = false; selectedStage = null;
+        group.listeners.keydown.call(group, {key, preventDefault(){ prevented = true; }});
+        assert.ok(prevented); assert.strictEqual(selectedStage, n.stage);
+      }
+      selectedStage = null; group.listeners.keydown.call(group, {key: 'Escape'}); assert.equal(selectedStage, null);
+      if (n.id.startsWith('test-validator-')) {
+        const category = ['security', 'architecture', 'quality', 'acceptance'].includes(n.category) ? n.category : 'other';
+        const color = '--plan-validator-' + category;
+        assert.ok(group.querySelector('path.progress').attrs.fill.includes(color));
+        assert.ok(group.querySelectorAll('text')[1].attrs.fill.includes(color));
+        scene.draw(0); assert.ok(group.querySelector('circle.agent-body').attrs.stroke.includes(color));
+        const agent = timeline.tasks[n.taskId].agents.find(a => a.name === n.label);
+        scene.draw(timeline.duration); assert.ok(group.querySelector('circle.agent-body').attrs.stroke.includes(color));
+        agent.outcome = 'pass'; scene.draw(timeline.duration);
+        assert.ok(group.querySelector('circle.agent-body').attrs.stroke.includes('--plan-pass'));
+      }
+    }
+    const sibling = host.querySelectorAll('g').find(n => n.__data__ && n.__data__.clickable);
     if (sibling) { sibling.listeners.click.call(sibling, {}); assert.equal(selected, 'other');
       sibling.listeners.keydown.call(sibling, {key:' ', preventDefault(){}}); assert.equal(selected, 'other'); }
     scene.draw(0); assert.equal(host.querySelector('p').textContent, 'Intent');
