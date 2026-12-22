@@ -31,7 +31,7 @@
       "spec_hash": "60ed9f0cd757cc26"
     },
     "3.1_links-route": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e47ad6fea0c35225"
@@ -81,7 +81,7 @@
   },
   "integration": {
     "branch": "plan/cross-project-links/integration",
-    "base_sha": "5362ad02ab03057f3608d96f0f398fb55b423c7d",
+    "base_sha": "e6fc1e8090acf9e67fe99c8bbde9a8177f12c200",
     "base_branch": "main"
   }
 }
