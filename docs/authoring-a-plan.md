@@ -92,6 +92,9 @@ waves:
   The `intent_recorded` audit event is local only; nothing about intents or this
   reference reaches the cloud, and plan history events and the cloud wire are
   unchanged.
+  An intent can also carry the message it came from, set through the optional
+  `from_message` argument of `record_intent`. This adds no audit event and does
+  not change the intent’s immutability.
 - `waves[].id` — an integer. Wave ids must be contiguous from 1: `1, 2, 3`.
   A plan with waves `1, 3` is refused.
 - `waves[].depends_on` — integer wave ids that must be complete first. May be
