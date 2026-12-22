@@ -16,6 +16,9 @@ def test_safe_standalone_script():
         assert forbidden not in source
     assert ".text(" in source or "textContent" in source
     assert "window.snodoPlan.render = { create }" in source
+    for name in ("intent", "plan", "wave", "task", "coder", "validator", "merge",
+                 "integration", "main", "pass", "warn", "fail"):
+        assert f"var(--plan-{name}," in source
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is not installed")
@@ -29,7 +32,7 @@ def test_safe_standalone_script():
                 {"type": "validate", "task": "a", "validators": ["v"], "t": 3},
                 {"type": "task_merged", "task": "a", "t": 4}]},
 ])
-def test_render_at_start_and_end(detail, explicit_width):
+def test_render_at_start_middle_and_end(detail, explicit_width):
     harness = r"""
     const fs = require('fs'), vm = require('vm'), assert = require('assert');
     class Element {
@@ -60,6 +63,9 @@ def test_render_at_start_and_end(detail, explicit_width):
     const detail = JSON.parse(process.argv[2]);
     const layout = context.window.snodoPlan.layout.build(detail);
     const timeline = context.window.snodoPlan.timeline.build(detail);
+    for (const task of Object.values(timeline.tasks)) {
+      if (task.agents.length) task.agents[0].outcome = "unknown-outcome";
+    }
     if (process.argv[3] === 'true') {
       for (const n of layout.nodes.filter(n => !['agent', 'merge', 'main'].includes(n.kind))) {
         n.w = 154; n.title = 'Full ' + n.label;
@@ -68,6 +74,24 @@ def test_render_at_start_and_end(detail, explicit_width):
     const host = new Element('div', document); let selected;
     const scene = context.window.snodoPlan.render.create(host, layout, timeline, {onSelectPlan: n => selected = n});
     scene.draw(0); assert.equal(host.querySelector('p').textContent, 'Intent');
+    scene.draw(timeline.duration / 2);
+    const agentGroup = host.querySelectorAll('g').find(g => g.__data__ && g.__data__.kind === 'agent');
+    if (agentGroup) {
+      const n = agentGroup.__data__, agent = timeline.tasks[n.taskId].agents.find(a => a.name === n.label && a.role === n.role);
+      scene.draw(agent.start);
+      assert.equal(agentGroup.querySelector('path.progress').attrs.d, '');
+      scene.draw((agent.start + agent.end) / 2);
+      if (agent.end > agent.start) assert.ok(agentGroup.querySelector('path.progress').attrs.d.includes('A11,11'));
+      scene.draw(agent.end);
+      assert.ok(agentGroup.querySelector('path.progress').attrs.d.includes('A11,11 0 1,1'));
+      assert.ok(agentGroup.querySelector('circle.agent-body').attrs.stroke.includes('--plan-' + n.role));
+      agent.outcome = 'pass'; scene.draw(agent.end);
+      assert.ok(agentGroup.querySelector('circle.agent-body').attrs.stroke.includes('--plan-pass'));
+      agent.outcome = 'warn'; scene.draw(agent.end);
+      assert.ok(agentGroup.querySelector('circle.agent-body').attrs.stroke.includes('--plan-warn'));
+      agent.outcome = 'fail'; scene.draw(agent.end);
+      assert.ok(agentGroup.querySelector('circle.agent-body').attrs.stroke.includes('--plan-fail'));
+    }
     scene.draw(timeline.duration);
     assert.equal(host.querySelector('svg').style['min-width'], (layout.width * 0.75) + 'px');
     for (const group of host.querySelectorAll('g').filter(g => g.__data__ && g.attrs.class && g.attrs.class.startsWith('plan-node '))) {
