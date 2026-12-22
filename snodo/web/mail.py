@@ -47,6 +47,9 @@ def build_mail(projects: Iterable[Any]) -> dict[str, Any]:
                 sender = metadata.get("from") or {}
                 sender_path = sender.get("project") or ""
                 destination = metadata.get("toProject") or path
+                plan = metadata.get("plan")
+                if not isinstance(plan, dict) or not isinstance(plan.get("plan"), str):
+                    plan = {}
                 converted.append((message["contextId"], {
                     "message_id": message["messageId"],
                     "from": {"id": sender.get("id"), "name": sender.get("name"),
@@ -55,6 +58,8 @@ def build_mail(projects: Iterable[Any]) -> dict[str, Any]:
                     "sent_at": metadata.get("sentAt"),
                     "read": bool(metadata.get("readAt")),
                     "in_reply_to": metadata.get("inReplyTo"),
+                    "plan": plan.get("plan"),
+                    "task": plan.get("task"),
                     "text": "\n".join(part["text"] for part in message["parts"] if "text" in part),
                 }))
         except Exception:
