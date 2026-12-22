@@ -170,6 +170,7 @@
       .attr("fill", colors.main).attr("font-size", 16);
     mainNode.append("text").attr("text-anchor", "middle").attr("y", 30)
       .attr("fill", colors.text).attr("font-size", 10).text((n) => n.label);
+    if (window.snodoPlan.strip && timeline.timing) window.snodoPlan.strip.draw(svg, layout, timeline.timing);
     const phase = d3.select(host).append("p").attr("class", "plan-phase").style("color", colors.muted);
 
     function draw(t) {
