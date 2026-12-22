@@ -1,6 +1,8 @@
 (function () {
   "use strict";
 
+  let autoplay = true;
+
   function create(host, options) {
     const validTime = (value) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0;
     let duration = validTime(options.duration);
@@ -12,12 +14,19 @@
     let destroyed = false;
     const bar = document.createElement("div");
     const toggle = document.createElement("button");
+    const autoplayLabel = document.createElement("label");
+    const autoplayInput = document.createElement("input");
     const restartButton = document.createElement("button");
     const label = document.createElement("label");
     const range = document.createElement("input");
     const speeds = [];
 
     toggle.type = restartButton.type = "button";
+    autoplayLabel.className = "plan-autoplay";
+    autoplayLabel.textContent = "Autoplay";
+    autoplayInput.type = "checkbox";
+    autoplayInput.checked = autoplay;
+    autoplayLabel.appendChild(autoplayInput);
     restartButton.textContent = "Restart";
     label.textContent = "Replay position";
     range.type = "range";
@@ -25,6 +34,7 @@
     range.step = "any";
     label.appendChild(range);
     bar.appendChild(toggle);
+    bar.appendChild(autoplayLabel);
     bar.appendChild(restartButton);
     bar.appendChild(label);
     [0.5, 1, 2].forEach((value) => {
@@ -94,10 +104,12 @@
       host.removeChild(bar);
     }
     toggle.addEventListener("click", () => playing ? pause() : play());
+    autoplayInput.addEventListener("change", () => { autoplay = autoplayInput.checked; });
     restartButton.addEventListener("click", restart);
     range.addEventListener("input", () => { const value = Number(range.value); pause(); setTime(value); });
     render();
     options.onTime(time);
+    if (autoplay && duration > 0 && time < duration) play();
     return { setDuration, setTime, getTime: () => time, play, pause, restart, destroy };
   }
 
