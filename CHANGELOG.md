@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- The Mail tab shows threads as a chat, with bubbles per orchestrator, markdown text and plan labels. Fixes #2077, #2078, #2079, #2080, #2081, #2082, #2083
 - The Plan view draws a timeline strip under the main line showing worktree creation, each wave’s start, end and duration, the merge back to main, and total execution time in hours and minutes. Fixes #2069, #2070, #2071, #2072, #2073, #2074, #2075, #2076
 - The Plan view shows the judging model next to each validator and draws main below the integration branch with a vertical delivery edge. Fixes #2061, #2062, #2063, #2064, #2065, #2066, #2067, #2068
 - The Plan view shows running plans as running with live dots on active work, keeps your zoom while it refreshes, and lets you open each plan on the Now page in a modal. Fixes #2053, #2054, #2055, #2056, #2057, #2058, #2059, #2060
