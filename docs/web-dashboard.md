@@ -252,7 +252,16 @@ The dashboard has nine views:
   The read-only `GET /api/plan` answer includes `validator_models`, a map from
   task id to validator id to model name. It comes from usage recorded by each
   task's job; validators without a model call, and tasks with no job usage, have
-  no entry.
+  no entry. The answer also includes `validator_selection`, a map from task id to
+  validator id to a record with `model`, `decided_by`, and `probability`. These
+  values come from the job's progress log, so the map is empty when validators
+  ran without model selection configured; `probability` is null when the log line
+  carried no probability.
+
+  In the Plan view, coder nodes are labelled `coder: <model>`. Validator nodes
+  show the selected model, with the selector and probability when the auto
+  selector chose it (for example, `jev:qwen4 (p 0.85)`), and just the model name
+  otherwise.
 
   `GET /api/plan/links?project=<project>&plan=<plan>` is a read-only endpoint
   behind the dashboard’s usual access rules. It returns
