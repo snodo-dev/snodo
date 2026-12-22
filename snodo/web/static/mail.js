@@ -35,6 +35,17 @@
 
   function render(data) {
     const fragment = document.createDocumentFragment();
+    // Keep chat presentation with the view until the mail stylesheet is updated.
+    fragment.append(element("style", `
+      .mail-thread .mail-row { display: flex; margin: .5rem 0; }
+      .mail-thread .mail-left { justify-content: flex-start; }
+      .mail-thread .mail-right { justify-content: flex-end; }
+      .mail-thread .mail-bubble { max-width: min(85%, 42rem); min-width: 0; padding: .65rem .8rem; border: 1px solid var(--border); border-radius: .75rem; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); overflow-wrap: anywhere; }
+      .mail-thread .mail-right .mail-bubble { background: color-mix(in srgb, var(--accent) 15%, var(--surface)); }
+      .mail-thread .mail-sender, .mail-thread .mail-bubble .mail-meta { display: block; }
+      .mail-thread .mail-bubble .mail-meta { margin-top: .4rem; }
+      .mail-thread .mail-day { margin: .75rem 0; text-align: center; color: var(--muted); font-size: .85rem; }
+    `));
     fragment.append(element("p", data.notice || "", "mail-notice"));
     const orchestrators = Array.isArray(data.orchestrators) ? data.orchestrators : [];
     const threads = Array.isArray(data.threads) ? data.threads : [];
@@ -73,14 +84,27 @@
       const card = element("article", undefined, "mail-thread");
       card.append(element("h3", participants || "Unknown participants"));
       card.append(element("p", `${messages.length} messages · ${Number(thread.unread) || 0} unread`, "mail-meta"));
+      const senderIndices = new Map();
+      let previousDay;
       for (const message of [...messages].sort((a, b) => timeValue(a.sent_at) - timeValue(b.sent_at))) {
         const sender = message.from || {};
-        const item = element("div", undefined, "mail-message");
-        const header = element("div", undefined, "mail-message-header");
-        header.append(element("strong", sender.name || sender.id || "Unknown"),
+        const senderKey = sender.id || sender.name || "Unknown";
+        if (!senderIndices.has(senderKey)) senderIndices.set(senderKey, senderIndices.size);
+        const senderIndex = senderIndices.get(senderKey);
+        const date = new Date(message.sent_at);
+        const day = message.sent_at && !Number.isNaN(date.getTime()) ? date.toDateString() : "Unknown date";
+        if (previousDay !== undefined && day !== previousDay) {
+          card.append(element("div", day, "mail-day"));
+        }
+        previousDay = day;
+        const row = element("div", undefined, `mail-row ${senderIndex === 0 ? "mail-left" : "mail-right"}`);
+        row.dataset.sender = String(senderIndex);
+        const bubble = element("div", undefined, "mail-bubble");
+        bubble.append(element("strong", sender.name || sender.id || "Unknown", "mail-sender"),
+          element("p", message.text || "", "mail-text"),
           element("span", timestamp(message.sent_at), "mail-meta"));
-        item.append(header, element("p", message.text || "", "mail-text"));
-        card.append(item);
+        row.append(bubble);
+        card.append(row);
       }
       section.append(card);
     }
