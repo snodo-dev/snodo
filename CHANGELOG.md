@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- The Plan view shows running plans as running with live dots on active work, keeps your zoom while it refreshes, and lets you open each plan on the Now page in a modal. Fixes #2053, #2054, #2055, #2056, #2057, #2058, #2059, #2060
 - `message_send` takes an optional plan and task, `record_intent` takes an optional `from_message`, and the Plan view shows linked messages and plans of other registered projects in a lane that opens the linked plan, served read-only at `/api/plan/links`. Fixes #2040, #2041, #2042, #2043, #2044, #2045, #2046, #2047, #2048, #2049, #2050, #2051, #2052
 - The Plan view colours validators by category, and clicking a plan, wave, task, coder or validator opens a modal with the recorded events and the log for that stage, served read-only at `/api/plan/stage`. Fixes #2028, #2029, #2030, #2031, #2032, #2033, #2034, #2035, #2036, #2037, #2038
 - The Plan view colours elements by kind and outcome with a legend, shows each agent as a pie that fills while it works, and compresses long waits so one slow agent does not stretch the replay. Fixes #2022, #2023, #2024, #2025, #2026, #2027
