@@ -146,6 +146,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .plan-live-dot circle, .plan-running::before { animation: none; }
+  .plan-node-running, .plan-edge-flow { animation: none !important; }
 }
 .plan-live-backdrop {
   position: fixed;
@@ -201,3 +202,56 @@
 .plan-strip-mark { stroke: var(--plan-main); stroke-width: 2; }
 .plan-strip-wave { fill: var(--border, #98a2b3); }
 .plan-strip text { fill: var(--muted); font-size: 10px; }
+
+
+.plan-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plan-chip::before { content: "✓"; flex: none; color: var(--plan-pass); }
+.plan-node-running {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: plan-live-pulse 2s ease-in-out infinite;
+}
+.plan-node-pending {
+  opacity: 0.5;
+  stroke-dasharray: 4 3;
+  outline: 1px dashed var(--muted);
+}
+.plan-edge-flow {
+  stroke-dasharray: 6 4;
+  animation: plan-edge-flow 1s linear infinite;
+}
+@keyframes plan-edge-flow {
+  to { stroke-dashoffset: -10; }
+}
+.plan-now {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+}
+.plan-now-card {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.plan-now-title { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+.plan-now-row { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.plan-now-clock { font-variant-numeric: tabular-nums; }
