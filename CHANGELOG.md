@@ -8,6 +8,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+
+## [0.39.1] — 2026-12-22
 - `snodo dashboard --web` starts again after an install: the config validation module that two packages both shipped now holds the same code in both, and a test keeps such copies identical.
 
 ## [0.39.0] — 2026-12-22
