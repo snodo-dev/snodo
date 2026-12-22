@@ -25,3 +25,19 @@
 .mail-bubble .mail-meta { display: block; margin-top: .4rem; text-align: right; }
 .mail-day { margin: 1rem 0; color: var(--muted); font-size: .8rem; text-align: center; }
 @media (max-width: 560px) { .mail-bubble { max-width: 100%; } }
+
+/* Rendered Markdown stays compact and contained within the bubble. */
+.mail-text { white-space: normal; }
+.mail-text p { margin: .4rem 0; }
+.mail-text h1, .mail-text h2, .mail-text h3, .mail-text h4, .mail-text h5, .mail-text h6 { margin: .5rem 0 .25rem; font-size: 1.05rem; }
+.mail-text ul, .mail-text ol { margin: .4rem 0; padding-left: 1.5rem; }
+.mail-text li { margin: .15rem 0; }
+.mail-text blockquote { margin: .4rem 0; padding-left: .75rem; border-left: 2px solid var(--border); }
+.mail-text pre, .mail-text code { font-family: monospace; background: color-mix(in srgb, var(--muted) 10%, var(--surface)); }
+.mail-text pre { max-width: 100%; box-sizing: border-box; margin: .4rem 0; padding: .5rem; overflow-x: auto; white-space: pre; }
+.mail-text strong { font-weight: bold; }
+.mail-text em { font-style: italic; }
+.mail-text a { color: var(--accent); overflow-wrap: anywhere; }
+.mail-text > :first-child { margin-top: 0; }
+.mail-text > :last-child { margin-bottom: 0; }
+.mail-chip { display: inline-block; max-width: 100%; box-sizing: border-box; padding: .15rem .5rem; border-radius: 1rem; background: color-mix(in srgb, var(--muted) 15%, var(--surface)); color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; }
