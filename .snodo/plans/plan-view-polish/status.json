@@ -1,0 +1,45 @@
+{
+  "tasks": {
+    "1.1_timeline-compress": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1ea12ffe73b87f4c"
+    },
+    "1.2_legend": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "10bfd6aa5f5ac3a1"
+    },
+    "1.3_render-colour-pie": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1acf84d5a8760f04"
+    },
+    "2.1_legend-wiring": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4da34b3c0a20c1dd"
+    },
+    "2.2_docs-web": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "319c915610f13962"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6ef770d2cc096127"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-polish/integration",
+    "base_sha": "cdf4f841bd078db58196b1fb28fdef47d1d90313",
+    "base_branch": "main"
+  }
+}

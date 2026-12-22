@@ -1,0 +1,24 @@
+intent: 'The plan graph view is easy to read at a glance: its elements are colour
+  coded with a legend beside the scene, agents show a filling pie while they work
+  and arrows that progress as work flows on, and the replay compresses long waits
+  so one slow agent does not stretch the whole run.'
+intent_ref: int_1a28f6
+name: plan-view-polish
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_timeline-compress
+  - 1.2_legend
+  - 1.3_render-colour-pie
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_legend-wiring
+  - 2.2_docs-web
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
