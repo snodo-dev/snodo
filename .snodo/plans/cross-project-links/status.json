@@ -1,0 +1,87 @@
+{
+  "tasks": {
+    "1.1_message-plan-ref": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a0ea5e3148fc40ec"
+    },
+    "1.2_intent-from-message": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d2b11dd4e64acbf8"
+    },
+    "1.3_mail-projection": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "82f31d65ce04e62f"
+    },
+    "2.1_links-upstream": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c8d457ff328a673d"
+    },
+    "2.2_links-downstream": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "60ed9f0cd757cc26"
+    },
+    "3.1_links-route": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e47ad6fea0c35225"
+    },
+    "4.1_layout-links": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1011bc53806c457f"
+    },
+    "4.2_legend-links": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "42d3e3f79bdf8664"
+    },
+    "5.1_render-links": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7afdb456e8e30b52"
+    },
+    "5.2_page-links": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1546cb19dc9303f1"
+    },
+    "6.1_docs-links": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "07574a67f01cb89d"
+    },
+    "6.2_docs-plan-view": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f9c193eb0677dd90"
+    },
+    "7.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ac216c0a61c0cd64"
+    }
+  },
+  "integration": {
+    "branch": "plan/cross-project-links/integration",
+    "base_sha": "b9e7485e3087919a56e3ade17125c604c1ada1f5",
+    "base_branch": "main"
+  }
+}

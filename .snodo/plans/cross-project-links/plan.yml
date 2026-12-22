@@ -1,0 +1,47 @@
+intent: 'Link work across projects with optional fields: message_send can name a plan
+  and task, record_intent can name the message an intent came from, and the Plan view
+  shows the linked messages and the plans in other registered projects as an extra
+  lane that opens the linked plan on click.'
+intent_ref: int_36fd37
+name: cross-project-links
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_message-plan-ref
+  - 1.2_intent-from-message
+  - 1.3_mail-projection
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_links-upstream
+  - 2.2_links-downstream
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_links-route
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_layout-links
+  - 4.2_legend-links
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_render-links
+  - 5.2_page-links
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_docs-links
+  - 6.2_docs-plan-view
+- depends_on:
+  - 6
+  id: 7
+  tasks:
+  - 7.1_changelog
