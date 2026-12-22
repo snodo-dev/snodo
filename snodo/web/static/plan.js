@@ -7,7 +7,7 @@
 
   function loadModules() {
     if (!modulesReady) {
-      const files = ["plan-d3", "plan-timeline", "plan-layout", "plan-render", "plan-controls"];
+      const files = ["plan-d3", "plan-timeline", "plan-layout", "plan-render", "plan-legend", "plan-controls"];
       modulesReady = files.reduce((ready, name) => ready.then(() => new Promise((resolve, reject) => {
         const script = document.createElement("script");
         script.src = `/static/${name}.js`;
@@ -29,6 +29,7 @@
   function clear() {
     if (current) {
       current.controls.destroy();
+      current.legend.destroy();
       current.scene.destroy();
       current = null;
     }
@@ -85,13 +86,15 @@
         const root = element("section", undefined, "plan-view");
         const heading = header(detail);
         const sceneHost = element("div", undefined, "plan-scene");
+        const legendHost = element("div");
         const controlsHost = element("div", undefined, "plan-controls");
-        root.append(heading, sceneHost, controlsHost);
+        root.append(heading, sceneHost, legendHost, controlsHost);
         container.replaceChildren(root);
         const state = { container, key: query.toString(), json, root, heading, sceneHost };
         state.scene = window.snodoPlan.render.create(sceneHost, layout, timeline, {
           onSelectPlan: (selected) => { location.hash = `/plan?${new URLSearchParams({ project, plan: selected })}`; },
         });
+        state.legend = window.snodoPlan.legend.create(legendHost);
         state.controls = window.snodoPlan.controls.create(controlsHost, {
           duration: timeline.duration, onTime: (time) => state.scene.draw(time),
         });
