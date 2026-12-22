@@ -58,10 +58,11 @@
       .attr("role", "img").attr("aria-label", "Plan graph: " + (plan ? plan.planName : "Plan"))
       .style("display", "block").style("min-width", (layout.width * MIN_WIDTH_RATIO) + "px");
     const base = { x: 0, y: 0, w: layout.width, h: layout.height };
-    let view = { ...base };
+    let view = { ...(options.view || base) };
     let drag = null;
     let dragged = false;
     const applyView = () => svg.attr("viewBox", [view.x, view.y, view.w, view.h].join(" "));
+    applyView();
     const boxOf = () => {
       const el = svg.node();
       const box = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
@@ -173,7 +174,8 @@
       t = Number.isFinite(t) ? Math.max(0, Math.min(t, timeline.duration)) : 0;
       const intro = timeline.introEnd || 2500;
       const taskFor = (n) => tasks[n.taskId] || {};
-      const agentFor = (n) => (taskFor(n).agents || []).find((a) => (a.name === n.label || (a.name && a.name.length > 30 && a.name.slice(0, 29) + "…" === n.label)) && a.role === n.role) || {};
+      const nameMatches = (name, n) => name === n.label || (name && name.length > 30 && name.slice(0, 29) + "…" === n.label);
+      const agentFor = (n) => (taskFor(n).agents || []).find((a) => nameMatches(a.name, n) && a.role === n.role) || {};
       const waveFor = (n) => waves.find((w) => w.id === n.wave) || {};
       const startFor = (n) => {
         if (n.kind === "intent" || n.kind === "main") return 0;
@@ -188,7 +190,19 @@
         const start = startFor(n);
         return start == null ? 0 : progress(t, start, Math.min(start + 300, timeline.duration));
       };
-      const delivered = timeline.rail && timeline.rail.at != null && t >= timeline.rail.at;
+      const delivered = timeline.state === "done" && timeline.rail && timeline.rail.at != null && t >= timeline.rail.at;
+      const live = timeline.live || {};
+      const dots = new Map();
+      if (live.running) (live.active || []).forEach((entry) => {
+        let target = nodes.find((n) => n.kind === "agent" && n.taskId === entry.task &&
+          n.role === entry.role && nameMatches(entry.name, n));
+        if (!target && entry.role === "coder") target = nodes.find((n) => n.kind === "task" && n.taskId === entry.task);
+        if (target) dots.set(target, (dots.get(target) || []).concat([{ target, entry }]));
+      });
+      const liveDots = node.selectAll("g.plan-live-dot").data((n) => dots.get(n) || []).join("g")
+        .attr("class", "plan-live-dot")
+        .attr("transform", (d) => "translate(" + (d.target.kind === "agent" ? 9 : boxWidth(d.target) / 2) + "," + (d.target.kind === "agent" ? -9 : -17) + ")");
+      liveDots.selectAll("circle").data((d) => [d]).join("circle").attr("r", 4).attr("fill", colors.pass);
       node.attr("opacity", (n) => appear(n) * (n.clickable ? 0.6 : 1))
         .attr("transform", (n) => "translate(" + n.x + "," + n.y + ") scale(" + (0.65 + 0.35 * appear(n)) + ")");
       const finished = (n) => agentFor(n).end != null && t >= agentFor(n).end;
@@ -264,10 +278,10 @@
       const activeWave = waves.filter((w) => w.start != null && t >= w.start).at(-1);
       const merging = Object.values(tasks).some((task) => task.mergeAt != null && t >= task.mergeAt);
       const running = Object.values(tasks).some((task) => task.start != null && t >= task.start);
-      phase.text(delivered ? "Delivered" : merging ? "Merging" : running ? "Tasks running" :
+      phase.text(live.running ? "Running" : delivered ? "Delivered" : merging ? "Merging" : running ? "Tasks running" :
         activeWave ? "Wave " + activeWave.id : t >= intro * 0.45 ? "Wave 1" : t >= intro * 0.2 ? "Plans" : "Intent");
     }
-    return { draw, destroy: () => { svg.remove(); phase.remove(); } };
+    return { draw, getView: () => ({ ...view }), destroy: () => { svg.remove(); phase.remove(); } };
   }
   window.snodoPlan = window.snodoPlan || {};
   window.snodoPlan.render = { create };

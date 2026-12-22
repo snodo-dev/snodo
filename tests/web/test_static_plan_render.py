@@ -119,7 +119,7 @@ def test_render_at_start_and_end(detail, explicit_width):
         if (n.title != null) assert.equal(group.querySelector('title').textContent, n.title);
       }
     }
-    if (timeline.rail) { assert.equal(host.querySelector('p').textContent, 'Delivered');
+    if (timeline.rail && timeline.state === 'done') { assert.equal(host.querySelector('p').textContent, 'Delivered');
       assert.equal(host.querySelector('text.check').textContent, '✓'); }
     for (const group of host.querySelectorAll('g').filter(g => g.__data__ && g.__data__.stage)) {
       const n = group.__data__;
