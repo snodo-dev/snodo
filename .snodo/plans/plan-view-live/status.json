@@ -25,13 +25,13 @@
       "spec_hash": "37e6704441e44af8"
     },
     "3.1_live-modal": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8e7b72aa43c7c56c"
     },
     "3.2_docs-web": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "192a6a42ad0f4511"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-live/integration",
-    "base_sha": "d025bad6ad0a92b1ee660fc6d03764fe88ace0ff",
+    "base_sha": "8e107e62749cb80c14a929a39c15c0ed51278b26",
     "base_branch": "main"
   }
 }
