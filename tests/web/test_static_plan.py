@@ -21,3 +21,12 @@ def test_plan_view_is_read_only_and_renders_text() -> None:
 
 def test_plan_stylesheet_exists() -> None:
     assert (STATIC / "plan.css").is_file()
+
+
+def test_plan_view_wires_legend_lifecycle() -> None:
+    script = (STATIC / "plan.js").read_text(encoding="utf-8")
+
+    assert '"plan-render", "plan-legend", "plan-controls"' in script
+    assert "root.append(heading, sceneHost, legendHost, controlsHost)" in script
+    assert "state.legend = window.snodoPlan.legend.create(legendHost)" in script
+    assert "current.legend.destroy()" in script
