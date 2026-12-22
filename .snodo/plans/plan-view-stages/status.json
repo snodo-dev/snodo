@@ -31,19 +31,19 @@
       "spec_hash": "caafea03677deb4a"
     },
     "2.1_stage-route": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "52b1cc441fb23b38"
     },
     "2.2_render-stage": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b9bec028f87b4646"
     },
     "2.3_legend-categories": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f1e1e0eb35248d81"
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-stages/integration",
-    "base_sha": "2b6208ec1d1c66ebedef577e39f7de8a03078127",
+    "base_sha": "f1acf97523159d49bcba373c133f73d74e327b46",
     "base_branch": "main"
   }
 }
