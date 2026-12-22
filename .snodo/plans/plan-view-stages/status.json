@@ -1,0 +1,75 @@
+{
+  "tasks": {
+    "1.1_stage-detail": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8015fc52ae5cb0e7"
+    },
+    "1.2_validator-types": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cd8d8e774c3d6392"
+    },
+    "1.3_modal-script": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "eb2bdfbc09db6d59"
+    },
+    "1.4_palette-styles": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "36cd9fa842515b20"
+    },
+    "1.5_layout-stage": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "caafea03677deb4a"
+    },
+    "2.1_stage-route": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "52b1cc441fb23b38"
+    },
+    "2.2_render-stage": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b9bec028f87b4646"
+    },
+    "2.3_legend-categories": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f1e1e0eb35248d81"
+    },
+    "3.1_page-modal": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b15a23cf5e3a4e14"
+    },
+    "4.1_docs-web": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b7aebb4a9573364d"
+    },
+    "5.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "30e1a36e4aee44a9"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-stages/integration",
+    "base_sha": "2b6208ec1d1c66ebedef577e39f7de8a03078127",
+    "base_branch": "main"
+  }
+}

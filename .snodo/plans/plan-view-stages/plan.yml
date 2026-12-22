@@ -1,0 +1,36 @@
+intent: In the plan graph view the operator clicks a plan, wave, task, coder or validator
+  and sees in a modal what happened at that stage, from the recorded events and the
+  job logs, and validators are coloured by their category.
+intent_ref: int_1a28f6
+name: plan-view-stages
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_stage-detail
+  - 1.2_validator-types
+  - 1.3_modal-script
+  - 1.4_palette-styles
+  - 1.5_layout-stage
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_stage-route
+  - 2.2_render-stage
+  - 2.3_legend-categories
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_page-modal
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_docs-web
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_changelog
