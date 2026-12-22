@@ -33,6 +33,19 @@
     return participant && (participant.name || participant.id) || "Unknown";
   }
 
+  function messageText(message) {
+    try {
+      if (typeof window.snodoMarkdown?.render === "function") {
+        const node = element("div", undefined, "mail-text");
+        node.append(window.snodoMarkdown.render(message.text));
+        return node;
+      }
+    } catch (_) {
+      // Keep messages readable if the markdown renderer fails.
+    }
+    return element("p", message.text || "", "mail-text");
+  }
+
   function render(data) {
     const fragment = document.createDocumentFragment();
     // Keep chat presentation with the view until the mail stylesheet is updated.
@@ -100,8 +113,12 @@
         const row = element("div", undefined, `mail-row ${senderIndex === 0 ? "mail-left" : "mail-right"}`);
         row.dataset.sender = String(senderIndex);
         const bubble = element("div", undefined, "mail-bubble");
+        if (typeof message.plan === "string" && message.plan.length) {
+          const task = typeof message.task === "string" && message.task.length ? ` · ${message.task}` : "";
+          bubble.append(element("span", `${message.plan}${task}`, "mail-chip"));
+        }
         bubble.append(element("strong", sender.name || sender.id || "Unknown", "mail-sender"),
-          element("p", message.text || "", "mail-text"),
+          messageText(message),
           element("span", timestamp(message.sent_at), "mail-meta"));
         row.append(bubble);
         card.append(row);
