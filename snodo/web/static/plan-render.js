@@ -157,7 +157,8 @@
       .attr("fill", colors.text).attr("stroke", colors.surface).attr("stroke-width", 3)
       .attr("paint-order", "stroke").text((n) => n.role === "coder" ? "C" : "V");
     const agentLabels = agents.append("text").attr("x", 15).attr("y", 4).attr("font-size", 9)
-      .attr("fill", (n) => n.role === "validator" ? agentColor(n) : colors.muted).text((n) => n.label);
+      .attr("fill", (n) => n.role === "validator" ? agentColor(n) : colors.muted)
+      .text((n) => (n.prefix ? n.prefix + " " : "") + n.label);
     agentLabels.filter((n) => n.role === "validator" && n.model)
       .append("tspan").attr("dx", 4).attr("fill", colors.muted).text((n) => n.model);
     const merges = node.filter((n) => n.kind === "merge");
