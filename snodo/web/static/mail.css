@@ -12,3 +12,16 @@
 .mail-message-header { display: flex; flex-wrap: wrap; gap: .25rem 1rem; justify-content: space-between; overflow-wrap: anywhere; }
 .mail-text { margin: .5rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 560px) { .mail-thread { padding: .75rem; } .mail-table th, .mail-table td { padding: .4rem; } }
+.mail-row { display: flex; margin: .75rem 0; }
+.mail-left { justify-content: flex-start; }
+.mail-right { justify-content: flex-end; }
+.mail-bubble { box-sizing: border-box; min-width: 0; max-width: 75%; padding: .65rem .85rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); overflow-wrap: anywhere; }
+.mail-left .mail-bubble { background: color-mix(in srgb, var(--muted) 10%, var(--surface)); }
+.mail-right .mail-bubble { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+/* Decimal suffixes alternate tints for every sender after the first two. */
+.mail-row:is([data-sender$="2"], [data-sender$="4"], [data-sender$="6"], [data-sender$="8"], [data-sender$="0"]):not([data-sender="0"]) .mail-bubble { background: color-mix(in srgb, var(--green) 12%, var(--surface)); }
+.mail-row:is([data-sender$="3"], [data-sender$="5"], [data-sender$="7"], [data-sender$="9"], [data-sender$="1"]):not([data-sender="1"]) .mail-bubble { background: color-mix(in srgb, var(--amber) 12%, var(--surface)); }
+.mail-sender { font-size: .85rem; font-weight: bold; }
+.mail-bubble .mail-meta { display: block; margin-top: .4rem; text-align: right; }
+.mail-day { margin: 1rem 0; color: var(--muted); font-size: .8rem; text-align: center; }
+@media (max-width: 560px) { .mail-bubble { max-width: 100%; } }
