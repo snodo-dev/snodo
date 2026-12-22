@@ -133,16 +133,17 @@
           if (options.onSelectPlan) options.onSelectPlan(n.plan, n.project);
         }
       });
-    node.filter((n) => n.stage).attr("tabindex", 0).attr("role", "button")
+    const stageFor = (n) => n.stage || (n.kind === "chip" && n.taskId ? { kind: "task", ref: n.taskId } : null);
+    node.filter((n) => stageFor(n)).attr("tabindex", 0).attr("role", "button")
       .attr("aria-label", (n) => "Show what happened in " + n.label).style("cursor", "pointer")
-      .on("click", (event, n) => { if (options.onSelectStage) options.onSelectStage(n.stage); })
+      .on("click", (event, n) => { if (options.onSelectStage) options.onSelectStage(stageFor(n)); })
       .on("keydown", (event, n) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          if (options.onSelectStage) options.onSelectStage(n.stage);
+          if (options.onSelectStage) options.onSelectStage(stageFor(n));
         }
       });
-    const boxes = node.filter((n) => !["agent", "merge", "main"].includes(n.kind));
+    const boxes = node.filter((n) => !["agent", "merge", "main", "chip"].includes(n.kind));
     boxes.append("rect").attr("x", (n) => -boxWidth(n) / 2).attr("y", -17).attr("width", boxWidth).attr("height", 34)
       .attr("rx", 9).attr("fill", colors.surface).attr("stroke", nodeColor)
       .attr("stroke-width", (n) => n.selected ? 3 : 1.5)
@@ -150,6 +151,14 @@
     boxes.append("text").attr("text-anchor", "middle").attr("y", 4)
       .attr("fill", colors.text).attr("font-size", 10).text((n) => n.label);
     boxes.filter((n) => n.title != null).append("title").text((n) => n.title);
+    const chips = node.filter((n) => n.kind === "chip").append("g").attr("class", "plan-chip");
+    chips.append("rect").attr("x", (n) => -boxWidth(n) / 2).attr("y", -12)
+      .attr("width", boxWidth).attr("height", 24).attr("rx", 8)
+      .attr("fill", colors.surface).attr("stroke", colors.pass);
+    chips.append("text").attr("x", (n) => -boxWidth(n) / 2 + 9).attr("y", 4)
+      .attr("fill", colors.pass).attr("font-size", 10).text("✓");
+    chips.append("text").attr("x", (n) => -boxWidth(n) / 2 + 23).attr("y", 4)
+      .attr("fill", colors.text).attr("font-size", 10).text((n) => n.label);
     const agents = node.filter((n) => n.kind === "agent");
     agents.append("circle").attr("class", "agent-body").attr("r", 12).attr("fill", colors.surface).attr("stroke", agentColor).attr("stroke-width", 2);
     agents.append("path").attr("class", "progress").attr("fill", agentColor);
@@ -186,6 +195,7 @@
         if (n.kind === "intent" || n.kind === "main") return 0;
         if (n.kind === "plan") return intro * 0.2;
         if (n.kind === "wave" || n.kind === "noop") return waveFor(n).start == null ? intro * 0.45 : Math.max(intro * 0.45, waveFor(n).start - 400);
+        if (n.kind === "chip") return taskFor(n).start == null ? 0 : taskFor(n).start;
         if (n.kind === "task" || n.kind === "merge") return taskFor(n).start;
         if (n.kind === "agent") return agentFor(n).start;
         return timeline.rail && timeline.rail.at != null ? timeline.rail.at : null;
@@ -239,7 +249,7 @@
           const channel = (startY + endY) / 2;
           return "M" + a.x + "," + startY + "V" + channel + "H" + b.x + "V" + endY;
         }
-        if (a.kind === "wave" && b.kind === "task") {
+        if (a.kind === "wave" && (b.kind === "task" || b.kind === "chip")) {
           return "M" + a.x + "," + (a.y + 17) + "V" + b.y + "H" + (b.x - boxWidth(b) / 2);
         }
         if (a.kind === "merge" && (b.kind === "wave" || b.kind === "integration")) {
@@ -264,7 +274,7 @@
           complete = agent.end != null && task.mergeAt != null && progress(t, agent.end, task.mergeAt) >= 1;
         } else if (e.kind !== "link" && a.kind === "integration" && b.kind === "main") {
           straight = false; y = b.y - 15; dx = 0; dy = 1;
-        } else if (a.kind === "wave" && b.kind === "task") {
+        } else if (a.kind === "wave" && (b.kind === "task" || b.kind === "chip")) {
           straight = false; x = b.x - boxWidth(b) / 2; dx = x - a.x; dy = 0;
         } else if (a.kind === "merge" && (b.kind === "wave" || b.kind === "integration")) {
           straight = false; x = b.kind === "integration" ? b.x - boxWidth(b) / 2 : b.x;
