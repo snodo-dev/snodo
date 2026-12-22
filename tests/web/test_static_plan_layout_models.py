@@ -38,19 +38,19 @@ DETAIL = {
 
 
 def test_models_only_on_matching_validators_and_layout_unchanged():
-    baseline = build(DETAIL)
-    layout = build({**DETAIL, "validator_models": {
-        "first": {"adr": "qwen4", "empty": ""}, "second": {"adr": "other"},
-    }})
+    baseline, layout = build(DETAIL), build({**DETAIL, "validator_models": {"first": {"adr": "qwen4", "empty": ""}, "second": {"adr": "other"}}})
     agents = [node for node in layout["nodes"] if node["kind"] == "agent"]
     assert [(n["taskId"], n["label"], n["role"], n.get("model")) for n in agents] == [
         ("first", "adr", "coder", None), ("first", "adr", "validator", "qwen4"),
-        ("first", "lint", "validator", None), ("first", "empty", "validator", None),
-        ("second", "adr", "validator", "other"),
+        ("first", "lint", "validator", None), ("first", "empty", "validator", None), ("second", "adr", "validator", "other"),
     ]
     assert all("model" not in n for n in agents if n.get("model") is None)
-    for node in layout["nodes"]:
-        node.pop("model", None)
+    for actual, expected in zip(layout["nodes"], baseline["nodes"], strict=True):
+        for key in ("model", "suffix"):
+            actual.pop(key, None)
+        if actual["kind"] in {"merge", "integration", "main"}:
+            actual["x"] = expected["x"]
+    layout["width"], layout["strip"] = baseline["width"], baseline["strip"]
     assert layout == baseline
 
 

@@ -6,6 +6,8 @@
   const text = (value, fallback) => typeof value === "string" && value ? value : fallback;
   const label = (value) => value.length > 30 ? value.slice(0, 29) + "…" : value;
 
+  const object = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  const own = (value, key) => object(value) && Object.prototype.hasOwnProperty.call(value, key) ? value[key] : null;
   const coderPrefix = "coder:";
 
   // Geometry contract for box labels; renderers should use the supplied w.
@@ -103,7 +105,6 @@
         const rowHeight = Math.max(34, (shown.length - 1) * 26 + 26);
         const y = rowTop + rowHeight / 2;
         rowTop += rowHeight + 24;
-        nameWidth = Math.max(nameWidth, ...shown.map((agent) => (label(agent.name).length + (agent.role === "coder" ? coderPrefix.length + 1 : 0)) * 6.2), 0);
         const task = add("task-" + wi + "-" + ti, "task",
           nextX + boxWidth(label(taskId)) / 2, y, taskId, { taskId, wave: waveId, stage: { kind: "task", ref: taskId } });
         connect(waveNode, task, "flow");
@@ -127,7 +128,20 @@
                 typeof taskModels[agent.name] === "string" && taskModels[agent.name]) {
               extra.model = taskModels[agent.name];
             }
+            const selection = object(own(own(detail.validator_selection, taskId), agent.name));
+            const model = extra.model || (selection && text(selection.model, ""));
+            if (model) {
+              const shortName = model.slice(model.lastIndexOf("/") + 1);
+              const decider = selection && text(selection.decided_by, "");
+              extra.suffix = decider && decider !== "default" ? decider + ":" + shortName : shortName;
+              if (decider && decider !== "default" && Number.isFinite(selection.probability)) {
+                extra.suffix += " (p " + selection.probability.toFixed(2) + ")";
+              }
+            }
           }
+          nameWidth = Math.max(nameWidth, (label(agent.name).length +
+            (agent.role === "coder" ? coderPrefix.length + 1 : 0) +
+            (extra.suffix ? extra.suffix.length + 1 : 0)) * 6.2);
           const id = add("agent-" + wi + "-" + ti + "-" + ai, "agent",
             agentX, ay, agent.name, extra);
           connect(task, id, "spawn");
