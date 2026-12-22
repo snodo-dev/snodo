@@ -48,6 +48,8 @@
   --plan-validator-other: #625b70;
   --plan-merge: #4f5d6a;
   --plan-integration: #73520a;
+  --plan-link-message: #476e61;
+  --plan-link-plan: #795b46;
   --plan-main: #385467;
   --plan-pass: #006d50;
   --plan-warn: #8a5600;
@@ -68,6 +70,8 @@
     --plan-validator-other: #cfc3d9;
     --plan-merge: #b8c4cf;
     --plan-integration: #e8c36d;
+    --plan-link-message: #9bc7b4;
+    --plan-link-plan: #d1b39a;
     --plan-main: #afcce0;
     --plan-pass: #70d9ae;
     --plan-warn: #f4c369;

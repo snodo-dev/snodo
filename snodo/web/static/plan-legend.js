@@ -14,6 +14,8 @@
     ["validator: acceptance", "validator-acceptance", "circle"],
     ["merge point", "merge", "diamond"],
     ["integration branch", "integration", "box"],
+    ["linked message", "link-message", "box", "#476e61"],
+    ["linked plan (other project)", "link-plan", "box", "#795b46"],
     ["main", "main", "line"],
     ["agent working (pie fills)", "coder", "pie"],
     ["agent finished (solid)", "coder", "solid"],
@@ -27,13 +29,13 @@
     legend.className = "plan-legend";
     legend.setAttribute("role", "group");
     legend.setAttribute("aria-label", "Plan graph legend");
-    entries.forEach(([label, color, shape]) => {
+    entries.forEach(([label, color, shape, fallback]) => {
       const item = document.createElement("span");
       const swatch = document.createElement("span");
       const text = document.createElement("span");
       item.className = "plan-legend-item";
       swatch.className = "plan-legend-swatch plan-legend-" + shape;
-      swatch.style.setProperty("--swatch", "var(--plan-" + color + ")");
+      swatch.style.setProperty("--swatch", "var(--plan-" + color + (fallback ? ", " + fallback : "") + ")");
       swatch.setAttribute("aria-hidden", "true");
       text.textContent = label;
       item.appendChild(swatch);
