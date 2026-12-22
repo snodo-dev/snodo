@@ -60,7 +60,7 @@ def test_render_at_start_and_end(detail, explicit_width):
       createElement(tag) { return new Element(tag, document); }};
     document.documentElement = new Element('html', document);
     const context = {window: {}, document, console}; vm.createContext(context);
-    for (const name of ['plan-d3.js', 'plan-layout.js', 'plan-timeline.js', 'plan-render.js'])
+    for (const name of ['plan-d3.js', 'plan-duration.js', 'plan-layout.js', 'plan-timeline.js', 'plan-strip.js', 'plan-render.js'])
       vm.runInContext(fs.readFileSync(process.argv[1] + '/' + name, 'utf8'), context);
     const detail = JSON.parse(process.argv[2]);
     const layout = context.window.snodoPlan.layout.build(detail);
