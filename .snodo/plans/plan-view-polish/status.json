@@ -19,13 +19,13 @@
       "spec_hash": "1acf84d5a8760f04"
     },
     "2.1_legend-wiring": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "4da34b3c0a20c1dd"
     },
     "2.2_docs-web": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "319c915610f13962"
@@ -39,7 +39,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-polish/integration",
-    "base_sha": "cdf4f841bd078db58196b1fb28fdef47d1d90313",
+    "base_sha": "15bd9db15284b7df996859eca15245e28b3adf51",
     "base_branch": "main"
   }
 }
