@@ -1,0 +1,57 @@
+{
+  "tasks": {
+    "1.1_model-timestamps": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9f1d489315361383"
+    },
+    "1.2_selection-reader": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cc80754d026e739c"
+    },
+    "1.3_coder-prefix": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9bdf216838b7a794"
+    },
+    "2.1_selection-payload": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a4325bb4a937573e"
+    },
+    "2.2_selection-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cfca97c630947624"
+    },
+    "3.1_suffix-layout": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bd6ef2b6e8c28b48"
+    },
+    "3.2_suffix-render": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "46f4975e4865e9b8"
+    },
+    "4.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c04ab37ca03722f3"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-agent-labels/integration",
+    "base_sha": "604c98862f06d177480dacb92e8bb79bf3a6a54f",
+    "base_branch": "main"
+  }
+}

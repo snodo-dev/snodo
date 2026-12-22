@@ -1,0 +1,29 @@
+intent: 'The Plan view labels each agent node with what ran it: the coder reads "coder:
+  <model>", and each validator shows its model, in the form jev:qwen4 (p 0.85) when
+  the auto selector chose it.'
+intent_ref: int_de8764
+name: plan-view-agent-labels
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_model-timestamps
+  - 1.2_selection-reader
+  - 1.3_coder-prefix
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_selection-payload
+  - 2.2_selection-docs
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_suffix-layout
+  - 3.2_suffix-render
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog
