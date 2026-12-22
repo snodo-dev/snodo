@@ -130,7 +130,23 @@
       const status = object(inputTasks[id]).status;
       return !status || ["pending", "running", "in_progress"].includes(status);
     });
-    return { duration, introEnd, state: !started ? "pending" : unfinished ? "running" : "done", waves, tasks, rail };
+    const state = !started ? "pending" : unfinished ? "running" : "done";
+    const active = [];
+    if (state === "running") ids.forEach((id) => {
+      const { task, entries, merge } = raw[id];
+      if (!["running", "in_progress"].includes(task.status) || merge) return;
+      const validations = entries.filter(({ event }) => event.type === "validate");
+      if (validations.length) {
+        const finished = new Set(validations.flatMap(({ event }) => array(event.validators)));
+        Object.keys(object(detail.validators)).forEach((name) => {
+          if (!finished.has(name)) active.push({ task: id, role: "validator", name });
+        });
+      } else {
+        const dispatch = entries.find(({ event }) => event.type === "dispatch");
+        if (dispatch) active.push({ task: id, role: "coder", name: typeof dispatch.event.coder === "string" ? dispatch.event.coder : null });
+      }
+    });
+    return { duration, introEnd, state, waves, tasks, rail, live: { running: state === "running", active } };
   }
 
   window.snodoPlan = window.snodoPlan || {};
