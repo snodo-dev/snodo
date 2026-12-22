@@ -41,7 +41,8 @@
     const serial = ++state.stageRequest;
     const title = `${stage.kind.charAt(0).toUpperCase()}${stage.kind.slice(1)} ${stage.ref || stage.agent || ""}`.trim();
     state.modal.open(title);
-    const query = new URLSearchParams({ project, plan, kind: stage.kind, ref: stage.ref || "", agent: stage.agent || "" });
+    const query = new URLSearchParams({ project, plan, kind: stage.kind, ref: stage.ref || "" });
+    if (stage.agent) query.set("agent", stage.agent);
     try {
       const response = await fetch(`/api/plan/stage?${query}`);
       if (!response.ok) throw new Error("Request failed");

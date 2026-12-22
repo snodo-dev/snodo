@@ -14,17 +14,17 @@
     intent: "var(--plan-intent, #526bd4)", plan: "var(--plan-plan, #526bd4)",
     wave: "var(--plan-wave, #7c5cbf)", task: "var(--plan-task, #2876a3)",
     coder: "var(--plan-coder, #2876a3)", validator: "var(--plan-validator, #8755a4)",
-    merge: "var(--plan-merge, #bd7626)", integration: "var(--plan-integration, #b65b37)",
+    merge: "var(--plan-merge, #4f5d6a)", integration: "var(--plan-integration, #b65b37)",
     main: "var(--plan-main, #16805d)", pass: "var(--plan-pass, #16805d)",
     warn: "var(--plan-warn, #a76808)", fail: "var(--plan-fail, #bd3535)"
   };
 
   const nodeColor = (n) => colors[n.kind === "agent" ? n.role : n.kind] || colors.task;
   const validatorColors = new Map([
-    ["security", "var(--plan-validator-security, #863b91)"],
+    ["security", "var(--plan-validator-security, #a8470f)"],
     ["architecture", "var(--plan-validator-architecture, #245d99)"],
     ["quality", "var(--plan-validator-quality, #626900)"],
-    ["acceptance", "var(--plan-validator-acceptance, #a12652)"]
+    ["acceptance", "var(--plan-validator-acceptance, #6d3fb0)"]
   ]);
   const agentColor = (n) => n.role === "validator" ?
     validatorColors.get(n.category) || "var(--plan-validator-other, #625b70)" : nodeColor(n);
@@ -55,14 +55,59 @@
       .attr("width", "100%").attr("height", "auto")
       .attr("role", "img").attr("aria-label", "Plan graph: " + (plan ? plan.planName : "Plan"))
       .style("display", "block").style("min-width", (layout.width * MIN_WIDTH_RATIO) + "px");
+    const base = { x: 0, y: 0, w: layout.width, h: layout.height };
+    let view = { ...base };
+    let drag = null;
+    let dragged = false;
+    const applyView = () => svg.attr("viewBox", [view.x, view.y, view.w, view.h].join(" "));
+    const boxOf = () => {
+      const el = svg.node();
+      const box = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+      return box && box.width > 0 && box.height > 0 ? box : null;
+    };
+    svg.style("cursor", "grab");
+    svg.on("wheel", (event) => {
+      const box = boxOf();
+      if (!box) return;
+      event.preventDefault();
+      const w = Math.min(base.w * 1.5, Math.max(base.w / 8, view.w * Math.exp(event.deltaY * 0.0015)));
+      const k = w / view.w;
+      const px = (event.clientX - box.left) / box.width;
+      const py = (event.clientY - box.top) / box.height;
+      const h = view.h * k;
+      view = { x: view.x + px * (view.w - w), y: view.y + py * (view.h - h), w, h };
+      applyView();
+    });
+    svg.on("mousedown", (event) => {
+      if (event.button !== 0) return;
+      dragged = false;
+      drag = { x: event.clientX, y: event.clientY, vx: view.x, vy: view.y };
+    });
+    svg.on("mousemove", (event) => {
+      const box = boxOf();
+      if (!drag || !box) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!dragged && Math.hypot(dx, dy) < 4) return;
+      dragged = true;
+      view = { ...view, x: drag.vx - dx * view.w / box.width, y: drag.vy - dy * view.h / box.height };
+      applyView();
+    });
+    const endDrag = () => { drag = null; };
+    svg.on("mouseup", endDrag);
+    svg.on("mouseleave", endDrag);
+    svg.on("click", (event) => {
+      if (dragged && event.stopPropagation) event.stopPropagation();
+      dragged = false;
+    }, true);
+    svg.on("dblclick", () => { view = { ...base }; applyView(); });
     const edgeLayer = svg.append("g").attr("fill", "none");
     const main = nodes.find((n) => n.kind === "main");
     if (main) edgeLayer.append("line").attr("x1", 20).attr("x2", layout.width - 20)
       .attr("y1", main.y).attr("y2", main.y).attr("stroke", colors.line).attr("stroke-width", 3);
     const edge = edgeLayer.selectAll("path").data(edges).join("path")
-      .attr("stroke", (e) => nodeColor(byId.get(e.to) || {})).attr("stroke-width", 1.5);
+      .attr("stroke", (e) => agentColor(byId.get(e.to) || {})).attr("stroke-width", 1.5);
     const arrows = edgeLayer.selectAll("path.arrow").data(edges).join("path")
-      .attr("class", "arrow").attr("fill", (e) => nodeColor(byId.get(e.to) || {}));
+      .attr("class", "arrow").attr("fill", (e) => agentColor(byId.get(e.to) || {}));
     const node = svg.append("g").selectAll("g").data(nodes).join("g")
       .attr("class", (n) => "plan-node plan-node-" + n.kind);
     node.filter((n) => n.clickable).attr("tabindex", 0).attr("role", "button")

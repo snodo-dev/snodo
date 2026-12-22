@@ -44,7 +44,8 @@ def test_plan_timeline_and_time_bounds(tmp_path):
     assert [e["t"] for e in events] == [base + i for i in range(2, 7)]
     assert events[0] == {"t": base + 2, "type": "plan_run", "task": None,
                          "phase": None, "outcome": None, "validators": [],
-                         "branch": None, "merge_sha": None}
+                         "branch": None, "merge_sha": None, "coder": None}
+    assert events[1]["coder"] == "coder"
     assert events[2]["phase"] == "post_execute"
     assert events[2]["validators"] == ["tests"]
     assert events[2]["outcome"] == "pass"

@@ -46,6 +46,7 @@ def read_plan_events(project_path, plan_name, task_ids, since=None, until=None, 
             if (since is not None and t < since) or (until is not None and t > until):
                 continue
             validators = data.get("validators_invoked")
+            coder = data.get("coder_model") or data.get("coder")
             compact = {
                 "t": t,
                 "type": event_type,
@@ -55,6 +56,7 @@ def read_plan_events(project_path, plan_name, task_ids, since=None, until=None, 
                 "validators": validators if isinstance(validators, list) else [],
                 "branch": data.get("branch"),
                 "merge_sha": data.get("merge_sha"),
+                "coder": coder if isinstance(coder, str) else None,
             }
             entry = (t, index, compact)
             if len(newest) < limit:

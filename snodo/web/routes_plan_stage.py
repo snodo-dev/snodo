@@ -16,7 +16,7 @@ async def handler(request: Request) -> JSONResponse:
     plan_name = request.query_params.get("plan")
     kind = request.query_params.get("kind")
     ref = request.query_params.get("ref")
-    agent = request.query_params.get("agent")
+    agent = request.query_params.get("agent") or None
     if not project_name or not plan_name or not ref:
         return JSONResponse({"error": "Project, plan and ref are required."}, status_code=400)
     if not _safe_name(plan_name):
