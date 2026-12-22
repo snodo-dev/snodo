@@ -1,0 +1,57 @@
+{
+  "tasks": {
+    "1.1_timing-data": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a212e15c4a3e02e3"
+    },
+    "1.2_duration-format": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "11d55d8f0423634b"
+    },
+    "1.3_layout-strip": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "20822eb2db948325"
+    },
+    "2.1_strip-module": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "29fe2be08725a7a1"
+    },
+    "2.2_docs-web": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d3ad5d9005cc3741"
+    },
+    "3.1_render-strip": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "01d923d3b268ef29"
+    },
+    "3.2_page-scripts": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "02606f07344c42d7"
+    },
+    "4.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a07b448a5a233b2b"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-timing/integration",
+    "base_sha": "ccb5c7f80f9a516bc24959ebdf9818c53c01de3f",
+    "base_branch": "main"
+  }
+}

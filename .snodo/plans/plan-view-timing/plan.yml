@@ -1,0 +1,29 @@
+intent: 'Give the Plan view a timeline strip under the main line: run start with worktree
+  creation, each wave''s start, end and duration, the merge back to main, and the
+  total execution time in hours and minutes.'
+intent_ref: int_5b797a
+name: plan-view-timing
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_timing-data
+  - 1.2_duration-format
+  - 1.3_layout-strip
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_strip-module
+  - 2.2_docs-web
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_render-strip
+  - 3.2_page-scripts
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog
