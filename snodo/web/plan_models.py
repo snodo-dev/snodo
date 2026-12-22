@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 from snodo.web.plan_stage import _inside, _jobs, _metadata
@@ -31,11 +32,20 @@ def _models(job, jobs):
             model = entry.get('served_model')
             if not isinstance(model, str) or not model:
                 model = entry.get('model')
-            if not isinstance(model, str) or not model or not isinstance(timestamp, str):
+            if not isinstance(model, str) or not model:
+                continue
+            # Numeric timestamps take precedence over strings in mixed histories.
+            if isinstance(timestamp, str):
+                key = (0, timestamp)
+            elif isinstance(timestamp, (int, float)) and not isinstance(timestamp, bool):
+                if isinstance(timestamp, float) and not math.isfinite(timestamp):
+                    continue
+                key = (1, timestamp)
+            else:
                 continue
             validator = role[10:]
-            if validator not in latest or timestamp >= latest[validator][0]:
-                latest[validator] = (timestamp, model)
+            if validator not in latest or key >= latest[validator][0]:
+                latest[validator] = (key, model)
         return {validator: value[1] for validator, value in latest.items()}
     except (OSError, ValueError, TypeError, RuntimeError, RecursionError):
         return {}
