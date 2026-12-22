@@ -53,6 +53,16 @@ ORCHESTRATOR_TOOL_SPECS = {
                     "description": "Project receiving the message",
                 },
                 "text": {"type": "string", "description": "Message text"},
+                "plan": {
+                    "type": "string", "minLength": 1, "maxLength": 120,
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "description": "Optional plan name in the sender's project",
+                },
+                "task": {
+                    "type": "string", "minLength": 1, "maxLength": 120,
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "description": "Optional task id within the referenced plan; requires plan",
+                },
                 "in_reply_to": {
                     "type": "string",
                     "description": "Optional id of the message being replied to",
