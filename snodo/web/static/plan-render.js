@@ -159,8 +159,8 @@
     const agentLabels = agents.append("text").attr("x", 15).attr("y", 4).attr("font-size", 9)
       .attr("fill", (n) => n.role === "validator" ? agentColor(n) : colors.muted)
       .text((n) => (n.prefix ? n.prefix + " " : "") + n.label);
-    agentLabels.filter((n) => n.role === "validator" && n.model)
-      .append("tspan").attr("dx", 4).attr("fill", colors.muted).text((n) => n.model);
+    agentLabels.filter((n) => n.role === "validator" && (n.suffix || n.model))
+      .append("tspan").attr("dx", 4).attr("fill", colors.muted).text((n) => n.suffix || n.model);
     const merges = node.filter((n) => n.kind === "merge");
     merges.append("rect").attr("x", -9).attr("y", -9).attr("width", 18).attr("height", 18)
       .attr("transform", "rotate(45)").attr("stroke", colors.merge);
