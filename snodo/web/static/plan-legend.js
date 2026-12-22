@@ -8,7 +8,10 @@
     ["wave", "wave", "box"],
     ["task", "task", "box"],
     ["coder agent", "coder", "circle"],
-    ["validator agent", "validator", "circle"],
+    ["validator: security", "validator-security", "circle"],
+    ["validator: architecture", "validator-architecture", "circle"],
+    ["validator: quality", "validator-quality", "circle"],
+    ["validator: acceptance", "validator-acceptance", "circle"],
     ["merge point", "merge", "diamond"],
     ["integration branch", "integration", "box"],
     ["main", "main", "line"],
@@ -37,6 +40,10 @@
       item.appendChild(text);
       legend.appendChild(item);
     });
+    const hint = document.createElement("span");
+    hint.style.flexBasis = "100%";
+    hint.textContent = "Click a plan, wave, task or agent to see what happened";
+    legend.appendChild(hint);
     host.appendChild(legend);
     return { destroy: () => { legend.remove(); } };
   }
