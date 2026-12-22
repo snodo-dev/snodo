@@ -16,10 +16,12 @@
     coder: "var(--plan-coder, #2876a3)", validator: "var(--plan-validator, #8755a4)",
     merge: "var(--plan-merge, #4f5d6a)", integration: "var(--plan-integration, #b65b37)",
     main: "var(--plan-main, #16805d)", pass: "var(--plan-pass, #16805d)",
+    linkMessage: "var(--plan-link-message, #2876a3)", linkPlan: "var(--plan-link-plan, #7c5cbf)",
     warn: "var(--plan-warn, #a76808)", fail: "var(--plan-fail, #bd3535)"
   };
 
-  const nodeColor = (n) => colors[n.kind === "agent" ? n.role : n.kind] || colors.task;
+  const nodeColor = (n) => n.kind === "link" ? (n.role === "plan" ? colors.linkPlan : colors.linkMessage) :
+    colors[n.kind === "agent" ? n.role : n.kind] || colors.task;
   const validatorColors = new Map([
     ["security", "var(--plan-validator-security, #a8470f)"],
     ["architecture", "var(--plan-validator-architecture, #245d99)"],
@@ -105,7 +107,8 @@
     if (main) edgeLayer.append("line").attr("x1", 20).attr("x2", layout.width - 20)
       .attr("y1", main.y).attr("y2", main.y).attr("stroke", colors.line).attr("stroke-width", 3);
     const edge = edgeLayer.selectAll("path").data(edges).join("path")
-      .attr("stroke", (e) => agentColor(byId.get(e.to) || {})).attr("stroke-width", 1.5);
+      .attr("stroke", (e) => agentColor(byId.get(e.to) || {})).attr("stroke-width", 1.5)
+      .attr("stroke-dasharray", (e) => e.kind === "link" ? "5 4" : null);
     const arrows = edgeLayer.selectAll("path.arrow").data(edges).join("path")
       .attr("class", "arrow").attr("fill", (e) => agentColor(byId.get(e.to) || {}));
     const node = svg.append("g").selectAll("g").data(nodes).join("g")
@@ -117,6 +120,16 @@
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           if (options.onSelectPlan) options.onSelectPlan(n.planName);
+        }
+      });
+    const linkedPlans = node.filter((n) => n.kind === "link" && n.role === "plan" && n.project && n.plan);
+    linkedPlans.attr("tabindex", 0).attr("role", "button")
+      .attr("aria-label", (n) => "Select plan " + n.project + " / " + n.plan).style("cursor", "pointer")
+      .on("click", (event, n) => { if (options.onSelectPlan) options.onSelectPlan(n.plan, n.project); })
+      .on("keydown", (event, n) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          if (options.onSelectPlan) options.onSelectPlan(n.plan, n.project);
         }
       });
     node.filter((n) => n.stage).attr("tabindex", 0).attr("role", "button")
@@ -171,6 +184,7 @@
         return timeline.rail && timeline.rail.at != null ? timeline.rail.at : null;
       };
       const appear = (n) => {
+        if (n.kind === "link") return 1;
         const start = startFor(n);
         return start == null ? 0 : progress(t, start, Math.min(start + 300, timeline.duration));
       };
@@ -194,6 +208,7 @@
       edge.attr("d", (e) => {
         const a = byId.get(e.from), b = byId.get(e.to);
         if (!a || !b) return "";
+        if (e.kind === "link") return "M" + a.x + "," + a.y + "L" + b.x + "," + b.y;
         if (a.kind === "agent" && b.kind === "merge") {
           const agent = agentFor(a), task = taskFor(a);
           const p = agent.end == null || task.mergeAt == null ? 0 : progress(t, agent.end, task.mergeAt);
@@ -212,12 +227,12 @@
         return "M" + a.x + "," + a.y + "L" + (a.x + (b.x - a.x) * p) + "," + (a.y + (b.y - a.y) * p);
       }).attr("opacity", (e) => {
         const a = byId.get(e.from), b = byId.get(e.to);
-        return a && b ? Math.min(appear(a), appear(b)) * (b.clickable ? 0.6 : 0.7) : 0;
+        return a && b ? (e.kind === "link" ? 0.7 : Math.min(appear(a), appear(b)) * (b.clickable ? 0.6 : 0.7)) : 0;
       });
       arrows.attr("d", (e) => {
         const a = byId.get(e.from), b = byId.get(e.to);
         if (!a || !b) return "";
-        let complete = appear(b) >= 1, x = b.x, y = b.y, dx = b.x - a.x, dy = b.y - a.y;
+        let complete = e.kind === "link" || appear(b) >= 1, x = b.x, y = b.y, dx = b.x - a.x, dy = b.y - a.y;
         let straight = true;
         if (a.kind === "agent" && b.kind === "merge") {
           const agent = agentFor(a), task = taskFor(a);
@@ -229,7 +244,7 @@
           y = b.kind === "wave" ? b.y + 17 : b.y;
           dx = x - a.x; dy = 0;
         }
-        if (!complete || !appear(a)) return "";
+        if (!complete || (e.kind !== "link" && !appear(a))) return "";
         const length = Math.hypot(dx, dy);
         if (!length) return "";
         dx /= length; dy /= length;
@@ -244,7 +259,7 @@
           (y - 7 * dy + 3 * dx) + "Z";
       }).attr("opacity", (e) => {
         const a = byId.get(e.from), b = byId.get(e.to);
-        return a && b ? Math.min(appear(a), appear(b)) * (b.clickable ? 0.6 : 0.7) : 0;
+        return a && b ? (e.kind === "link" ? 0.7 : Math.min(appear(a), appear(b)) * (b.clickable ? 0.6 : 0.7)) : 0;
       });
       const activeWave = waves.filter((w) => w.start != null && t >= w.start).at(-1);
       const merging = Object.values(tasks).some((task) => task.mergeAt != null && t >= task.mergeAt);
