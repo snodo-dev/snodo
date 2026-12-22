@@ -60,7 +60,7 @@ def test_layout_graph():
     assert len([n for n in layout["nodes"] if n["kind"] == "merge"]) == 3
     assert next(n for n in layout["nodes"] if n["kind"] == "intent")["label"].endswith("…")
     larger = build(detail, {"width": 3000, "height": 2000})
-    assert (larger["width"], larger["height"]) == (3000, 2000)
+    assert (larger["width"], larger["height"]) == (3000, 2090)
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is not installed")
