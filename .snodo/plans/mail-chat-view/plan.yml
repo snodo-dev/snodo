@@ -1,0 +1,26 @@
+intent: 'Make the Mail tab read like a chat: bubbles on alternating sides per orchestrator,
+  markdown text, and a plan and task label on messages that carry one.'
+intent_ref: int_00b799
+name: mail-chat-view
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_chat-layout
+  - 1.2_chat-style
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_markdown-chip
+  - 2.2_markdown-style
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_docs-web
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog

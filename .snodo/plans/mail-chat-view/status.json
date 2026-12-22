@@ -1,0 +1,45 @@
+{
+  "tasks": {
+    "1.1_chat-layout": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8145327fa019379e"
+    },
+    "1.2_chat-style": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b9476097f9592c9f"
+    },
+    "2.1_markdown-chip": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6b8754320ddb1509"
+    },
+    "2.2_markdown-style": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b495c839ad138278"
+    },
+    "3.1_docs-web": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bbb6f21b6f99b88a"
+    },
+    "4.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d33a7804e3cb1c83"
+    }
+  },
+  "integration": {
+    "branch": "plan/mail-chat-view/integration",
+    "base_sha": "f18fefffb5a76eaa21ac1f2160ff28e0d25d359c",
+    "base_branch": "main"
+  }
+}
