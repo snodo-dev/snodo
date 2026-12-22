@@ -155,8 +155,10 @@
     agents.append("text").attr("text-anchor", "middle").attr("y", 4).attr("font-size", 10)
       .attr("fill", colors.text).attr("stroke", colors.surface).attr("stroke-width", 3)
       .attr("paint-order", "stroke").text((n) => n.role === "coder" ? "C" : "V");
-    agents.append("text").attr("x", 15).attr("y", 4).attr("font-size", 9)
+    const agentLabels = agents.append("text").attr("x", 15).attr("y", 4).attr("font-size", 9)
       .attr("fill", (n) => n.role === "validator" ? agentColor(n) : colors.muted).text((n) => n.label);
+    agentLabels.filter((n) => n.role === "validator" && n.model)
+      .append("tspan").attr("dx", 4).attr("fill", colors.muted).text((n) => n.model);
     const merges = node.filter((n) => n.kind === "merge");
     merges.append("rect").attr("x", -9).attr("y", -9).attr("width", 18).attr("height", 18)
       .attr("transform", "rotate(45)").attr("stroke", colors.merge);
