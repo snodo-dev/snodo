@@ -96,11 +96,16 @@ def _build_plan_detail(project_path: str | Path, plan_name: str) -> dict | None:
             status = entry.get("status") if isinstance(entry, dict) else entry
             tasks[task_id] = {"status": status if isinstance(status, str) and status else "pending", "wave": wave.id}
     window, events, siblings = _run_details(project, plan_name, plan.intent_ref, tasks)
+    protocol = _read_file(project.resolve(), ".snodo/protocol.yml", yaml.safe_load)
+    entries = protocol.get("validators")
+    validators = {entry["validator_id"]: entry["validator_type"] for entry in entries
+                  if isinstance(entry, dict) and isinstance(entry.get("validator_id"), str)
+                  and isinstance(entry.get("validator_type"), str)} if isinstance(entries, list) else {}
     return {
         "run_window": window, "events": events, "siblings": siblings,
         "name": plan_name, "intent": plan.intent, "intent_ref": plan.intent_ref,
         "intent_text": intent_text, "integration": integration, "delivery": delivery,
-        "waves": waves, "tasks": tasks,
+        "waves": waves, "tasks": tasks, "validators": validators,
     }
 
 
