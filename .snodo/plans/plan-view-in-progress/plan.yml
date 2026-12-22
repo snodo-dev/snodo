@@ -1,0 +1,36 @@
+intent: 'The Plan view of a running plan shows what is happening now: finished waves
+  fold into compact chips with duration and attempts, running tasks pulse with flowing
+  incoming edges, unstarted validators look dimmed and dashed, and a Now card per
+  running task shows its coder model and who chose it, attempt, job id, start time
+  with a ticking clock, files it may change and latest log line.'
+intent_ref: int_ba8632
+name: plan-view-in-progress
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_now-files
+  - 1.2_now-job
+  - 1.3_now-source
+  - 1.4_now-card
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_now-payload
+  - 2.2_chip-render
+  - 2.3_now-css
+  - 2.4_running-layout
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_fold-layout
+  - 3.2_pulse-render
+  - 3.3_card-mount
+  - 3.4_now-docs
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog

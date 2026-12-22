@@ -1,0 +1,87 @@
+{
+  "tasks": {
+    "1.1_now-files": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "96a2ea075ba6e335"
+    },
+    "1.2_now-job": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "382824f192b5ec51"
+    },
+    "1.3_now-source": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fc6a89f285db54eb"
+    },
+    "1.4_now-card": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4c1817139a09e51d"
+    },
+    "2.1_now-payload": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b5660abbdd4ac340"
+    },
+    "2.2_chip-render": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6dfccb971ba147bf"
+    },
+    "2.3_now-css": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7c943d2e6d79850e"
+    },
+    "2.4_running-layout": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "59922e7bf16998ca"
+    },
+    "3.1_fold-layout": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ff119d5f5bef15f5"
+    },
+    "3.2_pulse-render": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a0a0b50caba2a6bd"
+    },
+    "3.3_card-mount": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "36828b24eefa848b"
+    },
+    "3.4_now-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8cb0e38136e3703e"
+    },
+    "4.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "523820d0b89d0582"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-in-progress/integration",
+    "base_sha": "26c2dd14d3ff06b01b1c0f36fb3cf49a4d19b4e8",
+    "base_branch": "main"
+  }
+}
