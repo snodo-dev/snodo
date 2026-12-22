@@ -109,6 +109,38 @@
     return { row, button, expanded };
   }
 
+  let graphScriptsReady;
+
+  function loadGraphScripts() {
+    if (!graphScriptsReady) {
+      const loadScript = (name, available) => {
+        if (available()) return Promise.resolve();
+        return new Promise((resolve, reject) => {
+          const src = `/static/${name}.js`;
+          let script = document.querySelector(`script[src="${src}"]`);
+          const existing = !!script;
+          if (!script) {
+            script = document.createElement("script");
+            script.src = src;
+          }
+          script.addEventListener("load", () => available() ? resolve() : reject(new Error("Script unavailable")), { once: true });
+          script.addEventListener("error", () => { script.remove(); reject(new Error("Script failed")); }, { once: true });
+          if (!existing) document.head.append(script);
+        });
+      };
+      if (!document.querySelector('link[href="/static/plan.css"]')) {
+        const stylesheet = document.createElement("link");
+        stylesheet.rel = "stylesheet";
+        stylesheet.href = "/static/plan.css";
+        document.head.append(stylesheet);
+      }
+      graphScriptsReady = loadScript("plan", () => typeof window.snodoPlan?.mount === "function")
+        .then(() => loadScript("plan-live-modal", () => typeof window.snodoPlan?.liveModal?.open === "function"))
+        .catch((error) => { graphScriptsReady = null; throw error; });
+    }
+    return graphScriptsReady;
+  }
+
   function taskRow(task, context) {
     const row = element("li", undefined, `now-task ${statusClass(task.status)}`);
     const key = `${context.project}:${task.task_id}`;
@@ -353,6 +385,22 @@
         for (const group of groups) for (const task of group.tasks || []) { segments.append(element("span", undefined, `now-wave-segment ${statusClass(task.status)}`)); statusCounts[task.status] = (statusCounts[task.status] || 0) + 1; }
         segments.setAttribute("aria-label", Object.entries(statusCounts).map(([status, count]) => `${count} ${status}`).join(", ") || "No tasks");
         planRow.button.append(segments, element("span", planState, `now-status now-plan-state ${statusClass(planState)}`), element("span", plan.last_activity_at ? ageLabel(plan.last_activity_at).replace("as of ", "") : "", "now-plan-age"));
+        const graph = element("button", "View graph", "now-plan-graph");
+        graph.type = "button";
+        graph.setAttribute("aria-label", `View graph for ${plan.name}`);
+        const graphNote = element("span", "", "now-plan-graph-note");
+        graphNote.setAttribute("role", "status");
+        graph.addEventListener("click", async (event) => {
+          event.stopPropagation();
+          graphNote.textContent = "";
+          try {
+            await loadGraphScripts();
+            window.snodoPlan.liveModal.open({ project: project.name, plan: plan.name });
+          } catch (_) {
+            graphNote.textContent = "The graph could not be opened";
+          }
+        });
+        planRow.row.append(graph, graphNote);
         planItem.append(planRow.row);
         const waveList = element("ul", undefined, "now-waves");
         for (const [waveIndex, group] of groups.entries()) {
