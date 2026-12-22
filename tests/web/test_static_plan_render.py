@@ -32,7 +32,7 @@ def test_safe_standalone_script():
                 {"type": "validate", "task": "a", "validators": ["v"], "t": 3},
                 {"type": "task_merged", "task": "a", "t": 4}]},
 ])
-def test_render_at_start_middle_and_end(detail, explicit_width):
+def test_render_at_start_and_end(detail, explicit_width):
     harness = r"""
     const fs = require('fs'), vm = require('vm'), assert = require('assert');
     class Element {
