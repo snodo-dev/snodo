@@ -35,7 +35,7 @@ def test_plan_view_wires_legend_lifecycle() -> None:
 def test_plan_view_wires_stage_modal() -> None:
     script = (STATIC / "plan.js").read_text(encoding="utf-8")
 
-    assert '"plan-modal", "plan-render"' in script
+    assert '"plan-modal", "plan-duration", "plan-strip", "plan-render"' in script
     assert script.count("onSelectStage:") == 2
     assert "window.snodoPlan.modal.create()" in script
     assert "fetch(`/api/plan/stage?${query}`)" in script

@@ -7,7 +7,7 @@
 
   function loadModules() {
     if (!modulesReady) {
-      const files = ["plan-d3", "plan-timeline", "plan-layout", "plan-modal", "plan-render", "plan-legend", "plan-controls"];
+      const files = ["plan-d3", "plan-timeline", "plan-layout", "plan-modal", "plan-duration", "plan-strip", "plan-render", "plan-legend", "plan-controls"];
       modulesReady = files.reduce((ready, name) => ready.then(() => new Promise((resolve, reject) => {
         const script = document.createElement("script");
         script.src = `/static/${name}.js`;
