@@ -53,7 +53,7 @@
       .mail-thread .mail-row { display: flex; margin: .5rem 0; }
       .mail-thread .mail-left { justify-content: flex-start; }
       .mail-thread .mail-right { justify-content: flex-end; }
-      .mail-thread .mail-bubble { max-width: min(85%, 42rem); min-width: 0; padding: .65rem .8rem; border: 1px solid var(--border); border-radius: .75rem; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); overflow-wrap: anywhere; }
+      .mail-thread .mail-bubble { max-width: 92%; min-width: 0; padding: .65rem .8rem; border: 1px solid var(--border); border-radius: .75rem; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); overflow-wrap: anywhere; }
       .mail-thread .mail-right .mail-bubble { background: color-mix(in srgb, var(--accent) 15%, var(--surface)); }
       .mail-thread .mail-sender, .mail-thread .mail-bubble .mail-meta { display: block; }
       .mail-thread .mail-bubble .mail-meta { margin-top: .4rem; }
