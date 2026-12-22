@@ -31,7 +31,7 @@
       "spec_hash": "bbb6f21b6f99b88a"
     },
     "4.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d33a7804e3cb1c83"
@@ -39,7 +39,7 @@
   },
   "integration": {
     "branch": "plan/mail-chat-view/integration",
-    "base_sha": "856a6d7b5e9f9d60fc23b2629d2ad62eb32a551c",
+    "base_sha": "7cd9f3127231270808a7615142e0441b29fff3bc",
     "base_branch": "main"
   }
 }
