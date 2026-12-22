@@ -129,14 +129,15 @@
     });
     const integrationName = text(detail.integration && detail.integration.branch, "Integration");
     const integrationWidth = boxWidth(label(integrationName));
-    const integration = add("integration", "integration", nextX + integrationWidth / 2, 40, integrationName);
+    const integrationX = nextX + integrationWidth / 2;
+    const integration = add("integration", "integration", integrationX, 40, integrationName);
     let width = Math.max(minWidth, nextX + integrationWidth + 30);
     let height = Math.max(minHeight, bottom + 100);
     previous.forEach((id) => connect(id, integration, "flow"));
-    const main = add("main", "main", width * 0.5, height - 45, "main");
+    const main = add("main", "main", integrationX, height - 45, "main");
     connect(integration, main, "merge");
 
-    // Append links after the original layout so its geometry remains unchanged.
+    // Keep the link lane clear of the vertical integration-to-main edge.
     const links = detail.links && typeof detail.links === "object" && !Array.isArray(detail.links)
       ? detail.links : {};
     const entries = (direction) => list(links[direction]).filter((entry) =>
@@ -179,8 +180,12 @@
           connect(message, remote, "link");
         });
       });
-      width = Math.max(width, cursor + 6);
-      height = y + 50;
+      const edgeX = Math.max(integrationX, cursor + integrationWidth / 2 + 6);
+      nodes.find((node) => node.id === integration).x = edgeX;
+      nodes.find((node) => node.id === main).x = edgeX;
+      width = Math.max(width, edgeX + integrationWidth / 2 + 30);
+      height = y + 100;
+      nodes.find((node) => node.id === main).y = height - 45;
     }
     return { width, height, nodes, edges };
   }
