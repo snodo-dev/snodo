@@ -63,6 +63,13 @@ class OrchestratorToolHandler:
             _error("text must be a string")
         if reply is not None and not isinstance(reply, str):
             _error("in_reply_to must be a string")
+        plan = arguments.get("plan")
+        task = arguments.get("task")
+        for key in ("plan", "task"):
+            if key in arguments and not isinstance(arguments[key], str):
+                _error(f"{key} must be a string")
+        if task is not None and plan is None:
+            _error("task requires plan")
         records = list_orchestrators()
         path = Path(target)
         projects = {record["project"] for record in records
@@ -79,6 +86,7 @@ class OrchestratorToolHandler:
                 next(iter(projects)), text,
                 sender={key: sender[key] for key in ("id", "name", "project")},
                 in_reply_to=reply, context_id=original["contextId"] if original else None,
+                plan={"plan": plan, "task": task} if plan is not None else None,
             )
         except MailboxError as exc:
             _error(str(exc))

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import secrets
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,6 +59,7 @@ def send_message(
     in_reply_to: str | None = None,
     context_id: str | None = None,
     now: datetime | None = None,
+    plan: dict[str, str | None] | None = None,
 ) -> dict[str, Any]:
     """Store a message, evicting the oldest read messages when necessary."""
     text = text.strip()
@@ -65,6 +67,15 @@ def send_message(
         raise MailboxError("Message text is empty")
     if len(text) > 16384:
         raise MailboxError("Message text is too long")
+    if plan is not None:
+        if not isinstance(plan, dict):
+            raise MailboxError("plan must be a plan reference")
+        for key in ("plan", "task"):
+            value = plan.get(key)
+            if key == "task" and value is None:
+                continue
+            if not isinstance(value, str) or re.fullmatch(r"[A-Za-z0-9._-]{1,120}", value) is None:
+                raise MailboxError(f"{key} must be 1-120 letters, digits, dots, dashes or underscores")
     project, directory, name = _location(to_project)
     message = {
         "messageId": "msg_" + secrets.token_hex(6),
@@ -79,6 +90,8 @@ def send_message(
             "inReplyTo": in_reply_to or None,
         },
     }
+    if plan is not None:
+        message["metadata"]["plan"] = {"plan": plan["plan"], "task": plan.get("task")}
     _prepare(directory)
 
     def update(data: dict[str, Any]) -> None:
