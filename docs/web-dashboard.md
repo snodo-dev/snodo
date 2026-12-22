@@ -204,8 +204,10 @@ The dashboard has nine views:
   `#/plan?project=<project>&plan=<plan>`. The graph shows the plan's intent,
   other plans with the same intent dimmed (select one to switch to it), its waves
   and tasks, the coder and validators that ran for each task, merge points, and
-  the integration branch. A track along the bottom represents `main`, with a
-  check when the plan has been delivered. Use **Play** and **Pause**, **Restart**,
+  the integration branch. Each validator shows the name of its judging model
+  after its id when that name is known. The `main` track appears below the
+  integration branch, and its line starts there; it has a check when the plan has
+  been delivered. Use **Play** and **Pause**, **Restart**,
   the position slider, and the **0.5x**, **1x**, and **2x** speed controls to
   replay the run. With reduced motion enabled in the system settings, the graph
   opens on its finished picture. Timing comes from audit events and task run
@@ -239,6 +241,11 @@ The dashboard has nine views:
   projects are followed; messages from unregistered senders appear without a
   plan. The lane reads the projects’ mailboxes, so it reflects messages still
   stored there. It stays hidden when there are no links.
+
+  The read-only `GET /api/plan` answer includes `validator_models`, a map from
+  task id to validator id to model name. It comes from usage recorded by each
+  task's job; validators without a model call, and tasks with no job usage, have
+  no entry.
 
   `GET /api/plan/links?project=<project>&plan=<plan>` is a read-only endpoint
   behind the dashboard’s usual access rules. It returns
