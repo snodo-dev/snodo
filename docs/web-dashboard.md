@@ -235,6 +235,13 @@ The dashboard has nine views:
   refreshes every ten seconds while keeping the replay position. D3's selection
   module is included as `plan-d3.js` under the ISC licence.
 
+  A real-time timeline strip below the main line marks when the run started and
+  its worktree was created, each wave's start and end with its duration, and when
+  work merged back to `main`. The total execution time is shown in hours and
+  minutes, labelled **so far** while the plan is still running; the strip uses
+  timestamps already present in the plan answer's audit events and task run
+  records.
+
   The Plan view also has a links lane when the plan has cross-project links. It
   shows upstream and downstream messages, and linked plans in other registered
   projects. Clicking a linked plan opens it in that project. Only registered
