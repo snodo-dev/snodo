@@ -2,7 +2,8 @@
 .mail-notice, .mail-meta { color: var(--muted); }
 .mail-section { min-width: 0; margin: 1rem 0; }
 .mail-section h2 { color: var(--text); font-size: 1rem; }
-.mail-table-scroll { max-width: 100%; overflow-x: auto; }
+.mail-table-scroll { max-width: 100%; box-sizing: border-box; overflow-x: auto; padding: .25rem 1rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--surface); }
+.mail-table tbody tr:last-child td { border-bottom: 0; }
 .mail-table { width: 100%; border-collapse: collapse; }
 .mail-table th, .mail-table td { padding: .6rem; border-bottom: 1px solid var(--border); text-align: left; overflow-wrap: anywhere; }
 .mail-thread { min-width: 0; margin: .75rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--surface); }
