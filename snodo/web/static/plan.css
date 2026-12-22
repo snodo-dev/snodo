@@ -116,3 +116,81 @@
 .plan-modal-body { min-width: 0; padding: 1rem; overflow-wrap: anywhere; }
 .plan-modal-events { display: grid; gap: 0.3rem; margin: 0.5rem 0; padding-left: 1.25rem; font-size: 0.875rem; }
 .plan-modal-log { max-width: 100%; max-height: 20rem; overflow: auto; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.4rem; font-family: var(--mono, monospace); font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.plan-live-dot circle {
+  fill: var(--plan-validator);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: plan-live-pulse 2s ease-in-out infinite;
+}
+.plan-running {
+  color: var(--plan-validator);
+  background: color-mix(in srgb, var(--plan-validator) 15%, var(--surface));
+}
+.plan-running::before {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  background: var(--plan-validator);
+  vertical-align: middle;
+  animation: plan-live-pulse 2s ease-in-out infinite;
+}
+@keyframes plan-live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.8); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-live-dot circle, .plan-running::before { animation: none; }
+}
+.plan-live-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+.plan-live-dialog {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 92vw;
+  height: 88vh;
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+}
+.plan-live-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.plan-live-close {
+  flex: none;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.plan-live-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plan-live-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
+}
