@@ -1,0 +1,32 @@
+intent: 'Make the Plan view live: no false delivered state for a running plan, automatic
+  updates that keep the zoom, a live dot on what is working now, and a modal opened
+  from the Now page.'
+name: plan-view-live
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_timeline-live
+  - 1.2_render-live
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_page-mount
+  - 2.2_live-style
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_live-modal
+  - 3.2_docs-web
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_now-button
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_changelog

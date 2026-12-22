@@ -1,0 +1,57 @@
+{
+  "tasks": {
+    "1.1_timeline-live": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "532175f708a77b79"
+    },
+    "1.2_render-live": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "67d6bd34b9d27c51"
+    },
+    "2.1_page-mount": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "435d8ad6613e599a"
+    },
+    "2.2_live-style": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "37e6704441e44af8"
+    },
+    "3.1_live-modal": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8e7b72aa43c7c56c"
+    },
+    "3.2_docs-web": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "192a6a42ad0f4511"
+    },
+    "4.1_now-button": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "383a9422de044b7c"
+    },
+    "5.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a9c9ddbed9fa19af"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-live/integration",
+    "base_sha": "abf34597fa26f56c39fe6847ea05ce990e85695b",
+    "base_branch": "main"
+  }
+}
