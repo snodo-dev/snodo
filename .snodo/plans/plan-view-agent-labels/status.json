@@ -22,10 +22,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "a4325bb4a937573e"
+      "spec_hash": "e6b485b54e1209c8"
     },
     "2.2_selection-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "cfca97c630947624"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-agent-labels/integration",
-    "base_sha": "604c98862f06d177480dacb92e8bb79bf3a6a54f",
+    "base_sha": "5c5e3581000a203e9abb003a62c1a12e483b6dfb",
     "base_branch": "main"
   }
 }
