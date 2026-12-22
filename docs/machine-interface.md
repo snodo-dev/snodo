@@ -591,3 +591,8 @@ Schema: `snodo.intent.list.v1`. Emits `{schema, ok, intents}` (newest first).
 The intent record is returned with a `plans` array. Each linked plan contains
 its `name` and `status_counts`, derived from that plan's `status.json`. Intent
 listing omits this lookup so it remains inexpensive.
+
+The intent object may also include `from_message` as
+`{message_id, from_project, from_orchestrator}`. Older intent records do not
+have this field. A message may include an optional `plan` reference as
+`{plan, task}`; older message records do not have it.

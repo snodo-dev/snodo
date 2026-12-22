@@ -225,6 +225,21 @@ The dashboard has nine views:
   refreshes every ten seconds while keeping the replay position. D3's selection
   module is included as `plan-d3.js` under the ISC licence.
 
+  The Plan view also has a links lane when the plan has cross-project links. It
+  shows upstream and downstream messages, and linked plans in other registered
+  projects. Clicking a linked plan opens it in that project. Only registered
+  projects are followed; messages from unregistered senders appear without a
+  plan. The lane reads the projects’ mailboxes, so it reflects messages still
+  stored there. It stays hidden when there are no links.
+
+  `GET /api/plan/links?project=<project>&plan=<plan>` is a read-only endpoint
+  behind the dashboard’s usual access rules. It returns
+  `{"upstream": [...], "downstream": [...]}`. Each upstream entry has
+  `message_id`, `sent_at`, `from_project`, `from_orchestrator`, `plan`,
+  `task`, and `linked_plan`; each downstream entry has `message_id`, `sent_at`,
+  `to_project`, `task`, and `plans`. Responses contain registered project
+  names, not absolute paths or message text.
+
 - **Mail** lists the registered orchestrators with their last-seen time and the
   message threads between them. It is read-only: opening the tab does not mark
   messages read or change the registry. Text from other agents is information
