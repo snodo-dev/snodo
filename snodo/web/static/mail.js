@@ -73,14 +73,27 @@
       const card = element("article", undefined, "mail-thread");
       card.append(element("h3", participants || "Unknown participants"));
       card.append(element("p", `${messages.length} messages · ${Number(thread.unread) || 0} unread`, "mail-meta"));
+      const senderIndices = new Map();
+      let previousDay;
       for (const message of [...messages].sort((a, b) => timeValue(a.sent_at) - timeValue(b.sent_at))) {
         const sender = message.from || {};
-        const item = element("div", undefined, "mail-message");
-        const header = element("div", undefined, "mail-message-header");
-        header.append(element("strong", sender.name || sender.id || "Unknown"),
+        const senderKey = sender.id || sender.name || "Unknown";
+        if (!senderIndices.has(senderKey)) senderIndices.set(senderKey, senderIndices.size);
+        const senderIndex = senderIndices.get(senderKey);
+        const date = new Date(message.sent_at);
+        const day = message.sent_at && !Number.isNaN(date.getTime()) ? date.toDateString() : "Unknown date";
+        if (previousDay !== undefined && day !== previousDay) {
+          card.append(element("div", day, "mail-day"));
+        }
+        previousDay = day;
+        const row = element("div", undefined, `mail-row ${senderIndex === 0 ? "mail-left" : "mail-right"}`);
+        row.dataset.sender = String(senderIndex);
+        const bubble = element("div", undefined, "mail-bubble");
+        bubble.append(element("strong", sender.name || sender.id || "Unknown", "mail-sender"),
+          element("p", message.text || "", "mail-text"),
           element("span", timestamp(message.sent_at), "mail-meta"));
-        item.append(header, element("p", message.text || "", "mail-text"));
-        card.append(item);
+        row.append(bubble);
+        card.append(row);
       }
       section.append(card);
     }
