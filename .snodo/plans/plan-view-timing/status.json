@@ -19,13 +19,13 @@
       "spec_hash": "20822eb2db948325"
     },
     "2.1_strip-module": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "29fe2be08725a7a1"
     },
     "2.2_docs-web": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d3ad5d9005cc3741"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-timing/integration",
-    "base_sha": "ccb5c7f80f9a516bc24959ebdf9818c53c01de3f",
+    "base_sha": "da5c949fa617d49b0b2d3aa438cde74447199266",
     "base_branch": "main"
   }
 }
