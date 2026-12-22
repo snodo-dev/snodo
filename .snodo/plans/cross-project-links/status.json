@@ -19,13 +19,13 @@
       "spec_hash": "82f31d65ce04e62f"
     },
     "2.1_links-upstream": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c8d457ff328a673d"
     },
     "2.2_links-downstream": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "60ed9f0cd757cc26"
@@ -81,7 +81,7 @@
   },
   "integration": {
     "branch": "plan/cross-project-links/integration",
-    "base_sha": "b9e7485e3087919a56e3ade17125c604c1ada1f5",
+    "base_sha": "5362ad02ab03057f3608d96f0f398fb55b423c7d",
     "base_branch": "main"
   }
 }
