@@ -13,13 +13,13 @@
       "spec_hash": "67d6bd34b9d27c51"
     },
     "2.1_page-mount": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "435d8ad6613e599a"
     },
     "2.2_live-style": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "37e6704441e44af8"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-live/integration",
-    "base_sha": "abf34597fa26f56c39fe6847ea05ce990e85695b",
+    "base_sha": "d025bad6ad0a92b1ee660fc6d03764fe88ace0ff",
     "base_branch": "main"
   }
 }
