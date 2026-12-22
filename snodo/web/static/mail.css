@@ -15,7 +15,7 @@
 .mail-row { display: flex; margin: .75rem 0; }
 .mail-left { justify-content: flex-start; }
 .mail-right { justify-content: flex-end; }
-.mail-bubble { box-sizing: border-box; min-width: 0; max-width: 75%; padding: .65rem .85rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); overflow-wrap: anywhere; }
+.mail-bubble { box-sizing: border-box; min-width: 0; max-width: 92%; padding: .65rem .85rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); overflow-wrap: anywhere; }
 .mail-left .mail-bubble { background: color-mix(in srgb, var(--muted) 10%, var(--surface)); }
 .mail-right .mail-bubble { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 /* Decimal suffixes alternate tints for every sender after the first two. */

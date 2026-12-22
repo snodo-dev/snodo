@@ -16,7 +16,7 @@ def test_mail_chat_selectors_are_styled() -> None:
         assert f'[data-sender$="{digit}"]' in css
     assert ':not([data-sender="0"])' in css
     assert ':not([data-sender="1"])' in css
-    assert "max-width: 75%" in css
+    assert "max-width: 92%" in css
     assert re.search(r"@media\s*\(max-width:\s*560px\).*?\.mail-bubble\s*\{\s*max-width:\s*100%", css, re.S)
 
 
