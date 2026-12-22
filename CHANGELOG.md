@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Plan replay starts on its own, with an Autoplay checkbox beside Play, and empty waves appear as No-Op steps pointing to the next wave. Fixes #2084, #2085, #2086, #2087
+
 ## [0.39.1] — 2026-12-22
 - `snodo dashboard --web` starts again after an install: the config validation module that two packages both shipped now holds the same code in both, and a test keeps such copies identical.
 
