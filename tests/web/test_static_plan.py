@@ -8,7 +8,7 @@ STATIC = Path(__file__).parents[2] / "snodo" / "web" / "static"
 def test_plan_view_is_read_only_and_renders_text() -> None:
     script = (STATIC / "plan.js").read_text(encoding="utf-8")
 
-    assert "window.snodoViews.plan = async function" in script
+    assert "window.snodoViews.plan = function" in script
     assert "fetch(`/api/plan?${query}`)" in script
     assert len(re.findall(r"\bfetch\s*\(", script)) == 2
     assert not re.search(r"\bmethod\s*:", script)
