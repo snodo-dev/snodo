@@ -208,7 +208,12 @@ The dashboard has nine views:
   replay the run. With reduced motion enabled in the system settings, the graph
   opens on its finished picture. Timing comes from audit events and task run
   records; validator agents appear when their validate phase starts, since
-  per-turn timing is not recorded. The view is read-only and refreshes every ten
+  per-turn timing is not recorded. Elements are coloured by kind, and the legend
+  under the graph names each colour and shape. Agents show a pie that fills while
+  they work and take the outcome colour when finished. Replay time compresses
+  long gaps on a logarithmic scale applied to the gaps between recorded times,
+  preserving order and keeping longer waits visibly longer while the replay
+  length stays the same. The view is read-only and refreshes every ten
   seconds while keeping the replay position. D3's selection module is included
   as `plan-d3.js` under the ISC licence.
 
