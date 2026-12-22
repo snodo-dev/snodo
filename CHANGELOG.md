@@ -8,6 +8,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ---
 
 ## [Unreleased]
+- `snodo dashboard --web` starts again after an install: the config validation module that two packages both shipped now holds the same code in both, and a test keeps such copies identical.
 
 ## [0.39.0] — 2026-12-22
 - The Mail tab shows threads as a chat, with bubbles per orchestrator, markdown text and plan labels. Fixes #2077, #2078, #2079, #2080, #2081, #2082, #2083
