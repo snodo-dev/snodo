@@ -213,9 +213,17 @@ The dashboard has nine views:
   they work and take the outcome colour when finished. Replay time compresses
   long gaps on a logarithmic scale applied to the gaps between recorded times,
   preserving order and keeping longer waits visibly longer while the replay
-  length stays the same. The view is read-only and refreshes every ten
-  seconds while keeping the replay position. D3's selection module is included
-  as `plan-d3.js` under the ISC licence.
+  length stays the same. Validators are coloured by category: security,
+  architecture, quality, and acceptance each have a colour; unknown categories
+  use a neutral colour. Click the plan, a wave, task, coder, or validator to open
+  a read-only stage modal with that stage's recorded events and relevant log:
+  the task's own log for tasks and coders, verdicts for validators, the wave's
+  section of the queue log for waves, or the queue log header for the plan. The
+  modal reads `GET /api/plan/stage`; logs show only their last part, with a note
+  when truncated, and values that look like secrets are masked. Selecting a
+  sibling plan still switches the graph to that plan. The view is read-only and
+  refreshes every ten seconds while keeping the replay position. D3's selection
+  module is included as `plan-d3.js` under the ISC licence.
 
 - **Mail** lists the registered orchestrators with their last-seen time and the
   message threads between them. It is read-only: opening the tab does not mark
