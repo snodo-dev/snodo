@@ -105,7 +105,7 @@
     svg.on("dblclick", () => { view = { ...base }; applyView(); });
     const edgeLayer = svg.append("g").attr("fill", "none");
     const main = nodes.find((n) => n.kind === "main");
-    if (main) edgeLayer.append("line").attr("x1", 20).attr("x2", layout.width - 20)
+    if (main) edgeLayer.append("line").attr("x1", main.x).attr("x2", layout.width - 20)
       .attr("y1", main.y).attr("y2", main.y).attr("stroke", colors.line).attr("stroke-width", 3);
     const edge = edgeLayer.selectAll("path").data(edges).join("path")
       .attr("stroke", (e) => agentColor(byId.get(e.to) || {})).attr("stroke-width", 1.5)
@@ -230,6 +230,12 @@
           const p = agent.end == null || task.mergeAt == null ? 0 : progress(t, agent.end, task.mergeAt);
           return "M" + a.x + "," + a.y + "L" + (a.x + (b.x - a.x) * p) + "," + (a.y + (b.y - a.y) * p);
         }
+        if (a.kind === "integration" && b.kind === "main") {
+          const startY = a.y + 17, endY = b.y - 15;
+          if (a.x === b.x) return "M" + a.x + "," + startY + "V" + endY;
+          const channel = (startY + endY) / 2;
+          return "M" + a.x + "," + startY + "V" + channel + "H" + b.x + "V" + endY;
+        }
         if (a.kind === "wave" && b.kind === "task") {
           return "M" + a.x + "," + (a.y + 17) + "V" + b.y + "H" + (b.x - boxWidth(b) / 2);
         }
@@ -253,6 +259,8 @@
         if (a.kind === "agent" && b.kind === "merge") {
           const agent = agentFor(a), task = taskFor(a);
           complete = agent.end != null && task.mergeAt != null && progress(t, agent.end, task.mergeAt) >= 1;
+        } else if (e.kind !== "link" && a.kind === "integration" && b.kind === "main") {
+          straight = false; y = b.y - 15; dx = 0; dy = 1;
         } else if (a.kind === "wave" && b.kind === "task") {
           straight = false; x = b.x - boxWidth(b) / 2; dx = x - a.x; dy = 0;
         } else if (a.kind === "merge" && (b.kind === "wave" || b.kind === "integration")) {

@@ -106,6 +106,14 @@ def test_render_at_start_and_end(detail, explicit_width):
     }
     scene.draw(timeline.duration);
     assert.equal(host.querySelector('svg').style['min-width'], (layout.width * 0.75) + 'px');
+    const main = layout.nodes.find(n => n.kind === 'main');
+    if (main) {
+      const line = host.querySelector('line');
+      assert.equal(Number(line.attrs.x1), main.x);
+      assert.equal(Number(line.attrs.x2), layout.width - 20);
+      assert.equal(Number(line.attrs.y1), main.y);
+      assert.equal(Number(line.attrs.y2), main.y);
+    }
     for (const group of host.querySelectorAll('g').filter(g => g.__data__ && g.attrs.class && g.attrs.class.startsWith('plan-node '))) {
       const n = group.__data__;
       if (n.kind === 'agent') {
