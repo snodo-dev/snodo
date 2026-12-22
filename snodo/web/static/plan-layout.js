@@ -6,6 +6,8 @@
   const text = (value, fallback) => typeof value === "string" && value ? value : fallback;
   const label = (value) => value.length > 30 ? value.slice(0, 29) + "…" : value;
 
+  const coderPrefix = "coder:";
+
   // Geometry contract for box labels; renderers should use the supplied w.
   const boxWidth = (name) => Math.max(90, Math.min(210, name.length * 6.2 + 24));
   const boxKinds = new Set(["intent", "plan", "wave", "task", "noop", "integration"]);
@@ -101,7 +103,7 @@
         const rowHeight = Math.max(34, (shown.length - 1) * 26 + 26);
         const y = rowTop + rowHeight / 2;
         rowTop += rowHeight + 24;
-        nameWidth = Math.max(nameWidth, ...shown.map((agent) => label(agent.name).length * 6.2), 0);
+        nameWidth = Math.max(nameWidth, ...shown.map((agent) => (label(agent.name).length + (agent.role === "coder" ? coderPrefix.length + 1 : 0)) * 6.2), 0);
         const task = add("task-" + wi + "-" + ti, "task",
           nextX + boxWidth(label(taskId)) / 2, y, taskId, { taskId, wave: waveId, stage: { kind: "task", ref: taskId } });
         connect(waveNode, task, "flow");
@@ -113,6 +115,7 @@
           const ay = y + (ai - (shown.length - 1) / 2) * 26;
           const extra = { taskId, wave: waveId, role: agent.role,
             stage: { kind: "agent", ref: taskId, agent: agent.name } };
+          if (agent.role === "coder") extra.prefix = coderPrefix;
           if (agent.role === "validator") {
             extra.category = detail.validators && Object.prototype.hasOwnProperty.call(detail.validators, agent.name)
               ? detail.validators[agent.name] : null;
