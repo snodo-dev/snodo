@@ -11,13 +11,16 @@ STATIC = Path(__file__).parents[2] / "snodo/web/static"
 SCRIPT = STATIC / "plan-legend.js"
 STYLE = STATIC / "plan.css"
 COLORS = (
-    "intent", "plan", "wave", "task", "coder", "validator", "merge",
+    "intent", "plan", "wave", "task", "coder", "validator-security", "validator-architecture",
+    "validator-quality", "validator-acceptance", "merge",
     "integration", "main", "pass", "warn", "fail",
 )
 LABELS = (
-    "intent", "plan", "wave", "task", "coder agent", "validator agent",
+    "intent", "plan", "wave", "task", "coder agent", "validator: security",
+    "validator: architecture", "validator: quality", "validator: acceptance",
     "merge point", "integration branch", "main", "agent working", "agent finished",
     "pass", "warn", "fail",
+    "Click a plan, wave, task or agent to see what happened",
 )
 
 
@@ -54,15 +57,24 @@ def test_legend_dom():
     assert(window.snodoPlan.existing);
     const root = host.children[0];
     assert.strictEqual(root.attributes['aria-label'], 'Plan graph legend');
-    assert.strictEqual(root.children.length, 14);
-    const labels = root.children.map(item => {
+    assert.strictEqual(root.children.length, 18);
+    assert.strictEqual(root.children[17].style.flexBasis, "100%");
+    assert.strictEqual(root.children[17].textContent,
+      "Click a plan, wave, task or agent to see what happened");
+    const labels = root.children.slice(0, 17).map(item => {
       assert.strictEqual(item.children[0].attributes['aria-hidden'], 'true');
-      assert.match(item.children[0].style.values['--swatch'], /^var\(--plan-[a-z]+\)$/);
+      assert.match(item.children[0].style.values['--swatch'], /^var\(--plan-[a-z-]+\)$/);
       return item.children[1].textContent;
     });
     assert.deepStrictEqual(labels, ['intent', 'plan', 'wave', 'task', 'coder agent',
-      'validator agent', 'merge point', 'integration branch', 'main',
+      'validator: security', 'validator: architecture', 'validator: quality',
+      'validator: acceptance', 'merge point', 'integration branch', 'main',
       'agent working (pie fills)', 'agent finished (solid)', 'pass', 'warn', 'fail']);
+    for (const [index, category] of ['security', 'architecture', 'quality', 'acceptance'].entries()) {
+      const swatch = root.children[index + 5].children[0];
+      assert.strictEqual(swatch.className, 'plan-legend-swatch plan-legend-circle');
+      assert.strictEqual(swatch.style.values['--swatch'], `var(--plan-validator-${category})`);
+    }
     legend.destroy();
     assert.strictEqual(host.children.length, 0);
     """
