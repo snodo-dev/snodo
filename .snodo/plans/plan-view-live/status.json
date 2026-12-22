@@ -37,7 +37,7 @@
       "spec_hash": "192a6a42ad0f4511"
     },
     "4.1_now-button": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "383a9422de044b7c"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-live/integration",
-    "base_sha": "8e107e62749cb80c14a929a39c15c0ed51278b26",
+    "base_sha": "7e0dbbd1d138120dd33b9bdb03b34c3785b065cb",
     "base_branch": "main"
   }
 }
