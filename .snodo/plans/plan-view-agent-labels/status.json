@@ -19,7 +19,7 @@
       "spec_hash": "9bdf216838b7a794"
     },
     "2.1_selection-payload": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e6b485b54e1209c8"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-agent-labels/integration",
-    "base_sha": "5c5e3581000a203e9abb003a62c1a12e483b6dfb",
+    "base_sha": "8402799c8fbe387f7aa26bdd44be65b4c06cda02",
     "base_branch": "main"
   }
 }
