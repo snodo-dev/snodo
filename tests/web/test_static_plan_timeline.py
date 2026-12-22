@@ -84,3 +84,57 @@ def test_blocked_and_partial_data():
     assert result["tasks"]["a"]["agents"][1]["outcome"] == "block"
     assert build(None)["state"] == "pending"
     assert build({"waves": [None], "tasks": {"a": None}, "events": [None]})["rail"] is None
+
+
+def test_long_run_is_compressed_without_losing_order():
+    detail = {
+        "waves": [{"id": "w", "tasks": ["long", "short", "later"]}],
+        "tasks": {
+            "long": {"status": "done", "runs": [{"started_at": 0, "completed_at": 2400}]},
+            "short": {"status": "done", "runs": [{"started_at": 0, "completed_at": 120}]},
+            "later": {"status": "done", "runs": [{"started_at": 120, "completed_at": 240}]},
+        },
+        "events": [
+            {"t": 0, "task": "long", "type": "dispatch", "coder": "long"},
+            {"t": 0, "task": "short", "type": "dispatch", "coder": "short"},
+            {"t": 120, "task": "short", "type": "task_merged"},
+            {"t": 120, "task": "later", "type": "dispatch", "coder": "later"},
+            {"t": 240, "task": "later", "type": "task_merged"},
+            {"t": 2400, "task": "long", "type": "task_merged"},
+            {"t": 2520, "type": "task_merged"},
+        ],
+    }
+    result = build(detail)
+    tasks = result["tasks"]
+    long, short, later = (tasks[name] for name in ("long", "short", "later"))
+    assert long["start"] == short["start"] == result["introEnd"]
+    assert short["end"] == short["mergeAt"] == later["start"]
+    assert short["mergeAt"] < later["mergeAt"] < long["mergeAt"] < result["rail"]["at"]
+    assert result["rail"]["at"] == result["duration"]
+    assert result["waves"][0]["start"] == long["start"]
+    assert result["waves"][0]["end"] == long["end"]
+    bars = list(tasks.values()) + [agent for task in tasks.values() for agent in task["agents"]]
+    assert all(result["introEnd"] <= bar["start"] <= bar["end"] <= result["duration"] for bar in bars)
+    length = lambda bar: bar["end"] - bar["start"]  # noqa: E731
+    assert length(long) > max(length(short), length(later))
+    assert length(long["agents"][0]) > max(length(short["agents"][0]), length(later["agents"][0]))
+    assert length(long) / (result["duration"] - result["introEnd"]) < 2400 / 2520
+
+
+@pytest.mark.parametrize("detail", [
+    {},
+    {"tasks": {"a": {"runs": [{"started_at": 100}]}}},
+    {"tasks": {"a": {"runs": [{"started_at": 100, "completed_at": 100}]}},
+     "events": [{"t": 100, "task": "a", "type": "dispatch"},
+                {"t": 100, "task": "a", "type": "task_merged"}]},
+])
+def test_degenerate_times(detail):
+    result = build(detail)
+    assert result["duration"] == 20000
+    assert result["introEnd"] == 2500
+    for task in result["tasks"].values():
+        for bar in [task, *task["agents"]]:
+            if bar["start"] is not None:
+                assert result["introEnd"] <= bar["start"] <= bar["end"] <= result["duration"]
+    if result["rail"] is not None:
+        assert result["introEnd"] <= result["rail"]["at"] <= result["duration"]

@@ -39,30 +39,47 @@
     });
 
     const raw = Object.create(null);
-    const starts = [];
-    const ends = [];
+    const times = [...eventTimes];
     ids.forEach((id) => {
       const task = object(inputTasks[id]);
       const runs = array(task.runs).map(object);
       const entries = byTask[id];
       const runStarts = runs.map((run) => time(run.started_at)).filter((t) => t !== null);
       const completions = runs.map((run) => time(run.completed_at)).filter((t) => t !== null);
+      times.push(...runStarts, ...completions);
       const start = runStarts.length ? Math.min(...runStarts) : entries.length ? entries[0].t : null;
       const merge = entries.filter(({ event }) => event.type === "task_merged").at(-1);
       const last = entries.length ? entries[entries.length - 1].t : null;
       const candidates = [...completions, ...(last === null ? [] : [last])];
       const end = start === null ? null : Math.max(start, ...candidates);
       raw[id] = { task, entries, start, end, merge };
-      if (start !== null) starts.push(start);
-      if (end !== null) ends.push(end);
+      if (start !== null) times.push(start);
+      if (end !== null) times.push(end);
     });
-    events.forEach((event, index) => {
-      if (event.type === "task_merged" && starts.length) ends.push(eventTimes[index]);
-    });
-    const origin = starts.length ? Math.min(...starts) : 0;
-    const finish = Math.max(origin, ...ends);
-    const scale = (t) => t === null ? null : introEnd + Math.max(0, Math.min(1,
-      finish === origin ? 0 : (t - origin) / (finish - origin))) * (duration - introEnd);
+    // Recorded timestamps are in seconds. Compress each distinct gap before
+    // spreading the resulting positions over the available replay duration.
+    const points = [...new Set(times)].sort((a, b) => a - b);
+    const positions = [0];
+    for (let i = 1; i < points.length; i++) {
+      positions.push(positions[i - 1] + Math.log1p((points[i] - points[i - 1]) / 30));
+    }
+    const total = positions[positions.length - 1];
+    const scale = (t) => {
+      if (t === null) return null;
+      if (points.length < 2 || !total) return introEnd;
+      if (t <= points[0]) return introEnd;
+      if (t >= points[points.length - 1]) return duration;
+      let low = 0;
+      let high = points.length - 1;
+      while (high - low > 1) {
+        const mid = Math.floor((low + high) / 2);
+        if (points[mid] <= t) low = mid;
+        else high = mid;
+      }
+      const fraction = (t - points[low]) / (points[high] - points[low]);
+      const position = positions[low] + fraction * (positions[high] - positions[low]);
+      return introEnd + position / total * (duration - introEnd);
+    };
     const bar = (start, end) => {
       if (start === null) return { start: null, end: null };
       const s = Math.min(scale(start), duration - minWidth);
