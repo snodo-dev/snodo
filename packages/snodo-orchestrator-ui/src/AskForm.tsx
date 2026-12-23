@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { AskQuestion, ChatApiClient, PendingQuestion } from "./api";
+import { isStaleTokenError, type AskQuestion, type ChatApiClient, type PendingQuestion } from "./api";
 
 const POLL_INTERVAL_MS = 2000;
 
@@ -8,6 +8,7 @@ export function usePendingQuestions(
   client: ChatApiClient,
   project: string | null,
   enabled: boolean,
+  onStaleToken: () => void,
 ): { pending: PendingQuestion[]; remove: (id: string) => void } {
   const [pending, setPending] = useState<PendingQuestion[]>([]);
   const clientRef = useRef(client);
@@ -27,7 +28,11 @@ export function usePendingQuestions(
           if (!cancelled) {
             setPending(next);
           }
-        } catch {
+        } catch (error) {
+          if (!cancelled && isStaleTokenError(error)) {
+            onStaleToken();
+            return;
+          }
           // Keep the last list; the next poll tries again.
         }
       }
@@ -42,7 +47,7 @@ export function usePendingQuestions(
         clearTimeout(timer);
       }
     };
-  }, [enabled, project]);
+  }, [enabled, project, onStaleToken]);
 
   const remove = (id: string): void => {
     setPending((current) => current.filter((entry) => entry.id !== id));
