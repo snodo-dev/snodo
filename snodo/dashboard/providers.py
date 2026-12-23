@@ -7,7 +7,9 @@ Kept free of Textual imports so a future `snodo dashboard --web` can reuse it un
 """
 
 from dataclasses import dataclass, field
+import json
 import logging
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -28,6 +30,26 @@ from snodo.dashboard.liveness import (
 )
 
 _logger = logging.getLogger(__name__)
+_failed_state_paths: set[Path] = set()
+_failed_state_lock = threading.Lock()
+
+
+def _read_object(path: Path) -> Optional[Dict[str, Any]]:
+    """Read one state object, warning once until that path recovers."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            raise ValueError("expected a JSON object")
+    except (OSError, ValueError, UnicodeError) as e:
+        with _failed_state_lock:
+            level = logging.DEBUG if path in _failed_state_paths else logging.WARNING
+            _failed_state_paths.add(path)
+            _logger.log(level, "Could not read state file %s: %s: %s", path, type(e).__name__, e)
+        return None
+    with _failed_state_lock:
+        _failed_state_paths.discard(path)
+    return data
 
 #: Hard cap on a job-log tail read per interaction — a log pane shows a
 #: screenful, never the whole file, so the cost of selecting a job does not
@@ -493,25 +515,24 @@ class DashboardDataProvider:
             return []
         tasks = []
         try:
-            import json
             for plan_path in plans_dir.iterdir():
                 if plan_path.is_dir():
                     status_file = plan_path / "status.json"
-                    if status_file.exists():
-                        with open(status_file) as f:
-                            data = json.load(f)
-                        for tid, entry in data.get("tasks", {}).items():
-                            status = entry if isinstance(entry, str) else entry.get("status", "unknown")
-                            parent = None if isinstance(entry, str) else entry.get("parent_task_ref")
-                            depth = 0 if isinstance(entry, str) else entry.get("depth", 0)
-                            tasks.append({
-                                "plan_name": plan_path.name,
-                                "task_id": tid,
-                                "task_ref": f"{plan_path.name}:{tid}",
-                                "status": status,
-                                "parent_task_ref": parent,
-                                "depth": depth,
-                            })
+                    data = _read_object(status_file)
+                    if data is None:
+                        continue
+                    for tid, entry in data.get("tasks", {}).items():
+                        status = entry if isinstance(entry, str) else entry.get("status", "unknown")
+                        parent = None if isinstance(entry, str) else entry.get("parent_task_ref")
+                        depth = 0 if isinstance(entry, str) else entry.get("depth", 0)
+                        tasks.append({
+                            "plan_name": plan_path.name,
+                            "task_id": tid,
+                            "task_ref": f"{plan_path.name}:{tid}",
+                            "status": status,
+                            "parent_task_ref": parent,
+                            "depth": depth,
+                        })
         except Exception as e:
             _logger.warning("Could not read plan status files: %s", e)
         return tasks
@@ -591,7 +612,6 @@ class DashboardDataProvider:
         if not jobs_dir.exists():
             return []
 
-        import json
         import time
         jobs = []
         try:
@@ -599,34 +619,35 @@ class DashboardDataProvider:
                 if job_path.is_dir():
                     task_path = job_path / "task.json"
                     state_path = job_path / "state.json"
-                    if task_path.exists() and state_path.exists():
-                        with open(task_path) as f:
-                            task_data = json.load(f)
+                    task_data = _read_object(task_path)
+                    if task_data is None:
+                        continue
 
-                        job_task_id = task_data.get("task_id") or task_data.get("retry_task_id") or ""
+                    job_task_id = task_data.get("task_id") or task_data.get("retry_task_id") or ""
 
-                        with open(state_path) as f:
-                            state_data = json.load(f)
+                    state_data = _read_object(state_path)
+                    if state_data is None:
+                        continue
 
-                        started = state_data.get("started_at")
-                        completed = state_data.get("completed_at")
-                        duration = 0.0
-                        if started:
-                            if completed:
-                                duration = completed - started
-                            else:
-                                duration = time.time() - started
+                    started = state_data.get("started_at")
+                    completed = state_data.get("completed_at")
+                    duration = 0.0
+                    if started:
+                        if completed:
+                            duration = completed - started
+                        else:
+                            duration = time.time() - started
 
-                        jobs.append({
-                            "job_id": job_path.name,
-                            "task_ref": job_task_id,
-                            "status": state_data.get("status", "unknown"),
-                            "duration": duration,
-                            "created_at": state_data.get("created_at"),
-                            "started_at": started,
-                            "completed_at": completed,
-                            "exit_code": state_data.get("exit_code"),
-                        })
+                    jobs.append({
+                        "job_id": job_path.name,
+                        "task_ref": job_task_id,
+                        "status": state_data.get("status", "unknown"),
+                        "duration": duration,
+                        "created_at": state_data.get("created_at"),
+                        "started_at": started,
+                        "completed_at": completed,
+                        "exit_code": state_data.get("exit_code"),
+                    })
         except Exception as e:
             _logger.warning("Could not read job state files: %s", e)
 
