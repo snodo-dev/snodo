@@ -31,6 +31,7 @@ Add `--context-tokens N` (1,000–1,000,000) to prepend neutral filler of about 
 ```sh
 snodo models --benchmark openai/gpt-4o --context-tokens 112000 --context-tokens 268000
 snodo models --benchmark openai/gpt-4o --workload adr-judge
+snodo models --benchmark m5/qwen4,m5/mistral5-nano --context-tokens 32000 --context-tokens 128000
 ```
 
 The first command prints rows like these for its 112K context size; it also prints the 268K results below, with a blank line between sizes. A route that caches prompts often shows a shorter first-token time on the warm call. The second command scores the submitted verdict against a known expected one.
@@ -42,6 +43,8 @@ Context  Cache  TTFT   Decode  Overall
 ```
 
 For context runs, `--json` samples also carry `context_tokens`; the benchmark JSON schema remains `snodo.models-benchmark.v1`. The machine-interface field list is documented separately in [machine interface](machine-interface.md) and will be updated in a follow-up.
+
+Benchmark several models in one command by passing a comma-separated list of fully qualified names to `--benchmark`; the third example above runs two models at 32K and 128K context. Each model runs through all its context sizes (cold then cache-warm for each size) before the next model starts. This keeps a local server's model loaded, so the warm rows stay meaningful. The opening lines state the number of models, sizes, and total calls. With several models the table gains a leading Model column, and each row prints as its call finishes. A model that fails to resolve or to answer reports its error, and the run moves on to the next model. Without `--context-tokens`, each model gets one call and one table row. `--benchmark-runs` is ignored when several models are named, and `--workload adr-judge` supports one model. With `--json`, the result is an object with a `models` list holding one entry per model, each shaped like the single model result; the schema version and [machine interface](machine-interface.md) field list for multi-model output will be documented in a follow-up. A single model value works exactly as before.
 
 ## Compare a task benchmark
 
