@@ -401,6 +401,11 @@
           }
         });
         planRow.row.append(graph, graphNote);
+        const openPlan = element("a", "Open plan", "now-plan-open");
+        openPlan.href = `#/plan?project=${encodeURIComponent(project.name)}&plan=${encodeURIComponent(plan.name)}&autoplay=1`;
+        openPlan.setAttribute("aria-label", `Open plan ${plan.name}`);
+        openPlan.addEventListener("click", (event) => event.stopPropagation());
+        planRow.row.append(openPlan);
         planItem.append(planRow.row);
         const waveList = element("ul", undefined, "now-waves");
         for (const [waveIndex, group] of groups.entries()) {
