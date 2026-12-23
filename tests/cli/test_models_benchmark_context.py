@@ -35,6 +35,55 @@ def test_context_result_row_maps_metrics(phase, label):
     }
 
 
+def test_context_results_report_each_metric(monkeypatch, capsys):
+    from snodo.cli.commands.models_benchmark_sizes import run_context_sizes
+
+    monkeypatch.setattr(
+        "snodo.cli.commands.models_benchmark_context.make_context_prefix", lambda model, n: ""
+    )
+
+    def call(model, prompt):
+        return {
+            "time_to_first_token": 1.25, "wall_seconds": 4.5,
+            "decode_tok_per_sec": 30.0, "overall_tok_per_sec": 20.0,
+            "prompt_tokens": 1200,
+        }
+
+    assert run_context_sizes("fake/model", "prompt", [1000], 1, "default", False, call) == 0
+    output = capsys.readouterr().out
+    lines = output[output.index("Benchmark result:"):].splitlines()
+    assert lines[0] == "Benchmark result: fake/model"
+    assert [cell.strip() for cell in lines[1].split("|")] == [
+        "Context", "Cache", "TTFT", "Decode", "Overall",
+    ]
+    for line, phase in zip(lines[3:5], ("Cold", "Warm"), strict=True):
+        assert [cell.strip() for cell in line.split("|")] == [
+            "1K", phase, "1.25s", "30.0 t/s", "20.0 t/s",
+        ]
+    assert "provider input tokens" not in output
+    assert "4.50s" not in output
+
+
+def test_context_results_group_context_sizes(monkeypatch, capsys):
+    from snodo.cli.commands.models_benchmark_sizes import run_context_sizes
+
+    monkeypatch.setattr(
+        "snodo.cli.commands.models_benchmark_context.make_context_prefix", lambda model, n: ""
+    )
+    assert run_context_sizes(
+        "fake/model", "prompt", [1000, 2000], 1, "default", False, lambda model, prompt: {}
+    ) == 0
+    output = capsys.readouterr().out
+    lines = output[output.index("Benchmark result:"):].splitlines()
+    assert [[cell.strip() for cell in line.split("|")[:2]] for line in lines[3:5]] == [
+        ["1K", "Cold"], ["1K", "Warm"],
+    ]
+    assert lines[5] == ""
+    assert [[cell.strip() for cell in line.split("|")[:2]] for line in lines[6:8]] == [
+        ["2K", "Cold"], ["2K", "Warm"],
+    ]
+
+
 def _benchmark_args(context_tokens=None):
     return SimpleNamespace(
         provider="fake", benchmark_model=None, id=None, id_contains=None,
