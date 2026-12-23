@@ -9,6 +9,9 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- The Dispatch chat stops polling with a stale page token and asks you to reload instead of logging repeated 403 errors. Fixes #2141.
+- Dashboard job and plan status readers skip a broken state file and continue reading later files. Fixes #2140.
+- `snodo dashboard --web` prompts you to press Enter to open the dashboard in your browser. Fixes #2139, #2142.
 - The Plan view facts card shows waves, tasks, agents, elapsed time, tokens, throughput, files changed and lines changed. Fixes #2130, #2134, #2135, #2136, #2137, #2138.
 - Validator model labels show for jobs with large state files and for tasks whose newest job made no validator calls. Fixes #2131.
 ## [0.39.2] — 2026-12-23
