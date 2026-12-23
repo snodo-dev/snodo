@@ -1,0 +1,33 @@
+{
+  "tasks": {
+    "1.1_chat-stale-token": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "565dd2ee1b2decd3"
+    },
+    "1.2_tolerant-state-reads": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0520da7d86a4244e"
+    },
+    "1.3_open-browser-prompt": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fb7476bbdcd7c3b0"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "61a3932b91c6ed34"
+    }
+  },
+  "integration": {
+    "branch": "plan/dashboard-chat-and-startup/integration",
+    "base_sha": "432dd1b56cb435c22554d1f7102fb8a9212ac813",
+    "base_branch": "main"
+  }
+}

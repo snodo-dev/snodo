@@ -1,0 +1,17 @@
+intent: Stop the chat panel from retrying with a stale page token, make job and plan
+  state reading tolerant of one broken file, and let `snodo dashboard --web` offer
+  to open the browser on Enter.
+intent_ref: int_55f92d
+name: dashboard-chat-and-startup
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_chat-stale-token
+  - 1.2_tolerant-state-reads
+  - 1.3_open-browser-prompt
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog
