@@ -84,6 +84,8 @@
       let nameWidth = 0;
       tasks.forEach((rawTask, ti) => {
         const taskId = taskNames[ti];
+        const status = own(own(detail.tasks, taskId), "status");
+        const running = status === "in_progress" || status === "running";
         const agents = [];
         const seen = new Set();
         events.forEach((event) => {
@@ -101,12 +103,21 @@
         });
         // Put the coder first even when events arrive out of order.
         agents.sort((a, b) => (a.role === "coder" ? 0 : 1) - (b.role === "coder" ? 0 : 1));
+        if (running) {
+          Object.keys(object(detail.validators) || {}).forEach((name) => {
+            if (name && !seen.has("validator\u0000" + name)) {
+              agents.push({ name, role: "validator", pending: true });
+            }
+          });
+        }
         const shown = agents.slice(0, 8);
         const rowHeight = Math.max(34, (shown.length - 1) * 26 + 26);
         const y = rowTop + rowHeight / 2;
         rowTop += rowHeight + 24;
+        const taskExtra = { taskId, wave: waveId, stage: { kind: "task", ref: taskId } };
+        if (running) taskExtra.running = true;
         const task = add("task-" + wi + "-" + ti, "task",
-          nextX + boxWidth(label(taskId)) / 2, y, taskId, { taskId, wave: waveId, stage: { kind: "task", ref: taskId } });
+          nextX + boxWidth(label(taskId)) / 2, y, taskId, taskExtra);
         connect(waveNode, task, "flow");
         const merge = add("merge-" + wi + "-" + ti, "merge", 0, y,
           "Merge", { taskId, wave: waveId });
@@ -116,6 +127,8 @@
           const ay = y + (ai - (shown.length - 1) / 2) * 26;
           const extra = { taskId, wave: waveId, role: agent.role,
             stage: { kind: "agent", ref: taskId, agent: agent.name } };
+          if (running) extra.running = true;
+          if (agent.pending) extra.pending = true;
           if (agent.role === "coder") extra.prefix = coderPrefix;
           if (agent.role === "validator") {
             extra.category = detail.validators && Object.prototype.hasOwnProperty.call(detail.validators, agent.name)
