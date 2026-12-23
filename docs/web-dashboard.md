@@ -19,6 +19,10 @@ explicit save (or a protocol restore). The Now, Delivery, Stats, Gates, and
 Plans views are read-only. Projects are found by scanning the
 root folders for a `.snodo/` directory. The selected roots are remembered in
 `web.yml` in your Snodo folder.
+When you launch from inside a project, that project opens first and appears
+at the top, followed by projects under the saved roots; it appears only
+once. Outside a project, saved roots determine the list as before, while
+`--projects` shows exactly the directories you name and is not saved.
 
 To show a specific set of project directories instead of scanning roots, pass
 them as a comma-separated list with `--projects`. Each directory must already
