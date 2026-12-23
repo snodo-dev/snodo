@@ -13,7 +13,7 @@
       "spec_hash": "4b40b1e50c0d7f64"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "25aaaee7e658469d"
@@ -21,7 +21,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-now-link/integration",
-    "base_sha": "c3f763c9bf2fd4ef83897c6ae40855219b75cedf",
+    "base_sha": "e57342c06510c2027a8a63911409af90e8c671b0",
     "base_branch": "main"
   }
 }
