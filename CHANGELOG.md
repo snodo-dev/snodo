@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.39.2] — 2026-12-23
+
 - The dependency lock moves docutils to 0.23.2, and the CI security audit skips the pillow advisory GHSA-rr9w-vmjp-9cg9 until a fixed pillow release is available. Fixes #2114, #2115.
 
 - Each plan in the Now tab has an Open plan link that opens it in the Plans tab with the replay playing. Fixes #2129, #2128, #2127.
