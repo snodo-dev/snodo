@@ -342,7 +342,8 @@ def test_reasoning_stream_counts_as_first_token_and_keeps_consistent_decode_rate
 
     models_cmd._print_benchmark_report("openai/gpt-4o", "prompt", result)
     output = capsys.readouterr().out
-    assert [line.strip() for line in output.splitlines() if "|" in line] == ["Context | Cache | TTFT  | Decode  | Overall", "32K     | -     | 0.40s | 5.6 t/s | 5.0 t/s"]
+    table_cells = [[cell.strip() for cell in line.split("|")] for line in output.splitlines() if "|" in line]
+    assert table_cells == [["Context", "Cache", "TTFT", "Decode", "Overall"], ["32K", "-", "0.40s", "5.6 t/s", "5.0 t/s"]]
     assert "reasoning 6 / answer 4 tokens" in output
     assert "visible answer began 0.80s" in output and output.index("visible answer began") > output.index("32K") and "throughput" not in output
 
