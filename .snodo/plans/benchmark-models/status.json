@@ -19,19 +19,19 @@
       "spec_hash": "07e01475f72134ed"
     },
     "2.1_reusable-size-runner": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "34333edfa49b4e95"
     },
     "2.2_single-prompt-row": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "47e6ae10d57f84d4"
     },
     "2.3_multi-json-payload": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "91fc02fb33a6d0b2"
@@ -57,7 +57,7 @@
   },
   "integration": {
     "branch": "plan/benchmark-models/integration",
-    "base_sha": "41f4bfa5e2a0ab75aeae93b31db809b20ae82a76",
+    "base_sha": "351232b5946b66a840c0d95b83facd00d72a14e8",
     "base_branch": "main"
   }
 }
