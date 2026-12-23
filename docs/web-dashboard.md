@@ -222,8 +222,16 @@ The dashboard has nine views:
   marks the coder or validators still to report; it is derived from existing
   audit events, where a validator is recorded only after it finishes. The
   graph refreshes automatically while keeping your zoom and follows the live
-  end unless you move the replay slider back. Validators are coloured by category:
-  security,
+  end unless you move the replay slider back. While at least one task is running,
+  finished waves fold into one chip per task, showing its task id and duration;
+  chips also show the attempt count when a task had more than one attempt. When
+  nothing is running, every agent is shown. Running tasks and their agents pulse
+  softly, and the edges leading into them flow. Validators that have not started
+  appear dimmed with a dashed outline. A Now card below the graph appears for
+  each running task. It shows the task id, coder model and chooser (for example,
+  “via jev”), attempt number, job id, start time with a ticking elapsed clock,
+  files the task may change, and the latest line of the job log. Validators are
+  coloured by category: security,
   architecture, quality, and acceptance each have a colour; unknown categories
   use a neutral colour. Click the plan, a wave, task, coder, or validator to open
   a read-only stage modal with that stage's recorded events and relevant log:
@@ -256,7 +264,9 @@ The dashboard has nine views:
   validator id to a record with `model`, `decided_by`, and `probability`. These
   values come from the job's progress log, so the map is empty when validators
   ran without model selection configured; `probability` is null when the log line
-  carried no probability.
+  carried no probability. The answer's `now` key maps each in-progress task id to
+  its `job_id`, coder `model`, chooser `source`, `files` the task may change, and
+  latest job-log `last_line`. The map is empty when no task is running.
 
   In the Plan view, coder nodes are labelled `coder: <model>`. Validator nodes
   show the selected model, with the selector and probability when the auto
