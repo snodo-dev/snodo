@@ -2,8 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-18), not scheduled. The maintainer gave this direction;
-formal acceptance is still pending.
+Accepted (2026-12-23). The maintainer gave this direction.
 
 ## Context
 
@@ -100,8 +99,7 @@ the question. No stronger host-level guarantee is claimed here (ADR 051).
 
 The table lists the experimental status honestly, and the task coder path is
 unaffected. No new state, status, severity, halt type or audit event is
-introduced. A later accepted record or an amendment supersedes the Proposed
-status.
+introduced. A later accepted record or an amendment supersedes this record.
 
 ## Alternatives
 

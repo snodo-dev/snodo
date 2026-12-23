@@ -71,8 +71,8 @@ Snodo design decisions extracted from the development audit log and `.snodo/boot
 | [065](065-guard-package-contract.md) | TypeScript guard package contract | 2026-12-03 | @snodo/guard contract (Fixes #1419) |
 | [066](066-operator-owned-plan-files-are-not-workspace-escapes.md) | Operator-owned plan files are not workspace escapes | 2026-12-05 | Amends ADR 058 clarification (2026-10-30); amendment 2026-12-16; Fixes #1488, #1770 |
 | [067](067-optional-plugins-come-from-a-catalogue.md) | Optional plugin packages come from a catalogue | 2026-12-10 | Fixes #1639 |
-| [068](068-dashboard-hosts-an-existing-agent-as-orchestrator.md) | The dashboard hosts an existing agent as orchestrator | 2026-12-18 | Proposed; Fixes #1845 |
+| [068](068-dashboard-hosts-an-existing-agent-as-orchestrator.md) | The dashboard hosts an existing agent as orchestrator | 2026-12-18 | Accepted; Fixes #1845 |
 | [069](069-dashboard-edits-the-user-config.md) | The dashboard edits the user config | 2026-12-19 | Accepted; Fixes #1846 |
-| [070](070-orchestrator-chat-talks-through-the-dashboard.md) | The orchestrator chat talks through the dashboard | 2026-12-18 | Proposed; Fixes #1865 |
-| [071](071-operator-questions-reach-the-dashboard-chat.md) | Operator questions reach the dashboard chat | 2026-12-19 | Proposed; Fixes #1894 |
-| [072](072-telemetry-is-opt-in-opentelemetry.md) | Telemetry is opt-in OpenTelemetry | 2026-12-20 | Proposed; Fixes #1919 |
+| [070](070-orchestrator-chat-talks-through-the-dashboard.md) | The orchestrator chat talks through the dashboard | 2026-12-18 | Accepted; Fixes #1865 |
+| [071](071-operator-questions-reach-the-dashboard-chat.md) | Operator questions reach the dashboard chat | 2026-12-19 | Accepted; Fixes #1894 |
+| [072](072-telemetry-is-opt-in-opentelemetry.md) | Telemetry is opt-in OpenTelemetry | 2026-12-20 | Accepted; Fixes #1919 |

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-20), not scheduled. Fixes #1919.
+Accepted (2026-12-23). Fixes #1919.
 
 ## Context
 
@@ -61,7 +61,7 @@ metrics for every snodo process. Everyone else sees no behavioural change.
 The dashboard stays a view of snodo state and does not become the telemetry
 collector.
 
-A later accepted record or an amendment supersedes the Proposed status.
+A later accepted record or an amendment supersedes this record.
 
 ## Alternatives
 

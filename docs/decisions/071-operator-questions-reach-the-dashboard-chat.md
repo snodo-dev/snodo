@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-19), not scheduled. Fixes #1894.
+Accepted (2026-12-23). Fixes #1894.
 
 ## Context
 
@@ -88,7 +88,7 @@ change the snapshot, so the implementation keeps these transient files from
 overlapping an in-place coder run and a system write is not mistaken for a
 coder mutation.
 
-A later accepted record or an amendment supersedes the Proposed status.
+A later accepted record or an amendment supersedes this record.
 
 ## Alternatives
 
