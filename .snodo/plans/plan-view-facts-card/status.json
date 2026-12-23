@@ -13,10 +13,10 @@
       "spec_hash": "b0ef1b2f7a5b328a"
     },
     "2.1_plan-usage": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "f1045b151d315e7c"
+      "spec_hash": "4dbd48d4fb399ef3"
     },
     "3.1_facts-card-module": {
       "status": "pending",
@@ -28,7 +28,7 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "2ae857bd17d3bbe6"
+      "spec_hash": "5b97674d4da43685"
     },
     "5.1_changelog": {
       "status": "pending",
@@ -39,7 +39,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-facts-card/integration",
-    "base_sha": "98fb70b658a22e8afdc1077de814ccc14eb725a8",
+    "base_sha": "22a8c9ae2d4a9ace93971b07a13c36d7065f4910",
     "base_branch": "main"
   }
 }
