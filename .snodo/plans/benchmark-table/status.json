@@ -13,19 +13,19 @@
       "spec_hash": "ba97bbcf5adbe504"
     },
     "2.1_context-table-output": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d8543485f5539917"
     },
     "2.2_single-prompt-table": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8eb840e21dc6eec5"
     },
     "2.3_benchmark-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9cb7b69561687701"
@@ -39,7 +39,7 @@
   },
   "integration": {
     "branch": "plan/benchmark-table/integration",
-    "base_sha": "23e87917eac79e31d0a7fd7021ecdb4f4dbed597",
+    "base_sha": "fe3f552fbbcaeaa824f8f3141c4e55d4ef7bb877",
     "base_branch": "main"
   }
 }
