@@ -19,7 +19,7 @@
       "spec_hash": "acccbb137b076e65"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d3581b7b33d89705"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/dashboard-cwd-first/integration",
-    "base_sha": "799be8b69840ad0532c0198e922ef596f6c5607d",
+    "base_sha": "7ddaff09f4ed61ead006304fc19510ac2d1316d0",
     "base_branch": "main"
   }
 }
