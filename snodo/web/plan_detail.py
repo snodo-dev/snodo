@@ -129,7 +129,7 @@ def _build_plan_detail(project_path: str | Path, plan_name: str) -> dict | None:
 
 
 def _run_details(project, plan_name, intent_ref, tasks):
-    """Collect independent read-only enrichments and scope them to the latest run."""
+    """Collect read-only enrichments starting at the earliest run of this plan."""
     for task_id, task in tasks.items():
         try:
             task["runs"] = read_task_runs(project, task_id)
@@ -145,7 +145,7 @@ def _run_details(project, plan_name, intent_ref, tasks):
                   if run.get("started_at") is not None]
         anchor = min(starts) if starts else None
     else:
-        anchor = max(starts)
+        anchor = min(starts)
     start = anchor - 300 if anchor is not None else None
     for task in tasks.values():
         task["runs"] = [run for run in task["runs"] if run.get("started_at") is not None
