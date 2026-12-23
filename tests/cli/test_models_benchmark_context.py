@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from snodo.cli.commands.models_benchmark_context import make_context_prefix, print_context_results
+from snodo.cli.commands.models_benchmark_context import context_result_row, make_context_prefix
 
 
 def _counter(model, text):
@@ -23,39 +23,16 @@ def test_unset_context_does_not_change_prompt():
     assert _load_benchmark_prompt().startswith("Write a Python implementation")
 
 
-def test_context_results_report_each_metric(capsys):
+@pytest.mark.parametrize("phase, label", [("cold", "Cold"), ("cache-warm", "Warm")])
+def test_context_result_row_maps_metrics(phase, label):
     result = {
-        "context_pass": "cold", "time_to_first_token": 1.25,
-        "wall_seconds": 4.5, "decode_tok_per_sec": 30.0,
-        "overall_tok_per_sec": 20.0, "prompt_tokens": 1200,
+        "context_tokens": 1000, "context_pass": phase, "time_to_first_token": 1.25,
+        "wall_seconds": 4.5, "decode_tok_per_sec": 30.0, "overall_tok_per_sec": 20.0,
     }
-    print_context_results("fake/model", [result, {**result, "context_pass": "cache-warm"}])
-    lines = capsys.readouterr().out.splitlines()
-    assert lines[0] == "Benchmark result: fake/model"
-    assert [cell.strip() for cell in lines[1].split("|")] == [
-        "Context", "Cache", "TTFT", "Decode", "Overall",
-    ]
-    assert [cell.strip() for cell in lines[3].split("|")] == [
-        "-", "Cold", "1.25s", "30.0 t/s", "20.0 t/s",
-    ]
-    assert [cell.strip() for cell in lines[4].split("|")] == [
-        "-", "Warm", "1.25s", "30.0 t/s", "20.0 t/s",
-    ]
-    assert "provider input tokens" not in "\n".join(lines)
-    assert "4.50s" not in "\n".join(lines)
-
-
-def test_context_results_group_context_sizes(capsys):
-    results = [
-        {"context_tokens": size, "context_pass": phase}
-        for size in (1000, 2000)
-        for phase in ("cold", "cache-warm")
-    ]
-    print_context_results("fake/model", results)
-    lines = capsys.readouterr().out.splitlines()
-    assert [line.split("|")[0].strip() for line in (lines[3], lines[4])] == ["1K", "1K"]
-    assert lines[5] == ""
-    assert [line.split("|")[0].strip() for line in (lines[6], lines[7])] == ["2K", "2K"]
+    assert context_result_row(result) == {
+        "context_tokens": 1000, "cache": label, "time_to_first_token": 1.25,
+        "decode_tok_per_sec": 30.0, "overall_tok_per_sec": 20.0,
+    }
 
 
 def _benchmark_args(context_tokens=None):

@@ -1,7 +1,5 @@
 """Deterministic long-context prompt construction and reporting."""
 
-from snodo.cli.commands.models_benchmark_table import print_benchmark_table
-
 PARAGRAPH = (
     "A careful review records the relevant facts, explains the reasoning, "
     "and distinguishes evidence from assumptions. The same information is "
@@ -25,17 +23,13 @@ def make_context_prefix(model: str, target_tokens: int, token_counter=None) -> s
     return prefix
 
 
-def print_context_results(model: str, results: list) -> None:
-    """Print paired cold-prefill and cache-warm measurements."""
-    print(f"Benchmark result: {model}")
-    rows = []
-    for number, result in enumerate(results, 1):
-        phase = result.get("context_pass", "cold" if number % 2 else "cache-warm")
-        rows.append({
-            "context_tokens": result.get("context_tokens"),
-            "cache": "Cold" if phase == "cold" else "Warm",
-            "time_to_first_token": result.get("time_to_first_token"),
-            "decode_tok_per_sec": result.get("decode_tok_per_sec"),
-            "overall_tok_per_sec": result.get("overall_tok_per_sec"),
-        })
-    print_benchmark_table(rows)
+def context_result_row(result: dict) -> dict:
+    """Map a tagged benchmark result to a table row."""
+    phase = result["context_pass"]
+    return {
+        "context_tokens": result.get("context_tokens"),
+        "cache": "Cold" if phase == "cold" else "Warm",
+        "time_to_first_token": result.get("time_to_first_token"),
+        "decode_tok_per_sec": result.get("decode_tok_per_sec"),
+        "overall_tok_per_sec": result.get("overall_tok_per_sec"),
+    }

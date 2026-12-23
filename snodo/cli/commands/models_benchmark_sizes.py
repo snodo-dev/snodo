@@ -3,6 +3,7 @@
 import sys
 
 from snodo.cli.commands import models_benchmark_context
+from snodo.cli.commands.models_benchmark_table import BenchmarkTable
 from snodo.cli.commands.models_benchmark_workload import (
     prepare_benchmark,
     print_verdicts,
@@ -33,6 +34,7 @@ def run_context_sizes(model, prompt, sizes, runs, workload, json_mode, call):
         )
     results, samples = [], []
     first_prompt = None
+    table = None if json_mode else BenchmarkTable()
     for size in sizes:
         sized_prompt = (
             models_benchmark_context.make_context_prefix(model, size) + prompt
@@ -59,6 +61,8 @@ def run_context_sizes(model, prompt, sizes, runs, workload, json_mode, call):
                     print(
                         f"  context: {len(sizes)} sizes; each route runs cold then cache-warm ({total} calls)"
                     )
+                print(f"Benchmark result: {model}")
+                table.print_header()
         for index in range(count):
             number = len(samples) + 1
             tags = {
@@ -87,6 +91,9 @@ def run_context_sizes(model, prompt, sizes, runs, workload, json_mode, call):
                     }
                 )
                 print(f"Benchmark run {number}/{total} failed: {exc}", file=sys.stderr)
+            else:
+                if table is not None:
+                    table.print_row(models_benchmark_context.context_result_row(result))
     if not results:
         if json_mode:
             from snodo.cli.json_output import emit_json
@@ -105,6 +112,5 @@ def run_context_sizes(model, prompt, sizes, runs, workload, json_mode, call):
                 model, first_prompt, samples, runs if len(sizes) == 1 else total
             )
         )
-    models_benchmark_context.print_context_results(model, results)
     print_verdicts(workload, results, False)
     return 0
