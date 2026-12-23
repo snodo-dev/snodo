@@ -327,7 +327,7 @@ def test_reasoning_stream_counts_as_first_token_and_keeps_consistent_decode_rate
     chunks = [
         _Chunk(reasoning_content="thinking"),
         _Chunk("answer"),
-        _Chunk(usage=_Usage(prompt_tokens=3, completion_tokens=10, reasoning_tokens=6)),
+        _Chunk(usage=_Usage(prompt_tokens=32000, completion_tokens=10, reasoning_tokens=6)),
     ]
     result = _run_benchmark_call(
         "openai/gpt-4o", "prompt", completion_fn=_fake_completion(chunks),
@@ -342,9 +342,9 @@ def test_reasoning_stream_counts_as_first_token_and_keeps_consistent_decode_rate
 
     models_cmd._print_benchmark_report("openai/gpt-4o", "prompt", result)
     output = capsys.readouterr().out
-    assert "first token 0.40s" in output
+    assert [line.strip() for line in output.splitlines() if "|" in line] == ["Context | Cache | TTFT  | Decode  | Overall", "32K     | -     | 0.40s | 5.6 t/s | 5.0 t/s"]
     assert "reasoning 6 / answer 4 tokens" in output
-    assert "overall 5.0 output tok/s" in output
+    assert "visible answer began 0.80s" in output and output.index("visible answer began") > output.index("32K") and "throughput" not in output
 
 
 def test_plain_stream_retains_original_rate_arithmetic(monkeypatch):
@@ -422,10 +422,10 @@ def test_report_states_prompt_counts_and_timing_basis(monkeypatch, capsys):
     assert "FIFO queue" in out               # prompt identity
     assert "prompt 12 / output 42" in out    # the counts divided
     assert "provider-reported usage" in out  # ... and whose counts they are
-    assert "first token 0.25s" in out
-    assert "total wall 1.50s" in out
-    assert "decode 33.6 output tok/s" in out
-    assert "overall 28.0 output tok/s" in out
+    assert "Context | Cache | TTFT" in out
+    assert "0.25s" in out
+    assert "33.6 t/s" in out
+    assert "28.0 t/s" in out and "total wall" not in out
 
 
 def test_repeated_benchmark_reports_median_and_mean(monkeypatch, capsys):
