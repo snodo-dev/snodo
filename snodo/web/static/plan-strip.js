@@ -17,12 +17,18 @@
     group.append("line").attr("class", "plan-strip-axis")
       .attr("x1", x1).attr("x2", x2).attr("y1", y).attr("y2", y);
 
+    let markerRight = -Infinity;
     function mark(x, label, time) {
+      const text = label + " " + clock(time);
+      const halfWidth = text.length * 3.3;
+      const start = x === x1 ? x : x - halfWidth;
+      const rowY = start < markerRight + 8 ? y - 24 : y - 10;
+      markerRight = x === x1 ? x + 2 * halfWidth : x + halfWidth;
       group.append("line").attr("class", "plan-strip-mark")
         .attr("x1", x).attr("x2", x).attr("y1", y - 5).attr("y2", y + 5);
       group.append("text").attr("class", "plan-strip-marker-label")
-        .attr("x", x).attr("y", y - 10).attr("text-anchor", x === x1 ? "start" : "middle")
-        .text(label + " " + clock(time));
+        .attr("x", x).attr("y", rowY).attr("text-anchor", x === x1 ? "start" : "middle")
+        .text(text);
     }
     mark(x1, "Worktree created", timing.start);
     if (Number.isFinite(timing.mergedAt)) mark(position(timing.mergedAt), "Merged to main", timing.mergedAt);
