@@ -25,6 +25,7 @@
     autoplayLabel.className = "plan-autoplay";
     autoplayLabel.textContent = "Autoplay";
     autoplayInput.type = "checkbox";
+    if (options.autoplay === true) autoplay = true;
     autoplayInput.checked = autoplay;
     autoplayLabel.appendChild(autoplayInput);
     restartButton.textContent = "Restart";
