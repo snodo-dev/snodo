@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- The Plan view shows only the agents of the plan being viewed, even when an earlier plan used the same ticket id shortly before. Fixes #2126, #2125.
+
 - Running tasks in the Plan view stay in place while they pulse, the timeline strip covers every run of a plan, and its labels and the validator labels stay readable. Fixes #2120, #2121, #2122, #2123, #2124.
 
 - `snodo dashboard --web` opens the project of the current folder first, and the terminal dashboard follows the current folder even when SNODO_PROJECT_ROOT is set. Fixes #2116, #2117, #2118, #2119.
