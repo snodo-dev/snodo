@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- The Plan view facts card shows waves, tasks, agents, elapsed time, tokens, throughput, files changed and lines changed. Fixes #2130, #2134, #2135, #2136, #2137, #2138.
+- Validator model labels show for jobs with large state files and for tasks whose newest job made no validator calls. Fixes #2131.
 ## [0.39.2] — 2026-12-23
 
 - The dependency lock moves docutils to 0.23.2, and the CI security audit skips the pillow advisory GHSA-rr9w-vmjp-9cg9 until a fixed pillow release is available. Fixes #2114, #2115.
