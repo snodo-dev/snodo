@@ -119,8 +119,14 @@ def _build_plan_detail(project_path: str | Path, plan_name: str) -> dict | None:
         now = running_now(project, plan_name, tasks)
     except Exception:
         now = {}
+    try:
+        from snodo.web.plan_usage import plan_usage
+
+        usage = plan_usage(project, plan_name, list(tasks), since=window["start"])
+    except Exception:
+        usage = {}
     return {
-        "validator_models": models, "validator_selection": selection, "now": now,
+        "usage": usage, "validator_models": models, "validator_selection": selection, "now": now,
         "run_window": window, "events": events, "siblings": siblings,
         "name": plan_name, "intent": plan.intent, "intent_ref": plan.intent_ref,
         "intent_text": intent_text, "integration": integration, "delivery": delivery,

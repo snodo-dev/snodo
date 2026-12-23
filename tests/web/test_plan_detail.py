@@ -35,7 +35,7 @@ def test_complete_plan(tmp_path):
     }))
     assert build_plan_detail(tmp_path, "example") == {
         "run_window": {"start": None, "end": None}, "events": [], "validators": {}, "validator_models": {}, "validator_selection": {}, "now": {"b": {"job_id": "", "model": "", "source": "", "files": [], "last_line": ""}},
-        "siblings": {"intent_known": True, "siblings": []},
+        "usage": {"input_tokens": None, "output_tokens": None, "generation_seconds": None, "calls": 0}, "siblings": {"intent_known": True, "siblings": []},
         "name": "example", "intent": "Build it", "intent_ref": "int_123abc",
         "intent_text": "Recorded intent", "delivery": "in_main",
         "integration": {"branch": "integration", "base_branch": "main", "base_sha": "abc"},
