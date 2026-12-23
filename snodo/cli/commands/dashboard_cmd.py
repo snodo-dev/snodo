@@ -50,7 +50,7 @@ def register(app: typer.Typer) -> None:
             from snodo.cli.json_output import emit_json
             from snodo.dashboard.snapshot import build_snapshot
 
-            project_root = resolve_project_root() or str(Path.cwd())
+            project_root = resolve_project_root(start=str(Path.cwd())) or str(Path.cwd())
             raise typer.Exit(emit_json(build_snapshot(project_root)))
 
         if web:
@@ -101,7 +101,7 @@ def snop_entry():
 
 def dashboard_command(args) -> int:
     """Launch the Snodo TUI dashboard."""
-    project_root = resolve_project_root() or str(Path.cwd())
+    project_root = resolve_project_root(start=str(Path.cwd())) or str(Path.cwd())
 
     project_roots = getattr(args, "project_roots", None)
     if project_roots:

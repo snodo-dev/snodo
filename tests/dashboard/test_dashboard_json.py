@@ -15,7 +15,7 @@ def make_app():
 def test_json_prints_versioned_snapshot_without_starting_interface(monkeypatch, tmp_path):
     (tmp_path / ".snodo").mkdir()
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(dashboard_cmd, "resolve_project_root", lambda: str(tmp_path))
+    monkeypatch.setattr(dashboard_cmd, "resolve_project_root", lambda start=None: str(tmp_path))
     result = CliRunner().invoke(make_app(), ["--json"])
     assert result.exit_code == 0, result.output
     payload = json.loads(result.output)
