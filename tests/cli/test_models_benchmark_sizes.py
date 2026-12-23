@@ -193,3 +193,123 @@ def test_adr_verdicts_follow_last_streamed_row(monkeypatch, capsys):
     assert run_context_sizes("fake/model", "prompt", [1000], 1, "adr-judge", False, call) == 0
     output = capsys.readouterr().out
     assert output.index("1K      | Warm") < output.index("verdict run 1")
+
+
+def test_collect_context_samples_runs_sizes_ascending_cold_then_warm(monkeypatch):
+    from snodo.cli.commands.models_benchmark_sizes import collect_context_samples
+
+    monkeypatch.setattr(
+        models_benchmark_context, "make_context_prefix", lambda model, n: f"[{n}] "
+    )
+    calls = []
+
+    def call(model, prompt):
+        calls.append((model, prompt))
+        return {
+            "time_to_first_token": 0.5,
+            "decode_tok_per_sec": 10.0,
+            "overall_tok_per_sec": 8.0,
+        }
+
+    results, samples, first_prompt = collect_context_samples(
+        "fake/model", "prompt", [2000, 1000], 1, "default", call
+    )
+    assert calls == [
+        ("fake/model", f"[{n}] prompt") for n in (1000, 1000, 2000, 2000)
+    ]
+    assert [
+        (result["context_tokens"], result["context_pass"]) for result in results
+    ] == [
+        (1000, "cold"),
+        (1000, "cache-warm"),
+        (2000, "cold"),
+        (2000, "cache-warm"),
+    ]
+    assert [
+        (sample["run"], sample["context_tokens"], sample["context_pass"], sample["ok"])
+        for sample in samples
+    ] == [
+        (1, 1000, "cold", True),
+        (2, 1000, "cache-warm", True),
+        (3, 2000, "cold", True),
+        (4, 2000, "cache-warm", True),
+    ]
+    assert first_prompt == "[1000] prompt"
+
+
+def test_collect_context_samples_records_failure_and_continues(monkeypatch, capsys):
+    from snodo.cli.commands.models_benchmark_sizes import collect_context_samples
+
+    monkeypatch.setattr(
+        models_benchmark_context, "make_context_prefix", lambda model, n: f"[{n}] "
+    )
+    attempts = []
+
+    def call(model, prompt):
+        attempts.append(prompt)
+        if len(attempts) == 1:
+            raise RuntimeError("fake failure")
+        return {
+            "time_to_first_token": 0.5,
+            "decode_tok_per_sec": 10.0,
+            "overall_tok_per_sec": 8.0,
+        }
+
+    results, samples, _ = collect_context_samples(
+        "fake/model", "prompt", [1000, 2000], 1, "default", call
+    )
+    assert len(attempts) == 4
+    assert len(results) == 3
+    assert samples[0] == {
+        "run": 1,
+        "ok": False,
+        "error": "fake failure",
+        "context_tokens": 1000,
+    }
+    assert [sample["ok"] for sample in samples] == [False, True, True, True]
+    assert "Benchmark run 1/4 failed: fake failure" in capsys.readouterr().err
+
+
+def test_collect_context_samples_on_row_includes_model_for_successes_only(monkeypatch):
+    from snodo.cli.commands.models_benchmark_sizes import collect_context_samples
+
+    monkeypatch.setattr(
+        models_benchmark_context, "make_context_prefix", lambda model, n: f"[{n}] "
+    )
+    attempts = 0
+
+    def call(model, prompt):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise RuntimeError("fake failure")
+        return {
+            "time_to_first_token": 0.5,
+            "decode_tok_per_sec": 10.0,
+            "overall_tok_per_sec": 8.0,
+        }
+
+    rows = []
+    collect_context_samples(
+        "fake/model",
+        "prompt",
+        [1000, 2000],
+        1,
+        "default",
+        call,
+        on_row=rows.append,
+    )
+    assert [(row["context_tokens"], row["cache"]) for row in rows] == [
+        (1000, "Warm"),
+        (2000, "Cold"),
+        (2000, "Warm"),
+    ]
+    assert all(row["model"] == "fake/model" for row in rows)
+    assert rows[0] == {
+        "context_tokens": 1000,
+        "cache": "Warm",
+        "time_to_first_token": 0.5,
+        "decode_tok_per_sec": 10.0,
+        "overall_tok_per_sec": 8.0,
+        "model": "fake/model",
+    }
