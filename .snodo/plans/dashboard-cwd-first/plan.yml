@@ -1,0 +1,18 @@
+intent: Running snodo dashboard --web without arguments opens the project the user
+  is standing in, with the saved scan roots still listing the other projects, and
+  a stray SNODO_PROJECT_ROOT in the shell cannot override the working directory for
+  the dashboard.
+intent_ref: int_2cee17
+name: dashboard-cwd-first
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_resolve-cwd-first
+  - 1.2_dashboard-cwd-start
+  - 1.3_docs-cwd-first
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog
