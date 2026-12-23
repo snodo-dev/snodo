@@ -11,6 +11,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 - `snodo models --benchmark` prints a compact table with Context, Cache, TTFT, Decode and Overall; the text no longer includes wall time or provider input tokens per call. Fixes #2143, #2145, #2146.
 - Repeat `--context-tokens` to measure several context sizes, each cold then cache-warm, in one table; JSON is unchanged except for a `context_tokens` field on samples from a context run. Fixes #2144, #2147, #2148.
+- `snodo models --benchmark` shows live progress for multi-size runs: the fixed-width table header appears when the first call starts, and each row appears as its call finishes. `--json` output is unchanged and still prints once at the end. Fixes #2149, #2150, #2151, #2152, #2153.
 
 ## [0.39.3] — 2026-12-23
 
