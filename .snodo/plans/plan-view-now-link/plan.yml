@@ -1,0 +1,15 @@
+intent: From the Now tab, a plan leads straight to that plan in the Plans tab with
+  the replay playing.
+intent_ref: int_818f7c
+name: plan-view-now-link
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_autoplay-param
+  - 1.2_now-plan-link
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog

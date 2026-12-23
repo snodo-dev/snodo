@@ -1,0 +1,27 @@
+{
+  "tasks": {
+    "1.1_autoplay-param": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "35ddd006b8bcf760"
+    },
+    "1.2_now-plan-link": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4b40b1e50c0d7f64"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "25aaaee7e658469d"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-now-link/integration",
+    "base_sha": "c3f763c9bf2fd4ef83897c6ae40855219b75cedf",
+    "base_branch": "main"
+  }
+}
