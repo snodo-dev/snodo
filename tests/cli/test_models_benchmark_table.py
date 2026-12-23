@@ -147,3 +147,60 @@ def test_printing_each_piece_flushes_and_matches_batch(monkeypatch):
     assert output.getvalue() == render_benchmark_table(rows) + "\n"
     print_benchmark_table(rows)
     assert output.flushes == len(rows) + 2
+
+
+def test_model_column_header_and_rule_span_whole_header():
+    table = BenchmarkTable(models=["m5/qwen4", "m5/mistral5-nano"])
+    header = "Model            | Context | Cache | TTFT     | Decode     | Overall"
+    assert table.header() == f"{header}\n{'-' * len(header)}"
+
+
+def test_model_column_streams_rows_and_groups_by_model(capsys):
+    models = ["m5/qwen4", "m5/mistral5-nano"]
+    rows = [
+        {**_row(1000), "model": models[0]},
+        {**_row(32000), "model": models[0]},
+        {**_row(1000), "model": models[1]},
+        {**_row(32000), "model": models[1]},
+    ]
+    table = BenchmarkTable(models=models)
+    table.print_header()
+    for row in rows:
+        table.print_row(row)
+    text = capsys.readouterr().out
+    assert text == render_benchmark_table(rows, models=models) + "\n"
+    lines = text.splitlines()
+    assert lines[0].startswith("Model")
+    assert lines[1] == "-" * len(lines[0])
+    assert lines[2].startswith("m5/qwen4")
+    assert lines[3].startswith("m5/qwen4")
+    assert lines[4] == ""
+    assert lines[5].startswith("m5/mistral5-nano")
+    assert lines[6].startswith("m5/mistral5-nano")
+    assert text.count("\n\n") == 1
+
+
+def test_model_column_width_expands_for_long_names():
+    long_name = "provider/very-long-model-name"
+    row = {**_row(1000), "model": long_name}
+    text = BenchmarkTable(models=[long_name]).row(row)
+    assert row["model"] in text
+    header = BenchmarkTable(models=[long_name]).header()
+    header_line = header.splitlines()[0]
+    assert header_line.startswith("Model" + " " * (len(long_name) - len("Model")))
+    assert header.splitlines()[1] == "-" * len(header_line)
+
+
+def test_without_model_names_output_is_unchanged():
+    rows = [{**_row(1000), "model": "ignored"}, _row(2000)]
+    expected = (
+        "Context | Cache | TTFT     | Decode     | Overall\n"
+        "-------------------------------------------------\n"
+        "1K      | Cold  | 1.00s    | 100.0 t/s  | 50.0 t/s\n"
+        "\n"
+        "2K      | Cold  | 1.00s    | 100.0 t/s  | 50.0 t/s"
+    )
+    assert render_benchmark_table(rows) == expected
+    assert render_benchmark_table(rows, models=None) == expected
+    assert render_benchmark_table(rows, models=[]) == expected
+    assert print_benchmark_table(rows) is None
