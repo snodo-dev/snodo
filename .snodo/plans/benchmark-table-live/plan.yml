@@ -1,0 +1,20 @@
+intent: Print each benchmark table row as soon as its call finishes, so a long multi-size
+  run shows progress and partial results instead of one table at the end.
+intent_ref: int_53e60a
+name: benchmark-table-live
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_table-row-streaming
+  - 1.2_live-rows-docs
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_stream-context-rows
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog

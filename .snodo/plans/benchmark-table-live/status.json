@@ -1,0 +1,33 @@
+{
+  "tasks": {
+    "1.1_table-row-streaming": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b8f86555ab99cb3e"
+    },
+    "1.2_live-rows-docs": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "256e9707985270b6"
+    },
+    "2.1_stream-context-rows": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ec4e016bd3a94b59"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "36163a93a871363f"
+    }
+  },
+  "integration": {
+    "branch": "plan/benchmark-table-live/integration",
+    "base_sha": "40ec9066a4f513847f4f5e87b24dc69f5a791839",
+    "base_branch": "main"
+  }
+}
