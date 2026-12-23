@@ -261,3 +261,13 @@
 .plan-now-title { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
 .plan-now-row { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .plan-now-clock { font-variant-numeric: tabular-nums; }
+
+.plan-facts { padding: 1rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--surface); color: var(--text); }
+.plan-facts-title { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.plan-facts-table { width: 100%; border-collapse: collapse; }
+.plan-facts-table th, .plan-facts-table td { padding: 0.25rem 0; }
+.plan-facts-table th { color: var(--muted); font-weight: normal; text-align: left; }
+.plan-facts-value { font-weight: bold; text-align: right; font-variant-numeric: tabular-nums; }
+.plan-facts-unit { color: var(--muted); font-size: 0.8em; font-weight: normal; }
+.plan-facts-add { color: var(--plan-pass); }
+.plan-facts-del { color: var(--plan-fail); }
