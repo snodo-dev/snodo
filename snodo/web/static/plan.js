@@ -83,7 +83,7 @@
     }
   }
 
-  window.snodoPlan.mount = function mount(container, { project, plan: name, onSelectPlan, withLinks = false } = {}) {
+  window.snodoPlan.mount = function mount(container, { project, plan: name, onSelectPlan, withLinks = false, autoplay = false } = {}) {
     let current;
     let request = 0;
     let destroyed = false;
@@ -166,7 +166,7 @@
           state.now = window.snodoPlan.now && window.snodoPlan.now.create(nowHost);
           state.legend = window.snodoPlan.legend.create(legendHost);
           state.controls = window.snodoPlan.controls.create(controlsHost, {
-            duration: timeline.duration, onTime: (time) => state.scene.draw(time),
+            duration: timeline.duration, autoplay, onTime: (time) => state.scene.draw(time),
           });
           current = state;
           if (state.now) document.addEventListener("visibilitychange", syncTimer);
@@ -211,6 +211,7 @@
     const params = new URLSearchParams(location.hash.split("?")[1] || "");
     const project = params.get("project");
     const plan = params.get("plan");
+    const autoplay = params.get("autoplay") === "1";
     const key = new URLSearchParams({ project, plan }).toString();
     if (!project || !plan) {
       if (viewMount) viewMount.handle.destroy();
@@ -224,7 +225,7 @@
     }
     if (!viewMount || viewMount.container !== container || viewMount.key !== key) {
       if (viewMount) viewMount.handle.destroy();
-      viewMount = { container, key, handle: window.snodoPlan.mount(container, { project, plan, withLinks: true }) };
+      viewMount = { container, key, handle: window.snodoPlan.mount(container, { project, plan, withLinks: true, autoplay }) };
     }
     return viewMount.handle.refresh();
   };
