@@ -9,6 +9,9 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `snodo models --benchmark` prints a compact table with Context, Cache, TTFT, Decode and Overall; the text no longer includes wall time or provider input tokens per call. Fixes #2143, #2145, #2146.
+- Repeat `--context-tokens` to measure several context sizes, each cold then cache-warm, in one table; JSON is unchanged except for a `context_tokens` field on samples from a context run. Fixes #2144, #2147, #2148.
+
 ## [0.39.3] — 2026-12-23
 
 - The Dispatch chat stops polling with a stale page token and asks you to reload instead of logging repeated 403 errors. Fixes #2141.
