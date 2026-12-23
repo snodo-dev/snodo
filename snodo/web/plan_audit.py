@@ -58,6 +58,11 @@ def read_plan_events(project_path, plan_name, task_ids, since=None, until=None, 
                 "merge_sha": data.get("merge_sha"),
                 "coder": coder if isinstance(coder, str) else None,
             }
+            if event_type == "task_merged":
+                for key in ("files_changed", "insertions", "deletions"):
+                    value = data.get(key)
+                    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                        compact[key] = value
             entry = (t, index, compact, data.get("plan_name"))
             if len(newest) < limit:
                 heapq.heappush(newest, entry)
