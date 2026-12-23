@@ -27,7 +27,7 @@ def test_nodes_and_flow():
     opacity = re.search(r"opacity:\s*([\d.]+)", pending)
     assert opacity and float(opacity.group(1)) < 1
     assert "stroke-dasharray:" in pending and "dashed" in pending
-    assert "animation: plan-live-pulse 2s" in rule(style, ".plan-node-running")
+    assert "animation: plan-node-pulse 2s" in rule(style, ".plan-node-running > *")
     flow = rule(style, ".plan-edge-flow")
     assert "stroke-dasharray: 6 4" in flow
     assert "animation: plan-edge-flow" in flow
