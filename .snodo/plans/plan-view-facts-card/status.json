@@ -1,0 +1,45 @@
+{
+  "tasks": {
+    "1.1_models-large-state": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6061538a14c52479"
+    },
+    "1.2_audit-change-size": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b0ef1b2f7a5b328a"
+    },
+    "2.1_plan-usage": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f1045b151d315e7c"
+    },
+    "3.1_facts-card-module": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "18d2f00d834d3bc2"
+    },
+    "4.1_facts-card-wiring": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2ae857bd17d3bbe6"
+    },
+    "5.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d218fd8f24cb3b9a"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-facts-card/integration",
+    "base_sha": "98fb70b658a22e8afdc1077de814ccc14eb725a8",
+    "base_branch": "main"
+  }
+}
