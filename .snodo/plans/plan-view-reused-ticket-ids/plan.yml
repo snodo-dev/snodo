@@ -1,0 +1,14 @@
+intent: The Plan view shows only the agents that belong to the plan being viewed,
+  even when an earlier plan used the same ticket id shortly before.
+intent_ref: int_94843d
+name: plan-view-reused-ticket-ids
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_audit-reused-task-ids
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog
