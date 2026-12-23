@@ -108,12 +108,14 @@
     if (main) edgeLayer.append("line").attr("x1", main.x).attr("x2", layout.width - 20)
       .attr("y1", main.y).attr("y2", main.y).attr("stroke", colors.line).attr("stroke-width", 3);
     const edge = edgeLayer.selectAll("path").data(edges).join("path")
+      .attr("class", (e) => (byId.get(e.to) || {}).running ? "plan-edge-flow" : null)
       .attr("stroke", (e) => agentColor(byId.get(e.to) || {})).attr("stroke-width", 1.5)
       .attr("stroke-dasharray", (e) => e.kind === "link" ? "5 4" : null);
     const arrows = edgeLayer.selectAll("path.arrow").data(edges).join("path")
       .attr("class", "arrow").attr("fill", (e) => agentColor(byId.get(e.to) || {}));
     const node = svg.append("g").selectAll("g").data(nodes).join("g")
-      .attr("class", (n) => "plan-node plan-node-" + n.kind);
+      .attr("class", (n) => "plan-node plan-node-" + n.kind +
+        (n.running ? " plan-node-running" : "") + (n.pending ? " plan-node-pending" : ""));
     node.filter((n) => n.clickable).attr("tabindex", 0).attr("role", "button")
       .attr("aria-label", (n) => "Select plan " + n.planName).style("cursor", "pointer")
       .on("click", (event, n) => { if (options.onSelectPlan) options.onSelectPlan(n.planName); })
