@@ -1,0 +1,11 @@
+intent: 'The CI security check (pip-audit on the locked dependencies) passes again:
+  docutils is locked at a version without the open advisories, and the pillow advisory
+  without a fixed release is ignored with a removal note.'
+intent_ref: int_344ec0
+name: security-audit-docutils-pillow
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_docutils-lock
+  - 1.2_pillow-ignore

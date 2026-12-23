@@ -1,0 +1,21 @@
+{
+  "tasks": {
+    "1.1_docutils-lock": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a5cad80b796e213f"
+    },
+    "1.2_pillow-ignore": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "035c0f04b7d7ebb7"
+    }
+  },
+  "integration": {
+    "branch": "plan/security-audit-docutils-pillow/integration",
+    "base_sha": "18aef6304ef5f015c1b3e2c3d1042f2fb1ad17c8",
+    "base_branch": "main"
+  }
+}
