@@ -13,7 +13,7 @@ def read_plan_events(project_path, plan_name, task_ids, since=None, until=None, 
     """Return the newest matching events in time order, bounded in memory.
 
     Bounds are inclusive epoch seconds. Task references can recur across plans;
-    callers should provide run-specific time bounds to disambiguate them.
+    callers should provide run-specific time bounds to help disambiguate them.
     """
     if limit <= 0:
         return []
@@ -58,9 +58,23 @@ def read_plan_events(project_path, plan_name, task_ids, since=None, until=None, 
                 "merge_sha": data.get("merge_sha"),
                 "coder": coder if isinstance(coder, str) else None,
             }
-            entry = (t, index, compact)
+            entry = (t, index, compact, data.get("plan_name"))
             if len(newest) < limit:
                 heapq.heappush(newest, entry)
             elif entry[:2] > newest[0][:2]:
                 heapq.heapreplace(newest, entry)
-    return [entry[2] for entry in sorted(newest)]
+    ordered = sorted(newest)
+    foreign_merges = {}
+    for t, _, event, event_plan in ordered:
+        if (event["type"] == "task_merged" and isinstance(event["task"], str)
+                and event_plan and event_plan != plan_name):
+            foreign_merges[event["task"]] = t
+
+    return [
+        event for t, _, event, event_plan in ordered
+        if event["type"] == "plan_run"
+        or (event["type"] == "task_merged" and not event_plan)
+        or not isinstance(event["task"], str)
+        or event["task"] not in foreign_merges
+        or t > foreign_merges[event["task"]]
+    ]
