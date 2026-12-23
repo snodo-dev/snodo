@@ -6,6 +6,8 @@ Start the web dashboard from a terminal:
 snodo dashboard --web
 ```
 
+In a terminal, the command offers to open the page when you press Enter.
+
 To scan projects under a folder, pass it as a root:
 
 ```sh

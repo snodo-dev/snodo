@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import logging
 import secrets
+import sys
+import threading
+import webbrowser
 from urllib.parse import urlsplit
 import socket
 from pathlib import Path
-from typing import Callable, Iterable
+from typing import Callable, Iterable, TextIO
 
 import uvicorn
 from starlette.applications import Starlette
@@ -242,11 +246,35 @@ def _bind_one(port: int) -> socket.socket:
     return sock
 
 
+def _offer_browser(url: str, stdin: TextIO, stdout: TextIO, opener: Callable[[str], bool]) -> None:
+    """Offer to open the dashboard without blocking the server or its shutdown."""
+    if not (stdin.isatty() and stdout.isatty()):
+        return
+    print("Press Enter to open it in your browser (Ctrl+C stops the server).", file=stdout, flush=True)
+
+    def wait_and_open() -> None:
+        try:
+            if not stdin.readline():
+                return
+            try:
+                opened = opener(url)
+            except Exception:
+                opened = False
+            if not opened:
+                print(f"Browser could not be opened; visit {url}", file=stdout, flush=True)
+        except Exception:
+            logging.getLogger(__name__).exception("Browser prompt failed")
+
+    threading.Thread(target=wait_and_open, daemon=True).start()
+
+
 def serve(projects: Iterable[Project], port: int | None = None) -> None:
     """Run the dashboard on loopback on the first free port from 44331 upward by default."""
     sock = _bind_socket(port)
     selected_port = sock.getsockname()[1]
-    print(f"Serving Snodo dashboard at http://127.0.0.1:{selected_port}")
+    url = f"http://127.0.0.1:{selected_port}"
+    print(f"Serving Snodo dashboard at {url}")
+    _offer_browser(url, sys.stdin, sys.stdout, webbrowser.open)
     config = uvicorn.Config(create_app(projects), host="127.0.0.1", port=selected_port)
     server = uvicorn.Server(config)
     server.run(sockets=[sock])
