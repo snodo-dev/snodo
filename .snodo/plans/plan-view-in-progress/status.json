@@ -49,25 +49,25 @@
       "spec_hash": "59922e7bf16998ca"
     },
     "3.1_fold-layout": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ff119d5f5bef15f5"
     },
     "3.2_pulse-render": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a0a0b50caba2a6bd"
     },
     "3.3_card-mount": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "36828b24eefa848b"
     },
     "3.4_now-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "8cb0e38136e3703e"
@@ -81,7 +81,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-in-progress/integration",
-    "base_sha": "7606fcbdaff687774ddaaa6dab746ffafa8dfbe7",
+    "base_sha": "c4ef524fdc964095ba5cc07564cd38c96093c417",
     "base_branch": "main"
   }
 }
