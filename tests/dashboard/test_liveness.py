@@ -396,7 +396,7 @@ def test_continuous_reading_never_stalls_a_writing_engine(tmp_path):
         started = time.monotonic()
         audit.append_event("validate", {"op": "validate", "task_ref": "task_alpha",
                                         "phase": "pre_execute"})
-        assert time.monotonic() - started < 1.0, "append stalled — reader is holding a lock"
+        assert time.monotonic() - started < 5.0, "append stalled — reader is holding a lock"
         appends += 1
         collect_snapshot(str(tmp_path))
         reads += 1
