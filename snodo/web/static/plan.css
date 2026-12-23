@@ -144,9 +144,17 @@
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.55; transform: scale(0.8); }
 }
+.plan-node-running > * {
+  animation: plan-node-pulse 2s ease-in-out infinite;
+}
+@keyframes plan-node-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
 @media (prefers-reduced-motion: reduce) {
   .plan-live-dot circle, .plan-running::before { animation: none; }
   .plan-node-running, .plan-edge-flow { animation: none !important; }
+  .plan-node-running > * { animation: none !important; }
 }
 .plan-live-backdrop {
   position: fixed;
@@ -221,9 +229,7 @@
 }
 .plan-chip::before { content: "✓"; flex: none; color: var(--plan-pass); }
 .plan-node-running {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: plan-live-pulse 2s ease-in-out infinite;
+  /* The renderer controls the group position and opacity. */
 }
 .plan-node-pending {
   opacity: 0.5;
