@@ -12,7 +12,15 @@
 
   // Geometry contract for box labels; renderers should use the supplied w.
   const boxWidth = (name) => Math.max(90, Math.min(210, name.length * 6.2 + 24));
-  const boxKinds = new Set(["intent", "plan", "wave", "task", "noop", "integration"]);
+  const boxKinds = new Set(["intent", "plan", "wave", "task", "chip", "noop", "integration"]);
+
+  function duration(run) {
+    if (!run || !Number.isFinite(run.started_at) || !Number.isFinite(run.completed_at)) return "";
+    const seconds = Math.round(run.completed_at - run.started_at);
+    if (seconds < 0) return "";
+    const minutes = Math.floor(seconds / 60);
+    return minutes ? minutes + "m " + (seconds % 60) + "s" : seconds + "s";
+  }
 
   function build(detail, size) {
     detail = detail && typeof detail === "object" ? detail : {};
@@ -54,6 +62,8 @@
 
     const waves = list(detail.waves);
     const events = list(detail.events);
+    const hasRunning = Object.values(object(detail.tasks) || {}).some((task) =>
+      task && (task.status === "in_progress" || task.status === "running"));
     let previous = [plan];
     let nextX = planX + planWidth / 2 + 40;
     let bottom = Math.max(57, 40 + siblings.length * 48 + 17);
@@ -63,7 +73,15 @@
       const tasks = list(wave.tasks);
       const taskNames = tasks.map((task, ti) => typeof task === "string" ? task : String(task == null ? ti : task));
       const waveName = "Wave " + String(waveId);
-      const taskWidth = Math.max(boxWidth(label(waveName)), ...taskNames.map((name) => boxWidth(label(name))));
+      const folded = hasRunning && taskNames.length > 0 && taskNames.every((id) =>
+        own(own(detail.tasks, id), "status") === "completed");
+      const chipNames = folded ? taskNames.map((id) => {
+        const runs = list(own(own(detail.tasks, id), "runs"));
+        const elapsed = duration(runs[runs.length - 1]);
+        return id + (elapsed ? " · " + elapsed : "") + (runs.length > 1 ? " · ×" + runs.length : "");
+      }) : [];
+      const taskWidth = Math.max(boxWidth(label(waveName)),
+        ...(folded ? chipNames : taskNames).map((name) => boxWidth(label(name))));
       const taskX = nextX + taskWidth / 2;
       const agentX = nextX + taskWidth + 36;
       const waveNode = add("wave-" + wi, "wave", taskX, 40,
@@ -77,6 +95,18 @@
         connect(waveNode, noop, "flow");
         previous = [noop];
         nextX = noopX + noopWidth / 2 + 50;
+        return;
+      }
+      if (folded) {
+        previous = taskNames.map((taskId, ti) => {
+          const name = chipNames[ti];
+          const chip = add("chip-" + wi + "-" + ti, "chip",
+            nextX + boxWidth(label(name)) / 2, 97 + ti * 42, name, { taskId, wave: waveId });
+          connect(waveNode, chip, "flow");
+          return chip;
+        });
+        bottom = Math.max(bottom, 114 + (taskNames.length - 1) * 42);
+        nextX += taskWidth + 40;
         return;
       }
       const merges = [];
