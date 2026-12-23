@@ -19,7 +19,7 @@
       "spec_hash": "4dbd48d4fb399ef3"
     },
     "3.1_facts-card-module": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "18d2f00d834d3bc2"
@@ -39,7 +39,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-facts-card/integration",
-    "base_sha": "22a8c9ae2d4a9ace93971b07a13c36d7065f4910",
+    "base_sha": "2754a4ef69b22a80f5989144477b4c273a58a634",
     "base_branch": "main"
   }
 }
