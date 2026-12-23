@@ -19,7 +19,7 @@
       "spec_hash": "fb7476bbdcd7c3b0"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "61a3932b91c6ed34"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/dashboard-chat-and-startup/integration",
-    "base_sha": "432dd1b56cb435c22554d1f7102fb8a9212ac813",
+    "base_sha": "403f83fc325cf8b901e35a94bc52508957552389",
     "base_branch": "main"
   }
 }
