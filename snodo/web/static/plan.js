@@ -7,7 +7,7 @@
 
   function loadModules() {
     if (!modulesReady) {
-      const files = ["plan-d3", "plan-timeline", "plan-layout", "plan-modal", "plan-duration", "plan-strip", "plan-render", "plan-legend", "plan-controls"];
+      const files = ["plan-d3", "plan-timeline", "plan-layout", "plan-modal", "plan-duration", "plan-strip", "plan-render", "plan-legend", "plan-controls", "plan-now"];
       modulesReady = files.reduce((ready, name) => ready.then(() => new Promise((resolve, reject) => {
         const script = document.createElement("script");
         script.src = `/static/${name}.js`;
@@ -87,13 +87,37 @@
     let current;
     let request = 0;
     let destroyed = false;
+    let timer;
+    let running = false;
     const query = new URLSearchParams({ project, plan: name });
     onSelectPlan = onSelectPlan || ((selected, selectedProject) => {
       location.hash = `/plan?${new URLSearchParams({ project: selectedProject || project, plan: selected })}`;
     });
 
+    function syncTimer() {
+      if (running && !document.hidden && current && current.now) {
+        if (timer === undefined) timer = setInterval(() => current.now.tick(Date.now() / 1000), 1000);
+      } else if (timer !== undefined) {
+        clearInterval(timer);
+        timer = undefined;
+      }
+    }
+
+    function updateNow(detail) {
+      if (!current.now) return;
+      current.now.update(detail);
+      running = Object.values(detail.tasks || {}).some((task) => task && ["in_progress", "running"].includes(task.status));
+      syncTimer();
+    }
+
     function clear() {
       if (!current) return;
+      running = false;
+      syncTimer();
+      if (current.now) {
+        document.removeEventListener("visibilitychange", syncTimer);
+        current.now.destroy();
+      }
       current.stageRequest++;
       current.modal.close();
       current.controls.destroy();
@@ -117,7 +141,10 @@
         await loadModules();
         if (destroyed || serial !== request) return;
         const json = JSON.stringify(detail);
-        if (current && current.json === json && current.root.parentNode === container) return;
+        if (current && current.json === json && current.root.parentNode === container) {
+          updateNow(detail);
+          return;
+        }
         const timeline = window.snodoPlan.timeline.build(detail);
         const layout = window.snodoPlan.layout.build(detail);
         if (!current || current.root.parentNode !== container) {
@@ -125,9 +152,10 @@
           const root = element("section", undefined, "plan-view");
           const heading = header(detail);
           const sceneHost = element("div", undefined, "plan-scene");
+          const nowHost = element("div", undefined, "plan-now-host");
           const legendHost = element("div");
           const controlsHost = element("div", undefined, "plan-controls");
-          root.append(heading, sceneHost, legendHost, controlsHost);
+          root.append(heading, sceneHost, nowHost, legendHost, controlsHost);
           container.replaceChildren(root);
           const state = { json, root, heading, sceneHost, duration: timeline.duration,
             modal: window.snodoPlan.modal.create(), stageRequest: 0 };
@@ -135,11 +163,13 @@
             onSelectPlan,
             onSelectStage: (stage) => selectStage(state, project, name, stage),
           });
+          state.now = window.snodoPlan.now && window.snodoPlan.now.create(nowHost);
           state.legend = window.snodoPlan.legend.create(legendHost);
           state.controls = window.snodoPlan.controls.create(controlsHost, {
             duration: timeline.duration, onTime: (time) => state.scene.draw(time),
           });
           current = state;
+          if (state.now) document.addEventListener("visibilitychange", syncTimer);
         } else {
           const state = current;
           const nextHeader = header(detail);
@@ -158,6 +188,7 @@
           state.duration = timeline.duration;
           state.json = json;
         }
+        updateNow(detail);
       } catch (error) {
         if (destroyed || serial !== request) return;
         clear();
