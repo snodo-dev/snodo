@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Running tasks in the Plan view stay in place while they pulse, the timeline strip covers every run of a plan, and its labels and the validator labels stay readable. Fixes #2120, #2121, #2122, #2123, #2124.
+
 - `snodo dashboard --web` opens the project of the current folder first, and the terminal dashboard follows the current folder even when SNODO_PROJECT_ROOT is set. Fixes #2116, #2117, #2118, #2119.
 - The Plan view shows every wave of a plan that was run by several queue jobs. Fixes #2112, #2113.
 - The Plan view shows running tasks with flowing edges and a Now card with the coder model and selector, attempt, job, start time, files it may change, and latest log line; finished waves fold into chips with duration and attempts, and waiting validators are dimmed. `/api/plan` includes the current task details. Fixes #2099, #2100, #2101, #2102, #2103, #2104, #2105, #2106, #2107, #2108, #2109, #2110, #2111
