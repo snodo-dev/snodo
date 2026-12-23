@@ -5,7 +5,11 @@ from types import SimpleNamespace
 import pytest
 
 from snodo.cli.commands import models_benchmark_name
-from snodo.cli.commands.models_benchmark_name import resolve_benchmark_name
+from snodo.cli.commands.models_benchmark_name import (
+    is_model_list,
+    resolve_benchmark_name,
+    split_benchmark_models,
+)
 
 
 OPENROUTER_MODELS = [
@@ -80,3 +84,38 @@ def test_resolve_benchmark_name_rejects_conflicting_flags(provider, model_id):
     )
     with pytest.raises(ValueError, match="Use --benchmark"):
         resolve_benchmark_name(args)
+
+
+def test_is_model_list_detects_commas():
+    assert is_model_list("m5/qwen4,m5/mistral5-nano")
+    assert not is_model_list("m5/qwen4")
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("m5/qwen4", ["m5/qwen4"]),
+        ("m5/qwen4,m5/mistral5-nano,m5/glimmer", ["m5/qwen4", "m5/mistral5-nano", "m5/glimmer"]),
+        (" m5/qwen4 , m5/mistral5-nano ", ["m5/qwen4", "m5/mistral5-nano"]),
+        ("m5/qwen4,m5/mistral5-nano,m5/qwen4", ["m5/qwen4", "m5/mistral5-nano"]),
+        ("router/vendor/model,m5/glimmer", ["router/vendor/model", "m5/glimmer"]),
+    ],
+)
+def test_split_benchmark_models(value, expected):
+    assert split_benchmark_models(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "m5/qwen4,",
+        "m5/qwen4,,m5/glimmer",
+        "noslash,m5/glimmer",
+        "/model,m5/glimmer",
+        "provider/,m5/glimmer",
+        "m5/qwen4,/model",
+    ],
+)
+def test_split_benchmark_models_rejects_malformed(value):
+    with pytest.raises(ValueError, match="benchmark model"):
+        split_benchmark_models(value)

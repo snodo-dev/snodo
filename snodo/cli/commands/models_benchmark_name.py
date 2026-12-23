@@ -1,6 +1,31 @@
 """Parse the provider/model shorthand accepted by ``models --benchmark``."""
 
 
+def is_model_list(value):
+    """Return whether a benchmark model value names several models."""
+    return isinstance(value, str) and "," in value
+
+
+def split_benchmark_models(value):
+    """Return ordered, unique provider/model names from a comma-separated value."""
+    names = []
+    seen = set()
+    for raw_name in value.split(","):
+        name = raw_name.strip()
+        if not name:
+            raise ValueError("--benchmark model list must not contain empty entries.")
+        if "/" not in name:
+            raise ValueError("--benchmark model must be a non-empty <provider>/<model> value.")
+        provider, model_id = name.split("/", 1)
+        if not provider or not model_id:
+            raise ValueError("--benchmark model must have non-empty provider and model parts.")
+        if name in seen:
+            continue
+        seen.add(name)
+        names.append(name)
+    return names
+
+
 def resolve_benchmark_name(args):
     """Return provider and model filters, or raise a user-facing validation error."""
     provider = getattr(args, "provider", None)
