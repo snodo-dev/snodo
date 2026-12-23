@@ -13,7 +13,7 @@
       "spec_hash": "256e9707985270b6"
     },
     "2.1_stream-context-rows": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ec4e016bd3a94b59"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/benchmark-table-live/integration",
-    "base_sha": "40ec9066a4f513847f4f5e87b24dc69f5a791839",
+    "base_sha": "1219cf892ce1d842d88bb77fdba66e4326cdadfe",
     "base_branch": "main"
   }
 }
