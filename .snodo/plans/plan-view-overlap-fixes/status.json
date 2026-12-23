@@ -25,7 +25,7 @@
       "spec_hash": "7571769cfec6776c"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "cf1bf0078ca3588f"
@@ -33,7 +33,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-overlap-fixes/integration",
-    "base_sha": "25369d0e08ecdcc34cf43110147ee112d1aefc52",
+    "base_sha": "e7dd8e53b09f1f95d9459ad9f0080722352772bd",
     "base_branch": "main"
   }
 }
