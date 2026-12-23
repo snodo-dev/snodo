@@ -24,14 +24,24 @@ This is a smoke test, not a guarantee that a model will complete every task.
 
 For models accessed through a ChatGPT subscription, configure `auth: chatgpt-oauth` and sign in with `snodo models --provider chatgpt --authenticate`; see the [ChatGPT provider guide](providers/chatgpt.md). A known model can be benchmarked by name even if that provider cannot list models.
 
-Benchmark a specific model by name with `snodo models --benchmark <provider>/<model>`, for example `snodo models --benchmark openai/gpt-4o`. The equivalent longer form is `snodo models --provider <provider> --id <model> --benchmark`. The benchmark makes a billed call and reports timing and throughput measurements; use it when you want a like-for-like measurement rather than aggregate job statistics. Add `--context-tokens N` (1,000–1,000,000) to prepend deterministic neutral filler and run two identical-context calls per route, reporting cold-prefill and cache-warm timing, throughput, and provider-reported input tokens. Use `--workload adr-judge` to send a synthetic ticket with decision records and score the submitted verdict against its known expected result. Without either option, the existing single-prompt behavior is unchanged.
+Benchmark a specific model by name with `snodo models --benchmark <provider>/<model>`, for example `snodo models --benchmark openai/gpt-4o`. The equivalent longer form is `snodo models --provider <provider> --id <model> --benchmark`. The benchmark makes billed calls and reports timing and throughput measurements; use it when you want a like-for-like measurement rather than aggregate job statistics. Results appear in one compact table with Context, Cache, TTFT, Decode, and Overall columns. A plain benchmark prints one row with `-` in Cache. TTFT is time to first token in seconds; Decode is output tokens per second after the first token; Overall is output tokens per second including the first-token wait, shown as `t/s`. Context is shown in thousands, such as `112K`. There is no memory column because Snodo sees API responses, not the model server's RAM.
+
+Add `--context-tokens N` (1,000–1,000,000) to prepend neutral filler of about N tokens and make two calls with the same prefix: a cold call followed by a cache-warm call. Repeat the option to measure several context sizes; sizes run in ascending order, cold then warm, and all results appear in one table with a blank line between sizes. For example:
 
 ```sh
-snodo models --benchmark openai/gpt-4o --context-tokens 30000
+snodo models --benchmark openai/gpt-4o --context-tokens 112000 --context-tokens 268000
 snodo models --benchmark openai/gpt-4o --workload adr-judge
 ```
 
-The first command sends about 30,000 tokens cold, then again cache-warm, so a route that caches prompts shows a much shorter first-token time on the second call. A route that does not cache shows the same time twice. The second command scores the submitted verdict against a known expected one.
+The first command prints rows like these for its 112K context size; it also prints the 268K results below, with a blank line between sizes. A route that caches prompts often shows a shorter first-token time on the warm call. The second command scores the submitted verdict against a known expected one.
+
+```text
+Context  Cache  TTFT   Decode  Overall
+112K     cold   2.41s  78.2    52.6 t/s
+         warm   0.38s  80.1    74.3 t/s
+```
+
+For context runs, `--json` samples also carry `context_tokens`; the benchmark JSON schema remains `snodo.models-benchmark.v1`. The machine-interface field list is documented separately in [machine interface](machine-interface.md) and will be updated in a follow-up.
 
 ## Compare a task benchmark
 
