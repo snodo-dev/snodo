@@ -213,7 +213,7 @@ def test_model_routes_are_accepted_and_malformed_values_rejected():
         {"match": "claude-*", "litellm_provider": "anthropic"}
     ]}}}
     _UserConfig.model_validate(valid)
-    core_schema._Root.model_validate(valid)
+    core_schema._UserConfig.model_validate(valid)
     with pytest.raises(Exception):
         _UserConfig.model_validate({"providers": {"ocgo": {"model_routes": "claude-*"}}})
     with pytest.raises(ConfigKeyError):
@@ -221,6 +221,6 @@ def test_model_routes_are_accepted_and_malformed_values_rejected():
             {"match": "claude-*", "wrong": "anthropic"}
         ]}}})
     with pytest.raises(Exception):
-        core_schema._Root.model_validate({"providers": {"ocgo": {"model_routes": [
+        core_schema._UserConfig.model_validate({"providers": {"ocgo": {"model_routes": [
             {"match": "claude-*", "wrong": "anthropic"}
         ]}}})

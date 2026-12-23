@@ -17,7 +17,7 @@ def core_notifications_model():
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
-    return module._Notifications
+    return module._NotificationsConfig
 
 
 @pytest.mark.parametrize("model_name", ["app", "core"])

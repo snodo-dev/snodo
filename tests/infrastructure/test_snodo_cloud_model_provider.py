@@ -46,7 +46,7 @@ def test_models_url_is_accepted_by_both_strict_config_schemas(tmp_path, monkeypa
     core_validation = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = core_validation
     spec.loader.exec_module(core_validation)
-    assert core_validation._Root.model_validate({"cloud": {"models_url": "https://gateway.example/v1"}})
+    assert core_validation._UserConfig.model_validate({"cloud": {"models_url": "https://gateway.example/v1"}})
 
 
 def test_custom_deployment_requires_models_url_before_request(tmp_path, monkeypatch):
