@@ -44,7 +44,7 @@ def test_finished_timing():
             {"type": "validate", "t": 150},
         ],
     }) == {
-        "start": 100, "end": 150, "mergedAt": 140, "seconds": 50, "running": False,
+        "start": 90, "end": 150, "mergedAt": 140, "seconds": 60, "running": False,
         "waves": [{"id": "one", "start": 110, "end": 122, "seconds": 12},
                   {"id": "two", "start": 125, "end": 145, "seconds": 20}],
     }

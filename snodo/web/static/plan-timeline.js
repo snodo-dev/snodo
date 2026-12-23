@@ -162,8 +162,9 @@
       realTasks[id] = { start, end };
     });
     const taskStarts = Object.values(realTasks).map((task) => task.start).filter((t) => t !== null);
-    const planRun = events.filter((event) => event.type === "plan_run").at(-1);
-    const start = (planRun ? time(planRun.t) : null) ?? (taskStarts.length ? Math.min(...taskStarts) : null);
+    const planRun = events.find((event) => event.type === "plan_run" && time(event.t) !== null);
+    const starts = [...taskStarts, ...(planRun ? [time(planRun.t)] : [])];
+    const start = starts.length ? Math.min(...starts) : null;
     const endTimes = [...known.filter((t) => t !== null), ...completed];
     const end = state === "done" && endTimes.length ? Math.max(...endTimes) : null;
     const lastMerge = events.filter((event) => event.type === "task_merged").at(-1);
