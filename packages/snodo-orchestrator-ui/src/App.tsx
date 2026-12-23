@@ -12,6 +12,8 @@ import { MarkdownTextPrimitive } from "@assistant-ui/react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   ChatApiClient,
+  isStaleTokenError,
+  STALE_TOKEN_MESSAGE,
   sessionRole,
   type ChatEvent,
   type ChatStatus,
@@ -906,17 +908,21 @@ function ChatThread({
   subscribe,
   projectName,
   onRename,
+  staleToken,
+  onStaleToken,
 }: {
   client: ChatApiClient;
   session: Session | null;
   subscribe: ChatEventSubscriber;
   projectName: string | null;
   onRename: (session: Session, title: string) => void;
+  staleToken: boolean;
+  onStaleToken: () => void;
 }) {
   const [renaming, setRenaming] = useState(false);
   const readOnly = session !== null && sessionRole(session) === "coder";
   const interactive = session !== null && !readOnly;
-  const { pending, remove } = usePendingQuestions(client, projectName, interactive);
+  const { pending, remove } = usePendingQuestions(client, projectName, interactive && !staleToken, onStaleToken);
   const modelChoices = useModelChoices(client, interactive);
   const { runtime, permissions, reply, error, agentInfo } = useChat(
     session?.id ?? null,
@@ -1079,6 +1085,15 @@ function Workspace({
   onStop,
   stopping,
 }: WorkspaceProps) {
+  const [staleToken, setStaleToken] = useState(false);
+  const staleTokenRef = useRef(false);
+  const onStaleToken = useCallback(() => {
+    if (!staleTokenRef.current) {
+      staleTokenRef.current = true;
+      setStaleToken(true);
+      reportError(STALE_TOKEN_MESSAGE);
+    }
+  }, [reportError]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [chosenProjectID, setChosenProjectID] = useState<string | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -1134,13 +1149,14 @@ function Workspace({
 
   useEffect(() => {
     setSelectedSessionID(null);
-    if (selectedProjectID === null) {
+    if (selectedProjectID === null || staleToken) {
       setSessions([]);
       refreshSessionsRef.current = null;
       return;
     }
     let active = true;
     const refresh = (): void => {
+      if (staleTokenRef.current) return;
       void (async () => {
         try {
           const loaded = await client.listSessions(selectedProjectID);
@@ -1149,7 +1165,8 @@ function Workspace({
           }
         } catch (caught) {
           if (active) {
-            reportError(errorMessage(caught));
+            if (isStaleTokenError(caught)) onStaleToken();
+            else if (!staleTokenRef.current) reportError(errorMessage(caught));
           }
         }
       })();
@@ -1164,9 +1181,10 @@ function Workspace({
         refreshSessionsRef.current = null;
       }
     };
-  }, [client, selectedProjectID, reportError]);
+  }, [client, selectedProjectID, reportError, staleToken, onStaleToken]);
 
   useEffect(() => {
+    if (staleToken) return;
     const listeners = listenersRef.current;
     let stop: (() => void) | null = null;
     try {
@@ -1179,7 +1197,9 @@ function Workspace({
             refreshSessionsRef.current?.();
           }
         },
-        () => undefined,
+        (_state, error) => {
+          if (isStaleTokenError(error)) onStaleToken();
+        },
       );
     } catch (caught) {
       reportError(errorMessage(caught));
@@ -1189,7 +1209,7 @@ function Workspace({
         stop();
       }
     };
-  }, [client, reportError]);
+  }, [client, reportError, staleToken, onStaleToken]);
 
   const subscribe: ChatEventSubscriber = useCallback((onEvent) => {
     const listeners = listenersRef.current;
@@ -1312,6 +1332,8 @@ function Workspace({
           session={selectedSession}
           subscribe={subscribe}
           projectName={status.project}
+          staleToken={staleToken}
+          onStaleToken={onStaleToken}
           onRename={(session, title) => {
             void handleRenameSession(session, title);
           }}

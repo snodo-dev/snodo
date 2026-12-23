@@ -546,6 +546,12 @@ export function normalizeOpencodeModels(raw: unknown): ModelChoice[] {
   return result;
 }
 
+export const STALE_TOKEN_MESSAGE = "The chat page token is out of date. Reload this page to continue.";
+
+export function isStaleTokenError(error: unknown): error is ChatApiError {
+  return error instanceof ChatApiError && error.status === 403;
+}
+
 export class ChatApiError extends Error {
   readonly status: number;
 
@@ -615,7 +621,7 @@ function parseEvent(raw: string): ChatEvent | null {
 export function openEventStream(
   pageToken: string,
   onEvent: (event: ChatEvent) => void,
-  onConnectionState: (state: ConnectionState) => void,
+  onConnectionState: (state: ConnectionState, error?: ChatApiError) => void,
   options: EventStreamOptions = {},
 ): () => void {
   if (!pageToken) {
@@ -735,8 +741,12 @@ export function openEventStream(
       if (!stopped) {
         consume(decoder.decode(), true);
       }
-    } catch {
-      // Network and HTTP failures reconnect below without exposing a body.
+    } catch (error) {
+      if (!stopped && isStaleTokenError(error)) {
+        stopped = true;
+        onConnectionState("closed", error);
+      }
+      // Other network and HTTP failures reconnect below without exposing a body.
     } finally {
       if (reader !== null) {
         try {
@@ -1066,7 +1076,7 @@ export class ChatApiClient {
 
   openEvents(
     onEvent: (event: ChatEvent) => void,
-    onConnectionState: (state: ConnectionState) => void,
+    onConnectionState: (state: ConnectionState, error?: ChatApiError) => void,
     options?: EventStreamOptions,
   ): () => void {
     return openEventStream(this.requireToken(), onEvent, onConnectionState, options);
@@ -1074,7 +1084,7 @@ export class ChatApiClient {
 
   streamEvents(
     onEvent: (event: ChatEvent) => void,
-    onConnectionState: (state: ConnectionState) => void,
+    onConnectionState: (state: ConnectionState, error?: ChatApiError) => void,
     options?: EventStreamOptions,
   ): () => void {
     return this.openEvents(onEvent, onConnectionState, options);
