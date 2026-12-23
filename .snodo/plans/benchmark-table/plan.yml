@@ -1,0 +1,23 @@
+intent: Print `snodo models --benchmark` results as one compact table and let `--context-tokens`
+  be repeated so a single command measures several context sizes, cold then cache-warm,
+  in one table.
+intent_ref: int_9c65b4
+name: benchmark-table
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_context-table-printer
+  - 1.2_repeatable-context-option
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_context-table-output
+  - 2.2_single-prompt-table
+  - 2.3_benchmark-docs
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
