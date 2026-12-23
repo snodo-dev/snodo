@@ -51,16 +51,19 @@ def discover_projects(roots: Iterable[str | Path], max_depth: int = 3) -> list[P
 def resolve_projects(
     roots: Iterable[str | Path], cwd: str | Path
 ) -> list[Project]:
-    """Discover configured roots, or resolve only the project containing cwd."""
-    roots = list(roots)
-    if roots:
-        return discover_projects(roots)
+    """Return cwd's project first, followed by discovered projects in order.
 
+    If cwd is outside a project, return only the discovered projects. Projects
+    found both ways appear once, compared by resolved path.
+    """
+    projects = discover_projects(roots)
     project_root = resolve_project_root(str(cwd))
     if project_root is None:
-        return []
+        return projects
     path = Path(project_root).resolve()
-    return [Project(path.name, path)]
+    return [Project(path.name, path), *(
+        project for project in projects if project.path.resolve() != path
+    )]
 
 
 class ProjectResolutionError(ValueError):
