@@ -9,7 +9,7 @@ from pathlib import Path
 from snodo.web.plan_stage import _inside, _jobs, _metadata
 from snodo.web.task_spec import _safe_name
 
-_MAX_BYTES = 128 * 1024
+_MAX_BYTES = 16 * 1024 * 1024
 
 
 def _models(job, jobs):
@@ -52,7 +52,7 @@ def _models(job, jobs):
 
 
 def validator_models(project_path, plan_name, task_ids):
-    """Return the models used by validators in each task's newest plan job."""
+    """Return models from each task's newest plan job with validator usage."""
     try:
         if not _safe_name(plan_name):
             return {}
@@ -66,7 +66,7 @@ def validator_models(project_path, plan_name, task_ids):
             try:
                 meta = _metadata(job, jobs)
                 task = meta.get('task_id')
-                if isinstance(task, str) and task in tasks and task not in result and meta.get('task_plan') == plan_name:
+                if isinstance(task, str) and task in tasks and not result.get(task) and meta.get('task_plan') == plan_name:
                     result[task] = _models(job, jobs)
             except (OSError, ValueError, TypeError, RuntimeError, RecursionError):
                 continue
