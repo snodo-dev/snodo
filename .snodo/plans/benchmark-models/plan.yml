@@ -1,0 +1,34 @@
+intent: 'Benchmark several models in one run: --benchmark accepts a comma separated
+  provider/model list, runs each model across all context sizes, and prints every
+  result live in one table with a Model column.'
+intent_ref: int_325545
+name: benchmark-models
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_model-column
+  - 1.2_model-list-parse
+  - 1.3_multi-model-docs
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_reusable-size-runner
+  - 2.2_single-prompt-row
+  - 2.3_multi-json-payload
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_multi-model-runner
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_wire-multi-models
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_changelog
