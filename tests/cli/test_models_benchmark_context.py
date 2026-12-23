@@ -26,13 +26,36 @@ def test_unset_context_does_not_change_prompt():
 def test_context_results_report_each_metric(capsys):
     result = {
         "context_pass": "cold", "time_to_first_token": 1.25,
-        "wall_seconds": 4.5, "overall_tok_per_sec": 20.0, "prompt_tokens": 1200,
+        "wall_seconds": 4.5, "decode_tok_per_sec": 30.0,
+        "overall_tok_per_sec": 20.0, "prompt_tokens": 1200,
     }
     print_context_results("fake/model", [result, {**result, "context_pass": "cache-warm"}])
-    output = capsys.readouterr().out
-    assert "cold" in output and "cache-warm" in output
-    assert "1.25s" in output and "4.50s" in output and "20.0 output tok/s" in output
-    assert "provider input tokens 1200" in output
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "Benchmark result: fake/model"
+    assert [cell.strip() for cell in lines[1].split("|")] == [
+        "Context", "Cache", "TTFT", "Decode", "Overall",
+    ]
+    assert [cell.strip() for cell in lines[3].split("|")] == [
+        "-", "Cold", "1.25s", "30.0 t/s", "20.0 t/s",
+    ]
+    assert [cell.strip() for cell in lines[4].split("|")] == [
+        "-", "Warm", "1.25s", "30.0 t/s", "20.0 t/s",
+    ]
+    assert "provider input tokens" not in "\n".join(lines)
+    assert "4.50s" not in "\n".join(lines)
+
+
+def test_context_results_group_context_sizes(capsys):
+    results = [
+        {"context_tokens": size, "context_pass": phase}
+        for size in (1000, 2000)
+        for phase in ("cold", "cache-warm")
+    ]
+    print_context_results("fake/model", results)
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split("|")[0].strip() for line in (lines[3], lines[4])] == ["1K", "1K"]
+    assert lines[5] == ""
+    assert [line.split("|")[0].strip() for line in (lines[6], lines[7])] == ["2K", "2K"]
 
 
 def _benchmark_args(context_tokens=None):
@@ -71,8 +94,10 @@ def test_context_option_runs_two_identical_prefix_calls(monkeypatch, capsys):
     assert len(calls) == 2
     assert calls[0] == calls[1]
     output = capsys.readouterr().out
-    assert "cold" in output and "cache-warm" in output
-    assert "provider input tokens 1001" in output
+    assert all(header in output for header in ("Context", "Cache", "TTFT", "Decode", "Overall"))
+    assert "1K" in output and "Cold" in output and "Warm" in output
+    assert "0.50s" in output and "10.0 t/s" in output
+    assert "provider input tokens 1001" not in output
 
 
 @pytest.mark.parametrize("value", [999, 1000001])
