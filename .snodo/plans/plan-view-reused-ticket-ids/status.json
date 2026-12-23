@@ -7,7 +7,7 @@
       "spec_hash": "74a24c475f04fd7b"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "0da44eb0c44dd0ab"
@@ -15,7 +15,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-reused-ticket-ids/integration",
-    "base_sha": "6f4ad476cd23261835323a2e32fa0f7803c7f0ff",
+    "base_sha": "2bdae300010fc6487a98765644cf40723acb41b2",
     "base_branch": "main"
   }
 }
