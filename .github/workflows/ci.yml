@@ -145,6 +145,8 @@ jobs:
         # The filelock advisories are fixed only in filelock 4.x, and litellm
         # requires filelock<4, so no consistent lock exists yet. Remove these
         # ignores once litellm allows filelock 4 (Fixes #1028).
+        # The Pillow ImageMath advisory GHSA-rr9w-vmjp-9cg9 has no patched release
+        # yet; remove this ignore once a fixed Pillow version is locked.
         # --disable-pip audits the pinned, hashed export as it is. Without it pip
         # also resolves transitive requirements that uv excluded (orjson, replaced
         # by meteorjson) and stops before scanning.
@@ -190,6 +192,7 @@ jobs:
           --ignore-vuln GHSA-v72p-9mx4-gh3c
           --ignore-vuln GHSA-vggp-mrgc-7g8j
           --ignore-vuln GHSA-x3f4-g3q6-f985
+          --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - name: Lint workflows (zizmor)
         run: uvx "zizmor@1.30.0" --format=github .
         env:
