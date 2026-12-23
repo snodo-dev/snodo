@@ -25,25 +25,25 @@
       "spec_hash": "4c1817139a09e51d"
     },
     "2.1_now-payload": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b5660abbdd4ac340"
     },
     "2.2_chip-render": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6dfccb971ba147bf"
     },
     "2.3_now-css": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "7c943d2e6d79850e"
     },
     "2.4_running-layout": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "59922e7bf16998ca"
@@ -81,7 +81,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-in-progress/integration",
-    "base_sha": "26c2dd14d3ff06b01b1c0f36fb3cf49a4d19b4e8",
+    "base_sha": "7606fcbdaff687774ddaaa6dab746ffafa8dfbe7",
     "base_branch": "main"
   }
 }
