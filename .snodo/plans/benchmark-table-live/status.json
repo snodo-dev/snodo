@@ -19,7 +19,7 @@
       "spec_hash": "ec4e016bd3a94b59"
     },
     "3.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "36163a93a871363f"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/benchmark-table-live/integration",
-    "base_sha": "1219cf892ce1d842d88bb77fdba66e4326cdadfe",
+    "base_sha": "f708f83ee78452f5c2621d09870981b625371da1",
     "base_branch": "main"
   }
 }
