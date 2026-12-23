@@ -7,7 +7,7 @@
 
   function loadModules() {
     if (!modulesReady) {
-      const files = ["plan-d3", "plan-timeline", "plan-layout", "plan-modal", "plan-duration", "plan-strip", "plan-render", "plan-legend", "plan-controls", "plan-now"];
+      const files = ["plan-d3", "plan-timeline", "plan-layout", "plan-modal", "plan-duration", "plan-strip", "plan-render", "plan-legend", "plan-controls", "plan-now", "plan-facts"];
       modulesReady = files.reduce((ready, name) => ready.then(() => new Promise((resolve, reject) => {
         const script = document.createElement("script");
         script.src = `/static/${name}.js`;
@@ -110,6 +110,23 @@
       syncTimer();
     }
 
+    function updateFacts(detail, timeline) {
+      if (current.facts) current.facts.update(detail, timeline, Date.now() / 1000);
+    }
+
+    function positionFacts(state, layout) {
+      if (!state.factsHost || !state.factsHost.style || !Number.isFinite(state.sceneHost.offsetTop)) return;
+      const nodes = layout && Array.isArray(layout.nodes) ? layout.nodes : [];
+      const leftNodes = nodes.filter((node) => node && (node.kind === "intent" || node.kind === "plan") && Number.isFinite(node.y));
+      const bottom = leftNodes.length ? Math.max(...leftNodes.map((node) => node.y + 17)) : 57;
+      const width = layout && layout.width;
+      const sceneWidth = state.sceneHost.clientWidth;
+      const scale = Number.isFinite(width) && width > 0 && Number.isFinite(sceneWidth) && sceneWidth > 0
+        ? Math.max(sceneWidth, width * 0.75, 700) / width : 1;
+      state.factsHost.style.top = `${state.sceneHost.offsetTop + (bottom + 20) * scale}px`;
+      state.factsHost.style.left = `${(Number.isFinite(state.sceneHost.offsetLeft) ? state.sceneHost.offsetLeft : 0) + 30 * scale}px`;
+    }
+
     function clear() {
       if (!current) return;
       running = false;
@@ -118,6 +135,8 @@
         document.removeEventListener("visibilitychange", syncTimer);
         current.now.destroy();
       }
+      if (current.facts) current.facts.destroy();
+      if (current.factsHost) current.factsHost.remove();
       current.stageRequest++;
       current.modal.close();
       current.controls.destroy();
@@ -143,6 +162,7 @@
         const json = JSON.stringify(detail);
         if (current && current.json === json && current.root.parentNode === container) {
           updateNow(detail);
+          updateFacts(detail, current.timeline);
           return;
         }
         const timeline = window.snodoPlan.timeline.build(detail);
@@ -156,6 +176,11 @@
           const legendHost = element("div");
           const controlsHost = element("div", undefined, "plan-controls");
           root.append(heading, sceneHost, nowHost, legendHost, controlsHost);
+          let factsHost;
+          if (window.snodoPlan.facts && typeof window.snodoPlan.facts.create === "function") {
+            factsHost = element("div", undefined, "plan-facts-host");
+            root.append(factsHost);
+          }
           container.replaceChildren(root);
           const state = { json, root, heading, sceneHost, duration: timeline.duration,
             modal: window.snodoPlan.modal.create(), stageRequest: 0 };
@@ -163,6 +188,10 @@
             onSelectPlan,
             onSelectStage: (stage) => selectStage(state, project, name, stage),
           });
+          state.factsHost = factsHost;
+          if (factsHost && window.snodoPlan.facts && typeof window.snodoPlan.facts.create === "function") {
+            state.facts = window.snodoPlan.facts.create(factsHost);
+          }
           state.now = window.snodoPlan.now && window.snodoPlan.now.create(nowHost);
           state.legend = window.snodoPlan.legend.create(legendHost);
           state.controls = window.snodoPlan.controls.create(controlsHost, {
@@ -188,7 +217,10 @@
           state.duration = timeline.duration;
           state.json = json;
         }
+        current.timeline = timeline;
+        positionFacts(current, layout);
         updateNow(detail);
+        updateFacts(detail, timeline);
       } catch (error) {
         if (destroyed || serial !== request) return;
         clear();

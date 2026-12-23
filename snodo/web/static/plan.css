@@ -1,4 +1,4 @@
-.plan-view { display: grid; gap: 1rem; min-width: 0; color: var(--text); }
+.plan-view { position: relative; display: grid; gap: 1rem; min-width: 0; color: var(--text); }
 .plan-header { overflow-wrap: anywhere; }
 .plan-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
 .plan-title h2 { margin: 0; }
@@ -271,3 +271,9 @@
 .plan-facts-unit { color: var(--muted); font-size: 0.8em; font-weight: normal; }
 .plan-facts-add { color: var(--plan-pass); }
 .plan-facts-del { color: var(--plan-fail); }
+
+.plan-facts-host { position: absolute; width: 200px; pointer-events: none; }
+.plan-facts-host .plan-facts { pointer-events: auto; }
+@media (max-width: 899px) {
+  .plan-facts-host { display: none; }
+}
