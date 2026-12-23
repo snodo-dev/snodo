@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Each plan in the Now tab has an Open plan link that opens it in the Plans tab with the replay playing. Fixes #2129, #2128, #2127.
+
 - The Plan view shows only the agents of the plan being viewed, even when an earlier plan used the same ticket id shortly before. Fixes #2126, #2125.
 
 - Running tasks in the Plan view stay in place while they pulse, the timeline strip covers every run of a plan, and its labels and the validator labels stay readable. Fixes #2120, #2121, #2122, #2123, #2124.
