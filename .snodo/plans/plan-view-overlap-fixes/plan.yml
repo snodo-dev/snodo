@@ -1,0 +1,19 @@
+intent: 'The Plan view stays readable while a plan runs: running tasks and their validators
+  sit at their calculated positions and only pulse, and the strip under the graph
+  shows the whole plan from its first run without its labels printing on top of each
+  other.'
+intent_ref: int_1d2daa
+name: plan-view-overlap-fixes
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_pulse-no-transform
+  - 1.2_strip-first-run
+  - 1.3_strip-labels
+  - 1.4_label-halo
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog

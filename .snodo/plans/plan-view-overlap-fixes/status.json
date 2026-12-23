@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "1.1_pulse-no-transform": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3b6689d42895bb03"
+    },
+    "1.2_strip-first-run": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "067dc9bdb9eb556b"
+    },
+    "1.3_strip-labels": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "af0086252ded4d85"
+    },
+    "1.4_label-halo": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7571769cfec6776c"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cf1bf0078ca3588f"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-overlap-fixes/integration",
+    "base_sha": "25369d0e08ecdcc34cf43110147ee112d1aefc52",
+    "base_branch": "main"
+  }
+}
