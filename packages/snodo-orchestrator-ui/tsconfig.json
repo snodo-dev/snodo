@@ -15,7 +15,10 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "paths": {
+      "@snodo/dispatch-core": ["../snodo-dispatch-core/src/index.ts"]
+    }
   },
-  "include": ["src"]
+  "include": ["src", "../snodo-dispatch-core/src"]
 }

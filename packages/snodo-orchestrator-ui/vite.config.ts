@@ -8,6 +8,14 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   base: "/static/",
   plugins: [react()],
+  resolve: {
+    alias: {
+      "@snodo/dispatch-core": path.resolve(
+        here,
+        "../snodo-dispatch-core/src/index.ts",
+      ),
+    },
+  },
   publicDir: false,
   build: {
     outDir: path.resolve(here, "../../snodo/web/static"),

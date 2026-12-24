@@ -25,3 +25,11 @@ Those built files are committed and served by the dashboard at
 `/static/chat.js` and `/static/chat.css`. The script registers
 `window.snodoViews.chat`, the entry point the dashboard shell calls with the
 view container.
+
+## Shared dispatch-core library
+
+The shared `@snodo/dispatch-core` library is resolved from the sibling
+`packages/snodo-dispatch-core` package through a resolve alias in both
+`vite.config.ts` and `tsconfig.json`, so no install step is needed.
+After changing UI source, rebuilding the committed chat bundle with the
+existing `make chat-ui` target is a separate manual step.
