@@ -31,13 +31,13 @@
       "spec_hash": "7cb2782afeca925f"
     },
     "2.1_outcome-rates-by-model": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "fc5454f8641149da"
     },
     "2.2_shadow-sampling-fields": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "53f1117317881b7a"
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/jev-measured-evidence/integration",
-    "base_sha": "02b6ed4f50ac144667dde27f4742ceb82592c997",
+    "base_sha": "3a3d944a43550aeff000f94f77b13cefa41e6536",
     "base_branch": "main"
   }
 }
