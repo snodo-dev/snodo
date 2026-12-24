@@ -62,12 +62,32 @@ Credentials and OAuth flow secrets are not printed, logged, or recorded in
 audit events. OAuth adds no audit event or field.
 
 The successful lease-mint response also advertises the highest accepted
-`interface_version`. Missing or invalid values mean v5. Snodo sends v6 event
-types, v6-added event data, and v6 liveness sections only under a lease that
-advertises version 6 or later. Until then, unchanged v5-compatible events are
-sent; the cursor stops before the first v6-only event/data and its chain suffix
-is retried after a later mint. Data is never stripped from a hash-chained event.
-snodo-cloud must advertise v6 only after both ingest and liveness accept it.
+`interface_version`. Missing or invalid values mean v5. Snodo sends event
+types and data introduced in a version only under a lease that advertises that
+version or later; the current interface contract is v10. Until then, unchanged
+compatible events are sent; the cursor stops before the first event or data
+that needs a later version and its chain suffix is retried after a later mint.
+Data is never stripped from a hash-chained event. snodo-cloud advertises a
+version only after its ingest and liveness accept it.
+
+### Interface v10 — the plan graph event
+
+Under a lease advertising v10 or later, `plan_graph` carries a plan's waves,
+ticket titles, owned files, attempts, validators and intent reference so the
+cloud can render the plan as a graph. The top-level keys are `graph_version`,
+`plan_name`, `intent_ref`, `intent`, `queue`, `integration_branch`,
+`truncated` and `waves`; the full shape is in the
+[plan graph specification](plan-graph.md), and the decision is recorded in
+[ADR 073](../decisions/073-plan-graph-event-carries-the-intent-id.md). The event
+and its hash-chain suffix are held unchanged under leases below v10 and retried
+after a later mint. The cloud advertises v10 only after its ingest accepts
+`plan_graph`, and on the receiving side the newest event per project and plan
+name wins.
+
+### Interface v9 — cloud-only placeholder
+
+Interface v9 is a placeholder for a cloud-only change that needs nothing from
+this project. Its event contract is identical to v8.
 
 ### Interface v8 — background job ids on task events
 
@@ -102,8 +122,9 @@ Recon completion starts this best-effort sync even when there is no session;
 the shared project cursor tracks that same project audit chain. Session and
 project cursors share delivered progress to prevent duplicate sends. The cursor
 advances only on a 2xx, so a failed batch re-sends rather than being lost.
-Interface v6 is sent only after the cloud accepts v6; until then the client
-continues sending v5. New events are recorded locally while waiting. Liveness
+An interface version is sent only after the cloud accepts it; until then the
+client continues sending the version the lease advertises. New events are
+recorded locally while waiting. Liveness
 is a second, separate wire, described below.
 
 ```json
@@ -367,8 +388,10 @@ is.
 
 Every audit event type emitted by snodo is declared and transmitted; the
 event tag is part of the hash chain and no event is skipped client-side. The
-ingest service must accept interface v6 before the client sends the v6
-contract; until acceptance, the client sends v5. Data for
+ingest service must accept an interface version before a lease advertises
+it and the client sends that version's contract; until acceptance, the client
+holds the newer events and data and sends the version the lease advertises.
+Data for
 some tags is intentionally an opaque JSON object (`additionalProperties` is
 allowed): the event type is pinned on the wire even when its data shape is not.
 This expands what the cloud receives, but creates no engine state, severity,
@@ -458,6 +481,7 @@ ingestion, but those extra fields are not part of the pinned Snodo contract.
 | `no_file_operations` | opaque object |
 | `plan_proposed` | plan_name, intent (up to 2,000 characters), waves (wave_id, task_refs) |
 | `plan_run` | plan_name, intent (up to 2,000 characters), waves (wave_id, task_refs), trigger, queue (for queue trigger), job_id (nullable), mode |
+| `plan_graph` | graph_version, plan_name, intent_ref, intent, queue, integration_branch, truncated (when true), waves |
 | `protected_path_blocked` | opaque object |
 | `protected_paths_unchecked` | opaque object |
 | `recovery_exhausted` | opaque object |

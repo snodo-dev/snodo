@@ -76,3 +76,4 @@ Snodo design decisions extracted from the development audit log and `.snodo/boot
 | [070](070-orchestrator-chat-talks-through-the-dashboard.md) | The orchestrator chat talks through the dashboard | 2026-12-18 | Accepted; Fixes #1865 |
 | [071](071-operator-questions-reach-the-dashboard-chat.md) | Operator questions reach the dashboard chat | 2026-12-19 | Accepted; Fixes #1894 |
 | [072](072-telemetry-is-opt-in-opentelemetry.md) | Telemetry is opt-in OpenTelemetry | 2026-12-20 | Accepted; Fixes #1919 |
+| [073](073-plan-graph-event-carries-the-intent-id.md) | The plan graph event carries the intent id | 2026-12-24 | Fixes #2220; `plan_graph` event at cloud interface 10 (amends ADR 060) |

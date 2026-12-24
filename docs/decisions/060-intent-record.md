@@ -47,3 +47,11 @@ A mutable intent with a status field was rejected: it introduces another
 lifecycle state and makes the record's history less durable. Carrying
 `intent_ref` on `plan_proposed` or `plan_run` was rejected because it changes
 the cloud contract and would require a corresponding interface change.
+
+## Amendment — plan graph event (2026-12-24)
+
+[ADR 073](073-plan-graph-event-carries-the-intent-id.md) adds a `plan_graph`
+audit event at cloud interface version 10. That event carries the intent id as
+`intent_ref`, as a plain string, on this event only. The local-only
+`intent_recorded` event and the `plan_proposed` and `plan_run` shapes stay
+unchanged.
