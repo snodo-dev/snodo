@@ -15,6 +15,12 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - `snodo models --benchmark` accepts a comma separated list of models and prints every model and context size in one live table with a Model column. Fixes #2154, #2155, #2156, #2157, #2158, #2159, #2160, #2161, #2162.
 - The Usage view keeps its cache hit rate between 0 and 100 percent, shows an estimated cost priced from models.dev rates when a call has no recorded cost, drops empty columns and the first token column, and attributes plan task usage to the coding model. Fixes #2163, #2165, #2166, #2167, #2168, #2169, #2170, #2171.
 - `snodo models --benchmark` accepts `--parallel-sessions N` (1 to 10) to run simultaneous sessions per model and context size, and `--mixed-sessions` to run all listed models at the same time under that limit, with Sess and Total columns. Fixes #2172, #2173, #2174, #2175, #2176, #2177, #2178, #2179, #2180, #2181, #2182.
+- Jev validator selection reads windowed per-model usage statistics for recent calls, average seconds, average output tokens and error share. Fixes #2184.
+- Validator verdict records name the model that produced them, and per-model warn and block shares appear once a validator has at least 10 verdicts. Fixes #2185, #2188.
+- Each validator candidate description shown to Jev starts with one measured evidence sentence for the recent window, followed by the configured note or catalog description. Fixes #2187, #2190.
+- `model_selection` accepts `temperature` (0 to 2, default 0), `min_share` (0 to 0.5, default 0) and `evidence_window_hours` (0 to 168, default 3), and validator picks with `temperature` above 0 are sampled from Jev's probabilities. Fixes #2183, #2186, #2191.
+- With `temperature` above 0 the validation shadow log records `sampled`, `temperature` and `jev_argmax`. Fixes #2189.
+- The model selection documentation describes measured validator evidence, the new keys and sampling. Fixes #2192, #2193.
 
 
 ## [0.39.3] — 2026-12-23
