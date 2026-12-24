@@ -115,6 +115,128 @@ def aggregate_validator_outcomes(
     return stats
 
 
+@dataclass
+class ModelOutcomeStats:
+    """Genuine verdict counts and warn/block shares for one model."""
+
+    model: str = field(default="", compare=False)
+    verdicts: int = 0
+    pass_count: int = 0
+    warn_count: int = 0
+    block_count: int = 0
+
+    @property
+    def passes(self) -> int:
+        return self.pass_count
+
+    @property
+    def passed(self) -> int:
+        return self.pass_count
+
+    @property
+    def warns(self) -> int:
+        return self.warn_count
+
+    @property
+    def blocks(self) -> int:
+        return self.block_count
+
+    @property
+    def verdict_count(self) -> int:
+        return self.verdicts
+
+    @property
+    def warn_share(self) -> float | None:
+        return self.warn_count / self.verdicts if self.verdicts else None
+
+    @property
+    def block_share(self) -> float | None:
+        return self.block_count / self.verdicts if self.verdicts else None
+
+    @property
+    def warn_rate(self) -> float | None:
+        return self.warn_share
+
+    @property
+    def block_rate(self) -> float | None:
+        return self.block_share
+
+    @property
+    def severity_counts(self) -> Counter[str]:
+        return Counter({
+            "pass": self.pass_count,
+            "warn": self.warn_count,
+            "blocker": self.block_count,
+        })
+
+
+class ModelOutcomes(dict[str, ModelOutcomeStats]):
+    """Mapping of model name to outcome statistics, with a ``models`` alias."""
+
+    @property
+    def models(self) -> "ModelOutcomes":
+        return self
+
+
+def aggregate_model_outcomes(
+    events: Iterable[Any],
+    hours: float,
+    now: datetime | None = None,
+    validator_id: str | None = None,
+) -> ModelOutcomes:
+    """Aggregate genuine validate verdicts per model inside the last hours.
+
+    Reused verdicts and result entries without a model are excluded. Only
+    entries for ``validator_id`` count when it is supplied. Events with an
+    unreadable or older timestamp are skipped. No files are read here.
+    """
+    if hours < 0:
+        raise ValueError("hours must be non-negative")
+    current = now or datetime.now(UTC)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=UTC)
+    cutoff = current - timedelta(hours=hours)
+    outcomes = ModelOutcomes()
+
+    for event in events:
+        event_type, data, timestamp = _event_parts(event)
+        if event_type != "validate":
+            continue
+        if not isinstance(data, dict):
+            continue
+        parsed = _timestamp(timestamp)
+        if parsed is None or parsed < cutoff or parsed > current:
+            continue
+        results = data.get("results", [])
+        if not isinstance(results, list):
+            continue
+        for result in results:
+            if not isinstance(result, dict):
+                continue
+            if result.get("reused") is True:
+                continue
+            model = result.get("model")
+            if not isinstance(model, str) or not model:
+                continue
+            if validator_id is not None and result.get("validator_id") != validator_id:
+                continue
+            severity = result.get("severity")
+            if severity not in SEVERITIES:
+                continue
+            bucket = outcomes.get(model)
+            if bucket is None:
+                bucket = ModelOutcomeStats(model=model)
+                outcomes[model] = bucket
+            bucket.verdicts += 1
+            if severity == "pass":
+                bucket.pass_count += 1
+            elif severity == "warn":
+                bucket.warn_count += 1
+            else:
+                bucket.block_count += 1
+    return outcomes
+
+
 def _phase_stats(
     stats: ValidatorOutcomeStats, validator_id: str, phase: str
 ) -> ValidatorPhaseStats:
