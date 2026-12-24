@@ -32,6 +32,9 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - The orchestrator UI resolves `@snodo/dispatch-core` through an import alias and uses it in its api module and chat hook, and the committed chat bundle is rebuilt with the existing make target. Fixes #2209, #2211, #2212.
 - Record the shared Dispatch library and orchestrator UI adoption in the changelog. Fixes #2213.
 - Stopping `snodo dashboard --web` with Ctrl+C no longer waits on open event streams: the web server gives open connections two seconds to close before it exits.
+- The plan graph reads validator model choices for tickets that ran inline in a queue or plan run from the run job's log, so single-ticket waves show their model labels. Fixes #2215.
+- When a ticket ran more than once the plan graph shows the choices of its newest attempt, whether that attempt ran as its own job or inline. Fixes #2216.
+- The web dashboard documentation describes where the Plan view takes model labels from for inline tickets and repeated attempts. Fixes #2214, #2217.
 
 
 ## [0.39.3] — 2026-12-23
