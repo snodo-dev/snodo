@@ -25,13 +25,13 @@
       "spec_hash": "948e53cfb96b7e05"
     },
     "3.1_web-usage-view": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "57e31ed27084b01c"
     },
     "3.2_terminal-usage-view": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6a49f5159644455f"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/usage-estimated-cost/integration",
-    "base_sha": "3fe886bfc59ab414a0dd6d7470a49ed180ae3aaa",
+    "base_sha": "e7c32163c2282789e917cd4d07b7939b4f42ebd2",
     "base_branch": "main"
   }
 }
