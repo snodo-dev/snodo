@@ -1,0 +1,75 @@
+{
+  "tasks": {
+    "1.1_recent-usage-stats": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f811f4b5720776cf"
+    },
+    "1.2_verdict-model-record": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b7add5c88a3b4a5f"
+    },
+    "1.3_temperature-sampler": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6bbda064625e484c"
+    },
+    "1.4_selection-config-keys": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2d9bde9c82680171"
+    },
+    "1.5_evidence-sentence": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7cb2782afeca925f"
+    },
+    "2.1_outcome-rates-by-model": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fc5454f8641149da"
+    },
+    "2.2_shadow-sampling-fields": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "53f1117317881b7a"
+    },
+    "3.1_validator-evidence-wiring": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6da6e9fef1eac5b1"
+    },
+    "4.1_validator-sampling-wiring": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d03aea204eadd4e8"
+    },
+    "5.1_evidence-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1ea81d175f61567c"
+    },
+    "6.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "06b7dd7bdbf78f2c"
+    }
+  },
+  "integration": {
+    "branch": "plan/jev-measured-evidence/integration",
+    "base_sha": "02b6ed4f50ac144667dde27f4742ceb82592c997",
+    "base_branch": "main"
+  }
+}

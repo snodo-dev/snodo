@@ -1,0 +1,41 @@
+intent: Give the Jev validator model chooser measured evidence about each candidate
+  (recent calls, average seconds, output tokens, errors, warn and block rates) inside
+  the candidate descriptions, and add an optional temperature so the pick is sampled
+  from Jev's probabilities instead of locking into one model.
+intent_ref: int_594e93
+name: jev-measured-evidence
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_recent-usage-stats
+  - 1.2_verdict-model-record
+  - 1.3_temperature-sampler
+  - 1.4_selection-config-keys
+  - 1.5_evidence-sentence
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_outcome-rates-by-model
+  - 2.2_shadow-sampling-fields
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_validator-evidence-wiring
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_validator-sampling-wiring
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_evidence-docs
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_changelog
