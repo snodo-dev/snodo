@@ -28,16 +28,16 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "bbcb5fcf8084af91"
+      "spec_hash": "c212cbd7da28c6bf"
     },
     "2.2_plain-sessions": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ce4c9b5d21b1138f"
     },
     "2.3_json-sessions": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9327085064661bdc"
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/benchmark-sessions/integration",
-    "base_sha": "95ad26778276e4fbd60ede237435f009fcaeb130",
+    "base_sha": "2f57d889dcb85e2918eb81cbb7363547a3cd9668",
     "base_branch": "main"
   }
 }
