@@ -49,9 +49,10 @@ def test_stats_handler_merges_actual_stats_across_projects(monkeypatch) -> None:
         "window_days": days,
         "models": [{"model": "coder", "calls": 1, "input_tokens": 10, "output_tokens": 4,
                     "cache_read_tokens": 2, "model_seconds": 2.0, "landed": 1,
-                    "first_try_landed": 1, "cost": 0.25, "providers": [str(path)], "roles": ["coder"]}],
+                    "first_try_landed": 1, "cost": 0.25, "estimated_cost_calls": 1,
+                    "providers": [str(path)], "roles": ["coder"]}],
         "totals": {"calls": 1}, "by_day": [{"date": "2026-12-09", "input_tokens": 10, "output_tokens": 4}],
-        "notes": ["First-token timing is not recorded for normal model calls.", "0 landed tasks had no coder record and are not attributed."],
+        "notes": ["0 landed tasks had no coder record and are not attributed."],
     })
     app = Starlette(routes=[Route("/stats", routes_stats.handler, methods=["GET"])])
     app.state.projects = [SimpleNamespace(name=name, path=f"/{name}") for name in ("one", "two")]
@@ -66,3 +67,7 @@ def test_stats_handler_merges_actual_stats_across_projects(monkeypatch) -> None:
     assert model["landed"] == 2
     assert model["providers"] == ["/one", "/two"]
     assert result["totals"]["by_day"] == [{"date": "2026-12-09", "input_tokens": 20, "output_tokens": 8}]
+    assert model["estimated_cost_calls"] == 2
+    assert result["totals"]["totals"]["estimated_cost_calls"] == 2
+    assert "first_token_seconds" not in model
+    assert result["totals"]["notes"] == ["0 landed tasks had no coder record and are not attributed."]
