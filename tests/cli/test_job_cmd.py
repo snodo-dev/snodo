@@ -695,3 +695,125 @@ class TestJobRetryPlanChildLineage:
         with patch("snodo.infrastructure.paths.require_project_root", return_value=str(tmp_path)), patch("snodo.project.get_project_id", return_value=("project", None)), patch("snodo.infrastructure.audit.get_audit_log"), patch("snodo.infrastructure.session.SessionManager"), patch("snodo.jobs.index_plan_jobs", return_value=("j-new", {})):
             assert _job_retry(manager, SimpleNamespace(job_id="j-child", description="", replace_spec="")) == 1
         assert "no longer the latest run" in capsys.readouterr().err
+
+
+class TestJobArchiveCommand:
+    def test_preview_lists_job_and_usage_view_note(self, mock_manager, capsys):
+        from snodo.cli.commands.job_cmd import _job_archive
+
+        mock_manager.archive_jobs.side_effect = [["j_fail01"], ["j_fail01"]]
+        args = SimpleNamespace(
+            job_action="archive", job_ids=["j_fail01"], days=10, yes=True
+        )
+
+        result = _job_archive(mock_manager, args)
+
+        assert result == 0
+        out = capsys.readouterr().out
+        assert "j_fail01" in out
+        assert "dashboard" in out
+        assert "usage views" in out
+        assert "snodo job unarchive" in out
+        mock_manager.archive_jobs.assert_any_call(
+            older_than_days=10, dry_run=True, job_ids=["j_fail01"]
+        )
+
+    def test_confirmation_carries_note_and_no_skips_move(self, mock_manager, capsys):
+        from snodo.cli.commands.job_cmd import _job_archive
+
+        mock_manager.archive_jobs.return_value = ["j_fail02"]
+        args = SimpleNamespace(
+            job_action="archive", job_ids=["j_fail02"], days=10, yes=False
+        )
+        with patch("builtins.input", return_value="n"):
+            result = _job_archive(mock_manager, args)
+
+        assert result == 0
+        out = capsys.readouterr().out
+        assert "j_fail02" in out
+        assert "dashboard" in out
+        assert "usage views" in out
+        assert mock_manager.archive_jobs.call_count == 1
+
+    def test_archive_by_id_moves_job_and_unarchive_restores(self, tmp_path, capsys):
+        import json
+
+        snodo_dir = tmp_path / ".snodo"
+        jobs_dir = snodo_dir / "jobs"
+        jobs_dir.mkdir(parents=True)
+        for job_id in ("j_fail0000001", "j_keep0000001"):
+            job_dir = jobs_dir / job_id
+            job_dir.mkdir()
+            state = {
+                "status": "failed", "pid": None,
+                "created_at": 1700000000, "exit_code": 1,
+            }
+            (job_dir / "state.json").write_text(json.dumps(state))
+        with patch(
+            "snodo.infrastructure.paths.require_project_root",
+            return_value=str(tmp_path),
+        ):
+            result = job_command(SimpleNamespace(
+                job_action="archive", job_ids=["j_fail0000001"],
+                days=10, yes=True,
+            ))
+        assert result == 0
+        assert (snodo_dir / "jobs_archive" / "j_fail0000001").is_dir()
+        assert (jobs_dir / "j_keep0000001").is_dir()
+        out = capsys.readouterr().out
+        assert "dashboard" in out
+        assert "usage views" in out
+
+        with patch(
+            "snodo.infrastructure.paths.require_project_root",
+            return_value=str(tmp_path),
+        ):
+            result = job_command(SimpleNamespace(
+                job_action="unarchive", job_ids=["j_fail0000001"],
+                days=12, yes=True,
+            ))
+        assert result == 0
+        assert (jobs_dir / "j_fail0000001").is_dir()
+        assert not (snodo_dir / "jobs_archive" / "j_fail0000001").exists()
+
+    def test_archive_unknown_id_reports_and_archives_nothing(self, tmp_path, capsys):
+        import json
+
+        snodo_dir = tmp_path / ".snodo"
+        job_dir = snodo_dir / "jobs" / "j_keep0000002"
+        job_dir.mkdir(parents=True)
+        (job_dir / "state.json").write_text(json.dumps({
+            "status": "failed", "pid": None,
+            "created_at": 1700000000, "exit_code": 1,
+        }))
+        with patch(
+            "snodo.infrastructure.paths.require_project_root",
+            return_value=str(tmp_path),
+        ):
+            result = job_command(SimpleNamespace(
+                job_action="archive", job_ids=["j_missing0001"],
+                days=10, yes=True,
+            ))
+        assert result == 1
+        assert "Job not found" in capsys.readouterr().err
+        assert job_dir.is_dir()
+        assert not (snodo_dir / "jobs_archive").exists()
+
+
+class TestJobUnarchiveCommand:
+    def test_unarchive_by_id_passes_job_ids(self, mock_manager, capsys):
+        from snodo.cli.commands.job_cmd import _job_unarchive
+
+        mock_manager.unarchive_jobs.side_effect = [["j_arch01"], ["j_arch01"]]
+        args = SimpleNamespace(
+            job_action="unarchive", job_ids=["j_arch01"], days=12, yes=True
+        )
+
+        result = _job_unarchive(mock_manager, args)
+
+        assert result == 0
+        out = capsys.readouterr().out
+        assert "j_arch01" in out
+        mock_manager.unarchive_jobs.assert_any_call(
+            within_days=12, dry_run=True, job_ids=["j_arch01"]
+        )

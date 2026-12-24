@@ -75,11 +75,16 @@ def job_cancel(job_id: str = typer.Argument(..., help="Job ID")):
 
 @app.command("archive")
 def job_archive(
+    job_ids: Optional[list[str]] = typer.Argument(
+        None, help="Job IDs to archive (default: jobs older than --days)"
+    ),
     days: int = typer.Option(10, "--days", help="Archive jobs older than N days"),
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt"),
 ):
-    """Archive old terminal jobs to .snodo/jobs_archive/."""
-    args = SimpleNamespace(job_action="archive", days=days, yes=yes)
+    """Archive terminal jobs to .snodo/jobs_archive/."""
+    args = SimpleNamespace(
+        job_action="archive", job_ids=list(job_ids or []), days=days, yes=yes
+    )
     return job_command(args)
 
 
@@ -95,11 +100,16 @@ def job_prune(
 
 @app.command("unarchive")
 def job_unarchive(
+    job_ids: Optional[list[str]] = typer.Argument(
+        None, help="Job IDs to restore (default: jobs archived within --days)"
+    ),
     days: int = typer.Option(12, "--days", help="Restore jobs archived within N days"),
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt"),
 ):
     """Restore jobs from .snodo/jobs_archive/."""
-    args = SimpleNamespace(job_action="unarchive", days=days, yes=yes)
+    args = SimpleNamespace(
+        job_action="unarchive", job_ids=list(job_ids or []), days=days, yes=yes
+    )
     return job_command(args)
 
 
@@ -331,26 +341,41 @@ def _job_cancel(manager, job_id: str) -> int:
     return 0
 
 
+_ARCHIVE_NOTE = (
+    "Archived jobs leave the dashboard and the usage views until restored "
+    "with snodo job unarchive."
+)
+
+
 def _job_archive(manager, args) -> int:
-    """Archive old terminal jobs."""
+    """Archive terminal jobs, by explicit id or age."""
     days = getattr(args, "days", 10)
+    job_ids = list(getattr(args, "job_ids", None) or [])
     skip_prompt = getattr(args, "yes", False)
     try:
-        archived = manager.archive_jobs(older_than_days=days, dry_run=True)
+        archived = manager.archive_jobs(
+            older_than_days=days, dry_run=True, job_ids=job_ids or None
+        )
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
     if not archived:
-        print(f"No terminal jobs older than {days} days to archive.")
+        if job_ids:
+            print("No jobs to archive.")
+        else:
+            print(f"No terminal jobs older than {days} days to archive.")
         return 0
     print(f"Will archive {len(archived)} job(s):")
     for jid in archived[:10]:
         print(f"  {jid}")
     if len(archived) > 10:
         print(f"  ... and {len(archived) - 10} more")
+    print(_ARCHIVE_NOTE)
     if not skip_prompt:
         try:
-            answer = input(f"Archive {len(archived)} job(s)? [y/N] ").strip().lower()
+            answer = input(
+                f"Archive {len(archived)} job(s)? {_ARCHIVE_NOTE} [y/N] "
+            ).strip().lower()
         except (EOFError, KeyboardInterrupt):
             print("\nAborted.")
             return 1
@@ -358,7 +383,9 @@ def _job_archive(manager, args) -> int:
             print("Aborted.")
             return 0
     try:
-        archived = manager.archive_jobs(older_than_days=days)
+        archived = manager.archive_jobs(
+            older_than_days=days, job_ids=job_ids or None
+        )
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
@@ -402,16 +429,22 @@ def _job_prune(manager, args) -> int:
 
 
 def _job_unarchive(manager, args) -> int:
-    """Restore archived jobs."""
+    """Restore archived jobs, by explicit id or age window."""
     days = getattr(args, "days", 12)
+    job_ids = list(getattr(args, "job_ids", None) or [])
     skip_prompt = getattr(args, "yes", False)
     try:
-        to_restore = manager.unarchive_jobs(within_days=days, dry_run=True)
+        to_restore = manager.unarchive_jobs(
+            within_days=days, dry_run=True, job_ids=job_ids or None
+        )
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
     if not to_restore:
-        print(f"No archived jobs within {days} days to restore.")
+        if job_ids:
+            print("No jobs to restore.")
+        else:
+            print(f"No archived jobs within {days} days to restore.")
         return 0
     print(f"Will restore {len(to_restore)} job(s):")
     for jid in to_restore[:10]:
@@ -428,7 +461,7 @@ def _job_unarchive(manager, args) -> int:
             print("Aborted.")
             return 0
     try:
-        restored = manager.unarchive_jobs(within_days=days)
+        restored = manager.unarchive_jobs(within_days=days, job_ids=job_ids or None)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
