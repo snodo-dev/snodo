@@ -35,3 +35,58 @@ def test_empty_has_stable_shape_on_missing_or_unreadable(tmp_path):
     assert set(result) == {"schema", "generated_at", "window_days", "role", "empty", "overall", "validations", "routes"}
     assert result["overall"] == {"calls": 0, "input_tokens": 0, "cache_hit_pct": 0.0, "model_seconds": 0.0}
     assert result["routes"] == []
+
+
+def test_cache_rate_normalizes_inclusive_and_separate_provider_tokens(tmp_path):
+    inclusive = {**record(100000, inp=100), "cache_read_tokens": 25}
+    separate = {**record(100001, inp=10), "cache_read_tokens": 90}
+    state(tmp_path, "jobs", "j", [inclusive, separate])
+    result = build_usage_stats(tmp_path, days=1)
+    assert result["overall"]["cache_hit_pct"] == 57.5
+
+
+def test_cache_rate_never_exceeds_100_when_cache_exceeds_input(tmp_path):
+    row = {**record(100000, inp=10), "cache_read_tokens": 90}
+    state(tmp_path, "jobs", "j", [row])
+    result = build_usage_stats(tmp_path, days=1)
+    pct = result["overall"]["cache_hit_pct"]
+    assert 0 <= pct <= 100
+    assert pct == 90.0
+
+
+def test_cache_rate_without_cache_information_keeps_existing_output(tmp_path):
+    row = record(100000, inp=100, out=10)
+    row.pop("cache_read_tokens")
+    state(tmp_path, "jobs", "j", [row])
+    result = build_usage_stats(tmp_path, days=1)
+    assert result["overall"] == {"calls": 1, "input_tokens": 100, "cache_hit_pct": 0.0, "model_seconds": 1.0}
+    assert len(result["routes"]) == 1
+
+
+def test_cache_rate_uses_prompt_tokens_basis_like_dashboard(tmp_path):
+    from snodo.dashboard.snapshot_stats import _cache_totals
+
+    row = {**record(100000, inp=10), "cache_read_tokens": 90, "prompt_tokens": 120}
+    state(tmp_path, "jobs", "j", [row])
+    result = build_usage_stats(tmp_path, days=1)
+    cached, prompt, has_cache_data = _cache_totals([row])
+    assert result["overall"]["cache_hit_pct"] == 75.0
+    assert result["overall"]["cache_hit_pct"] == round(cached / prompt * 100, 1)
+    assert has_cache_data
+
+
+def test_cache_rate_matches_dashboard_for_same_records(tmp_path):
+    from snodo.dashboard.snapshot_stats import _cache_totals
+
+    rows = [
+        {**record(100000, inp=100), "cache_read_tokens": 25},
+        {**record(100001, inp=10), "cache_read_tokens": 90},
+        {**record(100002, inp=10), "cache_read_tokens": 90, "prompt_tokens": 120},
+        {**record(100003, inp=200), "cache_read_tokens": 50},
+    ]
+    state(tmp_path, "jobs", "j", rows)
+    cli_pct = build_usage_stats(tmp_path, days=1)["overall"]["cache_hit_pct"]
+    cached, prompt, has_cache_data = _cache_totals(rows)
+    dashboard_pct = round(cached / prompt * 100, 1) if has_cache_data and prompt else 0.0
+    assert cli_pct == dashboard_pct
+    assert 0 <= cli_pct <= 100

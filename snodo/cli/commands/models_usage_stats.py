@@ -31,6 +31,32 @@ def _number(record, key):
         return 0.0
 
 
+def _cache_totals(records):
+    """Return cached prompt tokens and total prompt tokens on a common basis."""
+    cached = 0.0
+    prompt = 0.0
+    has_cache_data = False
+    for record in records:
+        raw_cache = record.get("cache_read_tokens")
+        if not isinstance(raw_cache, (int, float)) or isinstance(raw_cache, bool):
+            continue
+        has_cache_data = True
+        cache = max(0.0, float(raw_cache))
+        raw_input = record.get("input_tokens")
+        input_tokens = max(0.0, float(raw_input)) if isinstance(raw_input, (int, float)) and not isinstance(raw_input, bool) else 0.0
+        raw_prompt = record.get("prompt_tokens")
+        prompt_tokens = float(raw_prompt) if isinstance(raw_prompt, (int, float)) and not isinstance(raw_prompt, bool) else None
+        if prompt_tokens is not None:
+            prompt_basis = max(input_tokens, prompt_tokens, cache)
+        elif cache > input_tokens:
+            prompt_basis = input_tokens + cache
+        else:
+            prompt_basis = input_tokens
+        cached += cache
+        prompt += prompt_basis
+    return cached, prompt, has_cache_data
+
+
 def _percentile(values, percentile):
     if not values:
         return 0
@@ -119,6 +145,8 @@ def build_usage_stats(project_root, days=14, role="validator:adr"):
     last = [_number(max(g, key=lambda r: r["_timestamp"]), "input_tokens") for g in groups]
     long_seconds = sum(d for d, n in zip(durations, turns) if n > _LONG_TURNS)
     total_input = sum(_number(r, "input_tokens") for r in matches)
+    cached_tokens, prompt_tokens, has_cache_data = _cache_totals(matches)
+    cache_hit_pct = round(cached_tokens / prompt_tokens * 100, 1) if has_cache_data and prompt_tokens else 0.0
     from snodo.cli.json_output import schema_name
     routes = []
     buckets = defaultdict(list)
@@ -139,7 +167,7 @@ def build_usage_stats(project_root, days=14, role="validator:adr"):
     return {"schema": schema_name("models-usage-stats"), "generated_at": datetime.now(timezone.utc).isoformat(),
             "window_days": days, "role": role, "empty": False,
             "overall": {"calls": len(matches), "input_tokens": round(total_input),
-                        "cache_hit_pct": round(sum(_number(r, "cache_read_tokens") for r in matches) / total_input * 100, 1) if total_input else 0.0,
+                        "cache_hit_pct": cache_hit_pct,
                         "model_seconds": round(total_seconds, 1)},
             "validations": {"count": len(groups), "turns_median": _median(turns), "turns_p90": _percentile(turns, .9),
                             "seconds_median": round(_median(durations), 1), "seconds_p90": round(_percentile(durations, .9), 1),
