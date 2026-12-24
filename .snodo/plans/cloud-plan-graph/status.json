@@ -1,0 +1,81 @@
+{
+  "tasks": {
+    "1.1_builder-core": {
+      "status": "in_progress",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d5f05f21070940b5"
+    },
+    "1.2_adr-and-spec": {
+      "status": "in_progress",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "56ab0a60382b87ce"
+    },
+    "1.3_contract-v10": {
+      "status": "in_progress",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "210959f85ce8c9d1"
+    },
+    "2.1_validator-facts": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3cc91cbede48564d"
+    },
+    "2.2_audit-facts": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a5efe390d85d2d31"
+    },
+    "2.3_schema-publication": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7028fc37cf3ab830"
+    },
+    "2.4_emit-helper": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b676d01a0c8ddafa"
+    },
+    "3.1_emit-on-propose-and-run": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "50ce20a80be38f90"
+    },
+    "3.2_emit-on-status-write": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "51ac5c61b3a6aa0e"
+    },
+    "3.3_sync-spec-rows": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "dd9bcb1abdec4dc4"
+    },
+    "4.1_end-to-end-pin": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3fd896cf2fa52fd1"
+    },
+    "5.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6a3fe0584141662d"
+    }
+  },
+  "integration": {
+    "branch": "plan/cloud-plan-graph/integration",
+    "base_sha": "f04e496678f56e0650a9b7ddd40c6bef2a732387",
+    "base_branch": "main"
+  }
+}

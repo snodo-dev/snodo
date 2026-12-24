@@ -1,0 +1,41 @@
+intent: Show every plan as a graph in the cloud app, attached to its intent on the
+  Intents page. snodo-public builds a versioned plan_graph audit event (cloud interface
+  10) from plan files, task specs, attempts, job usage and audit records, carries
+  the intent id, emits it on plan proposal, run start and graph-changing status writes
+  (deduped by digest, only when cloud sync is on), documents it in a new ADR and a
+  spec, and pins the contract with schema, baseline and end-to-end tests. snodo-cloud
+  ingests, stores and draws it.
+intent_ref: int_275e51
+name: cloud-plan-graph
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_builder-core
+  - 1.2_adr-and-spec
+  - 1.3_contract-v10
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_validator-facts
+  - 2.2_audit-facts
+  - 2.3_schema-publication
+  - 2.4_emit-helper
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_emit-on-propose-and-run
+  - 3.2_emit-on-status-write
+  - 3.3_sync-spec-rows
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_end-to-end-pin
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_changelog
