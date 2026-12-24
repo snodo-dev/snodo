@@ -747,17 +747,80 @@ def run_validators(
         except Exception:
             def describe(model: str) -> Optional[str]:
                 return None
-        descriptions = {}
+        base_descriptions: Dict[str, Any] = {}
         for model in candidates:
             try:
-                descriptions[model] = notes.get(model) or describe(model)
+                base_descriptions[model] = notes.get(model) or describe(model)
             except Exception:
-                descriptions[model] = notes.get(model)
+                base_descriptions[model] = notes.get(model)
+
+        evidence_hours = getattr(selection, "evidence_window_hours", 3)
+        if isinstance(evidence_hours, bool) or not isinstance(evidence_hours, (int, float)):
+            evidence_hours = 0
+        evidence_history: Optional[Dict[str, Any]] = None
+        evidence_events: Optional[List[Any]] = None
+        if evidence_hours > 0:
+            try:
+                from snodo.infrastructure.model_history import get_recent_model_history
+                recent = get_recent_model_history(
+                    selection_root, evidence_hours, models=candidates,
+                )
+                evidence_history = {item.model: item for item in recent}
+                reader = getattr(audit_log, "iter_history", None)
+                if audit_log is not None and callable(reader):
+                    evidence_events = list(reader())
+                else:
+                    from snodo.infrastructure.audit import iter_audit_history
+                    evidence_events = list(iter_audit_history(
+                        Path(selection_root) / ".snodo" / "audit.log",
+                    ))
+            except Exception as exc:  # noqa: BLE001 — evidence must never halt selection
+                logger.debug("Validator model evidence unavailable: %s", exc)
+                evidence_history = None
+                evidence_events = None
+
+        def descriptions_for(validator_id: str) -> Dict[str, Any]:
+            if (evidence_hours <= 0 or evidence_history is None
+                    or evidence_events is None):
+                return base_descriptions
+            try:
+                from snodo.infrastructure.model_evidence import (
+                    build_evidence_sentence, compose_description,
+                )
+                from snodo.infrastructure.validator_outcomes import (
+                    aggregate_model_outcomes,
+                )
+                outcomes = aggregate_model_outcomes(
+                    evidence_events, evidence_hours, validator_id=validator_id,
+                )
+                composed: Dict[str, Any] = {}
+                for model in candidates:
+                    stats = evidence_history.get(model)
+                    outcome = outcomes.get(model)
+                    sentence = build_evidence_sentence(
+                        evidence_hours,
+                        stats.calls if stats is not None else 0,
+                        stats.avg_seconds if stats is not None else None,
+                        stats.avg_output_tokens if stats is not None else None,
+                        stats.error_rate if stats is not None else None,
+                        outcome.warn_share if outcome is not None else None,
+                        outcome.block_share if outcome is not None else None,
+                        outcome.verdicts if outcome is not None else 0,
+                    )
+                    composed[model] = compose_description(
+                        sentence, base_descriptions.get(model), 500,
+                    )
+                return composed
+            except Exception as exc:  # noqa: BLE001 — evidence never blocks selection
+                logger.debug("Validator model evidence unavailable for %s: %s", validator_id, exc)
+                return base_descriptions
+
         def choose(v: Validator) -> Tuple[str, Any, int]:
             from snodo_validator_tool_jev.selector import choose_model
             task_spec = task.root_spec or task.spec
             task_text = f"{task_spec}\n\nValidator criteria ({v.validator_id}):\n" + "\n".join(v.criteria or [])
-            choice = choose_model(candidates, selection.objective, task_text, descriptions=descriptions)
+            choice = choose_model(candidates, selection.objective, task_text,
+                                  descriptions=descriptions_for(v.validator_id))
             return v.validator_id, choice, len(task_text)
         with ThreadPoolExecutor(max_workers=max(1, min(len(eligible), 8))) as chooser_pool:
             choice_futures = [chooser_pool.submit(choose, v) for v in eligible]

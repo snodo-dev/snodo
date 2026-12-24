@@ -23,15 +23,19 @@ def _config(models=None):
     )
 
 
-def _policy(applied_to=("validators",), selector="jev"):
-    return SimpleNamespace(selector=selector, applied_to=applied_to, objective="quality")
+def _policy(applied_to=("validators",), selector="jev", evidence_window_hours=3):
+    return SimpleNamespace(
+        selector=selector, applied_to=applied_to, objective="quality",
+        evidence_window_hours=evidence_window_hours,
+    )
 
 
-def _install(monkeypatch, chooser):
+def _install(monkeypatch, chooser, policy=None):
     module = ModuleType("snodo_validator_tool_jev.selector")
     module.choose_model = chooser
     monkeypatch.setitem(sys.modules, "snodo_validator_tool_jev.selector", module)
-    monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda root: (_policy(), None))
+    resolved = policy if policy is not None else _policy()
+    monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda root: (resolved, None))
 
 
 def _run(validators, config=None, completion=None, progress=None, **kwargs):
@@ -115,7 +119,7 @@ def test_no_selection_cases(monkeypatch, case):
     assert calls == []
 
 
-def test_notes_preferred_and_catalog_descriptions_used(monkeypatch):
+def test_notes_preferred_and_catalog_descriptions_used(monkeypatch, tmp_path):
     received = {}
     def chooser(candidates, objective, text, descriptions=None):
         received.update(descriptions)
@@ -124,8 +128,17 @@ def test_notes_preferred_and_catalog_descriptions_used(monkeypatch):
     config = _config()
     config.model_notes = lambda: {DEFAULT: "configured note"}
     monkeypatch.setattr("snodo.infrastructure.model_catalog.describe", lambda model: f"catalog {model}")
-    _run([Validator(validator_id="a", validator_type="x")], config=config)
-    assert received == {DEFAULT: "configured note", "candidate/a": "catalog candidate/a", "candidate/b": "catalog candidate/b"}
+    _run(
+        [Validator(validator_id="a", validator_type="x")],
+        config=config,
+        workspace_mcp=SimpleNamespace(project_root=tmp_path),
+    )
+    prefix = "No calls in the last 3h. "
+    assert received == {
+        DEFAULT: prefix + "configured note",
+        "candidate/a": prefix + "catalog candidate/a",
+        "candidate/b": prefix + "catalog candidate/b",
+    }
 
 
 @pytest.mark.parametrize("reason", ["unreadable", "invalid"])
@@ -255,3 +268,244 @@ def test_selected_progress_shows_runner_up(monkeypatch):
     progress = []
     _run([Validator(validator_id="a", validator_type="x")], progress=progress.append)
     assert any("p=0.52, runner_up=candidate/b (p=0.31)" in line for line in progress)
+
+
+def _capture_descriptions(monkeypatch, validators, config=None, **kwargs):
+    seen = {}
+    def chooser(candidates, objective, text, descriptions=None):
+        vid = text.split("Validator criteria (", 1)[1].split(")", 1)[0]
+        seen[vid] = dict(descriptions)
+        return SimpleNamespace(model="candidate/a", decided_by="jev")
+    _install(monkeypatch, chooser)
+    _run(validators, config=config, **kwargs)
+    return seen
+
+
+def test_evidence_sentence_leads_description_and_keeps_note_within_limit(
+    monkeypatch, tmp_path,
+):
+    from snodo.infrastructure.model_history import RecentModelStats
+
+    long_note = "n" * 700
+    config = _config()
+    config.model_notes = lambda: {DEFAULT: long_note}
+    monkeypatch.setattr("snodo.infrastructure.model_catalog.describe", lambda model: f"catalog {model}")
+    history = [
+        RecentModelStats(DEFAULT, 4, 2.0, 120.0, 1, 0.25),
+        RecentModelStats("candidate/a", 0, None, None, 0, 0.0),
+        RecentModelStats("candidate/b", 1, 5.0, 40.0, 0, 0.0),
+    ]
+    monkeypatch.setattr(
+        "snodo.infrastructure.model_history.get_recent_model_history",
+        lambda root, hours, models=None, validator_id=None, now=None: history,
+    )
+    seen = _capture_descriptions(
+        monkeypatch,
+        [Validator(validator_id="a", validator_type="x")],
+        config=config,
+        workspace_mcp=SimpleNamespace(project_root=tmp_path),
+    )
+    descriptions = seen["a"]
+    sentence = "Last 3h: 4 calls, avg 2.0 s, about 120 output tokens, 25% errors."
+    assert descriptions[DEFAULT].startswith(sentence + " ")
+    assert len(descriptions[DEFAULT]) <= 500
+    assert descriptions[DEFAULT][len(sentence) + 1:] == long_note[:500 - len(sentence) - 1]
+    assert descriptions["candidate/a"] == "No calls in the last 3h. catalog candidate/a"
+    assert descriptions["candidate/b"] == (
+        "Last 3h: 1 call, avg 5.0 s, about 40 output tokens, 0% errors. "
+        "catalog candidate/b"
+    )
+    assert list(descriptions) == CANDIDATES
+
+
+def _validate_event(results):
+    from datetime import UTC, datetime
+
+    return {
+        "event_type": "validate",
+        "timestamp": datetime.now(UTC).isoformat(),
+        "data": {
+            "phase": "pre",
+            "validators_invoked": sorted({r["validator_id"] for r in results}),
+            "results": results,
+        },
+    }
+
+
+def test_verdict_shares_need_ten_verdicts_and_use_selected_validator(
+    monkeypatch, tmp_path,
+):
+    from snodo.infrastructure.model_history import RecentModelStats
+
+    history = [
+        RecentModelStats(DEFAULT, 5, 1.0, 100.0, 0, 0.0),
+        RecentModelStats("candidate/a", 0, None, None, 0, 0.0),
+        RecentModelStats("candidate/b", 0, None, None, 0, 0.0),
+    ]
+    monkeypatch.setattr(
+        "snodo.infrastructure.model_history.get_recent_model_history",
+        lambda root, hours, models=None, validator_id=None, now=None: history,
+    )
+    events = [
+        _validate_event([
+            {"validator_id": "alpha", "severity": "warn", "model": DEFAULT}
+            for _ in range(6)
+        ] + [
+            {"validator_id": "alpha", "severity": "pass", "model": DEFAULT}
+            for _ in range(6)
+        ]),
+        _validate_event([
+            {"validator_id": "beta", "severity": "blocker", "model": DEFAULT}
+            for _ in range(12)
+        ]),
+        _validate_event([
+            {"validator_id": "nine", "severity": "warn", "model": DEFAULT}
+            for _ in range(9)
+        ]),
+    ]
+    audit_log = SimpleNamespace(iter_history=lambda: iter(events))
+    validators = [
+        Validator(validator_id=vid, validator_type="x")
+        for vid in ("alpha", "beta", "nine")
+    ]
+    seen = _capture_descriptions(
+        monkeypatch, validators,
+        workspace_mcp=SimpleNamespace(project_root=tmp_path),
+        audit_log=audit_log,
+    )
+    alpha = seen["alpha"][DEFAULT]
+    beta = seen["beta"][DEFAULT]
+    nine = seen["nine"][DEFAULT]
+    assert "50% warn and 0% block over 12 verdicts" in alpha
+    assert "0% warn and 100% block over 12 verdicts" in beta
+    assert "13 verdicts" not in nine
+    assert "warn" not in nine
+    assert "block" not in nine
+
+
+def test_evidence_window_zero_leaves_descriptions_as_before(monkeypatch, tmp_path):
+    config = _config()
+    config.model_notes = lambda: {DEFAULT: "configured note"}
+    monkeypatch.setattr("snodo.infrastructure.model_catalog.describe", lambda model: f"catalog {model}")
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("evidence window zero must not read history")
+
+    monkeypatch.setattr("snodo.infrastructure.model_history.get_recent_model_history", unexpected)
+    seen = {}
+    def chooser(candidates, objective, text, descriptions=None):
+        seen["descriptions"] = dict(descriptions)
+        return SimpleNamespace(model="candidate/a", decided_by="jev")
+    _install(monkeypatch, chooser, policy=_policy(evidence_window_hours=0))
+    contexts = _run(
+        [Validator(validator_id="a", validator_type="x")],
+        config=config,
+        workspace_mcp=SimpleNamespace(project_root=tmp_path),
+    )
+    assert contexts[0][1] == "candidate/a"
+    assert seen["descriptions"] == {
+        DEFAULT: "configured note",
+        "candidate/a": "catalog candidate/a",
+        "candidate/b": "catalog candidate/b",
+    }
+
+
+def test_unreadable_history_leaves_descriptions_and_selection_runs(
+    monkeypatch, tmp_path,
+):
+    config = _config()
+    config.model_notes = lambda: {DEFAULT: "configured note"}
+    monkeypatch.setattr("snodo.infrastructure.model_catalog.describe", lambda model: f"catalog {model}")
+
+    def fail(*args, **kwargs):
+        raise OSError("history unavailable")
+
+    monkeypatch.setattr("snodo.infrastructure.model_history.get_recent_model_history", fail)
+    seen = {}
+    def chooser(candidates, objective, text, descriptions=None):
+        seen["descriptions"] = dict(descriptions)
+        return SimpleNamespace(model="candidate/a", decided_by="jev")
+    _install(monkeypatch, chooser)
+    contexts = _run(
+        [Validator(validator_id="a", validator_type="x")],
+        config=config,
+        workspace_mcp=SimpleNamespace(project_root=tmp_path),
+    )
+    assert contexts[0][1] == "candidate/a"
+    assert seen["descriptions"] == {
+        DEFAULT: "configured note",
+        "candidate/a": "catalog candidate/a",
+        "candidate/b": "catalog candidate/b",
+    }
+
+
+def test_unreadable_audit_leaves_descriptions_and_selection_runs(
+    monkeypatch, tmp_path,
+):
+    from snodo.infrastructure.model_history import RecentModelStats
+
+    config = _config()
+    config.model_notes = lambda: {DEFAULT: "configured note"}
+    monkeypatch.setattr("snodo.infrastructure.model_catalog.describe", lambda model: f"catalog {model}")
+    history = [RecentModelStats(model, 0, None, None, 0, 0.0) for model in CANDIDATES]
+    monkeypatch.setattr(
+        "snodo.infrastructure.model_history.get_recent_model_history",
+        lambda root, hours, models=None, validator_id=None, now=None: history,
+    )
+    class BrokenAudit:
+        def iter_history(self):
+            raise OSError("audit unavailable")
+    seen = _capture_descriptions(
+        monkeypatch,
+        [Validator(validator_id="a", validator_type="x")],
+        config=config,
+        workspace_mcp=SimpleNamespace(project_root=tmp_path),
+        audit_log=BrokenAudit(),
+    )
+    assert seen["a"] == {
+        DEFAULT: "configured note",
+        "candidate/a": "catalog candidate/a",
+        "candidate/b": "catalog candidate/b",
+    }
+
+
+def test_history_and_audit_are_read_once_per_pass_for_several_validators(
+    monkeypatch, tmp_path,
+):
+    from snodo.infrastructure.model_history import RecentModelStats
+
+    history = [RecentModelStats(model, 0, None, None, 0, 0.0) for model in CANDIDATES]
+    history_calls = []
+    def fake_history(root, hours, models=None, validator_id=None, now=None):
+        history_calls.append((root, hours, tuple(models or [])))
+        return history
+    monkeypatch.setattr("snodo.infrastructure.model_history.get_recent_model_history", fake_history)
+
+    audit_calls = []
+    def fake_audit(log_path):
+        audit_calls.append(log_path)
+        return iter([])
+    monkeypatch.setattr("snodo.infrastructure.audit.iter_audit_history", fake_audit)
+    validators = [Validator(validator_id=f"v{i}", validator_type="x") for i in range(4)]
+    seen = _capture_descriptions(
+        monkeypatch, validators,
+        workspace_mcp=SimpleNamespace(project_root=tmp_path),
+    )
+    assert len(history_calls) == 1
+    assert len(audit_calls) == 1
+    assert set(seen) == {"v0", "v1", "v2", "v3"}
+
+
+def test_project_without_history_gets_no_calls_sentence(monkeypatch, tmp_path):
+    config = _config()
+    config.model_notes = lambda: {}
+    monkeypatch.setattr("snodo.infrastructure.model_catalog.describe", lambda model: f"catalog {model}")
+    seen = _capture_descriptions(
+        monkeypatch,
+        [Validator(validator_id="a", validator_type="x")],
+        config=config,
+        workspace_mcp=SimpleNamespace(project_root=tmp_path),
+    )
+    assert seen["a"] == {
+        model: f"No calls in the last 3h. catalog {model}" for model in CANDIDATES
+    }
