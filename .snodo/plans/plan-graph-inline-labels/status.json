@@ -13,7 +13,7 @@
       "spec_hash": "b2fbff6d23633c93"
     },
     "2.1_wire-inline-selection": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9c197fc96d7bcc6e"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/plan-graph-inline-labels/integration",
-    "base_sha": "46bea3c90ac3a3e16d19dbdae7bb7f93450e3d0e",
+    "base_sha": "8efc47f8a797f04efd42de03844879fb93b8df1d",
     "base_branch": "main"
   }
 }
