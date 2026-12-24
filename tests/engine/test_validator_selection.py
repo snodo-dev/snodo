@@ -1,6 +1,7 @@
 """Per-validator Jev model selection tests."""
 
 import sys
+from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -9,6 +10,7 @@ import pytest
 from snodo.compiler.models import Validator
 from snodo.core.interfaces import Task
 from snodo.validators.runner import run_validators
+from snodo_validator_tool_jev.selector import sample_choice
 
 
 DEFAULT = "configured/default"
@@ -23,16 +25,23 @@ def _config(models=None):
     )
 
 
-def _policy(applied_to=("validators",), selector="jev", evidence_window_hours=3):
-    return SimpleNamespace(
+def _policy(applied_to=("validators",), selector="jev", evidence_window_hours=3,
+            temperature=0, min_share=0, scorer=None):
+    policy = SimpleNamespace(
         selector=selector, applied_to=applied_to, objective="quality",
         evidence_window_hours=evidence_window_hours,
+        temperature=temperature, min_share=min_share,
     )
+    if scorer is not None:
+        policy.scorer = scorer
+    return policy
 
 
-def _install(monkeypatch, chooser, policy=None):
+def _install(monkeypatch, chooser, policy=None, sampler=None):
     module = ModuleType("snodo_validator_tool_jev.selector")
     module.choose_model = chooser
+    if sampler is not None:
+        module.sample_choice = sampler
     monkeypatch.setitem(sys.modules, "snodo_validator_tool_jev.selector", module)
     resolved = policy if policy is not None else _policy()
     monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda root: (resolved, None))
@@ -509,3 +518,219 @@ def test_project_without_history_gets_no_calls_sentence(monkeypatch, tmp_path):
     assert seen["a"] == {
         model: f"No calls in the last 3h. catalog {model}" for model in CANDIDATES
     }
+
+class _FixedRng:
+    def __init__(self, *draws):
+        self._draws = list(draws) or [0.0]
+        self.calls = 0
+
+    def random(self):
+        self.calls += 1
+        if len(self._draws) > 1:
+            return self._draws.pop(0)
+        return self._draws[0]
+
+
+def _choice(model, probabilities, *, probability=None, decided_by="jev"):
+    if probability is None:
+        probability = probabilities.get(model) if probabilities else None
+    return SimpleNamespace(
+        model=model, decided_by=decided_by, probability=probability,
+        probabilities=probabilities, confidence=None,
+    )
+
+
+def test_temperature_zero_keeps_pick_line_and_shadow_record(monkeypatch):
+    probabilities = {"candidate/a": 0.52, "candidate/b": 0.31, DEFAULT: 0.17}
+    _install(monkeypatch, lambda *args, **kwargs: _choice(
+        "candidate/a", probabilities, probability=0.52,
+    ), policy=_policy(temperature=0, min_share=0.4, scorer="shadow"))
+    monkeypatch.setattr(
+        "snodo.validators.runner.random.Random",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("no RNG at temperature 0")),
+    )
+    from snodo.infrastructure import validator_model_shadow as shadow
+    records = []
+    monkeypatch.setattr(shadow, "read_validator_history", lambda *args: [])
+    monkeypatch.setattr(shadow, "record_validator_shadow", lambda *args, **kwargs: records.append((args, kwargs)))
+    progress = []
+    contexts = _run([Validator(validator_id="a", validator_type="x")], progress=progress.append)
+    assert contexts[0][1] == "candidate/a"
+    assert [line for line in progress if "model selected" in line] == [
+        "    a: model selected candidate/a (decided_by=jev, p=0.52, "
+        "runner_up=candidate/b (p=0.31))"
+    ]
+    assert records == [(
+        (str(Path.cwd()), "task", "a", "quality", CANDIDATES, "candidate/a",
+         "jev", 0.52, [], probabilities, None, len("root spec\n\nValidator criteria (a):\n")),
+        {},
+    )]
+
+
+def test_temperature_above_zero_uses_sampled_model_with_fixed_generator(monkeypatch):
+    probabilities = {"candidate/a": 0.5, "candidate/b": 0.5}
+    _install(
+        monkeypatch,
+        lambda *args, **kwargs: _choice("candidate/a", probabilities, probability=0.5),
+        policy=_policy(temperature=1.0),
+        sampler=sample_choice,
+    )
+    rng = _FixedRng(0.75)
+    created = []
+    def make_rng():
+        created.append(1)
+        return rng
+    monkeypatch.setattr("snodo.validators.runner.random.Random", make_rng)
+    progress = []
+    contexts = _run(
+        [Validator(validator_id="a", validator_type="x"), Validator(validator_id="b", validator_type="x")],
+        progress=progress.append,
+    )
+    assert len(created) == 1
+    assert rng.calls == 2
+    assert [model for _, model, _ in contexts] == ["candidate/b", "candidate/b"]
+    assert all("model selected candidate/b (decided_by=jev, sampled=true, p=0.50" in line
+               for line in progress if "model selected" in line)
+
+
+def test_default_decided_choice_is_not_sampled(monkeypatch):
+    probabilities = {"candidate/a": 0.1, "candidate/b": 0.9}
+    sampled_calls = []
+    def sampler(choice, candidates, temperature, floors, rng):
+        sampled_calls.append(choice.decided_by)
+        return sample_choice(choice, candidates, temperature, floors, rng)
+    _install(
+        monkeypatch,
+        lambda *args, **kwargs: _choice(
+            "candidate/a", probabilities, decided_by="default",
+        ),
+        policy=_policy(temperature=1.0, scorer="shadow"),
+        sampler=sampler,
+    )
+    monkeypatch.setattr("snodo.validators.runner.random.Random", _FixedRng)
+    from snodo.infrastructure import validator_model_shadow as shadow
+    records = []
+    monkeypatch.setattr(shadow, "read_validator_history", lambda *args: [])
+    monkeypatch.setattr(shadow, "record_validator_shadow", lambda *args, **kwargs: records.append((args, kwargs)))
+    progress = []
+    contexts = _run([Validator(validator_id="a", validator_type="x")], progress=progress.append)
+    assert sampled_calls == ["default"]
+    assert contexts[0][1] == DEFAULT
+    assert not any("sampled=true" in line for line in progress)
+    assert records[0][1]["sampled"] is False
+    assert records[0][1]["temperature"] == 1.0
+    assert records[0][1]["jev_argmax"] == "candidate/b"
+
+
+def test_min_share_floors_only_thin_candidates_from_existing_history(monkeypatch, tmp_path):
+    from snodo.infrastructure.model_history import RecentModelStats
+    history = [
+        RecentModelStats(DEFAULT, 10, 1.0, 100.0, 0, 0.0),
+        RecentModelStats("candidate/a", 9, 1.0, 100.0, 0, 0.0),
+        RecentModelStats("candidate/b", 0, None, None, 0, 0.0),
+    ]
+    history_calls = []
+    def fake_history(root, hours, models=None, validator_id=None, now=None):
+        history_calls.append((root, hours, tuple(models or [])))
+        return history
+    monkeypatch.setattr("snodo.infrastructure.model_history.get_recent_model_history", fake_history)
+    monkeypatch.setattr("snodo.infrastructure.audit.iter_audit_history", lambda path: iter([]))
+    seen_floors = []
+    def sampler(choice, candidates, temperature, floors, rng):
+        seen_floors.append(dict(floors))
+        return sample_choice(choice, candidates, temperature, floors, rng)
+    _install(
+        monkeypatch,
+        lambda *args, **kwargs: _choice(
+            "candidate/a", {"candidate/a": 0.8, "candidate/b": 0.2}, probability=0.8,
+        ),
+        policy=_policy(temperature=1.0, min_share=0.3),
+        sampler=sampler,
+    )
+    monkeypatch.setattr("snodo.validators.runner.random.Random", _FixedRng)
+    validators = [Validator(validator_id=f"v{i}", validator_type="x") for i in range(3)]
+    _run(
+        validators,
+        workspace_mcp=SimpleNamespace(project_root=tmp_path),
+    )
+    assert len(history_calls) == 1
+    assert seen_floors == [{"candidate/a": 0.3, "candidate/b": 0.3}] * 3
+
+
+@pytest.mark.parametrize("unavailable", ["off", "unreadable"])
+def test_no_floors_when_history_unavailable(monkeypatch, tmp_path, unavailable):
+    if unavailable == "off":
+        policy = _policy(temperature=1.0, min_share=0.3, evidence_window_hours=0)
+    else:
+        policy = _policy(temperature=1.0, min_share=0.3)
+        def fail(*args, **kwargs):
+            raise OSError("history unavailable")
+        monkeypatch.setattr("snodo.infrastructure.model_history.get_recent_model_history", fail)
+    seen_floors = []
+    def sampler(choice, candidates, temperature, floors, rng):
+        seen_floors.append(dict(floors))
+        return sample_choice(choice, candidates, temperature, floors, rng)
+    _install(
+        monkeypatch,
+        lambda *args, **kwargs: _choice(
+            "candidate/a", {"candidate/a": 0.6, "candidate/b": 0.4}, probability=0.6,
+        ),
+        policy=policy,
+        sampler=sampler,
+    )
+    monkeypatch.setattr("snodo.validators.runner.random.Random", _FixedRng)
+    _run(
+        [Validator(validator_id="a", validator_type="x")],
+        workspace_mcp=SimpleNamespace(project_root=tmp_path),
+    )
+    assert seen_floors == [{}]
+
+
+def test_sampled_progress_line_and_shadow_fields(monkeypatch):
+    probabilities = {"candidate/a": 0.6, "candidate/b": 0.4}
+    _install(
+        monkeypatch,
+        lambda *args, **kwargs: _choice(
+            "candidate/a", probabilities, probability=0.6,
+        ),
+        policy=_policy(temperature=1.0, scorer="shadow"),
+        sampler=sample_choice,
+    )
+    monkeypatch.setattr("snodo.validators.runner.random.Random", lambda: _FixedRng(0.95))
+    from snodo.infrastructure import validator_model_shadow as shadow
+    records = []
+    monkeypatch.setattr(shadow, "read_validator_history", lambda *args: [])
+    monkeypatch.setattr(shadow, "record_validator_shadow", lambda *args, **kwargs: records.append((args, kwargs)))
+    progress = []
+    contexts = _run([Validator(validator_id="a", validator_type="x")], progress=progress.append)
+    assert contexts[0][1] == "candidate/b"
+    line = next(line for line in progress if "model selected" in line)
+    assert "model selected candidate/b" in line
+    assert "sampled=true" in line
+    assert "p=0.40" in line
+    args, kwargs = records[0]
+    assert args[5] == "candidate/b"
+    assert args[6] == "jev"
+    assert args[7] == 0.4
+    assert kwargs == {"sampled": True, "temperature": 1.0, "jev_argmax": "candidate/a"}
+
+
+def test_sampled_model_is_always_a_candidate(monkeypatch):
+    probabilities = {"candidate/a": 0.4, "candidate/b": 0.3, "outside/model": 0.3}
+    _install(
+        monkeypatch,
+        lambda *args, **kwargs: _choice(
+            "candidate/a", probabilities, probability=0.4,
+        ),
+        policy=_policy(temperature=1.0),
+        sampler=sample_choice,
+    )
+    rng = _FixedRng(0.0, 0.45, 0.99)
+    monkeypatch.setattr("snodo.validators.runner.random.Random", lambda: rng)
+    validators = [Validator(validator_id=str(i), validator_type="x") for i in range(3)]
+    contexts = _run(validators)
+    models = [model for _, model, _ in contexts]
+    assert len(models) == 3
+    assert all(model in CANDIDATES for model in models)
+    assert "outside/model" not in models
+

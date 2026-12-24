@@ -17,6 +17,7 @@ import copy
 import hashlib
 import json
 import logging
+import random
 import re
 import threading
 import time
@@ -815,6 +816,29 @@ def run_validators(
                 logger.debug("Validator model evidence unavailable for %s: %s", validator_id, exc)
                 return base_descriptions
 
+        temperature = getattr(selection, "temperature", 0)
+        if isinstance(temperature, bool) or not isinstance(temperature, (int, float)):
+            temperature = 0
+        min_share = getattr(selection, "min_share", 0)
+        if isinstance(min_share, bool) or not isinstance(min_share, (int, float)):
+            min_share = 0
+        floors: Dict[str, float] = {}
+        if temperature > 0 and min_share > 0 and evidence_history is not None:
+            for model in candidates:
+                stats = evidence_history.get(model)
+                calls = getattr(stats, "calls", 0) if stats is not None else 0
+                if isinstance(calls, bool) or not isinstance(calls, (int, float)):
+                    calls = 0
+                if calls < 10:
+                    floors[model] = float(min_share)
+        rng = random.Random() if temperature > 0 else None  # noqa: S311 — load spreading, not secrets
+        sampler = None
+        if temperature > 0:
+            try:
+                from snodo_validator_tool_jev.selector import sample_choice as sampler
+            except Exception:  # noqa: BLE001 — sampling is optional
+                sampler = None
+
         def choose(v: Validator) -> Tuple[str, Any, int]:
             from snodo_validator_tool_jev.selector import choose_model
             task_spec = task.root_spec or task.spec
@@ -827,25 +851,56 @@ def run_validators(
             for future in as_completed(choice_futures):
                 try:
                     vid, choice, task_text_length = future.result()
+                    chosen_model = choice.model
+                    sample_info = None
+                    if temperature > 0 and sampler is not None:
+                        try:
+                            sampled_model, sample_info = sampler(
+                                choice, candidates, temperature, floors, rng,
+                            )
+                            if choice.decided_by != "default" and sampled_model in candidates:
+                                chosen_model = sampled_model
+                        except Exception:  # noqa: BLE001 — sampling must not halt selection
+                            chosen_model = choice.model
+                            sample_info = None
+                    sampled_pick = bool(
+                        sample_info is not None and sample_info.sampled
+                        and choice.decided_by != "default"
+                    )
                     if shadow_enabled:
                         try:
                             from snodo.infrastructure.validator_model_shadow import record_validator_shadow
+                            shadow_kwargs: Dict[str, Any] = {}
+                            if sample_info is not None:
+                                shadow_kwargs = {
+                                    "sampled": sampled_pick,
+                                    "temperature": sample_info.temperature,
+                                    "jev_argmax": sample_info.top_model,
+                                }
                             record_validator_shadow(
                                 selection_root, session_id or task.id, vid,
                                 selection.objective, candidates,
-                                choice.model if choice.model in candidates else None,
-                                choice.decided_by, getattr(choice, "probability", None),
+                                chosen_model if chosen_model in candidates else None,
+                                choice.decided_by,
+                                sample_info.probability if sample_info is not None
+                                else getattr(choice, "probability", None),
                                 shadow_history,
                                 getattr(choice, "probabilities", None),
                                 getattr(choice, "confidence", None),
                                 task_text_length,
+                                **shadow_kwargs,
                             )
                         except Exception:  # noqa: S110 — shadow recording is intentionally silent
                             pass
-                    if choice.decided_by != "default" and choice.model in candidates:
-                        selected_models[vid] = choice.model
+                    if choice.decided_by != "default" and chosen_model in candidates:
+                        selected_models[vid] = chosen_model
                         if progress_sink is not None:
-                            probability = getattr(choice, "probability", None)
+                            if sampled_pick:
+                                probability = sample_info.probability
+                                sampled_suffix = ", sampled=true"
+                            else:
+                                probability = getattr(choice, "probability", None)
+                                sampled_suffix = ""
                             probability_suffix = f", p={probability:.2f}" if probability is not None else ""
                             probabilities = getattr(choice, "probabilities", None)
                             runner_up_suffix = ""
@@ -854,7 +909,7 @@ def run_validators(
                                 runner_up = next((item for item in ranked if item[0] != choice.model), None)
                                 if runner_up is not None:
                                     runner_up_suffix = f", runner_up={runner_up[0]} (p={runner_up[1]:.2f})"
-                            progress_sink(f"    {vid}: model selected {choice.model} (decided_by={choice.decided_by}{probability_suffix}{runner_up_suffix})")
+                            progress_sink(f"    {vid}: model selected {chosen_model} (decided_by={choice.decided_by}{sampled_suffix}{probability_suffix}{runner_up_suffix})")
                     else:
                         selection_failures = True
                 except Exception:
