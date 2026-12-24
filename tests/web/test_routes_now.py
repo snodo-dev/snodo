@@ -44,10 +44,24 @@ def seed_plan(path: Path, name: str, tasks: dict, waves: list | None = None) -> 
     os.utime(root / "status.json", (950, 950))
 
 
-def seed_job(path: Path, job_id: str, task_id: str, started_at: float) -> None:
+def seed_job(path: Path, job_id: str, task_id: str, started_at: float, *,
+             status: str = "running", created_at: float | None = None,
+             queues: str | None = None, job_type: str | None = None,
+             task_plan: str | None = None) -> None:
     root = path / ".snodo" / "jobs" / job_id
-    write_json(root / "task.json", {"task_id": task_id})
-    write_json(root / "state.json", {"status": "running", "started_at": started_at})
+    task = {"task_id": task_id}
+    if task_plan is not None:
+        task["task_plan"] = task_plan
+    if queues is not None:
+        task["queue_run"] = True
+        task["queues"] = queues
+    write_json(root / "task.json", task)
+    state = {"status": status, "started_at": started_at}
+    if created_at is not None:
+        state["created_at"] = created_at
+    if job_type is not None:
+        state["job_type"] = job_type
+    write_json(root / "state.json", state)
 
 
 def test_route_returns_contract_aggregates_and_orders_projects(tmp_path: Path) -> None:
@@ -184,3 +198,74 @@ def test_route_aggregates_recon_counts_across_projects(tmp_path: Path) -> None:
     result = build_now(projects, 1000)
 
     assert result["counters"]["recons"] == {"count": 2, "running": 2, "completed": 0}
+
+
+def test_superseded_outside_row_is_flagged_and_excluded_from_failed_counter(tmp_path: Path) -> None:
+    path = tmp_path / "project"
+    repo(path)
+    seed_job(path, "queue-old", "queue-old", 800, status="failed", created_at=800,
+             queues="default", job_type="queue")
+    seed_job(path, "queue-new", "queue-new", 900, status="completed", created_at=900,
+             queues="default", job_type="queue")
+
+    result = build_now([SimpleNamespace(name="project", path=path)], 1000)
+
+    project = result["projects"][0]
+    rows = {row["job"]["job_id"]: row for row in project["outside_plan"]}
+    assert rows["queue-old"]["superseded"] is True
+    assert rows["queue-old"]["status"] == "failed"
+    assert "superseded" not in rows["queue-new"]
+    assert result["counters"]["tasks"]["by_status"] == {"completed": 1}
+    assert result["counters"]["tasks"]["superseded"] == 1
+
+
+def test_plan_task_rows_unchanged_when_jobs_are_superseded(tmp_path: Path) -> None:
+    path = tmp_path / "project"
+    repo(path)
+    seed_plan(path, "build", {"task-1": "failed"}, [{"id": "one", "tasks": ["task-1"]}])
+    seed_job(path, "old-failed", "task-1", 800, status="failed", created_at=800,
+             task_plan="build")
+    seed_job(path, "new-done", "task-1", 900, status="completed", created_at=900,
+             task_plan="build")
+
+    result = build_now([SimpleNamespace(name="project", path=path)], 1000)
+
+    task = result["projects"][0]["plans"][0]["wave_groups"][0]["tasks"][0]
+    assert task["status"] == "failed"
+    assert "superseded" not in task
+
+
+def test_project_without_jobs_keeps_unchanged_payload(tmp_path: Path) -> None:
+    path = tmp_path / "quiet"
+    repo(path)
+    (path / ".snodo").mkdir()
+
+    result = build_now([SimpleNamespace(name="quiet", path=path)], 1000)
+
+    assert result["projects"][0] == {
+        "name": "quiet", "liveness": "no_recent_signal", "last_activity_at": None,
+        "plans": [], "outside_plan": [],
+    }
+    assert result["counters"]["tasks"] == {"count": 0, "by_status": {}}
+
+
+def test_supersession_rule_failure_leaves_rows_unflagged_and_route_answers(
+    tmp_path: Path, monkeypatch
+) -> None:
+    path = tmp_path / "project"
+    repo(path)
+    seed_job(path, "queue-old", "queue-old", 800, status="failed", created_at=800,
+             queues="default", job_type="queue")
+    seed_job(path, "queue-new", "queue-new", 900, status="completed", created_at=900,
+             queues="default", job_type="queue")
+
+    def fail(_jobs):
+        raise RuntimeError("rule unavailable")
+
+    monkeypatch.setattr("snodo.web.now_tree.superseded_job_ids", fail)
+    result = build_now([SimpleNamespace(name="project", path=path)], 1000)
+
+    project = result["projects"][0]
+    rows = {row["job"]["job_id"]: row for row in project["outside_plan"]}
+    assert "superseded" not in rows["queue-old"]
+    assert result["window_hours"] == 24

@@ -15,10 +15,21 @@ import math
 from pathlib import Path
 from typing import Any
 
+from snodo import job_supersession
+from snodo.job_supersession import superseded_job_ids
 from snodo.tools.git import open_repo
 from snodo.web.recon_runs import project_recon_runs
 
+_ORIGINAL_SUPERSEDED = superseded_job_ids
+
 UNAVAILABLE = {"available": False, "reason": "unavailable"}
+
+
+def _superseded_ids(jobs: list[dict[str, Any]]) -> set[str]:
+    rule = superseded_job_ids
+    if rule is _ORIGINAL_SUPERSEDED:
+        rule = job_supersession.superseded_job_ids
+    return rule(jobs)
 
 
 def _timestamp(value: Any) -> float | None:
@@ -75,42 +86,79 @@ def project_now_counters(project_path: str | Path, now: datetime | float) -> dic
             except OSError:
                 pass
 
+        outside_candidates: dict[str, list[tuple[tuple[float, str], str, str]]] = {}
+        job_rows: list[dict[str, Any]] = []
+        jobs_dir = snodo / "jobs"
+        for job in jobs_dir.iterdir() if jobs_dir.is_dir() else ():
+            if not job.is_dir():
+                continue
+            state = _read_json(job / "state.json")
+            task = _read_json(job / "task.json")
+            if not state or not task:
+                continue
+            task_id = task.get("task_id") or task.get("retry_task_id")
+            ref = str(task_id or "")
+            owner = str(task.get("plan_name") or "")
+            plan = owner or str(task.get("task_plan") or "")
+            queues = task.get("queues") if task.get("queue_run") else None
+            if queues is None:
+                queues = task.get("queues")
+            job_type = state.get("job_type") or task.get("job_type")
+            if not job_type:
+                job_type = "plan" if owner else ("queue" if (task.get("queue_run") or queues) else "task")
+            job_rows.append({
+                "id": job.name,
+                "status": state.get("status"),
+                "created_at": state.get("created_at"),
+                "task_ref": "" if job_type in {"plan", "queue"} else ref,
+                "plan": plan,
+                "queues": queues,
+                "job_type": job_type,
+            })
+            stamps = [_timestamp(state.get(key)) for key in ("created_at", "started_at", "completed_at")]
+            if not any(value is not None and value >= cutoff for value in stamps):
+                continue
+            if owner in plan_names:
+                recent_plans.add(owner)
+            start = 0
+            while True:
+                colon = ref.find(":", start)
+                if colon == -1:
+                    break
+                if ref[:colon] in plan_names:
+                    recent_plans.add(ref[:colon])
+                start = colon + 1
+            if not owner and ref and ref not in all_tasks:
+                status = state.get("status")
+                if isinstance(status, str):
+                    created = _timestamp(state.get("created_at"))
+                    key = (created if created is not None else float("-inf"), job.name)
+                    outside_candidates.setdefault(ref, []).append((key, job.name, status))
+
+        try:
+            superseded_ids = {str(value) for value in _superseded_ids(job_rows)}
+        except Exception:
+            superseded_ids = set()
         outside_tasks: dict[str, str] = {}
-        if plan_dirs:
-            jobs_dir = snodo / "jobs"
-            for job in jobs_dir.iterdir() if jobs_dir.is_dir() else ():
-                if not job.is_dir():
-                    continue
-                state = _read_json(job / "state.json")
-                task = _read_json(job / "task.json")
-                if not state or not task:
-                    continue
-                task_id = task.get("task_id") or task.get("retry_task_id")
-                ref = str(task_id or "")
-                stamps = [_timestamp(state.get(key)) for key in ("created_at", "started_at", "completed_at")]
-                if not any(value is not None and value >= cutoff for value in stamps):
-                    continue
-                owner = str(task.get("plan_name") or "")
-                if owner in plan_names:
-                    recent_plans.add(owner)
-                start = 0
-                while True:
-                    colon = ref.find(":", start)
-                    if colon == -1:
-                        break
-                    if ref[:colon] in plan_names:
-                        recent_plans.add(ref[:colon])
-                    start = colon + 1
-                if not owner and ref and ref not in all_tasks and ref not in outside_tasks:
-                    status = state.get("status")
-                    if isinstance(status, str):
-                        outside_tasks[ref] = status
+        superseded_refs: set[str] = set()
+        superseded_tasks = 0
+        for ref, candidates in outside_candidates.items():
+            _, current_id, current_status = max(candidates, key=lambda item: item[0])
+            for _, candidate_id, _ in candidates:
+                if candidate_id in superseded_ids:
+                    superseded_tasks += 1
+            outside_tasks[ref] = current_status
+            if current_id in superseded_ids:
+                superseded_refs.add(ref)
 
         recent_tasks = {
             ref: status for ref, (plan, status) in all_tasks.items() if plan in recent_plans
         }
         recent_tasks.update(outside_tasks)
-        task_statuses.update(status for status in recent_tasks.values() if status)
+        task_statuses.update(
+            status for ref, status in recent_tasks.items()
+            if status and ref not in superseded_refs
+        )
         try:
             repo = open_repo(str(root))
             # --since-as-filter is a hard date filter, not a traversal cutoff:
@@ -125,11 +173,14 @@ def project_now_counters(project_path: str | Path, now: datetime | float) -> dic
             commits = UNAVAILABLE.copy()
         moved = bool(recent_plans or recent_tasks or (isinstance(commits, int) and commits))
         recons = _recon_counters(root, cutoff, now)
+        tasks = {"total": len(recent_tasks), "by_status": dict(task_statuses)}
+        if superseded_tasks:
+            tasks["superseded"] = superseded_tasks
         return {
             "active": moved,
             "plans_queues": {"plans": len(recent_plans), "queues": len({queue_map.get(name) for name in recent_plans if queue_map.get(name)})},
             "waves": sum(len(_plan_waves(plan)) for plan in plan_dirs if plan.name in recent_plans),
-            "tasks": {"total": len(recent_tasks), "by_status": dict(task_statuses)},
+            "tasks": tasks,
             "recons": recons,
             "commits": commits,
         }

@@ -26,12 +26,24 @@ def _plan(root: Path, name: str, tasks: dict[str, str], waves: list[list[str]], 
     os.utime(directory / "status.json", (stamp, stamp))
 
 
-def _job(root: Path, jid: str, tid: str, status: str, start: int, plan: str | None = None) -> None:
+def _job(root: Path, jid: str, tid: str, status: str, start: int | None,
+         plan: str | None = None, *, created_at: int | None = None,
+         queues: str | None = None, job_type: str | None = None,
+         task_plan: str | None = None) -> None:
     task = {"task_id": tid}
     if plan:
         task["plan_name"] = plan
+    if task_plan:
+        task["task_plan"] = task_plan
+    if queues is not None:
+        task["queue_run"] = True
+        task["queues"] = queues
     _json(root / ".snodo" / "jobs" / jid / "task.json", task)
     state = {"status": status, "started_at": start}
+    if created_at is not None:
+        state["created_at"] = created_at
+    if job_type is not None:
+        state["job_type"] = job_type
     _json(root / ".snodo" / "jobs" / jid / "state.json", state)
 
 
@@ -139,3 +151,78 @@ def test_queue_label_comes_from_latest_plan_run_record(tmp_path: Path) -> None:
 
     assert rows["queued"]["queue_label"] == "via queue overnight"
     assert "queue_label" not in rows["ordinary"]
+
+
+def test_superseded_failed_outside_job_is_flagged_and_kept(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _job(root, "old-failed", "task-1", "failed", NOW - 60, task_plan="plan-a")
+    _job(root, "newer-done", "task-1", "completed", None, task_plan="plan-a",
+         created_at=NOW - 2 * 86400)
+
+    result = project_now_tree(root, NOW)
+
+    rows = {row["job_id"]: row for row in result["outside_plan"]}
+    assert rows["old-failed"]["status"] == "failed"
+    assert rows["old-failed"]["superseded"] is True
+
+
+def test_newest_failed_outside_job_is_not_flagged(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _job(root, "old-failed", "task-1", "failed", NOW - 120, task_plan="plan-a",
+         created_at=NOW - 120)
+    _job(root, "new-failed", "task-1", "failed", NOW - 30, task_plan="plan-a",
+         created_at=NOW - 30)
+
+    result = project_now_tree(root, NOW)
+
+    rows = result["outside_plan"]
+    assert len(rows) == 1
+    assert rows[0]["job_id"] == "new-failed"
+    assert rows[0].get("superseded", False) is False
+
+
+def test_queue_run_rows_are_superseded_by_queues_value(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _job(root, "queue-old", "queue-old", "failed", NOW - 120, queues="default",
+         job_type="queue", created_at=NOW - 120)
+    _job(root, "queue-new", "queue-new", "completed", NOW - 30, queues="default",
+         job_type="queue", created_at=NOW - 30)
+    _job(root, "queue-other", "queue-other", "failed", NOW - 60, queues="build",
+         job_type="queue", created_at=NOW - 60)
+
+    result = project_now_tree(root, NOW)
+
+    rows = {row["job_id"]: row for row in result["outside_plan"]}
+    assert rows["queue-old"]["superseded"] is True
+    assert rows["queue-new"].get("superseded", False) is False
+    assert rows["queue-other"].get("superseded", False) is False
+
+
+def test_plan_task_rows_keep_status_file_and_no_superseded_flag(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _plan(root, "build", {"task-1": "blocked"}, [["task-1"]], NOW - 30)
+    _job(root, "plan-job", "task-1", "failed", NOW - 60, plan="build",
+         created_at=NOW - 60)
+
+    result = project_now_tree(root, NOW)
+
+    task = result["plans"][0]["waves"][0]["tasks"][0]
+    assert task["status"] == "blocked"
+    assert "superseded" not in task
+
+
+def test_supersession_rule_failure_leaves_rows_unflagged(tmp_path: Path, monkeypatch) -> None:
+    root = tmp_path / "project"
+    _job(root, "old-failed", "task-1", "failed", NOW - 60, task_plan="plan-a")
+    _job(root, "newer-done", "task-1", "completed", None, task_plan="plan-a",
+         created_at=NOW - 2 * 86400)
+
+    def fail(_jobs):
+        raise RuntimeError("rule unavailable")
+
+    monkeypatch.setattr("snodo.web.now_tree.superseded_job_ids", fail)
+    result = project_now_tree(root, NOW)
+
+    rows = result["outside_plan"]
+    assert len(rows) == 1
+    assert "superseded" not in rows[0]
