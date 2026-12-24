@@ -54,6 +54,9 @@ def get_config_view(config_dir: Optional[Path] = None) -> dict[str, Any]:
                 "objective": selection.objective,
                 "applied_to": list(selection.applied_to),
                 "scorer": selection.scorer,
+                "temperature": selection.temperature,
+                "min_share": selection.min_share,
+                "evidence_window_hours": selection.evidence_window_hours,
             }
 
         llm_config = (

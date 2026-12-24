@@ -401,6 +401,22 @@
             "title": "Applied To",
             "type": "array"
           },
+          "evidence_window_hours": {
+            "default": 3,
+            "description": "Recent hours of measured numbers shown to Jev for each candidate, from 0 to 168; 0 turns the evidence off.",
+            "maximum": 168,
+            "minimum": 0,
+            "title": "Evidence Window Hours",
+            "type": "integer"
+          },
+          "min_share": {
+            "default": 0.0,
+            "description": "Share a candidate with little recent data keeps when temperature is above 0, from 0 to 0.5.",
+            "maximum": 0.5,
+            "minimum": 0.0,
+            "title": "Min Share",
+            "type": "number"
+          },
           "objective": {
             "default": "balanced",
             "description": "Objective used to compare candidate models",
@@ -429,6 +445,14 @@
             "description": "Selector responsible for choosing a model",
             "title": "Selector",
             "type": "string"
+          },
+          "temperature": {
+            "default": 0.0,
+            "description": "Sampling temperature for candidate selection, from 0 to 2. Zero always takes Jev's top pick.",
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Temperature",
+            "type": "number"
           }
         },
         "required": [

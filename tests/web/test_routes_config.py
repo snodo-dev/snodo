@@ -64,6 +64,9 @@ llm:
             "objective": "cost",
             "applied_to": ["coder"],
             "scorer": "shadow",
+            "temperature": 0.0,
+            "min_share": 0.0,
+            "evidence_window_hours": 3,
         },
         "llm": {
             "coder": {

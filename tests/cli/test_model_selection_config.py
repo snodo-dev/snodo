@@ -1,4 +1,6 @@
+import pytest
 import yaml
+from pydantic import ValidationError
 
 from snodo.config import ConfigManager
 from snodo.compiler.models import ModelSelectionConfig
@@ -69,3 +71,28 @@ def test_missing_config_falls_through_to_protocol(tmp_path):
     policy = {"selector": "jev", "applied_to": ["recon"]}
     root, manager = _setup(tmp_path, protocol=policy)
     assert resolve_model_selection(root, manager)[0] == ModelSelectionConfig(**policy)
+
+
+def test_defaults_for_evidence_and_sampling_keys():
+    config = ModelSelectionConfig(selector="jev")
+    assert config.temperature == 0.0
+    assert config.min_share == 0.0
+    assert config.evidence_window_hours == 3
+
+
+@pytest.mark.parametrize(
+    "key, accepted, rejected",
+    [
+        ("temperature", [0, 2], [-0.01, 2.01]),
+        ("min_share", [0, 0.5], [-0.01, 0.51]),
+        ("evidence_window_hours", [0, 168], [-1, 169]),
+    ],
+)
+def test_new_keys_accept_bounds_and_refuse_out_of_range(key, accepted, rejected):
+    for value in accepted:
+        assert getattr(ModelSelectionConfig(selector="jev", **{key: value}), key) == value
+    for value in rejected:
+        with pytest.raises(ValidationError) as exc_info:
+            ModelSelectionConfig(selector="jev", **{key: value})
+        message = str(exc_info.value)
+        assert "greater than or equal" in message or "less than or equal" in message
