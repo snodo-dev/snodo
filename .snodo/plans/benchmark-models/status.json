@@ -37,16 +37,16 @@
       "spec_hash": "91fc02fb33a6d0b2"
     },
     "3.1_multi-model-runner": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "0b59a9d50f0c73cb"
+      "spec_hash": "93700d1dc35e5cb1"
     },
     "4.1_wire-multi-models": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "4a9ce8d7c96a4f7c"
+      "spec_hash": "ed75601705f6287a"
     },
     "5.1_changelog": {
       "status": "pending",
@@ -57,7 +57,7 @@
   },
   "integration": {
     "branch": "plan/benchmark-models/integration",
-    "base_sha": "351232b5946b66a840c0d95b83facd00d72a14e8",
+    "base_sha": "1263acd26256bc129dba8ce771aa7b2d3a2b7115",
     "base_branch": "main"
   }
 }
