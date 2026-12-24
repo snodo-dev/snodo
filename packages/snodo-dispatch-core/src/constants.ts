@@ -1,0 +1,3 @@
+export const DEFAULT_SESSION_LIMIT = 500;
+export const DEFAULT_MESSAGE_LIMIT = 200;
+export const EVENT_RECONNECT_DELAY_MS = 1000;
