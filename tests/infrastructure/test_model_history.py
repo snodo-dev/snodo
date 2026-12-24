@@ -331,3 +331,197 @@ def test_cached_statistics_match_full_scan_with_filters_fallback_and_invalid_num
             cached = model_history.get_model_history(
                 tmp_path, activity=activity, models=models)
             assert cached == full
+
+
+NOW = 1_700_000_000.0
+_MISSING = object()
+
+
+def _model_record(
+    model="m5/mistral5-nano",
+    role="validator:security",
+    outcome="success",
+    timestamp=NOW - 60,
+    duration_ms=12000,
+    output_tokens=800,
+    **extra,
+):
+    record = {
+        "role": role,
+        "model": model,
+        "outcome": outcome,
+        "duration_ms": duration_ms,
+        "output_tokens": output_tokens,
+        **extra,
+    }
+    if timestamp is not _MISSING:
+        record["timestamp"] = timestamp
+    return record
+
+
+def test_recent_history_window_includes_recent_and_excludes_old_and_future(tmp_path):
+    model_history._job_cache.clear()
+    _write_job_state(tmp_path, "one", [
+        _model_record(timestamp=NOW - 1800, duration_ms=12000, output_tokens=800),
+        _model_record(timestamp=NOW - 7200, duration_ms=4000, output_tokens=100),
+        _model_record(timestamp=NOW - 7201, duration_ms=4000, output_tokens=100),
+        _model_record(timestamp=NOW + 1, duration_ms=4000, output_tokens=100),
+    ])
+    result = model_history.get_recent_model_history(tmp_path, 2, now=NOW)
+    assert result == [
+        model_history.RecentModelStats("m5/mistral5-nano", 2, 8.0, 450.0, 0, 0.0),
+    ]
+
+
+def test_recent_history_skips_missing_or_invalid_timestamps(tmp_path):
+    model_history._job_cache.clear()
+    _write_job_state(tmp_path, "one", [
+        _model_record(timestamp=NOW - 10),
+        _model_record(timestamp=_MISSING),
+        _model_record(timestamp=None),
+        _model_record(timestamp="not-a-timestamp"),
+        _model_record(timestamp=True),
+        _model_record(timestamp=float("nan")),
+    ])
+    result = model_history.get_recent_model_history(tmp_path, 1, now=NOW)
+    assert result[0].calls == 1
+
+
+def test_recent_history_counts_errors_and_uses_partial_averages(tmp_path):
+    model_history._job_cache.clear()
+    _write_job_state(tmp_path, "one", [
+        _model_record(timestamp=NOW - 10, outcome="success",
+                      duration_ms=1000, output_tokens=100),
+        _model_record(timestamp=NOW - 20, outcome="rate_limit",
+                      duration_ms=None, output_tokens=200),
+        _model_record(timestamp=NOW - 30, outcome=None,
+                      duration_ms=3000, output_tokens=None),
+    ])
+    result = model_history.get_recent_model_history(tmp_path, 1, now=NOW)[0]
+    assert result.calls == 3
+    assert result.errors == 2
+    assert result.error_rate == pytest.approx(2 / 3)
+    assert result.avg_seconds == 2.0
+    assert result.avg_output_tokens == 150.0
+
+
+def test_recent_history_includes_requested_models_with_no_calls(tmp_path):
+    model_history._job_cache.clear()
+    _write_job_state(tmp_path, "one", [
+        _model_record(model="mistral5-nano", timestamp=NOW - 10),
+    ])
+    result = model_history.get_recent_model_history(
+        tmp_path, 1, models=["m5/mistral5-nano", "m5/qwen4"], now=NOW,
+    )
+    by_model = {item.model: item for item in result}
+    assert sorted(by_model) == ["m5/mistral5-nano", "m5/qwen4"]
+    assert by_model["m5/mistral5-nano"].calls == 1
+    assert by_model["m5/qwen4"] == model_history.RecentModelStats(
+        "m5/qwen4", 0, None, None, 0, 0.0,
+    )
+    unfiltered = model_history.get_recent_model_history(tmp_path, 1, now=NOW)
+    assert [item.model for item in unfiltered] == ["mistral5-nano"]
+
+
+def test_recent_history_filters_by_validator_id(tmp_path):
+    model_history._job_cache.clear()
+    _write_job_state(tmp_path, "one", [
+        _model_record(role="validator:security", timestamp=NOW - 10,
+                      duration_ms=1000, output_tokens=10),
+        _model_record(role="validator:policy", timestamp=NOW - 10,
+                      outcome="error", duration_ms=5000, output_tokens=50),
+    ])
+    all_rows = model_history.get_recent_model_history(tmp_path, 1, now=NOW)
+    assert all_rows[0].calls == 2
+    assert all_rows[0].errors == 1
+    assert all_rows[0].avg_seconds == 3.0
+    assert all_rows[0].avg_output_tokens == 30.0
+
+    security = model_history.get_recent_model_history(
+        tmp_path, 1, validator_id="security", now=NOW,
+    )[0]
+    assert security == model_history.RecentModelStats(
+        "m5/mistral5-nano", 1, 1.0, 10.0, 0, 0.0,
+    )
+    policy = model_history.get_recent_model_history(
+        tmp_path, 1, validator_id="policy", now=NOW,
+    )[0]
+    assert policy == model_history.RecentModelStats(
+        "m5/mistral5-nano", 1, 5.0, 50.0, 1, 1.0,
+    )
+
+
+def test_recent_history_ignores_coder_records(tmp_path):
+    model_history._job_cache.clear()
+    _write_job_state(tmp_path, "one", [
+        _model_record(role="coder", model="coder-only", timestamp=NOW - 10),
+        _model_record(role="validator:security", model="validator-only", timestamp=NOW - 10),
+    ])
+    result = model_history.get_recent_model_history(tmp_path, 1, now=NOW)
+    assert [item.model for item in result] == ["validator-only"]
+    requested = model_history.get_recent_model_history(
+        tmp_path, 1, models=["coder-only"], now=NOW,
+    )[0]
+    assert requested.calls == 0
+
+
+def test_old_schema_cache_is_rebuilt_silently_and_serves_next_call(tmp_path, monkeypatch):
+    model_history._job_cache.clear()
+    state_path = _write_job_state(tmp_path, "one", [
+        _model_record(timestamp=NOW - 60, duration_ms=12000, output_tokens=800),
+    ])
+    stat_result = state_path.stat()
+    cache_path = tmp_path / ".snodo" / model_history._JOB_CACHE_FILE
+    cache_path.write_text(json.dumps({
+        "schema": 1,
+        "jobs": {
+            str(state_path): {
+                "mtime_ns": stat_result.st_mtime_ns,
+                "size": stat_result.st_size,
+                "usage": [["validator:security", "m5/mistral5-nano", True, 999999, 3, 4]],
+            },
+        },
+    }))
+    reads = _count_state_reads(monkeypatch)
+
+    result = model_history.get_recent_model_history(tmp_path, 1, now=NOW)
+    assert len(reads) == 1
+    assert result == [
+        model_history.RecentModelStats("m5/mistral5-nano", 1, 12.0, 800.0, 0, 0.0),
+    ]
+    document = json.loads(cache_path.read_text())
+    assert document["schema"] == model_history._JOB_CACHE_SCHEMA
+    assert document["schema"] > 1
+    raw_usage = document["jobs"][str(state_path)]["usage"]
+    assert len(raw_usage) == 1
+    assert raw_usage[0][-1] == pytest.approx(NOW - 60)
+
+    reads.clear()
+    model_history._job_cache.clear()
+    cached = model_history.get_recent_model_history(tmp_path, 1, now=NOW)
+    assert reads == []
+    assert cached == result
+
+
+def test_get_model_history_still_counts_whole_history_with_timestamps(tmp_path):
+    model_history._job_cache.clear()
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr(model_history, "lookup", lambda model: {
+        "input_cost": "unknown", "output_cost": "unknown", "cost_unit": "per_1m"})
+    try:
+        _write_job_state(tmp_path, "one", [
+            {"role": "validator:security", "model": "deepseek-flash",
+             "outcome": "success", "duration_ms": 10, "input_tokens": 3,
+             "output_tokens": 4, "timestamp": NOW - 10},
+            {"role": "validator:security", "model": "deepseek-flash",
+             "outcome": "error", "duration_ms": 20, "input_tokens": 5,
+             "output_tokens": 5, "timestamp": NOW - 7200},
+        ])
+        stats = model_history.get_model_history(tmp_path, activity="validators")
+        assert stats == [
+            model_history.ModelStats("deepseek-flash", 2, 1, 15, 8.5, None),
+        ]
+        recent = model_history.get_recent_model_history(tmp_path, 1, now=NOW)
+        assert recent[0].calls == 1
+    finally:
+        monkeypatch.undo()
