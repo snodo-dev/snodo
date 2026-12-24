@@ -91,6 +91,9 @@ llm:
             "objective": "cost",
             "applied_to": ["coder", "validators"],
             "scorer": "shadow",
+            "temperature": 0.0,
+            "min_share": 0.0,
+            "evidence_window_hours": 3,
         },
         "llm": {
             "coder": {
@@ -115,6 +118,9 @@ def test_configured_model_selection_fills_defaults(tmp_path, monkeypatch):
         "objective": "balanced",
         "applied_to": [],
         "scorer": "off",
+        "temperature": 0.0,
+        "min_share": 0.0,
+        "evidence_window_hours": 3,
     }
 
 
@@ -318,6 +324,9 @@ llm:
         "objective",
         "applied_to",
         "scorer",
+        "temperature",
+        "min_share",
+        "evidence_window_hours",
     }
     assert set(result["llm"]) == {"coder", "validator"}
     assert set(result["llm"]["coder"]) == {
@@ -326,3 +335,26 @@ llm:
         "silence_timeout_seconds",
     }
     assert set(result["llm"]["validator"]) == {"max_tool_turns"}
+
+
+def test_model_selection_evidence_and_sampling_values_are_projected(tmp_path, monkeypatch):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    _write_config(
+        tmp_path,
+        tmp_path,
+        """
+model_selection:
+  selector: jev
+  temperature: 1.25
+  min_share: 0.2
+  evidence_window_hours: 48
+""",
+    )
+
+    result = get_config_view()
+
+    selection = result["model_selection"]
+    assert selection["configured"] is True
+    assert selection["temperature"] == 1.25
+    assert selection["min_share"] == 0.2
+    assert selection["evidence_window_hours"] == 48

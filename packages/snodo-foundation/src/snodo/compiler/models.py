@@ -106,6 +106,33 @@ class ModelSelectionConfig(BaseModel):
         default_factory=list, description="Activities for which the selector may choose a model"
     )
     scorer: Literal["off", "shadow"] = Field(default="off", description="Whether to score selections in shadow mode")
+    temperature: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=2.0,
+        description=(
+            "Sampling temperature for candidate selection, from 0 to 2. "
+            "Zero always takes Jev's top pick."
+        ),
+    )
+    min_share: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=0.5,
+        description=(
+            "Share a candidate with little recent data keeps when temperature "
+            "is above 0, from 0 to 0.5."
+        ),
+    )
+    evidence_window_hours: int = Field(
+        default=3,
+        ge=0,
+        le=168,
+        description=(
+            "Recent hours of measured numbers shown to Jev for each candidate, "
+            "from 0 to 168; 0 turns the evidence off."
+        ),
+    )
 
 
 class DisagreementPolicy(str, Enum):
