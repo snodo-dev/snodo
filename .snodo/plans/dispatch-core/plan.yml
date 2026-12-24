@@ -1,0 +1,45 @@
+intent: Publish the Dispatch chat machinery as one shared, framework-free TypeScript
+  library, @snodo/dispatch-core in packages/snodo-dispatch-core (wire types, event
+  stream reader, normalisers, a pure chat reducer and a client factory with injected
+  routes, fetch and headers), and switch the orchestrator UI to import it.
+intent_ref: int_ac0599
+name: dispatch-core
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_core-package-scaffold
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_core-types-errors
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_core-normalize
+  - 3.2_core-event-stream
+  - 3.3_core-reducer
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_core-client
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_core-barrel-readme
+  - 5.2_ui-core-alias
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_ui-api-uses-core
+  - 6.2_ui-chat-uses-reducer
+- depends_on:
+  - 6
+  id: 7
+  tasks:
+  - 7.1_changelog

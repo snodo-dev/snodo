@@ -1,0 +1,75 @@
+{
+  "tasks": {
+    "1.1_core-package-scaffold": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "33882e6d14f6ea9d"
+    },
+    "2.1_core-types-errors": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ba9fba0514afd005"
+    },
+    "3.1_core-normalize": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3eb798d2bf8731d5"
+    },
+    "3.2_core-event-stream": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5e509f2e0fe3e96c"
+    },
+    "3.3_core-reducer": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b9bfdf969656e774"
+    },
+    "4.1_core-client": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f8a1e8335a5b4571"
+    },
+    "5.1_core-barrel-readme": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e5db3a97468f9e05"
+    },
+    "5.2_ui-core-alias": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0ae747431c9eb663"
+    },
+    "6.1_ui-api-uses-core": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "29a8c79a90d5d8eb"
+    },
+    "6.2_ui-chat-uses-reducer": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3a982ca9840f1a5f"
+    },
+    "7.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3fd0ef33d68aaf8a"
+    }
+  },
+  "integration": {
+    "branch": "plan/dispatch-core/integration",
+    "base_sha": "349588d332d5e38f88dd99b130165dbe888ba43f",
+    "base_branch": "main"
+  }
+}
