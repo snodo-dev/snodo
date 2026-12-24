@@ -140,3 +140,40 @@ def test_summary_reports_candidate_confidence_and_task_size_buckets():
         "500-999": {"decisions": 1, "winners": {"b": 1}, "mean_top_probability": 0.8},
         "1000-1999": {"decisions": 1, "winners": {"a": 1}, "mean_top_probability": 0.9},
     }
+
+def test_sampling_fields_round_trip_and_agreement_uses_argmax(tmp_path):
+    path = tmp_path / "log.jsonl"
+    assert append_record(record(
+        jev_pick="b", scorer_pick="a", sampled=True, temperature=0.7, jev_argmax="a",
+    ), path)
+    [row] = read_records(path)
+    assert row["jev_pick"] == "b"
+    assert row["sampled"] is True
+    assert row["temperature"] == 0.7
+    assert row["jev_argmax"] == "a"
+    assert row["agreement"] == "agree"
+
+
+def test_sampling_fields_are_optional_and_validated(tmp_path):
+    path = tmp_path / "log.jsonl"
+    assert append_record(record(sampled=False, temperature=0), path)
+    assert append_record(record(sampled="yes", temperature=True, jev_argmax=7), path)
+    rows = read_records(path)
+    assert rows[0]["sampled"] is False
+    assert rows[0]["temperature"] == 0
+    assert not {"sampled", "temperature", "jev_argmax"} & rows[1].keys()
+
+
+def test_summary_counts_sampled_records_and_treats_legacy_as_not_sampled():
+    rows = [
+        record(sampled=True, temperature=0.5, jev_pick="b", jev_argmax="a"),
+        record(sampled=False, temperature=0),
+        record(),
+    ]
+    summary = summarize("recon", records=rows)
+    assert summary["sampled_decisions"] == 1
+    assert summary["total_decisions"] == 3
+    legacy = {"activity": "recon", "jev_pick": "a", "scorer_pick": "a",
+              "jev_decided_by": "jev", "agreement": "agree"}
+    assert summarize("recon", records=[legacy])["sampled_decisions"] == 0
+

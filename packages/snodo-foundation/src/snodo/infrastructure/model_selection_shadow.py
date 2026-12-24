@@ -25,7 +25,8 @@ def _agreement(record: dict[str, Any]) -> str:
         return "no_jev"
     if record["scorer_abstained"]:
         return "abstain"
-    return "agree" if record["jev_pick"] == record["scorer_pick"] else "disagree"
+    pick = record.get("jev_argmax", record["jev_pick"])
+    return "agree" if pick == record["scorer_pick"] else "disagree"
 
 
 def append_record(
@@ -34,7 +35,13 @@ def append_record(
     """Append a validated decision record; return False for any write failure."""
     try:
         row = {key: record[key] for key in _FIELDS if key != "agreement"}
-        row["agreement"] = _agreement(row)
+        sampled = record.get("sampled")
+        temperature = record.get("temperature")
+        jev_argmax = record.get("jev_argmax")
+        agreement_row = row
+        if isinstance(jev_argmax, str):
+            agreement_row = {**row, "jev_argmax": jev_argmax}
+        row["agreement"] = _agreement(agreement_row)
         probabilities = record.get("jev_probabilities")
         if (
             isinstance(probabilities, dict)
@@ -52,6 +59,12 @@ def append_record(
         task_text_length = record.get("task_text_length")
         if isinstance(task_text_length, int) and not isinstance(task_text_length, bool) and task_text_length >= 0:
             row["task_text_length"] = task_text_length
+        if isinstance(sampled, bool):
+            row["sampled"] = sampled
+        if isinstance(temperature, (int, float)) and not isinstance(temperature, bool):
+            row["temperature"] = temperature
+        if isinstance(jev_argmax, str):
+            row["jev_argmax"] = jev_argmax
         if row["jev_decided_by"] not in ("jev", "default"):
             return False
         if not isinstance(row["scorer_abstained"], bool):
@@ -136,6 +149,7 @@ def summarize(activity: str, records: Iterable[dict[str, Any]] | None = None,
     return {
         "activity": activity,
         "total_decisions": len(selected),
+        "sampled_decisions": sum(1 for r in selected if r.get("sampled") is True),
         "abstain_reasons": dict(abstain_reasons),
         "agreement_counts": counts,
         "agreement_rate": counts["agree"] / comparisons if comparisons else None,
