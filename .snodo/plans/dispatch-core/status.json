@@ -13,19 +13,19 @@
       "spec_hash": "ba9fba0514afd005"
     },
     "3.1_core-normalize": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3eb798d2bf8731d5"
     },
     "3.2_core-event-stream": {
-      "status": "pending",
+      "status": "unmerged",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5e509f2e0fe3e96c"
     },
     "3.3_core-reducer": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b9bfdf969656e774"
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/dispatch-core/integration",
-    "base_sha": "77bbc646c053328b9a2e96e56cad988135a29d7b",
+    "base_sha": "195c2b54219048bc4e660b63be65ca177b9a259a",
     "base_branch": "main"
   }
 }
