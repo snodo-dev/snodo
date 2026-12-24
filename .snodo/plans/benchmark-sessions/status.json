@@ -25,7 +25,7 @@
       "spec_hash": "bcc806e705e10d69"
     },
     "2.1_sizes-sessions": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c212cbd7da28c6bf"
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/benchmark-sessions/integration",
-    "base_sha": "2f57d889dcb85e2918eb81cbb7363547a3cd9668",
+    "base_sha": "665a1fa4ebba755f3ad37607122668d10fb495d2",
     "base_branch": "main"
   }
 }
