@@ -49,10 +49,10 @@
       "spec_hash": "e988997cc84752ba"
     },
     "4.1_validator-sampling-wiring": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "d03aea204eadd4e8"
+      "spec_hash": "53a55b321dce66d0"
     },
     "5.1_evidence-docs": {
       "status": "pending",
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/jev-measured-evidence/integration",
-    "base_sha": "79e21bddbabccf037dca792ae309f91a4fb01fe7",
+    "base_sha": "2c8cac5d51a56f90bfe5fde3c0a04da40d35d01f",
     "base_branch": "main"
   }
 }
