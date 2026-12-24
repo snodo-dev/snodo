@@ -6,9 +6,18 @@ import {
   type ThreadMessageLike,
 } from "@assistant-ui/react";
 import {
+  createChatState,
+  eventBelongsToSession,
+  mergePermissions,
+  orderMessages,
+  overlayText,
+  reduceEvent,
+  type ChatState,
+  type DeltaOverlay,
+} from "@snodo/dispatch-core";
+import {
   ChatApiClient,
   DEFAULT_MESSAGE_LIMIT,
-  normalizePermission,
   type AssistantMessage,
   type ChatEvent,
   type ConnectionState,
@@ -16,9 +25,7 @@ import {
   type MessageError,
   type Part,
   type PermissionDecision,
-  type PermissionRepliedData,
   type PermissionRequest,
-  type SessionDeltaData,
   type ToolPart,
 } from "./api";
 
@@ -36,13 +43,6 @@ export interface UseChatResult {
   error: string | null;
   agentInfo: AgentInfo | null;
 }
-
-interface DeltaEntry {
-  text: string;
-  reasoning: string;
-}
-
-type DeltaOverlay = Record<string, Record<string, DeltaEntry>>;
 
 type ThreadContentPart = Exclude<ThreadMessageLike["content"], string>[number];
 type ToolCallArgs = NonNullable<
@@ -154,40 +154,24 @@ function convertPart(part: Part): UiPart {
   return convertToolPart(part);
 }
 
-function overlayTextFor(
-  deltas: DeltaOverlay,
-  messageID: string,
-  kind: "text" | "reasoning",
-): string {
-  const entries = deltas[messageID];
-  if (!entries) {
-    return "";
-  }
-  return Object.keys(entries)
-    .map((ordinal) => ({ ordinal: Number(ordinal), entry: entries[ordinal] }))
-    .sort((a, b) => a.ordinal - b.ordinal)
-    .map(({ entry }) => entry[kind])
-    .join("");
-}
-
 function applyOverlay(
   content: UiPart[],
   kind: "text" | "reasoning",
-  overlayText: string,
+  overlay: string,
 ): UiPart[] {
-  if (overlayText.length === 0) {
+  if (overlay.length === 0) {
     return content;
   }
   const storedText = content
     .map((part) => (part.type === kind ? part.text : ""))
     .join("");
-  if (overlayText.length <= storedText.length) {
+  if (overlay.length <= storedText.length) {
     return content;
   }
   const replacement: UiPart =
     kind === "text"
-      ? { type: "text", text: overlayText }
-      : { type: "reasoning", text: overlayText };
+      ? { type: "text", text: overlay }
+      : { type: "reasoning", text: overlay };
   const result: UiPart[] = [];
   let replaced = false;
   for (const part of content) {
@@ -222,12 +206,12 @@ function toThreadMessage(
   content = applyOverlay(
     content,
     "text",
-    overlayTextFor(deltas, message.id, "text"),
+    overlayText(deltas, message.id, "text"),
   );
   content = applyOverlay(
     content,
     "reasoning",
-    overlayTextFor(deltas, message.id, "reasoning"),
+    overlayText(deltas, message.id, "reasoning"),
   );
 
   const fallback = fallbackMessageText(message);
@@ -312,53 +296,6 @@ function mergeAssistantRuns(messages: readonly ThreadMessageLike[]): ThreadMessa
   return merged;
 }
 
-function orderMessages(messages: readonly Message[]): Message[] {
-  return [...messages]
-    .sort((a, b) => a.time.created - b.time.created)
-    .slice(-DEFAULT_MESSAGE_LIMIT);
-}
-
-function mergePermissions(
-  permissions: readonly PermissionRequest[],
-): PermissionRequest[] {
-  const seen = new Set<string>();
-  const result: PermissionRequest[] = [];
-  for (const permission of permissions) {
-    if (seen.has(permission.id)) {
-      continue;
-    }
-    seen.add(permission.id);
-    result.push(permission);
-  }
-  return result;
-}
-
-function eventBelongsToSession(event: ChatEvent, sessionID: string): boolean {
-  const data = event.data;
-  if (data !== null && typeof data === "object" && "sessionID" in data) {
-    const eventSession = (data as { sessionID?: unknown }).sessionID;
-    if (typeof eventSession === "string" && eventSession !== sessionID) {
-      return false;
-    }
-  }
-  return true;
-}
-
-function shouldRefresh(eventType: string): boolean {
-  return (
-    eventType.startsWith("session.step.") ||
-    eventType.startsWith("session.tool.") ||
-    eventType.startsWith("session.text.end") ||
-    eventType.startsWith("session.reasoning.end") ||
-    eventType.startsWith("session.execution.") ||
-    eventType === "session.retry" ||
-    eventType.startsWith("session.retry.") ||
-    eventType === "session.inbox" ||
-    eventType.startsWith("session.inbox.") ||
-    eventType === "session.idle"
-  );
-}
-
 function appendMessageText(message: AppendMessage): string {
   return message.content
     .map((part) => (part.type === "text" ? part.text : ""))
@@ -389,20 +326,31 @@ export function useChat(
   const client = providedClient ?? defaultClient;
 
   const [messages, setMessages] = useState<Message[]>([]);
-  const [running, setRunning] = useState(false);
-  const [permissions, setPermissions] = useState<PermissionRequest[]>([]);
-  const [deltas, setDeltas] = useState<DeltaOverlay>({});
+  const [chatState, setChatState] = useState<ChatState>(createChatState);
   const [error, setError] = useState<string | null>(null);
 
   const sessionRef = useRef<string | null>(currentSession);
   const clientRef = useRef<ChatApiClient>(client);
   const subscribeRef = useRef<ChatEventSubscriber>(subscribe);
+  const chatStateRef = useRef<ChatState>(chatState);
   const generationRef = useRef(0);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   sessionRef.current = currentSession;
   clientRef.current = client;
   subscribeRef.current = subscribe;
+
+  const applyChatState = useCallback((next: ChatState): void => {
+    chatStateRef.current = next;
+    setChatState(next);
+  }, []);
+
+  const updateChatState = useCallback(
+    (change: (previous: ChatState) => ChatState): void => {
+      applyChatState(change(chatStateRef.current));
+    },
+    [applyChatState],
+  );
 
   const clearRefreshTimer = useCallback((): void => {
     if (refreshTimerRef.current !== null) {
@@ -422,7 +370,7 @@ export function useChat(
       if (generationRef.current !== generation || sessionRef.current !== target) {
         return;
       }
-      setMessages(orderMessages(loaded));
+      setMessages(orderMessages(loaded, DEFAULT_MESSAGE_LIMIT));
       setError(null);
     } catch (caught) {
       if (generationRef.current === generation && sessionRef.current === target) {
@@ -452,84 +400,13 @@ export function useChat(
       if (!eventBelongsToSession(event, target)) {
         return;
       }
-
-      if (event.type === "session.text.delta" || event.type === "session.reasoning.delta") {
-        const data = event.data as SessionDeltaData | null | undefined;
-        if (
-          data === null ||
-          data === undefined ||
-          typeof data.assistantMessageID !== "string" ||
-          typeof data.delta !== "string" ||
-          typeof data.ordinal !== "number"
-        ) {
-          return;
-        }
-        const messageID = data.assistantMessageID;
-        const ordinal = String(data.ordinal);
-        const delta = data.delta;
-        const kind = event.type === "session.text.delta" ? "text" : "reasoning";
-        setDeltas((previous) => {
-          const forMessage = previous[messageID] ?? {};
-          const existing = forMessage[ordinal] ?? { text: "", reasoning: "" };
-          return {
-            ...previous,
-            [messageID]: {
-              ...forMessage,
-              [ordinal]: {
-                text: existing.text + (kind === "text" ? delta : ""),
-                reasoning: existing.reasoning + (kind === "reasoning" ? delta : ""),
-              },
-            },
-          };
-        });
-        return;
-      }
-
-      if (event.type === "permission.asked") {
-        const request = normalizePermission(event.data);
-        if (request === null) {
-          return;
-        }
-        setPermissions((previous) => {
-          if (previous.some((item) => item.id === request.id)) {
-            return previous.map((item) => (item.id === request.id ? request : item));
-          }
-          return [...previous, request];
-        });
-        return;
-      }
-
-      if (event.type === "permission.replied") {
-        const data = event.data as PermissionRepliedData | null | undefined;
-        if (
-          data === null ||
-          data === undefined ||
-          typeof data.requestID !== "string"
-        ) {
-          return;
-        }
-        setPermissions((previous) =>
-          previous.filter((item) => item.id !== data.requestID),
-        );
-        return;
-      }
-
-      if (event.type === "session.execution.started") {
-        setRunning(true);
-      } else if (
-        event.type === "session.execution.succeeded" ||
-        event.type === "session.execution.failed" ||
-        event.type === "session.execution.interrupted" ||
-        event.type === "session.idle"
-      ) {
-        setRunning(false);
-      }
-
-      if (shouldRefresh(event.type)) {
+      const result = reduceEvent(chatStateRef.current, event, target);
+      applyChatState(result.state);
+      if (result.refresh) {
         scheduleRefresh(target);
       }
     },
-    [scheduleRefresh],
+    [applyChatState, scheduleRefresh],
   );
 
   useEffect(() => {
@@ -538,9 +415,7 @@ export function useChat(
     const generation = generationRef.current;
     clearRefreshTimer();
     setMessages([]);
-    setRunning(false);
-    setPermissions([]);
-    setDeltas({});
+    updateChatState(() => createChatState());
     setError(null);
 
     if (target !== null) {
@@ -555,7 +430,10 @@ export function useChat(
           if (!stillCurrent()) {
             return;
           }
-          setPermissions(mergePermissions(loaded));
+          updateChatState((previous) => ({
+            ...previous,
+            permissions: mergePermissions(loaded),
+          }));
         } catch (caught) {
           if (stillCurrent()) {
             setError(errorText(caught));
@@ -570,7 +448,7 @@ export function useChat(
       }
       clearRefreshTimer();
     };
-  }, [currentSession, client, clearRefreshTimer, loadHistory]);
+  }, [currentSession, client, clearRefreshTimer, loadHistory, updateChatState]);
 
   useEffect(() => {
     if (currentSession === null) {
@@ -651,9 +529,12 @@ export function useChat(
         if (sessionRef.current !== target) {
           return;
         }
-        setPermissions((previous) =>
-          previous.filter((item) => item.id !== requestId),
-        );
+        updateChatState((previous) => ({
+          ...previous,
+          permissions: previous.permissions.filter(
+            (item) => item.id !== requestId,
+          ),
+        }));
         setError(null);
       } catch (caught) {
         if (sessionRef.current === target) {
@@ -661,23 +542,26 @@ export function useChat(
         }
       }
     },
-    [currentSession],
+    [currentSession, updateChatState],
   );
 
   const displayMessages = useMemo(
-    () => mergeAssistantRuns(messages.map((message) => toThreadMessage(message, deltas))),
-    [messages, deltas],
+    () =>
+      mergeAssistantRuns(
+        messages.map((message) => toThreadMessage(message, chatState.deltas)),
+      ),
+    [messages, chatState.deltas],
   );
   const agentInfo = useMemo(() => latestAgentInfo(messages), [messages]);
 
   const runtime = useExternalStoreRuntime<ThreadMessageLike>({
     messages: displayMessages,
     convertMessage: (message) => message,
-    isRunning: running,
+    isRunning: chatState.running,
     isSendDisabled: readOnly,
     onNew: send,
     onCancel: stop,
   });
 
-  return { runtime, permissions, reply, error, agentInfo };
+  return { runtime, permissions: chatState.permissions, reply, error, agentInfo };
 }
