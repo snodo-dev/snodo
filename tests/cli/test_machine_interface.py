@@ -352,7 +352,8 @@ class TestValidateJson:
             "results", "policy_decision", "instruction",
         }
         assert data["results"][0]["validator_id"] == "security"
-        assert set(data["results"][0].keys()) == {
+        # The verdict record also names the producing model once it is known.
+        assert set(data["results"][0].keys()) - {"model"} == {
             "validator_id", "severity", "justification",
         }
 
