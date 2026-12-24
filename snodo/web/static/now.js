@@ -142,7 +142,9 @@
   }
 
   function taskRow(task, context) {
+    const superseded = task.superseded === true;
     const row = element("li", undefined, `now-task ${statusClass(task.status)}`);
+    if (superseded) row.classList.add("now-task-superseded");
     const key = `${context.project}:${task.task_id}`;
     if (selectedTaskKey === key) selectedTaskDetails = { task, context, key };
     const button = element("button", undefined, `now-task-button${selectedTaskKey === key ? " now-task-selected" : ""}`);
@@ -153,8 +155,9 @@
     const normalizedStatus = String(task.status || "pending").toLowerCase().replace(/[ _]+/g, "-");
     const failed = ["failed", "blocked", "errored"].includes(normalizedStatus);
     const running = ["running", "in-progress"].includes(normalizedStatus);
-    const iconStatus = task.status === "completed" ? "completed" : failed ? "failed" : running ? "running" : "pending";
-    button.append(element("span", task.status === "completed" ? "✓" : failed ? "×" : "", `now-task-mark now-task-icon-${iconStatus}`));
+    const iconStatus = superseded ? "superseded" : task.status === "completed" ? "completed" : failed ? "failed" : running ? "running" : "pending";
+    const mark = superseded ? "superseded" : task.status === "completed" ? "✓" : failed ? "×" : "";
+    button.append(element("span", mark, `now-task-mark now-task-icon-${iconStatus}`));
     const id = element("span", undefined, "now-task-id");
     id.title = task.task_id;
     const separator = task.task_id.indexOf("_");
@@ -272,6 +275,16 @@
     header.append(freshness);
     fragment.append(header);
 
+    const attentionStatuses = new Set(["failed", "blocked", "errored"]);
+    const attentionTasks = [];
+    for (const project of projects) {
+      for (const plan of project.plans || []) {
+        for (const [waveIndex, group] of (plan.wave_groups || []).entries()) {
+          for (const task of group.tasks || []) if (attentionStatuses.has(String(task.status).toLowerCase()) && !task.superseded) attentionTasks.push({ task, project: project.name, plan: plan.name, wave: waveIndex + 1, projectKey: `project:${project.name}`, planKey: `project:${project.name}:plan:${plan.name}`, waveKey: `project:${project.name}:plan:${plan.name}:wave:${group.id || waveIndex}` });
+        }
+      }
+      for (const task of project.outside_plan || []) if (attentionStatuses.has(String(task.status).toLowerCase()) && !task.superseded) attentionTasks.push({ task, project: project.name, plan: "Outside a plan", wave: null, projectKey: `project:${project.name}`, outsideKey: `project:${project.name}:outside` });
+    }
     const counts = element("div", undefined, "now-counts");
     const tile = (label, value, detail, unavailable = false) => {
       const item = element("div", undefined, "now-count");
@@ -289,9 +302,9 @@
     for (const [status, count] of Object.entries((counters.tasks && counters.tasks.by_status) || {})) {
       taskDetail.append(element("span", `${status} ${count}`, `now-status-detail ${statusClass(status)}`));
     }
-    const attentionStatuses = new Set(["failed", "blocked", "errored"]);
-    const taskCounts = (counters.tasks && counters.tasks.by_status) || {};
-    const hasAttentionCount = Object.entries(taskCounts).some(([status, count]) => attentionStatuses.has(status.toLowerCase()) && Number(count) > 0);
+    const supersededCount = Number((counters.tasks && counters.tasks.superseded) || 0);
+    if (supersededCount > 0) taskDetail.append(element("span", `superseded ${supersededCount}`, "now-status-detail now-status-superseded"));
+    const hasAttentionCount = attentionTasks.length > 0;
     const tasksTile = element("div", undefined, `now-count${hasAttentionCount ? " now-count-attention" : ""}`);
     tasksTile.append(element("span", "Tasks", "now-count-label"));
     tasksTile.append(element("strong", String((counters.tasks && counters.tasks.count) ?? 0), "now-count-number"));
@@ -302,15 +315,6 @@
     tile("Recons", recons ? recons.count : null, reconDetail, recons == null);
     tile("Commits", counters.commits, undefined, counters.commits == null);
     fragment.append(counts);
-    const attentionTasks = [];
-    for (const project of projects) {
-      for (const plan of project.plans || []) {
-        for (const [waveIndex, group] of (plan.wave_groups || []).entries()) {
-          for (const task of group.tasks || []) if (attentionStatuses.has(String(task.status).toLowerCase())) attentionTasks.push({ task, project: project.name, plan: plan.name, wave: waveIndex + 1, projectKey: `project:${project.name}`, planKey: `project:${project.name}:plan:${plan.name}`, waveKey: `project:${project.name}:plan:${plan.name}:wave:${group.id || waveIndex}` });
-        }
-      }
-      for (const task of project.outside_plan || []) if (attentionStatuses.has(String(task.status).toLowerCase())) attentionTasks.push({ task, project: project.name, plan: "Outside a plan", wave: null, projectKey: `project:${project.name}`, outsideKey: `project:${project.name}:outside` });
-    }
     if (attentionTasks.length) {
       const first = attentionTasks[0];
       const strip = element("div", undefined, "now-attention-strip");

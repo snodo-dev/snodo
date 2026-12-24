@@ -138,3 +138,13 @@ def test_now_spec_markdown_elements_are_typeset_with_theme_tokens() -> None:
     assert "var(--border)" in css
     assert "var(--surface)" in css
     assert "color-mix(in srgb" in css
+
+
+def test_now_superseded_rows_and_count_use_muted_styles() -> None:
+    css = STYLESHEET.read_text(encoding="utf-8")
+    assert ".now-task-superseded { opacity:" in css
+    assert ".now-task-superseded .now-task-icon-superseded" in css
+    assert ".now-task-superseded .now-status" in css
+    assert ".now-status-superseded" in css
+    assert "var(--muted)" in css
+    assert "@media (max-width: 640px) { .now-task-superseded .now-task-button" in css

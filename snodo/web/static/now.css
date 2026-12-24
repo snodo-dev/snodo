@@ -257,3 +257,11 @@
 .now-plan-graph-note { color: var(--red); font-size: 0.75rem; }
 
 .now-plan-open { text-decoration: none; }
+
+/* Superseded task rows stay visible but muted and show a word instead of a mark. */
+.now-task-superseded { opacity: 0.62; }
+.now-task-superseded .now-task-button { grid-template-columns: auto minmax(0, 1fr) auto 4rem; }
+.now-task-superseded .now-task-icon-superseded { width: auto; height: auto; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-family: var(--mono); font-size: 0.62rem; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+.now-task-superseded .now-status { color: var(--muted); background: color-mix(in srgb, var(--muted) 14%, var(--surface)); }
+.now-status-detail.now-status-superseded, .now-status-superseded, .now-superseded-detail { color: var(--muted); }
+@media (max-width: 640px) { .now-task-superseded .now-task-button { grid-template-columns: auto minmax(0, 1fr) auto; } }

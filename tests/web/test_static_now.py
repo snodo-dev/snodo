@@ -164,6 +164,32 @@ def test_now_attention_state_is_derived_from_current_data() -> None:
     assert 'attentionStatuses.has(String(task.status).toLowerCase())' in source
 
 
+def test_now_attention_strip_and_tile_skip_superseded_rows() -> None:
+    source = SCRIPT.read_text(encoding="utf-8")
+
+    assert source.count('attentionStatuses.has(String(task.status).toLowerCase()) && !task.superseded') == 2
+    assert 'const hasAttentionCount = attentionTasks.length > 0;' in source
+    assert source.index('const attentionTasks = [];') < source.index('const hasAttentionCount =')
+
+
+def test_now_superseded_row_is_muted_and_replaces_failed_mark() -> None:
+    source = SCRIPT.read_text(encoding="utf-8")
+
+    assert 'const superseded = task.superseded === true;' in source
+    assert 'if (superseded) row.classList.add("now-task-superseded");' in source
+    assert 'const iconStatus = superseded ? "superseded" :' in source
+    assert 'const mark = superseded ? "superseded" :' in source
+    assert '""' in source
+    assert '×' in source
+
+
+def test_now_tile_shows_superseded_count_only_when_above_zero() -> None:
+    source = SCRIPT.read_text(encoding="utf-8")
+
+    assert 'const supersededCount = Number((counters.tasks && counters.tasks.superseded) || 0);' in source
+    assert 'if (supersededCount > 0) taskDetail.append(element("span", `superseded ${supersededCount}`, "now-status-detail now-status-superseded"));' in source
+
+
 def test_now_fleet_and_plan_rows_render_summary_segments_chip_and_age() -> None:
     source = SCRIPT.read_text(encoding="utf-8")
 
