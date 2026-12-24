@@ -13,6 +13,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Repeat `--context-tokens` to measure several context sizes, each cold then cache-warm, in one table; JSON is unchanged except for a `context_tokens` field on samples from a context run. Fixes #2144, #2147, #2148.
 - `snodo models --benchmark` shows live progress for multi-size runs: the fixed-width table header appears when the first call starts, and each row appears as its call finishes. `--json` output is unchanged and still prints once at the end. Fixes #2149, #2150, #2151, #2152, #2153.
 - `snodo models --benchmark` accepts a comma separated list of models and prints every model and context size in one live table with a Model column. Fixes #2154, #2155, #2156, #2157, #2158, #2159, #2160, #2161, #2162.
+- The Usage view keeps its cache hit rate between 0 and 100 percent, shows an estimated cost priced from models.dev rates when a call has no recorded cost, drops empty columns and the first token column, and attributes plan task usage to the coding model. Fixes #2163, #2165, #2166, #2167, #2168, #2169, #2170, #2171.
 
 
 ## [0.39.3] — 2026-12-23
