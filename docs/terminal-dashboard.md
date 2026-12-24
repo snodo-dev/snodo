@@ -96,17 +96,21 @@ return to the same row.
 
 Stats summarizes recorded model usage for a selectable 7-, 30-, or 90-day window;
 press `w` to cycle through 7, 30, and 90 days. The headline shows calls, input
-and output tokens, cache hit rate, and cost. **Daily tokens** charts input and
-output tokens per day. **By model** is an aligned table. **Calls** is the number
-of model calls; **Input** and **Output** are their respective token totals;
-**Cache hit** is the share of input tokens served from cache, normalized across
-providers; **Tokens/s** is output-token throughput; **Avg call** is average call
-duration; **First token** is time to first token and shows a dash because it is
-not recorded for normal model calls; **Cost** is recorded cost; **Landed** is
-the number of landed tasks attributed to that model from coder records; and
-**First try** is the share of those landed tasks completed without a send-back.
-Tasks without a coder record are left out of **Landed** and **First try** and are
-included in the table's unattributed-task note.
+and output tokens, cache hit rate, and estimated cost. **Daily tokens** charts
+input and output tokens per day. **By model** is an aligned table. **Calls** is
+the number of model calls; **Input** and **Output** are their respective token
+totals; **Cache hit** is the share of input tokens served from cache, normalized
+across providers and always between 0 and 100 percent; **Tokens/s** is
+output-token throughput; **Avg call** is average call duration; **Est. cost**
+keeps the recorded cost of calls that have a positive one and prices all other
+calls from models.dev rates, trying OpenRouter entries first and using a best
+fit match when the model name is not an exact catalog id. Pricing reads the
+locally cached catalog only, and calls it cannot price add nothing; **Landed**
+is the number of completed plan tasks attributed to that model from coder
+records; and **First try** is the share of those landed tasks completed without
+a send-back. Columns with no data are hidden. Tasks without a coder record are
+left out of **Landed** and **First try** and are included in the table's
+unattributed-task note.
 
 ## Config
 
