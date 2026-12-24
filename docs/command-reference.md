@@ -339,9 +339,9 @@ are used as described above. See [CLI recon](decompose-and-recon.md#cli-recon).
 | `snodo job logs` | `<job_id>`, `--stream`/`-s`, `--tail`/`-n`, `--watch`/`-w` |
 | `snodo job wait` | `<job_id>`, `--timeout`/`-t` |
 | `snodo job cancel` | `<job_id>` |
-| `snodo job archive` | `--days`, `--yes`/`-y` |
+| `snodo job archive` | `[<job_id>...]`, `--days`, `--yes`/`-y` (for example, `snodo job archive j_abc123`) |
 | `snodo job prune` | `--days`, `--yes`/`-y` |
-| `snodo job unarchive` | `--days`, `--yes`/`-y` |
+| `snodo job unarchive` | `[<job_id>...]`, `--days`, `--yes`/`-y` (for example, `snodo job unarchive j_abc123`) |
 | `snodo job retry` | `<job_id>`, `[description]`, `--replace-spec` |
 | `snodo task list` | — |
 | `snodo task show` | `<task_id>`, `--diff`, `--max-diff-lines`, `--json` |
@@ -360,6 +360,8 @@ are used as described above. See [CLI recon](decompose-and-recon.md#cli-recon).
 | `snodo agent reset` | `<agent_id>` |
 | `snodo agent rotate` | `<agent_id>` |
 | `snodo dashboard` | `--web`/`--cli` (default `--cli`), `--port` (web only; default first free port from 44331), repeatable `--root PATH` (web only; project scan root), `--projects PATH,...` (explicit comma-separated project directories for web or CLI), `--json` (print a versioned snapshot; incompatible with web options and `--projects`) |
+
+`snodo job archive` accepts zero or more job IDs. With job IDs it archives those jobs regardless of age; running or queued jobs are refused, and an unknown ID archives nothing in that call. Without job IDs it archives terminal jobs older than `--days`. `snodo job unarchive` also accepts job IDs; with them it restores those jobs regardless of the `--days` window, and without them it restores jobs archived within `--days`. An archived job leaves the dashboard and the usage views until it is restored.
 
 `snodo logs <id> --json` emits the `snodo.logs.v1` object for recon (`rec_...`) and job (`j_...`) IDs, including plan-run jobs resolved as jobs. It cannot be combined with `--watch`; task IDs and unresolved plan names do not have a JSON payload. See the [machine interface page](machine-interface.md#snodo-logs-id-json) for the exact fields.
 
