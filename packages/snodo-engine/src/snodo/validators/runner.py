@@ -95,6 +95,29 @@ def extract_cited_indices(justification: str, total_criteria: int) -> List[int]:
     return sorted(list(cited))
 
 
+def _context_model(context: Any) -> Optional[str]:
+    """The effective model bound to *context*, or None when unknown."""
+    model = getattr(context, "model", None)
+    return model if isinstance(model, str) and model else None
+
+
+def _with_model(result: Any, model: Optional[str]) -> Any:
+    """Stamp the effective *model* on a fresh result.
+
+    A reused verdict keeps whatever model information it already carries and
+    gains none, so its record shape is unchanged. A missing model leaves the
+    result untouched (absent means unknown).
+    """
+    if (result is None or not isinstance(model, str) or not model
+            or getattr(result, "reused", False)):
+        return result
+    try:
+        result.model = model
+    except Exception:  # noqa: BLE001 — a test double may refuse assignment
+        return result
+    return result
+
+
 def enrich_result_with_criteria(
     result: ValidatorResult, criteria: Optional[List[str]]
 ) -> ValidatorResult:
@@ -143,6 +166,7 @@ def enrich_result_with_criteria(
         cache_provenance=getattr(result, "cache_provenance", None),
         cacheable=getattr(result, "cacheable", True),
         read_set=getattr(result, "read_set", None),
+        model=getattr(result, "model", None),
     )
 
 
@@ -398,7 +422,9 @@ def dispatch_validator(
             logger.debug("Verdict cache lookup failed (judging fresh): %s", e)
             key = None
 
-    result = _evaluate_validator(v, context, reg)
+    result = _with_model(
+        _evaluate_validator(v, context, reg), _context_model(context)
+    )
 
     read_set_required = _uses_replayable_workspace_reads(v, context)
     if (cache is not None and key is not None and _is_cacheable_verdict(result)
@@ -452,6 +478,7 @@ def _evaluate_validator_once(
                 severity="blocker",
                 justification=f"Validator error ({type(e).__name__}): {e}",
                 error=True,
+                model=_context_model(context),
             )
         return enrich_result_with_criteria(result, v.criteria)
 
@@ -473,6 +500,7 @@ def _evaluate_validator_once(
                 severity="blocker",
                 justification=f"LLM validation failed ({type(e).__name__}): {e}",
                 error=True,
+                model=_context_model(context),
             )
         return enrich_result_with_criteria(result, v.criteria)
 
@@ -482,6 +510,7 @@ def _evaluate_validator_once(
             severity="blocker",
             justification=f"LLM unavailable for {v.validator_type} validation",
             error=True,
+            model=_context_model(context),
         )
         return enrich_result_with_criteria(result, v.criteria)
 
@@ -489,6 +518,7 @@ def _evaluate_validator_once(
         validator_id=v.validator_id,
         severity="warn",
         justification=f"No criteria configured for {v.validator_type} — nothing to evaluate",
+        model=_context_model(context),
     )
     return enrich_result_with_criteria(result, v.criteria)
 
@@ -517,6 +547,7 @@ def _completion_binding_error(validator: Validator, model: str) -> ValidatorResu
         validator_id=validator.validator_id, severity="blocker",
         justification=(f"Validator {validator.validator_id} could not bind model {model}: "
                        "shared completion function cannot be rebound"), error=True,
+        model=model,
     )
 
 
@@ -799,7 +830,8 @@ def run_validators(
             progress_sink(f"    {v.validator_id}: started{model_suffix}")
         with started_lock:
             started_at[v.validator_id] = time.monotonic()
-        return dispatch_fn(v, ctx, reg)
+        result = dispatch_fn(v, ctx, reg)
+        return _with_model(result, _context_model(ctx))
 
     # Acceptance must be able to cite independent execution evidence. Run it
     # after the other post-execute validators have produced their results.
@@ -862,11 +894,13 @@ def run_validators(
                         vid, type(e).__name__, e,
                         exc_info=True,
                     )
+                    v_obj = next((v for v in validators if v.validator_id == vid), None)
                     result = ValidatorResult(
                         validator_id=vid,
                         severity="blocker",
                         justification=f"Validator error ({type(e).__name__}): {e}",
                         error=True,
+                        model=effective_validator_model(v_obj) if v_obj else None,
                     )
                 if progress_sink is not None:
                     progress_sink(f"    {vid}: finished")
@@ -896,6 +930,7 @@ def run_validators(
                             tool_access_missing=missing_access,
                             reused=getattr(result, "reused", False),
                             cache_provenance=getattr(result, "cache_provenance", None),
+                            model=getattr(result, "model", None),
                         )
                     tool_access_refusal = (
                         isinstance(missing_access, dict)
@@ -920,6 +955,7 @@ def run_validators(
                             severity_original=original_severity,
                             reused=getattr(result, "reused", False),
                             cache_provenance=getattr(result, "cache_provenance", None),
+                            model=getattr(result, "model", None),
                         )
                         if audit_log is not None:
                             _cap_data = {
@@ -950,6 +986,7 @@ def run_validators(
                                 severity_original=original_severity,
                                 reused=getattr(result, "reused", False),
                                 cache_provenance=getattr(result, "cache_provenance", None),
+                                model=getattr(result, "model", None),
                             )
                             cap_originals[result.validator_id] = original_severity
                             if audit_log is not None:
@@ -993,7 +1030,8 @@ def run_validators(
             result = dispatch_fn(v, ctx, reg)
         except Exception as e:  # noqa: BLE001
             logger.warning("Validator %s failed outside the dispatch boundary: %s: %s", v.validator_id, type(e).__name__, e, exc_info=True)
-            result = ValidatorResult(validator_id=v.validator_id, severity="blocker", justification=f"Validator error ({type(e).__name__}): {e}", error=True)
+            result = ValidatorResult(validator_id=v.validator_id, severity="blocker", justification=f"Validator error ({type(e).__name__}): {e}", error=True, model=effective_model)
+        result = _with_model(result, effective_model)
         if result is not None:
             if (
                 v.severity_cap is not None
@@ -1012,6 +1050,7 @@ def run_validators(
                         severity_original=original_severity,
                         reused=getattr(result, "reused", False),
                         cache_provenance=getattr(result, "cache_provenance", None),
+                        model=getattr(result, "model", None),
                     )
                     cap_originals[result.validator_id] = original_severity
             if verdict_sink is not None:
