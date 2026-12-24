@@ -1,7 +1,17 @@
+import random
+
 import httpx
 import pytest
 
-from snodo_validator_tool_jev.selector import choose_model
+from snodo_validator_tool_jev.selector import (
+    ModelChoice,
+    choose_model,
+    sample_choice,
+)
+
+
+def _rng(seed):
+    return random.Random(seed)  # noqa: S311 — deterministic sampling tests, not security
 
 
 class Response:
@@ -201,3 +211,145 @@ def test_unresolvable_provider_warns_without_leaking_secret(monkeypatch):
     assert result.model == "first" and result.decided_by == "default"
     assert "typesafe" in warnings[0]
     assert "private-secret" not in warnings[0] and "environment-secret" not in warnings[0]
+
+
+def _choice(model="a", probabilities=None, decided_by="jev", probability=0.5):
+    if probabilities is not None and probability == 0.5:
+        probability = probabilities.get(model)
+    return ModelChoice(model, decided_by, probability, "", probabilities)
+
+
+def test_temperature_zero_returns_top_pick_unchanged_and_not_sampled():
+    choice = _choice("a", {"a": 0.6, "b": 0.4})
+    model, info = sample_choice(choice, ["a", "b"], 0, None, _rng(1))
+    assert model == "a"
+    assert info.sampled is False
+    assert info.temperature == 0
+    assert info.probability == 0.6
+    assert info.top_model == "a"
+
+
+@pytest.mark.parametrize("temperature", [None, 0.0, -1.0])
+def test_none_or_non_positive_temperature_passes_through(temperature):
+    choice = _choice("b", {"a": 0.6, "b": 0.4})
+    model, info = sample_choice(choice, ["a", "b"], temperature, None, _rng(1))
+    if temperature is None:
+        assert model == "b"
+        assert info.probability == 0.4
+    else:
+        assert model == "a"
+        assert info.probability == 0.6
+    assert info.sampled is False
+    assert info.top_model == "a"
+
+
+def test_none_temperature_passes_through():
+    choice = _choice("b", {"a": 0.6, "b": 0.4})
+    model, info = sample_choice(choice, ["a", "b"], None, None, _rng(1))
+    assert model == "b"
+    assert info.sampled is False
+    assert info.probability == 0.4
+    assert info.top_model == "a"
+
+
+def test_non_positive_temperature_returns_top_pick():
+    choice = _choice("b", {"a": 0.6, "b": 0.4})
+    model, info = sample_choice(choice, ["a", "b"], 0.0, None, _rng(1))
+    assert model == "a"
+    assert info.sampled is False
+    assert info.probability == 0.6
+    assert info.top_model == "a"
+
+
+def test_choice_without_probabilities_passes_through():
+    choice = ModelChoice("a", "jev", None, "")
+    model, info = sample_choice(choice, ["a", "b"], 1.0, None, _rng(1))
+    assert model == "a"
+    assert info.sampled is False
+    assert info.top_model == "a"
+
+
+def test_default_decided_choice_passes_through():
+    choice = _choice("a", {"a": 0.1, "b": 0.9}, decided_by="default")
+    model, info = sample_choice(choice, ["a", "b"], 1.0, None, _rng(1))
+    assert model == "a"
+    assert info.sampled is False
+    assert info.top_model == "b"
+
+
+def test_seeded_generator_gives_fixed_result():
+    choice = _choice("a", {"a": 0.5, "b": 0.3, "c": 0.2})
+    rng = _rng(123)
+    sequence = [sample_choice(choice, ["a", "b", "c"], 1.0, None, rng)[0] for _ in range(20)]
+    again = _rng(123)
+    repeated = [sample_choice(choice, ["a", "b", "c"], 1.0, None, again)[0] for _ in range(20)]
+    first, _ = sample_choice(choice, ["a", "b", "c"], 1.0, None, _rng(123))
+    assert sequence == repeated
+    assert first == sequence[0]
+
+
+def _shares(choice, candidates, temperature, floors, draws=6000, seed=7):
+    rng = _rng(seed)
+    counts = {candidate: 0 for candidate in candidates}
+    for _ in range(draws):
+        model, info = sample_choice(choice, candidates, temperature, floors, rng)
+        assert model in candidates
+        assert info.sampled
+        counts[model] += 1
+    return {candidate: count / draws for candidate, count in counts.items()}
+
+
+def test_temperature_one_follows_jev_probabilities():
+    probabilities = {"a": 0.5, "b": 0.3, "c": 0.2}
+    shares = _shares(_choice("a", probabilities), list(probabilities), 1.0, None)
+    for candidate, expected in probabilities.items():
+        assert abs(shares[candidate] - expected) < 0.025
+
+
+def test_low_temperature_sharpens_and_high_temperature_flattens():
+    choice = _choice("a", {"a": 0.5, "b": 0.3, "c": 0.2})
+    cold = _shares(choice, ["a", "b", "c"], 0.2, None, draws=3000)
+    warm = _shares(choice, ["a", "b", "c"], 1.0, None, draws=3000)
+    hot = _shares(choice, ["a", "b", "c"], 5.0, None, draws=3000)
+    assert cold["a"] > warm["a"] > hot["a"] > 0.30
+    assert cold["a"] > 0.85
+    assert max(hot.values()) - min(hot.values()) < max(warm.values()) - min(warm.values())
+
+
+def test_floors_lift_thin_candidate_to_minimum_share():
+    choice = _choice("a", {"a": 0.9, "b": 0.1})
+    rng = _rng(5)
+    floor = 0.3
+    b_draws = 0
+    for _ in range(5000):
+        model, info = sample_choice(choice, ["a", "b"], 1.0, {"b": floor}, rng)
+        if model == "b":
+            b_draws += 1
+            assert abs(info.probability - floor) < 1e-9
+    assert abs(b_draws / 5000 - floor) < 0.025
+    empty = _shares(choice, ["a", "b"], 1.0, {}, draws=2000)
+    assert abs(empty["b"] - 0.1) < 0.025
+
+
+def test_result_never_falls_outside_candidates():
+    choice = _choice("a", {"a": 0.4, "b": 0.3, "c": 0.2, "outside": 0.1})
+    rng = _rng(11)
+    for _ in range(1000):
+        model, _ = sample_choice(choice, ["a", "b"], 1.0, {"b": 0.4}, rng)
+        assert model in {"a", "b"}
+
+
+def test_zero_weights_fall_back_to_top_pick():
+    choice = _choice("a", {"a": 0.0, "b": 0.0})
+    model, info = sample_choice(choice, ["a", "b"], 1.0, None, _rng(1))
+    assert model == "a"
+    assert info.sampled is False
+    assert info.top_model == "a"
+    assert info.probability is None
+
+
+def test_probabilities_without_matching_candidates_fall_back_inside_candidates():
+    choice = _choice("c", {"c": 0.9, "other": 0.1})
+    model, info = sample_choice(choice, ["a", "b"], 1.0, None, _rng(1))
+    assert model == "a"
+    assert info.sampled is False
