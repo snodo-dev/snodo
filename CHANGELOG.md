@@ -21,6 +21,11 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - `model_selection` accepts `temperature` (0 to 2, default 0), `min_share` (0 to 0.5, default 0) and `evidence_window_hours` (0 to 168, default 3), and validator picks with `temperature` above 0 are sampled from Jev's probabilities. Fixes #2183, #2186, #2191.
 - With `temperature` above 0 the validation shadow log records `sampled`, `temperature` and `jev_argmax`. Fixes #2189.
 - The model selection documentation describes measured validator evidence, the new keys and sampling. Fixes #2192, #2193.
+- A newer job with the same identity marks older terminal jobs superseded: ticket jobs match on task id within their plan, plan runs on plan name and queue runs on queue names. Fixes #2194.
+- `snodo job archive` and `snodo job unarchive` accept explicit job ids, archiving or restoring them regardless of the age window; archive refuses running or queued jobs, and an archived job leaves the dashboard and usage views until restored. Fixes #2195.
+- The Now payload marks superseded jobs with `superseded: true` and leaves them out of the attention counts while reporting them in `counters.tasks.superseded`. Fixes #2197.
+- The Now tab shows superseded task rows muted with a superseded label and leaves them out of the attention strip and Tasks tile attention styling. Fixes #2199.
+- The command reference and web dashboard documentation describe job archive and unarchive by id, the Now attention strip and superseded jobs. Fixes #2196, #2198, #2200.
 
 
 ## [0.39.3] — 2026-12-23
