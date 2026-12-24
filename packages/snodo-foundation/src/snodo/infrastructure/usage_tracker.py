@@ -343,7 +343,13 @@ def _persist_usage(job_id: str, record: dict) -> None:
 
 
 def _persist_task_usage(task_id: str, record: dict) -> None:
-    """Append a usage record to the task's state.json usage list."""
+    """Append a usage record to the task's state.json usage list.
+
+    Ad-hoc task ids (``task_...``) keep creating their task state as before.
+    Other id forms (plan ticket ids such as ``1.1_example``) persist only
+    when a task state already exists for them, so an id that never had a
+    task directory cannot leave a stray one behind.
+    """
     project_root = _find_project_root()
     if not project_root:
         return
@@ -352,6 +358,8 @@ def _persist_task_usage(task_id: str, record: dict) -> None:
         return
     tasks_dir = Path(project_root) / ".snodo" / "tasks"
     task_dir = tasks_dir / task_id
+    if not task_id.startswith("task_") and not (task_dir / "state.json").is_file():
+        return
     _append_usage(task_dir, record, task_id=task_id)
 
 
@@ -500,7 +508,7 @@ def record_inplace_coder_run(
     # Resolve job / task ids: prefer explicit arguments, fall back to job env var.
     resolved_job_id = job_id or os.environ.get("SNODO_JOB_ID") or ""
     resolved_task_id = task_id or ""
-    if resolved_task_id.startswith("task_"):
+    if resolved_task_id and resolved_task_id != "unknown":
         record.setdefault("task_id", resolved_task_id)
     if resolved_job_id.startswith("j_"):
         record["job_id"] = resolved_job_id
@@ -520,7 +528,7 @@ def record_inplace_coder_run(
                 resolved_job_id, e,
             )
 
-    if resolved_task_id.startswith("task_"):
+    if resolved_task_id and resolved_task_id != "unknown":
         try:
             _persist_task_usage(resolved_task_id, record)
         except Exception as e:

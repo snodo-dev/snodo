@@ -292,10 +292,62 @@ class TestInPlaceCoderAttribution:
         rec = job_state["usage"][0]
         assert rec["coder"] == "custom-coder"
         assert rec["model"] == ""
+        assert rec["task_id"] == task_id
         assert rec["measured"] == ["duration_ms"]  # model omitted when empty
         assert rec["duration_ms"] == 123.45
         assert rec["cost"] is None
         assert "elapsed_ms" not in rec
+        task_state = json.loads((project_root / ".snodo" / "tasks" / task_id / "state.json").read_text())
+        assert task_state["usage"][0]["task_id"] == task_id
+
+    def test_plan_style_task_id_is_recorded_on_coder_row(self, tmp_path: Path, monkeypatch):
+        """A plan ticket id like 1.1_example lands on the coder row and task state."""
+        project_root = tmp_path
+        job_id = "j_plan_ticket_01"
+        task_id = "1.1_example"
+        _setup_job_dir(project_root, job_id)
+        task_dir = _setup_task_dir(project_root, task_id)
+        monkeypatch.setenv("SNODO_PROJECT_ROOT", str(project_root))
+
+        record_inplace_coder_run(
+            coder="opencode-cli",
+            model="claude-sonnet-4-5",
+            duration_ms=50.0,
+            job_id=job_id,
+            task_id=task_id,
+        )
+
+        job_row = json.loads(
+            (project_root / ".snodo" / "jobs" / job_id / "state.json").read_text()
+        )["usage"][0]
+        assert job_row["role"] == "coder"
+        assert job_row["task_id"] == task_id
+        task_row = json.loads((task_dir / "state.json").read_text())["usage"][0]
+        assert task_row["task_id"] == task_id
+
+    def test_plan_style_task_id_without_task_state_leaves_no_stray_directory(
+        self, tmp_path: Path, monkeypatch
+    ):
+        """A plan id with no task state is kept on the job row without creating a directory."""
+        project_root = tmp_path
+        job_id = "j_plan_ticket_02"
+        task_id = "2.2_without_state"
+        _setup_job_dir(project_root, job_id)
+        monkeypatch.setenv("SNODO_PROJECT_ROOT", str(project_root))
+
+        record_inplace_coder_run(
+            coder="opencode-cli",
+            model="claude-sonnet-4-5",
+            duration_ms=50.0,
+            job_id=job_id,
+            task_id=task_id,
+        )
+
+        job_row = json.loads(
+            (project_root / ".snodo" / "jobs" / job_id / "state.json").read_text()
+        )["usage"][0]
+        assert job_row["task_id"] == task_id
+        assert not (project_root / ".snodo" / "tasks" / task_id).exists()
 
 
 

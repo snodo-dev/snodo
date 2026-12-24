@@ -96,6 +96,32 @@ def test_landed_attribution_matches_plan_qualified_job_records(tmp_path, monkeyp
     assert result["notes"][1].startswith("1 landed tasks")
 
 
+def test_landed_plan_style_task_attributed_to_inplace_coder(tmp_path):
+    plan_status = tmp_path / ".snodo/plans/p/status.json"
+    plan_status.parent.mkdir(parents=True)
+    plan_status.write_text(json.dumps({"tasks": {
+        "1.1_example": "completed",
+        "2.2_uncoded": "completed",
+    }}))
+    for task_id in ("1.1_example", "2.2_uncoded"):
+        _write(tmp_path, "tasks", task_id, {
+            "task_id": task_id,
+            "completed_at": NOW.isoformat(),
+            "halt": {"attempts": {"total": 1}},
+        })
+    _write(tmp_path, "jobs", "j-plan", {"usage": [
+        _record(task_id="1.1_example", model="claude-sonnet-4-5",
+                source="inplace_coder", coder="opencode-cli"),
+    ]})
+
+    result = model_stats(tmp_path, 1, NOW)
+    model = {row["model"]: row for row in result["models"]}["claude-sonnet-4-5"]
+    assert model["landed"] == 1
+    assert model["first_try_landed"] == 1
+    assert model["first_try_rate"] == 1
+    assert result["notes"][1].startswith("1 landed tasks")
+
+
 def test_malformed_input_and_merge(tmp_path):
     path = tmp_path / ".snodo/jobs/bad/state.json"
     path.parent.mkdir(parents=True)
