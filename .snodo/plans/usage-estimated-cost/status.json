@@ -19,7 +19,7 @@
       "spec_hash": "81a3c9aa9ecb7d64"
     },
     "2.1_estimated-cost-stats": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "948e53cfb96b7e05"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/usage-estimated-cost/integration",
-    "base_sha": "4ea2c7f723c8954f5d8d4403123cafe0cd1512c7",
+    "base_sha": "3fe886bfc59ab414a0dd6d7470a49ed180ae3aaa",
     "base_branch": "main"
   }
 }
