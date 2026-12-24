@@ -14,6 +14,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - `snodo models --benchmark` shows live progress for multi-size runs: the fixed-width table header appears when the first call starts, and each row appears as its call finishes. `--json` output is unchanged and still prints once at the end. Fixes #2149, #2150, #2151, #2152, #2153.
 - `snodo models --benchmark` accepts a comma separated list of models and prints every model and context size in one live table with a Model column. Fixes #2154, #2155, #2156, #2157, #2158, #2159, #2160, #2161, #2162.
 - The Usage view keeps its cache hit rate between 0 and 100 percent, shows an estimated cost priced from models.dev rates when a call has no recorded cost, drops empty columns and the first token column, and attributes plan task usage to the coding model. Fixes #2163, #2165, #2166, #2167, #2168, #2169, #2170, #2171.
+- `snodo models --benchmark` accepts `--parallel-sessions N` (1 to 10) to run simultaneous sessions per model and context size, and `--mixed-sessions` to run all listed models at the same time under that limit, with Sess and Total columns. Fixes #2172, #2173, #2174, #2175, #2176, #2177, #2178, #2179, #2180, #2181, #2182.
 
 
 ## [0.39.3] — 2026-12-23
