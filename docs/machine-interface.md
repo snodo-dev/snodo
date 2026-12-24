@@ -433,10 +433,15 @@ to combine runs retain the individual `samples`.
 | `succeeded_runs` | int | calls that returned a measurement |
 | `samples` | array | one `{run, ok, ...metrics}` object per attempt; failures have `error` |
 | `statistics` | object | successful-sample-only median and mean for first-token and throughput metrics |
+| `sessions` | int (optional) | parallel session count when `--parallel-sessions` is above 1 |
 
 Each successful sample preserves `output_tokens`, `prompt_tokens`,
 `counts_basis`, `time_to_first_token`, `wall_seconds`, `decode_tok_per_sec`,
-and `overall_tok_per_sec`. `--json` without `--benchmark` therefore has the
+and `overall_tok_per_sec`. When parallel sessions are used, the payload adds
+top-level `sessions`, and every sample, successful or failed, also carries
+`session` (the 1-based session number) and `sessions` (the session count). In a
+multi-model payload, each entry in `models` has this shape and its own
+`sessions` field. `--json` without `--benchmark` therefore has the
 separate listing or stats schema above; it never mixes those payloads with a
 benchmark result.
 

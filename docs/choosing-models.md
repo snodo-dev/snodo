@@ -42,9 +42,18 @@ Context  Cache  TTFT   Decode  Overall
          warm   0.38s  80.1    74.3 t/s
 ```
 
-For context runs, `--json` samples also carry `context_tokens`; the benchmark JSON schema remains `snodo.models-benchmark.v1`. The machine-interface field list is documented separately in [machine interface](machine-interface.md) and will be updated in a follow-up.
+For context runs, `--json` samples also carry `context_tokens`; the benchmark JSON schema remains `snodo.models-benchmark.v1`. The machine-interface field list is documented separately in [machine interface](machine-interface.md).
 
 Benchmark several models in one command by passing a comma-separated list of fully qualified names to `--benchmark`; the third example above runs two models at 32K and 128K context. Each model runs through all its context sizes (cold then cache-warm for each size) before the next model starts. This keeps a local server's model loaded, so the warm rows stay meaningful. The opening lines state the number of models, sizes, and total calls. With several models the table gains a leading Model column, and each row prints as its call finishes. A model that fails to resolve or to answer reports its error, and the run moves on to the next model. Without `--context-tokens`, each model gets one call and one table row. `--benchmark-runs` is ignored when several models are named, and `--workload adr-judge` supports one model. With `--json`, the result is an object with a `models` list holding one entry per model, each shaped like the single model result; the schema version and [machine interface](machine-interface.md) field list for multi-model output will be documented in a follow-up. A single model value works exactly as before.
+
+Add `--parallel-sessions N` (1–10, default 1) to run N simultaneous sessions for each model and context size row. For a context size, the cold pass finishes completely before its warm pass starts. Each pass prints one row with the per-session averages for TTFT, Decode, and Overall, and the table gains two columns: `Sess`, the number of sessions that succeeded (shown as `2 of 3` when some fail), and `Total`, the combined tokens per second across sessions. For example:
+
+```sh
+snodo models --benchmark openai/gpt-4o --context-tokens 32000 --parallel-sessions 4
+snodo models --benchmark m5/qwen4,m5/mistral5-nano --context-tokens 32000 --parallel-sessions 4 --mixed-sessions
+```
+
+Without `--mixed-sessions`, models run one after another, and each model uses N sessions. With `--mixed-sessions`, all listed models run at the same time under one shared limit of N sessions in flight overall. A plain benchmark with parallel sessions prints one aggregated row with `-` in Cache. `--benchmark-runs` is ignored when sessions or context sizes are used, and `--workload adr-judge` does not support parallel sessions. Results measure whatever sits behind the provider, so a provider that routes requests across several machines is measured as a whole.
 
 ## Compare a task benchmark
 
