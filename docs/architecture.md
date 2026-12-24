@@ -48,6 +48,7 @@ CLI/TUI package and the standalone TypeScript guard package.
 | **snodo-validator-tool-jev** | Optional TypeSafe Jev decision-model tool for opted-in LLM validators | `decide` validator tool plugin |
 | **snodo-guard** | TypeScript guard package | `packages/snodo-guard/src/index.ts` |
 | **snodo-orchestrator-ui** | Private React/Vite source for the dashboard's orchestrator chat view | `packages/snodo-orchestrator-ui/src/main.tsx` |
+| **snodo-dispatch-core** | Private framework-free TypeScript library for the Dispatch chat: wire types, event stream reader, reducer and client factory | `packages/snodo-dispatch-core/src/index.ts` |
 
 Two persistent stores, both user-global under `SNODO_HOME` (not per-project — task
 execution may run inside a git worktree, so project-relative state would fragment):
