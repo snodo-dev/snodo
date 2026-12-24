@@ -31,7 +31,7 @@
       "spec_hash": "b9bfdf969656e774"
     },
     "4.1_core-client": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f8a1e8335a5b4571"
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/dispatch-core/integration",
-    "base_sha": "c0b0e7ea391170b8ee1dd711f9a35b672569c4a9",
+    "base_sha": "3e4b71c02314c4ac5258c53058f3312f110c0ab0",
     "base_branch": "main"
   }
 }
