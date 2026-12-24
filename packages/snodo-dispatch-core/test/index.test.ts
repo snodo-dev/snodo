@@ -94,7 +94,7 @@ test("README samples import only names exported by the package", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   const importPattern =
     /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["']@snodo\/dispatch-core["']/g;
-  const exported = new Set(EXPECTED_RUNTIME_EXPORTS);
+  const exported = new Set([...EXPECTED_RUNTIME_EXPORTS, ...TYPE_ONLY_NAMES]);
   let matches = 0;
   for (const match of readme.matchAll(importPattern)) {
     matches += 1;
@@ -108,7 +108,7 @@ test("README samples import only names exported by the package", () => {
     for (const name of names) {
       assert.equal(
         exported.has(name),
-        exported.has(name),
+        true,
         `${name} is not exported by the package`,
       );
     }
