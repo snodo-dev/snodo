@@ -204,3 +204,135 @@ def test_without_model_names_output_is_unchanged():
     assert render_benchmark_table(rows, models=None) == expected
     assert render_benchmark_table(rows, models=[]) == expected
     assert print_benchmark_table(rows) is None
+
+
+def test_sessions_columns_are_added_after_overall():
+    rows = [
+        {
+            **_row(112000, "Cold", 14.60, 263.7, 102.8),
+            "sessions": 3,
+            "sessions_ok": 3,
+            "total_tok_per_sec": 308.4,
+        },
+        {
+            **_row(112000, "Warm", 0.12, 249.7, 266.0),
+            "sessions": 3,
+            "sessions_ok": 3,
+            "total_tok_per_sec": 798.0,
+        },
+    ]
+    table = BenchmarkTable(sessions=3)
+    header = (
+        "Context | Cache | TTFT     | Decode     | Overall    | Sess   | Total"
+    )
+    assert table.header() == f"{header}\n{'-' * len(header)}"
+    text = render_benchmark_table(rows, sessions=3)
+    lines = text.splitlines()
+    assert lines[0] == header
+    assert lines[1] == "-" * len(header)
+    cells = _data_cells(text)
+    assert len(cells) == 2
+    assert all(len(row) == 7 for row in cells)
+    assert cells[0][5].strip() == "3"
+    assert cells[0][6].strip() == "308.4 t/s"
+    assert cells[1][5].strip() == "3"
+    assert cells[1][6].strip() == "798.0 t/s"
+
+
+def test_sessions_cell_reports_partial_success():
+    row = {
+        **_row(1000, "Cold", 1.0, 100.0, 50.0),
+        "sessions": 3,
+        "sessions_ok": 2,
+        "total_tok_per_sec": 80.0,
+    }
+    cells = _data_cells(render_benchmark_table([row], sessions=3))[0]
+    assert cells[5].strip() == "2 of 3"
+    assert cells[6].strip() == "80.0 t/s"
+
+
+def test_sessions_missing_values_render_as_placeholders():
+    row = _row(1000, "Cold", 1.0, 100.0, 50.0)
+    text = render_benchmark_table([row], sessions=3)
+    cells = _data_cells(text)[0]
+    assert len(cells) == 7
+    assert cells[5].strip() == "n/a"
+    assert cells[6].strip() == "n/a"
+    assert "None" not in text
+
+
+def test_sessions_one_ignores_session_fields_and_keeps_output_unchanged():
+    row = _row(1000, "Cold", 1.0, 100.0, 50.0)
+    with_sessions = {
+        **row,
+        "sessions": 3,
+        "sessions_ok": 2,
+        "total_tok_per_sec": 80.0,
+    }
+    assert render_benchmark_table([with_sessions], sessions=1) == (
+        render_benchmark_table([row])
+    )
+    assert render_benchmark_table([with_sessions]) == render_benchmark_table([row])
+
+
+def test_concurrent_print_row_calls_produce_whole_lines(monkeypatch):
+    import io
+    import sys
+    import threading
+
+    output = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", output)
+    table = BenchmarkTable(sessions=3)
+    table.print_header()
+    rows = [
+        {
+            **_row(1000, "Cold", 1.0, 100.0, float(index + 1)),
+            "sessions": 3,
+            "sessions_ok": 3,
+            "total_tok_per_sec": float(100 + index),
+        }
+        for index in range(40)
+    ]
+    barrier = threading.Barrier(8)
+    errors = []
+
+    def worker(subset):
+        try:
+            barrier.wait()
+            for row in subset:
+                table.print_row(row)
+        except Exception as exc:  # pragma: no cover - surfaced by assertion below
+            errors.append(exc)
+
+    workers = [
+        threading.Thread(target=worker, args=(rows[index::8],))
+        for index in range(8)
+    ]
+    for thread in workers:
+        thread.start()
+    for thread in workers:
+        thread.join()
+
+    assert not errors
+    lines = output.getvalue().splitlines()
+    assert lines[0].startswith("Context")
+    assert lines[1] == "-" * len(lines[0])
+    data_lines = lines[2:]
+    assert len(data_lines) == len(rows)
+    expected = {
+        f"{index + 1:.1f} t/s": f"{100 + index:.1f} t/s"
+        for index in range(len(rows))
+    }
+    seen = set()
+    for line in data_lines:
+        cells = [cell.strip() for cell in line.split(" | ")]
+        assert len(cells) == 7
+        assert cells[0] == "1K"
+        assert cells[1] == "Cold"
+        assert cells[2] == "1.00s"
+        assert cells[3] == "100.0 t/s"
+        assert cells[5] == "3"
+        assert cells[4] in expected
+        assert cells[6] == expected[cells[4]]
+        seen.add(cells[4])
+    assert seen == set(expected)
