@@ -34,6 +34,7 @@ from snodo.cli.commands.models_support import (
 
 _logger = logging.getLogger(__name__)
 _MAX_BENCHMARK_RUNS = 10
+_MAX_PARALLEL_SESSIONS = 10
 
 
 def register(app: typer.Typer) -> None:
@@ -97,6 +98,18 @@ def register(app: typer.Typer) -> None:
             min=1,
             max=_MAX_BENCHMARK_RUNS,
             help=f"Number of sequential benchmark calls (1-{_MAX_BENCHMARK_RUNS}).",
+        ),
+        parallel_sessions: int = typer.Option(
+            1,
+            "--parallel-sessions",
+            min=1,
+            max=_MAX_PARALLEL_SESSIONS,
+            help=f"Run this many simultaneous sessions for each model and context size row (1-{_MAX_PARALLEL_SESSIONS}).",
+        ),
+        mixed_sessions: bool = typer.Option(
+            False,
+            "--mixed-sessions",
+            help="Run all listed models at the same time, with at most --parallel-sessions sessions in flight overall.",
         ),
         set_baseline: bool = typer.Option(
             False,
@@ -215,6 +228,8 @@ def register(app: typer.Typer) -> None:
             benchmark_model=benchmark_model,
             benchmark_runs=benchmark_runs,
             benchmark_workload=benchmark_workload,
+            parallel_sessions=parallel_sessions,
+            mixed_sessions=mixed_sessions,
             context_tokens=context_tokens,
             set_baseline=set_baseline,
             compare=compare,
@@ -275,6 +290,17 @@ def _write_cache(provider: str, models: list) -> None:
 
 def models_command(args) -> int:
     """List configured providers, their models, or project usage stats."""
+    if not getattr(args, "benchmark", False) and (
+        getattr(args, "parallel_sessions", 1) != 1
+        or getattr(args, "mixed_sessions", False)
+    ):
+        message = "--parallel-sessions and --mixed-sessions apply only with --benchmark."
+        if getattr(args, "json", False):
+            from snodo.cli.json_output import emit_error
+
+            return emit_error("models-benchmark", message, 1)
+        print(message, file=sys.stderr)
+        return 1
     if getattr(args, "validator", None) and not getattr(args, "benchmark_run", False):
         print("Error: --validator requires --benchmark-run", file=sys.stderr)
         return 1
@@ -1029,6 +1055,19 @@ def models_benchmark_command(args) -> int:
     )
 
     json_mode = bool(getattr(args, "json", False))
+    parallel_sessions = getattr(args, "parallel_sessions", 1)
+    mixed_sessions = getattr(args, "mixed_sessions", False)
+    if parallel_sessions < 1 or parallel_sessions > _MAX_PARALLEL_SESSIONS:
+        return _fail(
+            f"--parallel-sessions must be between 1 and {_MAX_PARALLEL_SESSIONS}.",
+            json_mode,
+        )
+    if getattr(args, "benchmark_workload", "default") == "adr-judge" and (
+        parallel_sessions > 1 or mixed_sessions
+    ):
+        return _fail(
+            "--workload adr-judge does not support --parallel-sessions.", json_mode
+        )
     named_model = getattr(args, "benchmark_model", None)
     if is_model_list(named_model):
         if getattr(args, "provider", None) is not None or getattr(args, "id", None) is not None:
