@@ -26,6 +26,11 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - The Now payload marks superseded jobs with `superseded: true` and leaves them out of the attention counts while reporting them in `counters.tasks.superseded`. Fixes #2197.
 - The Now tab shows superseded task rows muted with a superseded label and leaves them out of the attention strip and Tasks tile attention styling. Fixes #2199.
 - The command reference and web dashboard documentation describe job archive and unarchive by id, the Now attention strip and superseded jobs. Fixes #2196, #2198, #2200.
+- `@snodo/dispatch-core` is a new private TypeScript package with the Dispatch wire types, constants, HTTP error class, normalisers, public barrel and usage README shared by the web clients. Fixes #2202, #2203, #2205, #2210.
+- The `@snodo/dispatch-core` event stream reader parses Dispatch server-sent events over an injected `fetch` and headers, and the client factory builds an opencode client from injected routes, `fetch` and headers. Fixes #2207, #2208.
+- The `@snodo/dispatch-core` pure chat reducer folds Dispatch events into chat state, treating the execution completion events and the `complete` event as terminal. Fixes #2206.
+- The orchestrator UI resolves `@snodo/dispatch-core` through an import alias and uses it in its api module and chat hook, and the committed chat bundle is rebuilt with the existing make target. Fixes #2209, #2211, #2212.
+- Record the shared Dispatch library and orchestrator UI adoption in the changelog. Fixes #2213.
 
 
 ## [0.39.3] — 2026-12-23
