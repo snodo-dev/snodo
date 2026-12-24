@@ -81,7 +81,7 @@ def register(app: typer.Typer) -> None:
         benchmark: bool = typer.Option(
             False,
             "--benchmark",
-            help="Time a fixed prompt against the selected model; use --benchmark <provider>/<model>. Calls may be billed or use a subscription.",
+            help="Time a fixed prompt against the selected model; use --benchmark <provider>/<model>. Calls may be billed or use a subscription. Several models may be given as a comma separated list.",
         ),
         benchmark_workload: str = typer.Option(
             "default", "--workload", help="Benchmark workload: default or adr-judge"
@@ -1010,9 +1010,42 @@ def _select_benchmark_model(provider_name: str, args) -> Optional[str]:
     )
 
 
+def run_multi_model_benchmark(args, names, prompt, call):
+    """Delegate a multi-model benchmark run to its runner module."""
+    from snodo.cli.commands.models_benchmark_multi import (
+        run_multi_model_benchmark as run,
+    )
+
+    return run(args, names, prompt, call)
+
+
 def models_benchmark_command(args) -> int:
     """Benchmark one fixed prompt against one model selected by the model flags."""
-    from snodo.cli.commands.models_benchmark_name import resolve_benchmark_name
+    from snodo.cli.commands.models_benchmark_multi import _fail
+    from snodo.cli.commands.models_benchmark_name import (
+        is_model_list,
+        resolve_benchmark_name,
+        split_benchmark_models,
+    )
+
+    json_mode = bool(getattr(args, "json", False))
+    named_model = getattr(args, "benchmark_model", None)
+    if is_model_list(named_model):
+        if getattr(args, "provider", None) is not None or getattr(args, "id", None) is not None:
+            return _fail(
+                "Use --benchmark with a comma separated <provider>/<model> list, "
+                "or --provider and --id, not both.",
+                json_mode,
+            )
+        try:
+            names = split_benchmark_models(named_model)
+        except ValueError as exc:
+            return _fail(str(exc), json_mode)
+        if len(names) > 1:
+            return run_multi_model_benchmark(
+                args, names, _load_benchmark_prompt(), _run_benchmark_call
+            )
+        args.benchmark_model = names[0]
 
     try:
         provider_name, _ = resolve_benchmark_name(args)
