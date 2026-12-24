@@ -36,10 +36,7 @@
       return fragment;
     }
     const cards = element("div", undefined, "stats-cards");
-    const cachePct = totals.input_tokens ? Number(totals.cache_read_tokens || 0) / Number(totals.input_tokens) * 100 : null;
-    const costValues = models.map((model) => model.cost).filter((value) => value !== null && value !== undefined);
-    const cost = costValues.length ? costValues.reduce((sum, value) => sum + Number(value), 0) : null;
-    for (const [label, value, digits] of [["Calls", totals.calls, 0], ["Input tokens", totals.input_tokens, 0], ["Output tokens", totals.output_tokens, 0], ["Cache hit rate", cachePct, 1], ["Cost", cost, 2]]) {
+    for (const [label, value, digits] of [["Calls", totals.calls, 0], ["Input tokens", totals.input_tokens, 0], ["Output tokens", totals.output_tokens, 0], ["Cache hit rate", totals.cache_hit_pct, 1], ["Est. cost", totals.cost, 2]]) {
       const card = element("section", undefined, "stats-card");
       card.append(element("span", label, "stats-card-label"));
       card.append(element("strong", value === null || value === undefined ? "n/a" : `${number(value, digits)}${label === "Cache hit rate" ? "%" : ""}`));
@@ -74,22 +71,31 @@
     tableBlock.append(element("h2", "By model"));
     const scroll = element("div", undefined, "stats-table-scroll");
     const table = element("table", undefined, "stats-table");
-    const headers = ["Model", "Calls", "Input", "Output", "Cache hit", "Tok/s", "Avg call", "First token", "Cost", "Landed", "First try"];
-    const head = element("tr"); headers.forEach((title, index) => head.append(element("th", title, index ? "number" : "")));
+    const hasLanded = models.some((model) => Number(model.landed) > 0);
+    const columns = [
+      { title: "Model", value: (model) => model.model || "", always: true },
+      { title: "Calls", value: (model) => number(model.calls), always: true },
+      { title: "Input", value: (model) => number(model.input_tokens), always: true },
+      { title: "Output", value: (model) => number(model.output_tokens), always: true },
+      { title: "Cache hit", value: (model) => model.cache_hit_pct == null ? "n/a" : `${number(model.cache_hit_pct, 1)}%`, present: (model) => model.cache_hit_pct != null },
+      { title: "Tok/s", value: (model) => number(model.output_tokens_per_second, 1), present: (model) => model.output_tokens_per_second != null },
+      { title: "Avg call", value: (model) => model.median_call_seconds == null ? "n/a" : `${number(model.median_call_seconds, 1)}s`, present: (model) => model.median_call_seconds != null },
+      { title: "Est. cost", value: (model) => model.cost == null ? "n/a" : number(model.cost, 2), present: (model) => model.cost != null },
+      { title: "Landed", value: (model) => number(model.landed), present: () => hasLanded },
+      { title: "First try", value: (model) => model.first_try_rate == null ? "n/a" : `${number(Number(model.first_try_rate) * 100, 1)}%`, present: () => hasLanded },
+    ].filter((column) => column.always || models.some(column.present));
+    const head = element("tr"); columns.forEach((column, index) => head.append(element("th", column.title, index ? "number" : "")));
     const thead = element("thead"); thead.append(head); table.append(thead);
     const tbody = element("tbody");
     for (const model of models) {
       const row = element("tr");
-      const values = [model.model || "", number(model.calls), number(model.input_tokens), number(model.output_tokens),
-        model.cache_hit_pct == null ? "n/a" : `${number(model.cache_hit_pct, 1)}%`, number(model.output_tokens_per_second, 1),
-        model.median_call_seconds == null ? "n/a" : `${number(model.median_call_seconds, 1)}s`,
-        model.first_token_seconds === null ? "not recorded" : number(model.first_token_seconds, 1),
-        model.cost == null ? "n/a" : number(model.cost, 2), number(model.landed),
-        model.first_try_rate == null ? "n/a" : `${number(Number(model.first_try_rate) * 100, 1)}%`];
-      values.forEach((value, index) => row.append(element("td", value, index ? "number" : "")));
+      columns.forEach((column, index) => row.append(element("td", column.value(model), index ? "number" : "")));
       tbody.append(row);
     }
     table.append(tbody); scroll.append(table); tableBlock.append(scroll);
+    if (Number(totals.estimated_cost_calls) > 0) {
+      tableBlock.append(element("p", `Estimated cost keeps the recorded cost of calls that have one and prices ${number(totals.estimated_cost_calls)} other calls from models.dev rates.`, "stats-note"));
+    }
     for (const note of stats.notes || []) tableBlock.append(element("p", note, "stats-note"));
     fragment.append(tableBlock);
     return fragment;
