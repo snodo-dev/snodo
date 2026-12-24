@@ -1,0 +1,75 @@
+{
+  "tasks": {
+    "1.1_session-options": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f8f701647c94eb87"
+    },
+    "1.2_session-slots": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e230d0a79d651c9c"
+    },
+    "1.3_session-aggregate": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bb33e6fd52f335ae"
+    },
+    "1.4_table-sessions": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bcc806e705e10d69"
+    },
+    "2.1_sizes-sessions": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bbcb5fcf8084af91"
+    },
+    "2.2_plain-sessions": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ce4c9b5d21b1138f"
+    },
+    "2.3_json-sessions": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9327085064661bdc"
+    },
+    "3.1_multi-sessions": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ab2b6e6e3c2d18a3"
+    },
+    "3.2_single-model-sessions": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0a25f4a8826495ed"
+    },
+    "4.1_sessions-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8137589768f08d64"
+    },
+    "5.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "84284fc73042b952"
+    }
+  },
+  "integration": {
+    "branch": "plan/benchmark-sessions/integration",
+    "base_sha": "95ad26778276e4fbd60ede237435f009fcaeb130",
+    "base_branch": "main"
+  }
+}

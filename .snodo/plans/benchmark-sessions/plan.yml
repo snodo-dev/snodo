@@ -1,0 +1,36 @@
+intent: 'snodo models --benchmark accepts --parallel-sessions N and --mixed-sessions:
+  N simultaneous sessions per model and context size row, models optionally running
+  at the same time under one global limit, one aggregated row per size and cache pass.'
+intent_ref: int_332902
+name: benchmark-sessions
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_session-options
+  - 1.2_session-slots
+  - 1.3_session-aggregate
+  - 1.4_table-sessions
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_sizes-sessions
+  - 2.2_plain-sessions
+  - 2.3_json-sessions
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_multi-sessions
+  - 3.2_single-model-sessions
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_sessions-docs
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_changelog
