@@ -13,6 +13,9 @@ RUNTIME_READ_TESTS = {
     "packages/snodo-guard/": {
         "tests": ("tests/guard/test_guard_js_package.py",),
     },
+    "packages/snodo-dispatch-core/": {
+        "tests": ("tests/web/test_dispatch_core.py",),
+    },
     "docs/": {
         "tests": (
             "tests/mcp/test_server.py",
