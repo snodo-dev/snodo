@@ -163,31 +163,37 @@ def sample_choice(
 ) -> tuple[str, SampleInfo]:
     """Draw a model from Jev's probabilities, optionally tempered and floored.
 
-    Temperature 0 (or None), a default decision, and a choice without
-    probabilities all pass the choice through unchanged. Above zero the
-    probabilities are sharpened or flattened by ``p ** (1 / temperature)``,
-    candidate floors are applied, and one model is drawn from ``rng``.
+    A None temperature, a default decision, and a choice without
+    probabilities all pass the choice through unchanged. Temperature zero
+    returns Jev's top pick without sampling. Above zero the probabilities
+    are sharpened or flattened by ``p ** (1 / temperature)``, candidate
+    floors are applied, and one model is drawn from ``rng``.
     """
     ordered = list(dict.fromkeys(candidates))
     probabilities = choice.probabilities or {}
+    top_model = _top_candidate(ordered, probabilities, choice.model)
 
     def passthrough() -> tuple[str, SampleInfo]:
         return choice.model, SampleInfo(
             sampled=False,
             temperature=temperature,
             probability=choice.probability,
-            top_model=_top_candidate(ordered, probabilities, choice.model),
+            top_model=top_model,
         )
 
-    if (
-        temperature is None
-        or temperature <= 0
-        or choice.decided_by == "default"
-        or not probabilities
-    ):
+    if temperature is None or choice.decided_by == "default" or not probabilities:
         return passthrough()
-
-    top_model = _top_candidate(ordered, probabilities, choice.model)
+    if temperature <= 0:
+        top_probability = probabilities.get(top_model)
+        if (
+            isinstance(top_probability, (int, float))
+            and not isinstance(top_probability, bool)
+            and math.isfinite(top_probability)
+        ):
+            probability: float | None = float(top_probability)
+        else:
+            probability = choice.probability
+        return top_model, SampleInfo(False, temperature, probability, top_model)
     weights: dict[str, float] = {}
     exponent = 1.0 / temperature
     for candidate in ordered:

@@ -229,10 +229,19 @@ def test_temperature_zero_returns_top_pick_unchanged_and_not_sampled():
     assert info.top_model == "a"
 
 
-@pytest.mark.parametrize("temperature", [None, 0.0, -1.0])
-def test_none_or_non_positive_temperature_passes_through(temperature):
+@pytest.mark.parametrize("temperature", [0.0, -1.0])
+def test_non_positive_temperature_returns_top_pick(temperature):
     choice = _choice("b", {"a": 0.6, "b": 0.4})
     model, info = sample_choice(choice, ["a", "b"], temperature, None, _rng(1))
+    assert model == "a"
+    assert info.sampled is False
+    assert info.probability == 0.6
+    assert info.top_model == "a"
+
+
+def test_none_temperature_passes_through():
+    choice = _choice("b", {"a": 0.6, "b": 0.4})
+    model, info = sample_choice(choice, ["a", "b"], None, None, _rng(1))
     assert model == "b"
     assert info.sampled is False
 
