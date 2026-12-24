@@ -49,13 +49,26 @@ def _plan(path: Path, name: str, tasks: dict[str, object], waves: list[dict]) ->
     return plan
 
 
-def _job(path: Path, job_id: str, task_id: str, status: str, timestamp: int, plan: str | None = None) -> None:
+def _job(path: Path, job_id: str, task_id: str, status: str, timestamp: int,
+         plan: str | None = None, *, created_at: int | None = None,
+         task_plan: str | None = None, queues: str | None = None,
+         job_type: str | None = None) -> None:
     job = path / ".snodo" / "jobs" / job_id
     task = {"task_id": task_id}
     if plan is not None:
         task["plan_name"] = plan
+    if task_plan is not None:
+        task["task_plan"] = task_plan
+    if queues is not None:
+        task["queue_run"] = True
+        task["queues"] = queues
     _write_json(job / "task.json", task)
-    _write_json(job / "state.json", {"status": status, "started_at": timestamp})
+    state = {"status": status, "started_at": timestamp}
+    if created_at is not None:
+        state["created_at"] = created_at
+    if job_type is not None:
+        state["job_type"] = job_type
+    _write_json(job / "state.json", state)
 
 
 def _snapshot(root: Path) -> dict[str, tuple[str, int]]:
@@ -208,3 +221,77 @@ def test_commit_counter_reports_unavailable_when_git_cannot_be_read(
     result = project_now_counters(project, NOW)
 
     assert result["commits"] == UNAVAILABLE
+
+
+def test_superseded_failed_outside_job_is_excluded_and_counted_separately(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    _repo(project)
+    _plan(project, "recent", {}, [])
+    _job(project, "old-failed", "task-1", "failed", NOW - 120, task_plan="plan-a",
+         created_at=NOW - 120)
+    _job(project, "new-completed", "task-1", "completed", NOW - 30, task_plan="plan-a",
+         created_at=NOW - 30)
+
+    result = project_now_counters(project, NOW)
+
+    assert result["tasks"]["by_status"] == {"completed": 1}
+    assert result["tasks"]["superseded"] == 1
+
+
+def test_newest_failed_outside_job_still_counts_as_failed(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    _repo(project)
+    _plan(project, "recent", {}, [])
+    _job(project, "old-failed", "task-1", "failed", NOW - 120, task_plan="plan-a",
+         created_at=NOW - 120)
+    _job(project, "new-failed", "task-1", "failed", NOW - 30, task_plan="plan-a",
+         created_at=NOW - 30)
+
+    result = project_now_counters(project, NOW)
+
+    assert result["tasks"]["by_status"] == {"failed": 1}
+    assert result["tasks"]["superseded"] == 1
+
+
+def test_queue_run_rows_are_superseded_by_queues_value_in_counters(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    _repo(project)
+    _plan(project, "recent", {}, [])
+    _job(project, "queue-old", "queue-old", "failed", NOW - 120,
+         queues="default", job_type="queue", created_at=NOW - 120)
+    _job(project, "queue-new", "queue-new", "completed", NOW - 30,
+         queues="default", job_type="queue", created_at=NOW - 30)
+
+    result = project_now_counters(project, NOW)
+
+    assert result["tasks"]["by_status"] == {"completed": 1}
+    assert result["tasks"]["superseded"] == 1
+
+
+def test_project_without_jobs_keeps_unchanged_task_counters(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    _repo(project)
+    _plan(project, "recent", {"task-a": "completed"}, [{"id": "one", "tasks": ["task-a"]}])
+
+    result = project_now_counters(project, NOW)
+
+    assert result["tasks"] == {"total": 1, "by_status": {"completed": 1}}
+
+
+def test_supersession_rule_failure_keeps_counters_working(tmp_path: Path, monkeypatch) -> None:
+    project = tmp_path / "project"
+    _repo(project)
+    _plan(project, "recent", {}, [])
+    _job(project, "queue-old", "queue-old", "failed", NOW - 120,
+         queues="default", job_type="queue", created_at=NOW - 120)
+    _job(project, "queue-new", "queue-new", "completed", NOW - 30,
+         queues="default", job_type="queue", created_at=NOW - 30)
+
+    def fail(_jobs):
+        raise RuntimeError("rule unavailable")
+
+    monkeypatch.setattr("snodo.web.now_counters.superseded_job_ids", fail)
+    result = project_now_counters(project, NOW)
+
+    assert result["tasks"]["by_status"] == {"failed": 1, "completed": 1}
+    assert "superseded" not in result["tasks"]

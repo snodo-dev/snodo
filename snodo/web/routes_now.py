@@ -35,9 +35,12 @@ def _project_data(project: Any, now: datetime | float) -> tuple[dict[str, Any], 
         counters = project_now_counters(path, now)
         tree = project_now_tree(path, now)
         def task_row(task: dict[str, Any]) -> dict[str, Any]:
-            return {"task_id": task["task_id"], "status": task["status"],
-                    "job": {"job_id": task["job_id"]} if task["job_id"] else None,
-                    "elapsed_seconds": task["elapsed_seconds"]}
+            row = {"task_id": task["task_id"], "status": task["status"],
+                   "job": {"job_id": task["job_id"]} if task["job_id"] else None,
+                   "elapsed_seconds": task["elapsed_seconds"]}
+            if task.get("superseded") is True:
+                row["superseded"] = True
+            return row
         row = {"name": project.name, "liveness": tree["liveness"],
                "last_activity_at": _iso_timestamp(tree["last_activity"]),
                "plans": [{"name": plan["name"], "wave": plan["current_wave"],
@@ -98,6 +101,9 @@ def build_now(projects: Iterable[Any], now: datetime | float) -> dict[str, Any]:
         counters["tasks"]["count"] += task_data.get("total", 0) if isinstance(task_data.get("total"), int) else 0
         for status, count in task_data.get("by_status", {}).items():
             counters["tasks"]["by_status"][status] = counters["tasks"]["by_status"].get(status, 0) + count
+        superseded = task_data.get("superseded")
+        if isinstance(superseded, int) and not isinstance(superseded, bool) and superseded > 0:
+            counters["tasks"]["superseded"] = counters["tasks"].get("superseded", 0) + superseded
         recons = values.get("recons")
         if isinstance(recons, dict) and isinstance(recons.get("count"), int):
             if counters["recons"] is None:
