@@ -1,0 +1,33 @@
+{
+  "tasks": {
+    "1.1_inline-log-parser": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b00be3dbaa8163fb"
+    },
+    "1.2_labels-docs": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b2fbff6d23633c93"
+    },
+    "2.1_wire-inline-selection": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9c197fc96d7bcc6e"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "954a1d8183d71077"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-graph-inline-labels/integration",
+    "base_sha": "46bea3c90ac3a3e16d19dbdae7bb7f93450e3d0e",
+    "base_branch": "main"
+  }
+}

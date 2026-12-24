@@ -1,0 +1,21 @@
+intent: Every ticket in the plan graph shows the validator models that judged it,
+  including tickets that ran inline inside a queue or plan run job, and a ticket that
+  ran more than once shows its newest attempt.
+intent_ref: int_5c35e7
+name: plan-graph-inline-labels
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_inline-log-parser
+  - 1.2_labels-docs
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_wire-inline-selection
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
