@@ -166,8 +166,26 @@ class JobManager:
                 return job_id
         raise JobError("Failed to generate unique job ID after 10 attempts")
 
+    @staticmethod
+    def _validate_job_id(job_id: str) -> None:
+        """Reject a job id that is not a plain ``j_*`` directory name.
+
+        Operator-supplied ids reach filesystem paths for archive and
+        unarchive, so path separators and ``..`` are refused before any
+        path is built from them.
+        """
+        if (
+            not isinstance(job_id, str)
+            or not job_id.startswith("j_")
+            or "/" in job_id
+            or "\\" in job_id
+            or ".." in job_id
+        ):
+            raise JobError(f"Invalid job ID: {job_id!r}")
+
     def _job_dir(self, job_id: str) -> Path:
         """Get the directory for a job, validating the ID."""
+        self._validate_job_id(job_id)
         job_path = self.jobs_dir / job_id
         if not job_path.is_dir():
             raise JobError(f"Job not found: {job_id}")
@@ -717,15 +735,44 @@ class JobManager:
         return results
 
     def archive_jobs(self, older_than_days: int = 10,
-                     dry_run: bool = False) -> list[str]:
-        """Move terminal jobs older than *older_than_days* to .snodo/jobs_archive/.
+                     dry_run: bool = False,
+                     job_ids: Optional[List[str]] = None) -> list[str]:
+        """Move terminal jobs to .snodo/jobs_archive/.
+
+        With *job_ids* omitted or empty, selects terminal jobs older than
+        *older_than_days*. With *job_ids*, archives exactly those jobs
+        regardless of age; an invalid, unknown, already-archived or live
+        id refuses the whole call without moving anything.
 
         Returns the list of job IDs affected.
         """
         import shutil
         archive_dir = Path(self.project_root) / ".snodo" / "jobs_archive"
+        job_dirs: list[Path] = []
+        if job_ids:
+            seen: set[str] = set()
+            for job_id in job_ids:
+                self._validate_job_id(job_id)
+                if job_id in seen:
+                    continue
+                seen.add(job_id)
+                if (archive_dir / job_id).is_dir():
+                    raise JobError(f"Job {job_id} is already archived")
+                job_path = self.jobs_dir / job_id
+                if not job_path.is_dir():
+                    raise JobError(f"Job not found: {job_id}")
+                state = self._reconcile_state(job_path, self._load_state(job_path))
+                status = state.get("status")
+                if status not in TERMINAL_STATUSES:
+                    raise JobError(
+                        f"Job {job_id} is {status or 'unknown'}; "
+                        "only terminal jobs can be archived"
+                    )
+                job_dirs.append(job_path)
+        else:
+            job_dirs = self._iter_terminal_jobs(older_than_days)
         archived = []
-        for job_dir in self._iter_terminal_jobs(older_than_days):
+        for job_dir in job_dirs:
             if dry_run:
                 archived.append(job_dir.name)
                 continue
@@ -753,26 +800,48 @@ class JobManager:
         return pruned
 
     def unarchive_jobs(self, within_days: int = 12,
-                       dry_run: bool = False) -> list[str]:
-        """Restore archived jobs that were archived within *within_days* days.
+                       dry_run: bool = False,
+                       job_ids: Optional[List[str]] = None) -> list[str]:
+        """Restore archived jobs to .snodo/jobs/.
+
+        With *job_ids* omitted or empty, restores jobs archived within
+        *within_days* days. With *job_ids*, restores exactly those jobs
+        regardless of the days window.
 
         Returns the list of job IDs restored.
         """
         archive_dir = Path(self.project_root) / ".snodo" / "jobs_archive"
         restored = []
-        if not archive_dir.exists():
-            return restored
-        cutoff = time.time() - (within_days * 86400)
-        for entry in sorted(archive_dir.iterdir()):
-            if not entry.is_dir() or not entry.name.startswith("j_"):
-                continue
-            try:
-                state = JobManager._load_state_static(entry)
-            except Exception:
-                continue
-            archived_at = state.get("archived_at", 0)
-            if not isinstance(archived_at, (int, float)) or archived_at < cutoff:
-                continue
+        entries: list[Path] = []
+        if job_ids:
+            seen: set[str] = set()
+            for job_id in job_ids:
+                self._validate_job_id(job_id)
+                if job_id in seen:
+                    continue
+                seen.add(job_id)
+                entry = archive_dir / job_id
+                if not entry.is_dir():
+                    raise JobError(f"Job {job_id} is not archived")
+                entries.append(entry)
+            if not entries:
+                return restored
+        else:
+            if not archive_dir.exists():
+                return restored
+            cutoff = time.time() - (within_days * 86400)
+            for entry in sorted(archive_dir.iterdir()):
+                if not entry.is_dir() or not entry.name.startswith("j_"):
+                    continue
+                try:
+                    state = JobManager._load_state_static(entry)
+                except Exception:
+                    continue
+                archived_at = state.get("archived_at", 0)
+                if not isinstance(archived_at, (int, float)) or archived_at < cutoff:
+                    continue
+                entries.append(entry)
+        for entry in entries:
             if dry_run:
                 restored.append(entry.name)
                 continue
