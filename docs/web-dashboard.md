@@ -305,6 +305,24 @@ The dashboard has nine views:
   list, conversation and build steps are described under
   [Dispatch (experimental)](#dispatch-experimental).
 
+## Now attention strip and superseded jobs
+
+The Now tab's attention strip and Tasks tile count tasks whose newest status is
+**failed**, **blocked**, or **errored**. The attention strip appears when at
+least one of those tasks is present.
+
+A job is superseded when a newer job with the same identity exists. For ticket
+jobs the identity is the task id within its plan, for plan runs it is the plan
+name, and for queue runs it is the queue names. Superseded jobs stay visible in
+the task rows and appear muted. A superseded row carries `superseded: true` in
+its `GET /api/now` payload entry. Superseded rows are left out of the attention
+counts and reported in the separate `counters.tasks.superseded` count. The
+terminal dashboard attention list works from audit events and is unchanged.
+
+An operator can archive a job by id with `snodo job archive <job_id>`. An
+archived job leaves the dashboard and usage views until it is restored with
+`snodo job unarchive <job_id>`.
+
 ## Dispatch (experimental)
 
 The dashboard serves the server side of an experimental orchestrator chat, and
