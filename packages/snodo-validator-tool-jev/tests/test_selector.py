@@ -243,6 +243,24 @@ def test_none_or_non_positive_temperature_passes_through(temperature):
     assert info.top_model == "a"
 
 
+def test_none_temperature_passes_through():
+    choice = _choice("b", {"a": 0.6, "b": 0.4})
+    model, info = sample_choice(choice, ["a", "b"], None, None, _rng(1))
+    assert model == "b"
+    assert info.sampled is False
+    assert info.probability == 0.4
+    assert info.top_model == "a"
+
+
+def test_non_positive_temperature_returns_top_pick():
+    choice = _choice("b", {"a": 0.6, "b": 0.4})
+    model, info = sample_choice(choice, ["a", "b"], 0.0, None, _rng(1))
+    assert model == "a"
+    assert info.sampled is False
+    assert info.probability == 0.6
+    assert info.top_model == "a"
+
+
 def test_choice_without_probabilities_passes_through():
     choice = ModelChoice("a", "jev", None, "")
     model, info = sample_choice(choice, ["a", "b"], 1.0, None, _rng(1))
