@@ -6,7 +6,7 @@ import json
 import math
 import os
 from dataclasses import dataclass
-from typing import Callable, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 import httpx
 
@@ -144,3 +144,148 @@ def choose_model(
         return fallback("error: could not complete the HTTP request. Check the endpoint and network")
     except (ValueError, TypeError, OSError, json.JSONDecodeError):
         return fallback("error: malformed response; check the decision API response")
+
+
+@dataclass(frozen=True)
+class SampleInfo:
+    sampled: bool
+    temperature: float | None
+    probability: float | None
+    top_model: str
+
+
+def sample_choice(
+    choice: ModelChoice,
+    candidates: Iterable[str],
+    temperature: float | None,
+    floors: Mapping[str, float] | None,
+    rng: Any,
+) -> tuple[str, SampleInfo]:
+    """Draw a model from Jev's probabilities, optionally tempered and floored.
+
+    Temperature 0 (or None), a default decision, and a choice without
+    probabilities all pass the choice through unchanged. Above zero the
+    probabilities are sharpened or flattened by ``p ** (1 / temperature)``,
+    candidate floors are applied, and one model is drawn from ``rng``.
+    """
+    ordered = list(dict.fromkeys(candidates))
+    probabilities = choice.probabilities or {}
+
+    def passthrough() -> tuple[str, SampleInfo]:
+        return choice.model, SampleInfo(
+            sampled=False,
+            temperature=temperature,
+            probability=choice.probability,
+            top_model=_top_candidate(ordered, probabilities, choice.model),
+        )
+
+    if (
+        temperature is None
+        or temperature <= 0
+        or choice.decided_by == "default"
+        or not probabilities
+    ):
+        return passthrough()
+
+    top_model = _top_candidate(ordered, probabilities, choice.model)
+    weights: dict[str, float] = {}
+    exponent = 1.0 / temperature
+    for candidate in ordered:
+        value = probabilities.get(candidate)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        p = float(value)
+        if not math.isfinite(p) or p <= 0:
+            continue
+        try:
+            weight = p ** exponent
+        except OverflowError:
+            continue
+        if math.isfinite(weight) and weight > 0:
+            weights[candidate] = weight
+    if not weights:
+        return top_model, SampleInfo(False, temperature, None, top_model)
+
+    total = sum(weights.values())
+    shares = {candidate: weight / total for candidate, weight in weights.items()}
+    if floors:
+        shares = _apply_floors(weights, floors)
+
+    draw = rng.random()
+    threshold = draw * sum(shares.values())
+    cumulative = 0.0
+    chosen = top_model if top_model in shares else next(iter(shares))
+    for candidate, share in shares.items():
+        cumulative += share
+        if threshold < cumulative:
+            chosen = candidate
+            break
+    return chosen, SampleInfo(True, temperature, shares.get(chosen, 0.0), top_model)
+
+
+def _top_candidate(
+    ordered: Iterable[str], probabilities: Mapping[str, float], fallback: str
+) -> str:
+    """Return the candidate with the largest usable raw probability."""
+    best: str | None = None
+    best_probability = -math.inf
+    for candidate in ordered:
+        value = probabilities.get(candidate)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        p = float(value)
+        if math.isfinite(p) and p > best_probability:
+            best, best_probability = candidate, p
+    if best is not None:
+        return best
+    ordered_list = list(ordered)
+    if fallback in ordered_list:
+        return fallback
+    return ordered_list[0] if ordered_list else fallback
+
+
+def _apply_floors(weights: Mapping[str, float], floors: Mapping[str, float]) -> dict[str, float]:
+    """Raise candidates below their floor, redistributing the remaining share."""
+    valid = {
+        candidate: float(floor)
+        for candidate in weights
+        if isinstance((floor := floors.get(candidate)), (int, float))
+        and not isinstance(floor, bool)
+        and math.isfinite(floor)
+        and 0 < floor <= 0.5
+    }
+    if not valid:
+        total = sum(weights.values())
+        return {candidate: weight / total for candidate, weight in weights.items()}
+    pinned: dict[str, float] = {}
+    remaining = dict(weights)
+    while remaining:
+        budget = 1.0 - sum(pinned.values())
+        if budget <= 0:
+            break
+        remaining_total = sum(remaining.values())
+        if remaining_total <= 0:
+            break
+        shares = {
+            candidate: (
+                pinned[candidate]
+                if candidate in pinned
+                else remaining[candidate] / remaining_total * budget
+            )
+            for candidate in weights
+        }
+        newly = [
+            candidate for candidate in remaining
+            if shares[candidate] < valid.get(candidate, 0.0)
+        ]
+        if not newly:
+            return shares
+        for candidate in newly:
+            pinned[candidate] = valid[candidate]
+            del remaining[candidate]
+    if pinned:
+        total = sum(pinned.values())
+        if total > 0:
+            return {candidate: share / total for candidate, share in pinned.items()}
+    total = sum(weights.values())
+    return {candidate: weight / total for candidate, weight in weights.items()}
