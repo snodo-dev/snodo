@@ -8,6 +8,75 @@
  * `GET /api/chat/status`.
  */
 
+import {
+  DEFAULT_MESSAGE_LIMIT,
+  DEFAULT_SESSION_LIMIT,
+  EVENT_RECONNECT_DELAY_MS,
+  OpencodeHttpError,
+  createOpencodeClient,
+  isRecord,
+  normalizePermission,
+  openEventStream as openOpencodeEventStream,
+  opencodeRoutes,
+  unwrapData,
+  unwrapList,
+} from "@snodo/dispatch-core";
+import type {
+  ConnectionState,
+  Message,
+  OpencodeClient,
+  OpencodeEvent,
+  Part,
+  PermissionDecision,
+  PermissionRepliedData,
+  PermissionRequest,
+  Session,
+  SessionCreateRequest,
+  SessionDeltaData,
+  SessionMetadata,
+  SessionUpdateRequest,
+} from "@snodo/dispatch-core";
+
+export {
+  DEFAULT_MESSAGE_LIMIT,
+  DEFAULT_SESSION_LIMIT,
+  EVENT_RECONNECT_DELAY_MS,
+  OpencodeHttpError,
+  normalizePermission,
+};
+export type {
+  AssistantMessage,
+  MessageError,
+  MessageRetry,
+  MessageTime,
+  ModelRef,
+  ReasoningPart,
+  SessionLocation,
+  SessionTime,
+  TextPart,
+  ToolContent,
+  ToolPart,
+  ToolState,
+  ToolStatus,
+  UserMessage,
+} from "@snodo/dispatch-core";
+export type {
+  ConnectionState,
+  Message,
+  OpencodeEvent,
+  Part,
+  PermissionDecision,
+  PermissionRepliedData,
+  PermissionRequest,
+  Session,
+  SessionCreateRequest,
+  SessionDeltaData,
+  SessionMetadata,
+  SessionUpdateRequest,
+};
+
+export type MessagePart = Part;
+
 export const PAGE_TOKEN_HEADER = "X-Snodo-Page-Token";
 export const CHAT_STATUS_PATH = "/api/chat/status";
 export const CHAT_START_PATH = "/api/chat/start";
@@ -16,9 +85,6 @@ export const OPENCODE_PREFIX = "/api/chat/oc";
 export const CHAT_QUESTIONS_PATH = "/api/chat/questions";
 export const CHAT_QUESTION_ANSWER_PATH = "/api/chat/questions/answer";
 export const CHAT_MODELS_PATH = "/api/chat/models";
-export const EVENT_RECONNECT_DELAY_MS = 1000;
-export const DEFAULT_SESSION_LIMIT = 500;
-export const DEFAULT_MESSAGE_LIMIT = 200;
 
 export interface OpencodeStatus {
   found: boolean;
@@ -61,152 +127,13 @@ export interface DashboardProject {
   path: string;
 }
 
-export interface SessionLocation {
-  directory: string;
-}
-
-export interface SessionTime {
-  created: number;
-  updated: number;
-  archived?: number | null;
-}
-
-export type SessionMetadata = Record<string, unknown>;
-
-export interface Session {
-  id: string;
-  projectID: string;
-  title: string;
-  metadata: SessionMetadata;
-  location: SessionLocation;
-  time: SessionTime;
-}
-
-export interface SessionCreateRequest {
-  title: string;
-  metadata: SessionMetadata;
-  location: SessionLocation;
-}
-
-export interface SessionUpdateRequest {
-  title?: string;
-  metadata?: SessionMetadata;
-  archived?: boolean;
-}
-
-export interface MessageTime {
-  created: number;
-  completed?: number;
-}
-
-export interface MessageError {
-  message: string;
-  name?: string;
-  [key: string]: unknown;
-}
-
-export interface MessageRetry {
-  attempt: number;
-  error: string;
-}
-
-export interface TextPart {
-  type: "text";
-  text: string;
-}
-
-export interface ReasoningPart {
-  type: "reasoning";
-  text: string;
-}
-
-export type ToolStatus = "streaming" | "running" | "completed" | "error";
-
-export interface ToolContent {
-  type: "text";
-  text: string;
-}
-
-export interface ToolState {
-  status: ToolStatus;
-  input: unknown;
-  content: ToolContent[];
-  error?: MessageError | null;
-}
-
-export interface ToolPart {
-  type: "tool";
-  id: string;
-  name: string;
-  state: ToolState;
-}
-
-export type Part = TextPart | ReasoningPart | ToolPart;
-export type MessagePart = Part;
-
-export interface UserMessage {
-  id: string;
-  type: "user";
-  text: string;
-  time: MessageTime;
-}
-
-export interface ModelRef {
-  id: string;
-  providerID: string;
-  variant?: string;
-}
-
-export interface AssistantMessage {
-  id: string;
-  type: "assistant";
-  agent?: string;
-  model?: ModelRef;
-  content: Part[];
-  time: MessageTime;
-  error?: MessageError | string | null;
-  retry?: MessageRetry | null;
-  finish?: string | null;
-}
-
-export type Message = UserMessage | AssistantMessage;
-
-export interface PermissionRequest {
-  id: string;
-  sessionID: string;
-  action: string;
-  resources: string[];
-  message?: string;
-}
-
-export type PermissionDecision = "once" | "always" | "reject";
-
-export interface ChatEvent<TType extends string = string, TData = unknown> {
-  type: TType;
-  data: TData;
-}
-
-export type OpencodeEvent<
-  TType extends string = string,
-  TData = unknown,
-> = ChatEvent<TType, TData>;
-
-export interface SessionDeltaData {
-  sessionID: string;
-  assistantMessageID: string;
-  ordinal: number;
-  delta: string;
-}
+export type ChatEvent<TType extends string = string, TData = unknown> =
+  OpencodeEvent<TType, TData>;
 
 export type SessionDeltaEvent = ChatEvent<
   "session.text.delta" | "session.reasoning.delta",
   SessionDeltaData
 >;
-
-export interface PermissionRepliedData {
-  sessionID: string;
-  requestID: string;
-}
 
 export type PermissionAskedEvent = ChatEvent<"permission.asked", PermissionRequest>;
 export type PermissionRepliedEvent = ChatEvent<"permission.replied", PermissionRepliedData>;
@@ -261,7 +188,6 @@ export type KnownChatEvent =
   | PermissionRepliedEvent
   | SessionLifecycleEvent;
 
-export type ConnectionState = "connecting" | "open" | "reconnecting" | "closed";
 export type EventStreamState = ConnectionState;
 
 export interface EventStreamOptions {
@@ -289,119 +215,6 @@ export function sessionRole(session: SessionRoleInput): SessionRole {
 
 export const getSessionRole = sessionRole;
 export const classifySession = sessionRole;
-
-/** Fill the session fields that opencode may leave out, so the page can rely on them. */
-function normalizeSession(raw: Session): Session {
-  const time: Partial<SessionTime> = raw.time ?? {};
-  const created = typeof time.created === "number" ? time.created : 0;
-  const updated = typeof time.updated === "number" ? time.updated : created;
-  const directory = raw.location?.directory;
-  return {
-    ...raw,
-    title: typeof raw.title === "string" ? raw.title : "",
-    metadata: raw.metadata ?? {},
-    location: { directory: typeof directory === "string" ? directory : "" },
-    time: { ...time, created, updated },
-  };
-}
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-const TOOL_STATUSES: readonly string[] = ["streaming", "running", "completed", "error"];
-
-function normalizePart(raw: unknown): Part | null {
-  if (!isPlainRecord(raw)) {
-    return null;
-  }
-  if (raw.type === "text" || raw.type === "reasoning") {
-    return { type: raw.type, text: typeof raw.text === "string" ? raw.text : "" };
-  }
-  if (raw.type !== "tool") {
-    return null;
-  }
-  const state = isPlainRecord(raw.state) ? raw.state : {};
-  const content = Array.isArray(state.content)
-    ? state.content.filter(
-        (item): item is ToolContent =>
-          isPlainRecord(item) && item.type === "text" && typeof item.text === "string",
-      )
-    : [];
-  const status = typeof state.status === "string" && TOOL_STATUSES.includes(state.status)
-    ? (state.status as ToolStatus)
-    : "running";
-  const error = isPlainRecord(state.error) ? (state.error as MessageError) : null;
-  return {
-    type: "tool",
-    id: typeof raw.id === "string" ? raw.id : "",
-    name: typeof raw.name === "string" ? raw.name : "tool",
-    state: { status, input: state.input, content, error },
-  };
-}
-
-/** Make a message from opencode safe to render, whatever shape it arrives in. */
-function normalizeMessage(raw: unknown, index: number): Message | null {
-  if (!isPlainRecord(raw) || (raw.type !== "user" && raw.type !== "assistant")) {
-    return null;
-  }
-  const rawTime: Partial<MessageTime> = isPlainRecord(raw.time) ? (raw.time as Partial<MessageTime>) : {};
-  const time: MessageTime = {
-    ...rawTime,
-    created: typeof rawTime.created === "number" ? rawTime.created : index,
-  };
-  const id = typeof raw.id === "string" && raw.id.length > 0 ? raw.id : `message-${index}`;
-  if (raw.type === "user") {
-    return { id, type: "user", text: typeof raw.text === "string" ? raw.text : "", time };
-  }
-  const content: Part[] = [];
-  if (Array.isArray(raw.content)) {
-    for (const item of raw.content) {
-      const part = normalizePart(item);
-      if (part !== null) {
-        content.push(part);
-      }
-    }
-  }
-  const message: AssistantMessage = {
-    ...(raw as object),
-    id,
-    type: "assistant",
-    content,
-    time,
-  } as AssistantMessage;
-  delete message.agent;
-  delete message.model;
-  if (typeof raw.agent === "string" && raw.agent.length > 0) {
-    message.agent = raw.agent;
-  }
-  if (isPlainRecord(raw.model) && typeof raw.model.id === "string") {
-    message.model = {
-      id: raw.model.id,
-      providerID: typeof raw.model.providerID === "string" ? raw.model.providerID : "",
-      ...(typeof raw.model.variant === "string" ? { variant: raw.model.variant } : {}),
-    };
-  }
-  return message;
-}
-
-/** Make a permission request from opencode safe to render. */
-export function normalizePermission(raw: unknown): PermissionRequest | null {
-  if (!isPlainRecord(raw) || typeof raw.id !== "string") {
-    return null;
-  }
-  const resources = Array.isArray(raw.resources)
-    ? raw.resources.filter((item): item is string => typeof item === "string")
-    : [];
-  return {
-    ...(raw as object),
-    id: raw.id,
-    sessionID: typeof raw.sessionID === "string" ? raw.sessionID : "",
-    action: typeof raw.action === "string" ? raw.action : "",
-    resources,
-    ...(typeof raw.message === "string" ? { message: raw.message } : {}),
-  } as PermissionRequest;
-}
 
 export interface AskOption {
   label: string;
@@ -438,13 +251,13 @@ export interface ModelChoices {
 }
 
 function normalizeAskQuestion(raw: unknown): AskQuestion | null {
-  if (!isPlainRecord(raw) || typeof raw.question !== "string" || raw.question.length === 0) {
+  if (!isRecord(raw) || typeof raw.question !== "string" || raw.question.length === 0) {
     return null;
   }
   const options: AskOption[] = [];
   if (Array.isArray(raw.options)) {
     for (const entry of raw.options) {
-      if (isPlainRecord(entry) && typeof entry.label === "string" && entry.label.length > 0) {
+      if (isRecord(entry) && typeof entry.label === "string" && entry.label.length > 0) {
         options.push({
           label: entry.label,
           ...(typeof entry.description === "string" && entry.description.length > 0
@@ -463,10 +276,10 @@ function normalizeAskQuestion(raw: unknown): AskQuestion | null {
 }
 
 export function normalizePendingQuestions(raw: unknown): PendingQuestion[] {
-  const list = isPlainRecord(raw) && Array.isArray(raw.questions) ? raw.questions : [];
+  const list = isRecord(raw) && Array.isArray(raw.questions) ? raw.questions : [];
   const result: PendingQuestion[] = [];
   for (const entry of list) {
-    if (!isPlainRecord(entry) || typeof entry.id !== "string" || !Array.isArray(entry.questions)) {
+    if (!isRecord(entry) || typeof entry.id !== "string" || !Array.isArray(entry.questions)) {
       continue;
     }
     const questions = entry.questions
@@ -486,10 +299,10 @@ export function normalizePendingQuestions(raw: unknown): PendingQuestion[] {
 
 export function normalizeModelChoices(raw: unknown): ModelChoices {
   const models: ModelChoice[] = [];
-  const list = isPlainRecord(raw) && Array.isArray(raw.models) ? raw.models : [];
+  const list = isRecord(raw) && Array.isArray(raw.models) ? raw.models : [];
   for (const entry of list) {
     if (
-      isPlainRecord(entry) &&
+      isRecord(entry) &&
       typeof entry.ref === "string" &&
       typeof entry.providerID === "string" &&
       typeof entry.modelID === "string" &&
@@ -505,7 +318,7 @@ export function normalizeModelChoices(raw: unknown): ModelChoices {
       });
     }
   }
-  const fallback = isPlainRecord(raw) && typeof raw.default === "string" ? raw.default : null;
+  const fallback = isRecord(raw) && typeof raw.default === "string" ? raw.default : null;
   return { models, default: fallback };
 }
 
@@ -518,7 +331,7 @@ export function normalizeOpencodeModels(raw: unknown): ModelChoice[] {
     return result;
   }
   for (const entry of list) {
-    if (!isPlainRecord(entry) || entry.enabled === false) {
+    if (!isRecord(entry) || entry.enabled === false) {
       continue;
     }
     const providerID = typeof entry.providerID === "string" ? entry.providerID : "";
@@ -548,17 +361,14 @@ export function normalizeOpencodeModels(raw: unknown): ModelChoice[] {
 
 export const STALE_TOKEN_MESSAGE = "The chat page token is out of date. Reload this page to continue.";
 
-export function isStaleTokenError(error: unknown): error is ChatApiError {
-  return error instanceof ChatApiError && error.status === 403;
+export function isStaleTokenError(error: unknown): error is OpencodeHttpError {
+  return error instanceof OpencodeHttpError && error.status === 403;
 }
 
-export class ChatApiError extends Error {
-  readonly status: number;
-
+export class ChatApiError extends OpencodeHttpError {
   constructor(status: number) {
-    super(`Chat request failed with status ${status}`);
+    super(status, `Chat request failed with status ${status}`);
     this.name = "ChatApiError";
-    this.status = status;
   }
 }
 
@@ -572,48 +382,6 @@ function opencodePath(path: string): string {
   return `${OPENCODE_PREFIX}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function unwrapData<T>(payload: unknown, fallbackKeys: readonly string[] = []): T {
-  if (isRecord(payload)) {
-    if ("data" in payload) {
-      return payload.data as T;
-    }
-    for (const key of fallbackKeys) {
-      if (key in payload) {
-        return payload[key] as T;
-      }
-    }
-  }
-  return payload as T;
-}
-
-function unwrapList<T>(payload: unknown, fallbackKeys: readonly string[]): T[] {
-  if (Array.isArray(payload)) {
-    return payload as T[];
-  }
-  const unwrapped = unwrapData<unknown>(payload, fallbackKeys);
-  if (Array.isArray(unwrapped)) {
-    return unwrapped as T[];
-  }
-  throw new Error("Chat response was not a list");
-}
-
-function parseEvent(raw: string): ChatEvent | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (!isRecord(value) || typeof value.type !== "string") {
-    return null;
-  }
-  return { type: value.type, data: value.data };
-}
-
 /**
  * Read the opencode event stream through the dashboard proxy with fetch and a
  * stream reader, reconnecting after a short delay. Returns a stop function.
@@ -621,177 +389,35 @@ function parseEvent(raw: string): ChatEvent | null {
 export function openEventStream(
   pageToken: string,
   onEvent: (event: ChatEvent) => void,
-  onConnectionState: (state: ConnectionState, error?: ChatApiError) => void,
+  onConnectionState: (state: ConnectionState, error?: OpencodeHttpError) => void,
   options: EventStreamOptions = {},
 ): () => void {
   if (!pageToken) {
     throw new Error("Chat page token is missing");
   }
-  const reconnectDelay = options.reconnectDelayMs ?? EVENT_RECONNECT_DELAY_MS;
-  let stopped = false;
-  let retryTimer: ReturnType<typeof setTimeout> | null = null;
-  let controller: AbortController | null = null;
-
-  const connect = async (): Promise<void> => {
-    if (stopped) {
-      return;
-    }
-    const currentController = new AbortController();
-    controller = currentController;
-    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
-
-    try {
-      const response = await fetch(opencodePath("/api/event"), {
-        method: "GET",
-        headers: {
-          Accept: "text/event-stream",
-          [PAGE_TOKEN_HEADER]: pageToken,
-        },
-        cache: "no-store",
-        signal: currentController.signal,
-      });
-      if (!response.ok) {
-        throw new ChatApiError(response.status);
-      }
-      if (!response.body) {
-        throw new Error("Chat event stream is unavailable");
-      }
-      if (stopped) {
-        return;
-      }
-
-      onConnectionState("open");
-      reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let dataLines: string[] = [];
-
-      const emitBlock = (): void => {
-        if (dataLines.length === 0) {
-          return;
-        }
-        const raw = dataLines.join("\n");
-        dataLines = [];
-        const event = parseEvent(raw);
-        if (event !== null) {
-          onEvent(event);
-        }
-      };
-
-      const processLine = (line: string): void => {
-        if (line === "") {
-          emitBlock();
-          return;
-        }
-        if (line.startsWith(":")) {
-          return;
-        }
-        if (line.startsWith("data:")) {
-          let value = line.slice(5);
-          if (value.startsWith(" ")) {
-            value = value.slice(1);
-          }
-          dataLines.push(value);
-        }
-      };
-
-      const consume = (text: string, final: boolean): void => {
-        buffer += text;
-        let lineStart = 0;
-        for (let index = 0; index < buffer.length; index += 1) {
-          const code = buffer.charCodeAt(index);
-          if (code === 10) {
-            let line = buffer.slice(lineStart, index);
-            if (line.endsWith("\r")) {
-              line = line.slice(0, -1);
-            }
-            processLine(line);
-            lineStart = index + 1;
-          } else if (code === 13) {
-            if (index + 1 < buffer.length) {
-              if (buffer.charCodeAt(index + 1) !== 10) {
-                processLine(buffer.slice(lineStart, index));
-                lineStart = index + 1;
-              }
-            } else if (final) {
-              processLine(buffer.slice(lineStart, index));
-              lineStart = index + 1;
-            }
-          }
-        }
-        buffer = buffer.slice(lineStart);
-        if (final) {
-          if (buffer.length > 0) {
-            processLine(buffer.endsWith("\r") ? buffer.slice(0, -1) : buffer);
-            buffer = "";
-          }
-          emitBlock();
-        }
-      };
-
-      while (!stopped) {
-        const { done, value } = await reader.read();
-        if (done) {
-          break;
-        }
-        if (value !== undefined) {
-          consume(decoder.decode(value, { stream: true }), false);
-        }
-      }
-      if (!stopped) {
-        consume(decoder.decode(), true);
-      }
-    } catch (error) {
-      if (!stopped && isStaleTokenError(error)) {
-        stopped = true;
-        onConnectionState("closed", error);
-      }
-      // Other network and HTTP failures reconnect below without exposing a body.
-    } finally {
-      if (reader !== null) {
-        try {
-          await reader.cancel();
-        } catch {
-          // The stream is already closed or aborted.
-        }
-      }
-      if (controller === currentController) {
-        controller = null;
-      }
-    }
-
-    if (!stopped) {
-      onConnectionState("reconnecting");
-      retryTimer = setTimeout(() => {
-        retryTimer = null;
-        void connect();
-      }, reconnectDelay);
-    }
-  };
-
-  onConnectionState("connecting");
-  void connect();
-
-  return () => {
-    if (stopped) {
-      return;
-    }
-    stopped = true;
-    if (retryTimer !== null) {
-      clearTimeout(retryTimer);
-      retryTimer = null;
-    }
-    if (controller !== null) {
-      controller.abort();
-      controller = null;
-    }
-    onConnectionState("closed");
-  };
+  // The library sets stopped = true and calls onConnectionState("closed", error)
+  // when stopOnStatus rejects the page token.
+  return openOpencodeEventStream(
+    opencodePath(opencodeRoutes.events()),
+    (event) => onEvent(event),
+    (state, error) => {
+      onConnectionState(
+        state,
+        error instanceof OpencodeHttpError ? error : undefined,
+      );
+    },
+    {
+      headers: () => ({ [PAGE_TOKEN_HEADER]: pageToken }),
+      reconnectDelayMs: options.reconnectDelayMs ?? EVENT_RECONNECT_DELAY_MS,
+      stopOnStatus: [403],
+    },
+  );
 }
 
 /** In-memory, same-origin client for the dashboard chat and opencode routes. */
 export class ChatApiClient {
   private token: string | null;
+  private coreClient: OpencodeClient | null = null;
 
   constructor(token?: string | null) {
     this.token = token ?? null;
@@ -810,6 +436,16 @@ export class ChatApiClient {
       throw new Error("Chat page token is missing");
     }
     return this.token;
+  }
+
+  private core(): OpencodeClient {
+    if (this.coreClient === null) {
+      this.coreClient = createOpencodeClient({
+        basePath: OPENCODE_PREFIX,
+        headers: () => ({ [PAGE_TOKEN_HEADER]: this.requireToken() }),
+      });
+    }
+    return this.coreClient;
   }
 
   private async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -917,9 +553,7 @@ export class ChatApiClient {
     projectID: string,
     limit: number = DEFAULT_SESSION_LIMIT,
   ): Promise<Session[]> {
-    const query = `project=${encodeURIComponent(projectID)}&limit=${encodeURIComponent(String(limit))}`;
-    const body = await this.request<unknown>(opencodePath(`/api/session?${query}`));
-    return unwrapList<Session>(body, ["sessions"]).map(normalizeSession);
+    return this.core().listSessions(projectID, limit);
   }
 
   async sessions(
@@ -930,11 +564,7 @@ export class ChatApiClient {
   }
 
   async createSession(input: SessionCreateRequest): Promise<Session> {
-    const body = await this.request<unknown>(opencodePath("/api/session"), {
-      method: "POST",
-      body: input,
-    });
-    return normalizeSession(unwrapData<Session>(body));
+    return this.core().createSession(input);
   }
 
   /** Update a session; opencode may answer with an empty body, which gives null. */
@@ -942,12 +572,7 @@ export class ChatApiClient {
     sessionID: string,
     patch: SessionUpdateRequest,
   ): Promise<Session | null> {
-    const body = await this.request<unknown>(
-      opencodePath(`/api/session/${encodeURIComponent(sessionID)}`),
-      { method: "PATCH", body: patch },
-    );
-    const data = unwrapData<unknown>(body);
-    return isPlainRecord(data) ? normalizeSession(data as unknown as Session) : null;
+    return this.core().updateSession(sessionID, patch);
   }
 
   async archiveSession(sessionID: string): Promise<Session | null> {
@@ -966,13 +591,7 @@ export class ChatApiClient {
     sessionID: string,
     limit: number = DEFAULT_MESSAGE_LIMIT,
   ): Promise<Message[]> {
-    const query = `limit=${encodeURIComponent(String(limit))}`;
-    const body = await this.request<unknown>(
-      opencodePath(`/api/session/${encodeURIComponent(sessionID)}/message?${query}`),
-    );
-    return unwrapList<unknown>(body, ["messages"])
-      .map(normalizeMessage)
-      .filter((message): message is Message => message !== null);
+    return this.core().listMessages(sessionID, limit);
   }
 
   async messages(
@@ -983,10 +602,7 @@ export class ChatApiClient {
   }
 
   async sendPrompt(sessionID: string, text: string): Promise<void> {
-    await this.request<unknown>(
-      opencodePath(`/api/session/${encodeURIComponent(sessionID)}/prompt`),
-      { method: "POST", body: { text } },
-    );
+    await this.core().sendPrompt(sessionID, text);
   }
 
   async prompt(sessionID: string, text: string): Promise<void> {
@@ -994,19 +610,11 @@ export class ChatApiClient {
   }
 
   async interrupt(sessionID: string): Promise<void> {
-    await this.request<unknown>(
-      opencodePath(`/api/session/${encodeURIComponent(sessionID)}/interrupt`),
-      { method: "POST" },
-    );
+    await this.core().interrupt(sessionID);
   }
 
   async listPermissions(sessionID: string): Promise<PermissionRequest[]> {
-    const body = await this.request<unknown>(
-      opencodePath(`/api/session/${encodeURIComponent(sessionID)}/permission`),
-    );
-    return unwrapList<unknown>(body, ["permissions"])
-      .map(normalizePermission)
-      .filter((request): request is PermissionRequest => request !== null);
+    return this.core().listPermissions(sessionID);
   }
 
   async permissions(sessionID: string): Promise<PermissionRequest[]> {
@@ -1018,12 +626,7 @@ export class ChatApiClient {
     requestID: string,
     decision: PermissionDecision,
   ): Promise<void> {
-    await this.request<unknown>(
-      opencodePath(
-        `/api/session/${encodeURIComponent(sessionID)}/permission/${encodeURIComponent(requestID)}/reply`,
-      ),
-      { method: "POST", body: { decision } },
-    );
+    await this.core().replyToPermission(sessionID, requestID, decision);
   }
 
   async replyToPermission(
@@ -1076,7 +679,7 @@ export class ChatApiClient {
 
   openEvents(
     onEvent: (event: ChatEvent) => void,
-    onConnectionState: (state: ConnectionState, error?: ChatApiError) => void,
+    onConnectionState: (state: ConnectionState, error?: OpencodeHttpError) => void,
     options?: EventStreamOptions,
   ): () => void {
     return openEventStream(this.requireToken(), onEvent, onConnectionState, options);
@@ -1084,7 +687,7 @@ export class ChatApiClient {
 
   streamEvents(
     onEvent: (event: ChatEvent) => void,
-    onConnectionState: (state: ConnectionState, error?: ChatApiError) => void,
+    onConnectionState: (state: ConnectionState, error?: OpencodeHttpError) => void,
     options?: EventStreamOptions,
   ): () => void {
     return this.openEvents(onEvent, onConnectionState, options);
