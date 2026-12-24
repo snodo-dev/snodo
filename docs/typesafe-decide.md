@@ -50,12 +50,25 @@ for recon, validators, and coders. For coder selection, configure
 `coder` in `model_selection.applied_to`; Jev chooses from `llm.coder.models`
 once per task, and that choice stays in effect across retries. See the
 [Model selection configuration](configuration.md#model-selection) for details.
-Validator candidates are described to Jev by their configured note, when present,
-or otherwise by catalog text. When the scorer is
-`shadow`, validator decisions are logged alongside scorer comparisons in the
-project's `.snodo/model_selection_shadow.jsonl`; inspect them with
-`snodo models shadow-report --activity validators`. The selected-model progress
-line includes Jev's probability when available, for example
+Validator candidates are described to Jev by one description each. The
+description starts with one measured sentence for the last
+`evidence_window_hours` hours (default 3): call count, average seconds, average
+output tokens, error share, and, once the selected validator has at least 10
+verdicts, the warn and block shares for that validator. Verdict records name
+the model that produced them, which supplies the per-model shares. When the
+window has no calls, the sentence reads `No calls in the last 3h.` with the
+configured window. The configured note comes after the evidence sentence, or
+otherwise the model's models.dev description line does. The description is
+capped at 500 characters, trimming the note or catalog text while keeping the
+evidence whole. Coder and recon selection do not show this evidence yet. When
+the scorer is `shadow`, validator decisions are logged alongside scorer
+comparisons in the project's `.snodo/model_selection_shadow.jsonl`; inspect
+them with `snodo models shadow-report --activity validators`. With
+`temperature` above 0, Snodo samples the validator pick from Jev's
+probabilities, and the shadow record also stores `sampled`, `temperature`, and
+`jev_argmax` (Jev's top candidate). The selected-model progress line includes
+Jev's probability when available, and `sampled=true` when the pick was
+sampled, for example
 `security: model selected deepseek/deepseek-flash (decided_by=jev, p=0.71)`.
 This configuration does not change the `decide` tool's own per-validator options.
 

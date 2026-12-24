@@ -81,7 +81,7 @@ Sign in with `snodo models --provider chatgpt --authenticate`.
 
 ### Models per role
 
-For setups that choose different models for coding, validation, and recon, with ordered validator failover and bounded recon fan-out. See [LLM tuning](#llm-tuning), [Validator model fallbacks](#validator-model-fallbacks), and [Model selection](#model-selection). The optional `model_selection` block is documented separately, but is omitted here because `snodo config validate` currently rejects it in user config.
+For setups that choose different models for coding, validation, and recon, with ordered validator failover and bounded recon fan-out. See [LLM tuning](#llm-tuning), [Validator model fallbacks](#validator-model-fallbacks), and [Model selection](#model-selection). The optional `model_selection` block is documented there and shown with its evidence and sampling keys in [Jev model selection](#jev-model-selection).
 
 ```yaml
 model: anthropic/claude-sonnet-4-20250514
@@ -97,6 +97,29 @@ llm:
       - openai/gpt-4.1 # Use this model for reconnaissance.
     num_agents: 2 # Run two recon agents.
     deadline_seconds: 300 # Bound each agent's runtime.
+```
+
+### Jev model selection
+
+For setups where Jev chooses validator models from measured recent evidence, with a shadow comparison record and modest sampling across candidates. See [Model selection](#model-selection) and [TypeSafe Jev](typesafe-decide.md).
+
+```yaml
+model_selection:
+  selector: jev
+  objective: balanced
+  applied_to: [validators]
+  scorer: shadow
+  temperature: 0.3
+  min_share: 0.2
+  evidence_window_hours: 6
+
+llm:
+  validator:
+    model: claude-sonnet-4-20250514
+    models:
+      - gpt-4.1
+      - model: claude-sonnet-4-20250514
+        note: Strong at careful code review
 ```
 
 ### Local models
@@ -170,12 +193,24 @@ Set `model_selection` once at the top level of `~/.snodo/config.yml`, alongside
 `shadow`. Selection currently takes effect for `recon`, `coder`, and
 `validators`; `adr` and `acceptance` are accepted but not wired.
 
+| Key | Default | Range | Description |
+|---|---:|---|---|
+| `temperature` | `0` | 0–2 | Sampling temperature for candidate selection. At `0`, Jev's top pick is used; above `0`, the validator pick is sampled from Jev's probabilities. |
+| `min_share` | `0` | 0–0.5 | Minimum share a candidate with fewer than 10 recent calls keeps when `temperature` is above `0`. |
+| `evidence_window_hours` | `3` | 0–168 | Hours of measured model evidence shown to Jev for each validator candidate; `0` turns the evidence off. |
+
+The evidence and sampling keys currently take effect for validator selection;
+coder and recon selection do not show the evidence yet.
+
 ```yaml
 model_selection:
   selector: jev
   objective: balanced
   applied_to: [coder, validators]
   scorer: off
+  temperature: 0.2
+  min_share: 0.1
+  evidence_window_hours: 6
 
 llm:
   validator:
@@ -194,6 +229,22 @@ retries. Coder selection is skipped when `--model` or the active mode pins a
 coder model. Candidate entries for coder, recon, and validators may be model
 names or mappings with `model` and an optional `note`. Jev receives the note
 when present; otherwise it receives the model's models.dev description line.
+For validator selection, that description starts with one measured sentence
+covering the last `evidence_window_hours` hours: call count, average seconds,
+average output tokens, error share, and, once the selected validator has at
+least 10 verdicts, the warn and block shares for that validator. The sentence
+comes before the note or catalog description. When the window has no calls,
+the sentence reads `No calls in the last 3h.` with the configured window.
+Verdict records name the model that produced them, which supplies the
+per-model shares.
+
+With `temperature` above `0`, the pick for each validator is sampled from
+Jev's probabilities. Values below `1` concentrate draws on the
+higher-probability candidates, `1` uses Jev's probabilities as given, and
+values above `1` up to `2` flatten them. When `min_share` is above `0`, a
+candidate with fewer than 10 recent calls in the evidence window is raised to
+at least that share of the draw. The floors and the evidence sentence use the
+same recent history, so `evidence_window_hours: 0` turns both off.
 
 The effective model precedence is: an authorized `set_model` override, a model
 pinned on the validator, Jev selection, then `llm.validator.model` (or the
@@ -206,6 +257,8 @@ precedence is `--model`, the mode's `coder_config.model`, Jev selection,
 `scorer: shadow`, eligible Jev decisions are compared locally with a history-based
 scorer and appended to `.snodo/model_selection_shadow.jsonl` by activity. A
 coder activity appears in `snodo models shadow-report` once coder records exist.
+With `temperature` above `0`, the validator shadow record also stores
+`sampled`, `temperature`, and `jev_argmax` (Jev's top candidate).
 Selection audit records are not available yet. For recon, a single agent still
 uses Jev's choice as the head of the ordered failover list. With more than one
 agent and no explicit models or agents, Jev ranks the full `llm.recon.models`

@@ -277,8 +277,13 @@ Set `model_selection.applied_to` to include `validators` and configure at least
 two distinct entries in `llm.validator.models`; otherwise Jev selection is
 skipped. Jev chooses separately for each eligible validator and task from that
 candidate list. Candidate entries may be model names or mappings with `model`
-and an optional `note`; Jev receives the note when present, or the model's
-models.dev description line otherwise.
+and an optional `note`. For each candidate, Jev receives a description that
+starts with one measured sentence for the recent evidence window: calls,
+average seconds, average output tokens, error share, and, once the selected
+validator has at least 10 verdicts, that validator's warn and block shares.
+The note follows the evidence sentence, or the model's models.dev description
+line when no note is set. Coder and recon selection do not show this evidence
+yet.
 
 Selection applies only when the validator has no model pinned on its protocol
 entry and no authorized `set_model` override for that validator. Precedence is:
@@ -291,6 +296,35 @@ alternatives only after an operational call failure exhausts retries, not when a
 validator returns an unfavorable verdict. See [validator model fallbacks in the
 configuration reference](configuration.md#validator-model-fallbacks) for that
 runtime behavior.
+
+### Spread validator calls across models
+
+By default, `model_selection.temperature` is `0`, and each validator uses Jev's
+top pick. Setting `temperature` above `0` (up to `2`) spreads calls across the
+candidate models by sampling from Jev's probabilities. Temperature `1` samples
+each candidate at the probability Jev gave it. Values below `1` concentrate
+calls on the higher-probability candidates, and values above `1` flatten the
+probabilities so calls spread more evenly. Sampling applies when Jev makes an
+actual decision; a default or fallback choice keeps its usual behavior.
+
+`min_share` (from `0` to `0.5`, default `0`) gives a candidate with fewer than
+10 recent calls in the evidence window a floor on its share of the draw. Use a
+small value such as `0.1` to keep thin candidates in rotation while recent
+history is short. The floor uses the same history as the evidence sentence,
+and `evidence_window_hours: 0` turns both the evidence sentence and the floors
+off.
+
+`evidence_window_hours` (from `0` to `168`, default `3`) sets the recent hours
+of measured evidence Jev sees. Set it to `0` to omit the evidence sentence.
+The sampling and floor keys currently apply to validator selection, and coder
+and recon selection do not show the evidence yet.
+
+A sampled pick becomes the model for that validator call. Verdict reuse
+behaves as it does for any model change: the cached verdict question includes
+the model, so a sampled model that differs from an earlier attempt's model is
+judged fresh. With `scorer: shadow`, the shadow record stores `sampled`,
+`temperature`, and `jev_argmax`, Jev's top candidate, so you can compare the
+sampled pick with Jev's top pick.
 
 ## Select recon models with Jev
 
