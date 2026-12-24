@@ -49,13 +49,13 @@
       "spec_hash": "0ae747431c9eb663"
     },
     "6.1_ui-api-uses-core": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "29a8c79a90d5d8eb"
     },
     "6.2_ui-chat-uses-reducer": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3a982ca9840f1a5f"
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/dispatch-core/integration",
-    "base_sha": "78f2c76492a6c08d3fb4aa142d6919f4db6441ef",
+    "base_sha": "3fe63af27f296046458b38eadaa464f4fa8454a6",
     "base_branch": "main"
   }
 }
