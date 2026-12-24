@@ -55,7 +55,7 @@
       "spec_hash": "53a55b321dce66d0"
     },
     "5.1_evidence-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1ea81d175f61567c"
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/jev-measured-evidence/integration",
-    "base_sha": "2c8cac5d51a56f90bfe5fde3c0a04da40d35d01f",
+    "base_sha": "d8f48426610a260bfc4d8a5cc859e04df1e1f3aa",
     "base_branch": "main"
   }
 }
