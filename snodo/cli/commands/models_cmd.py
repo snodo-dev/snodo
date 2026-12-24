@@ -1089,26 +1089,15 @@ def models_benchmark_command(args) -> int:
     try:
         provider_name, _ = resolve_benchmark_name(args)
     except ValueError as exc:
-        message = str(exc)
-        if getattr(args, "json", False):
-            from snodo.cli.json_output import emit_error
-
-            return emit_error("models-benchmark", message, 1)
-        print(message, file=sys.stderr)
-        return 1
+        return _fail(str(exc), json_mode)
     if not provider_name:
-        if getattr(args, "json", False):
-            from snodo.cli.json_output import emit_error
-
-            return emit_error(
-                "models-benchmark", "--benchmark requires --provider=<name>", 1
-            )
-        print(
+        if json_mode:
+            return _fail("--benchmark requires --provider=<name>", True)
+        return _fail(
             "--benchmark requires --provider=<name> (and, when a provider has "
             "more than one model, --id=<exact-id> or --id-contains=<substring>).",
-            file=sys.stderr,
+            False,
         )
-        return 1
 
     from snodo.cli.commands.models_benchmark_name import select_benchmark_model
 
@@ -1116,12 +1105,8 @@ def models_benchmark_command(args) -> int:
         provider_name, args, _get_models, _apply_discrete_filters
     )
     if model is None:
-        if getattr(args, "json", False):
-            from snodo.cli.json_output import emit_error
-
-            return emit_error(
-                "models-benchmark", "Could not select exactly one benchmark model", 1
-            )
+        if json_mode:
+            return _fail("Could not select exactly one benchmark model", True)
         return 1
 
     prompt = _load_benchmark_prompt()
@@ -1138,35 +1123,52 @@ def models_benchmark_command(args) -> int:
     try:
         context_sizes = normalize_context_sizes(getattr(args, "context_tokens", None))
     except ValueError as exc:
-        if getattr(args, "json", False):
-            from snodo.cli.json_output import emit_error
-
-            return emit_error("models-benchmark", str(exc), 1)
-        print(str(exc), file=sys.stderr)
-        return 1
+        return _fail(str(exc), json_mode)
     runs = getattr(args, "benchmark_runs", 1)
     if runs < 1 or runs > _MAX_BENCHMARK_RUNS:
-        if getattr(args, "json", False):
-            from snodo.cli.json_output import emit_error
-
-            return emit_error(
-                "models-benchmark",
-                f"--benchmark-runs must be between 1 and {_MAX_BENCHMARK_RUNS}.",
-                1,
-            )
-        print(
+        return _fail(
             f"--benchmark-runs must be between 1 and {_MAX_BENCHMARK_RUNS}.",
-            file=sys.stderr,
+            json_mode,
         )
-        return 1
 
     if context_sizes:
         return run_context_sizes(
             model, prompt, context_sizes, runs, selected_workload,
             getattr(args, "json", False), _run_benchmark_call,
+            sessions=parallel_sessions,
         )
+    if parallel_sessions > 1:
+        from snodo.cli.commands.models_benchmark_plain import collect_plain_sample
+        from snodo.cli.commands.models_benchmark_table import BenchmarkTable
+        from snodo.cli.json_output import emit_json
+
+        table = None
+        if not json_mode:
+            _print_benchmark_intent(model, prompt, parallel_sessions)
+            print(f"Benchmark result: {model}")
+            table = BenchmarkTable(sessions=parallel_sessions)
+            table.print_header()
+        on_row = table.print_row if table is not None else None
+        results, samples = collect_plain_sample(
+            model, prompt, _run_benchmark_call,
+            on_row=on_row, sessions=parallel_sessions,
+        )
+        if not results:
+            if json_mode:
+                emit_json(
+                    _benchmark_json_payload(model, prompt, samples, parallel_sessions),
+                    exit_code=1,
+                )
+            print(
+                f"All {parallel_sessions} benchmark run(s) failed.", file=sys.stderr
+            )
+            return 1
+        if json_mode:
+            return emit_json(
+                _benchmark_json_payload(model, prompt, samples, parallel_sessions)
+            )
+        return 0
     request, attempted_runs = prepare_benchmark(selected_workload, prompt, 0, runs)
-    json_mode = getattr(args, "json", False)
     if not json_mode:
         _print_benchmark_intent(model, prompt, attempted_runs)
     results = []

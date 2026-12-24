@@ -63,7 +63,7 @@ def _prepare_single(monkeypatch):
 def test_valid_parallel_sessions_accepted(monkeypatch, value):
     calls = _prepare_single(monkeypatch)
     assert models_benchmark_command(_args(parallel_sessions=value)) == 0
-    assert calls == ["p/m"]
+    assert calls == ["p/m"] * value
 
 
 def test_valid_mixed_sessions_accepted(monkeypatch):
