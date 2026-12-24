@@ -190,6 +190,10 @@ class ValidatorResult(BaseModel):
     #: Observations a tool-using judge relied on for this verdict. Stored only
     #: for possible future reuse checks; not part of audit or task-state records.
     read_set: Optional[List[Dict[str, Any]]] = None
+    #: Effective model bound to the validator call that produced this verdict.
+    #: Absent when unknown (for example a reused verdict whose recorded
+    #: question carries the model, not the result).
+    model: Optional[str] = None
 
     def record(self) -> Dict[str, Any]:
         """The canonical audit/display record for this result. See result_record."""
@@ -213,6 +217,11 @@ def result_record(result: Any) -> Dict[str, Any]:
     examined = getattr(result, "examined", None)
     if examined:
         out["examined"] = list(examined)
+    # The model that produced this verdict travels with it so warn/block rates
+    # can be attributed per model without parsing human log text.
+    model = getattr(result, "model", None)
+    if model:
+        out["model"] = model
     # A reused verdict is a real verdict; the flag marks how it was obtained
     # so an audit reader can tell a reused judgement from a fresh one (#246).
     if getattr(result, "reused", False):
