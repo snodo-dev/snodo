@@ -24,7 +24,12 @@ def _start_server() -> tuple[Any, threading.Thread, str]:
     sock = _bind_socket()
     port = sock.getsockname()[1]
     server = uvicorn.Server(
-        uvicorn.Config(create_app(projects), host="127.0.0.1", port=port)
+        uvicorn.Config(
+            create_app(projects),
+            host="127.0.0.1",
+            port=port,
+            timeout_graceful_shutdown=2,
+        )
     )
     thread = threading.Thread(
         target=server.run,

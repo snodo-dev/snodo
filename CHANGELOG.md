@@ -31,6 +31,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - The `@snodo/dispatch-core` pure chat reducer folds Dispatch events into chat state, treating the execution completion events and the `complete` event as terminal. Fixes #2206.
 - The orchestrator UI resolves `@snodo/dispatch-core` through an import alias and uses it in its api module and chat hook, and the committed chat bundle is rebuilt with the existing make target. Fixes #2209, #2211, #2212.
 - Record the shared Dispatch library and orchestrator UI adoption in the changelog. Fixes #2213.
+- Stopping `snodo dashboard --web` with Ctrl+C no longer waits on open event streams: the web server gives open connections two seconds to close before it exits.
 
 
 ## [0.39.3] — 2026-12-23

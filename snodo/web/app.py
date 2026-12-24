@@ -275,6 +275,11 @@ def serve(projects: Iterable[Project], port: int | None = None) -> None:
     url = f"http://127.0.0.1:{selected_port}"
     print(f"Serving Snodo dashboard at {url}")
     _offer_browser(url, sys.stdin, sys.stdout, webbrowser.open)
-    config = uvicorn.Config(create_app(projects), host="127.0.0.1", port=selected_port)
+    config = uvicorn.Config(
+        create_app(projects),
+        host="127.0.0.1",
+        port=selected_port,
+        timeout_graceful_shutdown=2,
+    )
     server = uvicorn.Server(config)
     server.run(sockets=[sock])
