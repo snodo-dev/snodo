@@ -25,13 +25,13 @@
       "spec_hash": "c16672f8f2ba1d7f"
     },
     "3.1_now-client-superseded": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "48bc960a8df63aaf"
     },
     "3.2_now-superseded-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b9d69f39579f6d01"
@@ -45,7 +45,7 @@
   },
   "integration": {
     "branch": "plan/job-supersede/integration",
-    "base_sha": "42446b8f9d89f36777c171331be2519ab9f84c2e",
+    "base_sha": "98b13dccc5d9dad1b0ff4d36dc54f7904f983f39",
     "base_branch": "main"
   }
 }
