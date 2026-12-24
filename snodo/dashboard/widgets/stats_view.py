@@ -10,6 +10,9 @@ from textual.containers import VerticalScroll
 from textual.widgets import DataTable, Static
 
 
+BASE_COLUMNS = ("Model", "Calls", "Input", "Output")
+
+
 def _number(value: Any, digits: int = 0) -> str:
     if value is None:
         return "—"
@@ -35,6 +38,39 @@ def _daily_text(by_day: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def _visible_columns(models: list[dict[str, Any]]) -> list[str]:
+    columns = list(BASE_COLUMNS)
+    if any(model.get("cache_hit_pct") is not None for model in models):
+        columns.append("Cache hit")
+    if any(model.get("output_tokens_per_second") is not None for model in models):
+        columns.append("Tok/s")
+    if any(model.get("median_call_seconds") is not None for model in models):
+        columns.append("Avg call")
+    if any(model.get("cost") is not None for model in models):
+        columns.append("Cost")
+    if any((model.get("landed") or 0) > 0 for model in models):
+        columns.extend(("Landed", "First try"))
+    return columns
+
+
+def _cell_values(model: dict[str, Any]) -> dict[str, str]:
+    cache = model.get("cache_hit_pct")
+    median = model.get("median_call_seconds")
+    rate = model.get("first_try_rate")
+    return {
+        "Model": str(model.get("model") or ""),
+        "Calls": _number(model.get("calls")),
+        "Input": _number(model.get("input_tokens")),
+        "Output": _number(model.get("output_tokens")),
+        "Cache hit": f"{_number(cache, 1)}%" if cache is not None else "—",
+        "Tok/s": _number(model.get("output_tokens_per_second"), 1),
+        "Avg call": f"{_number(median, 1)}s" if median is not None else "—",
+        "Cost": _number(model.get("cost"), 2),
+        "Landed": _number(model.get("landed")),
+        "First try": f"{_number(float(rate) * 100, 1)}%" if rate is not None else "—",
+    }
+
+
 class StatsView(VerticalScroll):
     """Summary, aligned daily usage, and a per-model table."""
 
@@ -48,15 +84,27 @@ class StatsView(VerticalScroll):
         yield Static("", id="stats-notes")
 
     def on_mount(self) -> None:
-        table = self.query_one("#stats-models", DataTable)
-        table.add_column("Model")
-        for column in ("Calls", "Input", "Output", "Cache hit", "Tok/s", "Avg call",
-                       "First token", "Cost", "Landed", "First try"):
-            table.add_column(Text(column, justify="right"), key=column)
+        self._build_table([])
 
     def update(self, content: Any) -> None:
         """Display the existing dashboard loading or error message."""
         self.query_one("#stats-summary", Static).update(str(content))
+
+    def _build_table(self, models: list[dict[str, Any]]) -> None:
+        table = self.query_one("#stats-models", DataTable)
+        table.clear(columns=True)
+        columns = _visible_columns(models)
+        for column in columns:
+            if column == "Model":
+                table.add_column(column, key=column)
+            else:
+                table.add_column(Text(column, justify="right"), key=column)
+        for model in models:
+            values = _cell_values(model)
+            table.add_row(
+                values["Model"],
+                *(Text(values[column], justify="right") for column in columns if column != "Model"),
+            )
 
     def update_data(self, data: dict[str, Any]) -> None:
         """Update the view from one model-stats snapshot."""
@@ -68,30 +116,13 @@ class StatsView(VerticalScroll):
             f"Stats · {days}d\n"
             f"{_number(totals.get('calls'))} calls · {_number(totals.get('input_tokens'))} input tokens · "
             f"{_number(totals.get('output_tokens'))} output tokens · {cache_label} cache hit rate · "
-            f"{_number(totals.get('cost'), 2)} cost")
+            f"{_number(totals.get('cost'), 2)} estimated cost")
         by_day = data.get("by_day") or []
         daily = _daily_text(by_day)
         if not by_day:
             daily += f"\nNo model usage recorded in the last {days} days."
         self.query_one("#stats-daily", Static).update(daily)
 
-        table = self.query_one("#stats-models", DataTable)
-        table.clear()
-        for model in data.get("models") or []:
-            cache = model.get("cache_hit_pct")
-            median = model.get("median_call_seconds")
-            first_token = model.get("first_token_seconds")
-            rate = model.get("first_try_rate")
-            values = [
-                _number(model.get("calls")), _number(model.get("input_tokens")),
-                _number(model.get("output_tokens")),
-                f"{_number(cache, 1)}%" if cache is not None else "—",
-                _number(model.get("output_tokens_per_second"), 1),
-                f"{_number(median, 1)}s" if median is not None else "—",
-                _number(first_token, 1), _number(model.get("cost"), 2),
-                _number(model.get("landed")),
-                f"{_number(float(rate) * 100, 1)}%" if rate is not None else "—",
-            ]
-            table.add_row(str(model.get("model") or ""), *(Text(value, justify="right") for value in values))
+        self._build_table(data.get("models") or [])
         notes = data.get("notes") or []
         self.query_one("#stats-notes", Static).update("\n".join(str(note) for note in notes))
