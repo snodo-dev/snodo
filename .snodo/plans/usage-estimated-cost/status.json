@@ -37,10 +37,10 @@
       "spec_hash": "6a49f5159644455f"
     },
     "4.1_usage-docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "bb956fc33d07b9c6"
+      "spec_hash": "17bbf318dcdc32d1"
     },
     "5.1_changelog": {
       "status": "pending",
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/usage-estimated-cost/integration",
-    "base_sha": "e7c32163c2282789e917cd4d07b7939b4f42ebd2",
+    "base_sha": "6e951051177fa10836eb626d5706745738d57328",
     "base_branch": "main"
   }
 }
