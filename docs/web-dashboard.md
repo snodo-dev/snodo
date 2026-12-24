@@ -274,7 +274,12 @@ The dashboard has nine views:
   validator id to a record with `model`, `decided_by`, and `probability`. These
   values come from the job's progress log, so the map is empty when validators
   ran without model selection configured; `probability` is null when the log line
-  carried no probability. The answer's `now` key maps each in-progress task id to
+  carried no probability. A ticket that ran inline inside a queue or plan run
+  reads its selector records from that run's log, matched by the plan name in
+  the log header. When a ticket ran more than once, the record comes from its
+  newest attempt, whether that attempt was its own job or an inline run. A
+  ticket whose log has no selector lines has an empty record map. The answer's
+  `now` key maps each in-progress task id to
   its `job_id`, coder `model`, chooser `source`, `files` the task may change, and
   latest job-log `last_line`. The map is empty when no task is running.
 
