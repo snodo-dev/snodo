@@ -94,6 +94,32 @@ def _write_cache(catalog: dict) -> None:
     cp.write_text(json.dumps({"fetched_at": time.time(), "catalog": catalog}, indent=2))
 
 
+def get_cached_catalog() -> Optional[dict]:
+    """Return the cached catalog, fresh or stale, without network access.
+
+    Dashboard readers must never wait on a fetch.  Returns None when there is
+    no usable cache file (missing, unreadable, invalid JSON, or no catalog).
+    """
+    cp = _cache_path()
+    try:
+        st = cp.stat()
+    except OSError:
+        return None
+    stamp = (st.st_mtime_ns, st.st_size)
+    try:
+        hit = _MEM_CACHE.get(str(cp))
+        if hit is not None and hit[0] == stamp:
+            catalog = hit[2]
+        else:
+            data = json.loads(cp.read_text())
+            fetched_at, catalog = data.get("fetched_at", 0), data.get("catalog")
+            _MEM_CACHE[str(cp)] = (stamp, fetched_at, catalog)
+        return catalog if isinstance(catalog, dict) else None
+    except Exception as e:
+        _logger.debug("Failed to read cached catalog from %s: %s", cp, e)
+        return None
+
+
 def get_catalog() -> Optional[dict]:
     """Return the catalog dict (cached or fresh), or None on failure."""
     cached = _read_cached()

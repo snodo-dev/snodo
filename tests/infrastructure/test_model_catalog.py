@@ -349,3 +349,40 @@ def test_memory_cached_catalog_still_expires_with_the_ttl(tmp_path, monkeypatch)
     now = time.time()
     monkeypatch.setattr(model_catalog.time, "time", lambda: now + model_catalog._CACHE_TTL + 1)
     assert model_catalog._read_cached() is None
+
+
+# ---------------------------------------------------------------------------
+# 6. get_cached_catalog() reads stale caches without network access
+# ---------------------------------------------------------------------------
+
+
+def test_get_cached_catalog_returns_stale_cache_without_fetch(tmp_path, monkeypatch):
+    path = tmp_path / "catalog.json"
+    monkeypatch.setattr(model_catalog, "_cache_path", lambda: path)
+    stale = {"providers": {"openrouter": {"models": {"qwen4": {"cost": {"input": 1, "output": 2}}}}}}
+    path.write_text(json.dumps({"fetched_at": 0, "catalog": stale}))
+
+    def fail_fetch():
+        raise AssertionError("get_cached_catalog must not fetch")
+
+    monkeypatch.setattr(model_catalog, "_fetch_catalog", fail_fetch)
+    assert model_catalog.get_cached_catalog() == stale
+
+
+def test_get_cached_catalog_returns_none_without_cache_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(model_catalog, "_cache_path", lambda: tmp_path / "missing.json")
+
+    def fail_fetch():
+        raise AssertionError("get_cached_catalog must not fetch")
+
+    monkeypatch.setattr(model_catalog, "_fetch_catalog", fail_fetch)
+    assert model_catalog.get_cached_catalog() is None
+
+
+def test_get_cached_catalog_returns_none_for_unusable_cache(tmp_path, monkeypatch):
+    path = tmp_path / "catalog.json"
+    monkeypatch.setattr(model_catalog, "_cache_path", lambda: path)
+    path.write_text("not json")
+    assert model_catalog.get_cached_catalog() is None
+    path.write_text(json.dumps({"fetched_at": 0, "catalog": None}))
+    assert model_catalog.get_cached_catalog() is None
