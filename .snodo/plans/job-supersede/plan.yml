@@ -1,0 +1,28 @@
+intent: 'Stop failed jobs that a later job already fixed from raising the attention
+  strip on the Now tab: derive a superseded flag from job identity, exclude it from
+  attention counts, show it muted, and let snodo job archive name explicit job ids.'
+intent_ref: int_8e60ac
+name: job-supersede
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_job-supersession-rule
+  - 1.2_archive-by-job-id
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_now-payload-superseded
+  - 2.2_archive-docs
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_now-client-superseded
+  - 3.2_now-superseded-docs
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog

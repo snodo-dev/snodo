@@ -1,0 +1,51 @@
+{
+  "tasks": {
+    "1.1_job-supersession-rule": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e225a8ffd818228a"
+    },
+    "1.2_archive-by-job-id": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1cff8acaa64565db"
+    },
+    "2.1_now-payload-superseded": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7d7b67f45d3842d9"
+    },
+    "2.2_archive-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c16672f8f2ba1d7f"
+    },
+    "3.1_now-client-superseded": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "48bc960a8df63aaf"
+    },
+    "3.2_now-superseded-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b9d69f39579f6d01"
+    },
+    "4.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ab78b9621a2c5e32"
+    }
+  },
+  "integration": {
+    "branch": "plan/job-supersede/integration",
+    "base_sha": "dac2933a57e0417d4899ba92dcd9c9135786f1bc",
+    "base_branch": "main"
+  }
+}
