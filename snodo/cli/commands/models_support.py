@@ -153,6 +153,16 @@ def _run_benchmark_call(
     return result
 
 
+def _benchmark_sessions_count(samples: list) -> Optional[int]:
+    """Return the parallel session count carried by samples, if above one."""
+    counts = [
+        sample.get("sessions")
+        for sample in samples
+        if isinstance(sample.get("sessions"), int) and sample.get("sessions") > 1
+    ]
+    return max(counts) if counts else None
+
+
 def _benchmark_json_payload(
     model: str,
     prompt: str,
@@ -168,7 +178,7 @@ def _benchmark_json_payload(
             return None
         return {"median": statistics.median(values), "mean": statistics.mean(values)}
 
-    return {
+    payload = {
         "schema": "snodo.models-benchmark.v1",
         "ok": bool(successful),
         "model": model,
@@ -187,6 +197,10 @@ def _benchmark_json_payload(
             "overall_tok_per_sec": _distribution("overall_tok_per_sec"),
         },
     }
+    sessions = _benchmark_sessions_count(samples)
+    if sessions is not None:
+        payload["sessions"] = sessions
+    return payload
 
 
 _BENCHMARK_PROMPT_PATH = Path(__file__).parent / "model_benchmark_prompt.txt"

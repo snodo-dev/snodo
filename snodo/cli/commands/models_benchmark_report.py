@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Optional
 
 from snodo.cli.commands.models_benchmark_table import print_benchmark_table
+from snodo.cli.commands.models_support import _benchmark_sessions_count
 
 
 def benchmark_json_payload(model: str, prompt: str, samples: list, attempted_runs: int, prompt_path: Path) -> dict:
@@ -20,7 +21,7 @@ def benchmark_json_payload(model: str, prompt: str, samples: list, attempted_run
 
     from snodo.version import __version__
 
-    return {
+    payload = {
         "schema": "snodo.models-benchmark.v1",
         "ok": bool(successful),
         "model": model,
@@ -39,6 +40,10 @@ def benchmark_json_payload(model: str, prompt: str, samples: list, attempted_run
             "overall_tok_per_sec": distribution("overall_tok_per_sec"),
         },
     }
+    sessions = _benchmark_sessions_count(samples)
+    if sessions is not None:
+        payload["sessions"] = sessions
+    return payload
 
 
 def print_benchmark_report(model: str, prompt: str, result: dict, prompt_identity, prompt_path: Path) -> None:
