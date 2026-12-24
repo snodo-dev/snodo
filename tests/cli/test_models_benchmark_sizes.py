@@ -313,3 +313,264 @@ def test_collect_context_samples_on_row_includes_model_for_successes_only(monkey
         "overall_tok_per_sec": 8.0,
         "model": "fake/model",
     }
+
+
+def _session_result(**overrides):
+    base = {
+        "time_to_first_token": 0.5,
+        "decode_tok_per_sec": 10.0,
+        "overall_tok_per_sec": 8.0,
+        "output_tokens": 20,
+        "wall_seconds": 2.0,
+    }
+    base.update(overrides)
+    return base
+
+
+def test_context_sessions_three_gives_one_cold_and_warm_row_per_size(monkeypatch):
+    from snodo.cli.commands.models_benchmark_sizes import collect_context_samples
+
+    monkeypatch.setattr(
+        models_benchmark_context, "make_context_prefix", lambda model, n: f"[{n}] "
+    )
+    rows = []
+
+    def call(model, prompt):
+        return _session_result()
+
+    results, samples, _ = collect_context_samples(
+        "fake/model",
+        "prompt",
+        [2000, 1000],
+        1,
+        "default",
+        call,
+        on_row=rows.append,
+        sessions=3,
+    )
+
+    assert len(results) == 12
+    assert len(samples) == 12
+    assert [(row["context_tokens"], row["cache"]) for row in rows] == [
+        (1000, "Cold"),
+        (1000, "Warm"),
+        (2000, "Cold"),
+        (2000, "Warm"),
+    ]
+    assert all(row["sessions"] == 3 for row in rows)
+    assert all(row["sessions_ok"] == 3 for row in rows)
+    assert all(row["model"] == "fake/model" for row in rows)
+    assert all(row["total_tok_per_sec"] == 30.0 for row in rows)
+    assert [sample["session"] for sample in samples] == [1, 2, 3] * 4
+    assert all(sample["sessions"] == 3 for sample in samples)
+    assert [sample["run"] for sample in samples] == list(range(1, 13))
+    assert [
+        (sample["context_tokens"], sample["context_pass"]) for sample in samples
+    ] == [
+        (1000, "cold"),
+        (1000, "cold"),
+        (1000, "cold"),
+        (1000, "cache-warm"),
+        (1000, "cache-warm"),
+        (1000, "cache-warm"),
+        (2000, "cold"),
+        (2000, "cold"),
+        (2000, "cold"),
+        (2000, "cache-warm"),
+        (2000, "cache-warm"),
+        (2000, "cache-warm"),
+    ]
+
+
+def test_context_sessions_warm_starts_only_after_all_cold_sessions_return(monkeypatch):
+    import threading
+
+    from snodo.cli.commands.models_benchmark_sizes import collect_context_samples
+
+    monkeypatch.setattr(
+        models_benchmark_context, "make_context_prefix", lambda model, n: f"[{n}] "
+    )
+    lock = threading.Lock()
+    calls_per_prompt = {}
+    started = []
+    finished = []
+    cold_barrier = threading.Barrier(3, timeout=5)
+    warm_barrier = threading.Barrier(3, timeout=5)
+
+    def call(model, prompt):
+        with lock:
+            number = calls_per_prompt.get(prompt, 0) + 1
+            calls_per_prompt[prompt] = number
+            phase = "cold" if number <= 3 else "warm"
+            started.append((prompt, phase, number))
+        if phase == "cold":
+            cold_barrier.wait()
+        else:
+            warm_barrier.wait()
+        with lock:
+            finished.append((prompt, phase, number))
+        return _session_result()
+
+    collect_context_samples(
+        "fake/model", "prompt", [1000], 1, "default", call, sessions=3
+    )
+
+    cold_starts = [entry for entry in started if entry[1] == "cold"]
+    warm_starts = [entry for entry in started if entry[1] == "warm"]
+    cold_finishes = [entry for entry in finished if entry[1] == "cold"]
+    assert len(cold_starts) == 3 and len(warm_starts) == 3
+    first_warm_index = started.index(warm_starts[0])
+    assert started[:3] == cold_starts
+    assert started[3:] == warm_starts
+    assert len(cold_finishes) == 3
+    assert all(
+        finished.index(entry) < first_warm_index for entry in cold_finishes
+    )
+    assert finished[:3] == cold_finishes
+
+
+def test_context_sessions_partial_failure_keeps_row_from_others(monkeypatch, capsys):
+    import threading
+
+    from snodo.cli.commands.models_benchmark_sizes import collect_context_samples
+
+    monkeypatch.setattr(
+        models_benchmark_context, "make_context_prefix", lambda model, n: f"[{n}] "
+    )
+    lock = threading.Lock()
+    calls = {"cold": 0}
+    rows = []
+
+    def call(model, prompt):
+        with lock:
+            calls["cold"] += 1
+            number = calls["cold"]
+        if number == 2:
+            raise RuntimeError("boom")
+        return _session_result()
+
+    results, samples, _ = collect_context_samples(
+        "fake/model",
+        "prompt",
+        [1000],
+        1,
+        "default",
+        call,
+        on_row=rows.append,
+        sessions=3,
+    )
+
+    assert len(results) == 5
+    assert len(samples) == 6
+    failed = [sample for sample in samples if not sample["ok"]]
+    assert len(failed) == 1
+    assert failed[0]["error"] == "boom"
+    assert failed[0]["sessions"] == 3
+    assert failed[0]["context_tokens"] == 1000
+    assert "context_pass" not in failed[0]
+    assert [row["sessions"] for row in rows] == [3, 3]
+    assert [row["sessions_ok"] for row in rows] == [2, 3]
+    err = capsys.readouterr().err
+    assert f"session {failed[0]['session']}" in err
+    assert "boom" in err
+
+
+def test_context_sessions_all_failing_gives_no_row(monkeypatch, capsys):
+    from snodo.cli.commands.models_benchmark_sizes import collect_context_samples
+
+    monkeypatch.setattr(
+        models_benchmark_context, "make_context_prefix", lambda model, n: f"[{n}] "
+    )
+    rows = []
+
+    def call(model, prompt):
+        raise RuntimeError("down")
+
+    results, samples, _ = collect_context_samples(
+        "fake/model",
+        "prompt",
+        [1000, 2000],
+        1,
+        "default",
+        call,
+        on_row=rows.append,
+        sessions=3,
+    )
+
+    assert results == []
+    assert rows == []
+    assert len(samples) == 12
+    assert all(not sample["ok"] for sample in samples)
+    assert [sample["session"] for sample in samples] == [1, 2, 3] * 4
+    assert all(sample["sessions"] == 3 for sample in samples)
+    err = capsys.readouterr().err
+    for session in (1, 2, 3):
+        assert f"session {session}" in err
+        assert "down" in err
+
+
+def test_context_sessions_shared_slots_bound_calls_in_flight(monkeypatch):
+    import threading
+    import time
+
+    from snodo.cli.commands.models_benchmark_sizes import collect_context_samples
+    from snodo.cli.commands.models_benchmark_sessions import SessionSlots
+
+    monkeypatch.setattr(
+        models_benchmark_context, "make_context_prefix", lambda model, n: f"[{n}] "
+    )
+    state = {"in_flight": 0, "max": 0}
+    lock = threading.Lock()
+    rows = []
+
+    def call(model, prompt):
+        with lock:
+            state["in_flight"] += 1
+            state["max"] = max(state["max"], state["in_flight"])
+        time.sleep(0.02)
+        with lock:
+            state["in_flight"] -= 1
+        return _session_result()
+
+    results, samples, _ = collect_context_samples(
+        "fake/model",
+        "prompt",
+        [1000],
+        1,
+        "default",
+        call,
+        on_row=rows.append,
+        sessions=5,
+        slots=SessionSlots(2),
+    )
+
+    assert len(results) == 10
+    assert len(samples) == 10
+    assert state["max"] <= 2
+    assert state["max"] == 2
+    assert len(rows) == 2
+    assert all(row["sessions"] == 5 for row in rows)
+    assert all(row["sessions_ok"] == 5 for row in rows)
+
+
+def test_run_context_sizes_announces_session_calls_and_table_columns(monkeypatch, capsys):
+    from snodo.cli.commands.models_benchmark_sizes import run_context_sizes
+
+    monkeypatch.setattr(
+        models_benchmark_context, "make_context_prefix", lambda model, n: f"[{n}] "
+    )
+
+    def call(model, prompt):
+        return _session_result()
+
+    assert (
+        run_context_sizes(
+            "fake/model", "prompt", [1000], 1, "default", False, call, sessions=3
+        )
+        == 0
+    )
+    output = capsys.readouterr().out
+    assert "(6 run(s))" in output
+    assert "Sess" in output and "Total" in output
+    assert output.count(" | Cold") == 1
+    assert output.count(" | Warm") == 1
