@@ -37,13 +37,13 @@
       "spec_hash": "f8a1e8335a5b4571"
     },
     "5.1_core-barrel-readme": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e5db3a97468f9e05"
     },
     "5.2_ui-core-alias": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "0ae747431c9eb663"
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/dispatch-core/integration",
-    "base_sha": "3e4b71c02314c4ac5258c53058f3312f110c0ab0",
+    "base_sha": "78f2c76492a6c08d3fb4aa142d6919f4db6441ef",
     "base_branch": "main"
   }
 }
