@@ -345,3 +345,17 @@ def test_guard_package_change_selects_node_test_bridge(tmp_path):
     result = _run(repo, base)
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == [bridge]
+
+
+def test_dispatch_core_package_change_selects_node_test_bridge(tmp_path):
+    changed = "packages/snodo-dispatch-core/src/normalize.ts"
+    bridge = "tests/web/test_dispatch_core.py"
+    repo, base = _repo(
+        tmp_path,
+        {changed: "export const value = 1;\n", bridge: "assert True\n"},
+    )
+    _change(repo, changed, "export const value = 2;\n")
+    _commit(repo, "change dispatch-core package source")
+    result = _run(repo, base)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [bridge]
