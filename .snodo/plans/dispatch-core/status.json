@@ -61,7 +61,7 @@
       "spec_hash": "3a982ca9840f1a5f"
     },
     "7.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3fd0ef33d68aaf8a"
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/dispatch-core/integration",
-    "base_sha": "3fe63af27f296046458b38eadaa464f4fa8454a6",
+    "base_sha": "59113efd94758dd5c6c064a54566991fe323d088",
     "base_branch": "main"
   }
 }
