@@ -1,0 +1,57 @@
+{
+  "tasks": {
+    "1.1_price-estimate": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f1300005f5a27854"
+    },
+    "1.2_cli-cache-rate": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fba9e967194e5b98"
+    },
+    "1.3_landed-attribution": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "81a3c9aa9ecb7d64"
+    },
+    "2.1_estimated-cost-stats": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "948e53cfb96b7e05"
+    },
+    "3.1_web-usage-view": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "57e31ed27084b01c"
+    },
+    "3.2_terminal-usage-view": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6a49f5159644455f"
+    },
+    "4.1_usage-docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bb956fc33d07b9c6"
+    },
+    "5.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bb30fb6a40817922"
+    }
+  },
+  "integration": {
+    "branch": "plan/usage-estimated-cost/integration",
+    "base_sha": "4ea2c7f723c8954f5d8d4403123cafe0cd1512c7",
+    "base_branch": "main"
+  }
+}
