@@ -243,7 +243,7 @@ def test_v6_schema_publishes_wave_one_shapes_and_accepts_v5_events():
     assert set(v5_merged["properties"]) == {"task_ref", "branch", "merge_sha", "spec", "session_id"}
 
 
-def test_cloud_schema_lists_versions_8_to_11_and_current_ingest_is_v11():
+def test_cloud_schema_lists_versions_8_to_10_and_current_ingest_is_v10():
     from pydantic import TypeAdapter
 
     from snodo.infrastructure.cloud_sync import (
