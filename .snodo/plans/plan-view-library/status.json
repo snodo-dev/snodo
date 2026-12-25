@@ -106,10 +106,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "538d7f958a073d79"
+      "spec_hash": "0fa1ea034a43597a"
     },
     "6.2_emit_cli_triggers": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "876dda3670437a81"
@@ -153,7 +153,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-library/integration",
-    "base_sha": "2ead9b5cc1f77eee81f4d9847be2095694e8c0e3",
+    "base_sha": "d650c272ad565ebb5521d103db8b20932d63752d",
     "base_branch": "main"
   }
 }
