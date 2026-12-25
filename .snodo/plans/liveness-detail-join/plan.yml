@@ -21,24 +21,29 @@ waves:
   - 2
   id: 3
   tasks:
-  - 3.1_liveness_plan_keys_and_gate
+  - 3.2_interface_v12_contract
 - depends_on:
   - 3
   id: 4
   tasks:
-  - 4.1_liveness_task_refs
+  - 4.1_liveness_plan_keys_and_gate
 - depends_on:
   - 4
   id: 5
   tasks:
-  - 5.1_liveness_calls_on_wire
+  - 5.1_liveness_task_refs
 - depends_on:
   - 5
   id: 6
   tasks:
-  - 6.1_liveness_join_end_to_end
+  - 6.1_liveness_calls_on_wire
 - depends_on:
   - 6
   id: 7
   tasks:
-  - 7.1_changelog
+  - 7.1_liveness_join_end_to_end
+- depends_on:
+  - 7
+  id: 8
+  tasks:
+  - 8.1_changelog

@@ -1,0 +1,45 @@
+{
+  "tasks": {
+    "1.1_task_ref_normalizer": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cb3eda5730c7d731"
+    },
+    "1.2_inflight_call_store": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "08c292f94be34344"
+    },
+    "2.1_calls_from_litellm_hook": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "815b215074838857"
+    },
+    "2.2_calls_from_inplace_coder": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "848d75a9f8ba536e"
+    },
+    "2.3_calls_reader": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b07bfede17110dce"
+    },
+    "3.2_interface_v12_contract": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "72ffc788ac4bd6de"
+    }
+  },
+  "integration": {
+    "branch": "plan/liveness-detail-join/integration",
+    "base_sha": "2216949f1e0c43c492de0610477124ae0898381f",
+    "base_branch": "main"
+  }
+}
