@@ -1,6 +1,12 @@
+import runpy
 import subprocess
 from pathlib import Path
 
+EXISTING_PLAN_VIEW_TESTS = (
+    "tests/web/test_static_plan_mount.py",
+    "tests/web/test_static_plan_mount_now.py",
+    "tests/web/test_plan_view_package.py",
+)
 SCRIPT = Path(__file__).parents[2] / "snodo/web/static/plan.js"
 
 
@@ -26,7 +32,8 @@ global.document = {createElement: tag => new Node(tag), head: {append: s => { sc
 global.location = {hash: ''};
 let detail = {name:'Cloud', tasks:{a:{status:'in_progress'}}};
 let rendered = [];
-global.fetch = async () => { throw new Error('fetch should not be called'); };
+let fetches = 0;
+global.fetch = async () => { fetches += 1; throw new Error('fetch should not be called'); };
 global.window = {snodoPlan: {
  timeline: {build: d => ({duration:10})},
  layout: {build: () => ({})},
@@ -51,6 +58,7 @@ def test_injected_source_renders_without_fetch_or_modules() -> None:
  await mount.refresh();
  assert.equal(host.children[0].className, 'plan-view');
  assert.equal(scripts.length, 0);
+ assert.equal(fetches, 0);
  assert.equal(rendered[0].onSelectStage, undefined);
  assert(host.children[0].children[2].children.length === 0);
  mount.destroy();
@@ -86,6 +94,7 @@ def test_source_without_stage_or_links_refreshes() -> None:
  assert.equal(host.children[0].className, 'plan-view');
  assert.equal(rendered[0].onSelectStage, undefined);
  assert.equal(scripts.length, 0);
+ assert.equal(fetches, 0);
  mount.destroy();
 })().catch(e => { console.error(e); process.exitCode = 1; });
 """)
@@ -104,7 +113,17 @@ def test_detail_without_now_refreshes_without_live_block() -> None:
  assert.equal(host.children[0].className, 'plan-view');
  assert.equal(host.children[0].children[2].children.length, 0);
  assert.equal(scripts.length, 0);
+ assert.equal(fetches, 0);
  mount.destroy();
 })().catch(e => { console.error(e); process.exitCode = 1; });
 """)
     )
+
+
+def test_existing_plan_view_tests_still_pass() -> None:
+    root = Path(__file__).parents[2]
+    for relative in EXISTING_PLAN_VIEW_TESTS:
+        namespace = runpy.run_path(str(root / relative))
+        for name, value in namespace.items():
+            if name.startswith("test_") and callable(value):
+                value()
