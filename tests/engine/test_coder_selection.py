@@ -198,3 +198,90 @@ def test_select_coder_model_keeps_model_only_return_value(tmp_path, monkeypatch)
     policy(monkeypatch)
     chooser(monkeypatch, lambda *_args, **_kwargs: choice("alpha"))
     assert select_coder_model(tmp_path, "task", Candidates(), "alpha") == "alpha"
+
+
+def patch_inflight(monkeypatch, *, result=None, error=None):
+    module = types.ModuleType("snodo.infrastructure.inflight_load")
+    calls = []
+
+    def count(project_root, models, **kwargs):
+        calls.append((project_root, list(models), kwargs))
+        if error is not None:
+            raise error
+        return result
+
+    module.count_inflight_by_model = count
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    return calls
+
+
+def test_load_hint_leads_notes_and_catalog_descriptions(tmp_path, monkeypatch):
+    policy(monkeypatch)
+    config = Candidates(notes={"alpha": "note alpha"})
+    catalog = types.ModuleType("snodo.infrastructure.model_catalog")
+    catalog.describe = lambda model: f"catalog {model}"
+    monkeypatch.setitem(sys.modules, catalog.__name__, catalog)
+    patch_inflight(monkeypatch, result={"alpha": 3, "beta": 1})
+    received = {}
+
+    def choose(candidates, _objective, _task, *, descriptions):
+        received["candidates"] = list(candidates)
+        received["descriptions"] = dict(descriptions)
+        return choice()
+
+    chooser(monkeypatch, choose)
+    assert select_coder_model(tmp_path, "task", config, "alpha") == "beta"
+    assert received["descriptions"] == {
+        "alpha": "Now: 3 calls in flight. note alpha",
+        "beta": "Now: 1 call in flight. catalog beta",
+    }
+    assert received["candidates"] == ["alpha", "beta"]
+
+
+@pytest.mark.parametrize("outcome", [None, "raise"])
+def test_load_hint_none_or_failure_keeps_descriptions(tmp_path, monkeypatch, outcome):
+    policy(monkeypatch)
+    config = Candidates(notes={"alpha": "note alpha"})
+    catalog = types.ModuleType("snodo.infrastructure.model_catalog")
+    catalog.describe = lambda model: f"catalog {model}"
+    monkeypatch.setitem(sys.modules, catalog.__name__, catalog)
+    if outcome == "raise":
+        patch_inflight(monkeypatch, error=RuntimeError("unavailable"))
+    else:
+        patch_inflight(monkeypatch, result=None)
+    received = {}
+
+    def choose(candidates, _objective, _task, *, descriptions):
+        received["candidates"] = list(candidates)
+        received["descriptions"] = dict(descriptions)
+        return choice()
+
+    chooser(monkeypatch, choose)
+    assert select_coder_model(tmp_path, "task", config, "alpha") == "beta"
+    assert received["descriptions"] == {"alpha": "note alpha", "beta": "catalog beta"}
+    assert received["candidates"] == ["alpha", "beta"]
+
+
+def test_explicit_model_does_not_count_inflight(tmp_path, monkeypatch):
+    calls = patch_inflight(monkeypatch, result={"alpha": 1, "beta": 1})
+    chooser(monkeypatch, lambda *_args, **_kwargs: pytest.fail("chooser called"))
+    assert select_coder_model(tmp_path, "task", Candidates(), "alpha", "custom") == "custom"
+    assert calls == []
+
+
+@pytest.mark.parametrize("applies", [None, ("recon",)])
+def test_selection_off_does_not_count_inflight(tmp_path, monkeypatch, applies):
+    if applies is not None:
+        policy(monkeypatch, applies=applies)
+    else:
+        monkeypatch.setattr(
+            "snodo.model_selection_config.resolve_model_selection",
+            lambda _root: (None, "off"),
+        )
+    calls = patch_inflight(monkeypatch, result={"alpha": 1, "beta": 1})
+    chooser(monkeypatch, lambda *_args, **_kwargs: pytest.fail("chooser called"))
+    assert select_coder_model_with_source(tmp_path, "task", Candidates(), "alpha") == (
+        "alpha",
+        "default",
+    )
+    assert calls == []
