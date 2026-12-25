@@ -49,10 +49,10 @@
       "spec_hash": "0ade1413f290bb49"
     },
     "2.4_cloud_interface_v11": {
-      "status": "blocked",
+      "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "48c1e1a0bbbf7a1d"
+      "spec_hash": "11c5ba7cf36c3d20"
     },
     "3.1_usage_models_down": {
       "status": "pending",
@@ -94,13 +94,13 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "a7f7ec3ae4400dc8"
+      "spec_hash": "654ef5edac0e6049"
     },
     "5.2_plan_detail_docs": {
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "64d1151007a4588f"
+      "spec_hash": "31d0382e8eaaccf3"
     },
     "6.1_emit_mcp_triggers": {
       "status": "pending",
@@ -137,11 +137,23 @@
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "4ac22a74afa7c897"
+    },
+    "2.5_now_commits_filter": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "95ab52e2a779a76c"
+    },
+    "1.6_static_plan_tests_follow_mount": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cffb147103dcc14c"
     }
   },
   "integration": {
     "branch": "plan/plan-view-library/integration",
-    "base_sha": "6cacae9d30c5bec920ad93cc2956f1f6dd336531",
+    "base_sha": "b8f9d0a7834b0f6548756b9257c390c9b674aea1",
     "base_branch": "main"
   }
 }

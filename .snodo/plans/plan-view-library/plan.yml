@@ -13,6 +13,7 @@ waves:
   - 1.3_task_spec_down
   - 1.4_delivery_down
   - 1.5_plan_view_package
+  - 1.6_static_plan_tests_follow_mount
 - depends_on:
   - 1
   id: 2
@@ -21,6 +22,7 @@ waves:
   - 2.2_mount_data_source
   - 2.3_plan_detail_payload
   - 2.4_cloud_interface_v11
+  - 2.5_now_commits_filter
 - depends_on:
   - 2
   id: 3
