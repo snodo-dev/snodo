@@ -519,6 +519,136 @@ def test_project_without_history_gets_no_calls_sentence(monkeypatch, tmp_path):
         model: f"No calls in the last 3h. catalog {model}" for model in CANDIDATES
     }
 
+def test_load_hint_leads_descriptions_ahead_of_evidence_for_every_validator(
+    monkeypatch, tmp_path,
+):
+    from snodo.infrastructure.model_history import RecentModelStats
+
+    config = _config()
+    config.model_notes = lambda: {DEFAULT: "configured note"}
+    monkeypatch.setattr("snodo.infrastructure.model_catalog.describe", lambda model: f"catalog {model}")
+    history = [
+        RecentModelStats(DEFAULT, 2, 1.0, 50.0, 0, 0.0),
+        RecentModelStats("candidate/a", 1, 1.0, 50.0, 0, 0.0),
+        RecentModelStats("candidate/b", 0, None, None, 0, 0.0),
+    ]
+    monkeypatch.setattr(
+        "snodo.infrastructure.model_history.get_recent_model_history",
+        lambda root, hours, models=None, validator_id=None, now=None: history,
+    )
+    count_calls = []
+    def fake_count(root, models, **kwargs):
+        count_calls.append((root, tuple(models)))
+        return {DEFAULT: 2, "candidate/a": 1, "candidate/b": 0}
+    monkeypatch.setattr(
+        "snodo.infrastructure.inflight_load.count_inflight_by_model", fake_count,
+    )
+    seen = {}
+    candidates_seen = []
+    def chooser(candidates, objective, text, descriptions=None):
+        candidates_seen.append(list(candidates))
+        vid = text.split("Validator criteria (", 1)[1].split(")", 1)[0]
+        seen[vid] = dict(descriptions)
+        return SimpleNamespace(model="candidate/a", decided_by="jev")
+    _install(monkeypatch, chooser)
+    _run(
+        [
+            Validator(validator_id="a", validator_type="x"),
+            Validator(validator_id="b", validator_type="x"),
+        ],
+        config=config,
+        workspace_mcp=SimpleNamespace(project_root=tmp_path),
+    )
+    expected = {
+        DEFAULT: (
+            "Now: 2 calls in flight. Last 3h: 2 calls, avg 1.0 s, "
+            "about 50 output tokens, 0% errors. configured note"
+        ),
+        "candidate/a": (
+            "Now: 1 call in flight. Last 3h: 1 call, avg 1.0 s, "
+            "about 50 output tokens, 0% errors. catalog candidate/a"
+        ),
+        "candidate/b": (
+            "Now: no calls in flight. No calls in the last 3h. "
+            "catalog candidate/b"
+        ),
+    }
+    assert set(seen) == {"a", "b"}
+    assert all(descriptions == expected for descriptions in seen.values())
+    assert candidates_seen == [CANDIDATES, CANDIDATES]
+    assert count_calls == [(str(tmp_path), tuple(CANDIDATES))]
+
+
+def test_load_hint_appears_when_evidence_window_zero(monkeypatch, tmp_path):
+    config = _config()
+    config.model_notes = lambda: {DEFAULT: "configured note"}
+    monkeypatch.setattr("snodo.infrastructure.model_catalog.describe", lambda model: f"catalog {model}")
+    def unexpected(*args, **kwargs):
+        raise AssertionError("evidence window zero must not read history")
+    monkeypatch.setattr("snodo.infrastructure.model_history.get_recent_model_history", unexpected)
+    monkeypatch.setattr(
+        "snodo.infrastructure.inflight_load.count_inflight_by_model",
+        lambda root, models, **kwargs: {
+            DEFAULT: 2, "candidate/a": 1, "candidate/b": 0,
+        },
+    )
+    seen = {}
+    def chooser(candidates, objective, text, descriptions=None):
+        seen["descriptions"] = dict(descriptions)
+        return SimpleNamespace(model="candidate/a", decided_by="jev")
+    _install(monkeypatch, chooser, policy=_policy(evidence_window_hours=0))
+    contexts = _run(
+        [Validator(validator_id="a", validator_type="x")],
+        config=config,
+        workspace_mcp=SimpleNamespace(project_root=tmp_path),
+    )
+    assert contexts[0][1] == "candidate/a"
+    assert seen["descriptions"] == {
+        DEFAULT: "Now: 2 calls in flight. configured note",
+        "candidate/a": "Now: 1 call in flight. catalog candidate/a",
+        "candidate/b": "Now: no calls in flight. catalog candidate/b",
+    }
+
+
+@pytest.mark.parametrize("failure", ["none", "raise"])
+def test_load_counter_failure_leaves_descriptions_unchanged(
+    monkeypatch, tmp_path, failure,
+):
+    config = _config()
+    config.model_notes = lambda: {DEFAULT: "configured note"}
+    monkeypatch.setattr("snodo.infrastructure.model_catalog.describe", lambda model: f"catalog {model}")
+    if failure == "none":
+        monkeypatch.setattr(
+            "snodo.infrastructure.inflight_load.count_inflight_by_model",
+            lambda root, models, **kwargs: None,
+        )
+    else:
+        def fail(*args, **kwargs):
+            raise OSError("counter unavailable")
+        monkeypatch.setattr(
+            "snodo.infrastructure.inflight_load.count_inflight_by_model", fail,
+        )
+    seen = {}
+    candidates_seen = []
+    def chooser(candidates, objective, text, descriptions=None):
+        candidates_seen.append(list(candidates))
+        seen["descriptions"] = dict(descriptions)
+        return SimpleNamespace(model="candidate/a", decided_by="jev")
+    _install(monkeypatch, chooser)
+    contexts = _run(
+        [Validator(validator_id="a", validator_type="x")],
+        config=config,
+        workspace_mcp=SimpleNamespace(project_root=tmp_path),
+    )
+    assert contexts[0][1] == "candidate/a"
+    assert seen["descriptions"] == {
+        DEFAULT: "No calls in the last 3h. configured note",
+        "candidate/a": "No calls in the last 3h. catalog candidate/a",
+        "candidate/b": "No calls in the last 3h. catalog candidate/b",
+    }
+    assert candidates_seen == [CANDIDATES]
+
+
 class _FixedRng:
     def __init__(self, *draws):
         self._draws = list(draws) or [0.0]
