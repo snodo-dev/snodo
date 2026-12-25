@@ -1,0 +1,33 @@
+{
+  "tasks": {
+    "1.1_d3_global_only": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "df00f0f9c6ee9ca4"
+    },
+    "1.2_refresh_logs_error": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b5da3a4e425d250d"
+    },
+    "2.1_package_version_readme": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7f77f9f6f2a32704"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6df840db3c7ca681"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-bundler-safe/integration",
+    "base_sha": "c06ec758bc50b845bb8c5f344f0c63526d2cc2b0",
+    "base_branch": "main"
+  }
+}

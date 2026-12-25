@@ -1,0 +1,23 @@
+intent: 'Make the shared plan view package @snodo/plan-view work when a host imports
+  it through a bundler: plan-d3.js always publishes d3 as a plain script, a failed
+  plan load logs its real cause, the package is released as 0.1.1, and the changelog
+  records it. No new state, status, severity, halt type or audit event, and no change
+  to the plan_detail wire.'
+intent_ref: int_590270
+name: plan-view-bundler-safe
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_d3_global_only
+  - 1.2_refresh_logs_error
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_package_version_readme
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
