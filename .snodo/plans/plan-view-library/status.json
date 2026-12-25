@@ -55,25 +55,25 @@
       "spec_hash": "11c5ba7cf36c3d20"
     },
     "3.1_usage_models_down": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9910e626bb2d29eb"
     },
     "3.2_selection_down": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "923112e1412cce5a"
     },
     "3.3_siblings_down": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "713738ad7823b89d"
     },
     "3.4_plan_view_entry": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6778c31578a27337"
@@ -153,7 +153,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-library/integration",
-    "base_sha": "235a7f8e17b78f9a7b5706ab8cdb09566bec3d30",
+    "base_sha": "e833d082585c4f4c12b45f7954b8ee1648db7e67",
     "base_branch": "main"
   }
 }
