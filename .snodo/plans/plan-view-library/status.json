@@ -79,13 +79,13 @@
       "spec_hash": "6778c31578a27337"
     },
     "4.1_builder_down": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c58dd131a16b46e2"
     },
     "4.2_web_layer_guard": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d127cf04cb7dfff9"
@@ -153,7 +153,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-library/integration",
-    "base_sha": "e833d082585c4f4c12b45f7954b8ee1648db7e67",
+    "base_sha": "f1d1e278780bc2112b89e4643f71e4f7e7a3ee73",
     "base_branch": "main"
   }
 }
