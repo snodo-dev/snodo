@@ -40,7 +40,7 @@ from snodo.engine.progress import format_elapsed, format_tool_call_summary
 from snodo.coders.parameter_fallback import completion_without_rejected_parameters
 from snodo.infrastructure.config import DEFAULT_MODEL
 from snodo.infrastructure.model_provenance import served_model_of
-from snodo.infrastructure.usage_tracker import UsageTracker, usage_tokens_of as _usage_tokens
+from snodo.infrastructure.usage_tracker import register_usage_tracker, usage_tokens_of as _usage_tokens
 
 import litellm as _litellm
 _litellm.drop_params = True
@@ -53,12 +53,7 @@ try:
 except Exception:
     _litellm.num_retries = 3
 
-if not getattr(_litellm, "success_callback", None):
-    _litellm.success_callback = []
-_litellm.success_callback.append(UsageTracker())
-if not getattr(_litellm, "failure_callback", None):
-    _litellm.failure_callback = []
-_litellm.failure_callback.append(UsageTracker())
+register_usage_tracker(_litellm)
 
 
 # CF models absent from models.dev catalog — price via register_model.
