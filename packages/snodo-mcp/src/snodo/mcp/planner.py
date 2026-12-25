@@ -196,6 +196,19 @@ class PlannerMCP:
         if self._audit_log is not None:
             self._audit_log.append_event(event_type, data)
 
+    def _emit_plan_graph(self, plan_name: str) -> None:
+        """Emit the plan graph after a write; a failure never breaks the write."""
+        try:
+            from snodo.infrastructure.plan_graph_emit import emit_plan_graph
+
+            audit_log = resolve_audit_log(self.project_root, self._audit_log)
+            if audit_log is not None:
+                emit_plan_graph(
+                    audit_log, self.project_root, plan_name, force=False,
+                )
+        except Exception as exc:  # noqa: BLE001 — graph emit never breaks a plan write
+            _logger.debug("Plan graph emit after plan write skipped: %s", exc)
+
     @staticmethod
     def _normalize_task_entry(entry: Any) -> dict:
         """Normalize a status.json task entry to dict format.
@@ -436,6 +449,7 @@ class PlannerMCP:
             "spec_hash": spec_hash,
             "plan_name": plan_name,
         })
+        self._emit_plan_graph(plan_name)
         return str(spec_file.relative_to(self.project_root))
 
     def validate_module(self, module_id: Optional[str]) -> None:
@@ -930,6 +944,8 @@ class PlannerMCP:
             )
         except Exception as exc:  # noqa: BLE001 — liveness never breaks a status write
             _logger.debug("Liveness note after status write skipped: %s", exc)
+
+        self._emit_plan_graph(plan_name)
 
     @staticmethod
     def _check_status(status: str) -> None:
