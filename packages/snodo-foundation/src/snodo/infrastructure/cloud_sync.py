@@ -26,7 +26,7 @@ from pydantic import (
 
 from snodo.infrastructure.state import atomic_update_json
 from snodo.infrastructure.cloud_delivery import cloud_delivery_skip_reason
-from snodo.infrastructure.cloud_interface import PlanGraphAttempt, PlanGraphCoder, PlanGraphData, PlanGraphTask, PlanGraphValidator, PlanGraphWave, hold_at_plan_graph, requires_v10 as _requires_v10, requires_v10_payload as _requires_v10_payload, v9_v10_contract  # noqa: F401 — compatibility re-exports
+from snodo.infrastructure.cloud_interface import PlanDetailData, PlanGraphAttempt, PlanGraphCoder, PlanGraphData, PlanGraphTask, PlanGraphValidator, PlanGraphWave, held_interface_version, hold_at_plan_detail, hold_at_plan_graph, required_interface_version, requires_v10 as _requires_v10, requires_v10_payload as _requires_v10_payload, requires_v11 as _requires_v11, requires_v11_payload as _requires_v11_payload, select_batch_model, v11_contract, v9_v10_contract  # noqa: F401 — compatibility re-exports
 from snodo.infrastructure.paths import resolve_home
 from snodo.project import scope_for_project_id
 from snodo.infrastructure.cloud_backoff import (
@@ -116,6 +116,7 @@ def _requires_v8(event: Any) -> bool:
 def _requires_v8_payload(event: dict) -> bool:
     """Whether a projected wire event contains the v8-only job id."""
     return event.get("event_type") in _V8_JOB_ID_EVENTS and isinstance(event.get("data"), dict) and "job_id" in event["data"]
+_INTERFACE_CHECKS = ((11, _requires_v11), (10, _requires_v10), (8, _requires_v8), (7, _requires_v7))
 
 
 _EVENT_DATA_KEYS: dict[str, tuple[str, ...]] = {
@@ -440,6 +441,7 @@ AuditEventEnvelopeV6 = Union[*_V6_EVENT_MODELS, OpaqueAuditEventV6]
 AuditEventEnvelopeV7 = Union[*_V7_EVENT_MODELS, OpaqueAuditEventV6]
 AuditEventEnvelopeV8 = Union[*_V8_EVENT_MODELS, OpaqueAuditEventV6]
 _EVENT_DATA_KEYS_V9, _EVENT_DATA_KEYS_V10, OpaqueAuditEventV9, OpaqueAuditEventV10, AuditEventEnvelopeV9, AuditEventEnvelopeV10, AuditIngestBatchV9, AuditIngestBatchV10, _V9_EVENT_MODELS, _V10_EVENT_MODELS = v9_v10_contract(_EVENT_DATA_KEYS_V8, _V8_EVENT_MODELS, _MAX_BATCH_SIZE)
+_EVENT_DATA_KEYS_V11, OpaqueAuditEventV11, AuditEventEnvelopeV11, AuditIngestBatchV11, _V11_EVENT_MODELS = v11_contract(_EVENT_DATA_KEYS_V10, _V10_EVENT_MODELS, _MAX_BATCH_SIZE)
 
 
 class AuditIngestBatch(BaseModel):
@@ -517,6 +519,8 @@ def _v5_payload(payload: dict, interface_version: int) -> Optional[dict]:
     projection. Sequence, previous_hash and event_hash always travel together;
     once an event needs v6, it and the remainder of the chain stay held.
     """
+    if any(_requires_v11_payload(event) for event in payload["events"]):
+        return hold_at_plan_detail(payload, interface_version)
     if any(_requires_v10_payload(event) for event in payload["events"]):
         return hold_at_plan_graph(payload, interface_version)
     if interface_version >= 8:
@@ -886,7 +890,7 @@ class CloudSyncDispatcher:
             lease = get_current_lease(session_id=session_id)
             interface_version = getattr(lease, "interface_version", None) or 5
             for index, event in enumerate(batch):
-                required_version = 10 if _requires_v10(event) else 8 if _requires_v8(event) else 7 if _requires_v7(event) else 6 if _requires_v6(event) else 5
+                required_version = required_interface_version(event, (*_INTERFACE_CHECKS, (6, _requires_v6)))
                 if required_version > interface_version:
                     if index:
                         queue.insert(0, batch[index:])
@@ -1032,12 +1036,7 @@ class CloudSyncDispatcher:
         interface_version = advertised_version or 5
         payload = _v5_payload(payload, interface_version)
         if payload is None:
-            needed = (
-                10 if interface_version < 10 and any(_requires_v10(event) for event in batch)
-                else 8 if interface_version < 8 and any(_requires_v8(event) for event in batch)
-                else 7 if interface_version < 7 and any(_requires_v7(event) for event in batch)
-                else 6
-            )
+            needed = held_interface_version(batch, interface_version, _INTERFACE_CHECKS)
             reason = f"Cloud interface v{needed} is not yet advertised; event batch held for retry"
             # A later attempt must ask the cloud again rather than trusting an
             # unknown or stale v5 capability cached in this admission lease.
@@ -1046,8 +1045,7 @@ class CloudSyncDispatcher:
         # Validate the exact projected payload without re-serializing it: its
         # hash-chain envelope remains byte-for-byte unchanged.
         try:
-            (AuditIngestBatchV10 if interface_version >= 10 else AuditIngestBatchV9 if interface_version >= 9 else AuditIngestBatchV8 if interface_version >= 8 else AuditIngestBatchV7 if interface_version >= 7 else
-             AuditIngestBatchV6 if interface_version >= 6 else AuditIngestBatch).model_validate(payload)
+            select_batch_model(interface_version, {5: AuditIngestBatch, 6: AuditIngestBatchV6, 7: AuditIngestBatchV7, 8: AuditIngestBatchV8, 9: AuditIngestBatchV9, 10: AuditIngestBatchV10, 11: AuditIngestBatchV11}).model_validate(payload)
         except ValidationError as err:
             event_index = next(
                 (part for error in err.errors() for part in error.get("loc", ())

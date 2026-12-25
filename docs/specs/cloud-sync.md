@@ -65,11 +65,26 @@ The successful lease-mint response also advertises the highest accepted
 `interface_version`. Missing or invalid values mean v5. Snodo sends event
 types, event data, liveness sections and live spec references introduced in a
 version only under a lease that advertises that version or later; the current
-interface contract is v10. Until then, unchanged compatible events are sent;
+interface contract is v11. Until then, unchanged compatible events are sent;
 the cursor stops before the first event or data that needs a later version and
 its chain suffix is retried after a later mint. Data is never stripped from a
 hash-chained event. snodo-cloud advertises a version only after its ingest and
 liveness accept it.
+
+### Interface v11 — the plan detail event
+
+Under a lease advertising v11 or later, `plan_detail` carries a plan's full
+detail snapshot so the cloud can show the same plan detail the dashboard
+renders. The envelope has `detail_version` (integer, required), `plan_name`
+(string, required), `intent_ref` (string or null, optional), `truncated`
+(boolean, optional, present when true) and `detail` (object, required). The
+detail content is built and redacted by the payload builder; this contract
+transports and validates the envelope only. The event and its hash-chain
+suffix are held unchanged under leases below v11 and retried after a later
+mint. The cloud advertises v11 only after its ingest accepts `plan_detail`.
+`intent_ref` rides on `plan_detail` as it does on `plan_graph`, extending the
+"on this event only" wording of the earlier decision records to this second
+event.
 
 ### Interface v10 — the plan graph event
 
@@ -500,6 +515,7 @@ ingestion, but those extra fields are not part of the pinned Snodo contract.
 | `plan_proposed` | plan_name, intent (up to 2,000 characters), waves (wave_id, task_refs) |
 | `plan_run` | plan_name, intent (up to 2,000 characters), waves (wave_id, task_refs), trigger, queue (for queue trigger), job_id (nullable), mode |
 | `plan_graph` | graph_version, plan_name, intent_ref, intent, queue, integration_branch, truncated (when true), waves |
+| `plan_detail` | detail_version, plan_name, intent_ref, truncated (when true), detail |
 | `protected_path_blocked` | opaque object |
 | `protected_paths_unchecked` | opaque object |
 | `recovery_exhausted` | opaque object |

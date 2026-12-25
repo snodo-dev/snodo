@@ -113,18 +113,20 @@ def cloud_schema_command(json_output: bool = True) -> int:
     from snodo.infrastructure.cloud_interface import (
         CLOUD_INTERFACE_V5, CLOUD_INTERFACE_V6, CLOUD_INTERFACE_V7,
         CLOUD_INTERFACE_V8, CLOUD_INTERFACE_V9, CLOUD_INTERFACE_V10,
+        CLOUD_INTERFACE_V11,
     )
     from snodo.infrastructure.cloud_liveness import LivenessSnapshot, LivenessSnapshotV6
     from snodo.infrastructure.cloud_runs import run_record_payload_schema
     from snodo.infrastructure.cloud_sync import (
         AuditIngestBatch, AuditIngestBatchV6, AuditIngestBatchV7,
         AuditIngestBatchV8, AuditIngestBatchV9, AuditIngestBatchV10,
+        AuditIngestBatchV11,
     )
 
     publication = {
         "interface_version": CLOUD_INTERFACE_VERSION,
         "payloads": {
-            "cloud_ingest": TypeAdapter(AuditIngestBatchV10).json_schema(),
+            "cloud_ingest": TypeAdapter(AuditIngestBatchV11).json_schema(),
             "cloud_liveness": TypeAdapter(LivenessSnapshotV6).json_schema(),
             "run_record": run_record_payload_schema(),
         },
@@ -151,6 +153,10 @@ def cloud_schema_command(json_output: bool = True) -> int:
             },
             str(CLOUD_INTERFACE_V10): {
                 "cloud_ingest": TypeAdapter(AuditIngestBatchV10).json_schema(),
+                "cloud_liveness": TypeAdapter(LivenessSnapshotV6).json_schema(),
+            },
+            str(CLOUD_INTERFACE_V11): {
+                "cloud_ingest": TypeAdapter(AuditIngestBatchV11).json_schema(),
                 "cloud_liveness": TypeAdapter(LivenessSnapshotV6).json_schema(),
             },
         },

@@ -1,4 +1,4 @@
-"""Versions of the engine-to-cloud wire interface and the v9/v10 contract."""
+"""Versions of the engine-to-cloud wire interface and the v9/v10/v11 contract."""
 
 from typing import Annotated, Any, Literal, Union
 
@@ -12,13 +12,17 @@ CLOUD_INTERFACE_V7 = 7
 CLOUD_INTERFACE_V8 = 8
 CLOUD_INTERFACE_V9 = 9
 CLOUD_INTERFACE_V10 = 10
+CLOUD_INTERFACE_V11 = 11
 
 # The current interface contract.
-CLOUD_INTERFACE_VERSION = CLOUD_INTERFACE_V10
+CLOUD_INTERFACE_VERSION = CLOUD_INTERFACE_V11
 
 PLAN_GRAPH_DATA_KEYS = (
     "graph_version", "plan_name", "intent_ref", "intent", "queue",
     "integration_branch", "truncated", "waves",
+)
+PLAN_DETAIL_DATA_KEYS = (
+    "detail_version", "plan_name", "intent_ref", "truncated", "detail",
 )
 
 
@@ -70,6 +74,15 @@ PlanGraphData = create_model(
     truncated=(bool | None, None),
     waves=(list[PlanGraphWave] | None, None),
 )
+PlanDetailData = create_model(
+    "PlanDetailData",
+    __config__=ConfigDict(extra="allow"),
+    detail_version=(int, ...),
+    plan_name=(str, ...),
+    intent_ref=(str | None, None),
+    truncated=(bool | None, None),
+    detail=(dict[str, Any], ...),
+)
 
 
 def requires_v10(event: Any) -> bool:
@@ -94,6 +107,31 @@ def hold_at_plan_graph(payload: dict, interface_version: int) -> dict | None:
     if index is None:
         return payload
     return {**payload, "events": payload["events"][:index]} if index else None
+
+
+def requires_v11(event: Any) -> bool:
+    """Whether transmitting this event requires interface v11."""
+    return event.event_type == "plan_detail"
+
+
+def requires_v11_payload(event: dict) -> bool:
+    """Whether a projected wire event is the v11-only plan detail."""
+    return event.get("event_type") == "plan_detail"
+
+
+def hold_at_plan_detail(payload: dict, interface_version: int) -> dict | None:
+    """Keep a plan_detail event and its chain suffix off older interfaces."""
+    if interface_version < CLOUD_INTERFACE_V11:
+        index = next(
+            (index for index, event in enumerate(payload["events"])
+             if requires_v11_payload(event)),
+            None,
+        )
+        if index is not None:
+            if not index:
+                return None
+            payload = {**payload, "events": payload["events"][:index]}
+    return hold_at_plan_graph(payload, interface_version)
 
 
 def opaque_envelope(version: int, keys: dict[str, tuple[str, ...]]) -> type[BaseModel]:
@@ -160,6 +198,56 @@ def plan_graph_event_model() -> type[BaseModel]:
     )
 
 
+def plan_detail_event_model() -> type[BaseModel]:
+    """Build the v11 event branch, keeping detail_version, plan_name and detail required."""
+    fields = {
+        key: (
+            PlanDetailData.model_fields[key].annotation,
+            ... if PlanDetailData.model_fields[key].is_required() else None,
+        )
+        for key in PLAN_DETAIL_DATA_KEYS
+    }
+    data_model = create_model(
+        "PlanDetailData", __config__=ConfigDict(extra="allow"), **fields,
+    )
+    return create_model(
+        "PlanDetailEvent",
+        __config__=ConfigDict(extra="forbid"),
+        sequence=(int, ...),
+        timestamp=(Annotated[StrictStr, Field(json_schema_extra={"format": "date-time"})], ...),
+        event_type=(Literal["plan_detail"], ...),
+        project_id=(str, ...),
+        scope=(Literal["", "local", "remote"], ...),
+        data=(data_model, ...),
+        previous_hash=(str, ...),
+        event_hash=(str, ...),
+    )
+
+
+def required_interface_version(event: Any, checks: tuple[tuple[int, Any], ...]) -> int:
+    """Return the interface an event needs, or v5 when every check passes it."""
+    return next((version for version, check in checks if check(event)), CLOUD_INTERFACE_V5)
+
+
+def held_interface_version(
+    batch: list, interface_version: int, checks: tuple[tuple[int, Any], ...],
+    fallback: int = CLOUD_INTERFACE_V6,
+) -> int:
+    """Return the first interface above the lease that the held batch requires."""
+    return next(
+        (version for version, check in checks
+         if version > interface_version and any(check(event) for event in batch)),
+        fallback,
+    )
+
+
+def select_batch_model(
+    interface_version: int, models: dict[int, type[BaseModel]],
+) -> type[BaseModel]:
+    """Return the newest published ingest model the interface can carry."""
+    return models[max(version for version in models if version <= interface_version)]
+
+
 def v9_v10_contract(
     v8_keys: dict[str, tuple[str, ...]],
     v8_models: tuple[type[BaseModel], ...],
@@ -180,3 +268,17 @@ def v9_v10_contract(
         envelope_v9, envelope_v10, batch_v9, batch_v10,
         v8_models, models_v10,
     )
+
+
+def v11_contract(
+    v10_keys: dict[str, tuple[str, ...]],
+    v10_models: tuple[type[BaseModel], ...],
+    max_batch_size: int,
+) -> tuple:
+    """Derive the v11 plan_detail contract from v10."""
+    keys_v11 = {**v10_keys, "plan_detail": PLAN_DETAIL_DATA_KEYS}
+    opaque_v11 = opaque_envelope(CLOUD_INTERFACE_V11, keys_v11)
+    models_v11 = (*v10_models, plan_detail_event_model())
+    envelope_v11 = Union[*models_v11, opaque_v11]
+    batch_v11 = batch_model("AuditIngestBatchV11", envelope_v11, max_batch_size)
+    return keys_v11, opaque_v11, envelope_v11, batch_v11, models_v11
