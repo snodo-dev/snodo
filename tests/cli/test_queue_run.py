@@ -569,3 +569,128 @@ def test_queue_run_cli_accepts_base_branch(monkeypatch):
     assert result.exit_code == 0, result.output
     assert captured and captured[0][6] == "release"
     assert captured[0][7] is False
+
+
+# --- Queue-end cloud event push ---
+
+
+def _wire_queue_end_push_test(tmp_path, monkeypatch, run):
+    monkeypatch.setattr(
+        "snodo.cli.commands.queue_run_cmd.require_project_root", lambda: tmp_path,
+    )
+    monkeypatch.setattr(
+        "snodo.cli.commands.load_protocol",
+        lambda _: SimpleNamespace(queue=SimpleNamespace(non_blocking=False, parallel_runs=1)),
+    )
+    monkeypatch.setattr("snodo.cli.commands.plan_run._run_plan", run)
+
+
+@pytest.mark.parametrize("runner_code", [0, 1])
+def test_queue_end_pushes_pending_events_once_after_runner(
+    tmp_path, monkeypatch, runner_code,
+):
+    from snodo.cli.commands import queue_run_cmd
+
+    store = QueueStore(tmp_path)
+    store.add("work")
+    events = []
+
+    def run(args):
+        events.append(("run", args.plan))
+        return runner_code
+
+    def push(project_root):
+        events.append(("push", project_root))
+
+    _wire_queue_end_push_test(tmp_path, monkeypatch, run)
+    monkeypatch.setattr(queue_run_cmd, "push_pending_events", push)
+
+    assert _queue_run() == runner_code
+    assert events == [("run", "work"), ("push", tmp_path)]
+
+
+def test_queue_end_push_runs_once_after_runner_exception(tmp_path, monkeypatch):
+    from snodo.cli.commands import queue_run_cmd
+
+    store = QueueStore(tmp_path)
+    store.add("work")
+    events = []
+
+    def run(args):
+        events.append(("run", args.plan))
+        raise RuntimeError("runner exploded")
+
+    def push(project_root):
+        events.append(("push", project_root))
+
+    _wire_queue_end_push_test(tmp_path, monkeypatch, run)
+    monkeypatch.setattr(queue_run_cmd, "push_pending_events", push)
+
+    with pytest.raises(RuntimeError, match="runner exploded"):
+        _queue_run()
+    assert events == [("run", "work"), ("push", tmp_path)]
+
+
+def test_queue_end_push_runs_once_for_multiple_queues(tmp_path, monkeypatch):
+    from snodo.cli.commands import queue_run_cmd
+
+    store = QueueStore(tmp_path)
+    store.create_queue("other")
+    store.add("one", "default")
+    store.add("two", "other")
+    runs = []
+    pushes = []
+
+    def run(args):
+        runs.append(args.plan)
+        return 0
+
+    _wire_queue_end_push_test(tmp_path, monkeypatch, run)
+    monkeypatch.setattr(
+        queue_run_cmd, "push_pending_events", lambda root: pushes.append(root),
+    )
+
+    assert _queue_run(queues="default,other") == 0
+    assert sorted(runs) == ["one", "two"]
+    assert pushes == [tmp_path]
+
+
+def test_queue_end_push_failure_does_not_change_return_code(tmp_path, monkeypatch, caplog):
+    import logging
+
+    from snodo.cli.commands import queue_run_cmd
+
+    store = QueueStore(tmp_path)
+    store.add("work")
+    _wire_queue_end_push_test(tmp_path, monkeypatch, lambda args: 1)
+
+    def push(_project_root):
+        raise RuntimeError("push exploded")
+
+    monkeypatch.setattr(queue_run_cmd, "push_pending_events", push)
+    with caplog.at_level(logging.DEBUG, logger="snodo.cli.commands.queue_run_cmd"):
+        assert _queue_run() == 1
+    assert "queue end cloud push skipped" in caplog.text
+
+
+def test_queue_end_push_failure_does_not_hide_runner_exception(tmp_path, monkeypatch, caplog):
+    import logging
+
+    from snodo.cli.commands import queue_run_cmd
+
+    store = QueueStore(tmp_path)
+    store.add("work")
+
+    def run(_args):
+        raise ValueError("runner exploded")
+
+    _wire_queue_end_push_test(tmp_path, monkeypatch, run)
+
+    def push(_project_root):
+        raise RuntimeError("push exploded")
+
+    monkeypatch.setattr(queue_run_cmd, "push_pending_events", push)
+    with caplog.at_level(logging.DEBUG, logger="snodo.cli.commands.queue_run_cmd"):
+        with pytest.raises(ValueError, match="runner exploded"):
+            _queue_run()
+    assert "queue end cloud push skipped" in caplog.text

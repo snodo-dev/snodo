@@ -15,6 +15,7 @@ import typer
 import yaml
 
 from snodo.infrastructure import telemetry
+from snodo.infrastructure.cloud_sync import push_pending_events
 from snodo.infrastructure.paths import require_project_root
 
 # Attached to the single `snodo queue` group owned by queue_cmd; defining a
@@ -280,6 +281,10 @@ def _queue_run(
         finally:
             cloud_liveness.uninstall()
     finally:
+        try:
+            push_pending_events(project_root)
+        except Exception:  # noqa: BLE001 — an end push must not break a queue run
+            _logger.debug("queue end cloud push skipped", exc_info=True)
         _restore_queue_base(previous_base)
 
 
