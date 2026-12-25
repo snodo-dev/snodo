@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 from snodo.compiler.models import Plan
+from snodo.infrastructure.plan_files import _plan_dir, _read_file
 from snodo.infrastructure.intent_store import IntentStore
 from snodo.tools.git import open_repo
 from snodo.web.delivery import NO_BRANCH, _existing_refs, _merged_refs, _status_for_branch
@@ -15,33 +16,6 @@ from snodo.web.plan_audit import read_plan_events
 from snodo.web.plan_siblings import sibling_plans
 from snodo.web.plan_timing import read_task_runs
 from snodo.web.task_spec import _safe_name
-
-
-def _read_file(directory: Path, name: str, loader):
-    try:
-        path = (directory / name).resolve(strict=True)
-        if not path.is_relative_to(directory) or not path.is_file():
-            return {}
-        data = loader(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, UnicodeError, ValueError, yaml.YAMLError, RuntimeError):
-        return {}
-
-
-def _plan_dir(project: Path, name: str) -> Path | None:
-    for folder in ("plans", "plans-archive"):
-        root = project / ".snodo" / folder
-        try:
-            # Do not allow the plans root or an individual plan to escape the project.
-            resolved_root = root.resolve(strict=True)
-            if not resolved_root.is_relative_to((project / ".snodo").resolve()):
-                continue
-            plan = (root / name).resolve(strict=True)
-            if plan.is_relative_to(resolved_root) and plan.is_dir():
-                return plan
-        except (OSError, RuntimeError):
-            continue
-    return None
 
 
 def _build_plan_detail(project_path: str | Path, plan_name: str) -> dict | None:

@@ -2,92 +2,26 @@
 
 from __future__ import annotations
 
-import heapq
-import json
 import re
 from pathlib import Path
 
 import yaml
 
+from snodo.infrastructure.plan_files import (
+    MAX_JOBS as MAX_JOBS,
+    MAX_LOG_BYTES as MAX_LOG_BYTES,
+    _inside,
+    _jobs,
+    _metadata,
+    _plan_dir,
+    _read_file,
+    _redact,
+    _tail,
+)
 from snodo.web.plan_audit import read_plan_events
-from snodo.web.plan_detail import _plan_dir, _read_file
 from snodo.web.task_spec import _safe_name
 
-MAX_LOG_BYTES = 200 * 1024
-MAX_JOBS = 500
 _WAVE = re.compile(r"^\s*Wave\s+([^\s:]+):", re.MULTILINE)
-_SECRET = re.compile(
-    r"(?i)\b(?:sndo_|sk-|ghp_)[a-z0-9_\-]+|\bAKIA[A-Z0-9]{16}\b"
-    r"|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"
-    r"|(?<=Bearer )[A-Za-z0-9._~+/=-]+"
-    r"|(?<=bearer )[A-Za-z0-9._~+/=-]+"
-    r"|(?i:(?:token|api_key|api-key|password|secret|authorization))\s*[=:]\s*[\"']?[^\s\"',}]+"
-    r"|https?://[^\s/@:]+:[^\s/@]+@[^\s/]+"
-    r"|-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|\Z)"
-)
-
-
-def _redact(value):
-    if isinstance(value, str):
-        return _SECRET.sub('[redacted]', value)
-    if isinstance(value, list):
-        return [_redact(item) for item in value]
-    if isinstance(value, dict):
-        return {key: _redact(item) for key, item in value.items()}
-    return value
-
-
-def _inside(path, root):
-    try:
-        resolved = path.resolve(strict=True)
-        return resolved if resolved.is_relative_to(root) else None
-    except (OSError, RuntimeError):
-        return None
-
-
-def _jobs(root):
-    jobs = _inside(root / 'jobs', root)
-    if jobs is None or not jobs.is_dir():
-        return []
-    def entries():
-        try:
-            for path in jobs.iterdir():
-                resolved = _inside(path, jobs)
-                if resolved is not None and resolved.is_dir():
-                    try:
-                        yield (path.stat().st_mtime_ns, path.name, resolved)
-                    except OSError:
-                        continue
-        except OSError:
-            return
-    return [entry[2] for entry in heapq.nlargest(MAX_JOBS, entries())]
-
-
-def _metadata(job, root):
-    path = _inside(job / 'task.json', root)
-    try:
-        if path is None or not path.is_file():
-            return {}
-        with path.open('rb') as file:
-            value = json.loads(file.read(128 * 1024))
-        return value if isinstance(value, dict) else {}
-    except (OSError, ValueError, UnicodeError):
-        return {}
-
-
-def _tail(job, root):
-    path = _inside(job / 'stdout.log', root)
-    try:
-        if path is None or not path.is_file():
-            return None
-        with path.open('rb') as file:
-            file.seek(0, 2)
-            size = file.tell()
-            file.seek(max(0, size - MAX_LOG_BYTES))
-            text = file.read(MAX_LOG_BYTES).decode('utf-8', errors='replace')
-        return {'source': str(path.relative_to(root)), 'text': text, 'truncated': size > MAX_LOG_BYTES}
-    except OSError:
-        return None
 
 
 def _validator_text(text, agent):
