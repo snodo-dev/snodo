@@ -43,22 +43,22 @@
       "spec_hash": "b676d01a0c8ddafa"
     },
     "3.1_emit-on-propose-and-run": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "50ce20a80be38f90"
     },
     "3.2_emit-on-status-write": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "51ac5c61b3a6aa0e"
     },
     "3.3_sync-spec-rows": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "54a5876d27951d7c"
+      "spec_hash": "162fcb1e7f4026b5"
     },
     "4.1_end-to-end-pin": {
       "status": "pending",
@@ -70,12 +70,12 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "6a3fe0584141662d"
+      "spec_hash": "24ea365b1bbf88f7"
     }
   },
   "integration": {
     "branch": "plan/cloud-plan-graph/integration",
-    "base_sha": "44f6e31aa30ec427a0a14f84ecb3b20b2a5174a4",
+    "base_sha": "8c07b9af21603416035c2a1142d1592f8f929b24",
     "base_branch": "main"
   }
 }
