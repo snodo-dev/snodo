@@ -13,7 +13,7 @@
       "spec_hash": "b5da3a4e425d250d"
     },
     "2.1_package_version_readme": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "7f77f9f6f2a32704"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-bundler-safe/integration",
-    "base_sha": "c06ec758bc50b845bb8c5f344f0c63526d2cc2b0",
+    "base_sha": "76a6f0c8567a04ff9c58c11c736d7b1848754023",
     "base_branch": "main"
   }
 }
