@@ -73,3 +73,13 @@ def test_bounded_log_and_symlink(tmp_path):
         'long': {'kept': {'model': 'new', 'decided_by': 'jev', 'probability': None}}, 'link': {}
     }
     assert validator_selection(tmp_path, '../plan', ['long']) == {}
+
+
+def test_web_modules_do_not_reference_dashboard():
+    from pathlib import Path
+
+    from snodo.web import plan_selection, plan_selection_log
+
+    for module in (plan_selection, plan_selection_log):
+        source = Path(module.__file__).read_text()
+        assert 'snodo.dashboard' not in source

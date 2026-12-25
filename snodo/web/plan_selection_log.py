@@ -1,8 +1,9 @@
 """Read validator selections for tickets run inline inside a plan job log."""
 
-from importlib import import_module
 import io
 import re
+
+from snodo.infrastructure.validator_progress import parse_validator_progress
 
 _TICKET = re.compile(r"^  \[(?P<id>[0-9]+\.[0-9]+_[A-Za-z0-9_-]+)\] (?P<text>.*)$")
 _PLAN_PREFIX = "Plan: "
@@ -26,7 +27,6 @@ def inline_selection(text, plan_name):
     if not isinstance(text, str) or not isinstance(plan_name, str):
         return {}
     try:
-        parse = import_module('snodo.dashboard.snapshot_runs').parse_validator_progress
         header = _PLAN_PREFIX + plan_name
         found = False
         result = {}
@@ -53,7 +53,7 @@ def inline_selection(text, plan_name):
                     selected = None
                 continue
             if ticket is not None:
-                selected.update(_selection(line, parse))
+                selected.update(_selection(line, parse_validator_progress))
         if ticket is not None:
             result[ticket] = selected
         return result if found else {}

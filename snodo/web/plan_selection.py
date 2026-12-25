@@ -1,8 +1,8 @@
 """Read validator selector decisions from the newest plan job logs."""
 
-from importlib import import_module
 from pathlib import Path
 
+from snodo.infrastructure.validator_progress import parse_validator_progress
 from snodo.web.plan_selection_log import inline_selection
 from snodo.web.plan_stage import _inside, _jobs, _metadata, _tail
 from snodo.web.task_spec import _safe_name
@@ -16,11 +16,10 @@ def _selection(job, jobs):
     log = _tail(job, jobs)
     if not log:
         return {}
-    parse = import_module('snodo.dashboard.snapshot_runs').parse_validator_progress
     lines = log['text'].splitlines()
     result = {}
     for line in lines:
-        for entry in parse(line):
+        for entry in parse_validator_progress(line):
             if entry['state'] == 'selecting' and entry['model'] is not None:
                 result[entry['validator_id']] = {
                     'model': entry['model'], 'decided_by': entry['decided_by'],
