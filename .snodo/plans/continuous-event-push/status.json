@@ -1,0 +1,45 @@
+{
+  "tasks": {
+    "1.1_push_pending_helper": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cb588dccf6342268"
+    },
+    "2.1_plan_end_push": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b8e927900ecbe27f"
+    },
+    "2.2_queue_end_push": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "effc244459a5178c"
+    },
+    "2.3_liveness_push": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "669fa550b8c72559"
+    },
+    "2.4_docs_push_and_run_window": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "810eff769f34304b"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3808c75e783462ce"
+    }
+  },
+  "integration": {
+    "branch": "plan/continuous-event-push/integration",
+    "base_sha": "46243db68c30f5864ba92a2126d2c6ff3e0acbad",
+    "base_branch": "main"
+  }
+}

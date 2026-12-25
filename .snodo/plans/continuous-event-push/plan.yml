@@ -1,0 +1,23 @@
+intent: 'Cloud sees fresh plan details without a manual `snodo cloud sync --all`:
+  pending audit events are pushed at every liveness push and at plan end and queue
+  end, through one coalesced helper that reuses the existing cursor-based sync path.'
+intent_ref: int_ac15c9
+name: continuous-event-push
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_push_pending_helper
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_plan_end_push
+  - 2.2_queue_end_push
+  - 2.3_liveness_push
+  - 2.4_docs_push_and_run_window
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
