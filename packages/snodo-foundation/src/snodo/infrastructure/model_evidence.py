@@ -104,3 +104,49 @@ def compose_description(
     if not trimmed:
         return evidence
     return f"{evidence} {trimmed}"
+
+
+def build_load_sentence(in_flight: Optional[int]) -> Optional[str]:
+    """Return one plain sentence about in-flight calls, or ``None``.
+
+    Returns ``None`` for missing, negative, boolean or non-integer input.
+    """
+    if in_flight is None or isinstance(in_flight, bool):
+        return None
+    if not isinstance(in_flight, int) or in_flight < 0:
+        return None
+    if in_flight == 0:
+        return "Now: no calls in flight."
+    if in_flight == 1:
+        return "Now: 1 call in flight."
+    return f"Now: {in_flight} calls in flight."
+
+
+def add_load_hint(
+    descriptions: Optional[dict[str, str]],
+    counts: Optional[dict[str, Optional[int]]],
+    limit: int = 500,
+) -> dict[str, str]:
+    """Return a new description map led by each model's load sentence.
+
+    Models without a usable count keep their description unchanged.  A model
+    with a usable count and no description gets the load sentence alone.
+    """
+    if not isinstance(descriptions, dict):
+        result: dict[str, str] = {}
+    else:
+        result = dict(descriptions)
+
+    if counts is None or not isinstance(counts, dict) or not counts:
+        return result
+
+    for model, in_flight in counts.items():
+        sentence = build_load_sentence(in_flight)
+        if sentence is None:
+            continue
+        if model in result:
+            base = result[model] or None
+            result[model] = compose_description(sentence, base, limit)
+        else:
+            result[model] = sentence
+    return result
