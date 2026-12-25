@@ -1477,3 +1477,117 @@ class TestListPlansMalformedDir:
         assert len(plans) == 1
         assert plans[0]["name"] == "plan_a"
         assert plans[0]["status_counts"] == {}
+
+
+# ========== PLAN GRAPH EMISSION ==========
+
+class _RecordingAuditLog:
+    """Minimal audit log that records the events a planner appends."""
+
+    def __init__(self):
+        self.events = []
+
+    def append_event(self, event_type, data):
+        self.events.append((event_type, data))
+        return object()
+
+
+def _enable_cloud_sync(monkeypatch, enabled: bool = True) -> None:
+    from snodo.infrastructure import cloud_sync
+
+    monkeypatch.setattr(cloud_sync, "_should_sync", lambda config=None: enabled)
+
+
+def _plan_graph_events(audit_log):
+    return [data for event_type, data in audit_log.events if event_type == "plan_graph"]
+
+
+def _task_titles(graph):
+    return {
+        task["task_ref"]: task["title"]
+        for wave in graph["waves"]
+        for task in wave["tasks"]
+    }
+
+
+class TestPlanGraphEmission:
+    @pytest.fixture
+    def cloud_planner(self, temp_dir, monkeypatch):
+        _enable_cloud_sync(monkeypatch, enabled=True)
+        audit_log = _RecordingAuditLog()
+        planner = PlannerMCP(temp_dir, audit_log=audit_log)
+        planner.decompose("Build a graph", "graph")
+        planner.generate_spec(
+            "graph", "1.1_task",
+            "INTENT\nInitial ticket\n\nFiles that may change: a.py\n",
+        )
+        return planner, audit_log
+
+    def test_status_update_emits_one_plan_graph_event(self, cloud_planner):
+        planner, audit_log = cloud_planner
+        audit_log.events.clear()
+
+        planner.update_status("graph", "1.1_task", "in_progress")
+
+        graphs = _plan_graph_events(audit_log)
+        assert len(graphs) == 1
+        tasks = [
+            task for wave in graphs[0]["waves"] for task in wave["tasks"]
+        ]
+        assert tasks[0]["task_ref"] == "1.1_task"
+        assert tasks[0]["status"] == "in_progress"
+
+    def test_repeated_status_update_appends_no_plan_graph(self, cloud_planner):
+        planner, audit_log = cloud_planner
+        planner.update_status("graph", "1.1_task", "in_progress")
+        audit_log.events.clear()
+
+        planner.update_status("graph", "1.1_task", "in_progress")
+
+        assert _plan_graph_events(audit_log) == []
+
+    def test_generate_spec_emits_plan_graph_with_new_title(self, cloud_planner):
+        planner, audit_log = cloud_planner
+        audit_log.events.clear()
+
+        planner.generate_spec(
+            "graph", "1.2_other",
+            "INTENT\nFresh ticket title\n\nFiles that may change: b.py\n",
+        )
+
+        graphs = _plan_graph_events(audit_log)
+        assert len(graphs) == 1
+        assert _task_titles(graphs[0])["1.2_other"] == "Fresh ticket title"
+
+    def test_cloud_sync_off_appends_no_plan_graph(self, temp_dir, monkeypatch):
+        _enable_cloud_sync(monkeypatch, enabled=False)
+        audit_log = _RecordingAuditLog()
+        planner = PlannerMCP(temp_dir, audit_log=audit_log)
+        planner.decompose("Build a graph", "graph")
+        planner.generate_spec(
+            "graph", "1.1_task",
+            "INTENT\nInitial ticket\n\nFiles that may change: a.py\n",
+        )
+        planner.update_status("graph", "1.1_task", "completed")
+
+        assert _plan_graph_events(audit_log) == []
+
+    def test_emit_failure_does_not_change_status_update(self, cloud_planner, monkeypatch):
+        from snodo.infrastructure import plan_graph_emit
+
+        planner, audit_log = cloud_planner
+
+        def _explode(*args, **kwargs):
+            raise RuntimeError("graph emit failed")
+
+        monkeypatch.setattr(plan_graph_emit, "emit_plan_graph", _explode)
+
+        result = planner.update_status(
+            "graph", "1.1_task", "completed", completed_by="alice",
+        )
+
+        assert result is None
+        status = planner.get_status("graph")
+        entry = planner._normalize_task_entry(status["tasks"]["1.1_task"])
+        assert entry["status"] == "completed"
+        assert status["tasks"]["1.1_task"]["completed_by"] == "alice"
