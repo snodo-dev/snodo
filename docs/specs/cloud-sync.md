@@ -437,6 +437,9 @@ wire never carries prompts, log text, absolute paths or secrets. The decision
 is recorded in
 [ADR 075](../decisions/075-liveness-join-keys-at-interface-12.md).
 
+A lease below 12 receives the snapshot without `plan_name`, `task_ref` and
+`calls`; the stripping is done per lease when the body is built.
+
 ## What is in `data`
 
 Everything the event carries, verbatim. That is the whole audit payload, so it

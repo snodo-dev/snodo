@@ -104,7 +104,8 @@ def test_fully_completed_plan_remains_counts_only(tmp_path):
 
     assert snapshot is not None
     assert snapshot["plans"] == [{
-        "name": "finished", "total": 1, "status_counts": {"completed": 1},
+        "name": "finished", "plan_name": "finished", "total": 1,
+        "status_counts": {"completed": 1},
     }]
     TypeAdapter(cloud_liveness.LivenessSnapshot).validate_python(snapshot)
 

@@ -874,7 +874,11 @@ class TestPayloadContent:
         assert local_snapshot is not None
         assert local_snapshot["recons"][0]["id"] == "rec_local"
         expected_v5_body = json.dumps({
-            key: value for key, value in local_snapshot.items() if key != "recons"
+            **{key: value for key, value in local_snapshot.items() if key != "recons"},
+            "plans": [
+                {key: value for key, value in plan.items() if key != "plan_name"}
+                for plan in local_snapshot["plans"]
+            ],
         }).encode()
         posts = _Posts()
 

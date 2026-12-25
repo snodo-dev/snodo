@@ -60,6 +60,7 @@ from typing import Any, Iterable, Literal, NotRequired, Optional, TypedDict
 from urllib.parse import quote
 
 from snodo.infrastructure.cloud_sync import CloudSyncState, _should_sync
+from snodo.infrastructure.liveness_join import annotate_plans, wire_for_lease
 from snodo.infrastructure.cloud_backoff import (
     MAX_CLOUD_BACKOFF_SECONDS,
     cloud_backoff_seconds,
@@ -633,18 +634,10 @@ def _post_snapshot(
             _report_push(session_id, get_last_admission_error() or
                          f"{lease_url.rstrip('/')}/m -> no response: lease unavailable", state)
             return False, None, not state.is_refused(session_id)
-        # Recons are local until the lease explicitly advertises v6. Missing
-        # capability metadata preserves the exact v5 snapshot body.
-        wire_snapshot = (
-            snapshot if getattr(lease, "interface_version", None) is not None
-            and lease.interface_version >= 6
-            else {
-                **{key: value for key, value in snapshot.items() if key != "recons"},
-                "plans": [
-                    {key: value for key, value in plan.items() if key != "queue"}
-                    for plan in snapshot.get("plans", [])
-                ],
-            }
+        # Recons are local until the lease advertises v6; join keys wait for
+        # v12. Missing capability metadata preserves the exact v5 body.
+        wire_snapshot = wire_for_lease(
+            snapshot, getattr(lease, "interface_version", None),
         )
         if (project_root and (getattr(lease, "interface_version", None) or 0) >= 9
                 and _sync_gate_open(config)):
@@ -779,7 +772,7 @@ def build_liveness_snapshot(
     # only prioritized row detail.
     live_tasks = _prioritize_liveness_rows(live_tasks)
     live_jobs = _prioritize_liveness_rows(live_jobs)
-    plans = _prioritize_plan_nodes(plans)
+    plans = annotate_plans(_prioritize_plan_nodes(plans))
     snapshot: LocalLivenessSnapshot = {
         "session_id": session_id,
         "project_id": project_id,
