@@ -10,8 +10,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 - With cloud sync on, snodo sends a plan graph for every plan, with waves and dependencies, ticket titles and files, status and attempts, validator models and how they were chosen, merge commit, coder and the intent id. The plan_graph event is at cloud interface version 10 and is held until the cloud advertises that version. Fixes #2218, #2219, #2221, #2223, #2224, #2226, #2227, #2231.
-- The cloud schema command lists interface versions 8, 9 and 10, and the published schema baseline covers the plan_graph event. Fixes #2225.
-- A decision record and a specification page describe the plan_graph event, and the cloud sync specification lists when the event is sent. Fixes #2220, #2230, #2232.
+- The cloud schema command lists interface versions 8, 9 and 10, and the published schema baseline covers the plan_graph event. Fixes #2222, #2225.
+- A decision record and a specification page describe the plan_graph event, and the cloud sync specification lists when the event is sent. Fixes #2220, #2228, #2229, #2230, #2232.
 
 ## [0.40.0] — 2026-12-24
 
