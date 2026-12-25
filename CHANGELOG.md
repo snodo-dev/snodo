@@ -9,6 +9,13 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- The dashboard Plan view is now a shared package in `packages/snodo-plan-view` (`@snodo/plan-view`) with a typed module entry, and `make plan-ui` copies it into the dashboard; the dashboard Plan view accepts an injected data source. Fixes #2237, #2241, #2245, #2250.
+- Plan support code moved into `snodo-foundation` and infrastructure: task specs, validator progress, plan branch delivery status, plan audit and task timing readers, shared plan file helpers, plan usage and model helpers, plan selection helpers, plan sibling helpers, and the plan detail builder, which the MCP server and CLI can call. Fixes #2233, #2235, #2236, #2238, #2239, #2247, #2248, #2249, #2252.
+- A new `plan_detail` audit event at cloud interface 11 sends the plan detail to snodo-cloud on plan proposal, run start, status writes and plan end, and is held until the cloud advertises interface 11; a shared helper emits it. Fixes #2240, #2246, #2255, #2258, #2259, #2260.
+- An import-linter contract keeps the web layer out of lower packages, and duplicate web plan readers and plan selection modules were removed. Fixes #2251, #2253, #2256.
+- The Now view's commits list keeps commits from just after a plan starts when the clock cutoff is small. Fixes #2243.
+- Documentation describes the `plan_detail` event and the shared plan view library, and the changelog records this plan. Fixes #2254, #2261.
+
 ## [0.40.1] — 2026-12-24
 
 - With cloud sync on, snodo sends a plan graph for every plan, with waves and dependencies, ticket titles and files, status and attempts, validator models and how they were chosen, merge commit, coder and the intent id. The plan_graph event is at cloud interface version 10 and is held until the cloud advertises that version. Fixes #2218, #2219, #2221, #2223, #2224, #2226, #2227, #2231.
