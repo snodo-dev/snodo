@@ -1,0 +1,155 @@
+{
+  "detail": {
+    "delivery": "no_branch",
+    "events": [
+      {
+        "branch": null,
+        "coder": null,
+        "merge_sha": null,
+        "outcome": null,
+        "phase": "start",
+        "t": 1798110000.0,
+        "task": null,
+        "type": "plan_run",
+        "validators": []
+      },
+      {
+        "branch": "task/1.1_contract",
+        "coder": "openai/gpt-5",
+        "merge_sha": null,
+        "outcome": null,
+        "phase": null,
+        "t": 1798110300.0,
+        "task": "1.1_contract",
+        "type": "dispatch",
+        "validators": []
+      },
+      {
+        "branch": null,
+        "coder": null,
+        "merge_sha": null,
+        "outcome": "pass",
+        "phase": "post_execute",
+        "t": 1798111200.0,
+        "task": "1.1_contract",
+        "type": "validate",
+        "validators": [
+          "security",
+          "quality"
+        ]
+      },
+      {
+        "branch": "task/1.1_contract",
+        "coder": null,
+        "deletions": 4,
+        "files_changed": 3,
+        "insertions": 120,
+        "merge_sha": "0123456789abcdef0123456789abcdef01234567",
+        "outcome": null,
+        "phase": null,
+        "t": 1798111800.0,
+        "task": "1.1_contract",
+        "type": "task_merged",
+        "validators": []
+      }
+    ],
+    "integration": {
+      "base_branch": "main",
+      "base_sha": null,
+      "branch": "plan/plan-detail-sample/integration"
+    },
+    "intent": "Show the live plan detail in the cloud app.",
+    "intent_ref": "int_7c3b1d",
+    "intent_text": "Show the live plan detail in the cloud app.",
+    "name": "plan-detail-sample",
+    "run_window": {
+      "end": 1798111800.0,
+      "start": 1798109700.0
+    },
+    "siblings": {
+      "intent_known": true,
+      "siblings": []
+    },
+    "tasks": {
+      "1.1_contract": {
+        "runs": [],
+        "status": "completed",
+        "wave": 1
+      },
+      "1.2_payload": {
+        "runs": [],
+        "status": "completed",
+        "wave": 1
+      },
+      "2.1_emit": {
+        "runs": [],
+        "status": "pending",
+        "wave": 2
+      }
+    },
+    "usage": {
+      "calls": 6,
+      "generation_seconds": 106.0,
+      "input_tokens": 4000,
+      "output_tokens": 840
+    },
+    "validator_models": {
+      "1.1_contract": {
+        "quality": "anthropic/claude-sonnet-4",
+        "security": "openai/gpt-5-mini"
+      },
+      "1.2_payload": {
+        "security": "openai/gpt-5-mini"
+      },
+      "2.1_emit": {}
+    },
+    "validator_selection": {
+      "1.1_contract": {
+        "quality": {
+          "decided_by": "default",
+          "model": "anthropic/claude-sonnet-4",
+          "probability": null
+        },
+        "security": {
+          "decided_by": "jev",
+          "model": "openai/gpt-5-mini",
+          "probability": 0.82
+        }
+      },
+      "1.2_payload": {
+        "security": {
+          "decided_by": "default",
+          "model": "openai/gpt-5-mini",
+          "probability": null
+        }
+      },
+      "2.1_emit": {}
+    },
+    "validators": {
+      "quality": "quality",
+      "security": "security"
+    },
+    "waves": [
+      {
+        "depends_on": [],
+        "id": 1,
+        "tasks": [
+          "1.1_contract",
+          "1.2_payload"
+        ]
+      },
+      {
+        "depends_on": [
+          1
+        ],
+        "id": 2,
+        "tasks": [
+          "2.1_emit"
+        ]
+      }
+    ]
+  },
+  "detail_version": 1,
+  "intent_ref": "int_7c3b1d",
+  "plan_name": "plan-detail-sample"
+}
