@@ -1,7 +1,7 @@
 import json
 import os
 
-from snodo.web.plan_selection import validator_selection
+from snodo.infrastructure.plan_selection import validator_selection
 from snodo.web.plan_stage import MAX_LOG_BYTES
 
 
@@ -47,7 +47,7 @@ def test_missing_unreadable_and_unexpected_errors(tmp_path, monkeypatch):
     job(tmp_path, 'missing', 'missing', timestamp=2)
     job(tmp_path, 'unreadable', 'unreadable', 'ignored')
     job(tmp_path, 'good', 'good', '    adr: model selected good (decided_by=jev)')
-    from snodo.web import plan_selection
+    from snodo.infrastructure import plan_selection
     original = plan_selection._tail
 
     def tail(directory, root):
@@ -78,7 +78,7 @@ def test_bounded_log_and_symlink(tmp_path):
 def test_web_modules_do_not_reference_dashboard():
     from pathlib import Path
 
-    from snodo.web import plan_selection, plan_selection_log
+    from snodo.infrastructure import plan_selection, plan_selection_log
 
     for module in (plan_selection, plan_selection_log):
         source = Path(module.__file__).read_text()

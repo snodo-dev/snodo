@@ -1,7 +1,7 @@
 import json
 import os
 
-from snodo.web.plan_selection import validator_selection
+from snodo.infrastructure.plan_selection import validator_selection
 
 
 TICKET = '1.1_ticket'
@@ -97,7 +97,7 @@ def test_unreadable_run_log_is_skipped(tmp_path, monkeypatch):
     run_job(tmp_path, 'unreadable', run_log('plan', TICKET, 'skipped'), timestamp=20)
     other = '2.2_other'
     run_job(tmp_path, 'good-run', run_log('plan', other, 'good'), timestamp=5)
-    from snodo.web import plan_selection
+    from snodo.infrastructure import plan_selection
     original = plan_selection._run_log
 
     def run_log_reader(directory, jobs, plan_name):
