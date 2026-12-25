@@ -61,7 +61,7 @@
       "spec_hash": "162fcb1e7f4026b5"
     },
     "4.1_end-to-end-pin": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3fd896cf2fa52fd1"
@@ -75,7 +75,7 @@
   },
   "integration": {
     "branch": "plan/cloud-plan-graph/integration",
-    "base_sha": "8c07b9af21603416035c2a1142d1592f8f929b24",
+    "base_sha": "5ef0cb5fcfdfbf2b3566c203ad023f49cd3c95d0",
     "base_branch": "main"
   }
 }
