@@ -59,7 +59,7 @@ from pathlib import Path
 from typing import Any, Iterable, Literal, NotRequired, Optional, TypedDict
 from urllib.parse import quote
 
-from snodo.infrastructure.cloud_sync import CloudSyncState, _should_sync
+from snodo.infrastructure.cloud_sync import CloudSyncState, _should_sync, push_pending_events
 from snodo.infrastructure.liveness_calls import collect_calls
 from snodo.infrastructure.liveness_join import (
     annotate_plans, known_plan_task_ids, plan_waves, project_row, snapshot_body,
@@ -507,6 +507,14 @@ def _deliver(session_id: str, project_root: str, include_mock: bool = False) -> 
                 _schedule_floor(session_id, project_root, locals().get("live_delay"))
             except Exception as exc:  # noqa: BLE001 — a push never disturbs the run
                 _logger.debug("Liveness floor not armed for %s: %s", session_id, exc)
+        # Every delivery, including a settled or empty one, flushes pending
+        # audit events through the ingest path under its own gates and cursor.
+        # Started off-thread and guarded so it never delays or fails the push,
+        # the floor re-arm, or the caller.
+        try:
+            push_pending_events(project_root)
+        except Exception as exc:  # noqa: BLE001 — never disturb the run
+            _logger.debug("Pending event push skipped for %s: %s", project_root, exc)
 
 
 def _schedule_floor(
