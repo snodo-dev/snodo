@@ -223,6 +223,34 @@ class InPlaceCoderAdapter(Coder, ABC):
         """The granted containment boundary (workspace or task worktree) for in-place execution."""
         return self._workspace
 
+    def _inflight_call(self, spec: TaskSpec):
+        """Context manager that records this run in the job's in-flight store.
+
+        Observational only: any failure to resolve the store degrades to a
+        no-op, and tracking is skipped when the job folder sits under the
+        workspace's .snodo/ so ADR 027's snapshot never sees engine bookkeeping.
+        """
+        from contextlib import nullcontext
+        from snodo.infrastructure.inflight_calls import job_dir_for, track_call
+
+        try:
+            context = spec.project_context if spec and spec.project_context else {}
+            job_dir = job_dir_for(context.get("job_id", ""))
+            if job_dir is None:
+                return nullcontext()
+            snodo_dir = (self._workspace / ".snodo").resolve()
+            resolved = job_dir.resolve()
+            if resolved == snodo_dir or snodo_dir in resolved.parents:
+                return nullcontext()
+            return track_call(
+                job_dir,
+                "coder",
+                getattr(self, "model", "") or "",
+                context.get("task_id", ""),
+            )
+        except Exception:
+            return nullcontext()
+
     def implement(self, spec: TaskSpec) -> CodeArtifact:
         """Run the coder, then refuse any .snodo/ mutation it made.
 
@@ -239,7 +267,8 @@ class InPlaceCoderAdapter(Coder, ABC):
         self._head_before_run = self._record_head_before_run()
         t0 = time.perf_counter()
         try:
-            artifact = self._implement_in_place(spec)
+            with self._inflight_call(spec):
+                artifact = self._implement_in_place(spec)
         except Exception as exc:
             duration_ms = round((time.perf_counter() - t0) * 1000, 2)
             coder_name = getattr(self, "coder_name", None)
