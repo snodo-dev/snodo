@@ -1,0 +1,25 @@
+intent: 'Make Jev model selection load-aware as a hint only: each candidate description
+  gains one plain sentence with the number of that model''s calls in flight now, for
+  validator, coder and recon selection. No candidate is excluded, and no new state,
+  severity, halt type, audit event or shadow field is added.'
+intent_ref: int_4515cd
+name: jev-load-hint
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_load_sentence_helpers
+  - 1.2_inflight_load_counts
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_validator_load_hint
+  - 2.2_coder_load_hint
+  - 2.3_recon_load_hint
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_load_hint_docs
+  - 3.2_changelog

@@ -1,0 +1,51 @@
+{
+  "tasks": {
+    "1.1_load_sentence_helpers": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2bc818d0cb2a7859"
+    },
+    "1.2_inflight_load_counts": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "621eb57c0b94001c"
+    },
+    "2.1_validator_load_hint": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d666b833c193dfd7"
+    },
+    "2.2_coder_load_hint": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cc22fdc55fd91c28"
+    },
+    "2.3_recon_load_hint": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "29ec78aa144c7c25"
+    },
+    "3.1_load_hint_docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0cd3a2981dbb45fb"
+    },
+    "3.2_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c6e5ad2bb7a781a8"
+    }
+  },
+  "integration": {
+    "branch": "plan/jev-load-hint/integration",
+    "base_sha": "ff73aa7355a8b3697e349845104b3b5c87e2e93a",
+    "base_branch": "main"
+  }
+}
