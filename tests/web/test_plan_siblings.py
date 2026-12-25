@@ -6,6 +6,7 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
+from snodo.infrastructure import plan_siblings as infrastructure_plan_siblings
 from snodo.infrastructure.intent_store import IntentStore
 from snodo.web import plan_siblings
 
@@ -25,7 +26,7 @@ def test_siblings_sorted_with_delivery_and_selected_excluded(tmp_path, monkeypat
     for name, status in (("zebra", "blocked"), ("selected", "running"), ("alpha", "pending")):
         _plan(tmp_path, name, ref, status)
     delivery = Mock(return_value={"alpha": "in_main", "zebra": "not_in_main"})
-    monkeypatch.setattr(plan_siblings, "plans_delivery", delivery)
+    monkeypatch.setattr(infrastructure_plan_siblings, "plans_delivery", delivery)
 
     assert plan_siblings.sibling_plans(tmp_path, "selected", ref) == {
         "intent_known": True,
@@ -40,7 +41,7 @@ def test_siblings_sorted_with_delivery_and_selected_excluded(tmp_path, monkeypat
 @pytest.mark.parametrize("ref", [None, "", "unknown", "../malformed"])
 def test_missing_unknown_or_malformed_intent(tmp_path, ref, monkeypatch):
     delivery = Mock()
-    monkeypatch.setattr(plan_siblings, "plans_delivery", delivery)
+    monkeypatch.setattr(infrastructure_plan_siblings, "plans_delivery", delivery)
     assert plan_siblings.sibling_plans(tmp_path, "selected", ref) == {
         "intent_known": False, "siblings": [],
     }
@@ -48,15 +49,15 @@ def test_missing_unknown_or_malformed_intent(tmp_path, ref, monkeypatch):
 
 
 def test_read_failure_never_raises(tmp_path, monkeypatch):
-    monkeypatch.setattr(plan_siblings, "plans_for_intent", Mock(side_effect=OSError("read failure")))
+    monkeypatch.setattr(infrastructure_plan_siblings, "plans_for_intent", Mock(side_effect=OSError("read failure")))
     assert plan_siblings.sibling_plans(tmp_path, "selected", "intent") == {
         "intent_known": False, "siblings": [],
     }
 
 
 def test_delivery_failure_never_raises(tmp_path, monkeypatch):
-    monkeypatch.setattr(plan_siblings, "plans_for_intent", Mock(return_value=[]))
-    monkeypatch.setattr(plan_siblings, "plans_delivery", Mock(side_effect=OSError("read failure")))
+    monkeypatch.setattr(infrastructure_plan_siblings, "plans_for_intent", Mock(return_value=[]))
+    monkeypatch.setattr(infrastructure_plan_siblings, "plans_delivery", Mock(side_effect=OSError("read failure")))
     assert plan_siblings.sibling_plans(tmp_path, "selected", "intent") == {
         "intent_known": False, "siblings": [],
     }
