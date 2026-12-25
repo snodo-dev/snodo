@@ -49,10 +49,10 @@
       "spec_hash": "2c67da2d69b96e4d"
     },
     "6.1_liveness_calls_on_wire": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "6fc5985237415070"
+      "spec_hash": "620d72b5c6884183"
     },
     "7.1_liveness_join_end_to_end": {
       "status": "pending",
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/liveness-detail-join/integration",
-    "base_sha": "5261009de17a27b3b77cca4e2c30910d369679ca",
+    "base_sha": "4a79d2e74d967499a26eb7929b57b29404b2af8b",
     "base_branch": "main"
   }
 }
