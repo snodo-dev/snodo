@@ -37,7 +37,7 @@
       "spec_hash": "72ffc788ac4bd6de"
     },
     "4.1_liveness_plan_keys_and_gate": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "06980ea0eadbb1b6"
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/liveness-detail-join/integration",
-    "base_sha": "2216949f1e0c43c492de0610477124ae0898381f",
+    "base_sha": "c64fc37650f8524d176144ae1b5bfcfc526fea99",
     "base_branch": "main"
   }
 }
