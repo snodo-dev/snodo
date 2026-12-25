@@ -1,6 +1,6 @@
 {
   "name": "@snodo/plan-view",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Source of truth for the dashboard plan view.",
   "license": "Apache-2.0",

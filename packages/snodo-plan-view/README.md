@@ -88,6 +88,14 @@ omitted. The classic-script modules attach themselves to `window.snodoPlan`;
 functions. `plan-live-modal.js` is only used by the dashboard Now page and is
 not imported by the entry.
 
+## How d3 reaches the page
+
+The package needs no d3 dependency. The entry loads `src/plan-d3.js` first, and
+that file sets the global d3 (`globalThis.d3`) that the plan view reads when
+it renders. Keep
+`src/plan-d3.js` a plain script with no CommonJS or AMD branches so bundlers
+keep loading it that way.
+
 ## Tests and typecheck
 
 Tests use the Node.js built-in test runner directly on the TypeScript test

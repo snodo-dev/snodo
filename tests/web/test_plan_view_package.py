@@ -63,3 +63,16 @@ def test_makefile_plan_ui_copies_every_file_explicitly() -> None:
         assert name in recipe, f"plan-ui target does not copy {name}"
     assert "plans.js" not in recipe
     assert "plans.css" not in recipe
+
+
+def test_package_json_version_is_0_1_1() -> None:
+    data = json.loads((PACKAGE_DIR / "package.json").read_text(encoding="utf-8"))
+    assert data["version"] == "0.1.1"
+
+
+def test_readme_documents_bundler_safe_d3() -> None:
+    readme = (PACKAGE_DIR / "README.md").read_text(encoding="utf-8")
+    assert "plan-d3.js" in readme
+    assert "global d3" in readme
+    assert "CommonJS" in readme
+    assert "AMD" in readme
