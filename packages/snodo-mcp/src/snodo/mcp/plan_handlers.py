@@ -38,6 +38,7 @@ import yaml
 
 from snodo.compiler.verifier import verify_plan_dir
 from snodo.mcp.planner import PlannerError, plan_history_shape
+from snodo.infrastructure.plan_graph_emit import emit_plan_graph
 
 logger = logging.getLogger(__name__)
 
@@ -61,6 +62,17 @@ class PlanToolHandler:
     @property
     def _planner(self):
         return self.server.planner
+
+    def _emit_plan_graph(self, plan_name: str, queue: Optional[str] = None,
+                         force: bool = False) -> None:
+        """Append a cloud plan_graph event; this is observational, never fatal."""
+        try:
+            emit_plan_graph(
+                self.server._audit_log, self.server.project_root, plan_name,
+                queue=queue, force=force,
+            )
+        except Exception:  # noqa: BLE001 — a graph emit must not break a proposal or run
+            logger.debug("plan_graph emit skipped for %s", plan_name, exc_info=True)
 
     def _plan_dir(self, plan_name: str) -> Path:
         from snodo.mcp.server import MCPError
@@ -258,6 +270,7 @@ class PlanToolHandler:
             "op": "plan_proposed",
             **plan_history_shape(plan_data, plan_name),
         })
+        self._emit_plan_graph(plan_name)
         return {
             "status": "proposed",
             "plan": plan_data,
@@ -442,6 +455,7 @@ class PlanToolHandler:
             "op": "plan_proposed",
             **plan_history_shape(plan_data, plan_name),
         })
+        self._emit_plan_graph(plan_name)
         self.server._audit("plan_run", {
             "op": "plan_run",
             **plan_history_shape(plan_data, plan_name),
@@ -449,6 +463,7 @@ class PlanToolHandler:
             "job_id": job_id,
             "mode": task_args["mode"],
         })
+        self._emit_plan_graph(plan_name, force=True)
 
         if arguments.get("wait"):
             return self._wait_for_plan_run(

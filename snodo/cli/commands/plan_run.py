@@ -26,6 +26,7 @@ from snodo.cli.commands.plan_delivery import (
 )
 
 from snodo.cli.commands.plan_format import _format_duration, _format_timestamp
+from snodo.infrastructure.plan_graph_emit import emit_plan_graph
 from snodo.cli.commands.plan_integration import (
     PlanIntegrationError, prepare_plan_integration, refresh_plan_integration, restore_plan_base,
 )
@@ -34,6 +35,14 @@ _verify_queue_merge_head = verify_queue_merge_head
 _remote_branch_matches = _remote_branch_matches_impl
 
 _logger = logging.getLogger(__name__)
+
+
+def _emit_plan_graph(audit_log, project_root, plan_name, queue=None, force=False) -> None:
+    """Append a cloud plan_graph event; this is observational, never fatal."""
+    try:
+        emit_plan_graph(audit_log, project_root, plan_name, queue=queue, force=force)
+    except Exception:  # noqa: BLE001 — a graph emit must not break a plan run
+        _logger.debug("plan_graph emit skipped for %s", plan_name, exc_info=True)
 
 
 def _fixture_tree_identity(fixture: Path) -> str:
@@ -1145,6 +1154,7 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
                 "op": "plan_proposed",
                 **plan_history_shape(plan_data, args.plan),
             })
+            _emit_plan_graph(audit_log, project_root, args.plan)
             run_event = {
                 "op": "plan_run",
                 **plan_history_shape(plan_data, args.plan),
@@ -1156,6 +1166,10 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
             if trigger == "queue" and queue:
                 run_event["queue"] = queue
             audit_log.append_event("plan_run", run_event)
+            _emit_plan_graph(
+                audit_log, project_root, args.plan,
+                queue=queue if trigger == "queue" else None, force=True,
+            )
         else:
             # MCP-dispatched plan jobs have run history too; proposal is kept
             # separate because the plan was not proposed by this execution.
@@ -1166,6 +1180,7 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
                 "job_id": os.environ.get("SNODO_JOB_ID") or None,
                 "mode": active_mode,
             })
+            _emit_plan_graph(audit_log, project_root, args.plan, force=True)
 
         all_waves = plan_data.get("waves", [])
         waves = filter_plan_waves(all_waves, getattr(args, "wave", None))

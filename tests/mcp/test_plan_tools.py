@@ -886,3 +886,99 @@ class TestBaseBranchLaunchArgument:
                     "task_spec": "do something", "base_branch": "--main",
                 })
             MockJM.assert_not_called()
+
+
+# === Cloud plan graph emissions ===
+
+def _set_cloud_sync_enabled(monkeypatch, enabled=True):
+    from snodo.infrastructure import cloud_sync
+
+    monkeypatch.setattr(cloud_sync, "_should_sync", lambda config=None: enabled)
+
+
+class TestPlanGraphEmit:
+    def test_propose_appends_plan_proposed_then_plan_graph(
+        self, server, project_dir, monkeypatch
+    ):
+        from snodo.infrastructure.audit import AuditLog
+
+        _set_cloud_sync_enabled(monkeypatch)
+        audit_log = AuditLog(str(Path(project_dir) / ".snodo" / "audit.log"))
+        server._audit_log = audit_log
+
+        _propose(server, name="graph-propose")
+
+        events = audit_log.get_history()
+        types = [event.event_type for event in events]
+        proposed = types.index("plan_proposed")
+        assert types[proposed + 1] == "plan_graph"
+        assert events[proposed + 1].data["plan_name"] == "graph-propose"
+
+    def test_run_appends_plan_run_then_forced_plan_graph(
+        self, server, project_dir, monkeypatch
+    ):
+        from snodo.infrastructure.audit import AuditLog
+
+        _set_cloud_sync_enabled(monkeypatch)
+        audit_log = AuditLog(str(Path(project_dir) / ".snodo" / "audit.log"))
+        server._audit_log = audit_log
+        _propose(server, name="graph-run")
+        _add_task(server, "graph-run", "1.1_x", "INTENT: X.\nCONSTRAINTS: None.")
+        before = len(audit_log.get_history())
+
+        with patch("snodo.jobs.JobManager") as MockJM:
+            MockJM.return_value.submit.return_value = "j_graph1"
+            result = server.call_tool("run_plan", {"plan_name": "graph-run", "mock": True})
+
+        assert result["status"] == "accepted"
+        tail = [
+            event.event_type for event in audit_log.get_history()[before:]
+            if event.event_type != "tool_call"
+        ]
+        # The graph is unchanged between the two emits; only force produces
+        # the second plan_graph after plan_run.
+        assert tail == ["plan_proposed", "plan_graph", "plan_run", "plan_graph"]
+
+    def test_sync_off_appends_no_plan_graph_on_propose_or_run(
+        self, server, project_dir, monkeypatch
+    ):
+        from snodo.infrastructure.audit import AuditLog
+
+        _set_cloud_sync_enabled(monkeypatch, False)
+        audit_log = AuditLog(str(Path(project_dir) / ".snodo" / "audit.log"))
+        server._audit_log = audit_log
+        _propose(server, name="graph-off")
+        _add_task(server, "graph-off", "1.1_x", "INTENT: X.\nCONSTRAINTS: None.")
+
+        with patch("snodo.jobs.JobManager") as MockJM:
+            MockJM.return_value.submit.return_value = "j_off1"
+            server.call_tool("run_plan", {"plan_name": "graph-off", "mock": True})
+
+        types = [event.event_type for event in audit_log.get_history()]
+        assert "plan_graph" not in types
+        assert "plan_proposed" in types and "plan_run" in types
+
+    def test_failing_helper_leaves_propose_and_run_unchanged(
+        self, server, project_dir, monkeypatch
+    ):
+        from snodo.infrastructure.audit import AuditLog
+
+        _set_cloud_sync_enabled(monkeypatch)
+        audit_log = AuditLog(str(Path(project_dir) / ".snodo" / "audit.log"))
+        server._audit_log = audit_log
+
+        with patch(
+            "snodo.mcp.plan_handlers.emit_plan_graph",
+            side_effect=RuntimeError("graph helper exploded"),
+        ):
+            proposed = _propose(server, name="graph-boom")
+            assert proposed["status"] == "proposed"
+            _add_task(server, "graph-boom", "1.1_x", "INTENT: X.\nCONSTRAINTS: None.")
+            with patch("snodo.jobs.JobManager") as MockJM:
+                MockJM.return_value.submit.return_value = "j_boom1"
+                ran = server.call_tool("run_plan", {"plan_name": "graph-boom", "mock": True})
+
+        assert ran["status"] == "accepted"
+        types = [event.event_type for event in audit_log.get_history()]
+        assert "plan_graph" not in types
+        assert "plan_proposed" in types and "plan_run" in types

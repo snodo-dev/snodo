@@ -3027,3 +3027,81 @@ def test_plan_run_resume_record_without_base_key_keeps_old_behaviour(plan_projec
     assert integration == {"branch": branch, "base_sha": main_sha}
     assert "SNODO_BASE_BRANCH" not in os.environ
     repo.close()
+
+
+# ---------------------------------------------------------------------------
+# Cloud plan graph emissions
+# ---------------------------------------------------------------------------
+
+def _set_cloud_sync_enabled(monkeypatch, enabled=True):
+    from snodo.infrastructure import cloud_sync
+
+    monkeypatch.setattr(cloud_sync, "_should_sync", lambda config=None: enabled)
+
+
+@pytest.mark.parametrize(("trigger", "queue"), [("cli", None), ("queue", "nightly")])
+def test_plan_run_emits_plan_graph_after_history_events(
+    plan_project_env, monkeypatch, trigger, queue
+):
+    from snodo.infrastructure.audit import AuditLog
+
+    _set_cloud_sync_enabled(monkeypatch)
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_mock_plan(planner, f"graph_{trigger}")
+    audit_log = AuditLog(str(plan_project_env / ".snodo" / "audit.log"))
+    args = _make_plan_args(plan_name, trigger=trigger, queue=queue)
+    args.audit_log = audit_log
+    monkeypatch.delenv("SNODO_JOB_ID", raising=False)
+
+    with patch("snodo.cli.commands.run_cmd._execute_task", return_value=0):
+        assert _run_plan(args) == 0
+
+    events = audit_log.get_history()
+    types = [event.event_type for event in events]
+    proposal_index = types.index("plan_proposed")
+    run_index = types.index("plan_run")
+    assert types[proposal_index + 1] == "plan_graph"
+    assert types[run_index + 1] == "plan_graph"
+    run_graph = events[run_index + 1]
+    assert run_graph.data["plan_name"] == plan_name
+    assert run_graph.data["queue"] == queue
+
+
+def test_plan_run_sync_off_appends_no_plan_graph(plan_project_env, monkeypatch):
+    from snodo.infrastructure.audit import AuditLog
+
+    _set_cloud_sync_enabled(monkeypatch, False)
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_mock_plan(planner, "graph_off_cli")
+    audit_log = AuditLog(str(plan_project_env / ".snodo" / "audit.log"))
+    args = _make_plan_args(plan_name, trigger="cli")
+    args.audit_log = audit_log
+
+    with patch("snodo.cli.commands.run_cmd._execute_task", return_value=0):
+        assert _run_plan(args) == 0
+
+    types = [event.event_type for event in audit_log.get_history()]
+    assert "plan_graph" not in types
+    assert "plan_proposed" in types and "plan_run" in types
+
+
+def test_plan_run_failing_helper_leaves_run_unchanged(plan_project_env, monkeypatch):
+    from snodo.infrastructure.audit import AuditLog
+
+    _set_cloud_sync_enabled(monkeypatch)
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_mock_plan(planner, "graph_boom_cli")
+    audit_log = AuditLog(str(plan_project_env / ".snodo" / "audit.log"))
+    args = _make_plan_args(plan_name, trigger="cli")
+    args.audit_log = audit_log
+
+    with patch(
+        "snodo.cli.commands.plan_run.emit_plan_graph",
+        side_effect=RuntimeError("graph helper exploded"),
+    ), patch("snodo.cli.commands.run_cmd._execute_task", return_value=0):
+        assert _run_plan(args) == 0
+
+    types = [event.event_type for event in audit_log.get_history()]
+    assert "plan_graph" not in types
+    assert "plan_proposed" in types and "plan_run" in types
+    assert planner.get_status(plan_name)["tasks"]["task_1_1"]["status"] == "completed"
