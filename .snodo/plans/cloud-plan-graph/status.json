@@ -19,13 +19,13 @@
       "spec_hash": "210959f85ce8c9d1"
     },
     "2.1_validator-facts": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3cc91cbede48564d"
     },
     "2.2_audit-facts": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a5efe390d85d2d31"
@@ -34,10 +34,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "7028fc37cf3ab830"
+      "spec_hash": "5b307343472862d8"
     },
     "2.4_emit-helper": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b676d01a0c8ddafa"
@@ -75,7 +75,7 @@
   },
   "integration": {
     "branch": "plan/cloud-plan-graph/integration",
-    "base_sha": "5fcb799b08fe4f40e5e18d117c051d01e0e9bd98",
+    "base_sha": "a7018207dfd0a458e681f6484bdf5f3dd70ad949",
     "base_branch": "main"
   }
 }
