@@ -6,7 +6,7 @@ import subprocess
 import pytest
 import yaml
 
-from snodo.web.plan_detail import build_plan_detail
+from snodo.web.plan_detail_view import build_plan_detail
 
 
 def write_plan(tmp_path, *, archive=False, intent_ref=None):
@@ -94,7 +94,7 @@ def test_symlinked_plan_and_files_do_not_escape(tmp_path):
 
 
 def test_run_details_are_scoped(tmp_path, monkeypatch):
-    from snodo.web import plan_detail
+    from snodo.infrastructure import plan_detail
 
     write_plan(tmp_path, intent_ref="int_123abc")
     runs = {
@@ -120,7 +120,7 @@ def test_run_details_are_scoped(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("failed", ["read_task_runs", "read_plan_events", "sibling_plans"])
 def test_reader_failure_is_isolated(tmp_path, monkeypatch, failed):
-    from snodo.web import plan_detail
+    from snodo.infrastructure import plan_detail
 
     write_plan(tmp_path)
     monkeypatch.setattr(plan_detail, "read_task_runs", lambda *args: [
@@ -138,7 +138,7 @@ def test_reader_failure_is_isolated(tmp_path, monkeypatch, failed):
 
 
 def test_running_and_fallback_start(tmp_path, monkeypatch):
-    from snodo.web import plan_detail
+    from snodo.infrastructure import plan_detail
 
     directory = write_plan(tmp_path)
     (directory / "status.json").write_text(json.dumps({"tasks": {"a": "in_progress"}}))

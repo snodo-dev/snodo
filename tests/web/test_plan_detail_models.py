@@ -2,7 +2,7 @@
 
 import json
 
-from snodo.web import plan_detail, plan_models
+from snodo.infrastructure import plan_detail, plan_models
 
 
 def project_with_jobs(tmp_path):

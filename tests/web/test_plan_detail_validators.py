@@ -2,7 +2,7 @@
 
 import pytest
 
-from snodo.web.plan_detail import build_plan_detail
+from snodo.web.plan_detail_view import build_plan_detail
 
 
 def make_plan(tmp_path):

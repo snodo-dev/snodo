@@ -8,17 +8,17 @@ from pathlib import Path
 import yaml
 
 from snodo.compiler.models import Plan
-from snodo.infrastructure.plan_files import _plan_dir, _read_file
 from snodo.infrastructure.intent_store import IntentStore
+from snodo.infrastructure.plan_audit_events import read_plan_events
+from snodo.infrastructure.plan_branch_delivery import NO_BRANCH, _existing_refs, _merged_refs, _status_for_branch
+from snodo.infrastructure.plan_files import _plan_dir, _read_file
+from snodo.infrastructure.plan_siblings import sibling_plans
+from snodo.infrastructure.plan_task_spec import _safe_name
+from snodo.infrastructure.plan_task_timing import read_task_runs
 from snodo.tools.git import open_repo
-from snodo.web.delivery import NO_BRANCH, _existing_refs, _merged_refs, _status_for_branch
-from snodo.web.plan_audit import read_plan_events
-from snodo.web.plan_siblings import sibling_plans
-from snodo.web.plan_timing import read_task_runs
-from snodo.web.task_spec import _safe_name
 
 
-def _build_plan_detail(project_path: str | Path, plan_name: str) -> dict | None:
+def _build_plan_detail(project_path: str | Path, plan_name: str, now_reader=None) -> dict | None:
     if not _safe_name(plan_name):
         return None
     project = Path(project_path)
@@ -76,25 +76,23 @@ def _build_plan_detail(project_path: str | Path, plan_name: str) -> dict | None:
                   if isinstance(entry, dict) and isinstance(entry.get("validator_id"), str)
                   and isinstance(entry.get("validator_type"), str)} if isinstance(entries, list) else {}
     try:
-        from snodo.web.plan_models import validator_models
+        from snodo.infrastructure.plan_models import validator_models
 
         models = validator_models(project, plan_name, list(tasks))
     except Exception:
         models = {}
     try:
-        from snodo.web.plan_selection import validator_selection
+        from snodo.infrastructure.plan_selection import validator_selection
 
         selection = validator_selection(project, plan_name, list(tasks))
     except Exception:
         selection = {}
     try:
-        from snodo.web.plan_now import running_now
-
-        now = running_now(project, plan_name, tasks)
+        now = now_reader(project, plan_name, tasks) if now_reader is not None else {}
     except Exception:
         now = {}
     try:
-        from snodo.web.plan_usage import plan_usage
+        from snodo.infrastructure.plan_usage import plan_usage
 
         usage = plan_usage(project, plan_name, list(tasks), since=window["start"])
     except Exception:
@@ -153,9 +151,9 @@ def _run_details(project, plan_name, intent_ref, tasks):
     return {"start": start, "end": end}, events, siblings
 
 
-def build_plan_detail(project_path: str | Path, plan_name: str) -> dict | None:
+def build_plan_detail(project_path: str | Path, plan_name: str, now_reader=None) -> dict | None:
     """Return available plan details, or None if the plan cannot be read safely."""
     try:
-        return _build_plan_detail(project_path, plan_name)
+        return _build_plan_detail(project_path, plan_name, now_reader=now_reader)
     except Exception:
         return None

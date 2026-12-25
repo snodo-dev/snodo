@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from snodo.web import plan_detail, plan_now
+from snodo.web import plan_detail_view, plan_now
 
 
 def make_project(tmp_path, statuses):
@@ -30,7 +30,7 @@ def test_running_task_details_in_payload(tmp_path):
         "task_plan": "example", "task_id": "a", "model": "example/model", "parent_job": "j_aaa",
     }))
     (job / "stdout.log").write_text("working\nfinished step\n")
-    detail = plan_detail.build_plan_detail(tmp_path, "example")
+    detail = plan_detail_view.build_plan_detail(tmp_path, "example")
     assert detail["now"] == {"a": {
         "job_id": "j_bbb", "model": "example/model", "source": "jev",
         "files": ["src/app.py", "tests/test_app.py"], "last_line": "finished step",
@@ -40,12 +40,12 @@ def test_running_task_details_in_payload(tmp_path):
 
 def test_no_running_tasks(tmp_path):
     make_project(tmp_path, {"a": "done", "b": "pending"})
-    assert plan_detail.build_plan_detail(tmp_path, "example")["now"] == {}
+    assert plan_detail_view.build_plan_detail(tmp_path, "example")["now"] == {}
 
 
 def test_running_without_job(tmp_path):
     make_project(tmp_path, {"a": "running"})
-    assert plan_detail.build_plan_detail(tmp_path, "example")["now"] == {"a": {
+    assert plan_detail_view.build_plan_detail(tmp_path, "example")["now"] == {"a": {
         "job_id": "", "model": "", "source": "", "files": [], "last_line": "",
     }}
 
@@ -58,7 +58,7 @@ def test_helper_failure_is_isolated(tmp_path, monkeypatch, helper):
         raise OSError("unavailable")
 
     monkeypatch.setattr(plan_now, helper, fail)
-    detail = plan_detail.build_plan_detail(tmp_path, "example")
+    detail = plan_detail_view.build_plan_detail(tmp_path, "example")
     assert detail["now"] == {}
     assert detail["tasks"]["a"]["status"] == "running"
     assert len(detail["waves"]) == 1

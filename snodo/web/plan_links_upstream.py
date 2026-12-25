@@ -9,7 +9,7 @@ import yaml
 
 from snodo.infrastructure.intent_store import IntentStore
 from snodo.infrastructure.orchestrator_mailbox import get_message
-from snodo.web.plan_detail import _plan_dir, _read_file
+from snodo.infrastructure.plan_files import _plan_dir, _read_file
 from snodo.web.projects import Project
 from snodo.web.task_spec import _safe_name
 
