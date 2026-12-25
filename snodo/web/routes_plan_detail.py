@@ -6,7 +6,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from snodo.web.plan_detail import build_plan_detail
+from snodo.web.plan_detail_view import build_plan_detail
 from snodo.web.task_spec import _safe_name
 
 

@@ -2,7 +2,7 @@
 
 import json
 
-from snodo.web import plan_detail, plan_selection
+from snodo.infrastructure import plan_detail, plan_selection
 
 
 def make_plan(tmp_path):

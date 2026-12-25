@@ -1,8 +1,8 @@
 import ast
 from pathlib import Path
 
-from snodo.infrastructure import plan_files
-from snodo.web import plan_detail, plan_stage
+from snodo.infrastructure import plan_detail, plan_files
+from snodo.web import plan_stage
 
 
 def test_moved_helpers_are_the_same_objects() -> None:

@@ -2,7 +2,7 @@
 
 import yaml
 
-from snodo.web import plan_detail
+from snodo.infrastructure import plan_detail
 
 
 def write_plan(tmp_path):

@@ -3,7 +3,7 @@
 import json
 import os
 
-from snodo.web.plan_detail import build_plan_detail
+from snodo.web.plan_detail_view import build_plan_detail
 from snodo.web.plan_usage import plan_usage
 
 
