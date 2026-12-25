@@ -1,0 +1,61 @@
+intent: Package the plan graph view as the shared library @snodo/plan-view, move the
+  plan detail builder down to snodo-foundation, and send the full plan detail to snodo-cloud
+  as a plan_detail event at cloud interface 11. The dashboard and cloud render the
+  same view from the same data shape.
+intent_ref: int_fe7e17
+name: plan-view-library
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_validator_progress_down
+  - 1.2_audit_timing_down
+  - 1.3_task_spec_down
+  - 1.4_delivery_down
+  - 1.5_plan_view_package
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_plan_files_down
+  - 2.2_mount_data_source
+  - 2.3_plan_detail_payload
+  - 2.4_cloud_interface_v11
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_usage_models_down
+  - 3.2_selection_down
+  - 3.3_siblings_down
+  - 3.4_plan_view_entry
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_builder_down
+  - 4.2_web_layer_guard
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_emit_plan_detail
+  - 5.2_plan_detail_docs
+  - 5.3_retire_web_readers
+  - 5.4_retire_web_selection
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_emit_mcp_triggers
+  - 6.2_emit_cli_triggers
+- depends_on:
+  - 6
+  id: 7
+  tasks:
+  - 7.1_plan_detail_end_to_end
+- depends_on:
+  - 7
+  id: 8
+  tasks:
+  - 8.1_changelog

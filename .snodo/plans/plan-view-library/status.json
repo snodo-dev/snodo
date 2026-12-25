@@ -1,0 +1,147 @@
+{
+  "tasks": {
+    "1.1_validator_progress_down": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "32f69af267bf81d4"
+    },
+    "1.2_audit_timing_down": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "00fa71a4eab28d03"
+    },
+    "1.3_task_spec_down": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "095305465980c82d"
+    },
+    "1.4_delivery_down": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "24c71f119b973ea4"
+    },
+    "1.5_plan_view_package": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a7a7a5635b22066c"
+    },
+    "2.1_plan_files_down": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4f7ea9702efcddc9"
+    },
+    "2.2_mount_data_source": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "12aa6952b8ad8cba"
+    },
+    "2.3_plan_detail_payload": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0ade1413f290bb49"
+    },
+    "2.4_cloud_interface_v11": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "48c1e1a0bbbf7a1d"
+    },
+    "3.1_usage_models_down": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9910e626bb2d29eb"
+    },
+    "3.2_selection_down": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "923112e1412cce5a"
+    },
+    "3.3_siblings_down": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "713738ad7823b89d"
+    },
+    "3.4_plan_view_entry": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6778c31578a27337"
+    },
+    "4.1_builder_down": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c58dd131a16b46e2"
+    },
+    "4.2_web_layer_guard": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d127cf04cb7dfff9"
+    },
+    "5.1_emit_plan_detail": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a7f7ec3ae4400dc8"
+    },
+    "5.2_plan_detail_docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "64d1151007a4588f"
+    },
+    "6.1_emit_mcp_triggers": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "538d7f958a073d79"
+    },
+    "6.2_emit_cli_triggers": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "876dda3670437a81"
+    },
+    "7.1_plan_detail_end_to_end": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9a2e6f19871a82c1"
+    },
+    "8.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "75e0297f7bc0b7b6"
+    },
+    "5.3_retire_web_readers": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f392761760199ae3"
+    },
+    "5.4_retire_web_selection": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4ac22a74afa7c897"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-library/integration",
+    "base_sha": "95a7ba5654b9cb7f2673beb00b7c8f57e673ee69",
+    "base_branch": "main"
+  }
+}
