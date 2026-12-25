@@ -91,13 +91,13 @@
       "spec_hash": "d127cf04cb7dfff9"
     },
     "5.1_emit_plan_detail": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "654ef5edac0e6049"
     },
     "5.2_plan_detail_docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "31d0382e8eaaccf3"
@@ -127,13 +127,13 @@
       "spec_hash": "75e0297f7bc0b7b6"
     },
     "5.3_retire_web_readers": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f392761760199ae3"
     },
     "5.4_retire_web_selection": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "4ac22a74afa7c897"
@@ -153,7 +153,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-library/integration",
-    "base_sha": "f1d1e278780bc2112b89e4643f71e4f7e7a3ee73",
+    "base_sha": "2ead9b5cc1f77eee81f4d9847be2095694e8c0e3",
     "base_branch": "main"
   }
 }
