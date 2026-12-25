@@ -69,6 +69,7 @@ nav:
       - App guard: guard.md
       - Cloud sync contract: specs/cloud-sync.md
       - Plan graph contract: specs/plan-graph.md
+      - Plan detail contract: specs/plan-detail.md
       - Running unattended: running-unattended.md
       - Running Snodo in CI: running-in-ci.md
       - Runbooks and guides:
@@ -96,6 +97,7 @@ exclude_docs: |
   specs/*
   !specs/cloud-sync.md
   !specs/plan-graph.md
+  !specs/plan-detail.md
   architecture/maturity-assessment-*.md
   architecture/verification-hardening-plan.md
 

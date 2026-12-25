@@ -4,6 +4,9 @@ Private package holding the source of truth for the dashboard plan view. The
 dashboard serves flat files from `snodo/web/static`; those copies are generated
 from this package and must not be edited directly.
 
+The detail shape and cloud contract are described in the
+[plan detail specification](../../docs/specs/plan-detail.md).
+
 Edit the sources in this package, then copy them into `snodo/web/static` with:
 
 ```sh

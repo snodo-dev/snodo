@@ -1,0 +1,200 @@
+# Plan detail event
+
+## Purpose
+
+The cloud renders the same plan detail view as the local dashboard from the
+audit trail. The `plan_detail` event carries a read-only snapshot of a plan's
+detail, built by `build_plan_detail` in `snodo.infrastructure.plan_detail` and
+enveloped by `snodo.infrastructure.plan_detail_payload`. The shared
+`@snodo/plan-view` package consumes the detail shape in both hosts.
+
+## Event name and interface version
+
+The audit event type is `plan_detail`. It is introduced at cloud interface
+11. The wire rules are defined in the
+[cloud sync specification](cloud-sync.md), and the decision is recorded in
+[ADR 074](../decisions/074-plan-detail-event-and-plan-view-library.md).
+
+## Envelope
+
+The event's `data` object is:
+
+| key | type | meaning |
+|---|---|---|
+| `detail_version` | integer | Envelope shape version, currently `1`. Required. |
+| `plan_name` | string | The plan's name. Required. |
+| `intent_ref` | string or null | The intent id as a plain string, or `null` when absent. Taken from the detail's `intent_ref` when it is a non-empty string. |
+| `truncated` | boolean | Present only when the size guard reduced the detail, with value `true`. |
+| `detail` | object | The plan detail JSON without the `now` block. Required. |
+
+## Detail keys
+
+The detail is the dashboard plan detail JSON produced by `build_plan_detail`.
+Its top-level keys are:
+
+| key | meaning |
+|---|---|
+| `usage` | Token and timing totals for the plan's tasks. |
+| `validator_models` | Validator model name per task. |
+| `validator_selection` | Validator selection records per task. |
+| `run_window` | The plan run window, with nullable `start` and `end` epoch seconds. |
+| `events` | Compact plan audit events. |
+| `siblings` | Other plans that share the intent. |
+| `name` | The plan name. |
+| `intent` | The authored plan intent. |
+| `intent_ref` | The intent id, a string or `null`. |
+| `intent_text` | The full intent text, at most 10,000 characters. |
+| `integration` | `branch`, `base_branch` and `base_sha`, each a string or `null`. |
+| `delivery` | The integration branch delivery state. |
+| `waves` | The plan waves, with `id`, `depends_on` and `tasks`. |
+| `tasks` | A map from task id to `status`, `wave` and `runs` timings. |
+| `validators` | A map from validator id to validator type. |
+| `now` | Removed from every cloud copy. The dashboard-only live block is absent. |
+
+Known keys are optional in the TypeScript `PlanDetail` type and extra keys are
+preserved, so a receiver tolerates absent keys and ignores keys it does not
+recognize.
+
+## Excluded content and redaction
+
+- **The `now` block is removed.** It carries the live running-job output lines
+  and owned-file lists for the dashboard. Those stay local, and the cloud copy
+  renders the view with the live blocks omitted.
+- **No spec text, diffs or log text.** The detail builder reads compact plan
+  audit events and task run timing, which carry counts, relative paths, branch
+  names, models and outcomes. Task specs, file contents, diffs and log output
+  are not detail keys; the live block that reads job logs is the removed `now`
+  key.
+- **Absolute paths are stripped.** Before the envelope is serialized, every
+  string value in the detail passes `_sanitize` in
+  `snodo.infrastructure.plan_detail_payload`. It removes the project root
+  prefix and leaves the relative remainder.
+- **Secrets are filtered.** The emission helper applies the secret filter
+  `_redact` from `snodo.infrastructure.plan_files` to every string leaf of the
+  detail before the payload is built. It replaces secret-looking strings, such
+  as provider keys, bearer tokens, credential assignments, credentialed URLs
+  and private keys, with `[redacted]`. This includes `intent_text`, branch
+  names and other free text. `build_plan_detail_payload` removes `now` and
+  strips the project root; it performs no secret filtering itself.
+
+## Size guard
+
+The serialized envelope is compact UTF-8 JSON with no extra whitespace. Its
+encoded size is capped at 256 KiB (262,144 bytes). When the envelope exceeds
+the cap, the payload builder applies these steps in order and returns the
+first candidate that fits:
+
+1. Keep the newest 500 events (`events[-500:]`).
+2. Keep the newest 200 events (`events[-200:]`).
+3. Keep the last 3 runs per task (`runs[-3:]`).
+
+Any applied trim sets `truncated` to `true` on the returned envelope. An absent
+`truncated` key means the detail was not reduced. When the payload still
+exceeds the cap after the last step, the builder returns nothing and the event
+is not sent. A receiver treats a detail with `truncated: true` as incomplete.
+
+## When it is emitted
+
+`plan_detail` is emitted through the same helper that emits `plan_graph`: on
+plan proposal, at run start, when a plan status write changes the detail, and
+at plan end. Each emitter runs in its own try block, so a failure in one does
+not skip the other. Errors never interrupt planning or a run.
+
+The event is emitted only when cloud sync is on. It is deduplicated by content
+digest (`plan_detail_digest`, a SHA-256 hex of the canonical sorted-key JSON of
+the envelope); an unchanged detail is not re-emitted, and a run start forces an
+event. The emitter skips when a cached lease advertises an interface below 11
+and stores no digest, so the next trigger tries again; with no cached lease it
+still emits and the client hold applies. The newest `plan_detail` event per
+project and plan name wins on the receiving side.
+
+## Interface gate
+
+The event requires cloud interface 11 (`CLOUD_INTERFACE_V11`). Its
+data keys are declared in `PLAN_DETAIL_DATA_KEYS`: `detail_version`,
+`plan_name`, `intent_ref`, `truncated` and `detail`, with `detail_version`,
+`plan_name` and `detail` required. Clients hold the `plan_detail` event and its
+hash-chain suffix unchanged while the lease advertises an interface below 11,
+and retry the chain after a later mint. The cloud advertises version 11 only
+after its ingest accepts `plan_detail`. The `plan_graph` hold at interface 10
+is separate and unchanged.
+
+## Shared view package
+
+`packages/snodo-plan-view` (`@snodo/plan-view`) is the source of truth for the
+dashboard plan view. `make plan-ui` copies its sources into `snodo/web/static`;
+those copies are generated and must not be edited directly. A host imports the
+module and stylesheet and mounts the view:
+
+```ts
+import { mountDetail, mountPlanView } from "@snodo/plan-view";
+import "@snodo/plan-view/plan.css";
+```
+
+`mountPlanView(container, options)` accepts a source with a `detail()` reader
+and optional `links()` and `stage()` readers. `mountDetail(container, detail,
+options)` wires a source around an already-loaded `PlanDetail` and returns
+`update(nextDetail)` and `destroy()`. The cloud detail is passed to
+`mountDetail` as the `detail` object from the event envelope; because its `now`
+block is absent, the view omits the live blocks and renders the rest of the
+plan detail.
+
+## Example
+
+The event's `data` object for a small plan:
+
+```json
+{
+  "detail_version": 1,
+  "plan_name": "cloud-plan-detail",
+  "intent_ref": "int_275e51",
+  "detail": {
+    "name": "cloud-plan-detail",
+    "intent": "Show the plan detail in the cloud app.",
+    "intent_ref": "int_275e51",
+    "intent_text": "Show the plan detail in the cloud app.",
+    "delivery": "unmerged",
+    "integration": {
+      "branch": "plan/cloud-plan-detail/integration",
+      "base_branch": "main",
+      "base_sha": null
+    },
+    "waves": [
+      {"id": "1", "depends_on": [], "tasks": ["1.1_payload"]}
+    ],
+    "tasks": {
+      "1.1_payload": {
+        "status": "completed",
+        "wave": "1",
+        "runs": [
+          {
+            "started_at": 1766574000,
+            "completed_at": 1766574600,
+            "status": "completed"
+          }
+        ]
+      }
+    },
+    "events": [
+      {
+        "t": 1766574600,
+        "type": "task_merged",
+        "task": "1.1_payload",
+        "branch": "task/1.1_payload",
+        "merge_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "run_window": {"start": 1766573700, "end": 1766574600},
+    "siblings": {"intent_known": true, "siblings": []},
+    "validators": {"quality": "quality"},
+    "validator_models": {},
+    "validator_selection": {},
+    "usage": {
+      "input_tokens": null,
+      "output_tokens": null,
+      "generation_seconds": null,
+      "calls": 0
+    }
+  }
+}
+```
