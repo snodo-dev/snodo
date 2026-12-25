@@ -70,7 +70,11 @@ def test_cli_selects_reorders_and_records_shadow(cli_selection, capsys):
 
 @pytest.mark.parametrize("case", ["no_selection", "not_applied", "multiple_agents", "explicit_agents", "single_model"])
 def test_cli_skips_selection_and_shadow_when_ineligible(cli_selection, monkeypatch, case):
+    from snodo.infrastructure import inflight_load
+
     _, chooser, history, records, recon_module = cli_selection
+    counted = []
+    monkeypatch.setattr(inflight_load, "count_inflight_by_model", lambda *a, **kw: counted.append(a))
     if case == "no_selection":
         monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: SimpleNamespace(model_selection=None))
     elif case == "not_applied":
@@ -86,6 +90,7 @@ def test_cli_skips_selection_and_shadow_when_ineligible(cli_selection, monkeypat
     elif case == "single_model":
         monkeypatch.setattr(recon_module, "resolve_recon_agents_with_notice", lambda **kwargs: ([["openai/a"]], None))
     assert recon_cmd.recon_command(_args(n=2 if case == "multiple_agents" else None, models=["openai/a"] if case == "explicit_agents" else None)) == 0
+    assert not counted
     assert not chooser
     assert not history
     assert not records
@@ -139,3 +144,57 @@ def test_cli_invalid_user_config_warns_and_keeps_configured_order(cli_selection,
     warning = capsys.readouterr().err
     assert warning.count("Warning:") == 1
     assert "invalid model_selection in user config" in warning
+
+
+def test_cli_passes_inflight_load_hint_to_chooser(cli_selection, monkeypatch):
+    from snodo.config import ConfigManager
+    from snodo.infrastructure import inflight_load
+
+    _, chooser, history, records, _ = cli_selection
+    monkeypatch.setattr(ConfigManager, "load", lambda self: {"llm": {"recon": {"models": [
+        {"model": "openai/a", "note": "fast"}, {"model": "openai/b", "note": "steady"},
+    ]}}})
+    counted = []
+    monkeypatch.setattr(inflight_load, "count_inflight_by_model", lambda root, models, **kwargs: (
+        counted.append((root, list(models))) or {"openai/a": 1, "openai/b": 4}
+    ))
+
+    assert recon_cmd.recon_command(_args()) == 0
+    assert counted == [(
+        cli_selection[0],
+        ["openai/a", "openai/b"],
+    )]
+    assert chooser == [(["openai/a", "openai/b"], "balanced", "choose a model", {"descriptions": {
+        "openai/a": "Now: 1 call in flight. fast",
+        "openai/b": "Now: 4 calls in flight. steady",
+    }})]
+    assert Manager.submitted[-1] == [["openai/b", "openai/a"]]
+    assert len(records) == 1
+    assert history == [{"activity": "recon", "models": ["openai/a", "openai/b"]}]
+
+
+@pytest.mark.parametrize("failure", ["none", "raises"])
+def test_cli_counter_failure_keeps_todays_descriptions(failure, cli_selection, monkeypatch):
+    from snodo.config import ConfigManager
+    from snodo.infrastructure import inflight_load
+
+    _, chooser, history, records, _ = cli_selection
+    monkeypatch.setattr(ConfigManager, "load", lambda self: {"llm": {"recon": {"models": [
+        {"model": "openai/a", "note": "fast"}, {"model": "openai/b", "note": "steady"},
+    ]}}})
+    if failure == "none":
+        def counter(root, models, **kwargs):
+            return None
+    else:
+        def counter(root, models, **kwargs):
+            raise RuntimeError("boom")
+    monkeypatch.setattr(inflight_load, "count_inflight_by_model", counter)
+
+    assert recon_cmd.recon_command(_args()) == 0
+    assert chooser == [(["openai/a", "openai/b"], "balanced", "choose a model", {"descriptions": {
+        "openai/a": "fast",
+        "openai/b": "steady",
+    }})]
+    assert Manager.submitted[-1] == [["openai/b", "openai/a"]]
+    assert len(records) == 1
+    assert history == [{"activity": "recon", "models": ["openai/a", "openai/b"]}]

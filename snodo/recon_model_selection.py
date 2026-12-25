@@ -58,6 +58,16 @@ def select_recon_model(project_root, query, lanes, explicit_agents=False, recon_
                 description = None
             if description:
                 descriptions[model] = description
+        try:
+            from snodo.infrastructure.inflight_load import count_inflight_by_model
+            from snodo.infrastructure.model_evidence import add_load_hint
+
+            descriptions = add_load_hint(
+                descriptions,
+                count_inflight_by_model(project_root, candidates),
+            )
+        except Exception:
+            descriptions = dict(descriptions)
         choice = choose_model(candidates, selection.objective, query, descriptions=descriptions)
     except ImportError:
         print("\033[33mWarning: Jev model chooser is unavailable; using the first configured recon model.\033[0m", file=sys.stderr)
