@@ -116,6 +116,30 @@ forbidden_modules =
     snodo.dashboard
     snodo.agents
 
+[importlinter:contract:web-layer]
+name = snodo-web depends on no lower layer (nothing below app imports snodo.web)
+type = forbidden
+source_modules =
+    snodo.core
+    snodo.config
+    snodo.paths
+    snodo.project
+    snodo.predicates
+    snodo.tools
+    snodo.providers
+    snodo.trackers
+    snodo.infrastructure
+    snodo.compiler
+    snodo.protocols
+    snodo.engine
+    snodo.validators
+    snodo.coders
+    snodo.mcp
+    snodo.jobs
+    snodo.recon
+forbidden_modules =
+    snodo.web
+
 # ─────────────────────────────────────────────────────────────────────────
 # App-internal layering (root package)
 # ─────────────────────────────────────────────────────────────────────────
