@@ -1,0 +1,44 @@
+intent: 'Make the cloud liveness snapshot joinable to the plan detail view: plan_name
+  and project on plan nodes, a normalized task_ref on task and job rows, and a calls
+  array of in-flight model calls, all gated by the cloud lease interface, with cloud_liveness.py
+  not growing.'
+intent_ref: int_ac5818
+name: liveness-detail-join
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_task_ref_normalizer
+  - 1.2_inflight_call_store
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_calls_from_litellm_hook
+  - 2.2_calls_from_inplace_coder
+  - 2.3_calls_reader
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_liveness_plan_keys_and_gate
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_liveness_task_refs
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_liveness_calls_on_wire
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_liveness_join_end_to_end
+- depends_on:
+  - 6
+  id: 7
+  tasks:
+  - 7.1_changelog
