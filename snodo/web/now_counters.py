@@ -165,9 +165,12 @@ def project_now_counters(project_path: str | Path, now: datetime | float) -> dic
             # it still reaches recent commits behind an older-dated tip (clock
             # skew) while keeping old commits out of GitPython. Keep the
             # committed_date check for exact boundary and future-date behavior.
-            recent = repo.iter_commits(
-                "--all", since_as_filter=f"@{math.floor(cutoff)}"
-            )
+            if cutoff >= 100_000_000:
+                recent = repo.iter_commits(
+                    "--all", since_as_filter=f"@{math.floor(cutoff)}"
+                )
+            else:
+                recent = repo.iter_commits("--all")
             commits = sum(1 for commit in recent if commit.committed_date >= cutoff)
         except Exception:
             commits = UNAVAILABLE.copy()
