@@ -63,12 +63,13 @@ audit events. OAuth adds no audit event or field.
 
 The successful lease-mint response also advertises the highest accepted
 `interface_version`. Missing or invalid values mean v5. Snodo sends event
-types and data introduced in a version only under a lease that advertises that
-version or later; the current interface contract is v10. Until then, unchanged
-compatible events are sent; the cursor stops before the first event or data
-that needs a later version and its chain suffix is retried after a later mint.
-Data is never stripped from a hash-chained event. snodo-cloud advertises a
-version only after its ingest and liveness accept it.
+types, event data, liveness sections and live spec references introduced in a
+version only under a lease that advertises that version or later; the current
+interface contract is v10. Until then, unchanged compatible events are sent;
+the cursor stops before the first event or data that needs a later version and
+its chain suffix is retried after a later mint. Data is never stripped from a
+hash-chained event. snodo-cloud advertises a version only after its ingest and
+liveness accept it.
 
 ### Interface v10 — the plan graph event
 
@@ -76,7 +77,7 @@ Under a lease advertising v10 or later, `plan_graph` carries a plan's waves,
 ticket titles, owned files, attempts, validators and intent reference so the
 cloud can render the plan as a graph. The top-level keys are `graph_version`,
 `plan_name`, `intent_ref`, `intent`, `queue`, `integration_branch`,
-`truncated` and `waves`; the full shape is in the
+`truncated` (present when true) and `waves`; the full shape is in the
 [plan graph specification](plan-graph.md), and the decision is recorded in
 [ADR 073](../decisions/073-plan-graph-event-carries-the-intent-id.md). The event
 and its hash-chain suffix are held unchanged under leases below v10 and retried
@@ -84,10 +85,27 @@ after a later mint. The cloud advertises v10 only after its ingest accepts
 `plan_graph`, and on the receiving side the newest event per project and plan
 name wins.
 
-### Interface v9 — cloud-only placeholder
+#### Emission
 
-Interface v9 is a placeholder for a cloud-only change that needs nothing from
-this project. Its event contract is identical to v8.
+`plan_graph` is sent when a plan is proposed, when a plan run starts, and when
+a plan status update or a task spec write changes the graph content digest. A
+run start always appends an event, even when the content is unchanged; the
+other call sites append only when the digest has changed. The digest leaves out
+attempt `started_at` and `completed_at` timestamps. With cloud sync off,
+nothing is built or sent. Errors while building or sending the graph never
+interrupt planning or a run. The newest event per project and plan name wins on
+the receiving side. The [plan graph specification](plan-graph.md) describes the
+shape.
+
+### Interface v9 — live task specs by content hash
+
+Under a lease advertising v9 or later, liveness task entries may carry a
+`spec_hash`, and the client uploads the exact task spec UTF-8 bytes to
+`PUT /v1/live/specs/{sha256}` once per hash. Specs longer than 20,000
+characters are omitted; failed uploads are best-effort and never block the
+snapshot. The audit event contract is identical to v8, and the decision is
+recorded in
+[ADR 056](../decisions/056-full-task-spec-by-hash.md).
 
 ### Interface v8 — background job ids on task events
 

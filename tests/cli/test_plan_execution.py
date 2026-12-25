@@ -3098,6 +3098,9 @@ def test_plan_run_failing_helper_leaves_run_unchanged(plan_project_env, monkeypa
     with patch(
         "snodo.cli.commands.plan_run.emit_plan_graph",
         side_effect=RuntimeError("graph helper exploded"),
+    ), patch(
+        "snodo.infrastructure.plan_graph_emit.emit_plan_graph",
+        side_effect=RuntimeError("graph helper exploded"),
     ), patch("snodo.cli.commands.run_cmd._execute_task", return_value=0):
         assert _run_plan(args) == 0
 

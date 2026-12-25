@@ -935,9 +935,10 @@ class TestPlanGraphEmit:
             event.event_type for event in audit_log.get_history()[before:]
             if event.event_type != "tool_call"
         ]
-        # The graph is unchanged between the two emits; only force produces
-        # the second plan_graph after plan_run.
-        assert tail == ["plan_proposed", "plan_graph", "plan_run", "plan_graph"]
+        # The task spec write already emitted the graph. At run time the
+        # proposal-time emit finds the same digest and appends nothing; only
+        # the forced emit after plan_run appends.
+        assert tail == ["plan_proposed", "plan_run", "plan_graph"]
 
     def test_sync_off_appends_no_plan_graph_on_propose_or_run(
         self, server, project_dir, monkeypatch
