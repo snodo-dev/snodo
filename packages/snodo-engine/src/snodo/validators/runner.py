@@ -755,6 +755,13 @@ def run_validators(
             except Exception:
                 base_descriptions[model] = notes.get(model)
 
+        try:
+            from snodo.infrastructure.inflight_load import count_inflight_by_model
+            from snodo.infrastructure.model_evidence import add_load_hint
+            load_counts = count_inflight_by_model(selection_root, candidates)
+        except Exception:
+            load_counts = add_load_hint = None
+
         evidence_hours = getattr(selection, "evidence_window_hours", 3)
         if isinstance(evidence_hours, bool) or not isinstance(evidence_hours, (int, float)):
             evidence_hours = 0
@@ -816,6 +823,15 @@ def run_validators(
                 logger.debug("Validator model evidence unavailable for %s: %s", validator_id, exc)
                 return base_descriptions
 
+        def with_load_hint(validator_id: str) -> Dict[str, Any]:
+            descriptions = descriptions_for(validator_id)
+            if load_counts is None or add_load_hint is None:
+                return descriptions
+            try:
+                return add_load_hint(descriptions, load_counts)
+            except Exception:
+                return descriptions
+
         temperature = getattr(selection, "temperature", 0)
         if isinstance(temperature, bool) or not isinstance(temperature, (int, float)):
             temperature = 0
@@ -844,7 +860,7 @@ def run_validators(
             task_spec = task.root_spec or task.spec
             task_text = f"{task_spec}\n\nValidator criteria ({v.validator_id}):\n" + "\n".join(v.criteria or [])
             choice = choose_model(candidates, selection.objective, task_text,
-                                  descriptions=descriptions_for(v.validator_id))
+                                  descriptions=with_load_hint(v.validator_id))
             return v.validator_id, choice, len(task_text)
         with ThreadPoolExecutor(max_workers=max(1, min(len(eligible), 8))) as chooser_pool:
             choice_futures = [chooser_pool.submit(choose, v) for v in eligible]
