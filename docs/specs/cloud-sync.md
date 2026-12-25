@@ -154,7 +154,7 @@ Batched 1-50 events. Dispatched from bounded background threads during
 every liveness push (the 60-second floor while work runs and the terminal
 push), at plan end (`emit_plan_end` in
 `snodo/cli/commands/plan_cloud_end.py`), and at queue end
-(`run_queue_command` in `snodo/cli/commands/queue_run_cmd.py`). Liveness
+(`_queue_run` in `snodo/cli/commands/queue_run_cmd.py`). Liveness
 pushes, plan end and queue end start a coalesced pass through
 `push_pending_events` in `infrastructure/cloud_sync.py`. That function sends
 only events past each session's cursor and runs at most one pass per project
