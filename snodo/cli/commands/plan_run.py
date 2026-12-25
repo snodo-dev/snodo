@@ -18,31 +18,28 @@ from snodo.core.interfaces import Task
 from snodo.config import ConfigManager, provider_env
 from snodo.coder_model_selection import format_coder_model_log_line, resolve_coder_model_with_source, select_coder_model_with_source
 from snodo.infrastructure.state import read_state
-from snodo.cli.commands import load_protocol
-from snodo.cli.commands import followup
+from snodo.cli.commands import followup, load_protocol
+from snodo.cli.commands.plan_cloud_end import emit_plan_end
 from snodo.cli.commands.plan_delivery import (
-    _remote_branch_matches as _remote_branch_matches_impl,
-    deliver_healthy_plan_wave, filter_plan_waves, verify_queue_merge_head,
+    _remote_branch_matches,  # noqa: F401 — re-exported for queue runs and tests
+    deliver_healthy_plan_wave, filter_plan_waves, verify_queue_merge_head as _verify_queue_merge_head,
 )
 
 from snodo.cli.commands.plan_format import _format_duration, _format_timestamp
-from snodo.infrastructure.plan_graph_emit import emit_plan_graph
+from snodo.infrastructure.plan_detail_emit import emit_plan_cloud_views
 from snodo.cli.commands.plan_integration import (
     PlanIntegrationError, prepare_plan_integration, refresh_plan_integration, restore_plan_base,
 )
-
-_verify_queue_merge_head = verify_queue_merge_head
-_remote_branch_matches = _remote_branch_matches_impl
 
 _logger = logging.getLogger(__name__)
 
 
 def _emit_plan_graph(audit_log, project_root, plan_name, queue=None, force=False) -> None:
-    """Append a cloud plan_graph event; this is observational, never fatal."""
+    """Append cloud plan views; this is observational, never fatal."""
     try:
-        emit_plan_graph(audit_log, project_root, plan_name, queue=queue, force=force)
-    except Exception:  # noqa: BLE001 — a graph emit must not break a plan run
-        _logger.debug("plan_graph emit skipped for %s", plan_name, exc_info=True)
+        emit_plan_cloud_views(audit_log, project_root, plan_name, queue=queue, force=force)
+    except Exception:  # noqa: BLE001 — a cloud view emit must not break a plan run
+        _logger.debug("plan cloud views emit skipped for %s", plan_name, exc_info=True)
 
 
 def _fixture_tree_identity(fixture: Path) -> str:
@@ -1182,10 +1179,10 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
             })
             _emit_plan_graph(audit_log, project_root, args.plan, force=True)
 
-        all_waves = plan_data.get("waves", [])
-        waves = filter_plan_waves(all_waves, getattr(args, "wave", None))
+        waves = filter_plan_waves(all_waves := plan_data.get("waves", []), getattr(args, "wave", None))
         if waves is None:
             restore_plan_base(previous_base_pin)
+            emit_plan_end(audit_log, project_root, args.plan)
             return 1
 
         # Queue runs drain already-finished plans without repeating their headers.
@@ -1214,6 +1211,7 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
                 file=sys.stderr,
             )
             restore_plan_base(previous_base_pin)
+            emit_plan_end(audit_log, project_root, args.plan)
             return 1
 
         previous_integration_branch = os.environ.get("SNODO_PLAN_INTEGRATION_BRANCH")
@@ -1302,4 +1300,5 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
             (final_status.get("integration") or {}).get("branch"),
         )
         restore_plan_base(previous_base_pin)
+        emit_plan_end(audit_log, project_root, args.plan)
         return 1 if failed else 0

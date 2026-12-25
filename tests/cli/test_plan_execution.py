@@ -3096,15 +3096,76 @@ def test_plan_run_failing_helper_leaves_run_unchanged(plan_project_env, monkeypa
     args.audit_log = audit_log
 
     with patch(
-        "snodo.cli.commands.plan_run.emit_plan_graph",
-        side_effect=RuntimeError("graph helper exploded"),
+        "snodo.cli.commands.plan_run.emit_plan_cloud_views",
+        side_effect=RuntimeError("cloud views helper exploded"),
     ), patch(
-        "snodo.infrastructure.plan_graph_emit.emit_plan_graph",
-        side_effect=RuntimeError("graph helper exploded"),
+        "snodo.cli.commands.plan_cloud_end.emit_plan_cloud_views",
+        side_effect=RuntimeError("cloud views helper exploded"),
+    ), patch(
+        "snodo.mcp.planner.PlannerMCP._emit_plan_graph",
+        return_value=None,
     ), patch("snodo.cli.commands.run_cmd._execute_task", return_value=0):
         assert _run_plan(args) == 0
 
     types = [event.event_type for event in audit_log.get_history()]
     assert "plan_graph" not in types
+    assert "plan_detail" not in types
     assert "plan_proposed" in types and "plan_run" in types
     assert planner.get_status(plan_name)["tasks"]["task_1_1"]["status"] == "completed"
+
+
+def test_plan_run_emits_cloud_views_at_proposal_and_run_start(
+    plan_project_env, monkeypatch,
+):
+    _set_cloud_sync_enabled(monkeypatch)
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_mock_plan(planner, "cloud_views_sites")
+    args = _make_plan_args(plan_name, trigger="cli")
+    calls = []
+    monkeypatch.setattr(
+        "snodo.cli.commands.plan_run.emit_plan_cloud_views",
+        lambda audit_log, project_root, name, queue=None, force=False: calls.append(
+            (name, queue, force)
+        ),
+    )
+
+    with patch("snodo.cli.commands.run_cmd._execute_task", return_value=0):
+        assert _run_plan(args) == 0
+
+    assert calls == [(plan_name, None, False), (plan_name, None, True)]
+
+
+def test_plan_run_emits_cloud_views_once_when_completed(
+    plan_project_env, monkeypatch,
+):
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_mock_plan(planner, "cloud_views_completed")
+    args = _make_plan_args(plan_name, trigger="cli")
+    ends = []
+    monkeypatch.setattr(
+        "snodo.cli.commands.plan_run.emit_plan_end",
+        lambda audit_log, project_root, name: ends.append(name),
+    )
+
+    with patch("snodo.cli.commands.run_cmd._execute_task", return_value=0):
+        assert _run_plan(args) == 0
+
+    assert ends == [plan_name]
+
+
+def test_plan_run_emits_cloud_views_once_when_stopped(
+    plan_project_env, capsys, monkeypatch,
+):
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_mock_plan(planner, "cloud_views_stopped")
+    args = _make_plan_args(plan_name, trigger="cli", wave="99")
+    ends = []
+    monkeypatch.setattr(
+        "snodo.cli.commands.plan_run.emit_plan_end",
+        lambda audit_log, project_root, name: ends.append(name),
+    )
+
+    assert _run_plan(args) == 1
+
+    assert ends == [plan_name]
+    assert "not found in plan" in capsys.readouterr().err
