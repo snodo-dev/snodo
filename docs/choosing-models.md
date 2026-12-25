@@ -297,6 +297,20 @@ validator returns an unfavorable verdict. See [validator model fallbacks in the
 configuration reference](configuration.md#validator-model-fallbacks) for that
 runtime behavior.
 
+### Calls in flight now
+
+Validator, coder, and recon selection each start a candidate's description with
+one sentence about how many of that model's calls are in flight now, such as
+"Now: 2 calls in flight." or "Now: no calls in flight." The count covers this
+project's jobs that started within the last 30 minutes. The load sentence leads
+the description, before the measured evidence sentence where one is shown and
+before the note or model description. It appears even when
+`evidence_window_hours` is `0`. The measured evidence sentence above remains
+specific to validator selection. Every candidate stays eligible, and no
+candidate is excluded based on its load. When the count cannot be read, the
+load sentence is left out. The count covers this project only, so work on other
+machines or in other projects does not show.
+
 ### Spread validator calls across models
 
 By default, `model_selection.temperature` is `0`, and each validator uses Jev's
