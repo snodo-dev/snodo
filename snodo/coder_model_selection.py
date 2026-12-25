@@ -80,6 +80,15 @@ def select_coder_model_with_source(
         except Exception:
             descriptions[model] = notes.get(model)
     try:
+        from snodo.infrastructure.inflight_load import count_inflight_by_model
+        from snodo.infrastructure.model_evidence import add_load_hint
+
+        counts = count_inflight_by_model(project_root, candidates)
+        if counts is not None:
+            descriptions = add_load_hint(descriptions, counts)
+    except Exception:  # noqa: S110 — load hint is best-effort
+        pass
+    try:
         from snodo_validator_tool_jev.selector import choose_model
 
         choice = choose_model(candidates, selection.objective, task_text, descriptions=descriptions)
