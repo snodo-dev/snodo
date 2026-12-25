@@ -15,6 +15,14 @@ def test_plan_d3_script_is_small_and_exposes_selection() -> None:
     assert re.search(r"\b\w+\.selectAll\s*=", source)
 
 
+def test_plan_d3_publishes_global_without_commonjs_or_amd_branches() -> None:
+    source = (STATIC / "plan-d3.js").read_text(encoding="utf-8")
+    assert "typeof exports" not in source
+    assert "define.amd" not in source
+    assert "globalThis" in source
+    assert re.search(r"\.d3\s*=\s*\w+\.d3\s*\|\|\s*\{\}", source)
+
+
 def test_plan_d3_license_exists() -> None:
     license_file = STATIC / "plan-d3.LICENSE.txt"
     assert license_file.is_file()

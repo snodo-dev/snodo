@@ -35,3 +35,11 @@ test("fixture layout and timeline build in node", () => {
   assert.equal(typeof timeline.duration, "number");
   assert.ok((timeline.duration as number) > 0);
 });
+
+test("entry publishes global d3 selection for bundlers", () => {
+  const d3 = (
+    globalThis as unknown as { d3?: { select?: unknown; selectAll?: unknown } }
+  ).d3;
+  assert.equal(typeof d3?.select, "function");
+  assert.equal(typeof d3?.selectAll, "function");
+});
