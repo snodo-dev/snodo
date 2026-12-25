@@ -7,7 +7,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from snodo.web.delivery import plans_delivery
+from snodo.infrastructure.plan_branch_delivery import plans_delivery
 
 _CACHE_SECONDS = 15.0
 _CACHE: dict[tuple[str, str], tuple[float, dict]] = {}
