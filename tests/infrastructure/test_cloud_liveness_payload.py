@@ -88,8 +88,8 @@ def test_pending_only_wave_and_completed_wave_in_live_plan(tmp_path):
         1787000300.0, UTC,
     ).isoformat()
     assert pending["tasks"] == [
-        {"id": "2.1", "status": "pending"},
-        {"id": "2.2", "status": "pending"},
+        {"id": "2.1", "task_ref": "2.1", "status": "pending"},
+        {"id": "2.2", "task_ref": "2.2", "status": "pending"},
     ]
     TypeAdapter(cloud_liveness.LivenessSnapshot).validate_python(snapshot)
 

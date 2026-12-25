@@ -419,8 +419,13 @@ detail view. All new keys are optional, so a body without them remains valid.
 
 - `plan_name` on every plan node is the plan folder name, the same string as
   `plan_name` in `plan_detail`.
-- `task_ref` on every task node and every job row is the `plan_detail` task id
-  with retry and recovery suffixes stripped.
+- `task_ref` on every plan task node equals its `id`. On every job row it is
+  the `plan_detail` task id with retry and recovery suffixes (`_fresh_<job
+  id>`, `_fix_<n>`) stripped, so a retried ticket nests under its original
+  task node and a recovery task points at its original ticket. A top-level
+  task row carries `task_ref` equal to its normalized id, and the existing
+  `task_ref` value on a top-level job row is normalized the same way. Task
+  ids declared by a plan's status or plan file are kept unchanged.
 - The top-level `calls` list holds in-flight model calls
   `{id, role, model, task_ref, started_at}`. `role` is `coder`, `classifier` or
   `validator:<id>`; `started_at` is ISO UTC. Only running calls are listed,
@@ -430,15 +435,17 @@ detail view. All new keys are optional, so a body without them remains valid.
 The join identity is the snapshot's `project_id` together with `plan_name` and
 `task_ref`. No project name or basename key is added, and a name is never used
 to reconcile projects ([ADR 012](../decisions/012-project-identity-from-git-remote.md)).
-A lease below 12 receives the same body as before, with no join keys and no
-`calls` list. The interface adds no state, status value, severity or halt type,
-and the audit event types and ingest batch stay at interface 11. The liveness
-wire never carries prompts, log text, absolute paths or secrets. The decision
-is recorded in
+A lease below 12 gains no new key: the body omits `plan_name`, the new
+`task_ref` keys on task nodes, nested jobs and top-level task rows, and
+`calls`; the stripping is done per lease when the body is built. The one
+value that can differ is the pre-existing top-level job `task_ref`: a
+fresh-start job's retry suffix is now normalized to its plan task id. This
+refines ADR 075's "same snapshot as before" for that one value; the
+interface adds no state, status value, severity or halt type, and the audit
+event types and ingest batch stay at interface 11. The liveness wire never
+carries prompts, log text, absolute paths or secrets. The decision is
+recorded in
 [ADR 075](../decisions/075-liveness-join-keys-at-interface-12.md).
-
-A lease below 12 receives the snapshot without `plan_name`, `task_ref` and
-`calls`; the stripping is done per lease when the body is built.
 
 ## What is in `data`
 

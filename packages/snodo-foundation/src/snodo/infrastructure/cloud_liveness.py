@@ -60,7 +60,10 @@ from typing import Any, Iterable, Literal, NotRequired, Optional, TypedDict
 from urllib.parse import quote
 
 from snodo.infrastructure.cloud_sync import CloudSyncState, _should_sync
-from snodo.infrastructure.liveness_join import annotate_plans, wire_for_lease
+from snodo.infrastructure.liveness_join import (
+    annotate_plans, known_plan_task_ids, plan_waves, project_row, wire_for_lease,
+)
+from snodo.infrastructure.liveness_refs import plan_task_ref
 from snodo.infrastructure.cloud_backoff import (
     MAX_CLOUD_BACKOFF_SECONDS,
     cloud_backoff_seconds,
@@ -905,27 +908,6 @@ def _status_counts(statuses: Iterable[str]) -> dict:
     return dict(sorted(Counter(statuses).items()))
 
 
-def _plan_waves(plan_path: Path) -> Optional[list]:
-    """The plan's wave structure from plan.yml; None when absent or unreadable.
-
-    A plan with no readable plan.yml is not dropped — its task detail rides
-    directly on the plan node — because a snapshot that loses *one*
-    relationship still carries the truth about the rest (Fixes #303).
-    """
-    plan_file = plan_path / "plan.yml"
-    if not plan_file.is_file():
-        return None
-    try:
-        import yaml
-        with open(plan_file, "r", encoding="utf-8") as f:
-            data = yaml.safe_load(f) or {}
-    except Exception as exc:  # noqa: BLE001 — an unreadable plan reads shapeless
-        _logger.debug("liveness: %s unreadable: %s", plan_file, exc)
-        return None
-    waves = data.get("waves") if isinstance(data, dict) else None
-    return waves if isinstance(waves, list) else None
-
-
 def _collect_plans(
     root: Path,
     task_rows: list,
@@ -962,7 +944,7 @@ def _collect_plans(
             task_id: _task_entry_status(entry)
             for task_id, entry in entries.items()
         }
-        waves = _plan_waves(plan_path)
+        waves = plan_waves(plan_path)
         if waves:
             # plan.yml tasks with no status entry have not begun; counting
             # them as pending keeps "total" honest without inventing a status.
@@ -1024,7 +1006,7 @@ def _collect_plans(
                 # nothing live: a record still running under a task the
                 # planner calls finished must surface, not vanish.
                 detailed_refs.add(task_id)
-            tnode = {"id": task_id, "status": statuses[task_id]}
+            tnode = {"id": task_id, "task_ref": task_id, "status": statuses[task_id]}
             registry_wave_id = tasks_by_id.get(task_id, {}).get("wave_id")
             if registry_wave_id:
                 tnode["wave_id"] = registry_wave_id
@@ -1043,8 +1025,7 @@ def _collect_plans(
                 tnode["completed_at"] = _as_iso(completed)
             if live:
                 tnode["jobs"] = _prioritize_liveness_rows([
-                    {k: j[k] for k in ("id", "status", "started_at", "progress", "progress_at") if k in j}
-                    for j in live
+                    project_row(j, task_ref=task_id, extras=False) for j in live
                 ])
                 nested_job_ids.update(j["id"] for j in live)
             return tnode
@@ -1137,14 +1118,7 @@ def _unreported(
             continue
         if row["id"] in live_claimed:
             continue
-        wire = {k: row[k] for k in ("id", "status", "started_at", "completed_at", "progress", "progress_at") if k in row}
-        if row.get("wave_id"):
-            wire["wave_id"] = row["wave_id"]
-        if row.get("task_ref"):
-            wire["task_ref"] = row["task_ref"]
-        if row.get("plan"):
-            wire["plan"] = row["plan"]
-        live.append(wire)
+        live.append(project_row(row))
     return live, dict(sorted(counts.items()))
 
 
@@ -1161,6 +1135,7 @@ def _collect_runs(
     """
     if not runs_dir.is_dir():
         return []
+    known = known_plan_task_ids(runs_dir.parent / "plans")
     rows: list = []
     for entry in sorted(runs_dir.iterdir()):
         if not entry.is_dir():
@@ -1170,20 +1145,22 @@ def _collect_runs(
         state = _read_json(entry / "state.json")
         if state is None:
             continue
-        row = {
+        row = project_row({
+            **state,
             "id": entry.name,
             "status": str(state.get("status") or "unknown"),
             "started_at": _as_iso(state.get("started_at")),
+            "completed_at": _as_iso(state.get("completed_at")) if not job_dirs else None,
+            "wave_id": str(state["wave_id"]) if state.get("wave_id") else "",
+            "task_ref": (_job_task_ref(entry, known) if job_dirs
+                         else plan_task_ref(entry.name, known)),
+        })
+        row.update({
             "_pid": state.get("pid") if isinstance(state.get("pid"), int) else None,
             "_last_activity": _mtime_or_none(entry / "state.json"),
             "_process_identity": (state.get("process_started_at"), state.get("process_host")),
-        }
-        if not job_dirs and state.get("completed_at"):
-            row["completed_at"] = _as_iso(state["completed_at"])
-        if state.get("wave_id"):
-            row["wave_id"] = str(state["wave_id"])
+        })
         if job_dirs:
-            row["task_ref"] = _job_task_ref(entry)
             if row["status"] == "running":
                 from snodo.infrastructure.cloud_plan_progress import plan_job_progress
                 row.update(plan_job_progress(entry, runs_dir.parent / "plans"))
@@ -1226,17 +1203,18 @@ def _run_is_stale(row: dict, now: float) -> bool:
     return activity is None or now - activity >= _STALE_AFTER_SECONDS
 
 
-def _job_task_ref(job_dir: Path) -> str:
-    """The task identity a job ran, as ``JobManager`` resolves it; "" if none.
+def _job_task_ref(job_dir: Path, known: set[str] | None = None) -> str:
+    """The plan task id a job ran, as ``JobManager`` resolves it; "" if none.
 
     A plan-run row owns no single task (``plan_name`` set), so it links to
     nothing, mirroring ``_summarize_job``. Only ids are read from task.json;
-    the description — the task spec — is never touched.
+    the description — the task spec — is never touched. Retry and recovery
+    suffixes are stripped, preserving ids the plans declare.
     """
     task = _read_json(job_dir / "task.json") or {}
     if task.get("plan_name"):
         return ""
-    return str(task.get("task_id") or task.get("retry_task_id") or "")
+    return plan_task_ref(str(task.get("task_id") or task.get("retry_task_id") or ""), known)
 
 
 def _last_audit_event(audit_path: Path) -> Optional[LivenessAuditEvent]:

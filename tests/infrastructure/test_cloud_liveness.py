@@ -876,8 +876,18 @@ class TestPayloadContent:
         expected_v5_body = json.dumps({
             **{key: value for key, value in local_snapshot.items() if key != "recons"},
             "plans": [
-                {key: value for key, value in plan.items() if key != "plan_name"}
+                {
+                    **{key: value for key, value in plan.items() if key != "plan_name"},
+                    **({"tasks": [
+                        {key: value for key, value in task.items() if key != "task_ref"}
+                        for task in plan["tasks"]
+                    ]} if "tasks" in plan else {}),
+                }
                 for plan in local_snapshot["plans"]
+            ],
+            "tasks": [
+                {key: value for key, value in task.items() if key != "task_ref"}
+                for task in local_snapshot["tasks"]
             ],
         }).encode()
         posts = _Posts()
@@ -957,6 +967,7 @@ class TestPayloadContent:
         assert task["jobs"] == [{
             "id": "j_20260902_a2", "status": "running",
             "started_at": datetime.fromtimestamp(1787000001.0, timezone.utc).isoformat(),
+            "task_ref": "2.1",
         }]
         # The nested job is not also enumerated at the top level.
         assert body["jobs"] == []
@@ -1092,9 +1103,12 @@ class TestSnapshotShape:
             "started_at": datetime.fromtimestamp(
                 1787000200.0, timezone.utc,
             ).isoformat(),
+            "task_ref": "2.2",
         }]
         assert started["2.1"]["status"] == "completed"
-        assert started["2.3"] == {"id": "2.3", "status": "pending"}
+        assert started["2.3"] == {
+            "id": "2.3", "task_ref": "2.3", "status": "pending",
+        }
 
         # Terminal jobs inside the incomplete plan are still reported — as
         # the plan's tally, not as an enumeration that grows with history.
