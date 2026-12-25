@@ -3,7 +3,7 @@
 import json
 from datetime import datetime, timezone
 
-from snodo.web.plan_timing import read_task_runs
+from snodo.infrastructure.plan_task_timing import read_task_runs
 
 
 def test_reads_current_and_attempts_oldest_first(tmp_path):

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from snodo.web.plan_audit import read_plan_events
+from snodo.infrastructure.plan_audit_events import read_plan_events
 
 
 SIZE_FIELDS = ("files_changed", "insertions", "deletions")

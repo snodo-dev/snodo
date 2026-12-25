@@ -4,7 +4,7 @@ import json
 import os
 
 from snodo.web.plan_detail_view import build_plan_detail
-from snodo.web.plan_usage import plan_usage
+from snodo.infrastructure.plan_usage import plan_usage
 
 
 EMPTY = {'input_tokens': None, 'output_tokens': None, 'generation_seconds': None, 'calls': 0}

@@ -18,7 +18,7 @@ from snodo.infrastructure.plan_files import (
     _redact,
     _tail,
 )
-from snodo.web.plan_audit import read_plan_events
+from snodo.infrastructure.plan_audit_events import read_plan_events
 from snodo.web.task_spec import _safe_name
 
 _WAVE = re.compile(r"^\s*Wave\s+([^\s:]+):", re.MULTILINE)

@@ -3,7 +3,7 @@
 import json
 from datetime import datetime, timezone
 
-from snodo.web.plan_audit import read_plan_events
+from snodo.infrastructure.plan_audit_events import read_plan_events
 
 
 def _event(second, event_type, **data):

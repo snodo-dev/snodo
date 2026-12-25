@@ -1,7 +1,7 @@
 import json
 import os
 
-from snodo.web.plan_models import validator_models
+from snodo.infrastructure.plan_models import validator_models
 
 
 def job(tmp_path, name, task, usage=None, plan='plan', timestamp=1):
