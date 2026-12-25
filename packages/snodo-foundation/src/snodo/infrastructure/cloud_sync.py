@@ -15,6 +15,7 @@ import atexit
 import json
 import logging
 import re
+import threading
 import time
 from pathlib import Path
 from typing import Annotated, Any, Literal, Optional, TypedDict, Union
@@ -121,11 +122,7 @@ _INTERFACE_CHECKS = ((11, _requires_v11), (10, _requires_v10), (8, _requires_v8)
 
 _EVENT_DATA_KEYS: dict[str, tuple[str, ...]] = {
     "project_announced": ("project_id", "scope", "display_name"),
-    "readiness_checked": (
-        "project_id", "scope", "display_name", "protocol_id", "score",
-        "total_checks", "passed_checks", "repository_findings_count",
-        "workstation_findings_count", "findings",
-    ),
+    "readiness_checked": ("project_id", "scope", "display_name", "protocol_id", "score", "total_checks", "passed_checks", "repository_findings_count", "workstation_findings_count", "findings"),
     "dispatch": ("task_ref", "mode", "token_id", "artifacts_count"),
     "work_already_present": ("task_ref", "base_ref", "artifacts_count", "files"),
     "governance_check": ("task_ref", "mode", "constraints_checked"),
@@ -145,72 +142,27 @@ _EVENT_DATA_KEYS: dict[str, tuple[str, ...]] = {
     "recovery_resolved": ("depth", "attempts_used"),
     "recovery_internal_error": ("depth", "error"),
     "execution_failed": ("error", "task_ref"),
-    "verification_executed": (
-        "command", "commit", "returncode", "outcome", "validator_id",
-        "working_directory", "output_tail",
-    ),
+    "verification_executed": ("command", "commit", "returncode", "outcome", "validator_id", "working_directory", "output_tail"),
     "coder_test_run": ("command_type", "exit_code", "test_path", "turn_index", "job_id"),
     "test_modified": ("mutations", "task_id", "job_id"),
     "unverified_merge_blocked": ("task_ref", "branch", "target_commit", "reason", "session_id"),
     # The event tags below are part of the hash-chained audit stream. Their
     # data remains an opaque object until an ingest consumer needs a pinned
     # shape; accepting it here must not break delivery of later chain entries.
-    "coder_respawned": (),
-    "coder_timed_out": (),
-    "coder_turn_budget_exhausted": (),
-    "coder_unavailable": (),
-    "adjudication_carry_forward": (),
-    "decision_record_issued": (),
-    "set_model_verify_failed": (),
-    "token_blocked": (),
-    "token_expired": (),
-    "token_invalid": (),
-    "token_issued": (),
-    "token_task_mismatch": (),
-    "decision_record_task_mismatch": (),
-    "decision_record_invalid": (),
-    "disagreement_escalated": (),
-    "disagreement_resolved": (),
-    "dispatch_refused_coder_unavailable": (),
-    "dispatch_request": (),
-    "environment_prep_failed": (),
-    "head_not_moved": (),
-    "human_review_recorded": (),
-    "job_state_corrupt": (),
-    "merge_conflict_escalated": (),
-    "merge_failed_escalated": (),
-    "mode_change": (),
-    "no_file_operations": (),
-    "plan_proposed": (),
-    "plan_run": (),
-    "protected_path_blocked": (),
-    "protected_paths_unchecked": (),
-    "recovery_exhausted": (),
-    "recovery_stalled": (),
-    "session_audited_but_missing": (),
-    "session_corrupt": (),
-    "session_deleted": (),
-    "session_memory_updated": (),
-    "session_pointer_audited_but_missing": (),
-    "session_resumed": (),
-    "severity_cap_applied": (),
-    "snodo_mutation_blocked": (),
-    "spec_authored": (),
-    "spec_authored_failed": (),
-    "spec_premise_stale": (),
-    "spec_replaced": (),
-    "subtask_spawned": (),
-    "task_add_rejected": (),
-    "task_added": (),
-    "task_replaced": (),
-    "task_status_corrected": (),
-    "task_unmerged": (),
-    "token_store_unavailable": (),
-    "tool_call": (),
-    "validator_contradiction_detected": (),
-    "validator_results": (),
-    "wf3_runtime_violation": (),
-    "worktree_isolation_failed": (),
+    "coder_respawned": (), "coder_timed_out": (), "coder_turn_budget_exhausted": (), "coder_unavailable": (),
+    "adjudication_carry_forward": (), "decision_record_issued": (), "set_model_verify_failed": (), "token_blocked": (),
+    "token_expired": (), "token_invalid": (), "token_issued": (), "token_task_mismatch": (),
+    "decision_record_task_mismatch": (), "decision_record_invalid": (), "disagreement_escalated": (), "disagreement_resolved": (),
+    "dispatch_refused_coder_unavailable": (), "dispatch_request": (), "environment_prep_failed": (), "head_not_moved": (),
+    "human_review_recorded": (), "job_state_corrupt": (), "merge_conflict_escalated": (), "merge_failed_escalated": (),
+    "mode_change": (), "no_file_operations": (), "plan_proposed": (), "plan_run": (),
+    "protected_path_blocked": (), "protected_paths_unchecked": (), "recovery_exhausted": (), "recovery_stalled": (),
+    "session_audited_but_missing": (), "session_corrupt": (), "session_deleted": (), "session_memory_updated": (),
+    "session_pointer_audited_but_missing": (), "session_resumed": (), "severity_cap_applied": (), "snodo_mutation_blocked": (),
+    "spec_authored": (), "spec_authored_failed": (), "spec_premise_stale": (), "spec_replaced": (),
+    "subtask_spawned": (), "task_add_rejected": (), "task_added": (), "task_replaced": (),
+    "task_status_corrected": (), "task_unmerged": (), "token_store_unavailable": (), "tool_call": (),
+    "validator_contradiction_detected": (), "validator_results": (), "wf3_runtime_violation": (), "worktree_isolation_failed": (),
 }
 
 
@@ -220,23 +172,14 @@ _EVENT_DATA_KEYS_V6: dict[str, tuple[str, ...]] = {
     "task_classified": (*_EVENT_DATA_KEYS_V5["task_classified"], "plan_name", "plan_wave"),
     "dispatch": (*_EVENT_DATA_KEYS_V5["dispatch"], "plan_name", "plan_wave"),
     "task_complete": (*_EVENT_DATA_KEYS_V5["task_complete"], "plan_name", "plan_wave"),
-    "task_merged": (
-        *_EVENT_DATA_KEYS_V5["task_merged"], "base_sha", "commit_count", "commits",
-        "files_changed", "insertions", "deletions", "plan_name", "plan_wave",
-    ),
+    "task_merged": (*_EVENT_DATA_KEYS_V5["task_merged"], "base_sha", "commit_count", "commits", "files_changed", "insertions", "deletions", "plan_name", "plan_wave"),
     "halt": (*_EVENT_DATA_KEYS_V5["halt"], "plan_name", "plan_wave"),
-    "disagreement_escalated": (
-        "task_ref", "phase", "policy", "plan_name", "plan_wave",
-    ),
+    "disagreement_escalated": ("task_ref", "phase", "policy", "plan_name", "plan_wave"),
     "plan_proposed": ("plan_name", "intent", "waves"),
     "plan_run": ("plan_name", "intent", "waves", "trigger", "queue", "job_id", "mode"),
     "task_unmerged": ("task_ref", "branch", "reason", "session_id", "plan_name", "plan_wave"),
-    "recon_started": (
-        "recon_id", "query", "paths", "agent_count", "agent_models", "session_id", "created_at",
-    ),
-    "recon_completed": (
-        "recon_id", "status", "succeeded_agents", "failed_agents", "duration", "completed_at", "summary",
-    ),
+    "recon_started": ("recon_id", "query", "paths", "agent_count", "agent_models", "session_id", "created_at"),
+    "recon_completed": ("recon_id", "status", "succeeded_agents", "failed_agents", "duration", "completed_at", "summary"),
 }
 
 _EVENT_DATA_KEYS_V7: dict[str, tuple[str, ...]] = {
@@ -299,26 +242,16 @@ def _event_models(
     data_models = data_models or {}
     for event_type, keys in event_data_keys.items():
         data_model = create_model(
-            f"{event_type.title().replace('_', '')}Data",
-            __config__=ConfigDict(extra="allow"),
-            **{
-                key: (data_models[event_type].model_fields[key].annotation, None)
-                if event_type in data_models and key in data_models[event_type].model_fields
-                else (Any | None, None)
-                for key in keys
-            },
+            f"{event_type.title().replace('_', '')}Data", __config__=ConfigDict(extra="allow"),
+            **{key: (data_models[event_type].model_fields[key].annotation, None)
+               if event_type in data_models and key in data_models[event_type].model_fields
+               else (Any | None, None) for key in keys},
         )
         models.append(create_model(
-            f"{event_type.title().replace('_', '')}Event",
-            __config__=ConfigDict(extra="forbid"),
-            sequence=(int, ...),
-            timestamp=(Annotated[StrictStr, Field(json_schema_extra={"format": "date-time"})], ...),
-            event_type=(Literal[event_type], ...),
-            project_id=(str, ...),
-            scope=(Literal["", "local", "remote"], ...),
-            data=(data_model, ...),
-            previous_hash=(str, ...),
-            event_hash=(str, ...),
+            f"{event_type.title().replace('_', '')}Event", __config__=ConfigDict(extra="forbid"),
+            sequence=(int, ...), timestamp=(Annotated[StrictStr, Field(json_schema_extra={"format": "date-time"})], ...),
+            event_type=(Literal[event_type], ...), project_id=(str, ...), scope=(Literal["", "local", "remote"], ...),
+            data=(data_model, ...), previous_hash=(str, ...), event_hash=(str, ...),
         ))
     return tuple(models)
 
@@ -330,10 +263,7 @@ class OpaqueAuditEvent(BaseModel):
 
     sequence: int
     timestamp: Annotated[StrictStr, Field(json_schema_extra={"format": "date-time"})]
-    event_type: Annotated[
-        StrictStr,
-        Field(json_schema_extra={"not": {"enum": list(_EVENT_DATA_KEYS)}}),
-    ]
+    event_type: Annotated[StrictStr, Field(json_schema_extra={"not": {"enum": list(_EVENT_DATA_KEYS)}})]
     project_id: str
     scope: Literal["", "local", "remote"]
     data: Any
@@ -355,10 +285,7 @@ class OpaqueAuditEventV6(BaseModel):
 
     sequence: int
     timestamp: Annotated[StrictStr, Field(json_schema_extra={"format": "date-time"})]
-    event_type: Annotated[
-        StrictStr,
-        Field(json_schema_extra={"not": {"enum": list(_EVENT_DATA_KEYS_V6)}}),
-    ]
+    event_type: Annotated[StrictStr, Field(json_schema_extra={"not": {"enum": list(_EVENT_DATA_KEYS_V6)}})]
     project_id: str
     scope: Literal["", "local", "remote"]
     data: Any
@@ -381,14 +308,9 @@ _V6_EVENT_MODELS = _event_models(
         "plan_run": PlanRunData,
         "disagreement_escalated": DisagreementEscalatedData,
         "task_unmerged": create_model(
-            "TaskUnmergedData",
-            __config__=ConfigDict(extra="allow"),
-            task_ref=(str | None, None),
-            branch=(str | None, None),
-            reason=(str | None, None),
-            session_id=(str | None, None),
-            plan_name=(str | None, None),
-            plan_wave=(str | None, None),
+            "TaskUnmergedData", __config__=ConfigDict(extra="allow"),
+            task_ref=(str | None, None), branch=(str | None, None), reason=(str | None, None),
+            session_id=(str | None, None), plan_name=(str | None, None), plan_wave=(str | None, None),
         ),
     },
 )
@@ -400,8 +322,7 @@ _V7_EVENT_MODELS = _event_models(
         "disagreement_escalated": DisagreementEscalatedData,
         **{
             event: create_model(
-                f"{event.title().replace('_', '')}V7Data",
-                __config__=ConfigDict(extra="allow"),
+                f"{event.title().replace('_', '')}V7Data", __config__=ConfigDict(extra="allow"),
                 usage=(list[UsageRecord] | None, None),
             )
             for event in _V7_USAGE_EVENTS
@@ -416,17 +337,14 @@ _V8_EVENT_MODELS = _event_models(
         "disagreement_escalated": DisagreementEscalatedData,
         **{
             event: create_model(
-                f"{event.title().replace('_', '')}V8Data",
-                __config__=ConfigDict(extra="allow"),
-                job_id=(str | None, None),
-                **({"usage": (list[UsageRecord] | None, None)} if event in _V7_USAGE_EVENTS else {}),
+                f"{event.title().replace('_', '')}V8Data", __config__=ConfigDict(extra="allow"),
+                job_id=(str | None, None), **({"usage": (list[UsageRecord] | None, None)} if event in _V7_USAGE_EVENTS else {}),
             )
             for event in _V8_JOB_ID_EVENTS
         },
         **{
             event: create_model(
-                f"{event.title().replace('_', '')}V8UsageData",
-                __config__=ConfigDict(extra="allow"),
+                f"{event.title().replace('_', '')}V8UsageData", __config__=ConfigDict(extra="allow"),
                 usage=(list[UsageRecord] | None, None),
             )
             for event in _V7_USAGE_EVENTS - _V8_JOB_ID_EVENTS
@@ -1181,6 +1099,8 @@ _SYNC_WAIT_BUDGET = 5.0
 #: process exit by ``flush_pending_syncs``. Each entry carries the thread, its
 #: result dict, the session id, and the audit log for the abandoned-case count.
 _pending_syncs: list = []
+_pending_syncs_lock = threading.Lock()
+_active_push_passes: set[str] = set()
 
 
 def _pending_count(audit_log: Any, session_id: str) -> int:
@@ -1226,8 +1146,11 @@ def flush_pending_syncs() -> None:
 
     deadline = time.monotonic() + _SYNC_WAIT_BUDGET
 
-    while _pending_syncs:
-        thread, result, session_id, audit_log = _pending_syncs.pop(0)
+    while True:
+        with _pending_syncs_lock:
+            if not _pending_syncs:
+                break
+            thread, result, session_id, audit_log = _pending_syncs.pop(0)
         if thread.is_alive():
             remaining = deadline - time.monotonic()
             if remaining > 0:
@@ -1319,5 +1242,97 @@ def sync_if_enabled(
             result["failed"] = True
 
     thread = Thread(target=_run_sync, daemon=True)
-    thread.start()
-    _pending_syncs.append((thread, result, sync_id, audit_log))
+    with _pending_syncs_lock:
+        thread.start()
+        _pending_syncs.append((thread, result, sync_id, audit_log))
+
+
+def push_pending_events(project_root: str, config: Optional[dict] = None) -> None:
+    """Start one coalesced background pass that pushes pending audit events.
+
+    Resolves the project's sessions like ``snodo cloud sync --all`` and reuses
+    ``CloudSyncDispatcher`` for each session's own audit log. The gates match
+    ``sync_if_enabled`` but stay silent; at most one pass per project runs at
+    a time and the registered thread is drained by ``flush_pending_syncs``.
+    """
+    try:
+        _push_pending_events(project_root, config)
+    except Exception:
+        _logger.debug("Pending cloud sync pass failed to start", exc_info=True)
+
+
+def _push_pending_events(project_root: str, config: Optional[dict]) -> None:
+    key = str(Path(project_root).resolve())
+    with _pending_syncs_lock:
+        if key in _active_push_passes:
+            return
+        _active_push_passes.add(key)
+    started = False
+    try:
+        if not _should_sync(config):
+            return
+        if config is None:
+            from snodo.config import ConfigManager
+            config = ConfigManager().load()
+        from snodo.config import get_cloud_ingest_url, get_cloud_lease_url
+        from snodo.infrastructure.cloud_credentials import safe_cloud_sync_credential
+        api_key, oauth = safe_cloud_sync_credential(config)
+        if not api_key:
+            return
+        from snodo.infrastructure.audit import AuditLog
+        from snodo.infrastructure.session import SessionManager
+        targets = []
+        for session in SessionManager().list_sessions(project_root=project_root):
+            sid, proot = session.session_id, getattr(session, "project_root", project_root)
+            try:
+                audit_log = AuditLog(str(Path(proot) / ".snodo" / "audit.log"))
+            except Exception:
+                continue
+            if cloud_delivery_skip_reason(audit_log, session_id=sid):
+                continue
+            targets.append((sid, proot, audit_log))
+        if not targets:
+            return
+        api_url, lease_url = get_cloud_ingest_url(config), get_cloud_lease_url(config)
+        dispatcher = CloudSyncDispatcher()
+        result: dict = {"synced": 0, "failed": False, "pending": 0}
+
+        def _run_pass() -> None:
+            try:
+                for sid, proot, audit_log in targets:
+                    try:
+                        outcome = dispatcher.sync(
+                            sid, proot, audit_log, api_key, api_url,
+                            lease_url=lease_url, oauth=oauth, config=config,
+                        )
+                    except Exception:
+                        _logger.debug("Pending cloud sync failed for %s", sid, exc_info=True)
+                        result["failed"] = True
+                        continue
+                    if not isinstance(outcome, dict):
+                        continue
+                    result["synced"] += outcome.get("synced", 0) or 0
+                    result["pending"] += outcome.get("pending", 0) or 0
+                    if outcome.get("failed") or outcome.get("refused") or outcome.get("unsupported"):
+                        result["failed"] = True
+            except Exception:
+                _logger.debug("Pending cloud sync pass failed", exc_info=True)
+                result["failed"] = True
+            finally:
+                with _pending_syncs_lock:
+                    _pending_syncs[:] = [e for e in _pending_syncs if e[0] is not thread]
+                    _active_push_passes.discard(key)
+
+        thread = threading.Thread(target=_run_pass, daemon=True)
+        with _pending_syncs_lock:
+            _pending_syncs.append((thread, result, project_root, None))
+            try:
+                thread.start()
+            except Exception:
+                _pending_syncs[:] = [e for e in _pending_syncs if e[0] is not thread]
+                raise
+        started = True
+    finally:
+        if not started:
+            with _pending_syncs_lock:
+                _active_push_passes.discard(key)
