@@ -4,7 +4,9 @@ FILE: tests/infrastructure/test_model_evidence.py
 """
 
 from snodo.infrastructure.model_evidence import (
+    add_load_hint,
     build_evidence_sentence,
+    build_load_sentence,
     compose_description,
 )
 
@@ -103,3 +105,65 @@ def test_composed_text_never_exceeds_limit():
     for limit in (len(evidence), len(evidence) + 1, 120, 500):
         composed = compose_description(evidence, "z" * 1000, limit=limit)
         assert len(composed) <= max(limit, len(evidence))
+
+
+def test_load_sentence_exact_cases():
+    assert build_load_sentence(None) is None
+    assert build_load_sentence(0) == "Now: no calls in flight."
+    assert build_load_sentence(1) == "Now: 1 call in flight."
+    assert build_load_sentence(3) == "Now: 3 calls in flight."
+    assert build_load_sentence(-1) is None
+    assert build_load_sentence(True) is None
+    assert build_load_sentence(False) is None
+    assert build_load_sentence(1.5) is None
+    assert build_load_sentence("2") is None
+
+
+def test_add_load_hint_with_no_counts_returns_equal_copy():
+    descriptions = {"a": "first", "b": "second"}
+    result = add_load_hint(descriptions, None)
+    assert result == descriptions
+    assert result is not descriptions
+
+
+def test_add_load_hint_puts_load_sentence_before_existing_evidence():
+    evidence = "Last 3h: 12 calls, avg 2.0 s."
+    descriptions = {"m": f"{evidence} fast model"}
+    result = add_load_hint(descriptions, {"m": 3})
+    assert result["m"] == f"Now: 3 calls in flight. {evidence} fast model"
+
+
+def test_add_load_hint_trims_long_base_and_keeps_load_sentence_whole():
+    descriptions = {"m": "x" * 1000}
+    load = "Now: 2 calls in flight."
+    result = add_load_hint(descriptions, {"m": 2}, limit=80)
+    assert result["m"].startswith(load + " ")
+    assert len(result["m"]) <= 80
+
+
+def test_add_load_hint_does_not_mutate_inputs():
+    descriptions = {"m": "fast model"}
+    counts = {"m": 4}
+    result = add_load_hint(descriptions, counts)
+    assert descriptions == {"m": "fast model"}
+    assert counts == {"m": 4}
+    assert result == {"m": "Now: 4 calls in flight. fast model"}
+
+
+def test_add_load_hint_leaves_model_without_count_unchanged():
+    descriptions = {"a": "keep me", "b": "update me"}
+    result = add_load_hint(descriptions, {"b": 1})
+    assert result["a"] == "keep me"
+    assert result["b"] == "Now: 1 call in flight. update me"
+
+
+def test_add_load_hint_gives_sentence_alone_when_no_description():
+    result = add_load_hint({}, {"m": 0})
+    assert result == {"m": "Now: no calls in flight."}
+
+
+def test_add_load_hint_handles_odd_input():
+    assert add_load_hint(None, {"m": 1}) == {"m": "Now: 1 call in flight."}
+    assert add_load_hint(["not", "a", "dict"], {"m": 1}) == {
+        "m": "Now: 1 call in flight."
+    }
