@@ -31,13 +31,13 @@
       "spec_hash": "29ec78aa144c7c25"
     },
     "3.1_load_hint_docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "0cd3a2981dbb45fb"
     },
     "3.2_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c6e5ad2bb7a781a8"
@@ -45,7 +45,7 @@
   },
   "integration": {
     "branch": "plan/jev-load-hint/integration",
-    "base_sha": "fd381002ee9030a1aec2fef6359959ac0a041eea",
+    "base_sha": "229054c8710dc423a497f93a9ec0d5e3964b7bc5",
     "base_branch": "main"
   }
 }
