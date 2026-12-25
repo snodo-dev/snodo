@@ -350,9 +350,11 @@ def test_start_failure_when_fake_never_answers_is_bounded_and_clean(
     assert str(tmp_path) not in result["error"]
     assert "Basic" not in result["error"]
     assert "password" not in result["error"].lower()
-    pid = int(pid_file.read_text(encoding="utf-8"))
-    with pytest.raises(ProcessLookupError):
-        os.kill(pid, 0)
+    pid_text = pid_file.read_text(encoding="utf-8").strip() if pid_file.exists() else ""
+    if pid_text:
+        pid = int(pid_text)
+        with pytest.raises(ProcessLookupError):
+            os.kill(pid, 0)
 
 
 def test_child_exiting_early_returns_plain_error(

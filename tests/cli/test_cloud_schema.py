@@ -241,3 +241,70 @@ def test_v6_schema_publishes_wave_one_shapes_and_accepts_v5_events():
     assert not v5_escalation["properties"]
     v5_merged = v5["$defs"][v5_types["task_merged"]["properties"]["data"]["$ref"].split("/")[-1]]
     assert set(v5_merged["properties"]) == {"task_ref", "branch", "merge_sha", "spec", "session_id"}
+
+
+def test_cloud_schema_lists_versions_8_to_10_and_current_ingest_is_v10():
+    from pydantic import TypeAdapter
+
+    from snodo.infrastructure.cloud_sync import (
+        AuditIngestBatch,
+        AuditIngestBatchV6,
+        AuditIngestBatchV7,
+        AuditIngestBatchV8,
+        AuditIngestBatchV9,
+        AuditIngestBatchV10,
+    )
+
+    publication = json.loads(CliRunner().invoke(app, ["schema", "--json"]).stdout)
+    by_version = publication["payloads_by_version"]
+    assert {"8", "9", "10"} <= set(by_version)
+    current_ingest = publication["payloads"]["cloud_ingest"]
+    assert current_ingest == by_version["10"]["cloud_ingest"]
+    assert current_ingest == TypeAdapter(AuditIngestBatchV10).json_schema()
+
+    expected_models = {
+        "5": AuditIngestBatch,
+        "6": AuditIngestBatchV6,
+        "7": AuditIngestBatchV7,
+        "8": AuditIngestBatchV8,
+        "9": AuditIngestBatchV9,
+    }
+    for version, model in expected_models.items():
+        assert by_version[version]["cloud_ingest"] == TypeAdapter(model).json_schema()
+        assert "PlanGraphData" not in by_version[version]["cloud_ingest"]["$defs"]
+    assert "PlanGraphData" in publication["payloads"]["cloud_ingest"]["$defs"]
+
+
+def test_v10_ingest_schema_declares_plan_graph_top_level_and_nested_shapes():
+    publication = json.loads(CliRunner().invoke(app, ["schema", "--json"]).stdout)
+    ingest = publication["payloads_by_version"]["10"]["cloud_ingest"]
+    defs = ingest["$defs"]
+    event = defs["PlanGraphEvent"]
+    assert event["properties"]["event_type"]["const"] == "plan_graph"
+    branches = ingest["properties"]["events"]["items"].get(
+        "oneOf", ingest["properties"]["events"]["items"].get("anyOf"),
+    )
+    assert "PlanGraphEvent" in {
+        branch["$ref"].split("/")[-1] for branch in branches
+    }
+
+    data_schema = defs[event["properties"]["data"]["$ref"].split("/")[-1]]
+    assert set(data_schema["properties"]) == {
+        "graph_version", "plan_name", "intent_ref", "intent", "queue",
+        "integration_branch", "truncated", "waves",
+    }
+    assert set(data_schema["required"]) == {"graph_version", "plan_name"}
+    assert set(defs["PlanGraphWave"]["properties"]) == {
+        "wave_id", "depends_on", "tasks",
+    }
+    assert set(defs["PlanGraphTask"]["properties"]) == {
+        "task_ref", "title", "files", "status", "attempts",
+        "job_id", "merge_sha", "coder", "validators",
+    }
+    assert set(defs["PlanGraphAttempt"]["properties"]) == {
+        "started_at", "completed_at", "status", "halt_type",
+    }
+    assert set(defs["PlanGraphCoder"]["properties"]) == {"name", "model"}
+    assert set(defs["PlanGraphValidator"]["properties"]) == {
+        "id", "category", "model", "decided_by", "probability", "outcome",
+    }
