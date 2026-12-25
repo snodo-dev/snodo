@@ -15,6 +15,11 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - An import-linter contract keeps the web layer out of lower packages, and duplicate web plan readers and plan selection modules were removed. Fixes #2251, #2253, #2256.
 - The Now view's commits list keeps commits from just after a plan starts when the clock cutoff is small. Fixes #2243.
 - Documentation describes the `plan_detail` event and the shared plan view library, and the changelog records this plan. Fixes #2254, #2261.
+- The cloud liveness snapshot carries `plan_name` on every plan, so the cloud joins on the project id plus the plan name, and every task and job row carries a `task_ref` equal to the plan task id, so retried and recovered tickets join their original task. Fixes #2262, #2269, #2271.
+- The liveness snapshot lists the model calls currently running, with each call's role, model, task and start time, and a small per-job file records the running calls. Fixes #2263, #2264, #2265, #2266.
+- The new liveness fields are published at cloud interface 12 and sent only to a cloud lease that advertises interface 12 or later, which snodo-cloud does once its liveness accepts the keys; older leases receive the snapshot as before. Fixes #2267, #2268.
+- The cloud sync specification documents the new liveness fields. Fixes #2270.
+- The changelog records the liveness detail join plan. Fixes #2272.
 
 ## [0.40.1] — 2026-12-24
 
