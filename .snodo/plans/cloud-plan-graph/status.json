@@ -67,7 +67,7 @@
       "spec_hash": "3fd896cf2fa52fd1"
     },
     "5.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "24ea365b1bbf88f7"
@@ -75,7 +75,7 @@
   },
   "integration": {
     "branch": "plan/cloud-plan-graph/integration",
-    "base_sha": "5ef0cb5fcfdfbf2b3566c203ad023f49cd3c95d0",
+    "base_sha": "7ad6aa5fd50fd386e17850cfbaafd73640cd1e4f",
     "base_branch": "main"
   }
 }
