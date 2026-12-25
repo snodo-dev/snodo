@@ -149,16 +149,25 @@ null/omitted (recon has null `task_ref`; validator and recon have null
 unknown. `cost_usd` is provider-reported only; estimates are null, never zero.
 Local outcomes `success` and `error` normalize to `succeeded` and `failed`.
 
-Batched 1-50 events. Dispatched from a bounded background thread during
-`snodo run` teardown, after recon completion, and from `snodo cloud sync`.
-Recon completion starts this best-effort sync even when there is no session;
-the shared project cursor tracks that same project audit chain. Session and
-project cursors share delivered progress to prevent duplicate sends. The cursor
-advances only on a 2xx, so a failed batch re-sends rather than being lost.
-An interface version is sent only after the cloud accepts it; until then the
-client continues sending the version the lease advertises. New events are
-recorded locally while waiting. Liveness
-is a second, separate wire, described below.
+Batched 1-50 events. Dispatched from bounded background threads during
+`snodo run` teardown, after recon completion, from `snodo cloud sync`, from
+every liveness push (the 60-second floor while work runs and the terminal
+push), at plan end (`emit_plan_end` in
+`snodo/cli/commands/plan_cloud_end.py`), and at queue end
+(`_queue_run` in `snodo/cli/commands/queue_run_cmd.py`). Liveness
+pushes, plan end and queue end start a coalesced pass through
+`push_pending_events` in `infrastructure/cloud_sync.py`. That function sends
+only events past each session's cursor and runs at most one pass per project
+at a time. It prints nothing and starts no pass when sync is off or no usable
+credential is available. A refused session, or one whose events are held for
+a later interface version, is left for the next pass. Recon completion starts
+this best-effort sync even when there is no session; the shared project cursor
+tracks that same project audit chain. Session and project cursors share
+delivered progress to prevent duplicate sends. The cursor advances only on a
+2xx, so a failed batch re-sends rather than being lost. An interface version
+is sent only after the cloud accepts it; until then the client continues
+sending the version the lease advertises. New events are recorded locally
+while waiting. Liveness is a second, separate wire, described below.
 
 ```json
 {

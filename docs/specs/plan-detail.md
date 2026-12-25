@@ -55,6 +55,29 @@ Known keys are optional in the TypeScript `PlanDetail` type and extra keys are
 preserved, so a receiver tolerates absent keys and ignores keys it does not
 recognize.
 
+## Run window
+
+`run_window` covers the plan's active history. Its `start` is 300 seconds
+before the earliest `plan_run` audit event time. When the plan has no
+`plan_run` event, it is 300 seconds before the earliest task run `started_at`.
+If neither exists, `start` is null. Its `end` is the latest of the plan audit
+event times and task run `completed_at` values, and is null with no such
+times.
+
+`end` is also null whenever any task in the plan's `status.json` is
+`in_progress` or `running`, or any task run record has status `in_progress`
+or `running` with no `completed_at`. The builder does not read the plan
+job's exit code or its job state file. A failed plan whose tasks are all
+terminal therefore still gets an end, and a job that was killed with a task
+still marked running keeps a null end in every later detail.
+
+`delivery` is computed from
+`snodo.infrastructure.plan_branch_delivery`. It is `in_main` when the plan's
+integration branch ref is contained in the repository's current HEAD,
+`no_branch` when the ref does not exist, and `not_in_main` otherwise. It is
+evaluated whenever a detail is built, so a stored row changes only when
+another detail is emitted after the merge.
+
 ## Excluded content and redaction
 
 - **The `now` block is removed.** It carries the live running-job output lines
