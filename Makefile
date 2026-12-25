@@ -125,6 +125,28 @@ chat-ui:
 	cd packages/snodo-orchestrator-ui && npm install && npm run build
 
 # ──────────────────────────────────────────────
+# Dashboard plan view (packages/snodo-plan-view)
+# ──────────────────────────────────────────────
+
+.PHONY: plan-ui
+plan-ui:
+	cp packages/snodo-plan-view/src/plan-d3.js snodo/web/static/plan-d3.js
+	cp packages/snodo-plan-view/src/plan-d3.LICENSE.txt snodo/web/static/plan-d3.LICENSE.txt
+	cp packages/snodo-plan-view/src/plan-layout.js snodo/web/static/plan-layout.js
+	cp packages/snodo-plan-view/src/plan-timeline.js snodo/web/static/plan-timeline.js
+	cp packages/snodo-plan-view/src/plan-render.js snodo/web/static/plan-render.js
+	cp packages/snodo-plan-view/src/plan-legend.js snodo/web/static/plan-legend.js
+	cp packages/snodo-plan-view/src/plan-controls.js snodo/web/static/plan-controls.js
+	cp packages/snodo-plan-view/src/plan-modal.js snodo/web/static/plan-modal.js
+	cp packages/snodo-plan-view/src/plan-live-modal.js snodo/web/static/plan-live-modal.js
+	cp packages/snodo-plan-view/src/plan-facts.js snodo/web/static/plan-facts.js
+	cp packages/snodo-plan-view/src/plan-duration.js snodo/web/static/plan-duration.js
+	cp packages/snodo-plan-view/src/plan-strip.js snodo/web/static/plan-strip.js
+	cp packages/snodo-plan-view/src/plan-now.js snodo/web/static/plan-now.js
+	cp packages/snodo-plan-view/src/plan.js snodo/web/static/plan.js
+	cp packages/snodo-plan-view/src/plan.css snodo/web/static/plan.css
+
+# ──────────────────────────────────────────────
 # Experiment task selection
 # ──────────────────────────────────────────────
 
