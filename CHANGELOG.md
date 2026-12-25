@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `@snodo/plan-view` 0.1.1 now works when imported through a bundler: `plan-d3.js` always publishes the global d3 as a plain script, the plan view logs the real error when a plan fails to load, and the dashboard copies are regenerated. Fixes #2279, #2280, #2281, #2282.
 - Jev model selection for validators, the coder and recon now shows how many calls each candidate has in flight at the start of its description, as a hint only; no candidate is excluded. Fixes #2273, #2274, #2275, #2276, #2277, #2278.
 - The dashboard Plan view is now a shared package in `packages/snodo-plan-view` (`@snodo/plan-view`) with a typed module entry, and `make plan-ui` copies it into the dashboard; the dashboard Plan view accepts an injected data source. Fixes #2237, #2241, #2245, #2250.
 - Plan support code moved into `snodo-foundation` and infrastructure: task specs, validator progress, plan branch delivery status, plan audit and task timing readers, shared plan file helpers, plan usage and model helpers, plan selection helpers, plan sibling helpers, and the plan detail builder, which the MCP server and CLI can call. Fixes #2233, #2235, #2236, #2238, #2239, #2247, #2248, #2249, #2252.
