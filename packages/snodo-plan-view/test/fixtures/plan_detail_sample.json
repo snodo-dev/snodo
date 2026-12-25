@@ -1,0 +1,46 @@
+{
+  "name": "sample-plan",
+  "intent": "Deliver the sample plan",
+  "intent_text": "Deliver the sample plan",
+  "delivery": "in_main",
+  "waves": [
+    { "id": 1, "depends_on": [], "tasks": ["a", "b"] },
+    { "id": 2, "depends_on": [1], "tasks": ["c"] }
+  ],
+  "tasks": {
+    "a": {
+      "status": "completed",
+      "wave": 1,
+      "runs": [
+        { "started_at": 100, "completed_at": 130, "status": "completed" }
+      ]
+    },
+    "b": {
+      "status": "completed",
+      "wave": 1,
+      "runs": [
+        { "started_at": 110, "completed_at": 160, "status": "completed" }
+      ]
+    },
+    "c": {
+      "status": "completed",
+      "wave": 2,
+      "runs": [
+        { "started_at": 170, "completed_at": 230, "status": "completed" }
+      ]
+    }
+  },
+  "events": [
+    { "type": "plan_run", "t": 100 },
+    { "type": "dispatch", "t": 100, "task": "a", "coder": "coder-a" },
+    { "type": "validate", "t": 120, "task": "a", "validators": ["tests"], "outcome": "pass" },
+    { "type": "task_merged", "t": 130, "task": "a" },
+    { "type": "dispatch", "t": 110, "task": "b", "coder": "coder-b" },
+    { "type": "validate", "t": 150, "task": "b", "validators": ["tests"], "outcome": "pass" },
+    { "type": "task_merged", "t": 160, "task": "b" },
+    { "type": "dispatch", "t": 170, "task": "c", "coder": "coder-c" },
+    { "type": "task_merged", "t": 230, "task": "c" }
+  ],
+  "validators": { "tests": { "status": "available" } },
+  "siblings": { "intent_known": true, "siblings": [] }
+}
