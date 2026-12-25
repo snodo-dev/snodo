@@ -55,7 +55,7 @@
       "spec_hash": "620d72b5c6884183"
     },
     "7.1_liveness_join_end_to_end": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "69ca154c7e6a4bb2"
@@ -69,7 +69,7 @@
   },
   "integration": {
     "branch": "plan/liveness-detail-join/integration",
-    "base_sha": "4a79d2e74d967499a26eb7929b57b29404b2af8b",
+    "base_sha": "e19fabb0ac3ff489dbe2db7cc97caf2add977526",
     "base_branch": "main"
   }
 }
