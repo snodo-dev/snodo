@@ -1,4 +1,4 @@
-from snodo.web.plan_selection_log import inline_selection
+from snodo.infrastructure.plan_selection_log import inline_selection
 
 
 EVIDENCE = '\n'.join([
