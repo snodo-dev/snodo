@@ -35,13 +35,13 @@ class Node {
 global.document = {createElement: () => new Node(), head: {append: s => s.onload()}};
 global.location = {hash: ''};
 let detail = {name:'First'}, builds = 0, creates = 0, destroys = 0, updates = [], scripts = [];
-document.head.append = s => { scripts.push(s.src); s.onload(); };
+const renderModule = {create: () => ({getView:()=>({}), destroy(){}, draw(){}})};
+document.head.append = s => { scripts.push(s.src); if (s.src.endsWith('/plan-render.js')) window.snodoPlan.render = renderModule; s.onload(); };
 global.fetch = async () => ({ok:true, json:async () => detail});
 global.window = {snodoPlan: {
  timeline: {build: d => ({duration: 1, name: d.name, serial: ++builds})},
  layout: {build: () => ({width:1100, nodes:[{kind:'plan', y:40}]})},
  modal: {create: () => ({close(){}})},
- render: {create: () => ({getView:()=>({}), destroy(){}, draw(){}})},
  legend: {create: () => ({destroy(){}})},
  controls: {create: () => ({getTime:()=>0, setDuration(){}, destroy(){}})},
  facts: {create: host => { creates++; return {update: (...args) => updates.push(args), destroy: () => destroys++}; }}

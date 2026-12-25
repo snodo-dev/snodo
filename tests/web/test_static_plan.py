@@ -10,7 +10,8 @@ def test_plan_view_is_read_only_and_renders_text() -> None:
 
     assert "window.snodoViews.plan = function" in script
     assert "fetch(`/api/plan?${query}`)" in script
-    assert len(re.findall(r"\bfetch\s*\(", script)) == 2
+    assert "fetch(`/api/plan/links?${query}`)" in script
+    assert len(re.findall(r"\bfetch\s*\(", script)) == 3
     assert not re.search(r"\bmethod\s*:", script)
     assert "innerHTML" not in script
     assert "outerHTML" not in script
@@ -38,7 +39,8 @@ def test_plan_view_wires_stage_modal() -> None:
     assert '"plan-modal", "plan-duration", "plan-strip", "plan-render"' in script
     assert script.count("onSelectStage:") == 2
     assert "window.snodoPlan.modal.create()" in script
-    assert "fetch(`/api/plan/stage?${query}`)" in script
-    assert "new URLSearchParams({ project, plan, kind: stage.kind" in script
+    assert "const stageQuery = new URLSearchParams({ project, plan: name, kind: stage.kind, ref: stage.ref || \"\" })" in script
+    assert "fetch(`/api/plan/stage?${stageQuery}`)" in script
+    assert "new URLSearchParams({ project, plan: name, kind: stage.kind" in script
     assert "current.modal.close()" in script
     assert "current.stageRequest++" in script
