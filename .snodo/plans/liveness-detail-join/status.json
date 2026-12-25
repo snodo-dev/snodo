@@ -13,19 +13,19 @@
       "spec_hash": "08c292f94be34344"
     },
     "2.1_calls_from_litellm_hook": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "5e97cc500c13a7cb"
+      "spec_hash": "815b215074838857"
     },
     "2.2_calls_from_inplace_coder": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "848d75a9f8ba536e"
     },
     "2.3_calls_reader": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b07bfede17110dce"
@@ -63,7 +63,7 @@
   },
   "integration": {
     "branch": "plan/liveness-detail-join/integration",
-    "base_sha": "0c2f8c6edaf2a1abd76723e6ac70c69ea59fd6d0",
+    "base_sha": "20e091b302da8deb20ff9e92bcc01604c60d1bb5",
     "base_branch": "main"
   }
 }
