@@ -199,11 +199,11 @@ class PlannerMCP:
     def _emit_plan_graph(self, plan_name: str) -> None:
         """Emit the plan graph after a write; a failure never breaks the write."""
         try:
-            from snodo.infrastructure.plan_graph_emit import emit_plan_graph
+            from snodo.infrastructure.plan_detail_emit import emit_plan_cloud_views
 
             audit_log = resolve_audit_log(self.project_root, self._audit_log)
             if audit_log is not None:
-                emit_plan_graph(
+                emit_plan_cloud_views(
                     audit_log, self.project_root, plan_name, force=False,
                 )
         except Exception as exc:  # noqa: BLE001 — graph emit never breaks a plan write

@@ -38,7 +38,7 @@ import yaml
 
 from snodo.compiler.verifier import verify_plan_dir
 from snodo.mcp.planner import PlannerError, plan_history_shape
-from snodo.infrastructure.plan_graph_emit import emit_plan_graph
+from snodo.infrastructure.plan_detail_emit import emit_plan_cloud_views
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +67,7 @@ class PlanToolHandler:
                          force: bool = False) -> None:
         """Append a cloud plan_graph event; this is observational, never fatal."""
         try:
-            emit_plan_graph(
+            emit_plan_cloud_views(
                 self.server._audit_log, self.server.project_root, plan_name,
                 queue=queue, force=force,
             )

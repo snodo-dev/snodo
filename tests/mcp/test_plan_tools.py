@@ -913,6 +913,8 @@ class TestPlanGraphEmit:
         proposed = types.index("plan_proposed")
         assert types[proposed + 1] == "plan_graph"
         assert events[proposed + 1].data["plan_name"] == "graph-propose"
+        assert types[proposed + 2] == "plan_detail"
+        assert events[proposed + 2].data["plan_name"] == "graph-propose"
 
     def test_run_appends_plan_run_then_forced_plan_graph(
         self, server, project_dir, monkeypatch
@@ -935,10 +937,12 @@ class TestPlanGraphEmit:
             event.event_type for event in audit_log.get_history()[before:]
             if event.event_type != "tool_call"
         ]
-        # The task spec write already emitted the graph. At run time the
+        # The task spec write already emitted both views. At run time the
         # proposal-time emit finds the same digest and appends nothing; only
-        # the forced emit after plan_run appends.
-        assert tail == ["plan_proposed", "plan_run", "plan_graph"]
+        # the forced emit after plan_run appends, graph then detail.
+        assert tail == [
+            "plan_proposed", "plan_run", "plan_graph", "plan_detail",
+        ]
 
     def test_sync_off_appends_no_plan_graph_on_propose_or_run(
         self, server, project_dir, monkeypatch
@@ -969,8 +973,8 @@ class TestPlanGraphEmit:
         server._audit_log = audit_log
 
         with patch(
-            "snodo.mcp.plan_handlers.emit_plan_graph",
-            side_effect=RuntimeError("graph helper exploded"),
+            "snodo.mcp.plan_handlers.emit_plan_cloud_views",
+            side_effect=RuntimeError("cloud views helper exploded"),
         ):
             proposed = _propose(server, name="graph-boom")
             assert proposed["status"] == "proposed"
@@ -982,4 +986,48 @@ class TestPlanGraphEmit:
         assert ran["status"] == "accepted"
         types = [event.event_type for event in audit_log.get_history()]
         assert "plan_graph" not in types
+        assert "plan_detail" not in types
         assert "plan_proposed" in types and "plan_run" in types
+
+    def test_propose_reaches_emit_plan_cloud_views(self, server):
+        calls = []
+
+        def _record(*args, **kwargs):
+            calls.append((args, kwargs))
+
+        with patch(
+            "snodo.mcp.plan_handlers.emit_plan_cloud_views",
+            side_effect=_record,
+        ):
+            proposed = _propose(server, name="cloud-views-propose")
+
+        assert proposed["status"] == "proposed"
+        assert len(calls) == 1
+        args, kwargs = calls[0]
+        assert args[2] == "cloud-views-propose"
+        assert kwargs == {"queue": None, "force": False}
+
+    def test_run_start_reaches_emit_plan_cloud_views_with_force(self, server):
+        _propose(server, name="cloud-views-run")
+        _add_task(server, "cloud-views-run", "1.1_x", "INTENT: X.\nCONSTRAINTS: None.")
+        calls = []
+
+        def _record(*args, **kwargs):
+            calls.append((args, kwargs))
+
+        with patch(
+            "snodo.mcp.plan_handlers.emit_plan_cloud_views",
+            side_effect=_record,
+        ), patch("snodo.jobs.JobManager") as MockJM:
+            MockJM.return_value.submit.return_value = "j_cv1"
+            ran = server.call_tool(
+                "run_plan", {"plan_name": "cloud-views-run", "mock": True},
+            )
+
+        assert ran["status"] == "accepted"
+        assert [
+            (args[2], kwargs["force"]) for args, kwargs in calls
+        ] == [
+            ("cloud-views-run", False),
+            ("cloud-views-run", True),
+        ]

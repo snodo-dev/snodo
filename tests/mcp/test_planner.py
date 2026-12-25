@@ -1573,14 +1573,14 @@ class TestPlanGraphEmission:
         assert _plan_graph_events(audit_log) == []
 
     def test_emit_failure_does_not_change_status_update(self, cloud_planner, monkeypatch):
-        from snodo.infrastructure import plan_graph_emit
+        from snodo.infrastructure import plan_detail_emit
 
         planner, audit_log = cloud_planner
 
         def _explode(*args, **kwargs):
-            raise RuntimeError("graph emit failed")
+            raise RuntimeError("cloud views emit failed")
 
-        monkeypatch.setattr(plan_graph_emit, "emit_plan_graph", _explode)
+        monkeypatch.setattr(plan_detail_emit, "emit_plan_cloud_views", _explode)
 
         result = planner.update_status(
             "graph", "1.1_task", "completed", completed_by="alice",
@@ -1591,3 +1591,23 @@ class TestPlanGraphEmission:
         entry = planner._normalize_task_entry(status["tasks"]["1.1_task"])
         assert entry["status"] == "completed"
         assert status["tasks"]["1.1_task"]["completed_by"] == "alice"
+
+    def test_status_update_reaches_emit_plan_cloud_views(self, cloud_planner, monkeypatch):
+        from snodo.infrastructure import plan_detail_emit
+
+        planner, audit_log = cloud_planner
+        calls = []
+
+        def _record(*args, **kwargs):
+            calls.append((args, kwargs))
+
+        monkeypatch.setattr(plan_detail_emit, "emit_plan_cloud_views", _record)
+
+        planner.update_status("graph", "1.1_task", "in_progress")
+
+        assert len(calls) == 1
+        args, kwargs = calls[0]
+        assert args[0] is audit_log
+        assert args[1] == planner.project_root
+        assert args[2] == "graph"
+        assert kwargs == {"force": False}
