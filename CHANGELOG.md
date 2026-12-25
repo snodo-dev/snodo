@@ -22,6 +22,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - The new liveness fields are published at cloud interface 12 and sent only to a cloud lease that advertises interface 12 or later, which snodo-cloud does once its liveness accepts the keys; older leases receive the snapshot as before. Fixes #2267, #2268.
 - The cloud sync specification documents the new liveness fields. Fixes #2270.
 - The changelog records the liveness detail join plan. Fixes #2272.
+- Audit events pending for the cloud, including the final plan and queue end events, are now sent at every liveness push and at plan end and queue end, so fresh plan details arrive without a manual `snodo cloud sync`. Fixes #2283, #2284, #2285, #2286, #2287, #2288.
 
 ## [0.40.1] — 2026-12-24
 
