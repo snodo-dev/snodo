@@ -1,0 +1,98 @@
+{
+  "graph_version": 1,
+  "integration_branch": "plan/plan-graph-sample/integration",
+  "intent": "Show every plan as a graph in the cloud app.",
+  "intent_ref": "int_4f2a9c",
+  "plan_name": "plan-graph-sample",
+  "queue": "plan-queue",
+  "waves": [
+    {
+      "depends_on": [],
+      "tasks": [
+        {
+          "attempts": [],
+          "coder": {
+            "model": "openai/gpt-5",
+            "name": "opencode"
+          },
+          "files": [
+            "packages/snodo-foundation/src/snodo/infrastructure/plan_graph.py",
+            "tests/infrastructure/test_plan_graph.py"
+          ],
+          "job_id": "job_plan_graph_1",
+          "merge_sha": "0123456789abcdef0123456789abcdef01234567",
+          "status": "completed",
+          "task_ref": "1.1_builder",
+          "title": "Build the plan graph from the plan files on disk.",
+          "validators": [
+            {
+              "category": "quality",
+              "decided_by": "default",
+              "id": "quality",
+              "model": "anthropic/claude-sonnet-4",
+              "outcome": "warn",
+              "probability": null
+            },
+            {
+              "category": "security",
+              "decided_by": "jev",
+              "id": "security",
+              "model": "openai/gpt-5-mini",
+              "outcome": "pass",
+              "probability": 0.82
+            }
+          ]
+        },
+        {
+          "attempts": [
+            {
+              "completed_at": 1798111800.0,
+              "halt_type": "validator_blocker",
+              "started_at": 1798111200.0,
+              "status": "halted"
+            },
+            {
+              "completed_at": 1798113300.0,
+              "halt_type": null,
+              "started_at": 1798112400.0,
+              "status": "completed"
+            }
+          ],
+          "coder": null,
+          "files": [
+            "packages/snodo-foundation/src/snodo/infrastructure/plan_graph_emit.py",
+            "scripts/cloud_payload_schema.py"
+          ],
+          "job_id": null,
+          "merge_sha": null,
+          "status": "completed",
+          "task_ref": "1.2_emit",
+          "title": "Emit the plan graph event once per change.",
+          "validators": []
+        }
+      ],
+      "wave_id": "1"
+    },
+    {
+      "depends_on": [
+        "1"
+      ],
+      "tasks": [
+        {
+          "attempts": [],
+          "coder": null,
+          "files": [
+            "packages/snodo-foundation/src/snodo/infrastructure/cloud_interface.py"
+          ],
+          "job_id": null,
+          "merge_sha": null,
+          "status": "pending",
+          "task_ref": "2.1_schema",
+          "title": "Publish the version 10 schema and hold older leases.",
+          "validators": []
+        }
+      ],
+      "wave_id": "2"
+    }
+  ]
+}
