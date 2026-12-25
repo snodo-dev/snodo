@@ -244,6 +244,9 @@
         updateFacts(detail, timeline);
       } catch (error) {
         if (destroyed || serial !== request) return;
+        if (error.message !== "not found") {
+          try { console.error("plan refresh failed:", error); } catch (_) {}
+        }
         clear();
         container.replaceChildren(element("p", error.message === "not found" ? "This plan was not found." : "The plan graph could not be loaded.", "view-message"));
       }
