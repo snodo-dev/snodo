@@ -60,8 +60,10 @@ from typing import Any, Iterable, Literal, NotRequired, Optional, TypedDict
 from urllib.parse import quote
 
 from snodo.infrastructure.cloud_sync import CloudSyncState, _should_sync
+from snodo.infrastructure.liveness_calls import collect_calls
 from snodo.infrastructure.liveness_join import (
-    annotate_plans, known_plan_task_ids, plan_waves, project_row, wire_for_lease,
+    annotate_plans, known_plan_task_ids, plan_waves, project_row, snapshot_body,
+    wire_for_lease,
 )
 from snodo.infrastructure.liveness_refs import plan_task_ref
 from snodo.infrastructure.cloud_backoff import (
@@ -776,22 +778,17 @@ def build_liveness_snapshot(
     live_tasks = _prioritize_liveness_rows(live_tasks)
     live_jobs = _prioritize_liveness_rows(live_jobs)
     plans = annotate_plans(_prioritize_plan_nodes(plans))
-    snapshot: LocalLivenessSnapshot = {
-        "session_id": session_id,
-        "project_id": project_id,
-        "scope": scope_for_project_id(project_id) if project_id else "",
-        "display_name": Path(project_root).name if project_root else "",
-        "run_started_at": run_started_at,
-        "plans": plans,
-        "tasks": live_tasks,
-        "jobs": live_jobs,
-        "recons": recons,
-        "task_status_counts": task_counts,
-        "job_status_counts": job_counts,
-        "last_event": last_event,
-        "last_activity_at": last_activity_at,
-        "snapshot_at": _now_iso(),
-    }
+    snapshot: LocalLivenessSnapshot = snapshot_body(
+        session_id=session_id, project_id=project_id,
+        scope=scope_for_project_id(project_id) if project_id else "",
+        display_name=Path(project_root).name if project_root else "",
+        run_started_at=run_started_at, plans=plans, tasks=live_tasks,
+        jobs=live_jobs, recons=recons,
+        calls=collect_calls(root, live_job_rows),
+        task_status_counts=task_counts, job_status_counts=job_counts,
+        last_event=last_event, last_activity_at=last_activity_at,
+        snapshot_at=_now_iso(),
+    )
     return snapshot
 
 

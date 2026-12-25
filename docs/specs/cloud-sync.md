@@ -369,6 +369,12 @@ taken from it on the far side so a sender cannot claim to be someone else.
   "jobs": [
     {"id": "j_20260902_211100_c3d4", "status": "running", "started_at": "2026-09-02T21:11:00+00:00", "task_ref": "implement-oob"}
   ],
+  "calls": [
+    {"id": "call_7f3a", "role": "coder", "model": "openai/gpt-5",
+     "task_ref": "2.2", "started_at": "2026-09-02T21:49:58+00:00"},
+    {"id": "call_9b1c", "role": "validator:quality", "model": "openai/gpt-5-mini",
+     "task_ref": "2.2", "started_at": "2026-09-02T21:50:04+00:00"}
+  ],
   "task_status_counts": {"completed": 12, "failed": 1},
   "job_status_counts": {"completed": 40, "failed": 2},
   "last_event":  {"event_type": "dispatch", "timestamp": "2026-09-02T21:50:01.7+00:00"},
@@ -400,10 +406,13 @@ too — the newest of the record-file modification times and the `last_event`
 timestamp — so a status write that appends no audit event still moves it.
 
 What the liveness wire never carries is what the ingest path never carries:
-payloads, prompts, diffs, file contents, absolute paths, `usage` records, halt
-payloads — and, unlike the ingest envelope, no `project_path`. Opt-in is the
-same single gate: `cloud.sync_enabled` off or no usable API key/OAuth credential means a run
-makes no network call on this path either. Log streaming is out of scope.
+payloads, prompts, messages, diffs, file contents, log text, absolute paths,
+`usage` records, halt payloads — and, unlike the ingest envelope, no
+`project_path`. The `calls` entries carry only call identity, role, model,
+task reference and start time, never prompts, messages, log text or paths.
+Opt-in is the same single gate: `cloud.sync_enabled` off or no usable API
+key/OAuth credential means a run makes no network call on this path either.
+Log streaming is out of scope.
 
 Every long-lived process reports liveness: `snodo run`, the MCP server and
 `snodo queue run`. Recon entries are included in the full snapshot while their
@@ -428,9 +437,12 @@ detail view. All new keys are optional, so a body without them remains valid.
   ids declared by a plan's status or plan file are kept unchanged.
 - The top-level `calls` list holds in-flight model calls
   `{id, role, model, task_ref, started_at}`. `role` is `coder`, `classifier` or
-  `validator:<id>`; `started_at` is ISO UTC. Only running calls are listed,
-  newest first, at most 50 entries, and all five keys are required on each
-  entry.
+  `validator:<id>`; `started_at` is ISO UTC. Only calls that are running are
+  listed, newest first, at most 50 entries, and all five keys are required on
+  each entry. At interface 12 and later the key is present on every snapshot,
+  as an empty list when nothing is in flight, so the cloud can clear stale
+  entries. Calls are read only from the in-flight store of running jobs and
+  never carry prompts, messages, log text or paths.
 
 The join identity is the snapshot's `project_id` together with `plan_name` and
 `task_ref`. No project name or basename key is added, and a name is never used

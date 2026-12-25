@@ -122,6 +122,44 @@ def _strip_join_from_plan(plan: dict) -> dict:
     return stripped
 
 
+def snapshot_body(
+    *,
+    session_id: str,
+    project_id: str,
+    scope: str,
+    display_name: str,
+    run_started_at: str | None,
+    plans: list,
+    tasks: list,
+    jobs: list,
+    recons: list,
+    calls: list,
+    task_status_counts: dict,
+    job_status_counts: dict,
+    last_event: dict | None,
+    last_activity_at: str | None,
+    snapshot_at: str,
+) -> dict:
+    """Assemble the top-level liveness snapshot body with its wire keys."""
+    return {
+        "session_id": session_id,
+        "project_id": project_id,
+        "scope": scope,
+        "display_name": display_name,
+        "run_started_at": run_started_at,
+        "plans": plans,
+        "tasks": tasks,
+        "jobs": jobs,
+        "recons": recons,
+        "calls": calls,
+        "task_status_counts": task_status_counts,
+        "job_status_counts": job_status_counts,
+        "last_event": last_event,
+        "last_activity_at": last_activity_at,
+        "snapshot_at": snapshot_at,
+    }
+
+
 def wire_for_lease(snapshot: dict, interface_version: int | None) -> dict:
     """Return the snapshot body for a lease without mutating *snapshot*.
 
