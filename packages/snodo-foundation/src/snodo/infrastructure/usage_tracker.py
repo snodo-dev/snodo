@@ -18,6 +18,7 @@ from typing import Optional
 from litellm import CustomLogger
 
 from snodo.infrastructure import telemetry
+from snodo.infrastructure.inflight_calls import begin_call, end_call, job_dir_for
 
 _logger = logging.getLogger(__name__)
 
@@ -63,6 +64,22 @@ _LOG_NUMBER_FIELDS = (
 )
 
 
+def _merged_metadata(kwargs) -> dict:
+    if not isinstance(kwargs, dict):
+        return {}
+    meta_top = kwargs.get("metadata", {}) or {}
+    params = kwargs.get("litellm_params", {})
+    meta_params = params.get("metadata", {}) if isinstance(params, dict) else {}
+    return {**(meta_top or {}), **(meta_params or {})}
+
+
+def _inflight_job_dir(meta) -> object:
+    job_id = os.environ.get("SNODO_JOB_ID") or meta.get("job_id")
+    if not isinstance(job_id, str) or not job_id or job_id == "unknown":
+        return None
+    return job_dir_for(job_id)
+
+
 def usage_tokens_of(response, kind: str) -> Optional[int]:
     """Extract prompt/completion token counts from a litellm response.
 
@@ -92,12 +109,54 @@ class UsageTracker(CustomLogger):
         super().__init__()
         self._calls: list[dict] = []
 
+    def log_pre_api_call(self, model, messages, kwargs):
+        """litellm callback — mark a call in-flight until its end event."""
+        try:
+            if not isinstance(kwargs, dict):
+                return
+            call_id = kwargs.get("litellm_call_id")
+            if not isinstance(call_id, str) or not call_id.strip():
+                return
+            meta = _merged_metadata(kwargs)
+            job_dir = _inflight_job_dir(meta)
+            if job_dir is None:
+                return
+            task_id = meta.get("task_id")
+            role = meta.get("role")
+            model_name = kwargs.get("model")
+            if not isinstance(role, str) or not role or role == "unknown":
+                return
+            if not isinstance(task_id, str) or not task_id or task_id == "unknown":
+                return
+            if not isinstance(model_name, str) or not model_name:
+                return
+            begin_call(job_dir, call_id, role, model_name, task_id)
+        except Exception as e:
+            _logger.debug("Failed to begin inflight usage call: %s", type(e).__name__)
+
+    def _end_inflight(self, kwargs):
+        try:
+            if not isinstance(kwargs, dict):
+                return
+            call_id = kwargs.get("litellm_call_id")
+            if not isinstance(call_id, str) or not call_id.strip():
+                return
+            meta = _merged_metadata(kwargs)
+            job_dir = _inflight_job_dir(meta)
+            if job_dir is None:
+                return
+            end_call(job_dir, call_id)
+        except Exception as e:
+            _logger.debug("Failed to end inflight usage call: %s", type(e).__name__)
+
     def log_success_event(self, kwargs, response_obj, start_time, end_time):
         """litellm callback — capture one completion record."""
+        self._end_inflight(kwargs)
         self._record(kwargs, response_obj, start_time, end_time, outcome="success")
 
     def log_failure_event(self, kwargs, exception, start_time, end_time):
         """litellm callback — capture failed completion attempts too."""
+        self._end_inflight(kwargs)
         # Some providers attach a partial response to the exception even
         # though the completion failed. Preserve any usage it reports; the
         # requested model and correlation metadata still come from kwargs.
@@ -216,6 +275,19 @@ class UsageTracker(CustomLogger):
                 _persist_task_usage(task_id, record)
             except Exception as e:
                 _logger.debug("Failed to persist usage for task %s: %s", task_id, e)
+
+
+def register_usage_tracker(litellm_module) -> None:
+    """Attach usage trackers to litellm success, failure and input callbacks."""
+    if not getattr(litellm_module, "success_callback", None):
+        litellm_module.success_callback = []
+    litellm_module.success_callback.append(UsageTracker())
+    if not getattr(litellm_module, "failure_callback", None):
+        litellm_module.failure_callback = []
+    litellm_module.failure_callback.append(UsageTracker())
+    if not getattr(litellm_module, "input_callback", None):
+        litellm_module.input_callback = []
+    litellm_module.input_callback.append(UsageTracker())
 
 
 def _telemetry_attributes(record: dict) -> dict:
