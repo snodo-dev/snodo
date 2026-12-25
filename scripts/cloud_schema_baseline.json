@@ -21446,6 +21446,515 @@
     "title": "AuditIngestBatchV6",
     "type": "object"
   },
+  "cloud_liveness_v12": {
+    "$defs": {
+      "LivenessAuditEvent": {
+        "description": "The last audit event included in a snapshot.",
+        "properties": {
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_type",
+          "timestamp"
+        ],
+        "title": "LivenessAuditEvent",
+        "type": "object"
+      },
+      "LivenessCall": {
+        "description": "One in-flight model call; never carries prompts, logs or paths.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "task_ref": {
+            "title": "Task Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "model",
+          "task_ref",
+          "started_at"
+        ],
+        "title": "LivenessCall",
+        "type": "object"
+      },
+      "LivenessJobV12": {
+        "description": "A job row, optionally carrying the plan detail task id.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "in_progress",
+              "running",
+              "completed",
+              "failed",
+              "cancelled",
+              "unmerged",
+              "blocked",
+              "errored",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_ref": {
+            "title": "Task Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "LivenessJobV12",
+        "type": "object"
+      },
+      "LivenessPlanV12": {
+        "description": "A V6 plan with its folder name and V12 wave and task shapes.",
+        "properties": {
+          "job_status_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "pending",
+                "in_progress",
+                "running",
+                "completed",
+                "failed",
+                "cancelled",
+                "unmerged",
+                "blocked",
+                "errored",
+                "unknown"
+              ]
+            },
+            "title": "Job Status Counts",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "plan_name": {
+            "title": "Plan Name",
+            "type": "string"
+          },
+          "queue": {
+            "title": "Queue",
+            "type": "string"
+          },
+          "status_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "pending",
+                "in_progress",
+                "running",
+                "completed",
+                "failed",
+                "cancelled",
+                "unmerged",
+                "blocked",
+                "errored",
+                "unknown"
+              ]
+            },
+            "title": "Status Counts",
+            "type": "object"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/$defs/LivenessTaskV12"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "waves": {
+            "items": {
+              "$ref": "#/$defs/LivenessWaveV12"
+            },
+            "title": "Waves",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "total",
+          "status_counts"
+        ],
+        "title": "LivenessPlanV12",
+        "type": "object"
+      },
+      "LivenessRecon": {
+        "description": "The local identity and progress facts for one running recon.",
+        "properties": {
+          "agent_count": {
+            "title": "Agent Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          }
+        },
+        "required": [
+          "id",
+          "query",
+          "agent_count",
+          "started_at"
+        ],
+        "title": "LivenessRecon",
+        "type": "object"
+      },
+      "LivenessTaskV12": {
+        "description": "A plan task, optionally carrying the plan detail task id.",
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/$defs/LivenessJobV12"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "in_progress",
+              "running",
+              "completed",
+              "failed",
+              "cancelled",
+              "unmerged",
+              "blocked",
+              "errored",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_ref": {
+            "title": "Task Ref",
+            "type": "string"
+          },
+          "wave_id": {
+            "title": "Wave Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "LivenessTaskV12",
+        "type": "object"
+      },
+      "LivenessWaveV12": {
+        "description": "A plan wave whose tasks use the V12 shape.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "status_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "pending",
+                "in_progress",
+                "running",
+                "completed",
+                "failed",
+                "cancelled",
+                "unmerged",
+                "blocked",
+                "errored",
+                "unknown"
+              ]
+            },
+            "title": "Status Counts",
+            "type": "object"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/$defs/LivenessTaskV12"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "wave_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Wave Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "total",
+          "status_counts"
+        ],
+        "title": "LivenessWaveV12",
+        "type": "object"
+      }
+    },
+    "description": "The V6 snapshot with V12 plan/task shapes and optional calls.",
+    "properties": {
+      "calls": {
+        "items": {
+          "$ref": "#/$defs/LivenessCall"
+        },
+        "title": "Calls",
+        "type": "array"
+      },
+      "display_name": {
+        "title": "Display Name",
+        "type": "string"
+      },
+      "job_status_counts": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "propertyNames": {
+          "enum": [
+            "pending",
+            "in_progress",
+            "running",
+            "completed",
+            "failed",
+            "cancelled",
+            "unmerged",
+            "blocked",
+            "errored",
+            "unknown"
+          ]
+        },
+        "title": "Job Status Counts",
+        "type": "object"
+      },
+      "jobs": {
+        "items": {
+          "$ref": "#/$defs/LivenessJobV12"
+        },
+        "title": "Jobs",
+        "type": "array"
+      },
+      "last_activity_at": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Last Activity At"
+      },
+      "last_event": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/LivenessAuditEvent"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "plans": {
+        "items": {
+          "$ref": "#/$defs/LivenessPlanV12"
+        },
+        "title": "Plans",
+        "type": "array"
+      },
+      "project_id": {
+        "title": "Project Id",
+        "type": "string"
+      },
+      "recons": {
+        "items": {
+          "$ref": "#/$defs/LivenessRecon"
+        },
+        "title": "Recons",
+        "type": "array"
+      },
+      "run_started_at": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Run Started At"
+      },
+      "scope": {
+        "enum": [
+          "",
+          "local",
+          "remote"
+        ],
+        "title": "Scope",
+        "type": "string"
+      },
+      "session_id": {
+        "title": "Session Id",
+        "type": "string"
+      },
+      "snapshot_at": {
+        "title": "Snapshot At",
+        "type": "string"
+      },
+      "task_status_counts": {
+        "additionalProperties": {
+          "type": "integer"
+        },
+        "propertyNames": {
+          "enum": [
+            "pending",
+            "in_progress",
+            "running",
+            "completed",
+            "failed",
+            "cancelled",
+            "unmerged",
+            "blocked",
+            "errored",
+            "unknown"
+          ]
+        },
+        "title": "Task Status Counts",
+        "type": "object"
+      },
+      "tasks": {
+        "items": {
+          "$ref": "#/$defs/LivenessTaskV12"
+        },
+        "title": "Tasks",
+        "type": "array"
+      }
+    },
+    "required": [
+      "session_id",
+      "project_id",
+      "scope",
+      "display_name",
+      "run_started_at",
+      "tasks",
+      "jobs",
+      "task_status_counts",
+      "job_status_counts",
+      "last_event",
+      "last_activity_at",
+      "snapshot_at"
+    ],
+    "title": "LivenessSnapshotV12",
+    "type": "object"
+  },
   "cloud_liveness_v5": {
     "$defs": {
       "LivenessAuditEvent": {

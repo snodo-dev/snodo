@@ -20,6 +20,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from snodo.infrastructure.cloud_liveness import LivenessSnapshot, LivenessSnapshotV6  # noqa: E402
 from snodo.infrastructure.cloud_sync import AuditIngestBatch, AuditIngestBatchV6, AuditIngestBatchV10  # noqa: E402
+from snodo.infrastructure.liveness_shapes_v12 import LivenessSnapshotV12  # noqa: E402
 
 
 def published_schemas() -> dict[str, dict]:
@@ -30,6 +31,7 @@ def published_schemas() -> dict[str, dict]:
         "cloud_ingest_v6": TypeAdapter(AuditIngestBatchV6).json_schema(),
         "cloud_liveness_v6": TypeAdapter(LivenessSnapshotV6).json_schema(),
         "cloud_ingest_v10": TypeAdapter(AuditIngestBatchV10).json_schema(),
+        "cloud_liveness_v12": TypeAdapter(LivenessSnapshotV12).json_schema(),
     }
 
 

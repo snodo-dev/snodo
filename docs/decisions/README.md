@@ -78,3 +78,4 @@ Snodo design decisions extracted from the development audit log and `.snodo/boot
 | [072](072-telemetry-is-opt-in-opentelemetry.md) | Telemetry is opt-in OpenTelemetry | 2026-12-20 | Accepted; Fixes #1919 |
 | [073](073-plan-graph-event-carries-the-intent-id.md) | The plan graph event carries the intent id | 2026-12-24 | Fixes #2220; `plan_graph` event at cloud interface 10 (amends ADR 060) |
 | [074](074-plan-detail-event-and-plan-view-library.md) | The plan detail event and the shared plan view library | 2026-12-25 | Fixes #2254; `plan_detail` event at cloud interface 11 and @snodo/plan-view (amends ADR 073) |
+| [075](075-liveness-join-keys-at-interface-12.md) | Liveness join keys at cloud interface 12 | 2026-12-25 | Fixes #2267; liveness join keys at cloud interface 12 (amends ADR 054 and ADR 074) |

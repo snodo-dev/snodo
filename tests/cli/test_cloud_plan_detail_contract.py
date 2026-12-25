@@ -80,7 +80,7 @@ def test_current_interface_version_is_11():
     assert CLOUD_INTERFACE_V9 == 9
     assert CLOUD_INTERFACE_V10 == 10
     assert CLOUD_INTERFACE_V11 == 11
-    assert CLOUD_INTERFACE_VERSION == 11
+    assert CLOUD_INTERFACE_VERSION == 12
 
 
 def test_version_10_declares_plan_graph_but_not_plan_detail():

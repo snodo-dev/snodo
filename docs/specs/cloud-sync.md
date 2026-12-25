@@ -65,7 +65,7 @@ The successful lease-mint response also advertises the highest accepted
 `interface_version`. Missing or invalid values mean v5. Snodo sends event
 types, event data, liveness sections and live spec references introduced in a
 version only under a lease that advertises that version or later; the current
-interface contract is v11. Until then, unchanged compatible events are sent;
+interface contract is v12. Until then, unchanged compatible events are sent;
 the cursor stops before the first event or data that needs a later version and
 its chain suffix is retried after a later mint. Data is never stripped from a
 hash-chained event. snodo-cloud advertises a version only after its ingest and
@@ -410,6 +410,32 @@ Every long-lived process reports liveness: `snodo run`, the MCP server and
 process is running (id, question excerpt, agent count and start time); a recon
 whose process is gone is treated as stale and omitted. These entries describe
 currently running work, not recon history.
+
+### Interface v12 — liveness join keys
+
+Under a lease advertising v12 or later, the liveness snapshot carries the keys
+needed to place a live plan, task, job and model call on the cloud's plan
+detail view. All new keys are optional, so a body without them remains valid.
+
+- `plan_name` on every plan node is the plan folder name, the same string as
+  `plan_name` in `plan_detail`.
+- `task_ref` on every task node and every job row is the `plan_detail` task id
+  with retry and recovery suffixes stripped.
+- The top-level `calls` list holds in-flight model calls
+  `{id, role, model, task_ref, started_at}`. `role` is `coder`, `classifier` or
+  `validator:<id>`; `started_at` is ISO UTC. Only running calls are listed,
+  newest first, at most 50 entries, and all five keys are required on each
+  entry.
+
+The join identity is the snapshot's `project_id` together with `plan_name` and
+`task_ref`. No project name or basename key is added, and a name is never used
+to reconcile projects ([ADR 012](../decisions/012-project-identity-from-git-remote.md)).
+A lease below 12 receives the same body as before, with no join keys and no
+`calls` list. The interface adds no state, status value, severity or halt type,
+and the audit event types and ingest batch stay at interface 11. The liveness
+wire never carries prompts, log text, absolute paths or secrets. The decision
+is recorded in
+[ADR 075](../decisions/075-liveness-join-keys-at-interface-12.md).
 
 ## What is in `data`
 

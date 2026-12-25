@@ -44,6 +44,7 @@ def test_published_schemas_include_v10_ingest_and_keep_v5_v6():
         "cloud_ingest_v6",
         "cloud_liveness_v6",
         "cloud_ingest_v10",
+        "cloud_liveness_v12",
     }
     assert "PlanGraphData" in schemas["cloud_ingest_v10"]["$defs"]
     for payload in (
@@ -51,6 +52,7 @@ def test_published_schemas_include_v10_ingest_and_keep_v5_v6():
         "cloud_liveness_v5",
         "cloud_ingest_v6",
         "cloud_liveness_v6",
+        "cloud_liveness_v12",
     ):
         assert "PlanGraphData" not in schemas[payload]["$defs"]
 

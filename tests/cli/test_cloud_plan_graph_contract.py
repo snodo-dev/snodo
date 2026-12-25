@@ -91,7 +91,7 @@ def _graph():
 def test_current_interface_version_is_10():
     assert CLOUD_INTERFACE_V9 == 9
     assert CLOUD_INTERFACE_V10 == 10
-    assert CLOUD_INTERFACE_VERSION == 11
+    assert CLOUD_INTERFACE_VERSION == 12
 
 
 def test_version_9_declares_the_same_events_as_version_8():
