@@ -28,6 +28,7 @@ _logger = logging.getLogger(__name__)
 
 DIGESTS_FILENAME = "plan_detail_digests.json"
 _DETAIL_INTERFACE_VERSION = 11
+_RECONS_INTERFACE_VERSION = 13
 _DEFAULT_INTERFACE_VERSION = 5
 
 
@@ -58,6 +59,23 @@ def _lease_supports_detail() -> bool:
         return False
 
 
+def _lease_supports_recons() -> bool:
+    """Return whether the cached lease advertises interface 13 or later."""
+    try:
+        lease = cloud_lease.get_current_lease()
+    except Exception:
+        return False
+    if lease is None:
+        return False
+    version = getattr(lease, "interface_version", None)
+    if version is None:
+        return False
+    try:
+        return int(version) >= _RECONS_INTERFACE_VERSION
+    except (TypeError, ValueError):
+        return False
+
+
 def emit_plan_detail(
     audit_log: Any,
     project_root: str | Path,
@@ -68,8 +86,10 @@ def emit_plan_detail(
 
     Returns ``True`` only when an event was appended. With cloud sync off or
     a cached lease below interface 11, nothing is built, written or
-    deduplicated. The digest cache lives at the top of the project's private
-    state folder, never inside a plan folder.
+    deduplicated. The optional ``recons`` key is dropped from the emitter's
+    copy unless the cached lease advertises interface 13 or later, before the
+    payload and digest are built. The digest cache lives at the top of the
+    project's private state folder, never inside a plan folder.
     """
     try:
         if not cloud_sync._should_sync():
@@ -80,6 +100,8 @@ def emit_plan_detail(
         detail = build_plan_detail(project_root, plan_name)
         if detail is None:
             return False
+        if not _lease_supports_recons():
+            detail = {key: value for key, value in detail.items() if key != "recons"}
         redacted = _redact(detail)
         payload = build_plan_detail_payload(redacted, plan_name, project_root)
         if payload is None:
