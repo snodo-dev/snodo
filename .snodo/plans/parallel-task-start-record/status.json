@@ -7,7 +7,7 @@
       "spec_hash": "733ae516e7617172"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9b67614848b696ee"
@@ -15,7 +15,7 @@
   },
   "integration": {
     "branch": "plan/parallel-task-start-record/integration",
-    "base_sha": "230adb9bf84109fa2353b4b76ee8acea96284ec2",
+    "base_sha": "b56397ba316b9a21f086de1af7d52bfed369f83a",
     "base_branch": "main"
   }
 }
