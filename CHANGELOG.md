@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.40.2] — 2026-12-26
+
 - Plan tasks that run in parallel now keep their start time, job id and pid in their own task record, so run timing for parallel waves is complete. Fixes #2294, #2295.
 - Plans that finished before the audit log last rotated now show their agents, merge counts and timings in the dashboard Plan view and the cloud plan graph because the readers also consult the newest rotated archives, and tasks with no known start stay visible in the plan view. Fixes #2289, #2290, #2291, #2292, #2293.
 - `@snodo/plan-view` 0.1.1 now works when imported through a bundler: `plan-d3.js` always publishes the global d3 as a plain script, the plan view logs the real error when a plan fails to load, and the dashboard copies are regenerated. Fixes #2279, #2280, #2281, #2282.
