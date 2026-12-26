@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Plans that finished before the audit log last rotated now show their agents, merge counts and timings in the dashboard Plan view and the cloud plan graph because the readers also consult the newest rotated archives, and tasks with no known start stay visible in the plan view. Fixes #2289, #2290, #2291, #2292, #2293.
 - `@snodo/plan-view` 0.1.1 now works when imported through a bundler: `plan-d3.js` always publishes the global d3 as a plain script, the plan view logs the real error when a plan fails to load, and the dashboard copies are regenerated. Fixes #2279, #2280, #2281, #2282.
 - Jev model selection for validators, the coder and recon now shows how many calls each candidate has in flight at the start of its description, as a hint only; no candidate is excluded. Fixes #2273, #2274, #2275, #2276, #2277, #2278.
 - The dashboard Plan view is now a shared package in `packages/snodo-plan-view` (`@snodo/plan-view`) with a typed module entry, and `make plan-ui` copies it into the dashboard; the dashboard Plan view accepts an injected data source. Fixes #2237, #2241, #2245, #2250.
