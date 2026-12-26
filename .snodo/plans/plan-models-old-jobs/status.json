@@ -19,7 +19,7 @@
       "spec_hash": "80250e44de028371"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "44f8bc796194d972"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/plan-models-old-jobs/integration",
-    "base_sha": "adcfd4466df741db63250f76c064ab1755529909",
+    "base_sha": "d69819807b170e22ebceb909a93d4a0876dc06fe",
     "base_branch": "main"
   }
 }
