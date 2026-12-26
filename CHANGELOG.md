@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- The plan view now shows validator model names for plans whose job folders are older than the newest 500, and sampled model selections show their model in the plan detail. Fixes #2297, #2298, #2299, #2300.
+
 ## [0.40.2] — 2026-12-26
 
 - Plan tasks that run in parallel now keep their start time, job id and pid in their own task record, so run timing for parallel waves is complete. Fixes #2294, #2295.
