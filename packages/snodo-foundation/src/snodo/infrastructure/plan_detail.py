@@ -12,6 +12,7 @@ from snodo.infrastructure.intent_store import IntentStore
 from snodo.infrastructure.plan_audit_events import read_plan_events
 from snodo.infrastructure.plan_branch_delivery import NO_BRANCH, _existing_refs, _merged_refs, _status_for_branch
 from snodo.infrastructure.plan_files import _plan_dir, _read_file
+from snodo.infrastructure.plan_recons import plan_recons
 from snodo.infrastructure.plan_siblings import sibling_plans
 from snodo.infrastructure.plan_task_spec import _safe_name
 from snodo.infrastructure.plan_task_timing import read_task_runs
@@ -52,13 +53,16 @@ def _build_plan_detail(project_path: str | Path, plan_name: str, now_reader=None
             delivery = NO_BRANCH
 
     intent_text = None
+    intent_created_at = None
     if plan.intent_ref:
         try:
             store = IntentStore(project)
             intent_root = (project / ".snodo" / "intents").resolve()
             intent_file = (store.directory / plan.intent_ref / "intent.json").resolve(strict=True)
             if intent_root.is_relative_to((project / ".snodo").resolve()) and intent_file.is_relative_to(intent_root):
-                intent_text = store.get(plan.intent_ref)["text"]
+                intent_record = store.get(plan.intent_ref)
+                intent_text = intent_record["text"]
+                intent_created_at = intent_record.get("created_at")
         except (OSError, UnicodeError, ValueError, RuntimeError):
             pass
 
@@ -70,6 +74,13 @@ def _build_plan_detail(project_path: str | Path, plan_name: str, now_reader=None
             status = entry.get("status") if isinstance(entry, dict) else entry
             tasks[task_id] = {"status": status if isinstance(status, str) and status else "pending", "wave": wave.id}
     window, events, siblings = _run_details(project, plan_name, plan.intent_ref, tasks)
+    recons = []
+    if intent_created_at is not None:
+        until = window["start"] + 300 if window["start"] is not None else None
+        try:
+            recons = plan_recons(project, intent_created_at, until)
+        except Exception:
+            recons = []
     protocol = _read_file(project.resolve(), ".snodo/protocol.yml", yaml.safe_load)
     entries = protocol.get("validators")
     validators = {entry["validator_id"]: entry["validator_type"] for entry in entries
@@ -97,13 +108,16 @@ def _build_plan_detail(project_path: str | Path, plan_name: str, now_reader=None
         usage = plan_usage(project, plan_name, list(tasks), since=window["start"])
     except Exception:
         usage = {}
-    return {
+    detail = {
         "usage": usage, "validator_models": models, "validator_selection": selection, "now": now,
         "run_window": window, "events": events, "siblings": siblings,
         "name": plan_name, "intent": plan.intent, "intent_ref": plan.intent_ref,
         "intent_text": intent_text, "integration": integration, "delivery": delivery,
         "waves": waves, "tasks": tasks, "validators": validators,
     }
+    if recons:
+        detail["recons"] = recons
+    return detail
 
 
 def _run_details(project, plan_name, intent_ref, tasks):
