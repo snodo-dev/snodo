@@ -847,6 +847,36 @@ def _execute_task(args, protocol: Protocol, task: Task, model: str) -> int:
     project_root = require_project_root()
     old_project_root = os.environ.get("SNODO_PROJECT_ROOT")
     os.environ["SNODO_PROJECT_ROOT"] = str(project_root)
+
+    # A plan-run job's SNODO_JOB_ID names the run, not a task: the plan loop
+    # dispatches its child tasks inline in this same process, and each child
+    # writes its own plan status. Adopting the plan-run id here would make the
+    # plan-run job masquerade as the last task's job — its state.json would
+    # receive a task's halt payload, its usage would be attributed as a task,
+    # and a task retry could target it. The plan job's record stays its own.
+    job_id = (os.environ.get("SNODO_JOB_ID") or None) if os.environ.get("SNODO_PLAN_JOB") != "1" else None
+
+    # Background job only: prefer stored task_id over hash-computed one.
+    # Guard against leaked env var (test isolation gap) — skip silently when
+    # the job dir does not exist (e.g. inline / non-background runs).
+    # Resolve this before the start record so a background plan task records
+    # its start under the plan task id, not the spec-derived hash id.
+    if job_id:
+        from snodo.jobs import JobManager
+        mgr = JobManager(project_root)
+        job_dir = mgr.jobs_dir / job_id
+        if job_dir.is_dir():
+            stored = mgr._load_task(job_dir)
+            stored_task_id = stored.get("task_id") or stored.get("retry_task_id")
+            if stored_task_id and stored_task_id != task.id:
+                task = Task(
+                    id=stored_task_id, spec=task.spec, module_id=task.module_id,
+                    plan_name=task.plan_name, plan_wave=task.plan_wave,
+                )
+
+            # Persist task_id into task.json for same-task retry lookup
+            _persist_job_task_id(job_dir, task.id)
+
     _record_task_start(project_root, task.id, task.spec)
     audit_log = getattr(args, "audit_log", None)
     session_manager = getattr(args, "session_manager", None)
@@ -866,33 +896,6 @@ def _execute_task(args, protocol: Protocol, task: Task, model: str) -> int:
 
     # Set up agent memory
     memory_mgr, checkpointer, thread_config = _setup_memory(project_root, protocol, mode)
-
-    # A plan-run job's SNODO_JOB_ID names the run, not a task: the plan loop
-    # dispatches its child tasks inline in this same process, and each child
-    # writes its own plan status. Adopting the plan-run id here would make the
-    # plan-run job masquerade as the last task's job — its state.json would
-    # receive a task's halt payload, its usage would be attributed as a task,
-    # and a task retry could target it. The plan job's record stays its own.
-    job_id = (os.environ.get("SNODO_JOB_ID") or None) if os.environ.get("SNODO_PLAN_JOB") != "1" else None
-
-    # Background job only: prefer stored task_id over hash-computed one.
-    # Guard against leaked env var (test isolation gap) — skip silently when
-    # the job dir does not exist (e.g. inline / non-background runs).
-    if job_id:
-        from snodo.jobs import JobManager
-        mgr = JobManager(project_root)
-        job_dir = mgr.jobs_dir / job_id
-        if job_dir.is_dir():
-            stored = mgr._load_task(job_dir)
-            stored_task_id = stored.get("task_id") or stored.get("retry_task_id")
-            if stored_task_id and stored_task_id != task.id:
-                task = Task(
-                    id=stored_task_id, spec=task.spec, module_id=task.module_id,
-                    plan_name=task.plan_name, plan_wave=task.plan_wave,
-                )
-
-            # Persist task_id into task.json for same-task retry lookup
-            _persist_job_task_id(job_dir, task.id)
 
     # Set up git worktree — shared helper used by BOTH CLI inline and background
     from snodo.infrastructure.worktree import (
