@@ -1,0 +1,15 @@
+intent: Tasks that run as background jobs in a parallel wave record their start data
+  under their plan task id, so their task records carry start time, job id and pid
+  and no stray hash-named record is created.
+intent_ref: int_c99e80
+name: parallel-task-start-record
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_start_record_plan_task_id
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog
