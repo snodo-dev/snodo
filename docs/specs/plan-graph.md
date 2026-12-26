@@ -95,6 +95,19 @@ validator value except `id` may be null.
 `truncated` is present only when its value is `true`; an absent `truncated`
 key means the graph was not reduced.
 
+## Delivery facts
+
+A task's `merge_sha`, `coder` and validator `outcome` values come from the
+audit log. Only the last 2 MiB of the active `.snodo/audit.log` is examined.
+When that tail does not settle every fact, the reader also examines the last
+2 MiB of each of the newest 3 rotated archives, newest first, filling only
+facts the newer file did not settle. A `task_merged` event supplies
+`merge_sha`, a `dispatch` event supplies `coder`, and `validate` events
+supply validator outcomes; a `post_execute` outcome set beats any other set
+across the files read. Older plans whose delivery events have rotated beyond
+those archives report empty delivery facts: null `merge_sha`, null `coder`
+and no validator outcomes.
+
 ## When it is emitted
 
 The event is emitted on plan proposal, at run start and when a plan status

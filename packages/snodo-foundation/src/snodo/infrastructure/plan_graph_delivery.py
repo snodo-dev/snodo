@@ -1,8 +1,10 @@
-"""Delivery facts for one plan-graph task, read from the audit log tail.
+"""Delivery facts for one plan-graph task, read from the audit log tails.
 
 The log is a hash-chained sequence of JSON lines; only its bounded tail is
-examined because it can be large and rotates weekly. The reader is read-only:
-it never appends to, locks or repairs the log.
+examined because it can be large and rotates weekly. When the active log does
+not settle every fact, the tails of the newest rotated archives are read
+newest first. The reader is read-only: it never appends to, locks or repairs
+the log or its archives.
 """
 
 from __future__ import annotations
@@ -11,7 +13,9 @@ import json
 import os
 from pathlib import Path
 
-#: Maximum number of bytes read from the end of the audit log.
+from snodo.infrastructure.audit_archives import list_audit_archives
+
+#: Maximum number of bytes read from the end of the audit log or an archive.
 _TAIL_BYTES = 2 * 1024 * 1024
 
 _PASS_WARN_BLOCKER = {"pass", "warn", "blocker"}
@@ -56,13 +60,57 @@ def _tail_lines(path: Path):
     return raw.splitlines()
 
 
+def _scan_lines(lines, plan_name, task_ref):
+    merge_sha = None
+    coder = None
+    latest_outcomes = None
+    latest_post_outcomes = None
+
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except (ValueError, UnicodeDecodeError, TypeError):
+            continue
+        if not isinstance(event, dict):
+            continue
+        event_type = event.get("event_type")
+        data = event.get("data")
+        if not isinstance(event_type, str) or not isinstance(data, dict):
+            continue
+        if data.get("task_ref") != task_ref:
+            continue
+        event_plan = data.get("plan_name")
+        if event_plan is not None and event_plan != plan_name:
+            continue
+
+        if event_type == "task_merged":
+            merge_sha = _string_or_none(data.get("merge_sha"))
+        elif event_type == "dispatch":
+            coder = {
+                "name": _string_or_none(data.get("coder")),
+                "model": _string_or_none(data.get("coder_model")),
+            }
+        elif event_type == "validate":
+            outcomes = _outcomes_from(data.get("results"))
+            latest_outcomes = outcomes
+            if data.get("phase") == "post_execute":
+                latest_post_outcomes = outcomes
+
+    return merge_sha, coder, latest_outcomes, latest_post_outcomes
+
+
 def delivery_for_task(project_root, plan_name, task_ref):
     """Return merge, coder and validator-outcome facts for one task.
 
     Matches events by ``task_ref``; when the event carries a ``plan_name`` it
     must also match *plan_name*. Each fact comes from the newest matching
-    event in log order; outcomes prefer the newest ``post_execute`` validate
-    event over earlier phases. Any read or parse failure yields empty values.
+    event, looking in the active log's tail first and then in the tails of the
+    newest rotated archives for facts the active tail did not settle. Outcomes
+    prefer the newest ``post_execute`` validate event over any other phase,
+    across all files read. Any read or parse failure yields the facts found so
+    far or empty values.
     """
     result = _empty()
     try:
@@ -72,37 +120,31 @@ def delivery_for_task(project_root, plan_name, task_ref):
         latest_outcomes = None
         latest_post_outcomes = None
 
-        for line in _tail_lines(path):
-            if not line.strip():
-                continue
-            try:
-                event = json.loads(line)
-            except (ValueError, UnicodeDecodeError, TypeError):
-                continue
-            if not isinstance(event, dict):
-                continue
-            event_type = event.get("event_type")
-            data = event.get("data")
-            if not isinstance(event_type, str) or not isinstance(data, dict):
-                continue
-            if data.get("task_ref") != task_ref:
-                continue
-            event_plan = data.get("plan_name")
-            if event_plan is not None and event_plan != plan_name:
-                continue
+        try:
+            active_lines = _tail_lines(path)
+        except Exception:
+            active_lines = []
+        merge_sha, coder, latest_outcomes, latest_post_outcomes = _scan_lines(active_lines, plan_name, task_ref)
 
-            if event_type == "task_merged":
-                merge_sha = _string_or_none(data.get("merge_sha"))
-            elif event_type == "dispatch":
-                coder = {
-                    "name": _string_or_none(data.get("coder")),
-                    "model": _string_or_none(data.get("coder_model")),
-                }
-            elif event_type == "validate":
-                outcomes = _outcomes_from(data.get("results"))
-                latest_outcomes = outcomes
-                if data.get("phase") == "post_execute":
-                    latest_post_outcomes = outcomes
+        if merge_sha is None or coder is None or latest_post_outcomes is None:
+            try:
+                archives = list_audit_archives(path)
+            except Exception:
+                archives = []
+            for archive in archives:
+                try:
+                    archive_lines = _tail_lines(archive)
+                except Exception:
+                    continue
+                arch_merge, arch_coder, arch_outcomes, arch_post = _scan_lines(archive_lines, plan_name, task_ref)
+                if merge_sha is None and arch_merge is not None:
+                    merge_sha = arch_merge
+                if coder is None and arch_coder is not None:
+                    coder = arch_coder
+                if latest_post_outcomes is None and arch_post is not None:
+                    latest_post_outcomes = arch_post
+                if latest_outcomes is None and arch_outcomes is not None:
+                    latest_outcomes = arch_outcomes
 
         result["merge_sha"] = merge_sha
         result["coder"] = coder

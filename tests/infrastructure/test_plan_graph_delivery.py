@@ -185,3 +185,206 @@ def test_only_tail_beyond_cap_is_read(tmp_path):
     result = delivery_for_task(tmp_path, "plan", "1.1_a")
     assert result["merge_sha"] is None
     assert result["coder"] == {"name": "recent", "model": None}
+
+
+def _write_archive(root, name, lines):
+    directory = root / ".snodo"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def test_merge_coder_and_outcomes_found_only_in_archive(tmp_path):
+    _write_events(tmp_path, ("noop", {"padding": "x"}))
+    _write_archive(tmp_path, "audit.log.2026-w40", [
+        _event("task_merged", task_ref="1.1_a", plan_name="plan", merge_sha="archived"),
+        _event("dispatch", task_ref="1.1_a", plan_name="plan", coder="c", coder_model="m"),
+        _event(
+            "validate",
+            task_ref="1.1_a", plan_name="plan", phase="post_execute",
+            results=[{"validator_id": "security", "severity": "pass"}],
+        ),
+    ])
+    assert delivery_for_task(tmp_path, "plan", "1.1_a") == {
+        "merge_sha": "archived",
+        "coder": {"name": "c", "model": "m"},
+        "outcomes": {"security": "pass"},
+    }
+
+
+def test_active_log_wins_over_older_archive_event(tmp_path):
+    _write_events(
+        tmp_path,
+        ("task_merged", {"task_ref": "1.1_a", "plan_name": "plan", "merge_sha": "active"}),
+        ("dispatch", {
+            "task_ref": "1.1_a", "plan_name": "plan",
+            "coder": "active-coder", "coder_model": "active-model",
+        }),
+    )
+    _write_archive(tmp_path, "audit.log.2026-w40", [
+        _event("task_merged", task_ref="1.1_a", plan_name="plan", merge_sha="archive"),
+        _event(
+            "dispatch",
+            task_ref="1.1_a", plan_name="plan",
+            coder="archive-coder", coder_model="archive-model",
+        ),
+        _event(
+            "validate",
+            task_ref="1.1_a", plan_name="plan", phase="post_execute",
+            results=[{"validator_id": "quality", "severity": "warn"}],
+        ),
+    ])
+    result = delivery_for_task(tmp_path, "plan", "1.1_a")
+    assert result["merge_sha"] == "active"
+    assert result["coder"] == {"name": "active-coder", "model": "active-model"}
+    assert result["outcomes"] == {"quality": "warn"}
+
+
+def test_newer_archive_wins_over_older_archive(tmp_path):
+    _write_events(tmp_path, ("noop", {"padding": "x"}))
+    _write_archive(tmp_path, "audit.log.2026-w41", [
+        _event("task_merged", task_ref="1.1_a", plan_name="plan", merge_sha="older"),
+    ])
+    _write_archive(tmp_path, "audit.log.2026-w42", [
+        _event("task_merged", task_ref="1.1_a", plan_name="plan", merge_sha="newer"),
+    ])
+    assert delivery_for_task(tmp_path, "plan", "1.1_a")["merge_sha"] == "newer"
+
+
+def test_post_execute_outcomes_in_archive_beat_active_non_post(tmp_path):
+    _write_events(tmp_path, (
+        "validate", {
+            "task_ref": "1.1_a", "plan_name": "plan", "phase": "pre_execute",
+            "results": [{"validator_id": "security", "severity": "blocker"}],
+        },
+    ))
+    _write_archive(tmp_path, "audit.log.2026-w40", [
+        _event(
+            "validate",
+            task_ref="1.1_a", plan_name="plan", phase="post_execute",
+            results=[{"validator_id": "security", "severity": "pass"}],
+        ),
+    ])
+    assert delivery_for_task(tmp_path, "plan", "1.1_a")["outcomes"] == {"security": "pass"}
+
+
+def test_no_archive_opened_when_active_tail_settles_all_facts(tmp_path, monkeypatch):
+    _write_events(
+        tmp_path,
+        ("task_merged", {"task_ref": "1.1_a", "plan_name": "plan", "merge_sha": "active"}),
+        ("dispatch", {
+            "task_ref": "1.1_a", "plan_name": "plan",
+            "coder": "active-coder", "coder_model": "active-model",
+        }),
+        ("validate", {
+            "task_ref": "1.1_a", "plan_name": "plan", "phase": "post_execute",
+            "results": [{"validator_id": "security", "severity": "pass"}],
+        }),
+    )
+    _write_archive(tmp_path, "audit.log.2026-w40", [
+        _event("task_merged", task_ref="1.1_a", plan_name="plan", merge_sha="archive"),
+    ])
+    read = []
+    original = plan_graph_delivery._tail_lines
+
+    def recording(path):
+        read.append(path.name)
+        return original(path)
+
+    listed = []
+    monkeypatch.setattr(plan_graph_delivery, "_tail_lines", recording)
+    monkeypatch.setattr(
+        plan_graph_delivery,
+        "list_audit_archives",
+        lambda *args, **kwargs: listed.append(True) or [],
+    )
+    result = delivery_for_task(tmp_path, "plan", "1.1_a")
+    assert result == {
+        "merge_sha": "active",
+        "coder": {"name": "active-coder", "model": "active-model"},
+        "outcomes": {"security": "pass"},
+    }
+    assert read == ["audit.log"]
+    assert listed == []
+
+
+def test_unreadable_archive_is_ignored(tmp_path, monkeypatch):
+    _write_events(tmp_path, ("noop", {"padding": "x"}))
+    _write_archive(tmp_path, "audit.log.2026-w42", [
+        _event("task_merged", task_ref="1.1_a", plan_name="plan", merge_sha="unreadable"),
+    ])
+    _write_archive(tmp_path, "audit.log.2026-w41", [
+        _event("task_merged", task_ref="1.1_a", plan_name="plan", merge_sha="readable"),
+    ])
+    original = plan_graph_delivery._tail_lines
+
+    def failing(path):
+        if path.name == "audit.log.2026-w42":
+            raise PermissionError("unreadable archive")
+        return original(path)
+
+    monkeypatch.setattr(plan_graph_delivery, "_tail_lines", failing)
+    assert delivery_for_task(tmp_path, "plan", "1.1_a")["merge_sha"] == "readable"
+
+
+def test_archive_count_is_capped_at_helper_maximum(tmp_path, monkeypatch):
+    _write_events(tmp_path, ("noop", {"padding": "x"}))
+    _write_archive(tmp_path, "audit.log.2026-w40", [
+        _event("task_merged", task_ref="1.1_a", plan_name="plan", merge_sha="outside-cap"),
+    ])
+    _write_archive(tmp_path, "audit.log.2026-w41", [
+        _event("task_merged", task_ref="1.1_a", plan_name="plan", merge_sha="fourth-newest"),
+    ])
+    _write_archive(tmp_path, "audit.log.2026-w42", [])
+    _write_archive(tmp_path, "audit.log.2026-w43", [])
+    _write_archive(tmp_path, "audit.log.2026-w44", [
+        _event("dispatch", task_ref="1.1_a", plan_name="plan", coder="newest-coder"),
+    ])
+    read = []
+    original = plan_graph_delivery._tail_lines
+
+    def recording(path):
+        read.append(path.name)
+        return original(path)
+
+    monkeypatch.setattr(plan_graph_delivery, "_tail_lines", recording)
+    result = delivery_for_task(tmp_path, "plan", "1.1_a")
+    assert result["merge_sha"] is None
+    assert result["coder"] == {"name": "newest-coder", "model": None}
+    assert read == [
+        "audit.log",
+        "audit.log.2026-w44",
+        "audit.log.2026-w43",
+        "audit.log.2026-w42",
+    ]
+
+
+def test_archive_tail_drops_partial_first_line_and_is_bounded(tmp_path):
+    _write_events(tmp_path, ("noop", {"padding": "x"}))
+    old = _event("task_merged", task_ref="1.1_a", plan_name="plan", merge_sha="too-old")
+    filler = _event("noop", padding="x" * 200)
+    repeat = plan_graph_delivery._TAIL_BYTES // len(filler) + 2
+    recent = _event("dispatch", task_ref="1.1_a", plan_name="plan", coder="recent")
+    _write_archive(tmp_path, "audit.log.2026-w40", [old, *([filler] * repeat), recent])
+    archive = tmp_path / ".snodo" / "audit.log.2026-w40"
+    assert archive.stat().st_size > plan_graph_delivery._TAIL_BYTES
+    result = delivery_for_task(tmp_path, "plan", "1.1_a")
+    assert result["merge_sha"] is None
+    assert result["coder"] == {"name": "recent", "model": None}
+
+
+def test_archive_listing_failure_keeps_active_facts(tmp_path, monkeypatch):
+    _write_events(
+        tmp_path,
+        ("task_merged", {"task_ref": "1.1_a", "plan_name": "plan", "merge_sha": "active"}),
+    )
+    _write_archive(tmp_path, "audit.log.2026-w40", [
+        _event("dispatch", task_ref="1.1_a", plan_name="plan", coder="archive"),
+    ])
+
+    def failing(*args, **kwargs):
+        raise OSError("listing failed")
+
+    monkeypatch.setattr(plan_graph_delivery, "list_audit_archives", failing)
+    result = delivery_for_task(tmp_path, "plan", "1.1_a")
+    assert result["merge_sha"] == "active"
+    assert result["coder"] is None
