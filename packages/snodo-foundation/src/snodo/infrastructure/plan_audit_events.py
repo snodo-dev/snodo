@@ -1,12 +1,32 @@
-"""Read a plan's audit timeline from the project audit log."""
+"""Read a plan's audit timeline from the project audit log and its archives."""
 
 import heapq
 import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from snodo.infrastructure.audit_archives import list_audit_archives
+
 
 _EVENT_TYPES = {"plan_run", "dispatch", "validate", "task_merged"}
+
+
+def _ref_markers(refs):
+    """Return byte markers that can identify a line mentioning any ref.
+
+    None means the refs are not all strings, so every line must be parsed.
+    """
+    markers = set()
+    for ref in refs:
+        if not isinstance(ref, str):
+            return None
+        try:
+            markers.add(ref.encode("utf-8"))
+            markers.add(json.dumps(ref, ensure_ascii=True)[1:-1].encode("utf-8"))
+            markers.add(json.dumps(ref, ensure_ascii=False)[1:-1].encode("utf-8"))
+        except (UnicodeEncodeError, ValueError):
+            return None
+    return markers
 
 
 def read_plan_events(project_path, plan_name, task_ids, since=None, until=None, limit=2000):
@@ -14,60 +34,74 @@ def read_plan_events(project_path, plan_name, task_ids, since=None, until=None, 
 
     Bounds are inclusive epoch seconds. Task references can recur across plans;
     callers should provide run-specific time bounds to help disambiguate them.
+    Events come from the active log and its newest rotated archives.
     """
     if limit <= 0:
         return []
     refs = set(task_ids)
     refs.add(plan_name)
+    markers = _ref_markers(refs)
     newest = []
-    try:
-        log = (Path(project_path) / ".snodo" / "audit.log").open("rb")
-    except FileNotFoundError:
-        return []
-    with log:
-        for index, line in enumerate(log):
+    log_path = Path(project_path) / ".snodo" / "audit.log"
+    archives = list_audit_archives(log_path, since=since)
+    paths = list(reversed(archives))
+    paths.append(log_path)
+    sequence = 0
+    for path in paths:
+        try:
+            log = path.open("rb")
+        except OSError:
+            continue
+        with log:
             try:
-                event = json.loads(line)
-                if not isinstance(event, dict):
-                    continue
-                event_type = event.get("event_type")
-                data = event.get("data")
-                if not isinstance(event_type, str) or event_type not in _EVENT_TYPES or not isinstance(data, dict):
-                    continue
-                task = data.get("task_ref")
-                if data.get("plan_name") != plan_name and (not isinstance(task, str) or task not in refs):
-                    continue
-                timestamp = datetime.fromisoformat(event["timestamp"])
-                if timestamp.tzinfo is None:
-                    timestamp = timestamp.replace(tzinfo=timezone.utc)
-                t = timestamp.timestamp()
-            except (ValueError, TypeError, KeyError, OverflowError, OSError, UnicodeDecodeError):
+                for line in log:
+                    sequence += 1
+                    if markers is not None and not any(marker in line for marker in markers):
+                        continue
+                    try:
+                        event = json.loads(line)
+                        if not isinstance(event, dict):
+                            continue
+                        event_type = event.get("event_type")
+                        data = event.get("data")
+                        if not isinstance(event_type, str) or event_type not in _EVENT_TYPES or not isinstance(data, dict):
+                            continue
+                        task = data.get("task_ref")
+                        if data.get("plan_name") != plan_name and (not isinstance(task, str) or task not in refs):
+                            continue
+                        timestamp = datetime.fromisoformat(event["timestamp"])
+                        if timestamp.tzinfo is None:
+                            timestamp = timestamp.replace(tzinfo=timezone.utc)
+                        t = timestamp.timestamp()
+                    except (ValueError, TypeError, KeyError, OverflowError, OSError, UnicodeDecodeError):
+                        continue
+                    if (since is not None and t < since) or (until is not None and t > until):
+                        continue
+                    validators = data.get("validators_invoked")
+                    coder = data.get("coder_model") or data.get("coder")
+                    compact = {
+                        "t": t,
+                        "type": event_type,
+                        "task": task,
+                        "phase": data.get("phase"),
+                        "outcome": data.get("outcome"),
+                        "validators": validators if isinstance(validators, list) else [],
+                        "branch": data.get("branch"),
+                        "merge_sha": data.get("merge_sha"),
+                        "coder": coder if isinstance(coder, str) else None,
+                    }
+                    if event_type == "task_merged":
+                        for key in ("files_changed", "insertions", "deletions"):
+                            value = data.get(key)
+                            if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                                compact[key] = value
+                    entry = (t, sequence, compact, data.get("plan_name"))
+                    if len(newest) < limit:
+                        heapq.heappush(newest, entry)
+                    elif entry[:2] > newest[0][:2]:
+                        heapq.heapreplace(newest, entry)
+            except OSError:
                 continue
-            if (since is not None and t < since) or (until is not None and t > until):
-                continue
-            validators = data.get("validators_invoked")
-            coder = data.get("coder_model") or data.get("coder")
-            compact = {
-                "t": t,
-                "type": event_type,
-                "task": task,
-                "phase": data.get("phase"),
-                "outcome": data.get("outcome"),
-                "validators": validators if isinstance(validators, list) else [],
-                "branch": data.get("branch"),
-                "merge_sha": data.get("merge_sha"),
-                "coder": coder if isinstance(coder, str) else None,
-            }
-            if event_type == "task_merged":
-                for key in ("files_changed", "insertions", "deletions"):
-                    value = data.get(key)
-                    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
-                        compact[key] = value
-            entry = (t, index, compact, data.get("plan_name"))
-            if len(newest) < limit:
-                heapq.heappush(newest, entry)
-            elif entry[:2] > newest[0][:2]:
-                heapq.heapreplace(newest, entry)
     ordered = sorted(newest)
     foreign_merges = {}
     for t, _, event, event_plan in ordered:

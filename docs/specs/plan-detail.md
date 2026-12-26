@@ -64,6 +64,11 @@ If neither exists, `start` is null. Its `end` is the latest of the plan audit
 event times and task run `completed_at` values, and is null with no such
 times.
 
+Plan events are read from the active `.snodo/audit.log` together with the
+newest rotated archives, at most three (`MAX_AUDIT_ARCHIVES`). The archives
+are read oldest first and the active log last. A plan whose events are older
+than those archives reads as having no events.
+
 `end` is also null whenever any task in the plan's `status.json` is
 `in_progress` or `running`, or any task run record has status `in_progress`
 or `running` with no `completed_at`. The builder does not read the plan

@@ -1,7 +1,9 @@
 """Tests for the infrastructure streaming plan audit reader."""
 
 import json
+import os
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
@@ -27,6 +29,16 @@ def _write_log(root, lines):
 
 def _line(event):
     return json.dumps(event).encode()
+
+
+def _write_lines(root, name, lines, mtime=None):
+    directory = root / ".snodo"
+    directory.mkdir(exist_ok=True)
+    path = directory / name
+    path.write_bytes(b"\n".join(lines) + b"\n")
+    if mtime is not None:
+        os.utime(path, (mtime, mtime))
+    return path
 
 
 def test_plan_timeline_and_time_bounds(tmp_path):
@@ -160,3 +172,122 @@ def test_other_events_never_include_sizes(tmp_path, event_type):
                       **dict.fromkeys(SIZE_FIELDS, 1)}),
     ])
     assert all(key not in event for key in SIZE_FIELDS)
+
+def test_events_found_only_in_archive(tmp_path):
+    _write_lines(tmp_path, "audit.log.2026-w01", [
+        _line(_event(1, "plan_run", plan_name="archived-plan")),
+        _line(_event(2, "dispatch", task_ref="1")),
+    ])
+    _write_lines(tmp_path, "audit.log", [
+        _line(_event(3, "dispatch", task_ref="other")),
+    ])
+    events = read_plan_events(tmp_path, "archived-plan", ["1"])
+    assert [(event["type"], event["task"]) for event in events] == [
+        ("plan_run", None),
+        ("dispatch", "1"),
+    ]
+
+
+def test_events_split_across_archive_and_active_log_are_in_time_order(tmp_path):
+    _write_lines(tmp_path, "audit.log.2026-w01", [
+        _line(_event(1, "plan_run", plan_name="my-plan")),
+        _line(_event(4, "validate", task_ref="1", phase="acceptance")),
+    ])
+    _write_lines(tmp_path, "audit.log", [
+        _line(_event(5, "task_merged", task_ref="1")),
+        _line(_event(2, "dispatch", task_ref="1")),
+    ])
+    events = read_plan_events(tmp_path, "my-plan", ["1"])
+    assert [event["type"] for event in events] == [
+        "plan_run",
+        "dispatch",
+        "validate",
+        "task_merged",
+    ]
+    assert [datetime.fromtimestamp(event["t"], timezone.utc).second for event in events] == [
+        1, 2, 4, 5,
+    ]
+
+
+def test_equal_timestamps_keep_archive_before_active_log(tmp_path):
+    _write_lines(tmp_path, "audit.log.2026-w01", [
+        _line(_event(2, "dispatch", task_ref="1")),
+    ])
+    _write_lines(tmp_path, "audit.log", [
+        _line(_event(2, "validate", task_ref="1")),
+    ])
+    events = read_plan_events(tmp_path, "plan", ["1"])
+    assert [event["type"] for event in events] == ["dispatch", "validate"]
+
+
+def test_limit_applies_across_archive_and_active_log(tmp_path):
+    _write_lines(tmp_path, "audit.log.2026-w01", [
+        _line(_event(1, "dispatch", task_ref="1")),
+        _line(_event(3, "dispatch", task_ref="1")),
+    ])
+    _write_lines(tmp_path, "audit.log", [
+        _line(_event(2, "dispatch", task_ref="1")),
+        _line(_event(4, "dispatch", task_ref="1")),
+        _line(_event(5, "dispatch", task_ref="1")),
+    ])
+    events = read_plan_events(tmp_path, "plan", ["1"], limit=3)
+    assert [datetime.fromtimestamp(event["t"], timezone.utc).second for event in events] == [
+        3, 4, 5,
+    ]
+
+
+def test_since_skips_archive_modified_before_bound(tmp_path):
+    base = datetime(2025, 1, 1, tzinfo=timezone.utc).timestamp()
+    _write_lines(tmp_path, "audit.log.2026-w01", [
+        _line(_event(5, "dispatch", task_ref="1")),
+    ], mtime=base - 1_000)
+    _write_lines(tmp_path, "audit.log", [
+        _line(_event(3, "dispatch", task_ref="1")),
+    ])
+    events = read_plan_events(tmp_path, "plan", ["1"], since=base + 2)
+    assert [datetime.fromtimestamp(event["t"], timezone.utc).second for event in events] == [3]
+
+
+def test_missing_active_log_still_reads_archives(tmp_path):
+    _write_lines(tmp_path, "audit.log.2026-w01", [
+        _line(_event(1, "plan_run", plan_name="my-plan")),
+        _line(_event(2, "dispatch", task_ref="1")),
+    ])
+    events = read_plan_events(tmp_path, "my-plan", ["1"])
+    assert [event["type"] for event in events] == ["plan_run", "dispatch"]
+
+
+def test_unreadable_archive_is_skipped(tmp_path, monkeypatch):
+    blocked = _write_lines(tmp_path, "audit.log.2026-w01", [
+        _line(_event(1, "dispatch", task_ref="1")),
+    ])
+    _write_lines(tmp_path, "audit.log.2026-w02", [
+        _line(_event(2, "validate", task_ref="1")),
+    ])
+    _write_lines(tmp_path, "audit.log", [
+        _line(_event(3, "task_merged", task_ref="1")),
+    ])
+    original_open = Path.open
+
+    def open_without_blocked(self, *args, **kwargs):
+        if self == blocked:
+            raise PermissionError("unreadable archive")
+        return original_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_without_blocked)
+    events = read_plan_events(tmp_path, "plan", ["1"])
+    assert [event["type"] for event in events] == ["validate", "task_merged"]
+
+
+def test_maximum_archive_count_is_honoured(tmp_path):
+    for week in range(1, 6):
+        _write_lines(tmp_path, f"audit.log.2026-w{week:02d}", [
+            _line(_event(week, "dispatch", task_ref="1")),
+        ])
+    _write_lines(tmp_path, "audit.log", [
+        _line(_event(6, "dispatch", task_ref="1")),
+    ])
+    events = read_plan_events(tmp_path, "plan", ["1"])
+    assert [datetime.fromtimestamp(event["t"], timezone.utc).second for event in events] == [
+        3, 4, 5, 6,
+    ]
