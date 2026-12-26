@@ -68,6 +68,8 @@ def validator_models(project_path, plan_name, task_ids):
                 task = meta.get('task_id')
                 if isinstance(task, str) and task in tasks and not result.get(task) and meta.get('task_plan') == plan_name:
                     result[task] = _models(job, jobs)
+                if tasks and all(result.get(task) for task in tasks):
+                    break
             except (OSError, ValueError, TypeError, RuntimeError, RecursionError):
                 continue
         return result
