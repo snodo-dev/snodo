@@ -13,13 +13,13 @@
       "spec_hash": "cb23e26d8aecac75"
     },
     "2.1_plan_events_read_archives": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3bfb5650e4bdaf0f"
     },
     "2.2_graph_delivery_read_archives": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c28279c13e2d4532"
@@ -33,7 +33,7 @@
   },
   "integration": {
     "branch": "plan/audit-archive-readers/integration",
-    "base_sha": "c0276949aa8563ad0d81c59d374072505cf0396a",
+    "base_sha": "4d43204d40f8a12efc3a546df2b212f90757f5d9",
     "base_branch": "main"
   }
 }
