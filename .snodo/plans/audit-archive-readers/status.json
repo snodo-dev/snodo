@@ -25,7 +25,7 @@
       "spec_hash": "c28279c13e2d4532"
     },
     "3.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "347ca9743e3b9040"
@@ -33,7 +33,7 @@
   },
   "integration": {
     "branch": "plan/audit-archive-readers/integration",
-    "base_sha": "4d43204d40f8a12efc3a546df2b212f90757f5d9",
+    "base_sha": "cd8f1354834f4f46d21a5a2cad7bce2827580b62",
     "base_branch": "main"
   }
 }
