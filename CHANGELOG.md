@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Plan graphs now show the recons that ran before a plan as small recon nodes in the local dashboard and in the cloud view under cloud interface 13. Fixes #2301, #2302, #2303, #2304, #2305, #2306, #2307, #2308.
 - The plan view now shows validator model names for plans whose job folders are older than the newest 500, and sampled model selections show their model in the plan detail. Fixes #2297, #2298, #2299, #2300.
 
 ## [0.40.2] — 2026-12-26
