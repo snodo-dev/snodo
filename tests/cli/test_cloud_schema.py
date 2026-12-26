@@ -328,7 +328,7 @@ def test_cloud_schema_lists_versions_5_to_12_and_current_ingest_is_v11():
         assert by_version[version]["cloud_liveness"] == v6_liveness
 
 
-def test_cloud_schema_lists_v13_reusing_v11_ingest_and_v12_liveness():
+def test_cloud_schema_lists_versions_5_to_13_and_current_ingest_is_v11():
     from pydantic import TypeAdapter
 
     from snodo.infrastructure.cloud_sync import AuditIngestBatchV11
