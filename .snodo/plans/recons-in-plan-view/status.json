@@ -25,7 +25,7 @@
       "spec_hash": "62ce8eef6674bf2b"
     },
     "2.1_plan_detail_recons_key": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5f0a3cce12f35668"
@@ -34,10 +34,10 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "67fcc5e04c341963"
+      "spec_hash": "1c0102b520d70685"
     },
     "2.3_emit_recons_gate": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "783908045f226837"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/recons-in-plan-view/integration",
-    "base_sha": "24a2bdfdf196728f9afbd40ddaa30e1a4c1f1bc4",
+    "base_sha": "30d290949521001af23b9348fe7289fc190bd5ce",
     "base_branch": "main"
   }
 }
