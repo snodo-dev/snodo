@@ -82,8 +82,8 @@ view.destroy();
 
 The detail shape is `PlanDetail` from `src/types.ts`: known keys are optional
 and extra keys are preserved. It carries the plan name, intent, waves, tasks,
-events and related plan state. When `now` is absent the live blocks are
-omitted. The classic-script modules attach themselves to `window.snodoPlan`;
+events and related plan state. The optional `recons` key lists reconciled
+commits inferred from timing. When `now` is absent the live blocks are omitted. The classic-script modules attach themselves to `window.snodoPlan`;
 `src/index.ts` loads them in `plan.js` order and exposes the typed mount
 functions. `plan-live-modal.js` is only used by the dashboard Now page and is
 not imported by the entry.
