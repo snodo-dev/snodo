@@ -220,3 +220,114 @@ def test_cloud_views_detail_runs_after_graph_raises(tmp_path, monkeypatch):
 
     assert emit_plan_cloud_views(audit_log, tmp_path, "example") is None
     assert calls == ["graph", "detail"]
+
+
+RECONS = [
+    {
+        "recon_id": "rec_1",
+        "created_at": 1766574000.0,
+        "completed_at": 1766574100.0,
+        "status": "completed",
+        "agent_count": 1,
+        "succeeded_agents": 1,
+        "failed_agents": 0,
+        "inferred": True,
+    }
+]
+
+
+def with_recons_builder(monkeypatch, captured=None) -> None:
+    real_builder = plan_detail_emit.build_plan_detail
+
+    def build(project_root, plan_name, now_reader=None):
+        detail = real_builder(project_root, plan_name, now_reader=now_reader)
+        if detail is not None:
+            detail["recons"] = list(RECONS)
+            if captured is not None:
+                captured.append(detail)
+        return detail
+
+    monkeypatch.setattr(plan_detail_emit, "build_plan_detail", build)
+
+
+def test_lease_interface_12_omits_recons(tmp_path, monkeypatch):
+    write_plan(tmp_path)
+    enable_sync(monkeypatch)
+    set_lease(monkeypatch, 12)
+    with_recons_builder(monkeypatch)
+    audit_log = FakeAuditLog()
+
+    assert emit_plan_detail(audit_log, tmp_path, "example") is True
+    _, data = audit_log.events[0]
+    assert "recons" not in data["detail"]
+    assert len(stored_digests(tmp_path)["example"]) == 64
+
+
+def test_lease_interface_13_includes_recons(tmp_path, monkeypatch):
+    write_plan(tmp_path)
+    enable_sync(monkeypatch)
+    set_lease(monkeypatch, 13)
+    with_recons_builder(monkeypatch)
+    audit_log = FakeAuditLog()
+
+    assert emit_plan_detail(audit_log, tmp_path, "example") is True
+    _, data = audit_log.events[0]
+    assert data["detail"]["recons"] == RECONS
+
+
+def test_lease_upgrade_from_12_to_13_emits_new_digest(tmp_path, monkeypatch):
+    write_plan(tmp_path)
+    enable_sync(monkeypatch)
+    with_recons_builder(monkeypatch)
+    audit_log = FakeAuditLog()
+
+    set_lease(monkeypatch, 12)
+    assert emit_plan_detail(audit_log, tmp_path, "example") is True
+    digest_12 = stored_digests(tmp_path)["example"]
+
+    set_lease(monkeypatch, 13)
+    assert emit_plan_detail(audit_log, tmp_path, "example") is True
+    assert len(audit_log.events) == 2
+    assert "recons" not in audit_log.events[0][1]["detail"]
+    assert audit_log.events[1][1]["detail"]["recons"] == RECONS
+    assert stored_digests(tmp_path)["example"] != digest_12
+
+
+def test_no_lease_omits_recons(tmp_path, monkeypatch):
+    write_plan(tmp_path)
+    enable_sync(monkeypatch)
+    no_lease(monkeypatch)
+    with_recons_builder(monkeypatch)
+    audit_log = FakeAuditLog()
+
+    assert emit_plan_detail(audit_log, tmp_path, "example") is True
+    _, data = audit_log.events[0]
+    assert "recons" not in data["detail"]
+
+
+def test_emitter_does_not_mutate_builder_detail(tmp_path, monkeypatch):
+    write_plan(tmp_path)
+    enable_sync(monkeypatch)
+    set_lease(monkeypatch, 12)
+    captured = []
+    with_recons_builder(monkeypatch, captured)
+    audit_log = FakeAuditLog()
+
+    assert emit_plan_detail(audit_log, tmp_path, "example") is True
+    assert captured[0]["recons"] == RECONS
+
+
+def test_plan_without_recons_digest_unchanged_from_12_to_13(tmp_path, monkeypatch):
+    write_plan(tmp_path)
+    enable_sync(monkeypatch)
+    audit_log = FakeAuditLog()
+
+    set_lease(monkeypatch, 12)
+    assert emit_plan_detail(audit_log, tmp_path, "example") is True
+    digest_12 = stored_digests(tmp_path)["example"]
+
+    set_lease(monkeypatch, 13)
+    assert emit_plan_detail(audit_log, tmp_path, "example") is False
+    assert len(audit_log.events) == 1
+    assert "recons" not in audit_log.events[0][1]["detail"]
+    assert stored_digests(tmp_path)["example"] == digest_12

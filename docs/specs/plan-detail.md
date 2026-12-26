@@ -48,6 +48,7 @@ Its top-level keys are:
 | `delivery` | The integration branch delivery state. |
 | `waves` | The plan waves, with `id`, `depends_on` and `tasks`. |
 | `tasks` | A map from task id to `status`, `wave` and `runs` timings. |
+| `recons` | Optional. Present only when the plan has recons; items are defined in the interface v13 section of the [cloud sync specification](cloud-sync.md), at most 20. |
 | `validators` | A map from validator id to validator type. |
 | `now` | Removed from every cloud copy. The dashboard-only live block is absent. |
 
@@ -136,6 +137,14 @@ and stores no digest, so the next trigger tries again; with no cached lease it
 still emits and the client hold applies. The newest `plan_detail` event per
 project and plan name wins on the receiving side.
 
+The optional `recons` key is sent only under a cached lease that advertises
+interface 13 or later. With a lease below 13, no cached lease, or a missing or
+invalid lease version, the emitter drops `recons` from its copy of the detail
+before building the payload and digest. Leases at 11 and 12 still receive the
+same `plan_detail` event as before, without `recons`. Because the digest is
+computed without the key, a later lease at 13 or later yields a different
+digest and the next emit carries the list.
+
 ## Interface gate
 
 The event requires cloud interface 11 (`CLOUD_INTERFACE_V11`). Its
@@ -145,7 +154,9 @@ data keys are declared in `PLAN_DETAIL_DATA_KEYS`: `detail_version`,
 hash-chain suffix unchanged while the lease advertises an interface below 11,
 and retry the chain after a later mint. The cloud advertises version 11 only
 after its ingest accepts `plan_detail`. The `plan_graph` hold at interface 10
-is separate and unchanged.
+is separate and unchanged. The `recons` detail key is gated at interface 13:
+it is omitted from the emitted detail and its digest unless the cached lease
+advertises interface 13 or later.
 
 ## Shared view package
 
