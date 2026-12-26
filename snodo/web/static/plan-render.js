@@ -194,12 +194,16 @@
       const nameMatches = (name, n) => name === n.label || (name && name.length > 30 && name.slice(0, 29) + "…" === n.label);
       const agentFor = (n) => (taskFor(n).agents || []).find((a) => nameMatches(a.name, n) && a.role === n.role) || {};
       const waveFor = (n) => waves.find((w) => w.id === n.wave) || {};
+      const waveStartFor = (wave) => wave.start == null ? intro * 0.45 : Math.max(intro * 0.45, wave.start - 400);
       const startFor = (n) => {
         if (n.kind === "intent" || n.kind === "main") return 0;
         if (n.kind === "plan") return intro * 0.2;
-        if (n.kind === "wave" || n.kind === "noop") return waveFor(n).start == null ? intro * 0.45 : Math.max(intro * 0.45, waveFor(n).start - 400);
+        if (n.kind === "wave" || n.kind === "noop") return waveStartFor(waveFor(n));
         if (n.kind === "chip") return taskFor(n).start == null ? 0 : taskFor(n).start;
-        if (n.kind === "task" || n.kind === "merge") return taskFor(n).start;
+        if (n.kind === "task" || n.kind === "merge") {
+          const start = taskFor(n).start;
+          return start == null ? waveStartFor(waveFor(n)) : start;
+        }
         if (n.kind === "agent") return agentFor(n).start;
         return timeline.rail && timeline.rail.at != null ? timeline.rail.at : null;
       };
