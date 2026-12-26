@@ -20,7 +20,7 @@ import yaml
 #: Maximum bytes read from the tail of a task job log.
 MAX_LOG_BYTES = 200 * 1024
 #: Maximum number of newest job folders whose metadata is examined.
-MAX_JOBS = 500
+MAX_JOBS = 5000
 #: Maximum bytes read from the head of a queue run log.
 RUN_LOG_BYTES = 8 * 1024 * 1024
 #: Maximum number of newest queue-run job logs inspected for inline tickets.
