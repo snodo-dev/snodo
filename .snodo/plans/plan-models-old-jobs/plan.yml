@@ -1,0 +1,16 @@
+intent: Older plans keep their validator model names in the plan view, and selector
+  lines with the sampled flag show their model in the plan detail.
+intent_ref: int_22e562
+name: plan-models-old-jobs
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_selector_line_sampled_flag
+  - 1.2_plan_detail_models_reach_old_jobs
+  - 1.3_plan_graph_models_reach_old_jobs
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog

@@ -1,0 +1,33 @@
+{
+  "tasks": {
+    "1.1_selector_line_sampled_flag": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9a69600e3eaf52f4"
+    },
+    "1.2_plan_detail_models_reach_old_jobs": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "81ac53bbebdd93ef"
+    },
+    "1.3_plan_graph_models_reach_old_jobs": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "80250e44de028371"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "44f8bc796194d972"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-models-old-jobs/integration",
+    "base_sha": "adcfd4466df741db63250f76c064ab1755529909",
+    "base_branch": "main"
+  }
+}
