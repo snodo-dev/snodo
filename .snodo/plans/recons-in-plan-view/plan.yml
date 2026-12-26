@@ -1,0 +1,25 @@
+intent: 'The plan view shows the recons that fed a plan: small recon nodes before
+  wave 1 in the local dashboard and the cloud view, from an optional recons list in
+  the plan detail, sent under cloud interface 13.'
+intent_ref: int_5b8b51
+name: recons-in-plan-view
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_plan_recons_reader
+  - 1.2_layout_recon_nodes
+  - 1.3_render_recon_nodes
+  - 1.4_types_and_legend_recons
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_plan_detail_recons_key
+  - 2.2_interface_v13
+  - 2.3_emit_recons_gate
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog

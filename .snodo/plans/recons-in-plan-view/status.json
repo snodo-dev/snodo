@@ -1,0 +1,57 @@
+{
+  "tasks": {
+    "1.1_plan_recons_reader": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7569724c35cff1d4"
+    },
+    "1.2_layout_recon_nodes": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9c970c77ad511ff6"
+    },
+    "1.3_render_recon_nodes": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e47b48ec2f470ab1"
+    },
+    "1.4_types_and_legend_recons": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "62ce8eef6674bf2b"
+    },
+    "2.1_plan_detail_recons_key": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5f0a3cce12f35668"
+    },
+    "2.2_interface_v13": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "67fcc5e04c341963"
+    },
+    "2.3_emit_recons_gate": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "783908045f226837"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "08d4fb9837d6aac2"
+    }
+  },
+  "integration": {
+    "branch": "plan/recons-in-plan-view/integration",
+    "base_sha": "24a2bdfdf196728f9afbd40ddaa30e1a4c1f1bc4",
+    "base_branch": "main"
+  }
+}
