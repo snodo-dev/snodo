@@ -31,7 +31,7 @@
       "spec_hash": "5f0a3cce12f35668"
     },
     "2.2_interface_v13": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1c0102b520d70685"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/recons-in-plan-view/integration",
-    "base_sha": "30d290949521001af23b9348fe7289fc190bd5ce",
+    "base_sha": "9fdaa9d906fc7dc2eb8da8abf361ea86fb33d98e",
     "base_branch": "main"
   }
 }
