@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "1.1_audit_archive_listing": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d6ce664e7ddc3347"
+    },
+    "1.2_plan_view_unknown_start_visible": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cb23e26d8aecac75"
+    },
+    "2.1_plan_events_read_archives": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3bfb5650e4bdaf0f"
+    },
+    "2.2_graph_delivery_read_archives": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c28279c13e2d4532"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "347ca9743e3b9040"
+    }
+  },
+  "integration": {
+    "branch": "plan/audit-archive-readers/integration",
+    "base_sha": "c0276949aa8563ad0d81c59d374072505cf0396a",
+    "base_branch": "main"
+  }
+}

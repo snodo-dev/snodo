@@ -1,0 +1,22 @@
+intent: 'Finished plans keep drawing correctly after the audit log rotates: the plan
+  events reader and the cloud graph delivery reader also consult the newest rotated
+  archives with bounded work, and the plan view keeps tasks with no known start visible.'
+intent_ref: int_ed4e00
+name: audit-archive-readers
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_audit_archive_listing
+  - 1.2_plan_view_unknown_start_visible
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_plan_events_read_archives
+  - 2.2_graph_delivery_read_archives
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
