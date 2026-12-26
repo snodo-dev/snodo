@@ -58,6 +58,19 @@ type PlanStage = {
   [key: string]: unknown;
 };
 
+/** A reconciled commit inferred from timing. */
+export interface PlanRecon {
+  recon_id: string;
+  created_at?: number;
+  completed_at?: number | null;
+  status?: "running" | "complete" | "failed";
+  agent_count?: number;
+  succeeded_agents?: number;
+  failed_agents?: number;
+  inferred?: boolean;
+  [key: string]: unknown;
+}
+
 /** Plan detail data. Known keys are optional and extra keys are preserved. */
 export interface PlanDetail {
   name?: string;
@@ -85,6 +98,7 @@ export interface PlanDetail {
     [key: string]: unknown;
   };
   links?: PlanLinks;
+  recons?: PlanRecon[];
   run_window?: {
     start?: number | null;
     end?: number | null;

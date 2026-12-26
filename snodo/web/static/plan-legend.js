@@ -14,6 +14,7 @@
     ["validator: acceptance", "validator-acceptance", "circle"],
     ["merge point", "merge", "diamond"],
     ["integration branch", "integration", "box"],
+    ["recon (inferred from timing)", "merge", "box"],
     ["linked message", "link-message", "box", "#476e61"],
     ["linked plan (other project)", "link-plan", "box", "#795b46"],
     ["main", "main", "line"],
