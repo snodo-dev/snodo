@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 
 MAX_LOG_BYTES = 200 * 1024
-MAX_JOBS = 500
+MAX_JOBS = 5000
 _SECRET = re.compile(
     r"(?i)\b(?:sndo_|sk-|ghp_)[a-z0-9_\-]+|\bAKIA[A-Z0-9]{16}\b"
     r"|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"
