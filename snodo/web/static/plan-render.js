@@ -30,6 +30,8 @@
   ]);
   const agentColor = (n) => n.role === "validator" ?
     validatorColors.get(n.category) || "var(--plan-validator-other, #625b70)" : nodeColor(n);
+  const reconColor = (n) => (Number(n.failed_agents) || 0) > 0 || n.status === "failed" ?
+    colors.fail : colors.merge;
   const outcomeColor = (outcome, fallback) => {
     if (["pass", "passed", "success", "completed", "done"].includes(outcome)) return colors.pass;
     if (["warn", "warning"].includes(outcome)) return colors.warn;
@@ -145,7 +147,7 @@
           if (options.onSelectStage) options.onSelectStage(stageFor(n));
         }
       });
-    const boxes = node.filter((n) => !["agent", "merge", "main", "chip"].includes(n.kind));
+    const boxes = node.filter((n) => !["agent", "merge", "main", "chip", "recon"].includes(n.kind));
     boxes.append("rect").attr("x", (n) => -boxWidth(n) / 2).attr("y", -17).attr("width", boxWidth).attr("height", 34)
       .attr("rx", 9).attr("fill", colors.surface).attr("stroke", nodeColor)
       .attr("stroke-width", (n) => n.selected ? 3 : 1.5)
@@ -161,6 +163,14 @@
       .attr("fill", colors.pass).attr("font-size", 10).text("✓");
     chips.append("text").attr("x", (n) => -boxWidth(n) / 2 + 23).attr("y", 4)
       .attr("fill", colors.text).attr("font-size", 10).text((n) => n.label);
+    const recons = node.filter((n) => n.kind === "recon");
+    recons.append("rect").attr("x", -10).attr("y", -10).attr("width", 20).attr("height", 20)
+      .attr("rx", 5).attr("fill", colors.surface).attr("stroke", reconColor)
+      .attr("stroke-width", 1.5)
+      .attr("stroke-dasharray", (n) => n.status === "running" ? "5 4" : null);
+    recons.append("text").attr("text-anchor", "middle").attr("y", 4)
+      .attr("fill", colors.text).attr("font-size", 10).text("R");
+    recons.append("title").text((n) => n.title == null ? "" : n.title);
     const agents = node.filter((n) => n.kind === "agent");
     agents.append("circle").attr("class", "agent-body").attr("r", 12).attr("fill", colors.surface).attr("stroke", agentColor).attr("stroke-width", 2);
     agents.append("path").attr("class", "progress").attr("fill", agentColor);
@@ -196,7 +206,7 @@
       const waveFor = (n) => waves.find((w) => w.id === n.wave) || {};
       const waveStartFor = (wave) => wave.start == null ? intro * 0.45 : Math.max(intro * 0.45, wave.start - 400);
       const startFor = (n) => {
-        if (n.kind === "intent" || n.kind === "main") return 0;
+        if (n.kind === "intent" || n.kind === "main" || n.kind === "recon") return 0;
         if (n.kind === "plan") return intro * 0.2;
         if (n.kind === "wave" || n.kind === "noop") return waveStartFor(waveFor(n));
         if (n.kind === "chip") return taskFor(n).start == null ? 0 : taskFor(n).start;
