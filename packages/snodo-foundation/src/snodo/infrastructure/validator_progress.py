@@ -18,6 +18,7 @@ class ValidatorProgress(TypedDict):
 _SELECTED = re.compile(
     r"^\s+(?P<id>[^:]+): model selected (?P<model>\S+) "
     r"\(decided_by=(?P<decided_by>[^,)]*)"
+    r"(?:, sampled=true)?"
     r"(?:, p=(?P<probability>[0-9]+(?:\.[0-9]+)?))?"
     r"(?:, runner_up=(?P<runner_up>[^ ]+) \(p=[0-9]+(?:\.[0-9]+)?\))?\)$"
 )
