@@ -14,7 +14,7 @@ def test_cloud_schema_validates_real_snapshot_and_event_batch():
 
     assert result.exit_code == 0
     publication = json.loads(result.stdout)
-    assert publication["interface_version"] == 12
+    assert publication["interface_version"] == 13
 
     payloads = publication["payloads"]
     batch = {
@@ -279,7 +279,7 @@ def test_cloud_schema_lists_versions_8_to_10_and_current_ingest_is_v10():
     assert "PlanDetailData" in publication["payloads"]["cloud_ingest"]["$defs"]
 
 
-def test_cloud_schema_lists_versions_5_to_12_and_current_ingest_is_v11():
+def test_cloud_schema_lists_versions_5_to_13_and_current_ingest_is_v11():
     from pydantic import TypeAdapter
 
     from snodo.infrastructure.cloud_liveness import LivenessSnapshot, LivenessSnapshotV6
@@ -296,13 +296,16 @@ def test_cloud_schema_lists_versions_5_to_12_and_current_ingest_is_v11():
 
     publication = json.loads(CliRunner().invoke(app, ["schema", "--json"]).stdout)
     by_version = publication["payloads_by_version"]
-    assert {"5", "6", "7", "8", "9", "10", "11", "12"} <= set(by_version)
+    assert {"5", "6", "7", "8", "9", "10", "11", "12", "13"} <= set(by_version)
+    assert {"12", "13"} <= set(by_version)
     current_ingest = publication["payloads"]["cloud_ingest"]
     assert current_ingest == by_version["11"]["cloud_ingest"]
     assert current_ingest == by_version["12"]["cloud_ingest"]
+    assert current_ingest == by_version["13"]["cloud_ingest"]
     assert current_ingest == TypeAdapter(AuditIngestBatchV11).json_schema()
     current_liveness = publication["payloads"]["cloud_liveness"]
     assert current_liveness == by_version["12"]["cloud_liveness"]
+    assert current_liveness == by_version["13"]["cloud_liveness"]
     assert current_liveness == TypeAdapter(LivenessSnapshotV12).json_schema()
 
     expected_models = {
@@ -318,6 +321,8 @@ def test_cloud_schema_lists_versions_5_to_12_and_current_ingest_is_v11():
     assert by_version["10"]["cloud_ingest"] == TypeAdapter(AuditIngestBatchV10).json_schema()
     assert "PlanGraphData" in by_version["10"]["cloud_ingest"]["$defs"]
     assert by_version["11"]["cloud_ingest"] == TypeAdapter(AuditIngestBatchV11).json_schema()
+    assert by_version["13"]["cloud_ingest"] == TypeAdapter(AuditIngestBatchV11).json_schema()
+    assert by_version["13"]["cloud_liveness"] == TypeAdapter(LivenessSnapshotV12).json_schema()
     assert "PlanDetailData" in by_version["11"]["cloud_ingest"]["$defs"]
     assert "PlanGraphData" in publication["payloads"]["cloud_ingest"]["$defs"]
     assert "PlanDetailData" in publication["payloads"]["cloud_ingest"]["$defs"]

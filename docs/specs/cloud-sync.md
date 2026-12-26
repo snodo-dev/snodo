@@ -65,7 +65,7 @@ The successful lease-mint response also advertises the highest accepted
 `interface_version`. Missing or invalid values mean v5. Snodo sends event
 types, event data, liveness sections and live spec references introduced in a
 version only under a lease that advertises that version or later; the current
-interface contract is v12. Until then, unchanged compatible events are sent;
+interface contract is v13. Until then, unchanged compatible events are sent;
 the cursor stops before the first event or data that needs a later version and
 its chain suffix is retried after a later mint. Data is never stripped from a
 hash-chained event. snodo-cloud advertises a version only after its ingest and
@@ -467,6 +467,19 @@ event types and ingest batch stay at interface 11. The liveness wire never
 carries prompts, log text, absolute paths or secrets. The decision is
 recorded in
 [ADR 075](../decisions/075-liveness-join-keys-at-interface-12.md).
+
+### Interface v13 — plan detail recons
+
+Under a lease advertising v13 or later, the plan detail event's `detail`
+object may carry an optional `recons` list, sent only under a lease that
+advertises 13 or later; older leases omit it. Each item has `recon_id`,
+`created_at`, `completed_at` (null while running), `status`, `agent_count`,
+`succeeded_agents`, `failed_agents` and `inferred` (always true, because the
+recon is linked to the plan by time window). Items never carry the query,
+paths, agent names or results; at most 20 items are included. The detail
+content is built and redacted by the payload builder; this contract transports
+the list only. The ingest batch stays at interface 11 and the liveness shape
+at interface 12.
 
 ## What is in `data`
 
