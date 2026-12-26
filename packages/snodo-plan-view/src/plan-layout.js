@@ -12,7 +12,7 @@
 
   // Geometry contract for box labels; renderers should use the supplied w.
   const boxWidth = (name) => Math.max(90, Math.min(210, name.length * 6.2 + 24));
-  const boxKinds = new Set(["intent", "plan", "wave", "task", "chip", "noop", "integration"]);
+  const boxKinds = new Set(["intent", "plan", "wave", "task", "chip", "noop", "integration", "recon"]);
 
   function duration(run) {
     if (!run || !Number.isFinite(run.started_at) || !Number.isFinite(run.completed_at)) return "";
@@ -42,16 +42,47 @@
     const intentName = text(detail.intent_text, text(detail.intent, "Intent"));
     const siblings = list(detail.siblings && detail.siblings.siblings)
       .filter((sibling) => sibling && typeof sibling.name === "string" && sibling.name !== planName);
+    const reconStamp = (item) => Number.isFinite(item.created_at) ? item.created_at : Number.MAX_SAFE_INTEGER;
+    const recons = list(detail.recons)
+      .filter((item) => object(item) && typeof item.recon_id === "string" && item.recon_id)
+      .slice()
+      .sort((a, b) => reconStamp(a) - reconStamp(b))
+      .slice(0, 20);
     const planWidth = Math.max(boxWidth(label(planName)), ...siblings.map((s) => boxWidth(label(s.name))));
     const intentWidth = boxWidth(label(intentName));
     const intentX = 30 + intentWidth / 2;
-    const planX = 30 + intentWidth + 24 + planWidth / 2;
+    const reconWidth = 64;
+    const reconGap = 24;
+    const reconShift = recons.length ? reconWidth + reconGap : 0;
+    const planX = 30 + intentWidth + 24 + reconShift + planWidth / 2;
     const leftHeight = (siblings.length + 1) * 48;
     const centerY = 40 + leftHeight / 2 - 24;
     const intent = add("intent", "intent", intentX, centerY, intentName);
     const plan = add("plan", "plan", planX, centerY, planName,
       { planName, selected: true, clickable: false, stage: { kind: "plan", ref: planName } });
-    connect(intent, plan, "flow");
+    let previousPlanStep = intent;
+    recons.forEach((item, index) => {
+      const status = text(item.status, "unknown");
+      const count = (value) => Number.isFinite(value) ? value : 0;
+      const succeeded = count(item.succeeded_agents);
+      const agents = count(item.agent_count);
+      const failed = count(item.failed_agents);
+      const title = "recon " + item.recon_id + " · " + status + " · " +
+        succeeded + " of " + agents + " agents ok" + (item.inferred ? " · inferred" : "");
+      const recon = add("recon-" + index, "recon",
+        30 + intentWidth + reconGap + reconWidth / 2, 40 + index * 44, "recon", {
+          w: reconWidth,
+          title,
+          recon_id: item.recon_id,
+          status,
+          started_at: item.created_at === undefined ? null : item.created_at,
+          completed_at: item.completed_at === undefined ? null : item.completed_at,
+          failed_agents: failed
+        });
+      connect(previousPlanStep, recon, "flow");
+      previousPlanStep = recon;
+    });
+    connect(previousPlanStep, plan, "flow");
     siblings.forEach((sibling, index) => {
       const id = add("sibling-" + index, "plan", planX, 40 + (index + 1) * 48, sibling.name,
         { planName: sibling.name, selected: false, clickable: true });
@@ -66,7 +97,8 @@
       task && (task.status === "in_progress" || task.status === "running"));
     let previous = [plan];
     let nextX = planX + planWidth / 2 + 40;
-    let bottom = Math.max(57, 40 + siblings.length * 48 + 17);
+    let bottom = Math.max(57, 40 + siblings.length * 48 + 17,
+      recons.length ? 40 + (recons.length - 1) * 44 + 17 : 0);
     waves.forEach((wave, wi) => {
       wave = wave && typeof wave === "object" ? wave : {};
       const waveId = wave.id == null ? wi + 1 : wave.id;
