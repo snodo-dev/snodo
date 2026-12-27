@@ -1,0 +1,33 @@
+{
+  "tasks": {
+    "1.1_notion_first_sync_walkthrough": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "46e7ef3a6ddce758"
+    },
+    "1.2_linear_first_sync_walkthrough": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fe85e613ec430d44"
+    },
+    "1.3_jira_clipboard_credential": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d711f7dea84cb62d"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c49bb3901d06a2fd"
+    }
+  },
+  "integration": {
+    "branch": "plan/tracker-first-sync-docs/integration",
+    "base_sha": "d8a6f168e9d0e21b4d46c9f523a60b66d4adb058",
+    "base_branch": "main"
+  }
+}
