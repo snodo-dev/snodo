@@ -93,8 +93,8 @@ class PlanToolHandler:
             "warnings": list(result.warnings),
         }
 
-    def _task_statuses(self, plan_name: str) -> Dict[str, str]:
-        """Per-task status map read from the plan's status.json (source of truth)."""
+    def _task_entries(self, plan_name: str) -> Dict[str, Any]:
+        """Per-task entry map read from the plan's status.json (source of truth)."""
         status_file = self._planner.plans_dir / plan_name / "status.json"
         if not status_file.exists():
             return {}
@@ -107,8 +107,12 @@ class PlanToolHandler:
         tasks = data.get("tasks", {})
         if not isinstance(tasks, dict):
             return {}
+        return dict(tasks)
+
+    def _task_statuses(self, plan_name: str) -> Dict[str, str]:
+        """Per-task status map read from the plan's status.json (source of truth)."""
         statuses: Dict[str, str] = {}
-        for tid, entry in tasks.items():
+        for tid, entry in self._task_entries(plan_name).items():
             if isinstance(entry, dict):
                 statuses[tid] = str(entry.get("status", "pending"))
             else:
@@ -190,11 +194,12 @@ class PlanToolHandler:
     def _run_summary(self, plan_name: str, plan_data: dict) -> dict:
         """Return the compact persisted summary for the latest plan run."""
         from snodo.jobs import JobManager, index_plan_jobs
-        from snodo.run_statistics import summarize_task
+        from snodo.run_statistics import apply_hand_record, summarize_task
 
         run_job_id, task_jobs = index_plan_jobs(str(self._planner.project_root), plan_name)
         task_ids = [task for wave in plan_data.get("waves", [])
                     for task in wave.get("tasks", [])]
+        plan_entries = self._task_entries(plan_name)
         manager = JobManager(str(self._planner.project_root))
         tasks = []
         for task_id in task_ids:
@@ -217,7 +222,9 @@ class PlanToolHandler:
                 pass
             if state.get("duration_seconds") is None and job:
                 state["duration_seconds"] = job.get("duration_seconds")
-            outcome = summarize_task(task_id, state)
+            outcome = apply_hand_record(
+                summarize_task(task_id, state), plan_entries.get(task_id),
+            )
             tasks.append({
                 "task_id": outcome.task_id,
                 "outcome": outcome.outcome,
