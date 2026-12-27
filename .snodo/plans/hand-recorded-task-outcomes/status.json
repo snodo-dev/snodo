@@ -13,13 +13,13 @@
       "spec_hash": "b9b494926e0ff5a0"
     },
     "2.1_get_plan_run_summary_hand_recorded": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "46c2ad66c15246d6"
     },
     "2.2_plan_status_summary_hand_recorded": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "2c52758a38811849"
@@ -33,7 +33,7 @@
   },
   "integration": {
     "branch": "plan/hand-recorded-task-outcomes/integration",
-    "base_sha": "69f341602745373000dacb6a86b518a5e9af507c",
+    "base_sha": "f63a1c0be7f38d123e963941f5ba7d462c0164e8",
     "base_branch": "main"
   }
 }
