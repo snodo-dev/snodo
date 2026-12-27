@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| 0.40.x | ✅ |
-| < 0.40 | ❌ |
+| 0.41.x | ✅ |
+| < 0.41 | ❌ |
 
 snodo is pre-1.0 and ships frequent patch releases. Only the latest
 minor series receives security fixes; upgrade to the current release
