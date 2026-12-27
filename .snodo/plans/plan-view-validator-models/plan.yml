@@ -1,0 +1,25 @@
+intent: 'Every validator that ran for a task shows a model in the plan view, locally
+  and in the cloud: the quality test run shows the label "no model (tests)", validators
+  without a usage record (wave-scope architecture, cached meta-spec) show the model
+  recorded in the task''s validate audit event, and protocol-adherence calls are recorded
+  under their own validator name.'
+intent_ref: int_498521
+name: plan-view-validator-models
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_validator_model_fallback
+  - 1.2_delivery_event_models
+  - 1.3_protocol_adherence_role
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_plan_graph_models
+  - 2.2_plan_detail_models
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
