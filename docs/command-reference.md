@@ -464,6 +464,10 @@ Managed tunnels configured with `--auth service-token` expose the saved Access p
 
 Record and inspect local operator intents: `snodo intent record <text> [--issue ISSUE] [--supersedes ID]`, `snodo intent show <id>` (which also lists the plans that name the intent), and `snodo intent list`. Each command accepts `--json`.
 
+`snodo intent pull [--source SELECTOR] [--dry-run] [--limit N] [--json]` pulls open items from the intent sources configured for the project into local intent records. Every enabled `intent_sources` target runs unless a repeatable `--source` selects a plugin (all its targets) or `plugin:name` (one named target), like `--tracker` on `snodo tracker sync`. `--limit` is the maximum number of open items fetched per target, an integer from 1 to 100 (default 50).
+
+Human-readable output reports one block per target with counts of recorded, superseded, unchanged, and failed items, followed by the ids recorded or superseded with their first line of text and any failures. `--dry-run` reports the counts and says that nothing was written: no intent records are created. The exit status is 0 on success and 1 when any target fails or no target can run, with an error that says to configure an intent_sources target in `integrations.yml` and install a plugin with `snodo plugin install`. `--json` emits `snodo.intent.pull.v1` with `schema`, `ok`, `dry_run`, and per-target `results` (or `schema`, `ok`, and `error` for a whole-command error); see [machine interface](machine-interface.md).
+
 `snodo models shadow-report [--activity <name>]` summarizes Jev/scorer agreement. Omitting `--activity` reports all recorded activities; specifying it reports only that activity. Add `--json` for the `snodo.models.shadow-report.v1` report, whose top-level fields describe `recon` and whose `activities` array contains each recorded activity when no filter is supplied.
 
 
