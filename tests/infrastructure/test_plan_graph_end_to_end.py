@@ -396,7 +396,7 @@ def test_builds_expected_graph_from_realistic_project(project):
     assert by_id["quality"] == {
         "id": "quality",
         "category": "quality",
-        "model": "anthropic/claude-sonnet-4",
+        "model": "no model (tests)",
         "decided_by": "default",
         "probability": None,
         "outcome": "warn",

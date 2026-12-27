@@ -18,7 +18,7 @@ from typing import Any
 
 import yaml
 
-from snodo.infrastructure import plan_graph_delivery, plan_graph_validators
+from snodo.infrastructure import plan_graph_delivery, plan_graph_validators, validator_model_fallback
 
 GRAPH_VERSION = 1
 MAX_INTENT_CHARS = 2_000
@@ -299,7 +299,34 @@ def _task_status(entry: Any) -> str:
     return "pending"
 
 
-def _normalize_validators(raw: Any, outcomes: dict) -> list[dict]:
+def _validator_type(validator_types: Any, validator_id: Any) -> str | None:
+    if not isinstance(validator_types, dict) or not isinstance(validator_id, str):
+        return None
+    value = validator_types.get(validator_id)
+    return value if isinstance(value, str) else None
+
+
+def _validator_model_label(
+    validator_id: Any,
+    validator_type: str | None,
+    usage_model: Any,
+    event_models: Any,
+) -> str | None:
+    if validator_type != "quality" and isinstance(usage_model, str) and usage_model:
+        return usage_model
+    return validator_model_fallback.validator_model_label(
+        validator_id,
+        validator_type,
+        event_models if isinstance(event_models, dict) else {},
+    )
+
+
+def _normalize_validators(
+    raw: Any,
+    outcomes: dict,
+    validator_types: Any = None,
+    event_models: Any = None,
+) -> list[dict]:
     entries: list[dict] = []
     seen: set = set()
     if isinstance(raw, list):
@@ -308,10 +335,16 @@ def _normalize_validators(raw: Any, outcomes: dict) -> list[dict]:
                 continue
             validator_id = item.get("id") if item.get("id") is not None else item.get("validator_id")
             outcome = outcomes.get(validator_id, item.get("outcome")) if validator_id in outcomes else item.get("outcome")
+            validator_type = _validator_type(validator_types, validator_id)
+            category = item.get("category")
+            if category is None:
+                category = validator_type
             entries.append({
                 "id": validator_id,
-                "category": item.get("category"),
-                "model": item.get("model"),
+                "category": category,
+                "model": _validator_model_label(
+                    validator_id, validator_type, item.get("model"), event_models
+                ),
                 "decided_by": item.get("decided_by"),
                 "probability": item.get("probability"),
                 "outcome": outcome,
@@ -321,14 +354,34 @@ def _normalize_validators(raw: Any, outcomes: dict) -> list[dict]:
     for validator_id, outcome in outcomes.items():
         if validator_id in seen:
             continue
+        validator_type = _validator_type(validator_types, validator_id)
         entries.append({
             "id": validator_id,
-            "category": None,
-            "model": None,
+            "category": validator_type,
+            "model": _validator_model_label(
+                validator_id, validator_type, None, event_models
+            ),
             "decided_by": None,
             "probability": None,
             "outcome": outcome,
         })
+        seen.add(validator_id)
+    if isinstance(event_models, dict):
+        for validator_id in event_models:
+            if validator_id in seen:
+                continue
+            validator_type = _validator_type(validator_types, validator_id)
+            entries.append({
+                "id": validator_id,
+                "category": validator_type,
+                "model": _validator_model_label(
+                    validator_id, validator_type, None, event_models
+                ),
+                "decided_by": None,
+                "probability": None,
+                "outcome": None,
+            })
+            seen.add(validator_id)
     return entries
 
 
@@ -349,16 +402,34 @@ def _build_task(project: Path, project_root: Any, plan_dir: Path, plan_name: str
         job_id, raw_validators = validators_result
     except Exception:
         job_id, raw_validators = None, []
+    delivery_failed = False
     try:
         delivery = delivery_for_task(project_root, plan_name, task_ref)
     except Exception:
         delivery = {}
+        delivery_failed = True
     if not isinstance(delivery, dict):
         delivery = {}
+        delivery_failed = True
     outcomes = delivery.get("outcomes")
     if not isinstance(outcomes, dict):
         outcomes = {}
-    validators = _normalize_validators(raw_validators, outcomes)
+    event_models = delivery.get("models")
+    if not isinstance(event_models, dict):
+        event_models = {}
+    protocol_types = None
+    try:
+        candidate_types = validator_model_fallback.protocol_validator_types(project_root)
+        if isinstance(candidate_types, dict):
+            protocol_types = candidate_types
+    except Exception:
+        protocol_types = None
+    if delivery_failed or protocol_types is None:
+        validators = _normalize_validators(raw_validators, outcomes)
+    else:
+        validators = _normalize_validators(
+            raw_validators, outcomes, protocol_types, event_models
+        )
     return {
         "task_ref": task_ref,
         "title": _title_from_spec(spec),
