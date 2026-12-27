@@ -50,6 +50,8 @@ class ProtocolAdherenceValidator(ValidatorBase):
         self._completion_fn = completion_fn
         self.model = model
         self.completion_tokens = _DEFAULT_MAX_TOKENS
+        self._job_id: str = ""
+        self._task_id: str = ""
 
     @classmethod
     def registered_type(cls) -> str:
@@ -72,6 +74,8 @@ class ProtocolAdherenceValidator(ValidatorBase):
             self._completion_fn = context.completion_fn
         if context.model:
             self.model = context.model
+        self._job_id = getattr(context, "job_id", "") or ""
+        self._task_id = getattr(context, "task_id", "") or ""
         ctx_tokens = getattr(context, "max_tokens", None)
         if ctx_tokens is not None:
             self.completion_tokens = ctx_tokens
@@ -284,6 +288,11 @@ class ProtocolAdherenceValidator(ValidatorBase):
             messages=[{"role": "user", "content": prompt}],
             temperature=0.0,
             max_tokens=self.completion_tokens,
+            metadata={
+                "job_id": self._job_id or "unknown",
+                "task_id": self._task_id or "unknown",
+                "role": f"validator:{self.validator_spec.validator_id}",
+            },
         )
         return response.choices[0].message.content
 
@@ -301,6 +310,11 @@ class ProtocolAdherenceValidator(ValidatorBase):
             temperature=0.0,
             max_tokens=self.completion_tokens,
             response_format=ValidatorResult,
+            metadata={
+                "job_id": self._job_id or "unknown",
+                "task_id": self._task_id or "unknown",
+                "role": f"validator:{self.validator_spec.validator_id}",
+            },
         )
         content = response.choices[0].message.content
         result = ValidatorResult.model_validate_json(content)
