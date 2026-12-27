@@ -422,7 +422,7 @@ With `execution.delivery: change_request`, Snodo pushes the task branch and then
 
 Installable plugins use the distribution naming pattern `snodo-<kind>-<name>`, where the kind identifies the extension point (for example, `provider` for `snodo.providers` and `validator-tool` for `snodo.validator_tools`). The entry-point name is the plugin's short name; it need not match the module or distribution suffix in every plugin type.
 
-Snodo's plugin catalogue records each plugin's short name, distribution, entry-point group, description, and whether it is bundled. It currently lists GitHub (`snodo-provider-github`, bundled), GitLab (`snodo-provider-gitlab`), and Jev (`snodo-validator-tool-jev`). The catalogue is available to CLI and installer code through `snodo.tools.plugin_catalogue`; it describes available packages and does not install them.
+Snodo's plugin catalogue records each plugin's short name, distribution, entry-point group, description, and whether it is bundled. It currently lists GitHub (`snodo-provider-github`, bundled), GitLab (`snodo-provider-gitlab`), the [Jira](jira-tracker.md) (`snodo-tracker-jira`), [Notion](notion-tracker.md) (`snodo-tracker-notion`), and [Linear](linear-tracker.md) (`snodo-tracker-linear`) tracker plugins, and Jev (`snodo-validator-tool-jev`). The catalogue is available to CLI and installer code through `snodo.tools.plugin_catalogue`; it describes available packages and does not install them.
 
 ### Shipped providers
 
@@ -489,7 +489,7 @@ errors or other returned diagnostics.
 
 ### Registration and verification
 
-MCP clients can inspect configured integrations with `integration_list` and run supported operations with `integration_run`. Mode capabilities `edit`, `review`, and `read` grant `integration_list`; `plan` and `queue` grant `integration_run`. For example, a mode with `tools: [read, plan]` lets its orchestrator list integrations and run a tracker sync. Sync runs only when someone or an orchestrator asks for it; see the [Jira tracker setup guide](jira-tracker.md). For tracker sync, omit target selectors to run every enabled tracker, or pass `plugin` / `plugin:name` selectors to choose targets. Each target has an independent result, and `dry_run=true` writes no mappings.
+MCP clients can inspect configured integrations with `integration_list` and run supported operations with `integration_run`. Mode capabilities `edit`, `review`, and `read` grant `integration_list`; `plan` and `queue` grant `integration_run`. For example, a mode with `tools: [read, plan]` lets its orchestrator list integrations and run a tracker sync. Sync runs only when someone or an orchestrator asks for it; see the [Jira tracker setup guide](jira-tracker.md), the [Notion tracker setup guide](notion-tracker.md), and the [Linear tracker setup guide](linear-tracker.md). For tracker sync, omit target selectors to run every enabled tracker, or pass `plugin` / `plugin:name` selectors to choose targets. Each target has an independent result, and `dry_run=true` writes no mappings.
 
 Register the tracker class in the `snodo.trackers` entry-point group:
 
