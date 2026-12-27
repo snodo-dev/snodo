@@ -79,19 +79,19 @@
       "spec_hash": "9196093f10550e64"
     },
     "4.1_github_pull_end_to_end_test": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ad0e1a1f1187ee34"
     },
     "4.2_github_issues_source_page": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3730e506d7ae232f"
     },
     "4.3_categories_spec_and_extending": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "75c98f97fab59cb4"
@@ -100,7 +100,7 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "7ca4631f7b86fbb3"
+      "spec_hash": "ef177e7a3f25a222"
     },
     "5.1_docs_navigation_github_issues": {
       "status": "pending",
@@ -123,7 +123,7 @@
   },
   "integration": {
     "branch": "plan/intent-sources/integration",
-    "base_sha": "128b45580469e29df9f7a60f5db01c6f948a8ca8",
+    "base_sha": "90d22033c560dd9a3de14d9f723f995ddceb1a59",
     "base_branch": "main"
   }
 }
