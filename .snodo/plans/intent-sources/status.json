@@ -55,25 +55,25 @@
       "spec_hash": "7f870f6ec24c77eb"
     },
     "3.1_mcp_integration_run_pull": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "4871b9507b8d8845"
     },
     "3.2_cli_intent_pull": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "7657f6628c9c3476"
     },
     "3.3_github_source_class": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3828e919f59f3fc1"
     },
     "3.4_catalogue_entry_github_issues": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9196093f10550e64"
@@ -123,7 +123,7 @@
   },
   "integration": {
     "branch": "plan/intent-sources/integration",
-    "base_sha": "13827bdb74eee0b527731083af2de002899cc3f5",
+    "base_sha": "128b45580469e29df9f7a60f5db01c6f948a8ca8",
     "base_branch": "main"
   }
 }
