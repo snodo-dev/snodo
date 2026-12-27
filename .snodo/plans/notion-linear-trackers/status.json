@@ -31,25 +31,25 @@
       "spec_hash": "017a6317ea9116e8"
     },
     "3.1_notion_tracker": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "4d2451183fdfbc9b"
     },
     "3.2_linear_settings": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f1845e29f4d3c8bd"
     },
     "3.3_linear_client": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6de3095df5af81fc"
     },
     "3.4_catalogue_entries": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "51ab0ecd86caac38"
@@ -105,7 +105,7 @@
   },
   "integration": {
     "branch": "plan/notion-linear-trackers/integration",
-    "base_sha": "ee22561ba8110d1a0d9294e6b6e3f110114daec1",
+    "base_sha": "11480c29e3be2bcfa95d01456884c9d7b7a8c4d9",
     "base_branch": "main"
   }
 }
