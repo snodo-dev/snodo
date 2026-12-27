@@ -19,7 +19,7 @@
       "spec_hash": "d711f7dea84cb62d"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c49bb3901d06a2fd"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/tracker-first-sync-docs/integration",
-    "base_sha": "d8a6f168e9d0e21b4d46c9f523a60b66d4adb058",
+    "base_sha": "a9a2cd327f5bef3bd5dc52d3c9622b40fe64191e",
     "base_branch": "main"
   }
 }
