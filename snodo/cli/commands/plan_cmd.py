@@ -475,9 +475,17 @@ def _plan_run_summary(planner, name: str, plan_data: Any, json_output: bool) -> 
     """Report metrics from the latest persisted run for a plan."""
     from snodo.cli.json_output import emit_json, schema_name
     from snodo.jobs import JobManager, index_plan_jobs
-    from snodo.run_statistics import summarize_task
+    from snodo.run_statistics import apply_hand_record, summarize_task
 
     project_root = Path(planner.project_root)
+    plan_status_path = project_root / ".snodo" / "plans" / name / "status.json"
+    plan_tasks: dict[str, Any] = {}
+    try:
+        plan_status = json.loads(plan_status_path.read_text())
+        if isinstance(plan_status, dict) and isinstance(plan_status.get("tasks"), dict):
+            plan_tasks = plan_status["tasks"]
+    except (OSError, json.JSONDecodeError):
+        pass
     plan_job_id, task_jobs = index_plan_jobs(str(project_root), name)
     if not plan_job_id:
         payload = {"schema": schema_name("plan_run_summary"), "plan": name, "run_job_id": None,
@@ -505,7 +513,9 @@ def _plan_run_summary(planner, name: str, plan_data: Any, json_output: bool) -> 
             pass
         if state.get("duration_seconds") is None and job:
             state["duration_seconds"] = job.get("duration_seconds")
-        summaries.append(summarize_task(task_id, state).__dict__)
+        outcome = summarize_task(task_id, state)
+        outcome = apply_hand_record(outcome, plan_tasks.get(task_id))
+        summaries.append(outcome.__dict__)
     costs = [item["cost_usd"] for item in summaries if item["cost_usd"] is not None]
     totals = {
         "attempts": sum(item["attempts"] for item in summaries),
