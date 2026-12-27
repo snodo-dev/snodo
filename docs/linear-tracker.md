@@ -19,6 +19,102 @@ automatically. Start with a checkout containing an initialized Snodo project,
 a saved plan, and an existing Linear team with suitable workflow states. See
 [authoring a plan](authoring-a-plan.md) for creating a plan.
 
+## First sync step by step
+
+This walkthrough follows one real first sync on a fresh Linear workspace, from
+signup to a verified sync. Commands run from the project root in the environment
+that runs Snodo.
+
+1. Sign up for Linear and let it create a workspace and team. In Linear, open
+   Settings and then Teams. Each team's name appears with its identifier next
+   to it, and issue ids carry the same prefix. Use that identifier, in capital
+   letters exactly as shown, as `team_key`. The example target below uses
+   `ENG`. See [Configure the target](#configure-the-target).
+
+2. Create a personal API key in the Linear account settings and copy it to the
+   clipboard. See [Set credentials](#set-credentials).
+
+3. Install the Linear plugin:
+
+   ```sh
+   snodo plugin install linear
+   ```
+
+   See [Install the plugin](#install-the-plugin).
+
+4. Store the key from the clipboard as the `linear` credential, then run the
+   encryption sweep:
+
+   ```sh
+   snodo config add linear --credential "$(pbpaste)"
+   snodo config --encrypt-provider-keys
+   ```
+
+   The secret is never typed, so it stays out of the shell history. See
+   [Token from the clipboard (macOS)](#token-from-the-clipboard-macos).
+
+5. Add the target to `~/.snodo/integrations.yml`:
+
+   ```yaml
+   integrations:
+     - project_name: github.com/example/repo
+       category: trackers
+       plugin: linear
+       name: product
+       enabled: true
+       settings:
+         team_key: ENG
+         credentials: linear
+   ```
+
+   When the file already holds an `integrations` list, add the new item to that
+   list and keep a single top-level `integrations` key. See
+   [Configure the target](#configure-the-target).
+
+6. Check that the plugin and configured target appear:
+
+   ```sh
+   snodo integration list
+   ```
+
+   See [Check and preview](#check-and-preview).
+
+7. Preview the sync against the target:
+
+   ```sh
+   snodo tracker sync example-plan --tracker linear:product --dry-run
+   ```
+
+   For a plan with 7 waves and 17 tasks, the output has this shape:
+
+   ```text
+   linear:product:
+     25 created, 0 updated, 0 unchanged, 0 failed
+   Tracker sync: ok
+   ```
+
+   Counts depend on the plan: one plan item, one item per wave, and one item
+   per task. The preview does not check that the team exists. See
+   [Check and preview](#check-and-preview).
+
+8. Run the real sync:
+
+   ```sh
+   snodo tracker sync example-plan --tracker linear:product
+   ```
+
+   The same plan prints:
+
+   ```text
+   linear:product:
+     25 created, 0 updated, 0 unchanged, 0 failed
+     Epic: <plan issue URL>
+   Tracker sync: ok
+   ```
+
+   The `Epic:` line carries the Linear issue address of the plan issue. See
+   [Sync the plan](#sync-the-plan).
+
 ## Install the plugin
 
 Install the catalogue plugin into the environment that runs Snodo:
@@ -65,6 +161,17 @@ this works the same on macOS, Linux, and WSL.
 snodo config add linear --credential '<LINEAR_API_KEY>'
 snodo config --encrypt-provider-keys
 snodo config show
+```
+
+### Token from the clipboard (macOS)
+
+On macOS, copy the token to the clipboard in Linear, then pass the clipboard
+contents as the credential argument and run the encryption sweep. The secret is
+never typed, so it stays out of the shell history.
+
+```sh
+snodo config add linear --credential "$(pbpaste)"
+snodo config --encrypt-provider-keys
 ```
 
 ### macOS keychain
@@ -262,3 +369,28 @@ server.
 - **Unable to resolve token reference:** export `LINEAR_API_KEY` in the shell
   starting sync, or provide the referenced variable or command in the MCP
   server's own environment.
+
+### Team not found
+
+If `team_key` differs from the identifier shown in the Linear Teams list, a
+real sync fails every item and creates nothing. For the plan in the walkthrough,
+the output looks like this:
+
+```text
+linear:product:
+  0 created, 0 updated, 0 unchanged, 25 failed
+  plan:example-plan: Linear find team: team '[REDACTED]' not found
+  wave:example-plan:<wave>: Linear parent item does not exist
+  task:example-plan:<task>: Linear parent item does not exist
+Tracker sync: failed
+```
+
+The plan item reports `Linear find team: team '[REDACTED]' not found`, and
+each of the other items reports `Linear parent item does not exist` because the
+plan issue is missing. The preview with the same wrong key still reports
+`25 created` and `Tracker sync: ok`, because it does not check that the team
+exists.
+
+The cause is a `team_key` that differs from the team identifier in the Linear
+Teams list. Set `team_key` to that identifier, in capital letters exactly as
+shown, and run the sync again. Nothing was created, so a second run is safe.
