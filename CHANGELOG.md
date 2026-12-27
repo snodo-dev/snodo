@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- A task an operator records as completed now shows as completed and delivered in the plan run summary and in its task state file, so boards stop listing it as blocked. Fixes #2315, #2316, #2317, #2318, #2319.
 - The plan view now shows a model name for every validator that ran, including the wave-level architecture check and cached meta-spec verdicts, and labels the quality check "no model (tests)". Fixes #2309, #2310, #2311, #2312, #2313, #2314.
 - Plan graphs now show the recons that ran before a plan as small recon nodes in the local dashboard and in the cloud view under cloud interface 13. Fixes #2301, #2302, #2303, #2304, #2305, #2306, #2307, #2308.
 - The plan view now shows validator model names for plans whose job folders are older than the newest 500, and sampled model selections show their model in the plan detail. Fixes #2297, #2298, #2299, #2300.
