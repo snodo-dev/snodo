@@ -27,6 +27,7 @@ members = [
     "snodo-provider-gitlab",
     "snodo-tools",
     "snodo-tracker-jira",
+    "snodo-tracker-linear",
     "snodo-tracker-notion",
     "snodo-validator-tool-jev",
 ]
@@ -4727,6 +4728,7 @@ dev = [
     { name = "scipy" },
     { name = "snodo-provider-gitlab" },
     { name = "snodo-tracker-jira" },
+    { name = "snodo-tracker-linear" },
     { name = "snodo-tracker-notion" },
     { name = "snodo-validator-tool-jev" },
     { name = "swebench" },
@@ -4787,6 +4789,7 @@ dev = [
     { name = "scipy", specifier = ">=1.13" },
     { name = "snodo-provider-gitlab", editable = "packages/snodo-provider-gitlab" },
     { name = "snodo-tracker-jira", editable = "packages/snodo-tracker-jira" },
+    { name = "snodo-tracker-linear", editable = "packages/snodo-tracker-linear" },
     { name = "snodo-tracker-notion", editable = "packages/snodo-tracker-notion" },
     { name = "snodo-validator-tool-jev", editable = "packages/snodo-validator-tool-jev" },
     { name = "swebench", specifier = ">=4.0.0" },
@@ -4960,6 +4963,21 @@ requires-dist = [
 name = "snodo-tracker-jira"
 version = "0.40.3"
 source = { editable = "packages/snodo-tracker-jira" }
+dependencies = [
+    { name = "httpx" },
+    { name = "snodo-tools" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.27.0" },
+    { name = "snodo-tools", editable = "packages/snodo-tools" },
+]
+
+[[package]]
+name = "snodo-tracker-linear"
+version = "0.40.3"
+source = { editable = "packages/snodo-tracker-linear" }
 dependencies = [
     { name = "httpx" },
     { name = "snodo-tools" },

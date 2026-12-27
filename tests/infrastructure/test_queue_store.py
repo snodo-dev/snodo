@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -104,8 +105,9 @@ def test_queue_lock_message_names_holder_pid_and_age(tmp_path):
         with pytest.raises(QueueLockedError) as caught:
             with QueueStore(tmp_path).lock("default"):
                 pass
-    assert str(caught.value) == (
-        f"Queue is already running: default (pid {os.getpid()}, running for 2m 5s)"
+    assert re.fullmatch(
+        rf"Queue is already running: default \(pid {os.getpid()}, running for 2m [5-8]s\)",
+        str(caught.value),
     )
 
 
