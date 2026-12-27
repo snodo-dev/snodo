@@ -32,6 +32,13 @@ PLUGINS: tuple[Plugin, ...] = (
         bundled=False,
     ),
     Plugin(
+        name="github-issues",
+        distribution="snodo-source-github",
+        entry_point_group="snodo.intent_sources",
+        description="GitHub issues source for recording Snodo intents.",
+        bundled=False,
+    ),
+    Plugin(
         name="jira",
         distribution="snodo-tracker-jira",
         entry_point_group="snodo.trackers",
