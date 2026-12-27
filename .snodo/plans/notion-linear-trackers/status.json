@@ -10,22 +10,22 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "ad33f1000e833507"
+      "spec_hash": "2bc8f14b0218ed59"
     },
     "2.2_notion_settings": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ec436c81a2552d90"
     },
     "2.3_notion_client": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c25939157607b307"
     },
     "2.4_notion_blocks": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "017a6317ea9116e8"
@@ -105,7 +105,7 @@
   },
   "integration": {
     "branch": "plan/notion-linear-trackers/integration",
-    "base_sha": "ab719cf9eb2f9a1b901919e002e4df0af6b13d60",
+    "base_sha": "50ce8bd4c3d344a4ba00c777854760092406d838",
     "base_branch": "main"
   }
 }
