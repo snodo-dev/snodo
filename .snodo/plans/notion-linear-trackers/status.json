@@ -7,7 +7,7 @@
       "spec_hash": "862da75f48d5237e"
     },
     "2.1_linear_package_scaffold": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "2bc8f14b0218ed59"
@@ -105,7 +105,7 @@
   },
   "integration": {
     "branch": "plan/notion-linear-trackers/integration",
-    "base_sha": "50ce8bd4c3d344a4ba00c777854760092406d838",
+    "base_sha": "ee22561ba8110d1a0d9294e6b6e3f110114daec1",
     "base_branch": "main"
   }
 }
