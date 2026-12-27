@@ -55,3 +55,10 @@ audit event at cloud interface version 10. That event carries the intent id as
 `intent_ref`, as a plain string, on this event only. The local-only
 `intent_recorded` event and the `plan_proposed` and `plan_run` shapes stay
 unchanged.
+
+## Amendment — intent sources (2026-12-27)
+
+[ADR 076](076-intent-sources.md) adds the `intent_sources` integration
+category and an optional `source` block on the intent record. The record is
+still written once with no lifecycle status, `intent_recorded` and the cloud
+contract stay unchanged.
