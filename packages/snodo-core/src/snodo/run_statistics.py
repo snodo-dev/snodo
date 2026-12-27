@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import statistics
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -93,6 +93,24 @@ def summarize_task(task_id: str, state: dict[str, Any]) -> TaskOutcome:
         delivered=bool(state.get("delivered_branch")),
         first_pass=first_pass,
     )
+
+
+def apply_hand_record(outcome: TaskOutcome, plan_entry: Any) -> TaskOutcome:
+    """Report a hand-recorded completion in a task outcome summary.
+
+    A plan's ``status.json`` task entry written by ``PlannerMCP.record_status``
+    marks a completion as ``status == "completed"`` with ``judged`` exactly
+    ``False``. Such an entry overrides the engine's halt decision and delivered
+    flag, preserving every other field; any other entry leaves the outcome
+    unchanged.
+    """
+    if (
+        isinstance(plan_entry, dict)
+        and plan_entry.get("status") == "completed"
+        and plan_entry.get("judged") is False
+    ):
+        return replace(outcome, outcome="completed", delivered=True)
+    return outcome
 
 
 def summarize_plan_run(plan_dir: Path | str) -> dict[str, Any]:
