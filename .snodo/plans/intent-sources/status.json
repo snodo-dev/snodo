@@ -1,0 +1,129 @@
+{
+  "tasks": {
+    "1.1_adr_intent_sources": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b3028422b9f814e7"
+    },
+    "1.2_source_contract_and_registry": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1f5d26bbebca4e8d"
+    },
+    "1.3_intent_store_source_block": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bda2a52654d21aad"
+    },
+    "1.4_intent_sources_contract_entry": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "03626b3664c2b3b5"
+    },
+    "1.5_github_source_package_scaffold": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "35d48e39954d974c"
+    },
+    "2.1_intent_pull_core": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "45ae0f6cfc3b7da4"
+    },
+    "2.2_integrations_overview_all_categories": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9829cd7836ca2adf"
+    },
+    "2.3_github_source_settings": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "87f5b9011ad14798"
+    },
+    "2.4_github_source_client": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7f870f6ec24c77eb"
+    },
+    "3.1_mcp_integration_run_pull": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4871b9507b8d8845"
+    },
+    "3.2_cli_intent_pull": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7657f6628c9c3476"
+    },
+    "3.3_github_source_class": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3828e919f59f3fc1"
+    },
+    "3.4_catalogue_entry_github_issues": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9196093f10550e64"
+    },
+    "4.1_github_pull_end_to_end_test": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ad0e1a1f1187ee34"
+    },
+    "4.2_github_issues_source_page": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3730e506d7ae232f"
+    },
+    "4.3_categories_spec_and_extending": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "75c98f97fab59cb4"
+    },
+    "4.4_unattended_guide_note": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7ca4631f7b86fbb3"
+    },
+    "5.1_docs_navigation_github_issues": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2108ce30dbe5f860"
+    },
+    "5.2_protocol_and_configuration_docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0c009aaa3e226800"
+    },
+    "6.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b64f13678a65a37d"
+    }
+  },
+  "integration": {
+    "branch": "plan/intent-sources/integration",
+    "base_sha": "35bc75e94a90a2c6a6c982b49279df18c6971a9a",
+    "base_branch": "main"
+  }
+}

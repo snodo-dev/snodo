@@ -1,0 +1,49 @@
+intent: A new integration category, intent_sources, pulls issues from GitHub into
+  Snodo as recorded intents with a source block, de-duplicated through the intent
+  records, reachable from snodo intent pull and from integration_run.
+intent_ref: int_3d7f33
+name: intent-sources
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_adr_intent_sources
+  - 1.2_source_contract_and_registry
+  - 1.3_intent_store_source_block
+  - 1.4_intent_sources_contract_entry
+  - 1.5_github_source_package_scaffold
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_intent_pull_core
+  - 2.2_integrations_overview_all_categories
+  - 2.3_github_source_settings
+  - 2.4_github_source_client
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_mcp_integration_run_pull
+  - 3.2_cli_intent_pull
+  - 3.3_github_source_class
+  - 3.4_catalogue_entry_github_issues
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_github_pull_end_to_end_test
+  - 4.2_github_issues_source_page
+  - 4.3_categories_spec_and_extending
+  - 4.4_unattended_guide_note
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_docs_navigation_github_issues
+  - 5.2_protocol_and_configuration_docs
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_changelog
