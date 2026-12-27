@@ -2,6 +2,8 @@
 
 import typer
 
+from snodo.cli.commands.intent_pull_cmd import pull as _pull_command
+
 COMMAND_NAME = "intent"
 app = typer.Typer(invoke_without_command=True, help="Record and inspect intents")
 
@@ -83,3 +85,6 @@ def list_intents(json_output: bool = typer.Option(False, "--json")):
     for item in items:
         typer.echo(f"{item['id']}  {item['created_at']}  {item['text']}")
     return 0
+
+
+app.command("pull")(_pull_command)
