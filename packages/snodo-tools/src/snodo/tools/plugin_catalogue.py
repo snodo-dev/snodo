@@ -39,6 +39,20 @@ PLUGINS: tuple[Plugin, ...] = (
         bundled=False,
     ),
     Plugin(
+        name="linear",
+        distribution="snodo-tracker-linear",
+        entry_point_group="snodo.trackers",
+        description="Linear tracker for synchronizing Snodo plans.",
+        bundled=False,
+    ),
+    Plugin(
+        name="notion",
+        distribution="snodo-tracker-notion",
+        entry_point_group="snodo.trackers",
+        description="Notion tracker for synchronizing Snodo plans.",
+        bundled=False,
+    ),
+    Plugin(
         name="jev",
         distribution="snodo-validator-tool-jev",
         entry_point_group="snodo.validator_tools",

@@ -62,3 +62,23 @@ def test_jira_tracker_is_available_in_catalogue() -> None:
     assert plugin.entry_point_group == "snodo.trackers"
     assert plugin.description == "Jira tracker for synchronizing Snodo plans."
     assert plugin.bundled is False
+
+
+def test_linear_tracker_is_available_in_catalogue() -> None:
+    plugin = get_plugin("linear")
+
+    assert plugin is not None
+    assert plugin.distribution == "snodo-tracker-linear"
+    assert plugin.entry_point_group == "snodo.trackers"
+    assert plugin.description == "Linear tracker for synchronizing Snodo plans."
+    assert plugin.bundled is False
+
+
+def test_notion_tracker_is_available_in_catalogue() -> None:
+    plugin = get_plugin("notion")
+
+    assert plugin is not None
+    assert plugin.distribution == "snodo-tracker-notion"
+    assert plugin.entry_point_group == "snodo.trackers"
+    assert plugin.description == "Notion tracker for synchronizing Snodo plans."
+    assert plugin.bundled is False
