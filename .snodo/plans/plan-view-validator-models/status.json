@@ -31,7 +31,7 @@
       "spec_hash": "021d43bfaefe3dc4"
     },
     "3.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "281085af8bb66fd3"
@@ -39,7 +39,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-validator-models/integration",
-    "base_sha": "3b5870a7faedaa3a472e185075098347f59c66b7",
+    "base_sha": "2a14ed63bfeb82df000c53de2ae06099924a5faa",
     "base_branch": "main"
   }
 }
