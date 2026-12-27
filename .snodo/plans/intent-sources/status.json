@@ -103,13 +103,13 @@
       "spec_hash": "ef177e7a3f25a222"
     },
     "5.1_docs_navigation_github_issues": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "2108ce30dbe5f860"
     },
     "5.2_protocol_and_configuration_docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "0c009aaa3e226800"
@@ -123,7 +123,7 @@
   },
   "integration": {
     "branch": "plan/intent-sources/integration",
-    "base_sha": "a5404bd6fd909226cfe77596b62bac33d351d113",
+    "base_sha": "0b638540fbf4b299e161062003d8dfd21be37033",
     "base_branch": "main"
   }
 }
