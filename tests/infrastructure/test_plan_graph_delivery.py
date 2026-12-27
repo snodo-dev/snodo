@@ -149,6 +149,7 @@ def test_events_for_other_tickets_and_plans_are_ignored(tmp_path):
         "merge_sha": "legacy",
         "coder": {"name": "legacy-coder", "model": "m"},
         "outcomes": {"security": "warn"},
+        "models": {},
     }
 
 
@@ -171,6 +172,7 @@ def test_missing_log_returns_empty_values(tmp_path):
         "merge_sha": None,
         "coder": None,
         "outcomes": {},
+        "models": {},
     }
 
 
@@ -208,6 +210,7 @@ def test_merge_coder_and_outcomes_found_only_in_archive(tmp_path):
         "merge_sha": "archived",
         "coder": {"name": "c", "model": "m"},
         "outcomes": {"security": "pass"},
+        "models": {},
     }
 
 
@@ -302,6 +305,7 @@ def test_no_archive_opened_when_active_tail_settles_all_facts(tmp_path, monkeypa
         "merge_sha": "active",
         "coder": {"name": "active-coder", "model": "active-model"},
         "outcomes": {"security": "pass"},
+        "models": {},
     }
     assert read == ["audit.log"]
     assert listed == []
