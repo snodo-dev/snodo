@@ -125,3 +125,14 @@ def test_delivery_failure_for_one_task_leaves_other_tasks_filled(tmp_path, monke
         "security": "usage-security-model",
     }
     assert detail["validator_models"]["b"] == {"architecture": "arch-model"}
+
+
+def test_existing_entry_without_validate_events_or_usage_is_kept(tmp_path):
+    _project(tmp_path, ["t"])
+    models = {"t": {"security": "openai/existing-model"}}
+
+    filled = plan_detail._fill_validator_models(
+        tmp_path, "example", ["t"], models, {"security": "security"}
+    )
+
+    assert filled == {"t": {"security": "openai/existing-model"}}
