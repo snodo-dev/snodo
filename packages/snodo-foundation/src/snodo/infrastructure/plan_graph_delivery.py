@@ -22,7 +22,7 @@ _PASS_WARN_BLOCKER = {"pass", "warn", "blocker"}
 
 
 def _empty() -> dict:
-    return {"merge_sha": None, "coder": None, "outcomes": {}}
+    return {"merge_sha": None, "coder": None, "outcomes": {}, "models": {}}
 
 
 def _string_or_none(value):
@@ -45,6 +45,28 @@ def _outcomes_from(results) -> dict:
     return outcomes
 
 
+def _models_from(results) -> dict:
+    models = {}
+    if not isinstance(results, list):
+        return models
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+        validator_id = _string_or_none(item.get("validator_id"))
+        if validator_id is None:
+            continue
+        model = _string_or_none(item.get("model"))
+        if model is None and item.get("reused") is True:
+            provenance = item.get("cache_provenance")
+            if isinstance(provenance, dict):
+                question = provenance.get("question")
+                if isinstance(question, dict):
+                    model = _string_or_none(question.get("model"))
+        if model is not None:
+            models[validator_id] = model
+    return models
+
+
 def _tail_lines(path: Path):
     with path.open("rb") as stream:
         stream.seek(0, os.SEEK_END)
@@ -65,6 +87,7 @@ def _scan_lines(lines, plan_name, task_ref):
     coder = None
     latest_outcomes = None
     latest_post_outcomes = None
+    models = {}
 
     for line in lines:
         if not line.strip():
@@ -93,12 +116,14 @@ def _scan_lines(lines, plan_name, task_ref):
                 "model": _string_or_none(data.get("coder_model")),
             }
         elif event_type == "validate":
-            outcomes = _outcomes_from(data.get("results"))
+            results = data.get("results")
+            outcomes = _outcomes_from(results)
             latest_outcomes = outcomes
             if data.get("phase") == "post_execute":
                 latest_post_outcomes = outcomes
+            models.update(_models_from(results))
 
-    return merge_sha, coder, latest_outcomes, latest_post_outcomes
+    return merge_sha, coder, latest_outcomes, latest_post_outcomes, models
 
 
 def delivery_for_task(project_root, plan_name, task_ref):
@@ -119,12 +144,15 @@ def delivery_for_task(project_root, plan_name, task_ref):
         coder = None
         latest_outcomes = None
         latest_post_outcomes = None
+        models = {}
 
         try:
             active_lines = _tail_lines(path)
         except Exception:
             active_lines = []
-        merge_sha, coder, latest_outcomes, latest_post_outcomes = _scan_lines(active_lines, plan_name, task_ref)
+        merge_sha, coder, latest_outcomes, latest_post_outcomes, models = _scan_lines(
+            active_lines, plan_name, task_ref
+        )
 
         if merge_sha is None or coder is None or latest_post_outcomes is None:
             try:
@@ -136,7 +164,9 @@ def delivery_for_task(project_root, plan_name, task_ref):
                     archive_lines = _tail_lines(archive)
                 except Exception:
                     continue
-                arch_merge, arch_coder, arch_outcomes, arch_post = _scan_lines(archive_lines, plan_name, task_ref)
+                arch_merge, arch_coder, arch_outcomes, arch_post, arch_models = _scan_lines(
+                    archive_lines, plan_name, task_ref
+                )
                 if merge_sha is None and arch_merge is not None:
                     merge_sha = arch_merge
                 if coder is None and arch_coder is not None:
@@ -145,6 +175,9 @@ def delivery_for_task(project_root, plan_name, task_ref):
                     latest_post_outcomes = arch_post
                 if latest_outcomes is None and arch_outcomes is not None:
                     latest_outcomes = arch_outcomes
+                for validator_id, model in arch_models.items():
+                    if validator_id not in models:
+                        models[validator_id] = model
 
         result["merge_sha"] = merge_sha
         result["coder"] = coder
@@ -153,6 +186,7 @@ def delivery_for_task(project_root, plan_name, task_ref):
             if latest_post_outcomes is not None
             else (latest_outcomes if latest_outcomes is not None else {})
         )
+        result["models"] = models
     except Exception:
         return _empty()
     return result
