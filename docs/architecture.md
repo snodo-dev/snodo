@@ -45,6 +45,7 @@ CLI/TUI package and the standalone TypeScript guard package.
 | **snodo-provider-github** | GitHub code-host integration | GitHub provider implementation |
 | **snodo-provider-gitlab** | GitLab code-host integration | GitLab provider implementation |
 | **snodo-tracker-jira** | Jira issue-tracker integration | Jira tracker plugin |
+| **snodo-tracker-notion** | Notion database tracker integration | Notion tracker plugin |
 | **snodo-validator-tool-jev** | Optional TypeSafe Jev decision-model tool for opted-in LLM validators | `decide` validator tool plugin |
 | **snodo-guard** | TypeScript guard package | `packages/snodo-guard/src/index.ts` |
 | **snodo-orchestrator-ui** | Private React/Vite source for the dashboard's orchestrator chat view | `packages/snodo-orchestrator-ui/src/main.tsx` |
