@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Two tracker plugins, `snodo-tracker-notion` and `snodo-tracker-linear`, can be installed with `snodo plugin install notion` and `snodo plugin install linear` and mirror a plan's epic, waves and tasks into a Notion database and into Linear issues with sub-issues, with setup pages for both. Fixes #2320, #2322, #2323, #2324, #2325, #2326, #2327, #2328, #2329, #2330, #2331, #2332, #2333, #2334, #2335, #2336, #2337.
+
 ## [0.40.3] — 2026-12-26
 
 - A task an operator records as completed now shows as completed and delivered in the plan run summary and in its task state file, so boards stop listing it as blocked. Fixes #2315, #2316, #2317, #2318, #2319.
