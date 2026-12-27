@@ -18,6 +18,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -72,6 +73,10 @@ HAND_STATUS_EVENT = "task_status_recorded_by_hand"
 
 _PLAN_INTENT_LIMIT = 2_000
 _PLAN_INTENT_MARKER = "… [truncated]"
+
+#: Same discipline the readers of `.snodo/tasks/<task_id>/state.json` enforce:
+#: a task id is a single safe path segment, never a traversal.
+_TASK_STATE_ID = re.compile(r"[A-Za-z0-9_.-]+\Z")
 
 
 def _bounded_plan_intent(intent: Any) -> str:
@@ -1039,6 +1044,9 @@ class PlannerMCP:
             raise PlannerError("Audit log unavailable.")
         audit_log.append_event(event_type, event_data)
 
+        if plan_name and status == "completed":
+            self._sync_task_state_completed(task_id, who, timestamp)
+
         return {
             "event_type": event_type,
             "status": status,
@@ -1049,6 +1057,60 @@ class PlannerMCP:
             "notes": notes,
             "judged": False,
         }
+
+    def _sync_task_state_completed(
+        self, task_id: str, who: str, recorded_at: str,
+    ) -> None:
+        """Mirror a hand completion into an existing task state file.
+
+        Only the state file an engine run already created is updated; a task
+        with no state file is left alone. The task id is validated against the
+        same path-containment rules the readers of this file enforce, and a
+        failure here is logged and never undoes the plan and audit writes.
+        """
+        if (
+            not isinstance(task_id, str)
+            or not _TASK_STATE_ID.fullmatch(task_id)
+            or ".." in task_id
+        ):
+            _logger.warning("Not updating task state for invalid task id %r", task_id)
+            return
+
+        tasks_dir = self.project_root / ".snodo" / "tasks"
+        task_dir = tasks_dir / task_id
+        try:
+            root = task_dir.resolve()
+            if root.parent != tasks_dir.resolve():
+                _logger.warning(
+                    "Not updating task state for %s: path escapes %s",
+                    task_id, tasks_dir,
+                )
+                return
+            state_file = task_dir / "state.json"
+            if not state_file.is_file():
+                return
+            if not state_file.resolve().is_relative_to(root):
+                _logger.warning(
+                    "Not updating task state for %s: state file escapes %s",
+                    task_id, root,
+                )
+                return
+
+            from snodo.infrastructure.state import atomic_update_json
+
+            def _mark_task_completed(ts_data: dict[str, Any]) -> None:
+                ts_data["status"] = "completed"
+                ts_data["completed_by"] = who
+                ts_data["completed_at"] = recorded_at
+                ts_data["judged"] = False
+
+            atomic_update_json(
+                task_dir, "state.json", _mark_task_completed, strict=True,
+            )
+        except Exception as exc:  # noqa: BLE001 — plan and audit writes already stand
+            _logger.warning(
+                "Could not update task state file for %s: %s", task_id, exc,
+            )
 
     def recompute_depths(self, plan_name: str) -> dict:
         """Two-pass depth recompute for legacy plans.
