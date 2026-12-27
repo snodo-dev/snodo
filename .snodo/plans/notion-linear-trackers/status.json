@@ -67,19 +67,19 @@
       "spec_hash": "75f7517fe4906e25"
     },
     "5.1_linear_conformance": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "fb91f49f60eeff69"
     },
     "5.2_notion_docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "69f3e00fccc0e7f9"
     },
     "5.3_linear_docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "6c8de7513965c369"
@@ -88,7 +88,7 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "33ce48c668b5212a"
+      "spec_hash": "daec2f132255dbe2"
     },
     "6.1_docs_navigation_and_overview": {
       "status": "pending",
@@ -105,7 +105,7 @@
   },
   "integration": {
     "branch": "plan/notion-linear-trackers/integration",
-    "base_sha": "0934979d769630837597aceedee4978e96b0bcd0",
+    "base_sha": "9acd2c19478f146e06cb68365231d0e09ab6fdca",
     "base_branch": "main"
   }
 }
