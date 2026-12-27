@@ -82,6 +82,10 @@ Choose whether job notifications go to every configured destination, stop after 
 
 Tracker plugins use the `snodo.trackers` entry-point group to mirror plans to issue trackers. `snodo tracker sync <plan>` creates and updates tracker items, and repeated syncs avoid duplicates. Setup guides cover the [Jira](jira-tracker.md), [Notion](notion-tracker.md), and [Linear](linear-tracker.md) tracker plugins. See [issue-tracker plugins](extending.md#6-issue-tracker-plugins) and the [tracker command reference](command-reference.md#tracker-commands).
 
+### Intent sources
+
+Snodo can pull open GitHub issues into local intents with `snodo intent pull`. Each pulled intent records its source details. See the [GitHub issues source setup](github-issues-source.md) guide.
+
 ### Empty validator replies
 
 An empty validator reply now tries configured fallback models first; if no model returns text, Snodo reports a named fault with the model and finish reason. See [validator model fallbacks](configuration.md#validator-model-fallbacks) and [validator outcomes](outcomes.md#reused-validator-verdicts-and-judges-that-return-no-verdict).
