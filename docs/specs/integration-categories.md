@@ -6,10 +6,10 @@ It becomes an ADR when a category is approved for implementation.
 ## Implementation status
 
 Part of this proposal is now implemented: core operation contracts, protocol
-integration targets, the shared dispatcher, tracker `sync`, and the generic
-`integration_list` and `integration_run` tools. Publishers, credential
-resolvers, and automatic triggering remain open; the proposed status still
-applies to categories that have not yet been built.
+integration targets, the shared dispatcher, tracker `sync`, the intent sources
+`pull` operation, and the generic `integration_list` and `integration_run`
+tools. Publishers, credential resolvers, and automatic triggering remain open;
+the proposed status still applies to categories that have not yet been built.
 
 ## Intent
 
@@ -33,32 +33,43 @@ A credential never appears in a committed file.
    Order: Jira (API token for Cloud, personal access token for Data Center),
    then Linear, then Notion used as a database. The `snodo.trackers` group and
    `snodo tracker sync <plan>` exist; the plugins do not.
-2. **Credential resolvers.** Resolve references from password managers and cloud
+2. **Intent sources.** Read open items from an external service inwards and
+   record them as intents. The `snodo.intent_sources` group and the `pull`
+   operation exist; the first plugin is GitHub issues (`github-issues`,
+   `snodo-source-github`). `pull` takes optional `dry_run` and `limit` arguments
+   and returns the `snodo.intent_pull.v1` result envelope. Imported intents
+   carry a `source` block with provenance, and the intent records are the
+   ledger: unchanged items are skipped and changed items are recorded as new
+   intents that supersede the earlier one. Imported text is untrusted data: it
+   is stored as given, capped to the intent text limit with a visible truncation
+   marker, and an orchestrator confirms with the operator before planning from
+   an imported intent. See [ADR 076](../decisions/076-intent-sources.md).
+3. **Credential resolvers.** Resolve references from password managers and cloud
    secret stores (1Password, Vault, cloud secret managers) behind the existing
    reference pattern. Tracker and provider tokens benefit first.
-3. **Approvals and change management.** Let a plan wait for an external approval,
+4. **Approvals and change management.** Let a plan wait for an external approval,
    such as a ServiceNow change request or a Jira approval, before it runs. It
    builds on the existing `authorization_needed` event.
-4. **Publishers.** Push ADRs, plan summaries and run reports as pages to
+5. **Publishers.** Push ADRs, plan summaries and run reports as pages to
    Confluence, Notion or a documentation site. Publishing documents is a
    different job from mirroring work items, so it gets its own contract and
    entry-point group, kept apart from `snodo.trackers`.
-5. **Scanner ingestion.** Feed existing scanners (Semgrep, CodeQL, dependency
+6. **Scanner ingestion.** Feed existing scanners (Semgrep, CodeQL, dependency
    scanners) into the gate as validator tools, using SARIF as the exchange format.
-6. **Chat-ops.** Two-way Slack or Teams: approve a halted task, ask for status.
+7. **Chat-ops.** Two-way Slack or Teams: approve a halted task, ask for status.
    Notifications to Slack and ntfy already exist.
-7. **Observability export.** Send audit events and usage records to
+8. **Observability export.** Send audit events and usage records to
    OpenTelemetry or a monitoring service.
-8. **CI and release hooks.** Create a release from the changelog and similar
+9. **CI and release hooks.** Create a release from the changelog and similar
    small steps.
 
 ## Operation contracts and MCP exposure
 
 Plugins do not add MCP tools. Core defines, for each integration category, a
 fixed set of named operations with their intended use, argument schema and result
-schema (for trackers: sync, status; for publishers: publish; for credential
-resolvers: resolve). A plugin declares which of those operations it implements
-and core dispatches to it. The MCP tool list stays small and static: one tool to
+schema (for trackers: sync, status; for intent sources: pull; for publishers:
+publish; for credential resolvers: resolve). A plugin declares which of those
+operations it implements and core dispatches to it. The MCP tool list stays small and static: one tool to
 list installed integrations with the operations each supports, and one tool to
 run an operation by category, plugin name and operation name. The CLI mirrors
 them. Every category reuses the same verbs and the same result envelope, so a
