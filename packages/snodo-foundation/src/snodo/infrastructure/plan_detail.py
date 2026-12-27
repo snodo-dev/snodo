@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 
 from snodo.compiler.models import Plan
+from snodo.infrastructure import plan_graph_delivery, validator_model_fallback
 from snodo.infrastructure.intent_store import IntentStore
 from snodo.infrastructure.plan_audit_events import read_plan_events
 from snodo.infrastructure.plan_branch_delivery import NO_BRANCH, _existing_refs, _merged_refs, _status_for_branch
@@ -17,6 +18,73 @@ from snodo.infrastructure.plan_siblings import sibling_plans
 from snodo.infrastructure.plan_task_spec import _safe_name
 from snodo.infrastructure.plan_task_timing import read_task_runs
 from snodo.tools.git import open_repo
+
+
+def delivery_for_task(project_root, plan_name, task_ref):
+    """Read delivery facts through the shared reader."""
+    return plan_graph_delivery.delivery_for_task(project_root, plan_name, task_ref)
+
+
+def _validator_model_ids(task_models, outcomes, event_models):
+    ids = []
+    for mapping in (task_models, outcomes, event_models):
+        if not isinstance(mapping, dict):
+            continue
+        for validator_id in mapping:
+            if isinstance(validator_id, str) and validator_id not in ids:
+                ids.append(validator_id)
+    return ids
+
+
+def _task_validator_labels(task_models, outcomes, event_models, validator_types):
+    labels = {}
+    for validator_id in _validator_model_ids(task_models, outcomes, event_models):
+        validator_type = (
+            validator_types.get(validator_id) if isinstance(validator_types, dict) else None
+        )
+        if not isinstance(validator_type, str):
+            validator_type = None
+        usage_model = task_models.get(validator_id) if isinstance(task_models, dict) else None
+        if validator_type != "quality" and isinstance(usage_model, str) and usage_model:
+            labels[validator_id] = usage_model
+            continue
+        label = validator_model_fallback.validator_model_label(
+            validator_id,
+            validator_type,
+            event_models if isinstance(event_models, dict) else {},
+        )
+        if isinstance(label, str) and label:
+            labels[validator_id] = label
+    return labels
+
+
+def _fill_validator_models(project, plan_name, task_ids, models, validator_types):
+    if not isinstance(models, dict):
+        return models
+    filled = dict(models)
+    for task_id in task_ids:
+        try:
+            facts = delivery_for_task(project, plan_name, task_id)
+            if not isinstance(facts, dict):
+                continue
+            outcomes = facts.get("outcomes")
+            if not isinstance(outcomes, dict):
+                outcomes = {}
+            event_models = facts.get("models")
+            if not isinstance(event_models, dict):
+                event_models = {}
+            if task_id in filled and not isinstance(filled[task_id], dict):
+                continue
+            current = filled[task_id] if task_id in filled else {}
+            labels = _task_validator_labels(
+                current, outcomes, event_models, validator_types
+            )
+            if not labels and task_id not in filled:
+                continue
+            filled[task_id] = labels
+        except Exception:
+            continue
+    return filled
 
 
 def _build_plan_detail(project_path: str | Path, plan_name: str, now_reader=None) -> dict | None:
@@ -92,6 +160,12 @@ def _build_plan_detail(project_path: str | Path, plan_name: str, now_reader=None
         models = validator_models(project, plan_name, list(tasks))
     except Exception:
         models = {}
+    try:
+        filled = _fill_validator_models(project, plan_name, list(tasks), models, validators)
+    except Exception:
+        filled = None
+    if filled is not None:
+        models = filled
     try:
         from snodo.infrastructure.plan_selection import validator_selection
 
