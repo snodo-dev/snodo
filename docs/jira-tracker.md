@@ -55,6 +55,18 @@ snodo config --encrypt-provider-keys
 snodo config show
 ```
 
+### Token from the clipboard (macOS)
+
+Copy the Atlassian API token to the clipboard, then add the credential with
+the token supplied from the clipboard; the token stays out of the shell
+history.
+
+```sh
+snodo config add jira --credential --user 'you@example.com' "$(pbpaste)"
+snodo config --encrypt-provider-keys
+snodo config show
+```
+
 ### macOS keychain
 
 Store the token in the macOS keychain and reference it from the credential; the reference belongs to the machine where it is set up.
@@ -168,10 +180,10 @@ and non-zero if a target fails or no target can run. Inspect the per-target
 results and failures.
 
 A second run finds existing items and updates changed content and statuses
-without creating duplicates. Titles and available descriptions are refreshed
-from the plan, so manual edits to those fields in Jira are overwritten on the
-next sync. An unavailable task specification leaves its existing description
-untouched.
+without creating duplicates. Running the same sync again reports the existing
+items as unchanged. Titles and available descriptions are refreshed from the
+plan, so manual edits to those fields in Jira are overwritten on the next sync.
+An unavailable task specification leaves its existing description untouched.
 
 ## Statuses and workflows
 
