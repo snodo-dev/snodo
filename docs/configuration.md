@@ -413,9 +413,11 @@ export NOTION_TOKEN='your-notion-token'
 snodo config add notion --credential --ref 'env:NOTION_TOKEN'
 export LINEAR_API_KEY='your-linear-api-key'
 snodo config add linear --credential --ref 'env:LINEAR_API_KEY'
+export GITHUB_TOKEN='your-github-token'
+snodo config add github --credential --ref 'env:GITHUB_TOKEN'
 ```
 
-You can also set `credentials.jira.api_key_env` to `JIRA_API_TOKEN` with `snodo config set`. Notion and Linear use the same pattern with `credentials.notion.api_key_env` set to `NOTION_TOKEN` and `credentials.linear.api_key_env` set to `LINEAR_API_KEY`. See the [Jira tracker](jira-tracker.md), [Notion tracker](notion-tracker.md), and [Linear tracker](linear-tracker.md) setup guides.
+You can also set `credentials.jira.api_key_env` to `JIRA_API_TOKEN` with `snodo config set`. Notion and Linear use the same pattern with `credentials.notion.api_key_env` set to `NOTION_TOKEN` and `credentials.linear.api_key_env` set to `LINEAR_API_KEY`; the GitHub issues source uses `credentials.github.api_key_env` set to `GITHUB_TOKEN`. See the [Jira tracker](jira-tracker.md), [Notion tracker](notion-tracker.md), and [Linear tracker](linear-tracker.md) setup guides and the [GitHub issues intent source](github-issues-source.md) setup guide.
 
 ### Key in the configuration file
 
@@ -425,6 +427,7 @@ Use this when you want Snodo to keep the credential in a private local key file 
 snodo config add jira --credential --user 'you@example.com' 'the-api-token'
 snodo config add notion --credential 'the-notion-token'
 snodo config add linear --credential 'the-linear-api-key'
+snodo config add github --credential 'the-github-token'
 snodo config --encrypt-provider-keys
 snodo config show
 ```
@@ -442,6 +445,8 @@ security add-generic-password -s snodo-notion -a "$USER" -w
 snodo config add notion --credential --ref 'command:security find-generic-password -s snodo-notion -w'
 security add-generic-password -s snodo-linear -a "$USER" -w
 snodo config add linear --credential --ref 'command:security find-generic-password -s snodo-linear -w'
+security add-generic-password -s snodo-github -a "$USER" -w
+snodo config add github --credential --ref 'command:security find-generic-password -s snodo-github -w'
 ```
 
 To remove the secret from the keychain later:
@@ -450,9 +455,10 @@ To remove the secret from the keychain later:
 security delete-generic-password -s snodo-jira
 security delete-generic-password -s snodo-notion
 security delete-generic-password -s snodo-linear
+security delete-generic-password -s snodo-github
 ```
 
-On Linux, a corresponding reference can use `command:secret-tool lookup service snodo-jira`, `command:secret-tool lookup service snodo-notion`, or `command:secret-tool lookup service snodo-linear`. A command reference lives in that machine's user configuration, so each machine sets it up itself.
+On Linux, a corresponding reference can use `command:secret-tool lookup service snodo-jira`, `command:secret-tool lookup service snodo-notion`, `command:secret-tool lookup service snodo-linear`, or `command:secret-tool lookup service snodo-github`. A command reference lives in that machine's user configuration, so each machine sets it up itself.
 
 Use `snodo config remove jira --credential` to remove an entry. `snodo config get` and `snodo config set` use dotted paths for individual fields. See [Integration targets](#integration-targets) and [Integrations in the protocol reference](protocol.md#integrations).
 
@@ -479,7 +485,10 @@ for settings the team intends to share. A user entry with the same `category`,
 `plugin`, and `name` replaces the protocol target as a whole; other user
 entries are appended after the protocol targets. Setting `enabled: false` in a
 user entry turns off a shared default for that person. For a public repository,
-keep a tracker's site address and project key in this user file.
+keep a tracker's site address and project key in this user file. Targets can
+belong to the `trackers` or `intent_sources` category; see the
+[GitHub issues intent source](github-issues-source.md) setup guide for an
+`intent_sources` example with `plugin: github-issues`.
 
 ```yaml
 integrations:
@@ -505,15 +514,25 @@ integrations:
     settings:
       team_key: ENG
       credentials: linear
+  - project_name: github.com/example/repo
+    category: intent_sources
+    plugin: github-issues
+    name: product
+    settings:
+      repository: example/repo
+      credentials: github
 ```
 
 Keep credentials in named entries under [Integration credentials](#integration-credentials)
 or resolve them from the environment; the `settings` block names a credential
 with `credentials: jira` or uses `env:` or `command:` references. Notion and
-Linear use the same form with `credentials: notion` and `credentials: linear`.
-Without a named credential, the Notion `token` setting defaults to
-`env:NOTION_TOKEN` and the Linear `token` setting defaults to
-`env:LINEAR_API_KEY`.
+Linear use the same form with `credentials: notion` and `credentials: linear`,
+and the GitHub issues source uses `credentials: github`. Without a named
+credential, the Notion `token` setting defaults to `env:NOTION_TOKEN`, the
+Linear `token` setting defaults to `env:LINEAR_API_KEY`, and the GitHub issues
+`token` setting defaults to `env:GITHUB_TOKEN`; without a token the GitHub
+issues source reads public repositories without authentication. See the
+[GitHub issues intent source](github-issues-source.md) setup guide.
 
 ## Engine
 
