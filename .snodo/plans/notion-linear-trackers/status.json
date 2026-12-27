@@ -55,13 +55,13 @@
       "spec_hash": "51ab0ecd86caac38"
     },
     "4.1_linear_tracker": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f53498982e7dc17b"
     },
     "4.2_notion_conformance": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "75f7517fe4906e25"
@@ -105,7 +105,7 @@
   },
   "integration": {
     "branch": "plan/notion-linear-trackers/integration",
-    "base_sha": "11480c29e3be2bcfa95d01456884c9d7b7a8c4d9",
+    "base_sha": "0934979d769630837597aceedee4978e96b0bcd0",
     "base_branch": "main"
   }
 }
