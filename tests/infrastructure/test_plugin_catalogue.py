@@ -16,6 +16,7 @@ _GROUP_KIND = {
     "snodo.providers": "provider",
     "snodo.validator_tools": "validator-tool",
     "snodo.trackers": "tracker",
+    "snodo.intent_sources": "source",
 }
 
 
@@ -81,4 +82,14 @@ def test_notion_tracker_is_available_in_catalogue() -> None:
     assert plugin.distribution == "snodo-tracker-notion"
     assert plugin.entry_point_group == "snodo.trackers"
     assert plugin.description == "Notion tracker for synchronizing Snodo plans."
+    assert plugin.bundled is False
+
+
+def test_github_issues_source_is_available_in_catalogue() -> None:
+    plugin = get_plugin("github-issues")
+
+    assert plugin is not None
+    assert plugin.distribution == "snodo-source-github"
+    assert plugin.entry_point_group == "snodo.intent_sources"
+    assert plugin.description == "GitHub issues source for recording Snodo intents."
     assert plugin.bundled is False
