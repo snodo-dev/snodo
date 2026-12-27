@@ -16,6 +16,120 @@ automatically. Start with a checkout containing an initialized Snodo project,
 a saved plan, and an existing Notion database with the columns below. See
 [authoring a plan](authoring-a-plan.md) for creating a plan.
 
+## First sync step by step
+
+This walkthrough goes from a fresh checkout to a verified Notion sync, in the
+order that worked on a real setup. Counts depend on the plan: one plan item
+plus one item per wave plus one item per task.
+
+1. Install the Notion plugin:
+
+   ```sh
+   snodo plugin install notion
+   ```
+
+   See [Install the plugin](#install-the-plugin).
+
+2. Create an internal Notion integration and a database with these columns:
+   `Name` (title), `Type` (select with `Plan`, `Wave`, and `Task`), `Status`
+   (status with `Not started`, `In progress`, and `Done`), `Parent` (relation
+   to the same database), `Snodo ref` (text), and `GitHub` (URL). Share the
+   database with the integration. A reverse relation column such as `Children`
+   next to `Parent` is allowed; the plugin ignores it. See
+   [Create the integration and database](#create-the-integration-and-database).
+
+3. Copy the integration secret to the clipboard, then store it without typing
+   the secret into the shell. On macOS:
+
+   ```sh
+   snodo config add notion --credential "$(pbpaste)"
+   snodo config --encrypt-provider-keys
+   ```
+
+   The first command prints a masked confirmation of the stored key, and the
+   clipboard keeps the secret out of shell history. The encryption sweep lists
+   `notion` among the encrypted credential keys. See
+   [Set credentials](#set-credentials).
+
+4. Add the target to `~/.snodo/integrations.yml` with `project_name`,
+   `category: trackers`, `plugin: notion`, `name: product`, `enabled: true`,
+   and `settings` with `data_source_id` and `credentials: notion`:
+
+   ```yaml
+   integrations:
+     - project_name: github.com/example/repo
+       category: trackers
+       plugin: notion
+       name: product
+       enabled: true
+       settings:
+         data_source_id: 01234567-89ab-cdef-0123-456789abcdef
+         credentials: notion
+   ```
+
+   When the file already holds an `integrations` list, for example a Jira
+   entry, add the new item to that list and keep a single `integrations` key.
+   See [Configure the target](#configure-the-target).
+
+5. Check that the plugin and target appear:
+
+   ```sh
+   snodo integration list
+   ```
+
+   See [Check and preview](#check-and-preview).
+
+6. Preview a saved plan against the configured target:
+
+   ```sh
+   snodo tracker sync example-plan --tracker notion:product --dry-run
+   ```
+
+   For a plan with 7 waves and 17 tasks, the output has this shape, with one
+   item for the plan, one per wave, and one per task:
+
+   ```text
+   notion:product:
+     25 created, 0 updated, 0 unchanged, 0 failed
+   Tracker sync: ok
+   ```
+
+   See [Check and preview](#check-and-preview).
+
+7. Run the same command without `--dry-run` to create the pages:
+
+   ```sh
+   snodo tracker sync example-plan --tracker notion:product
+   ```
+
+   The output has the same counts and an `Epic:` line with the plan page
+   address:
+
+   ```text
+   notion:product:
+     25 created, 0 updated, 0 unchanged, 0 failed
+     Epic: <plan page address>
+   Tracker sync: ok
+   ```
+
+   See [Sync the plan](#sync-the-plan).
+
+8. Run the command again to verify the repeat sync:
+
+   ```sh
+   snodo tracker sync example-plan --tracker notion:product
+   ```
+
+   The second run finds the existing pages and reports:
+
+   ```text
+   notion:product:
+     0 created, 0 updated, 25 unchanged, 0 failed
+   Tracker sync: ok
+   ```
+
+   See [Sync the plan](#sync-the-plan).
+
 ## Install the plugin
 
 Install the catalogue plugin into the environment that runs Snodo:
@@ -55,7 +169,12 @@ in Notion. The integration needs access to the database for sync and preview.
 
 Find the data source id in the database's data source settings with
 `Copy data source ID`. The value is 32 hexadecimal digits, with or without
-dashes; the plugin normalizes it to a dashed lowercase form.
+dashes; the plugin normalizes it to a dashed lowercase form. The browser
+address bar of the database holds the database id, which differs from the data
+source id; the data source id is the value that goes into `data_source_id`.
+Notion's developer documentation for API version 2025-09-03 notes in its
+upgrade FAQ that the data source id is not embedded in the URL and that the
+database object lists its data sources with an id and a name.
 
 ## Set credentials
 
@@ -81,6 +200,19 @@ snodo config add notion --credential '<NOTION_TOKEN>'
 snodo config --encrypt-provider-keys
 snodo config show
 ```
+
+### Token from the clipboard (macOS)
+
+Copy the integration secret in Notion, then pass the clipboard contents to the
+credential command so the secret stays out of shell history. On macOS:
+
+```sh
+snodo config add notion --credential "$(pbpaste)"
+snodo config --encrypt-provider-keys
+```
+
+The first command prints a masked confirmation of the stored key. The
+encryption sweep lists `notion` among the encrypted credential keys.
 
 ### macOS keychain
 
@@ -108,11 +240,37 @@ or user configuration.
 
 ## Configure the target
 
-Add this top-level entry to the project protocol in `.snodo/protocol.yml`.
-Replace the fictional data source id with the one copied from Notion. The
-example spells out the default properties, type names, status property type,
-status mapping, and title formats; the column names and select options must
-exist in your data source.
+To keep the data source id and other target settings in the per-person
+integrations file in the snodo home (`~/.snodo/integrations.yml`, or
+`$SNODO_HOME/integrations.yml`), add the required `project_name` field. Replace
+the fictional project name and data source id with your own:
+
+```yaml
+integrations:
+  - project_name: github.com/example/repo
+    category: trackers
+    plugin: notion
+    name: product
+    enabled: true
+    settings:
+      data_source_id: 01234567-89ab-cdef-0123-456789abcdef
+      credentials: notion
+```
+
+`project_name` matches the project's canonical id. `snodo ready --json` reports
+the id as `project_id`, and `snodo init` prints it as `Project ID`. For a
+repository with an `origin` remote, the id is the normalized remote address,
+such as `github.com/example/repo`; a project with no remote uses the local
+`local:` id recorded in `.snodo/project.json`. The integrations file can hold
+entries for several projects, and Snodo ignores entries whose `project_name`
+belongs to another project.
+
+The project protocol's `integrations` list in `.snodo/protocol.yml` can carry
+the same entry without `project_name` as a shared default. Replace the
+fictional data source id with the one copied from Notion. The example spells
+out the default properties, type names, status property type, status mapping,
+and title formats; the column names and select options must exist in your data
+source.
 
 ```yaml
 integrations:
@@ -158,29 +316,6 @@ The settings are:
 | `title_formats` | `plan: {title}`, `wave: {title}`, `task: {title}` | Page title templates using `{title}` and `{reference}` |
 | `token` | `env:NOTION_TOKEN` when no named credential is set | An `env:NAME` or `command:COMMAND` reference for the integration secret |
 | `credentials` | unset | Named credential from `snodo config add notion --credential` |
-
-To keep the data source id and other target settings in the per-person
-integrations file in the snodo home (`~/.snodo/integrations.yml`, or
-`$SNODO_HOME/integrations.yml`), add the required `project_name` field:
-
-```yaml
-integrations:
-  - project_name: github.com/example/repo
-    category: trackers
-    plugin: notion
-    name: product
-    settings:
-      data_source_id: 01234567-89ab-cdef-0123-456789abcdef
-      credentials: notion
-```
-
-`project_name` matches the project's canonical id. `snodo ready --json` reports
-the id as `project_id`, and `snodo init` prints it as `Project ID`. For a
-repository with an `origin` remote, the id is the normalized remote address,
-such as `github.com/example/repo`; a project with no remote uses the local
-`local:` id recorded in `.snodo/project.json`. The integrations file can hold
-entries for several projects, and Snodo ignores entries whose `project_name`
-belongs to another project.
 
 A user entry with the same `category`, `plugin`, and `name` replaces the
 protocol target as a whole. See [Integration targets](configuration.md#integration-targets)
