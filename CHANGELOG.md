@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- The Notion and Linear tracker setup pages now walk through a first sync step by step with the expected output, and all three tracker pages (Notion, Linear and Jira) show how to store the credential from the clipboard. Fixes #2338, #2339, #2340, #2341.
 - Two tracker plugins, `snodo-tracker-notion` and `snodo-tracker-linear`, can be installed with `snodo plugin install notion` and `snodo plugin install linear` and mirror a plan's epic, waves and tasks into a Notion database and into Linear issues with sub-issues, with setup pages for both. Fixes #2320, #2322, #2323, #2324, #2325, #2326, #2327, #2328, #2329, #2330, #2331, #2332, #2333, #2334, #2335, #2336, #2337.
 
 ## [0.40.3] — 2026-12-26
