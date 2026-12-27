@@ -85,7 +85,7 @@
       "spec_hash": "6c8de7513965c369"
     },
     "5.4_protocol_and_configuration_docs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "daec2f132255dbe2"
@@ -105,7 +105,7 @@
   },
   "integration": {
     "branch": "plan/notion-linear-trackers/integration",
-    "base_sha": "9acd2c19478f146e06cb68365231d0e09ab6fdca",
+    "base_sha": "5ea86780fc88ce844ba245366b39ec08ad8ea0aa",
     "base_branch": "main"
   }
 }
