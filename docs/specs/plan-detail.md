@@ -35,7 +35,7 @@ Its top-level keys are:
 | key | meaning |
 |---|---|
 | `usage` | Token and timing totals for the plan's tasks. |
-| `validator_models` | Validator model name per task. |
+| `validator_models` | Validator model label per task and validator id. A model from usage records is kept, except the `quality` validator always shows `no model (tests)`; a validator without a usage model takes the model recorded in the task's validate audit events. |
 | `validator_selection` | Validator selection records per task. |
 | `run_window` | The plan run window, with nullable `start` and `end` epoch seconds. |
 | `events` | Compact plan audit events. |

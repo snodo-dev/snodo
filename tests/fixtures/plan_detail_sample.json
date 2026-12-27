@@ -95,7 +95,7 @@
     },
     "validator_models": {
       "1.1_contract": {
-        "quality": "anthropic/claude-sonnet-4",
+        "quality": "no model (tests)",
         "security": "openai/gpt-5-mini"
       },
       "1.2_payload": {
