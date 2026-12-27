@@ -422,7 +422,7 @@ With `execution.delivery: change_request`, Snodo pushes the task branch and then
 
 Installable plugins use the distribution naming pattern `snodo-<kind>-<name>`, where the kind identifies the extension point (for example, `provider` for `snodo.providers` and `validator-tool` for `snodo.validator_tools`). The entry-point name is the plugin's short name; it need not match the module or distribution suffix in every plugin type.
 
-Snodo's plugin catalogue records each plugin's short name, distribution, entry-point group, description, and whether it is bundled. It currently lists GitHub (`snodo-provider-github`, bundled), GitLab (`snodo-provider-gitlab`), the [Jira](jira-tracker.md) (`snodo-tracker-jira`), [Notion](notion-tracker.md) (`snodo-tracker-notion`), and [Linear](linear-tracker.md) (`snodo-tracker-linear`) tracker plugins, and Jev (`snodo-validator-tool-jev`). The catalogue is available to CLI and installer code through `snodo.tools.plugin_catalogue`; it describes available packages and does not install them.
+Snodo's plugin catalogue records each plugin's short name, distribution, entry-point group, description, and whether it is bundled. It currently lists GitHub (`snodo-provider-github`, bundled), GitLab (`snodo-provider-gitlab`), the [Jira](jira-tracker.md) (`snodo-tracker-jira`), [Notion](notion-tracker.md) (`snodo-tracker-notion`), and [Linear](linear-tracker.md) (`snodo-tracker-linear`) tracker plugins, the [GitHub issues](github-issues-source.md) intent source (`snodo-source-github`), and Jev (`snodo-validator-tool-jev`). The catalogue is available to CLI and installer code through `snodo.tools.plugin_catalogue`; it describes available packages and does not install them.
 
 ### Shipped providers
 
@@ -504,6 +504,61 @@ that it meets the contract. Import `run_tracker_contract` from `snodo.trackers.c
 test and pass a factory that constructs your tracker; see
 `tests/trackers/test_conformance.py` in the Snodo repository for the pattern.
 
+## 7. Intent source plugins
+
+### What an intent source does
+
+An intent source plugin reads open items from an external service inwards and
+lets Snodo record them as intents. It lists items only; core owns the intent
+text limit, the `source` block on recorded intents, de-duplication through the
+intent records, and recording. An item whose external id was already recorded
+is skipped when its text is unchanged, and a changed item is recorded as a new
+intent that supersedes the earlier one.
+
+### Contract
+
+Subclass `IntentSource` from `snodo.intent_sources` and implement
+`list_items(limit)`. The class declares
+`operations = frozenset({"pull"})`, and the constructor receives the project
+root and configuration mapping. `list_items(limit)` returns `SourceItem`
+objects with `external_id`, `title`, `body`, `url`, `updated_at`, `author`, and
+`author_role`, newest updated first and at most `limit`. Raise
+`IntentSourceError` when an operation cannot be completed.
+
+```python
+from snodo.intent_sources import IntentSource, IntentSourceError, SourceItem
+
+class MyIntentSource(IntentSource):
+    operations = frozenset({"pull"})
+
+    def list_items(self, limit: int) -> list[SourceItem]:
+        ...
+```
+
+Core defines the intent source's `pull` operation in the integration contract;
+plugins must not invent category operations. It takes optional `dry_run`
+(default `false`) and `limit` arguments and returns the `snodo.intent_pull.v1`
+result envelope. See the [operation contract in the integrations package](https://github.com/snodo-dev/snodo/blob/main/packages/snodo-tools/src/snodo/integrations/contracts.py)
+for the authoritative schemas. Imported text is untrusted data; the plugin
+returns it as read and core stores it with the existing truncation rules. See
+[ADR 076](decisions/076-intent-sources.md) for the design rationale.
+
+### Registration and verification
+
+Register the source class in the `snodo.intent_sources` entry-point group:
+
+```toml
+# pyproject.toml
+[project.entry-points."snodo.intent_sources"]
+github-issues = "my_package.github:MyIntentSource"
+```
+
+The entry-point name is the source name. Installable distributions use the
+`snodo-source-<name>` naming pattern. Snodo reports loaded and failed sources in
+`snodo plugin list` and `snodo ready`; failed entries include their load error.
+The first plugin is [GitHub issues](github-issues-source.md)
+(`snodo-source-github`, entry-point name `github-issues`).
+
 ---
 
 ## Where extensions run in the loop
@@ -527,6 +582,7 @@ Governance → Validate → Execute → Post-validate → Move-next → Complete
 - **Predicates** run in the `governance` node (pre-execute constraints) or `post_validate` node (post-execute constraints). The engine builds a `PredicateContext` from `LoopState` and calls `evaluate(context, **params)`.
 - **Coders** run in the `execute` node. The engine passes a `TaskSpec` and receives a `CodeArtifact` — file operations are then applied via WorkspaceMCP and committed via GitMCP.
 - **Trackers** mirror plan, wave, and task items to an issue tracker.
+- **Intent sources** list open external items when the `pull` operation runs, and core records them as intents.
 - **Providers** are used by `PrMCP` during the `execute` node when change-request operations are requested, and by `snodo run --from-pr` to prepend discussion and diff context. The provider is resolved via `detect_provider()`.
 
 All extensions are referenced from `protocol.yml` — no code changes needed in the engine.
