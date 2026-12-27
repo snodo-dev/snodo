@@ -79,8 +79,43 @@ _TRACKER_SYNC = OperationDefinition(
     external_effect=True,
 )
 
+_INTENT_PULL = OperationDefinition(
+    name="pull",
+    description="Read open items from an external service and record them as intents.",
+    arguments_schema={
+        "type": "object",
+        "properties": {
+            "dry_run": {"type": "boolean", "default": False},
+            "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
+        },
+        "additionalProperties": False,
+    },
+    result_schema={
+        "type": "object",
+        "properties": {
+            "schema": {"const": "snodo.intent_pull.v1"},
+            "ok": {"type": "boolean"},
+            "dry_run": {"type": "boolean"},
+            "fetched": {"type": "integer", "minimum": 0},
+            "recorded": {"type": "integer", "minimum": 0},
+            "superseded": {"type": "integer", "minimum": 0},
+            "unchanged": {"type": "integer", "minimum": 0},
+            "failed": {"type": "integer", "minimum": 0},
+            "failures": {"type": "array", "items": {"type": "string"}},
+            "intent_ids": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": [
+            "schema", "ok", "dry_run", "fetched", "recorded", "superseded",
+            "unchanged", "failed", "failures", "intent_ids",
+        ],
+        "additionalProperties": False,
+    },
+    external_effect=False,
+)
+
 _CATEGORIES = (
     CategoryDefinition("trackers", "snodo.trackers", (_TRACKER_SYNC,)),
+    CategoryDefinition("intent_sources", "snodo.intent_sources", (_INTENT_PULL,)),
 )
 _CATEGORY_BY_NAME = {category.name: category for category in _CATEGORIES}
 
