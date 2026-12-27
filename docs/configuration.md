@@ -409,9 +409,13 @@ Use this when the shell or service that runs Snodo already manages secrets; set 
 ```sh
 export JIRA_API_TOKEN='your-api-token'
 snodo config add jira --credential --user 'you@example.com' --ref 'env:JIRA_API_TOKEN'
+export NOTION_TOKEN='your-notion-token'
+snodo config add notion --credential --ref 'env:NOTION_TOKEN'
+export LINEAR_API_KEY='your-linear-api-key'
+snodo config add linear --credential --ref 'env:LINEAR_API_KEY'
 ```
 
-You can also set `credentials.jira.api_key_env` to `JIRA_API_TOKEN` with `snodo config set`.
+You can also set `credentials.jira.api_key_env` to `JIRA_API_TOKEN` with `snodo config set`. Notion and Linear use the same pattern with `credentials.notion.api_key_env` set to `NOTION_TOKEN` and `credentials.linear.api_key_env` set to `LINEAR_API_KEY`. See the [Jira tracker](jira-tracker.md), [Notion tracker](notion-tracker.md), and [Linear tracker](linear-tracker.md) setup guides.
 
 ### Key in the configuration file
 
@@ -419,6 +423,8 @@ Use this when you want Snodo to keep the credential in a private local key file 
 
 ```sh
 snodo config add jira --credential --user 'you@example.com' 'the-api-token'
+snodo config add notion --credential 'the-notion-token'
+snodo config add linear --credential 'the-linear-api-key'
 snodo config --encrypt-provider-keys
 snodo config show
 ```
@@ -432,15 +438,21 @@ Use this when the Mac running Snodo should retrieve the credential from its logi
 ```sh
 security add-generic-password -s snodo-jira -a "$USER" -w
 snodo config add jira --credential --user 'you@example.com' --ref 'command:security find-generic-password -s snodo-jira -w'
+security add-generic-password -s snodo-notion -a "$USER" -w
+snodo config add notion --credential --ref 'command:security find-generic-password -s snodo-notion -w'
+security add-generic-password -s snodo-linear -a "$USER" -w
+snodo config add linear --credential --ref 'command:security find-generic-password -s snodo-linear -w'
 ```
 
 To remove the secret from the keychain later:
 
 ```sh
 security delete-generic-password -s snodo-jira
+security delete-generic-password -s snodo-notion
+security delete-generic-password -s snodo-linear
 ```
 
-On Linux, a corresponding reference can use `command:secret-tool lookup service snodo-jira`. A command reference lives in that machine's user configuration, so each machine sets it up itself.
+On Linux, a corresponding reference can use `command:secret-tool lookup service snodo-jira`, `command:secret-tool lookup service snodo-notion`, or `command:secret-tool lookup service snodo-linear`. A command reference lives in that machine's user configuration, so each machine sets it up itself.
 
 Use `snodo config remove jira --credential` to remove an entry. `snodo config get` and `snodo config set` use dotted paths for individual fields. See [Integration targets](#integration-targets) and [Integrations in the protocol reference](protocol.md#integrations).
 
@@ -479,11 +491,29 @@ integrations:
       site: https://example.atlassian.net
       project_key: DEMO
       credentials: jira
+  - project_name: github.com/example/repo
+    category: trackers
+    plugin: notion
+    name: product
+    settings:
+      data_source_id: 01234567-89ab-cdef-0123-456789abcdef
+      credentials: notion
+  - project_name: github.com/example/repo
+    category: trackers
+    plugin: linear
+    name: product
+    settings:
+      team_key: ENG
+      credentials: linear
 ```
 
 Keep credentials in named entries under [Integration credentials](#integration-credentials)
 or resolve them from the environment; the `settings` block names a credential
-with `credentials: jira` or uses `env:` or `command:` references.
+with `credentials: jira` or uses `env:` or `command:` references. Notion and
+Linear use the same form with `credentials: notion` and `credentials: linear`.
+Without a named credential, the Notion `token` setting defaults to
+`env:NOTION_TOKEN` and the Linear `token` setting defaults to
+`env:LINEAR_API_KEY`.
 
 ## Engine
 

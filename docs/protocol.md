@@ -147,7 +147,7 @@ MCP tools. Mode `tools` lists grant these tools through capabilities:
 
 For example, a mode with `tools: [read, plan]` lets its orchestrator list
 integrations and run a tracker sync. A sync runs only when someone or an
-orchestrator asks for it. See the [Jira tracker setup guide](jira-tracker.md).
+orchestrator asks for it. See the tracker setup guides for [Jira](jira-tracker.md), [Notion](notion-tracker.md), and [Linear](linear-tracker.md).
 
 Each target has these fields:
 
@@ -190,11 +190,27 @@ integrations:
     settings:
       site: https://example.atlassian.net
       project_key: PLAT
+  - category: trackers
+    plugin: notion
+    name: product
+    settings:
+      data_source_id: 01234567-89ab-cdef-0123-456789abcdef
+      credentials: notion
+  - category: trackers
+    plugin: linear
+    name: product
+    settings:
+      team_key: ENG
+      credentials: linear
 ```
 
 A tracker sync writes a plan item whose title is the plan name and whose description is the plan intent. Each wave item uses the plan name and wave number as its title; its description lists its dependencies and tasks, with a one-line summary for each task. Each task item uses its task number and name as its title and the full task specification as its description, cut when very long. A later sync refreshes the title and description of items it created, so manual edits to either field in the tracker are overwritten by the next sync.
 
 For Jira, `settings.status_mapping` maps Snodo statuses to Jira workflow status names. The default mapping is `pending: To Do`, `in_progress: In Progress`, and `completed: Done`. A mapping you provide replaces the default mapping. Statuses without an entry leave the tracker item where it is. Jira status names must match the project's workflow.
+
+For Notion, `settings.status_mapping` maps Snodo statuses to option names of the `Status` column. The default mapping is `pending: Not started`, `in_progress: In progress`, and `completed: Done`. A mapping you provide replaces the default mapping. Statuses without an entry leave the page where it is. See the [Notion tracker setup guide](notion-tracker.md).
+
+For Linear, `settings.status_mapping` maps Snodo statuses to workflow state names of the team. The default mapping is `pending: Todo`, `in_progress: In Progress`, and `completed: Done`. A mapping you provide replaces the default mapping. Statuses without an entry leave the item where it is. See the [Linear tracker setup guide](linear-tracker.md).
 
 ---
 
