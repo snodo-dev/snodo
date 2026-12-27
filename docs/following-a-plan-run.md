@@ -79,6 +79,8 @@ including tokens and cost provenance, use `snodo plan status <name>
 --run-summary`; add `--json` for machine-readable output.
 For metric definitions and reading a time-window report, see [Reading overnight run results](reading-overnight-results.md).
 
+A task an operator recorded as completed shows outcome `completed` and delivered in `run_summary`; the remaining fields stay the engine's.
+
 After the plan job reaches a terminal status:
 
 1. Call `get_plan` one final time and record each task's status from `tasks`.
