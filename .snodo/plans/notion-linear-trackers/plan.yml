@@ -1,0 +1,52 @@
+intent: Add two installable tracker plugins, snodo-tracker-notion and snodo-tracker-linear,
+  that mirror a Snodo plan (epic, waves, tasks) into one Notion database and into
+  Linear issues with sub-issues, each following the Jira plugin's shape, credential
+  references and best-effort status rules, so `snodo tracker sync` works with Jira,
+  Notion and Linear targets in one integrations block.
+intent_ref: int_0dec80
+name: notion-linear-trackers
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_notion_package_scaffold
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_linear_package_scaffold
+  - 2.2_notion_settings
+  - 2.3_notion_client
+  - 2.4_notion_blocks
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_notion_tracker
+  - 3.2_linear_settings
+  - 3.3_linear_client
+  - 3.4_catalogue_entries
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_linear_tracker
+  - 4.2_notion_conformance
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_linear_conformance
+  - 5.2_notion_docs
+  - 5.3_linear_docs
+  - 5.4_protocol_and_configuration_docs
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_docs_navigation_and_overview
+- depends_on:
+  - 6
+  id: 7
+  tasks:
+  - 7.1_changelog

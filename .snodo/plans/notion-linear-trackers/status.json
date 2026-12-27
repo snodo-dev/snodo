@@ -1,0 +1,111 @@
+{
+  "tasks": {
+    "1.1_notion_package_scaffold": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "862da75f48d5237e"
+    },
+    "2.1_linear_package_scaffold": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ad33f1000e833507"
+    },
+    "2.2_notion_settings": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ec436c81a2552d90"
+    },
+    "2.3_notion_client": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c25939157607b307"
+    },
+    "2.4_notion_blocks": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "017a6317ea9116e8"
+    },
+    "3.1_notion_tracker": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4d2451183fdfbc9b"
+    },
+    "3.2_linear_settings": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f1845e29f4d3c8bd"
+    },
+    "3.3_linear_client": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6de3095df5af81fc"
+    },
+    "3.4_catalogue_entries": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "51ab0ecd86caac38"
+    },
+    "4.1_linear_tracker": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f53498982e7dc17b"
+    },
+    "4.2_notion_conformance": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "75f7517fe4906e25"
+    },
+    "5.1_linear_conformance": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fb91f49f60eeff69"
+    },
+    "5.2_notion_docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "69f3e00fccc0e7f9"
+    },
+    "5.3_linear_docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6c8de7513965c369"
+    },
+    "5.4_protocol_and_configuration_docs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "33ce48c668b5212a"
+    },
+    "6.1_docs_navigation_and_overview": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2411afeafece3348"
+    },
+    "7.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "13ba784ae30a23a5"
+    }
+  },
+  "integration": {
+    "branch": "plan/notion-linear-trackers/integration",
+    "base_sha": "ab719cf9eb2f9a1b901919e002e4df0af6b13d60",
+    "base_branch": "main"
+  }
+}
