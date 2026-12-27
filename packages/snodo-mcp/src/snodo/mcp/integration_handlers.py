@@ -47,15 +47,33 @@ class IntegrationToolHandler:
             get_operation(category, operation)
         except ValueError as exc:
             self._error(str(exc))
-        selectors = arguments.get("targets")
-        if selectors is None:
-            selectors = [None]
-        elif not isinstance(selectors, list) or any(not isinstance(item, str) for item in selectors):
+        targets = arguments.get("targets")
+        if targets is not None and (
+            not isinstance(targets, list) or any(not isinstance(item, str) for item in targets)
+        ):
             self._error("targets must be a list of target selectors")
         payload = arguments.get("arguments", {})
         if not isinstance(payload, dict):
             self._error("arguments must be an object")
 
+        if category == "intent_sources" and operation == "pull":
+            unknown = sorted(set(payload) - {"dry_run", "limit"})
+            if unknown:
+                self._error(
+                    "intent_sources pull does not accept arguments: "
+                    + ", ".join(unknown)
+                )
+            dry_run = payload.get("dry_run", False)
+            limit = payload.get("limit", 50)
+            if not isinstance(dry_run, bool):
+                self._error("arguments.dry_run must be a boolean")
+            if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+                self._error("arguments.limit must be an integer from 1 to 100")
+            from snodo.mcp.intent_pull import pull_intents
+
+            return pull_intents(self.project_root, targets=targets, dry_run=dry_run, limit=limit)
+
+        selectors = [None] if targets is None else targets
         results = []
         for selector in selectors:
             if category == "trackers" and operation == "sync":
@@ -71,7 +89,10 @@ class IntegrationToolHandler:
             else:
                 # Contract validation above means this is a declared operation
                 # without an MCP implementation.
-                self._error(f"No MCP implementation for {category}.{operation}; implemented operations: trackers.sync.")
+                self._error(
+                    f"No MCP implementation for {category}.{operation}; "
+                    "implemented operations: trackers.sync, intent_sources.pull."
+                )
             results.extend(result["results"])
         return {"ok": all(item["ok"] for item in results), "results": results}
 
