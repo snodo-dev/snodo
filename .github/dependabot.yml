@@ -87,6 +87,20 @@ updates:
         update-types:
           - "major"
   - package-ecosystem: "uv"
+    directory: "/packages/snodo-source-github"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+      major:
+        update-types:
+          - "major"
+  - package-ecosystem: "uv"
     directory: "/packages/snodo-provider-github"
     schedule:
       interval: "weekly"

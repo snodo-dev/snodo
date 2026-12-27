@@ -25,6 +25,7 @@ members = [
     "snodo-mcp",
     "snodo-provider-github",
     "snodo-provider-gitlab",
+    "snodo-source-github",
     "snodo-tools",
     "snodo-tracker-jira",
     "snodo-tracker-linear",
@@ -4727,6 +4728,7 @@ dev = [
     { name = "ruff" },
     { name = "scipy" },
     { name = "snodo-provider-gitlab" },
+    { name = "snodo-source-github" },
     { name = "snodo-tracker-jira" },
     { name = "snodo-tracker-linear" },
     { name = "snodo-tracker-notion" },
@@ -4788,6 +4790,7 @@ dev = [
     { name = "ruff", specifier = "==0.17.1" },
     { name = "scipy", specifier = ">=1.13" },
     { name = "snodo-provider-gitlab", editable = "packages/snodo-provider-gitlab" },
+    { name = "snodo-source-github", editable = "packages/snodo-source-github" },
     { name = "snodo-tracker-jira", editable = "packages/snodo-tracker-jira" },
     { name = "snodo-tracker-linear", editable = "packages/snodo-tracker-linear" },
     { name = "snodo-tracker-notion", editable = "packages/snodo-tracker-notion" },
@@ -4941,6 +4944,21 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "python-gitlab", specifier = ">=4.0.0" },
+    { name = "snodo-tools", editable = "packages/snodo-tools" },
+]
+
+[[package]]
+name = "snodo-source-github"
+version = "0.41.0"
+source = { editable = "packages/snodo-source-github" }
+dependencies = [
+    { name = "httpx" },
+    { name = "snodo-tools" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.27.0" },
     { name = "snodo-tools", editable = "packages/snodo-tools" },
 ]
 
