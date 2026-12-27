@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "1.1_record_status_mirrors_task_state": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4507c004acb62b16"
+    },
+    "1.2_run_statistics_hand_recorded": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b9b494926e0ff5a0"
+    },
+    "2.1_get_plan_run_summary_hand_recorded": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "46c2ad66c15246d6"
+    },
+    "2.2_plan_status_summary_hand_recorded": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2c52758a38811849"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b0a699778123d36d"
+    }
+  },
+  "integration": {
+    "branch": "plan/hand-recorded-task-outcomes/integration",
+    "base_sha": "69f341602745373000dacb6a86b518a5e9af507c",
+    "base_branch": "main"
+  }
+}

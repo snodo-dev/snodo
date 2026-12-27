@@ -1,0 +1,22 @@
+intent: 'Tasks an operator records as completed (record_task_status or snodo task
+  complete) show as completed in every view: the MCP record also updates the task
+  state file, and the run summary reports them as completed and delivered.'
+intent_ref: int_40f75e
+name: hand-recorded-task-outcomes
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_record_status_mirrors_task_state
+  - 1.2_run_statistics_hand_recorded
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_get_plan_run_summary_hand_recorded
+  - 2.2_plan_status_summary_hand_recorded
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
