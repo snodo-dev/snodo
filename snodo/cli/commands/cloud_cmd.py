@@ -41,6 +41,7 @@ def cloud_set_base_url(
     models_url: str | None = typer.Option(None, "--models-url", help="Models service URL"),
     tunnel_api_url: str | None = typer.Option(None, "--tunnel-api-url", help="Tunnel API URL"),
     oauth_metadata_url: str | None = typer.Option(None, "--oauth-metadata-url", help="OAuth metadata URL"),
+    config_api_url: str | None = typer.Option(None, "--config-api-url", help="Shared config API URL"),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show resolved URLs without writing configuration"),
 ):
     """Set and check cloud service URLs for a self-hosted deployment."""
@@ -48,7 +49,8 @@ def cloud_set_base_url(
 
     return cloud_set_base_url_command(
         url, lease_url=lease_url, liveness_url=liveness_url, models_url=models_url,
-        tunnel_api_url=tunnel_api_url, oauth_metadata_url=oauth_metadata_url, dry_run=dry_run,
+        tunnel_api_url=tunnel_api_url, oauth_metadata_url=oauth_metadata_url,
+        config_api_url=config_api_url, dry_run=dry_run,
     )
 
 

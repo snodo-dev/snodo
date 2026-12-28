@@ -185,7 +185,8 @@ def test_store_urls_merge_or_replace(tmp_path, monkeypatch, replace):
         "base_url": "https://old.example", "api_url": "https://api.example",
         "lease_url": "https://lease.example", "liveness_url": "https://live.example",
         "models_url": "https://models.example", "tunnel_api_url": "https://tunnel.example",
-        "oauth_metadata_url": "https://oauth.example", "other": "preserved",
+        "oauth_metadata_url": "https://oauth.example",
+        "config_api_url": "https://config.example/v1/config", "other": "preserved",
     }
     path.write_text(yaml.safe_dump({"cloud": original}))
     assert store_cloud_service_urls("https://new.example/", lease_url="https://new-lease.example/", replace=replace) == 0
@@ -193,7 +194,7 @@ def test_store_urls_merge_or_replace(tmp_path, monkeypatch, replace):
     assert cloud["base_url"] == "https://new.example"
     assert cloud["lease_url"] == "https://new-lease.example"
     assert cloud["other"] == "preserved"
-    for key in ("api_url", "liveness_url", "models_url", "tunnel_api_url", "oauth_metadata_url"):
+    for key in ("api_url", "liveness_url", "models_url", "tunnel_api_url", "oauth_metadata_url", "config_api_url"):
         assert (key not in cloud) if replace else (cloud[key] == original[key])
 
 
@@ -258,6 +259,42 @@ def test_replace_compares_resolved_ingest_for_state_reset(tmp_path, monkeypatch,
         assert not json.loads((tmp_path / "cloud_sync.json").read_text())["session"]["refused"]
     else:
         assert {name: (tmp_path / name).read_bytes() for name in before} == before
+
+
+def test_config_api_url_accepts_https_and_reports_own_key(tmp_path, monkeypatch, capsys):
+    result, output = _invoke(
+        tmp_path, monkeypatch, capsys, "https://cloud.example/",
+        config_api_url="https://config.example/v1/config/",
+    )
+    assert result == 0
+    assert "config: https://config.example/v1/config (source: own key)" in output.out
+    saved = yaml.safe_load((tmp_path / "config.yml").read_text())
+    assert saved["cloud"]["config_api_url"] == "https://config.example/v1/config"
+
+
+def test_config_api_url_with_credentials_is_refused(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    path = tmp_path / "config.yml"
+    path.write_text("cloud:\n  base_url: https://same.example\n")
+    before = path.read_bytes()
+    assert cloud_set_base_url_command(
+        "https://same.example", config_api_url="https://user:secret@config.example/v1/config",
+    ) == 1
+    assert path.read_bytes() == before
+    err = capsys.readouterr().err
+    assert "--config-api-url" in err and "secret" not in err
+
+
+def test_setting_config_api_url_leaves_cloud_state_alone(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text("cloud:\n  base_url: https://same.example\n")
+    _seed_cloud_state(tmp_path)
+    before = {name: (tmp_path / name).read_bytes() for name in ("cloud_oauth.json", "cloud_sync.json")}
+    assert cloud_set_base_url_command(
+        "https://same.example", config_api_url="https://config.example/v1/config",
+    ) == 0
+    assert {name: (tmp_path / name).read_bytes() for name in before} == before
+    assert "left stored cloud state alone" in capsys.readouterr().out
 
 
 def test_public_validate_url():

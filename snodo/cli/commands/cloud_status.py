@@ -100,6 +100,7 @@ CLOUD_URL_OPTIONS = {
     "models": "--models-url",
     "tunnel": "--tunnel-api-url",
     "oauth_metadata": "--oauth-metadata-url",
+    "config": "--config-api-url",
 }
 
 

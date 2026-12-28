@@ -4,6 +4,7 @@ from snodo.cloud_urls import resolve_cloud_urls
 from snodo.config import (
     DEFAULT_CLOUD_API_URL,
     DEFAULT_CLOUD_MODELS_URL,
+    DEFAULT_CONFIG_API_URL,
     DEFAULT_CLOUD_OAUTH_METADATA_URL,
     DEFAULT_TUNNEL_API_URL,
     derive_liveness_url,
@@ -33,10 +34,12 @@ def test_default_and_custom_deployments_resolve_optional_services():
     assert defaults["ingest"] == {"url": DEFAULT_CLOUD_API_URL, "source": "default"}
     assert defaults["models"]["url"] == DEFAULT_CLOUD_MODELS_URL
     assert defaults["tunnel"]["url"] == DEFAULT_TUNNEL_API_URL
+    assert defaults["config"] == {"url": DEFAULT_CONFIG_API_URL, "source": "default"}
+    assert DEFAULT_CONFIG_API_URL == "https://app.snodo.dev/v1/config"
     assert defaults["oauth_metadata"]["url"] == DEFAULT_CLOUD_OAUTH_METADATA_URL
 
     custom = resolve_cloud_urls({"cloud": {"base_url": "https://api.custom.test/"}})
-    for service in ("models", "tunnel", "oauth_metadata"):
+    for service in ("models", "tunnel", "oauth_metadata", "config"):
         assert custom[service] == {"url": None, "source": "unset"}
 
 
@@ -44,12 +47,14 @@ def test_own_optional_urls_win_for_default_and_custom_deployments():
     configured = {
         "models_url": "https://models.custom.test",
         "tunnel_api_url": "https://tunnel.custom.test",
+        "config_api_url": "https://config.custom.test/v1/config",
         "oauth_metadata_url": "https://auth.custom.test",
     }
     for config in ({"cloud": configured}, {"cloud": {**configured, "base_url": "https://custom.test"}}):
         resolved = resolve_cloud_urls(config)
         assert resolved["models"] == {"url": configured["models_url"], "source": "own key"}
         assert resolved["tunnel"] == {"url": configured["tunnel_api_url"], "source": "own key"}
+        assert resolved["config"] == {"url": configured["config_api_url"], "source": "own key"}
         assert resolved["oauth_metadata"] == {"url": configured["oauth_metadata_url"], "source": "own key"}
 
 

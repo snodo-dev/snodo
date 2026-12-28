@@ -17,6 +17,7 @@ _SERVICES = (
     ("API", "base_url"), ("lease", "lease_url"),
     ("liveness", "liveness_url"), ("models", "models_url"),
     ("tunnel", "tunnel_api_url"), ("OAuth metadata", "oauth_metadata_url"),
+    ("config", "config_api_url"),
 )
 
 
@@ -68,6 +69,7 @@ def cloud_discover_command(
     if not manager.config_path.exists():
         previous.pop("api_url", None)
         previous.pop("tunnel_api_url", None)
+        previous.pop("config_api_url", None)
     updated = dict(previous)
     for _, key in _SERVICES:
         updated.pop(key, None)
