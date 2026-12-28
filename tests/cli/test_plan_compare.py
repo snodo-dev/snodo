@@ -273,3 +273,62 @@ def test_human_metrics_report_renders_recorded_sources_and_findings(capsys):
     assert "candidate coder output tok/s: 8 C" in output
     assert "baseline post-validation findings: blocker 1, warn 2" in output
     assert "candidate post-validation findings: blocker 0, warn 0, escalate 0, pass 1, validator_error 0, internal_error 0" in output
+
+
+def test_safe_reason_redacts_resolved_keys_from_all_sources(tmp_path, monkeypatch):
+    from snodo import provider_key_files
+    from snodo.cli.commands.plan_compare import _safe_reason
+    from snodo.config import ConfigManager, ProviderConfig
+
+    monkeypatch.setattr(provider_key_files, "key_directory", lambda: tmp_path / "keys-home")
+    provider_key_files.encrypt("encrypted-provider", "encrypted-secret-value")
+    monkeypatch.setenv("SNODO_PLAN_COMPARE_ENV_KEY", "env-secret-value")
+    providers = {
+        "encrypted-provider": ProviderConfig(api_key="@keys/encrypted-provider.key"),
+        "env-provider": ProviderConfig(api_key_ref="env:SNODO_PLAN_COMPARE_ENV_KEY"),
+        "command-provider": ProviderConfig(api_key_ref="command:printf command-secret-value"),
+    }
+    monkeypatch.setattr(ConfigManager, "get_providers", lambda self: providers)
+
+    safe = _safe_reason("failed: encrypted-secret-value env-secret-value command-secret-value")
+
+    assert "encrypted-secret-value" not in safe
+    assert "env-secret-value" not in safe
+    assert "command-secret-value" not in safe
+    assert safe.count("[redacted]") >= 3
+
+
+def test_safe_reason_skips_unresolvable_reference_and_redacts_others(monkeypatch):
+    from snodo.cli.commands.plan_compare import _safe_reason
+    from snodo.config import ConfigManager, ProviderConfig
+
+    monkeypatch.setenv("SNODO_PLAN_COMPARE_OTHER_KEY", "other-env-secret")
+    providers = {
+        "broken": ProviderConfig(api_key_ref="command:false"),
+        "env-provider": ProviderConfig(api_key_ref="env:SNODO_PLAN_COMPARE_OTHER_KEY"),
+    }
+    monkeypatch.setattr(ConfigManager, "get_providers", lambda self: providers)
+
+    safe = _safe_reason("failed with other-env-secret")
+
+    assert "other-env-secret" not in safe
+    assert "[redacted]" in safe
+
+
+def test_safe_reason_empty_reason_runs_no_command_reference(monkeypatch):
+    from snodo.cli.commands.plan_compare import _safe_reason
+    from snodo.config import ConfigManager, ProviderConfig
+
+    calls = []
+
+    def record(*args, **kwargs):
+        calls.append(args)
+        return SimpleNamespace(stdout="command-secret-value")
+
+    monkeypatch.setattr(ConfigManager, "get_providers", lambda self: {
+        "command-provider": ProviderConfig(api_key_ref="command:printf command-secret-value"),
+    })
+    monkeypatch.setattr("snodo.config.subprocess.run", record)
+
+    assert _safe_reason("") == ""
+    assert calls == []

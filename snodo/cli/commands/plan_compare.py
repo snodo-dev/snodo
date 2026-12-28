@@ -311,13 +311,20 @@ def compare_models_command(args) -> int:
 
 def _safe_reason(reason: str, limit: int = 300) -> str:
     """Redact known credentials and prevent terminal/control-sequence spoofing."""
+    if not reason:
+        return ""
     secrets = [value for key, value in os.environ.items()
                if value and re.search(r"(?i)(key|token|secret|credential|password)", key)]
     try:
         from snodo.config import ConfigManager
-        for provider in ConfigManager().get_providers().values():
-            for value in (provider.api_key, os.environ.get(provider.api_key_env, ""),
-                          os.environ.get(provider.account_id_env, "")):
+        for name, provider in ConfigManager().get_providers().items():
+            try:
+                resolved = ConfigManager.resolve_provider_key(name, provider)
+            except Exception:
+                resolved = None
+            for value in (getattr(provider, "api_key", ""), resolved,
+                          os.environ.get(getattr(provider, "api_key_env", ""), ""),
+                          os.environ.get(getattr(provider, "account_id_env", ""), "")):
                 if value:
                     secrets.append(value)
     except (ImportError, OSError, ValueError, TypeError):
