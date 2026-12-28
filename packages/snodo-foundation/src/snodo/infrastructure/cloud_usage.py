@@ -1,7 +1,9 @@
 """Cloud-bound projection of persisted provider usage records."""
 
 import json
+import math
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
@@ -78,3 +80,113 @@ def task_usage_records(project_root: str, task_ref: str) -> list[dict]:
         coder=str(calls[0].get("coder") or "litellm"),
     )
     return [row] if row else []
+
+
+_JOB_ID = re.compile(r"[A-Za-z0-9_.-]+\Z")
+_VALIDATOR_ROLE_PREFIX = "validator:"
+
+
+def _call_timestamp(value: Any) -> float | None:
+    """Return a JSON usage timestamp as seconds, or None when malformed."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        number = float(value)
+        return number if math.isfinite(number) else None
+    if isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        try:
+            return parsed.timestamp()
+        except (OverflowError, OSError, ValueError):
+            return None
+    return None
+
+
+def validator_usage_records(
+    project_root: str,
+    job_id: str,
+    task_ref: str,
+    phase: Literal["pre", "post"],
+    since: float,
+) -> list[dict]:
+    """Build validator usage rows from one job's persisted usage list."""
+    try:
+        if (
+            not isinstance(job_id, str)
+            or not _JOB_ID.fullmatch(job_id)
+            or job_id in (".", "..")
+        ):
+            return []
+        if phase not in ("pre", "post"):
+            return []
+        if (
+            isinstance(since, bool)
+            or not isinstance(since, (int, float))
+            or not math.isfinite(float(since))
+        ):
+            return []
+        since_value = float(since)
+        jobs_dir = Path(project_root) / ".snodo" / "jobs"
+        job_dir = jobs_dir / job_id
+        if not job_dir.is_dir() or job_dir.resolve().parent != jobs_dir.resolve():
+            return []
+        state = json.loads((job_dir / "state.json").read_text(encoding="utf-8"))
+        if not isinstance(state, dict):
+            return []
+        usage = state.get("usage", [])
+        if not isinstance(usage, list):
+            return []
+        groups: dict[tuple[str, str], list[dict]] = {}
+        first_call: dict[tuple[str, str], tuple[float, int]] = {}
+        for index, record in enumerate(usage):
+            if not isinstance(record, dict):
+                continue
+            role = record.get("role")
+            if not isinstance(role, str) or not role.startswith(_VALIDATOR_ROLE_PREFIX):
+                continue
+            validator_id = role[len(_VALIDATOR_ROLE_PREFIX):]
+            if not validator_id:
+                continue
+            if record.get("task_id") != task_ref:
+                continue
+            timestamp = _call_timestamp(record.get("timestamp"))
+            if timestamp is None or timestamp < since_value:
+                continue
+            model = record.get("model")
+            if not isinstance(model, str) or not model:
+                continue
+            outcome = record.get("outcome")
+            if outcome is not None and not isinstance(outcome, str):
+                continue
+            key = (validator_id, model)
+            if key not in groups:
+                groups[key] = []
+                first_call[key] = (timestamp, index)
+            elif timestamp < first_call[key][0]:
+                first_call[key] = (timestamp, first_call[key][1])
+            groups[key].append(record)
+        rows: list[dict] = []
+        for validator_id, model in sorted(groups, key=lambda key: first_call[key]):
+            try:
+                row = _aggregate_usage(
+                    groups[(validator_id, model)],
+                    "validator",
+                    task_ref=task_ref,
+                    attempt=None,
+                    validator_id=validator_id,
+                    phase=phase,
+                )
+                if row is None:
+                    continue
+                UsageRecord.model_validate(row)
+            except Exception:
+                continue
+            rows.append(row)
+        return rows
+    except Exception:
+        return []
