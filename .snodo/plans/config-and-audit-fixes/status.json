@@ -31,7 +31,7 @@
       "spec_hash": "dba3f6c2ba4038fb"
     },
     "3.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "bf9163606e21cfbe"
@@ -39,7 +39,7 @@
   },
   "integration": {
     "branch": "plan/config-and-audit-fixes/integration",
-    "base_sha": "14bc9caf5aff2f871f5425281c49342b83aa797a",
+    "base_sha": "ae317a32ada56c3237e194cb50c1cffe679a0872",
     "base_branch": "main"
   }
 }
