@@ -14,12 +14,16 @@ First run:
   1. Check cloudflared is installed (which cloudflared)
      If absent: print install instructions, exit with clear error
   2. Check .snodo/tunnel.json — if exists, skip to "Subsequent runs"
-  3. Check snodo account: read ~/.snodo/config.yml for api_key
-     If absent: prompt to sign up / log in:
+  3. Check snodo account: accept an OAuth login from `snodo cloud login`
+     (refreshed when near expiry) or a stored API key in
+     ~/.snodo/config.yml
+     If neither is present: prompt to sign up / log in:
        "snodo serve --tunnel requires a free snodo account.
         Sign up at: https://app.snodo.dev
-        Then run: snodo auth login"
+        Then run: snodo cloud login  (or: snodo cloud connect <api_key>)"
      Exit if no account.
+     The same credential authorizes tunnel provisioning and deletion. The
+     `ws` transport obtains its own short-lived lease from the same login.
   4. Generate short_id: 6 random alphanumeric chars
    5. POST {cloud.tunnel_api_url}/tunnel/provision
       (tunnel worker base, default https://app.snodo.dev — NOT
@@ -122,12 +126,14 @@ The relay hello lists both private and public hostnames as endpoints, each with 
 - Ctrl+C: both subprocesses stop cleanly
 - cloudflared not installed: clear error with install instructions
 - No snodo account: clear message with signup URL
+- OAuth-only account (no API key stored): starts the tunnel
 - stdio transport unchanged, no --tunnel behaviour bleeds into default
 
 ## Testing
 - Unit: tunnel.json stores only tunnel hostname, token, and metadata
 - Unit: cloudflared not found → clear error
 - Unit: no snodo account → clear message
+- Unit: OAuth-only account (no API key stored) starts the tunnel
 - Unit: Ctrl+C → both processes stop
 - Integration: end-to-end with real cloudflared (e2e marked test)
 - Full suite passes
