@@ -16,7 +16,13 @@ from urllib.parse import urlsplit, urlunsplit
 
 from snodo.provider_key_files import provider_file
 
-__all__ = ["build_config", "changes_to_confirm", "missing_keys"]
+__all__ = [
+    "build_config",
+    "changes_to_confirm",
+    "dropped_names",
+    "missing_keys",
+    "unchecked_command_keys",
+]
 
 _KEY_WRITTEN = "a key written in the file"
 _ENV_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
@@ -476,6 +482,8 @@ def changes_to_confirm(new: Any, current: Any) -> list[dict[str, str]]:
     new_providers = _section(new_config, "providers")
     provider_names = sorted(set(old_providers) | set(new_providers), key=str)
     for name in provider_names:
+        if name in old_providers and name not in new_providers:
+            records.append(_record(_path("providers", name), "provider", "provider removed"))
         _provider_changes(
             records,
             shown_commands,
@@ -488,6 +496,10 @@ def changes_to_confirm(new: Any, current: Any) -> list[dict[str, str]]:
     new_credentials = _section(new_config, "credentials")
     credential_names = sorted(set(old_credentials) | set(new_credentials), key=str)
     for name in credential_names:
+        if name in old_credentials and name not in new_credentials:
+            records.append(
+                _record(_path("credentials", name), "credential", "credential removed")
+            )
         _credential_changes(
             records,
             shown_commands,
@@ -563,3 +575,48 @@ def missing_keys(new: Any) -> list[str]:
                     missing.add(_printable(variable))
 
     return sorted(missing)
+
+
+def dropped_names(new: Any, current: Any) -> dict[str, list[str]]:
+    """Return provider and credential names present locally but absent from the pull.
+
+    Names are printable, de-duplicated and sorted. No value, key or address is
+    returned.
+    """
+    new_config = _mapping(new)
+    current_config = _mapping(current)
+    dropped: dict[str, list[str]] = {}
+    for section_name in ("providers", "credentials"):
+        old_section = _section(current_config, section_name)
+        new_section = _section(new_config, section_name)
+        names = [
+            _printable(str(name))
+            for name in sorted(set(old_section) - set(new_section), key=str)
+        ]
+        if names:
+            dropped[section_name] = names
+    return dropped
+
+
+def unchecked_command_keys(new: Any) -> dict[str, list[str]]:
+    """Return provider and credential names whose active key comes from a command.
+
+    ``command:`` references are never run or checked. Only names are returned,
+    sorted and de-duplicated; no command text is included.
+    """
+    if not isinstance(new, Mapping):
+        return {}
+    unchecked: dict[str, list[str]] = {}
+    for section_name in ("providers", "credentials"):
+        section = _section(new, section_name)
+        names: list[str] = []
+        for name in sorted(section, key=str):
+            entry = section.get(name)
+            if not isinstance(entry, Mapping):
+                continue
+            _field_name, _text, is_command, _identity = _key_source(entry)
+            if is_command:
+                names.append(_printable(str(name)))
+        if names:
+            unchecked[section_name] = names
+    return unchecked

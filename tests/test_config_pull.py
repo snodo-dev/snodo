@@ -7,7 +7,13 @@ import os
 import subprocess
 
 from snodo import config_pull
-from snodo.config_pull import build_config, changes_to_confirm, missing_keys
+from snodo.config_pull import (
+    build_config,
+    changes_to_confirm,
+    dropped_names,
+    missing_keys,
+    unchecked_command_keys,
+)
 
 
 def _all_texts(changes):
@@ -549,6 +555,74 @@ def test_missing_keys_lists_names_only_and_never_checks_commands(tmp_path, monke
     assert "sk-literal-secret-not-listed" not in result
     assert sorted(checked) == ["credential.c1", "p1", "p2"]
     assert all(isinstance(name, str) and name.isprintable() for name in result)
+
+
+def test_unchecked_command_keys_names_only_providers_and_credentials():
+    command_secret = "printf provider-command-secret"
+    credential_secret = "pass show credential-secret"
+    new = {
+        "providers": {
+            "openai": {"api_key_ref": f"command:{command_secret}"},
+            "envonly": {"api_key_env": "ENV_ONLY_KEY"},
+            "literal": {"api_key": "sk-literal-command-test-secret"},
+        },
+        "credentials": {
+            "jira": {"api_key_ref": f"command:{credential_secret}"},
+            "github": {"api_key": "@keys/credential.github.key"},
+        },
+        "notifications": {
+            "targets": [{"type": "slack", "url": "command:pass show hook-secret"}]
+        },
+    }
+
+    result = unchecked_command_keys(new)
+
+    assert result == {"providers": ["openai"], "credentials": ["jira"]}
+    text = repr(result)
+    for secret in (
+        command_secret,
+        credential_secret,
+        "hook-secret",
+        "sk-literal-command-test-secret",
+    ):
+        assert secret not in text
+    assert unchecked_command_keys(None) == {}
+    assert unchecked_command_keys({"providers": []}) == {}
+
+
+def test_dropped_names_lists_removed_entries_and_changes_say_removed():
+    current = {
+        "providers": {
+            "kept": {"base_url": "https://kept.invalid"},
+            "old-provider": {"api_key_env": "OLD_PROVIDER_KEY"},
+            "bad\x1b-provider": {"auth": "chatgpt-oauth"},
+        },
+        "credentials": {
+            "kept-cred": {"api_key_env": "KEPT_CRED"},
+            "old-cred": {"api_key_env": "OLD_CRED"},
+        },
+    }
+    new = {
+        "providers": {"kept": {"base_url": "https://kept.invalid"}},
+        "credentials": {"kept-cred": {"api_key_env": "KEPT_CRED"}},
+    }
+
+    dropped = dropped_names(new, current)
+    assert dropped == {
+        "providers": ["bad\\x1b-provider", "old-provider"],
+        "credentials": ["old-cred"],
+    }
+    assert dropped_names(current, current) == {}
+    assert dropped_names(None, current) == {
+        "providers": ["bad\\x1b-provider", "kept", "old-provider"],
+        "credentials": ["kept-cred", "old-cred"],
+    }
+
+    changes = changes_to_confirm(new, current)
+    by_path = _by_path(changes)
+    assert by_path["providers.old-provider"]["text"] == "provider removed"
+    assert by_path["credentials.old-cred"]["text"] == "credential removed"
+    assert "provider removed" in by_path["providers.bad\\x1b-provider"]["text"]
 
 
 def test_changes_order_is_stable_and_inputs_are_not_modified():

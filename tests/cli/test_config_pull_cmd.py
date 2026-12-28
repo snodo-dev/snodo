@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -298,6 +299,139 @@ def test_missing_keys_are_listed_by_name(config_home, monkeypatch, tmp_path, cap
     output = capsys.readouterr().out
     assert "MISSING_ENV_KEY" in output
     assert "missingfile" in output
+
+
+def test_command_keys_are_named_as_not_checked(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    provider_command = "printf provider-command-secret"
+    credential_command = "pass show credential-command-secret"
+    document = {
+        "model": "shared",
+        "providers": {"p": {"api_key_ref": f"command:{provider_command}"}},
+        "credentials": {"jira": {"api_key_ref": f"command:{credential_command}"}},
+    }
+    _write(path, {**document, "model": "local"})
+    _install_fetch(monkeypatch, document)
+
+    def fail(*args, **kwargs):
+        raise AssertionError("no command may be run during a pull")
+
+    monkeypatch.setattr(subprocess, "run", fail)
+    monkeypatch.setattr(subprocess, "Popen", fail)
+    monkeypatch.setattr(os, "system", fail)
+
+    assert main(["config", "pull", "--yes"]) == 0
+    output = capsys.readouterr().out
+    assert "providers: p" in output
+    assert "credentials: jira" in output
+    assert "not checked" in output
+    assert "snodo models --check" in output
+    assert "No key files or environment variables are missing." not in output
+    assert provider_command not in output
+    assert credential_command not in output
+
+
+def test_without_command_keys_still_prints_nothing_is_missing(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    monkeypatch.setenv("PRESENT_KEY", "present-value")
+    document = {
+        "model": "shared",
+        "providers": {"p": {"api_key_env": "PRESENT_KEY"}},
+    }
+    _write(path, {**document, "model": "local"})
+    _install_fetch(monkeypatch, document)
+
+    assert main(["config", "pull", "--yes"]) == 0
+    output = capsys.readouterr().out
+    assert "No key files or environment variables are missing." in output
+    assert "not checked" not in output
+
+
+def test_missing_keys_are_listed_next_to_unchecked_command_keys(
+    config_home, monkeypatch, tmp_path, capsys
+):
+    _home, path = config_home
+    keys = tmp_path / "keys"
+    keys.mkdir()
+    monkeypatch.setattr(config_pull, "provider_file", lambda name: keys / f"{name}.key")
+    monkeypatch.delenv("MISSING_ENV_KEY", raising=False)
+    document = {
+        "model": "shared",
+        "providers": {
+            "a": {"api_key_env": "MISSING_ENV_KEY"},
+            "b": {"api_key": "@keys/missingfile.key"},
+            "c": {"api_key_ref": "command:printf command-output-secret"},
+        },
+        "credentials": {
+            "d": {"api_key_ref": "command:pass show credential-command-secret"}
+        },
+    }
+    _write(path, {**document, "model": "local"})
+    _install_fetch(monkeypatch, document)
+
+    assert main(["config", "pull", "--yes"]) == 0
+    output = capsys.readouterr().out
+    assert "Missing key files and environment variables:" in output
+    assert "MISSING_ENV_KEY" in output
+    assert "missingfile" in output
+    assert "providers: c" in output
+    assert "credentials: d" in output
+    assert "not checked" in output
+    assert "snodo models --check" in output
+    assert "No key files or environment variables are missing." not in output
+    assert "command-output-secret" not in output
+    assert "credential-command-secret" not in output
+
+
+def test_dropped_providers_and_credentials_are_named_before_question(
+    config_home, monkeypatch, capsys
+):
+    _home, path = config_home
+    current = {
+        "providers": {
+            "old": {"auth": "chatgpt-oauth"},
+            "literal": {"api_key": "sk-old-dropped-secret"},
+        },
+        "credentials": {"jira": {"api_key_env": "OLD_JIRA_TOKEN"}},
+    }
+    original = _write(path, current)
+    _install_fetch(monkeypatch, {})
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    seen: list[str] = []
+
+    def answer(prompt):
+        seen.append(capsys.readouterr().out)
+        return "no"
+
+    monkeypatch.setattr("builtins.input", answer)
+
+    assert main(["config", "pull"]) == 1
+    assert len(seen) == 1
+    before = seen[0]
+    assert "Dropped providers: literal, old; credentials: jira." in before
+    assert "sk-old-dropped-secret" not in before
+    assert path.read_text(encoding="utf-8") == original
+    assert _backups(path) == []
+
+
+def test_dropped_providers_and_credentials_are_named_with_yes(
+    config_home, monkeypatch, capsys
+):
+    _home, path = config_home
+    current = {
+        "providers": {"old": {"auth": "chatgpt-oauth"}},
+        "credentials": {"jira": {"api_key_env": "OLD_JIRA_TOKEN"}},
+    }
+    _write(path, current)
+    _install_fetch(monkeypatch, {})
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: False)
+    monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("unexpected question"))
+
+    assert main(["config", "pull", "--yes"]) == 0
+    output = capsys.readouterr().out
+    assert "Dropped providers: old; credentials: jira." in output
 
 
 def test_literal_key_in_old_file_is_named_by_provider_only(config_home, monkeypatch, capsys):
