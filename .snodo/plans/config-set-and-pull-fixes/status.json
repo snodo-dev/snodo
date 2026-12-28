@@ -25,7 +25,7 @@
       "spec_hash": "51d4b09dfc4adbb3"
     },
     "3.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3386fe911a3621eb"
@@ -39,7 +39,7 @@
   },
   "integration": {
     "branch": "plan/config-set-and-pull-fixes/integration",
-    "base_sha": "caffb57cce1892ee20f1fc0e146b8cc5bebdc27a",
+    "base_sha": "98766ac006a23c8a3119d0cb2c4d1dc63b0b2f47",
     "base_branch": "main"
   }
 }
