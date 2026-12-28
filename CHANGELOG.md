@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Clicking a coder or validator in the Plan view now shows its model, outcome, severity, justification and the task's time above the log, and the line about a missing recorded intent is gone. Fixes #2372, #2373, #2374, #2375, #2376.
+
 ## [0.41.1] — 2026-12-27
 
 - `make gate`, `make gate-ci` and `make gate-task` run in the current checkout when the machine has no ssh or no GPU2 entry in its ssh config, so `make gate-task` works in a container; `GATE_MODE=remote` or `GATE_MODE=local` forces a path. Fixes #2367, #2368, #2369, #2370, #2371.
