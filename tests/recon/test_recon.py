@@ -756,6 +756,43 @@ def test_recon_completion_summary_is_capped_with_truncation_marker(recon_mgr):
     assert event.data["summary"].endswith(recon_module._RECON_SUMMARY_MARKER)
 
 
+@pytest.mark.parametrize(
+    ("usage", "expected"),
+    [
+        ({"cost_usd": 0.0123}, 0.0123),
+        ({"cost_usd": 0.0}, 0.0),
+        ({"cost_usd": None}, None),
+        ({"model": "m"}, None),
+        ({"cost": 0.25, "cost_source": "provider"}, 0.25),
+        ({"cost": 0.0, "cost_source": "provider"}, 0.0),
+        ({"cost": 0.25, "cost_source": "estimate"}, None),
+        ({"cost": 0.25, "cost_source": "estimated"}, None),
+        ({"cost": 0.25}, None),
+    ],
+)
+def test_recon_completed_usage_carries_only_provider_reported_cost(
+    recon_mgr, usage, expected,
+):
+    results = [{
+        "agent": "default",
+        "model": "m1",
+        "result": "answer",
+        "error": None,
+        "usage": [usage],
+    }]
+    _, state = _record_recon(recon_mgr, "complete", results)
+
+    recon_mgr._append_completion_event(state, results)
+
+    event = recon_module._audit_log_for_project(recon_mgr.project_root).get_history()[-1]
+    assert event.event_type == "recon_completed"
+    cost_usd = event.data["usage"][0]["cost_usd"]
+    if expected is None:
+        assert cost_usd is None
+    else:
+        assert cost_usd == expected
+
+
 # ------------------------------------------------------------------#
 # A terminal recon says why it stopped (Fixes #327)
 # ------------------------------------------------------------------#
