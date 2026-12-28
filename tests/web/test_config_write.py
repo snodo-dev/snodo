@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
+from snodo import config_store
 from snodo.web import routes_config
 from snodo.web.app import create_app
 from snodo.web.projects import Project
@@ -449,3 +450,75 @@ def test_nearby_secret_never_appears_in_any_response(tmp_path, monkeypatch):
     assert refused.status_code == 422
     assert secret not in refused.text
     assert original not in refused.text
+
+
+def test_kept_backup_has_fixed_name_mode_and_original_bytes(tmp_path, monkeypatch):
+    path = tmp_path / "config.yml"
+    original = _config_text().encode("utf-8")
+    path.write_bytes(original)
+    monkeypatch.setattr(config_store, "_utc_timestamp", lambda: "20261219T213000Z")
+
+    name = config_store.backup_config(tmp_path, kept=True)
+
+    assert name == "config.yml.before-pull-20261219T213000Z"
+    backup = tmp_path / name
+    assert backup.read_bytes() == original
+    assert stat.S_IMODE(backup.stat().st_mode) == 0o600
+    assert path.read_bytes() == original
+
+
+def test_kept_backup_survives_more_than_five_ordinary_backups(tmp_path, monkeypatch):
+    path = tmp_path / "config.yml"
+    path.write_text(_config_text(), encoding="utf-8")
+    monkeypatch.setattr(config_store, "_utc_timestamp", lambda: "20261219T210000Z")
+    kept = config_store.backup_config(tmp_path, kept=True)
+    assert kept == "config.yml.before-pull-20261219T210000Z"
+    stamps = iter(f"20261219T21100{index}Z" for index in range(7))
+    monkeypatch.setattr(config_store, "_utc_timestamp", lambda: next(stamps))
+
+    created = [config_store.backup_config(tmp_path) for _ in range(7)]
+
+    assert kept is not None
+    assert (tmp_path / kept).exists()
+    remaining = sorted(entry.name for entry in tmp_path.glob("config.yml.bak-*"))
+    assert remaining == sorted(created[-5:])
+    assert len(remaining) == 5
+
+
+def test_kept_backup_deletes_none_of_five_existing_ordinary_backups(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "config.yml"
+    path.write_text(_config_text(), encoding="utf-8")
+    stamps = iter(f"20261219T21200{index}Z" for index in range(5))
+    monkeypatch.setattr(config_store, "_utc_timestamp", lambda: next(stamps))
+    existing = [config_store.backup_config(tmp_path) for _ in range(5)]
+    monkeypatch.setattr(config_store, "_utc_timestamp", lambda: "20261219T213000Z")
+
+    kept = config_store.backup_config(tmp_path, kept=True)
+
+    assert kept == "config.yml.before-pull-20261219T213000Z"
+    for name in existing:
+        assert name is not None
+        assert (tmp_path / name).exists()
+    assert len(list(tmp_path.glob("config.yml.bak-*"))) == 5
+    assert (tmp_path / kept).exists()
+
+
+def test_two_kept_backups_in_same_second_get_suffixes(tmp_path, monkeypatch):
+    path = tmp_path / "config.yml"
+    path.write_text(_config_text(), encoding="utf-8")
+    monkeypatch.setattr(config_store, "_utc_timestamp", lambda: "20261219T213000Z")
+
+    first = config_store.backup_config(tmp_path, kept=True)
+    second = config_store.backup_config(tmp_path, kept=True)
+
+    assert first == "config.yml.before-pull-20261219T213000Z"
+    assert second == "config.yml.before-pull-20261219T213000Z-1"
+    for name in (first, second):
+        assert stat.S_IMODE((tmp_path / name).stat().st_mode) == 0o600
+
+
+def test_kept_backup_returns_none_when_config_missing(tmp_path):
+    assert config_store.backup_config(tmp_path, kept=True) is None
+    assert list(tmp_path.iterdir()) == []
