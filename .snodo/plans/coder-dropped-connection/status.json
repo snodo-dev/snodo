@@ -1,0 +1,21 @@
+{
+  "tasks": {
+    "1.1_short_wait_after_dropped_connection": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "91d0ea1ab9105924"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "51f361f168e47ddf"
+    }
+  },
+  "integration": {
+    "branch": "plan/coder-dropped-connection/integration",
+    "base_sha": "cf67bcf51f9d64223a970a458053d61f49acf593",
+    "base_branch": "main"
+  }
+}

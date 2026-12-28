@@ -1,0 +1,15 @@
+intent: When OpenCode loses its connection to the model it prints one transport error
+  and hangs. Stop waiting about one minute after that error unless the coder speaks
+  again, then judge what is there exactly as today.
+intent_ref: int_a0f10c
+name: coder-dropped-connection
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_short_wait_after_dropped_connection
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog
