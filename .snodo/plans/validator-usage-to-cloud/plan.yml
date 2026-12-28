@@ -1,0 +1,22 @@
+intent: 'Validator usage and recon cost reach the cloud: validate events carry one
+  usage row per validator run and model, and recon_completed carries the recorded
+  cost.'
+intent_ref: int_dd3506
+name: validator-usage-to-cloud
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_usage_row_before_call_ends
+  - 1.2_validator_usage_rows
+  - 1.3_recon_cost_is_sent
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_validate_events_carry_usage
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog

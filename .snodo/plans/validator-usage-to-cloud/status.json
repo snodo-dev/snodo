@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "1.1_usage_row_before_call_ends": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5ea542564756ad29"
+    },
+    "1.2_validator_usage_rows": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bcb09d5aa68c866b"
+    },
+    "1.3_recon_cost_is_sent": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a207daede990f002"
+    },
+    "2.1_validate_events_carry_usage": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3f3a3e73ac1e9cd8"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8062b6c9c66fc3bc"
+    }
+  },
+  "integration": {
+    "branch": "plan/validator-usage-to-cloud/integration",
+    "base_sha": "cba092753ac01ef3fb431e9b41e01ee7c764c1b1",
+    "base_branch": "main"
+  }
+}
