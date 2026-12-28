@@ -247,11 +247,19 @@ The dashboard has nine views:
   a read-only stage modal with that stage's recorded events and relevant log:
   the task's own log for tasks and coders, verdicts for validators, the wave's
   section of the queue log for waves, or the queue log header for the plan. The
-  modal reads `GET /api/plan/stage`; logs show only their last part, with a note
-  when truncated, and values that look like secrets are masked. Selecting a
-  sibling plan still switches the graph to that plan. The view is read-only and
-  refreshes every ten seconds while keeping the replay position. D3's selection
-  module is included as `plan-d3.js` under the ISC licence.
+  modal reads `GET /api/plan/stage`. For a coder stage it shows the role and
+  model, the latest run's outcome, the task's recorded time labelled as the
+  task's time, an earlier-runs list when there is more than one run, and the
+  task log. For a validator stage it adds the verdict severity as a coloured
+  word and the justification as readable text, and says when a justification
+  was cut; earlier validator runs appear in the same compact list. Values the
+  stage answer lacks are left out, and a stage without agent details shows its
+  recorded events and log. Logs in the modal keep their limit: they show only
+  the last part, with a note when truncated, and values that look like secrets
+  are masked. Selecting a sibling plan still switches the graph to that plan.
+  The view is read-only and refreshes every ten seconds while keeping the replay
+  position. D3's selection module is included as `plan-d3.js` under the ISC
+  licence.
 
   A real-time timeline strip below the main line marks when the run started and
   its worktree was created, each wave's start and end with its duration, and when

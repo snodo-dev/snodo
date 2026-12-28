@@ -158,6 +158,52 @@ is separate and unchanged. The `recons` detail key is gated at interface 13:
 it is omitted from the emitted detail and its digest unless the cached lease
 advertises interface 13 or later.
 
+## Stage modal agent detail
+
+The dashboard stage modal reads `GET /api/plan/stage` for a plan, wave, task or
+agent stage. When the stage `kind` is `agent`, the answer includes an
+`agent_detail` object:
+
+```json
+{
+  "role": "validator",
+  "model": "qwen4",
+  "runs": [
+    {
+      "t": 1766574600,
+      "phase": "post_execute",
+      "outcome": "warn",
+      "severity": "warn",
+      "severity_original": "blocker",
+      "justification": "looks good",
+      "reused": true,
+      "justification_truncated": false
+    }
+  ],
+  "duration_seconds": 42.5
+}
+```
+
+| key | type | meaning |
+|---|---|---|
+| `role` | string | `coder` or `validator`. |
+| `model` | string or null | The model recorded for the agent, taken from its latest event that carries one. |
+| `runs` | array | The agent's runs, oldest first. |
+| `duration_seconds` | number or null | The task's recorded duration in seconds for its latest run. |
+
+Each entry in `runs` has `t` (the event time in epoch seconds), `phase`, and
+`outcome`. Validator entries also have `severity`, `severity_original`,
+`justification`, `reused`, and `justification_truncated`; coder entries omit
+those five keys. `justification` is cut to 500 characters and
+`justification_truncated` is `true` when that cut happened. Every value may be
+null when the recorded evidence has none. Strings in the answer, including
+justifications, are redacted like the rest of the stage answer.
+
+`agent_detail` appears only in a stage answer for `kind: "agent"`. A host may
+leave the object out, and the modal then shows the stage's events and log.
+Verdict text, including validator justifications, is not part of the plan
+detail payload.
+
 ## Shared view package
 
 `packages/snodo-plan-view` (`@snodo/plan-view`) is the source of truth for the
