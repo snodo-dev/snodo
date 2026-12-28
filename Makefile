@@ -228,13 +228,66 @@ deploy-docs: docs
 # progress on stderr, separately from the machine-readable gate output.
 
 GATE_HOST ?= yprift01@192.168.0.104
+
+# Which machine runs the gate: the GPU2 host over ssh when ssh is on PATH and
+# ~/.ssh/config lists GPU2 as a Host pattern, otherwise this checkout. GATE_MODE
+# forces either path: GATE_MODE=remote or GATE_MODE=local.
+GATE_MODE ?=
+GATE_MODE_VALUE := $(strip $(GATE_MODE))
+ifneq ($(GATE_MODE_VALUE),)
+  ifneq ($(GATE_MODE_VALUE),remote)
+    ifneq ($(GATE_MODE_VALUE),local)
+      $(error GATE_MODE must be 'remote' or 'local' (got '$(GATE_MODE)'))
+    endif
+  endif
+endif
+
+GATE_SSH_CONFIG ?= $(HOME)/.ssh/config
+GATE_LOCAL_DETECTED_REASON := $(shell \
+	if ! command -v ssh >/dev/null 2>&1; then \
+		printf 'no ssh'; \
+	elif [ ! -r "$(GATE_SSH_CONFIG)" ]; then \
+		printf 'no GPU2 in the ssh config'; \
+	elif awk '{ sub(/\#.*/, ""); sub(/^[[:space:]]*/, ""); if (tolower($$0) ~ /^host([[:space:]]|=)/) { gsub(/=/, " "); n = split($$0, p, /[[:space:]]+/); for (i = 1; i <= n; i++) if (p[i] == "GPU2") found = 1 } } END { exit(found ? 0 : 1) }' "$(GATE_SSH_CONFIG)" 2>/dev/null; then \
+		:; \
+	else \
+		printf 'no GPU2 in the ssh config'; \
+	fi)
+
+ifeq ($(GATE_MODE_VALUE),remote)
+GATE_MODE_EFFECTIVE := remote
+GATE_LOCAL_REASON :=
+else
+ifeq ($(GATE_MODE_VALUE),local)
+GATE_MODE_EFFECTIVE := local
+GATE_LOCAL_REASON := GATE_MODE=local
+else
+ifeq ($(GATE_LOCAL_DETECTED_REASON),)
+GATE_MODE_EFFECTIVE := remote
+GATE_LOCAL_REASON :=
+else
+GATE_MODE_EFFECTIVE := local
+GATE_LOCAL_REASON := $(GATE_LOCAL_DETECTED_REASON)
+endif
+endif
+endif
+
+ifeq ($(GATE_MODE_EFFECTIVE),remote)
 GATE_HOME ?= /home/yprift01
+GATE_JOBS ?= 24
+else
+GATE_HOME ?= $(HOME)
+GATE_JOBS ?= $(shell n=$$( (nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1) | head -n 1); if ! [ "$$n" -ge 1 ] 2>/dev/null; then n=1; fi; if [ "$$n" -gt 8 ]; then n=8; fi; printf '%s\n' "$$n")
+GATE_BASE  ?= $(shell base=$$(git merge-base origin/main HEAD 2>/dev/null); if [ -n "$$base" ]; then printf '%s\n' "$$base"; else printf 'HEAD\n'; fi)
+endif
+
 GATE_ROOT ?= $(GATE_HOME)/Dev/gates
+GATE_SLOTS ?= 2
+
+ifeq ($(GATE_MODE_EFFECTIVE),remote)
 GATE_NAME ?= $(notdir $(CURDIR))
 GATE_DIR   = $(GATE_ROOT)/$(GATE_NAME)
 GATE_URL   = ssh://$(GATE_HOST)$(GATE_DIR)
-GATE_JOBS ?= 24
-GATE_SLOTS ?= 2
 GATE_PATH  = export PATH=$(GATE_HOME)/.local/bin:$$PATH
 # Environment the remote wrapper reads: where uv lives, where the shared flock
 # slots live (GATE_ROOT, shared by every worktree on the host), and the two
@@ -246,8 +299,13 @@ GATE_SSH   = ssh -q -tt $(GATE_HOST)
 # The remote gate receives this explicitly because its checkout is a mirror of
 # the pushed HEAD and cannot infer the agent branch's base after the push.
 GATE_BASE  ?= $(shell git merge-base origin/main HEAD 2>/dev/null)
+endif
 
-.PHONY: gate gate-ci gate-task gate-init _gate-push
+.PHONY: gate gate-ci gate-task
+
+ifeq ($(GATE_MODE_EFFECTIVE),remote)
+
+.PHONY: gate-init _gate-push
 
 gate-init:
 	@ssh $(GATE_HOST) 'mkdir -p $(GATE_DIR) && cd $(GATE_DIR) && { [ -d .git ] || { git init -q && git config receive.denyCurrentBranch updateInstead; }; }'
@@ -273,6 +331,30 @@ gate-ci: gate-init _gate-push
 
 gate-task: gate-init _gate-push
 	@$(GATE_SSH) '$(GATE_PATH); cd $(GATE_DIR) && $(GATE_ENV) CHANGELOG_BASE=$(GATE_BASE) bash scripts/gate_remote.sh gate-task'
+
+else
+
+# Local gate: run the same wrapper from this checkout, with no ssh, no remote
+# repo and no push. The dirty-tree refusal guards the remote push; locally the
+# gate checks the working tree as it is.
+GATE_LOCAL_ENV = GATE_HOME='$(GATE_HOME)' GATE_ROOT='$(GATE_ROOT)' GATE_JOBS='$(GATE_JOBS)' GATE_SLOTS='$(GATE_SLOTS)' CHANGELOG_BASE='$(GATE_BASE)'
+
+gate:
+	@command -v uv >/dev/null 2>&1 || { echo 'Gate: uv is required for the local gate.' >&2; exit 1; }
+	@printf 'Gate: running locally (%s).\n' '$(GATE_LOCAL_REASON)' >&2
+	@$(GATE_LOCAL_ENV) bash scripts/gate_remote.sh gate
+
+gate-ci:
+	@command -v uv >/dev/null 2>&1 || { echo 'Gate: uv is required for the local gate.' >&2; exit 1; }
+	@printf 'Gate: running locally (%s).\n' '$(GATE_LOCAL_REASON)' >&2
+	@$(GATE_LOCAL_ENV) bash scripts/gate_remote.sh gate-ci
+
+gate-task:
+	@command -v uv >/dev/null 2>&1 || { echo 'Gate: uv is required for the local gate.' >&2; exit 1; }
+	@printf 'Gate: running locally (%s).\n' '$(GATE_LOCAL_REASON)' >&2
+	@$(GATE_LOCAL_ENV) bash scripts/gate_remote.sh gate-task
+
+endif
 
 # ──────────────────────────────────────────────
 # Agent worktrees
