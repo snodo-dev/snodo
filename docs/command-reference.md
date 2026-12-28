@@ -57,7 +57,7 @@ reports the failure and exits with status 1.
 | `snodo models` | `--provider`/`-p`, `--authenticate`, `--flush`, `--stats`, `--provenance`, `--provenance-limit`, `--check`, `--benchmark[=<provider>/<model>]`, `--benchmark-runs`, `--context-tokens` (repeatable), `--parallel-sessions` (1–10, default 1), `--mixed-sessions`, `--workload`, `--set-baseline`, `--compare`, `--benchmark-run`, `--validator`, `--model`, `--plan`, `--task`/`--task-id`, `--job`, `--json`, `--id`, `--id-contains`, `--max-output-cost`, `--min-output-cost`, `--max-input-cost`, `--min-context`, `--usage-stats`, `--days`, `--role`; `--check` checks Jev when enabled by the project protocol or user config, and reports when Jev is not enabled |
 | `snodo cloud connect` | `<api_key>` |
 | `snodo cloud discover` | `[<url>]`, `--yes`, `--dry-run`, `--no-browser` |
-| `snodo cloud set-base-url` | `<url>`, `--lease-url`, `--liveness-url`, `--models-url`, `--tunnel-api-url`, `--oauth-metadata-url`, `--dry-run` |
+| `snodo cloud set-base-url` | `<url>`, `--lease-url`, `--liveness-url`, `--models-url`, `--tunnel-api-url`, `--oauth-metadata-url`, `--config-api-url`, `--dry-run` |
 | `snodo cloud login` | `--no-browser` |
 | `snodo cloud logout` | — |
 | `snodo cloud disconnect` | — |
@@ -197,7 +197,7 @@ Services the cloud does not offer are left unset. After applying the settings it
 signs you in; use `--no-browser` for the pasted-code flow. When the deployment
 offers no sign-in service, it says so and points to `snodo cloud connect <key>`.
 
-`snodo cloud set-base-url <url>` sets `cloud.base_url`, validates the URL and optional service overrides, and prints each resolved service URL with its source. Each service uses its own key, then the base URL where applicable, then its default; models, tunnel and OAuth metadata require explicit values when the resolved ingest URL is custom. Use `--dry-run` to inspect without writing. Changing the resolved ingest URL clears stored sign-in and sync refusals while keeping cursors. Restart running `snodo serve` processes to refresh their links. `snodo cloud status` lists each service URL and source, with set options for missing values. See [self-hosted cloud](configuration.md#self-hosted-cloud).
+`snodo cloud set-base-url <url>` sets `cloud.base_url`, validates the URL and optional service overrides, and prints each resolved service URL with its source. Each service uses its own key, then the base URL where applicable, then its default; models, tunnel, config and OAuth metadata require explicit values when the resolved ingest URL is custom. Use `--dry-run` to inspect without writing. Changing the resolved ingest URL clears stored sign-in and sync refusals while keeping cursors. Restart running `snodo serve` processes to refresh their links. `snodo cloud status` lists each service URL and source, with set options for missing values. See [self-hosted cloud](configuration.md#self-hosted-cloud).
 
 Use `snodo cloud login` to sign in through a browser and enable cloud sync;
 `snodo cloud login --no-browser` prints an authorization URL for a browser on

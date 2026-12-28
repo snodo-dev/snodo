@@ -9,6 +9,7 @@ _URL_OPTIONS = {
     "models_url": "--models-url",
     "tunnel_api_url": "--tunnel-api-url",
     "oauth_metadata_url": "--oauth-metadata-url",
+    "config_api_url": "--config-api-url",
 }
 _SERVICES = (
     ("ingest", "API", "--url"),
@@ -17,6 +18,7 @@ _SERVICES = (
     ("models", "models", "--models-url"),
     ("tunnel", "tunnel", "--tunnel-api-url"),
     ("oauth_metadata", "OAuth metadata", "--oauth-metadata-url"),
+    ("config", "config", "--config-api-url"),
 )
 
 
@@ -47,6 +49,7 @@ def store_cloud_service_urls(
     models_url: str | None = None,
     tunnel_api_url: str | None = None,
     oauth_metadata_url: str | None = None,
+    config_api_url: str | None = None,
     dry_run: bool = False,
     keep_oauth: bool = False,
     resend_history: bool = False,
@@ -61,6 +64,7 @@ def store_cloud_service_urls(
     values.update({key: (_URL_OPTIONS[key], value) for key, value in {
         "lease_url": lease_url, "liveness_url": liveness_url, "models_url": models_url,
         "tunnel_api_url": tunnel_api_url, "oauth_metadata_url": oauth_metadata_url,
+        "config_api_url": config_api_url,
     }.items() if value is not None})
     normalized = {}
     for key, (option, value) in values.items():
@@ -79,6 +83,7 @@ def store_cloud_service_urls(
     if not manager.config_path.exists():
         config.get("cloud", {}).pop("api_url", None)
         config.get("cloud", {}).pop("tunnel_api_url", None)
+        config.get("cloud", {}).pop("config_api_url", None)
     previous_resolved = resolve_cloud_urls(config)
     previous_ingest_url = previous_resolved["ingest"]["url"]
     cloud = config.setdefault("cloud", {})
@@ -149,6 +154,7 @@ def cloud_set_base_url_command(
     models_url: str | None = None,
     tunnel_api_url: str | None = None,
     oauth_metadata_url: str | None = None,
+    config_api_url: str | None = None,
     dry_run: bool = False,
     keep_oauth: bool = False,
     resend_history: bool = False,
@@ -157,5 +163,6 @@ def cloud_set_base_url_command(
     return store_cloud_service_urls(
         url, lease_url=lease_url, liveness_url=liveness_url, models_url=models_url,
         tunnel_api_url=tunnel_api_url, oauth_metadata_url=oauth_metadata_url,
+        config_api_url=config_api_url,
         dry_run=dry_run, keep_oauth=keep_oauth, resend_history=resend_history,
     )

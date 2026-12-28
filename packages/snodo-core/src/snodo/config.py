@@ -118,6 +118,7 @@ DEFAULT_MODEL = "claude-sonnet-4-20250514"
 # errors), and vice versa.
 DEFAULT_CLOUD_API_URL = "https://api.snodo.dev"
 DEFAULT_TUNNEL_API_URL = "https://app.snodo.dev"
+DEFAULT_CONFIG_API_URL = "https://app.snodo.dev/v1/config"
 DEFAULT_CLOUD_LIVENESS_URL = "https://app.snodo.dev"
 DEFAULT_CLOUD_OAUTH_METADATA_URL = "https://mcp-auth.snodo.dev/.well-known/oauth-authorization-server"
 _cloud_model_credential_resolver = None
@@ -227,6 +228,11 @@ def get_cloud_tunnel_url(config: dict) -> str:
     ingest, which answers tunnel requests as malformed event batches.
     """
     return _cloud_url(config, "tunnel_api_url", DEFAULT_TUNNEL_API_URL)
+
+
+def get_cloud_config_api_url(config: dict) -> str:
+    """Return the shared config service URL (``cloud.config_api_url``)."""
+    return _cloud_url(config, "config_api_url", DEFAULT_CONFIG_API_URL)
 
 
 def get_cloud_liveness_url(config: dict) -> str:
@@ -375,6 +381,7 @@ class ConfigManager:
                 "api_key": "",
                 "api_url": DEFAULT_CLOUD_API_URL,
                 "tunnel_api_url": DEFAULT_TUNNEL_API_URL,
+                "config_api_url": DEFAULT_CONFIG_API_URL,
                 "sync_enabled": False,
                 # Liveness push interval: at most one push per interval, and at
                 # least one while a session is running (Fixes #323). Lower it

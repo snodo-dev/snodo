@@ -402,6 +402,7 @@ class TestCloudStatus:
                 [
                     "Ingest URL:", "(default)", "Lease URL:", "(derived)",
                     "Liveness URL:", "Models URL:", "Tunnel URL:", "OAuth metadata URL:",
+                    "Config URL: https://app.snodo.dev/v1/config (default)",
                 ],
             ),
             (
@@ -412,6 +413,7 @@ class TestCloudStatus:
                     "Models URL: not set (unset); set with `snodo cloud set-base-url --models-url <url>`",
                     "Tunnel URL: not set (unset); set with `snodo cloud set-base-url --tunnel-api-url <url>`",
                     "OAuth metadata URL: not set (unset); set with `snodo cloud set-base-url --oauth-metadata-url <url>`",
+                    "Config URL: not set (unset); set with `snodo cloud set-base-url --config-api-url <url>`",
                 ],
             ),
             (
@@ -419,6 +421,7 @@ class TestCloudStatus:
                     "api_url": "https://custom.example/ingest",
                     "lease_url": "https://custom.example/lease",
                     "models_url": "https://models.custom.example",
+                    "config_api_url": "https://config.custom.example/v1/config",
                     "sync_enabled": False,
                 },
                 [
@@ -428,6 +431,7 @@ class TestCloudStatus:
                     "Models URL: https://models.custom.example (own key)",
                     "Tunnel URL: not set (unset); set with `snodo cloud set-base-url --tunnel-api-url <url>`",
                     "OAuth metadata URL: not set (unset); set with `snodo cloud set-base-url --oauth-metadata-url <url>`",
+                    "Config URL: https://config.custom.example/v1/config (own key)",
                 ],
             ),
         ],
@@ -455,7 +459,8 @@ class TestCloudStatus:
             ({"base_url": "https://self-hosted.example", "models_url": "https://models.example",
               "tunnel_api_url": "https://tunnel.example"}, 1),
             ({"base_url": "https://self-hosted.example", "models_url": "https://models.example",
-              "tunnel_api_url": "https://tunnel.example", "oauth_metadata_url": "https://oauth.example"}, 0),
+              "tunnel_api_url": "https://tunnel.example", "oauth_metadata_url": "https://oauth.example",
+              "config_api_url": "https://config.example/v1/config"}, 0),
             ({}, 0),
         ],
     )
@@ -2460,3 +2465,14 @@ def test_include_mock_sync_delivers_liveness_for_selected_sessions(selector):
     assert result == 0
     dispatcher.return_value.sync.assert_called_once()
     liveness.assert_called_once_with("sess_mock", "/fake/proj", force=True, config=config, include_mock=True)
+
+
+def test_config_validate_accepts_cloud_config_api_url(tmp_path, monkeypatch, capsys):
+    from snodo.cli.main import main
+
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text(
+        "cloud:\n  config_api_url: https://config.example/v1/config\n"
+    )
+    assert main(["config", "validate"]) == 0
+    assert "valid" in capsys.readouterr().out

@@ -20,7 +20,8 @@ def setup_cloud(tmp_path, monkeypatch):
     path = tmp_path / "config.yml"
     path.write_text(yaml.safe_dump({"cloud": {
         "api_url": "https://old.example", "models_url": "https://old.example/models",
-        "tunnel_api_url": "https://old.example/tunnel", "api_key": "secret-key",
+        "tunnel_api_url": "https://old.example/tunnel",
+        "config_api_url": "https://old.example/v1/config", "api_key": "secret-key",
     }}))
     (tmp_path / "cloud_oauth.json").write_text(json.dumps({"access_token": "secret-token"}))
     (tmp_path / "cloud_sync.json").write_text(json.dumps({"s": {"refused": True, "last_synced_sequence": 3}}))
@@ -32,7 +33,8 @@ def setup_cloud(tmp_path, monkeypatch):
 def full_document():
     return {"schema_version": 1, "edition": "enterprise", "version": "2.0",
             **{key: f"https://new.example/{key}" for key in (
-                "base_url", "lease_url", "liveness_url", "models_url", "tunnel_api_url", "oauth_metadata_url")}}
+                "base_url", "lease_url", "liveness_url", "models_url", "tunnel_api_url",
+                "oauth_metadata_url", "config_api_url")}}
 
 
 def test_confirm_full_document(setup_cloud, monkeypatch, capsys):
@@ -63,9 +65,10 @@ def test_partial_yes_replaces(setup_cloud, monkeypatch, capsys):
     assert discover.cloud_discover_command("https://cloud.example/", yes=True) == 0
     cloud = yaml.safe_load(setup_cloud.read_text())["cloud"]
     assert cloud["base_url"] == "https://cloud.example"
-    assert not {"api_url", "models_url", "tunnel_api_url"} & cloud.keys()
+    assert not {"api_url", "models_url", "tunnel_api_url", "config_api_url"} & cloud.keys()
     out = capsys.readouterr().out
     assert "models: not offered by this cloud" in out
+    assert "config: not offered by this cloud" in out
     assert "Sign-in is not available" in out and "snodo cloud connect <key>" in out
 
 

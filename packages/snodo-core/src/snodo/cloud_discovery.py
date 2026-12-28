@@ -13,7 +13,7 @@ _URL_FIELDS = (
     "base_url", "oauth_metadata_url", "lease_url", "liveness_url", "models_url",
     "tunnel_api_url", "config_api_url",
 )
-_CONFIG_FIELDS = tuple(field for field in _URL_FIELDS if field != "config_api_url")
+_CONFIG_FIELDS = _URL_FIELDS
 
 
 class DiscoveryError(ValueError):
