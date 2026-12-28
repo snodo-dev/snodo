@@ -12,9 +12,6 @@ import pytest
 import yaml
 from jsonschema import Draft202012Validator
 
-from snodo.infrastructure.integration_targets import (
-    load_integration_targets as _load_integration_targets,
-)
 from snodo.infrastructure.intent_store import IntentStore
 from snodo.intent_sources import IntentSourceError
 from snodo.integrations.contracts import get_operation
@@ -90,20 +87,6 @@ def _project(tmp_path, monkeypatch):
     }
     (root / ".snodo" / "protocol.yml").write_text(yaml.safe_dump(protocol))
 
-    # load_integration_targets annotates every category's settings with tracker
-    # metadata, which the GitHub source settings contract does not accept.
-    def load_for_intent_sources(project_root, category):
-        targets = _load_integration_targets(project_root, category)
-        for target in targets:
-            settings = target.get("settings")
-            if isinstance(settings, dict):
-                settings.pop("tracker", None)
-                settings.pop("tracker_identity", None)
-        return targets
-
-    monkeypatch.setattr(
-        intent_pull, "load_integration_targets", load_for_intent_sources
-    )
     return root
 
 

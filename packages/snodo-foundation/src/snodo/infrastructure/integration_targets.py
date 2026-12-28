@@ -27,8 +27,9 @@ def get_project_id(project_root: str) -> tuple[str, str]:
 def _dispatcher_target(target: IntegrationTarget) -> dict[str, Any]:
     identity = f"{target.plugin}:{target.name}"
     settings = deepcopy(target.settings)
-    settings["tracker"] = target.plugin
-    settings["tracker_identity"] = identity
+    if target.category == "trackers":
+        settings["tracker"] = target.plugin
+        settings["tracker_identity"] = identity
     return {
         "plugin": target.plugin,
         "name": target.name,
