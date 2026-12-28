@@ -1,13 +1,13 @@
 {
   "tasks": {
     "1.1_selection_model_setting": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1071d1ca6c2478f4"
     },
     "1.2_decision_address_of_a_provider": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "0308e56f13b90a7f"
@@ -24,5 +24,10 @@
       "depth": 0,
       "spec_hash": "c1bea0574aeed552"
     }
+  },
+  "integration": {
+    "branch": "plan/jev-any-provider/integration",
+    "base_sha": "df7bf45765fc8280707f653ee1310bd09dbaaecb",
+    "base_branch": "main"
   }
 }
