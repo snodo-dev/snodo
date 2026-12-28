@@ -152,6 +152,8 @@ null/omitted (recon has null `task_ref`; validator and recon have null
 unknown. `cost_usd` is provider-reported only; estimates are null, never zero.
 Local outcomes `success` and `error` normalize to `succeeded` and `failed`.
 
+On `validate` events, `usage` carries one row per validator and requested model for that phase: `validator_id` identifies the validator, `phase` is `pre` or `post`, and `model` is the model that was asked for. A validator with a fallback model can therefore give two rows, one per requested model. A phase without model calls, such as one where every verdict was reused or a run without a job id, gives an empty list. The rows hold only usage identities and aggregates, never spec text, paths or message content.
+
 Batched 1-50 events. Dispatched from bounded background threads during
 `snodo run` teardown, after recon completion, from `snodo cloud sync`, from
 every liveness push (the 60-second floor while work runs and the terminal

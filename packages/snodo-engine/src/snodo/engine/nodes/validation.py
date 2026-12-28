@@ -1,4 +1,5 @@
 import logging
+import time
 from pathlib import PurePosixPath
 from typing import Dict, Any, List
 from snodo.engine.state import LoopStage, LoopState, _build_audit_results
@@ -10,6 +11,7 @@ from snodo.coders.base import (
     SnodoMutationError,
     TurnBudgetExhausted,
 )
+from snodo.infrastructure import cloud_usage
 from snodo.infrastructure.tokens import TokenStoreError
 from snodo.engine.nodes.work_recovery import merge_base_for_ref
 from snodo.validators.mass_deletion import mass_deletion_result
@@ -120,6 +122,7 @@ class ValidationNodeMixin:
             f"  Validating (pre-execute): {', '.join(v.validator_id for v in validators)}"
         )
 
+        usage_since = time.time()
         results = self.validator_fn(loop_state.task, validators, self.shell_mcp,
                                     current_mode=loop_state.current_mode,
                                     phase="pre_execute",
@@ -200,7 +203,13 @@ class ValidationNodeMixin:
             "results": _build_audit_results(validators, results, getattr(getattr(self, "_validator_runner", None), "last_cap_originals", None)),
             "outcome": outcome,
             "policy_decision": str(decision.action.value) if decision else None,
-            "usage": [],
+            "usage": cloud_usage.validator_phase_usage(
+                getattr(self, "_project_root", ""),
+                getattr(self, "_job_id", ""),
+                loop_state.task.id,
+                "pre",
+                usage_since,
+            ),
         })
 
         return self._state_to_dict(loop_state)
@@ -888,6 +897,7 @@ class ValidationNodeMixin:
         self._progress(
             f"  Post-validating: {', '.join(v.validator_id for v in post_validators)}"
         )
+        usage_since = time.time()
         results = self._run_post_validators(loop_state, post_validators)
         results.extend(blocker_results)
 
@@ -971,7 +981,13 @@ class ValidationNodeMixin:
             "validators_invoked": [v.validator_id for v in post_validators],
             "results": _build_audit_results(post_validators, results, getattr(getattr(self, "_validator_runner", None), "last_cap_originals", None)),
             "outcome": post_outcome,
-            "usage": [],
+            "usage": cloud_usage.validator_phase_usage(
+                getattr(self, "_project_root", ""),
+                getattr(self, "_job_id", ""),
+                loop_state.task.id,
+                "post",
+                usage_since,
+            ),
         })
 
         return self._state_to_dict(loop_state)

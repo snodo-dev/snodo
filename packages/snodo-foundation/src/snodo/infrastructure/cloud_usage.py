@@ -1,13 +1,18 @@
 """Cloud-bound projection of persisted provider usage records."""
 
 import json
+import logging
 import math
+import os
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
+
+_logger = logging.getLogger(__name__)
 
 
 class UsageRecord(BaseModel):
@@ -65,7 +70,8 @@ def task_usage_records(project_root: str, task_ref: str) -> list[dict]:
     """Build coder usage records from the task's persisted usage list."""
     try:
         state = json.loads((Path(project_root) / ".snodo" / "tasks" / task_ref / "state.json").read_text())
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
+        _logger.debug("Could not read task usage: %s", type(exc).__name__)
         return []
     usage = state.get("usage", [])
     if not isinstance(usage, list):
@@ -184,9 +190,105 @@ def validator_usage_records(
                 if row is None:
                     continue
                 UsageRecord.model_validate(row)
-            except Exception:
+            except Exception as exc:
+                _logger.debug("Could not project validator usage row: %s", type(exc).__name__)
                 continue
             rows.append(row)
         return rows
-    except Exception:
+    except Exception as exc:
+        _logger.debug("Could not read validator usage: %s", type(exc).__name__)
+        return []
+
+
+# How long a validation phase waits for its own in-flight validator calls to
+# save their usage rows, and how often it checks. Module constants so tests
+# can shorten the wait without changing the production bound.
+VALIDATOR_USAGE_WAIT_SECONDS = 2.0
+VALIDATOR_USAGE_POLL_SECONDS = 0.05
+
+
+def validator_phase_usage(
+    project_root: str,
+    engine_job_id: Any,
+    task_ref: str,
+    phase: Literal["pre", "post"],
+    since: float,
+    *,
+    wait_seconds: float | None = None,
+    poll_seconds: float | None = None,
+) -> list[dict]:
+    """Return one phase's validator usage rows, waiting briefly for inflight calls.
+
+    The job id is resolved the same way the usage tracker files calls: the
+    ``SNODO_JOB_ID`` environment variable first, then the id given to the
+    engine. Calls still in flight for this task and job are given up to the
+    wait limit to save their rows before the job records are read. Any failure
+    returns an empty list so usage never affects a validation result.
+    """
+    try:
+        root = os.environ.get("SNODO_PROJECT_ROOT") or project_root or ""
+        if not isinstance(root, str) or not root:
+            return []
+        job_id = os.environ.get("SNODO_JOB_ID") or engine_job_id or ""
+        if (
+            not isinstance(job_id, str)
+            or job_id in ("", ".", "..", "unknown")
+            or not _JOB_ID.fullmatch(job_id)
+        ):
+            return []
+        if phase not in ("pre", "post"):
+            return []
+        if (
+            isinstance(since, bool)
+            or not isinstance(since, (int, float))
+            or not math.isfinite(float(since))
+        ):
+            return []
+        since_value = float(since)
+
+        from snodo.infrastructure.inflight_calls import job_dir_for, read_calls
+
+        job_dir = job_dir_for(job_id)
+        if job_dir is None:
+            jobs_dir = Path(root) / ".snodo" / "jobs"
+            candidate = jobs_dir / job_id
+            try:
+                if candidate.is_dir() and candidate.resolve().parent == jobs_dir.resolve():
+                    job_dir = candidate
+            except (OSError, ValueError) as exc:
+                _logger.debug("Could not resolve validator job dir: %s", type(exc).__name__)
+                job_dir = None
+
+        if job_dir is not None:
+            limit = VALIDATOR_USAGE_WAIT_SECONDS if wait_seconds is None else wait_seconds
+            poll = VALIDATOR_USAGE_POLL_SECONDS if poll_seconds is None else poll_seconds
+            deadline = time.monotonic() + max(0.0, float(limit))
+            while True:
+                waiting = False
+                calls = read_calls(job_dir)
+                if isinstance(calls, list):
+                    for call in calls:
+                        if not isinstance(call, dict):
+                            continue
+                        role = call.get("role")
+                        if not isinstance(role, str) or not role.startswith(_VALIDATOR_ROLE_PREFIX):
+                            continue
+                        if call.get("task_ref") != task_ref:
+                            continue
+                        started = _call_timestamp(call.get("started_at"))
+                        if started is not None and started < since_value:
+                            continue
+                        waiting = True
+                        break
+                if not waiting:
+                    break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                time.sleep(min(max(0.001, float(poll)), remaining))
+
+        rows = validator_usage_records(root, job_id, task_ref, phase, since_value)
+        return rows if isinstance(rows, list) else []
+    except Exception as exc:
+        _logger.debug("Could not collect validator usage for %s: %s", phase, type(exc).__name__)
         return []
