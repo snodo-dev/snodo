@@ -606,3 +606,267 @@ def test_gate_task_is_wired_through_makefile():
     text = MAKEFILE.read_text(encoding="utf-8")
     assert "gate-task: gate-init _gate-push" in text
     assert "bash scripts/gate_remote.sh gate-task'" in text
+
+
+# --- gate-task compares against the local base branch, not the remote ---------
+# The remote recipe is still evaluated in the temporary git repository that
+# computes the base; `make -n` shows the value ssh would carry to the gate host.
+
+
+def _repo_git(repo: Path, *args: str) -> str:
+    env = os.environ.copy()
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "SNODO_BASE_BRANCH"):
+        env.pop(key, None)
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = "/dev/null"
+    return subprocess.run(
+        ["git", *args], cwd=repo, env=env, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def _repo_commit(repo: Path, files: dict[str, str], message: str) -> str:
+    for relative, content in files.items():
+        path = repo / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    _repo_git(repo, "add", "-A")
+    _repo_git(repo, "commit", "-qm", message)
+    return _repo_git(repo, "rev-parse", "HEAD")
+
+
+def _init_gate_repo(tmp_path: Path) -> tuple[Path, Path, str]:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    home = tmp_path / "home"
+    home.mkdir()
+    _repo_git(repo, "init", "-q")
+    _repo_git(repo, "symbolic-ref", "HEAD", "refs/heads/main")
+    _repo_git(repo, "config", "user.email", "gate@example.invalid")
+    _repo_git(repo, "config", "user.name", "Gate Test")
+    _repo_git(repo, "config", "commit.gpgsign", "false")
+    first = _repo_commit(
+        repo,
+        {
+            "pyproject.toml": 'version = "0.0.0"\n',
+            ".snodo/protocol.yml": "a: 1\n",
+            "src/snodo/widget.py": "def widget():\n    return 1\n",
+            "tests/test_widget.py": (
+                "from snodo.widget import widget\n\n"
+                "def test_widget():\n    assert widget() == 1\n"
+            ),
+        },
+        "initial",
+    )
+    _repo_git(repo, "update-ref", "refs/remotes/origin/main", first)
+    return repo, home, first
+
+
+def _remote_repo_make(
+    repo: Path,
+    home: Path,
+    target: str,
+    *,
+    extra_env: dict[str, str] | None = None,
+    extra_args: tuple[str, ...] = (),
+) -> subprocess.CompletedProcess:
+    env = os.environ.copy()
+    for key in (
+        "GATE_BASE",
+        "GATE_TASK_BASE",
+        "SNODO_BASE_BRANCH",
+        "GATE_HOME",
+        "GATE_ROOT",
+        "GATE_JOBS",
+        "GATE_SLOTS",
+        "GATE_MODE",
+    ):
+        env.pop(key, None)
+    env["HOME"] = str(home)
+    if extra_env:
+        env.update(extra_env)
+    return subprocess.run(
+        [
+            shutil.which("make") or "make",
+            "-n",
+            "-f",
+            str(MAKEFILE),
+            *extra_args,
+            "GATE_MODE=remote",
+            target,
+        ],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+
+def _remote_recipe_line(proc: subprocess.CompletedProcess, target: str) -> str:
+    assert proc.returncode == 0, proc.stderr
+    pattern = re.compile(rf"bash scripts/gate_remote\.sh {re.escape(target)}(?:\s|$|')")
+    lines = [line for line in proc.stdout.splitlines() if pattern.search(line)]
+    assert len(lines) == 1, f"expected one {target} recipe line, got:\n{proc.stdout}"
+    return lines[0]
+
+
+def _remote_base_value(line: str, name: str) -> str:
+    match = re.search(
+        rf"(?:^|\s){re.escape(name)}=(?:'([^']*)'|\"([^\"]*)\"|([^\s]+))", line
+    )
+    assert match, f"{name} missing from recipe line: {line}"
+    return next(group for group in match.groups() if group is not None)
+
+
+def _repo_select(repo: Path, base: str) -> list[str]:
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "select_affected_tests.py"), "--base", base],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    return proc.stdout.splitlines()
+
+
+def test_remote_gate_task_ignores_unpushed_base_branch_protocol_change(tmp_path: Path):
+    repo, home, remote_main = _init_gate_repo(tmp_path)
+    base_branch = _repo_commit(
+        repo, {".snodo/protocol.yml": "a: 2\n"}, "unpushed base change"
+    )
+    _repo_git(repo, "checkout", "-qb", "feature")
+    _repo_commit(
+        repo, {"src/snodo/widget.py": "def widget():\n    return 2\n"}, "feature change"
+    )
+
+    line = _remote_recipe_line(_remote_repo_make(repo, home, "gate-task"), "gate-task")
+    assert _remote_base_value(line, "CHANGELOG_BASE") == remote_main
+    assert _remote_base_value(line, "GATE_TASK_BASE") == base_branch
+    assert _repo_select(repo, base_branch) == ["tests/test_widget.py"]
+
+
+def test_remote_gate_task_branch_changing_protocol_itself_runs_whole_suite(tmp_path: Path):
+    repo, home, remote_main = _init_gate_repo(tmp_path)
+    base_branch = _repo_commit(
+        repo, {".snodo/protocol.yml": "a: 2\n"}, "unpushed base change"
+    )
+    _repo_git(repo, "checkout", "-qb", "feature")
+    _repo_commit(repo, {".snodo/protocol.yml": "a: 3\n"}, "ticket protocol change")
+
+    line = _remote_recipe_line(_remote_repo_make(repo, home, "gate-task"), "gate-task")
+    assert _remote_base_value(line, "CHANGELOG_BASE") == remote_main
+    task_base = _remote_base_value(line, "GATE_TASK_BASE")
+    assert task_base == base_branch
+    assert _repo_select(repo, task_base) == ["tests/"]
+
+
+def test_remote_gate_task_falls_back_on_base_branch_and_without_local_base(tmp_path: Path):
+    repo, home, remote_main = _init_gate_repo(tmp_path)
+    _repo_commit(repo, {".snodo/protocol.yml": "a: 2\n"}, "unpushed base change")
+    on_main = _remote_recipe_line(
+        _remote_repo_make(repo, home, "gate-task"), "gate-task"
+    )
+    assert _remote_base_value(on_main, "CHANGELOG_BASE") == remote_main
+    assert _remote_base_value(on_main, "GATE_TASK_BASE") == remote_main
+
+    _repo_git(repo, "checkout", "-qb", "feature", remote_main)
+    _repo_commit(
+        repo, {"src/snodo/widget.py": "def widget():\n    return 2\n"}, "feature change"
+    )
+    _repo_git(repo, "branch", "-D", "main")
+    no_base = _remote_recipe_line(
+        _remote_repo_make(repo, home, "gate-task"), "gate-task"
+    )
+    assert _remote_base_value(no_base, "CHANGELOG_BASE") == remote_main
+    assert _remote_base_value(no_base, "GATE_TASK_BASE") == remote_main
+
+
+def test_remote_gate_task_respects_snodo_base_branch_and_does_not_execute_it(tmp_path: Path):
+    repo, home, remote_main = _init_gate_repo(tmp_path)
+    _repo_git(repo, "checkout", "-qb", "release")
+    release_base = _repo_commit(
+        repo, {".snodo/protocol.yml": "a: 2\n"}, "release protocol change"
+    )
+    _repo_git(repo, "checkout", "-qb", "feature")
+    _repo_commit(
+        repo, {"src/snodo/widget.py": "def widget():\n    return 2\n"}, "feature change"
+    )
+
+    release_line = _remote_recipe_line(
+        _remote_repo_make(
+            repo, home, "gate-task", extra_env={"SNODO_BASE_BRANCH": "release"}
+        ),
+        "gate-task",
+    )
+    assert _remote_base_value(release_line, "CHANGELOG_BASE") == remote_main
+    assert _remote_base_value(release_line, "GATE_TASK_BASE") == release_base
+    assert _repo_select(repo, release_base) == ["tests/test_widget.py"]
+
+    marker = tmp_path / "executed"
+    hostile = f"release'; touch {marker}; echo '"
+    _remote_recipe_line(
+        _remote_repo_make(
+            repo, home, "gate-task", extra_env={"SNODO_BASE_BRANCH": hostile}
+        ),
+        "gate-task",
+    )
+    assert not marker.exists(), "SNODO_BASE_BRANCH was executed as a shell command"
+
+
+def test_remote_changelog_base_is_unchanged_in_all_three_gates(tmp_path: Path):
+    repo, home, remote_main = _init_gate_repo(tmp_path)
+    _repo_commit(repo, {".snodo/protocol.yml": "a: 2\n"}, "unpushed base change")
+    _repo_git(repo, "checkout", "-qb", "feature")
+    _repo_commit(
+        repo, {"src/snodo/widget.py": "def widget():\n    return 2\n"}, "feature change"
+    )
+
+    for target in ("gate", "gate-ci", "gate-task"):
+        line = _remote_recipe_line(_remote_repo_make(repo, home, target), target)
+        assert _remote_base_value(line, "CHANGELOG_BASE") == remote_main
+
+
+def test_gate_task_passes_task_base_to_selector_and_keeps_changelog_base(tmp_path: Path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log = tmp_path / "calls"
+    log.touch()
+    uv = bin_dir / "uv"
+    uv.write_text(
+        '#!/usr/bin/env bash\n'
+        'if [[ "$*" == *"scripts/select_affected_tests.py"* ]]; then\n'
+        '  printf "SELECT:%s\\n" "$*" >> "$CALL_LOG"\n'
+        '  echo tests/test_hello.py\n'
+        '  exit 0\n'
+        'fi\n'
+        'if [[ "$*" == *"pytest"* ]]; then\n'
+        '  printf "PYTEST:%s\\n" "$*" >> "$CALL_LOG"\n'
+        '  exit 0\n'
+        'fi\n'
+        'printf "%s|%s|%s\\n" "$*" "${CHANGELOG_BASE:-}" "${GATE_TASK_BASE:-}" >> "$CALL_LOG"\n',
+        encoding="utf-8",
+    )
+    uv.chmod(0o755)
+    proc = subprocess.run(
+        ["bash", "-c", f'exec 3>&2; source "{GATE_REMOTE}"; gate_run gate-task'],
+        cwd=ROOT,
+        env=dict(
+            os.environ,
+            PATH=f"{bin_dir}:{os.environ['PATH']}",
+            CALL_LOG=str(log),
+            CHANGELOG_BASE="changelog-base",
+            GATE_TASK_BASE="task-base",
+            GATE_JOBS="2",
+        ),
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    calls = log.read_text(encoding="utf-8").splitlines()
+    assert any(
+        call.startswith("SELECT:run python scripts/select_affected_tests.py --base task-base")
+        for call in calls
+    ), calls
+    assert any(
+        call.startswith("run python scripts/enforce_changelog.py --mode gate|changelog-base|")
+        for call in calls
+    ), calls

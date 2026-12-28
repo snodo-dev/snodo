@@ -73,10 +73,15 @@ change passes.
 ### Per-task check — `make gate-task`
 
 This check runs the same ruff, import-contract and ratchet steps as `make gate`,
-but selects tests touched by the diff against the merge base using
-`scripts/select_affected_tests.py`. Changes to shared files such as the root
-or workspace-package `pyproject.toml`, Python files under `scripts/`, or the
-protocol select the whole suite, since their impact cannot be confined safely.
+but selects tests touched by the diff against the merge base of `HEAD` and the
+local base branch (`SNODO_BASE_BRANCH` when set, otherwise `main`) using
+`scripts/select_affected_tests.py`. When `HEAD` has no commits beyond that
+branch, or the local base branch does not exist, the comparison point is the
+merge base with `origin/main` as before, so unpushed work on the base branch is
+still tested; the changelog check always uses `GATE_BASE`. Changes to shared
+files such as the root or workspace-package `pyproject.toml`, Python files under
+`scripts/`, or the protocol select the whole suite, since their impact cannot be
+confined safely.
 Documentation-only changes run no tests unless the documentation is a runtime
 input with mapped consumers, such as the MCP guide. E2E tests run in the CI/release
 gate, not `make gate-task`; if you change e2e tests or their conftest, include an

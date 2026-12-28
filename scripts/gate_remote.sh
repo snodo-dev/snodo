@@ -52,7 +52,10 @@ gate_run() {
   printf 'Gate: syncing dependencies.\n' >&3
   uv sync --all-extras -q || return $?
   if [ "$target" = gate-task ]; then
-    selection=$(uv run python scripts/select_affected_tests.py --base "${CHANGELOG_BASE:?CHANGELOG_BASE must be set}") || return $?
+    # Test selection uses the task base (the local base branch's merge base)
+    # when supplied; CHANGELOG_BASE remains the changelog comparison point.
+    local selector_base="${GATE_TASK_BASE:-${CHANGELOG_BASE:?CHANGELOG_BASE must be set}}"
+    selection=$(uv run python scripts/select_affected_tests.py --base "$selector_base") || return $?
     if [ "$selection" = tests/ ]; then
       pytest_args=(tests/ -q -n "$GATE_JOBS" --timeout=60 --timeout-method=signal)
       printf 'Gate: reduced test set: tests/ (full test suite); this gate does not decide.\n' >&3

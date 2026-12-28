@@ -301,6 +301,31 @@ GATE_SSH   = ssh -q -tt $(GATE_HOST)
 GATE_BASE  ?= $(shell git merge-base origin/main HEAD 2>/dev/null)
 endif
 
+# For `gate-task`, select tests against the merge base with the local base
+# branch (`SNODO_BASE_BRANCH` when set, otherwise `main`) instead of the merge
+# base with `origin/main`, so unpushed commits on the base branch itself — for
+# example a shared-file change on local `main` — do not put every ticket into
+# the full suite. When `HEAD` has no commits beyond that branch (running the
+# gate on the base branch itself), or the local branch is missing, fall back to
+# `GATE_BASE`, today's comparison point, so unpushed work is still tested. The
+# result is always a merge base with `HEAD`, hence an ancestor of the pushed
+# commit the gate host checks out. The environment value is read in the shell
+# and quoted, not interpolated into the command, so shell characters in it
+# cannot run as a command.
+_GATE_TASK_BASE_FROM_BRANCH := $(shell \
+	branch="$${SNODO_BASE_BRANCH:-main}"; \
+	base=$$(git rev-parse --verify --quiet --end-of-options "refs/heads/$$branch^{commit}" 2>/dev/null) || \
+	base=$$(git rev-parse --verify --quiet --end-of-options "$$branch^{commit}" 2>/dev/null); \
+	count=$$(git rev-list --count "$$base..HEAD" 2>/dev/null); \
+	if [ -n "$$base" ] && [ "$$count" -gt 0 ] 2>/dev/null; then \
+		git merge-base "$$base" HEAD; \
+	fi)
+ifeq ($(origin GATE_BASE),file)
+GATE_TASK_BASE ?= $(if $(_GATE_TASK_BASE_FROM_BRANCH),$(_GATE_TASK_BASE_FROM_BRANCH),$(GATE_BASE))
+else
+GATE_TASK_BASE ?= $(GATE_BASE)
+endif
+
 .PHONY: gate gate-ci gate-task
 
 ifeq ($(GATE_MODE_EFFECTIVE),remote)
@@ -330,7 +355,7 @@ gate-ci: gate-init _gate-push
 	@$(GATE_SSH) '$(GATE_PATH); cd $(GATE_DIR) && $(GATE_ENV) CHANGELOG_BASE=$(GATE_BASE) bash scripts/gate_remote.sh gate-ci'
 
 gate-task: gate-init _gate-push
-	@$(GATE_SSH) '$(GATE_PATH); cd $(GATE_DIR) && $(GATE_ENV) CHANGELOG_BASE=$(GATE_BASE) bash scripts/gate_remote.sh gate-task'
+	@$(GATE_SSH) '$(GATE_PATH); cd $(GATE_DIR) && $(GATE_ENV) CHANGELOG_BASE=$(GATE_BASE) GATE_TASK_BASE="$(GATE_TASK_BASE)" bash scripts/gate_remote.sh gate-task'
 
 else
 
@@ -352,7 +377,7 @@ gate-ci:
 gate-task:
 	@command -v uv >/dev/null 2>&1 || { echo 'Gate: uv is required for the local gate.' >&2; exit 1; }
 	@printf 'Gate: running locally (%s).\n' '$(GATE_LOCAL_REASON)' >&2
-	@$(GATE_LOCAL_ENV) bash scripts/gate_remote.sh gate-task
+	@$(GATE_LOCAL_ENV) GATE_TASK_BASE='$(GATE_TASK_BASE)' bash scripts/gate_remote.sh gate-task
 
 endif
 
