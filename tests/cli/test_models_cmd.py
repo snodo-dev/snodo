@@ -429,6 +429,40 @@ def test_benchmark_run_requires_baseline(tmp_path, monkeypatch, capsys):
     assert "baseline.json" in capsys.readouterr().err
 
 
+def test_models_command_lists_command_reference_without_running_it(monkeypatch, capsys):
+    """A command: reference counts as configured and is never resolved for listing."""
+    from snodo.config import ProviderConfig
+
+    provider = ProviderConfig(api_key_ref="command:security find-generic-password -s snodo-example -w")
+    monkeypatch.setattr("snodo.config.ConfigManager.get_providers", lambda self: {"example": provider})
+
+    def fail(*args, **kwargs):
+        raise AssertionError("provider listing must not run a command reference")
+
+    monkeypatch.setattr("snodo.config.subprocess.run", fail)
+
+    assert models_command(SimpleNamespace(provider=None, flush=False)) == 0
+    out = capsys.readouterr().out
+    assert "Configured providers:" in out
+    assert "example" in out
+
+
+def test_models_command_lists_env_reference_only_when_variable_is_set(monkeypatch, capsys):
+    """An env: reference is listed when its variable is set, absent when it is not."""
+    from snodo.config import ProviderConfig
+
+    provider = ProviderConfig(api_key_ref="env:SNODO_MODELS_REFERENCE_TEST_KEY")
+    monkeypatch.setattr("snodo.config.ConfigManager.get_providers", lambda self: {"refenv": provider})
+    monkeypatch.delenv("SNODO_MODELS_REFERENCE_TEST_KEY", raising=False)
+
+    assert models_command(SimpleNamespace(provider=None, flush=False)) == 0
+    assert "refenv" not in capsys.readouterr().out
+
+    monkeypatch.setenv("SNODO_MODELS_REFERENCE_TEST_KEY", "reference-secret")
+    assert models_command(SimpleNamespace(provider=None, flush=False)) == 0
+    assert "refenv" in capsys.readouterr().out
+
+
 def test_models_command_no_providers_configured(monkeypatch, capsys):
     """models_command informs user when no provider keys are configured."""
     monkeypatch.setattr("snodo.config.ConfigManager.get_providers", lambda self: {})

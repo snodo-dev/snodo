@@ -3,15 +3,40 @@
 import os
 
 
+def _reference_configured(reference: str) -> bool:
+    """Whether a key reference counts as configured without resolving it."""
+    from snodo.config import ConfigError, ConfigManager
+
+    try:
+        scheme, target = ConfigManager._parse_key_reference(reference)
+    except ConfigError:
+        return False
+    if scheme == "command":
+        return True
+    return bool(os.environ.get(target))
+
+
 def _configured_provider_names(providers: dict) -> list[str]:
     """Return configured providers whose credentials are available."""
     from snodo.config import ConfigManager
-    return sorted(
-        name for name, pc in providers.items()
-        if (ConfigManager().provider_uses_oauth(name)
-            or (ConfigManager().provider_key_available(name) if name == "snodo-cloud"
-                else pc.api_key or (pc.api_key_env and os.environ.get(pc.api_key_env))))
-    )
+
+    manager = ConfigManager()
+
+    def configured(name, pc) -> bool:
+        if manager.provider_uses_oauth(name):
+            return True
+        if name == "snodo-cloud":
+            return manager.provider_key_available(name)
+        api_key = getattr(pc, "api_key", "")
+        api_key_env = getattr(pc, "api_key_env", "")
+        api_key_ref = getattr(pc, "api_key_ref", "")
+        return bool(
+            api_key
+            or (api_key_env and os.environ.get(api_key_env))
+            or (api_key_ref and _reference_configured(api_key_ref))
+        )
+
+    return sorted(name for name, pc in providers.items() if configured(name, pc))
 
 
 def _list_providers(providers: dict) -> int:
