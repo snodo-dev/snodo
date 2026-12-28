@@ -25,7 +25,7 @@
       "spec_hash": "cd0f0f401de73ef9"
     },
     "3.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "5dd6041d1b97c26d"
@@ -33,7 +33,7 @@
   },
   "integration": {
     "branch": "plan/plan-view-agent-details/integration",
-    "base_sha": "8f0cdb2ed6c62c30bd9da819361d4942db2c85da",
+    "base_sha": "ee02267a8a8a64e4d47bf7b116f8807278884cef",
     "base_branch": "main"
   }
 }
