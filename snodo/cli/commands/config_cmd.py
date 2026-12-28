@@ -116,6 +116,16 @@ def config_get_cmd(
     return config_command(args)
 
 
+@app.command("unset")
+def config_unset_cmd(
+    key: str = typer.Argument(..., help="Config key or section to remove (e.g., cloud.api_key or oauth)"),
+):
+    """Remove a configuration setting or section."""
+    from snodo.cli.commands.config_unset import unset_config_key
+
+    return unset_config_key(key)
+
+
 @app.command("validate")
 def config_validate_cmd(
     json_output: bool = typer.Option(False, "--json", help="Emit validation findings as JSON"),

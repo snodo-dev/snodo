@@ -373,6 +373,14 @@ snodo config set providers.ollama.litellm_provider openai
 snodo config get providers.ollama.base_url
 ```
 
+`snodo config unset <key>` removes one setting or a whole section, such as
+`snodo config unset cloud.api_key` or `snodo config unset oauth`. It removes any
+path present in the file, including unknown keys, while keeping comments,
+order and line endings. It writes a timestamped backup beside the config file
+first and prints the backup name; a path that is not present reports
+`Not set: <key>` and exits with status 1. If the remaining file still has
+validation problems, it prints them like `snodo config validate` does.
+
 Secret fields are redacted by `config get`; use `snodo config add/remove` for
 provider API-key management.
 

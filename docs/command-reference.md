@@ -43,6 +43,7 @@ reports the failure and exits with status 1.
 | `snodo config validate` | `[--json]` |
 | `snodo config set` | `<key> <value>` |
 | `snodo config get` | `<key>` |
+| `snodo config unset` | `<key>` |
 | `snodo config` (group options) | `--encrypt-provider-keys`, `--notify-test` |
 | `snodo mode show` | `--json` |
 | `snodo mode change` | `<new_mode>` |
@@ -132,7 +133,10 @@ Use `--json` for machine-readable comparison output.
 `snodo config set/get` take dotted configuration keys (for example
 `llm.coder.max_tokens`). Only the top-level `model`, `engine.*`, and `llm.*`
 keys are supported by the setter; edit other settings, including cloud and
-notification targets, in `~/.snodo/config.yml`. See the
+notification targets, in `~/.snodo/config.yml`. `snodo config unset <key>`
+removes any dotted path or whole section that is present in the file, including
+unknown keys left over from an older config, after writing a timestamped
+backup beside the file. It keeps comments, order and line endings. See the
 [configuration reference](configuration.md). `snodo cloud schema --json`
 prints the generated cloud interface schema. `snodo config --notify-test` sends
 a test to every valid notification target, regardless of the delivery strategy.
