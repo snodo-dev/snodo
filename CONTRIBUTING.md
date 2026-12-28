@@ -172,6 +172,21 @@ Notes:
   capability boundaries, blockers, the audit chain, or session resumability should
   extend it rather than only adding unit tests.
 
+### Where the gate runs
+
+`make gate`, `make gate-ci` and `make gate-task` run on the gate host over ssh
+when `ssh` is on `PATH` and `~/.ssh/config` defines a host named `GPU2`. In
+every other case they run `scripts/gate_remote.sh` in the current checkout. Set
+`GATE_MODE=remote` or `GATE_MODE=local` to force one path.
+
+The local path needs `uv` on `PATH`, runs up to `GATE_JOBS` workers (default:
+the CPU count, at most 8), and tests the working tree rather than a pushed
+commit.
+
+`make gate-task` runs the tests the diff touches (the whole suite when a
+shared file changed), then the lint and ratchet checks. `make gate` runs the
+fast suite, and `make gate-ci` adds the end-to-end tests and coverage.
+
 ## Pull requests
 
 - One concern per PR.
