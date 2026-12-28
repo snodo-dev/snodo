@@ -6,6 +6,7 @@ All models are immutable and include validation logic.
 
 from enum import Enum
 import re
+import unicodedata
 from typing import Any, Dict, List, Literal, Optional, Set, Union
 from pydantic import BaseModel, Field, field_validator, field_serializer, model_validator, ConfigDict
 
@@ -133,6 +134,27 @@ class ModelSelectionConfig(BaseModel):
             "from 0 to 168; 0 turns the evidence off."
         ),
     )
+    model: Optional[str] = Field(
+        default=None,
+        description=(
+            "Provider and model that answers the selection questions, written "
+            "as <provider>/<model id>. Unset asks the typesafe or jev provider "
+            "for jev-latest."
+        ),
+    )
+
+    @field_validator("model")
+    @classmethod
+    def validate_model(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        expected = "<provider>/<model id>"
+        if any(ch.isspace() or unicodedata.category(ch) == "Cc" for ch in value):
+            raise ValueError(f"model must be written as {expected} without spaces or control characters")
+        provider, slash, model_id = value.partition("/")
+        if not slash or not provider or not model_id:
+            raise ValueError(f"model must be written as {expected}")
+        return value
 
 
 class DisagreementPolicy(str, Enum):

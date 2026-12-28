@@ -80,6 +80,28 @@ def test_defaults_for_evidence_and_sampling_keys():
     assert config.evidence_window_hours == 3
 
 
+def test_model_is_unset_by_default():
+    assert ModelSelectionConfig(selector="jev").model is None
+
+
+@pytest.mark.parametrize(
+    "model",
+    ["ocgo/jev-1.16", "snodo-cloud/team/jev-latest", "openrouter/~typesafe/jev-latest"],
+)
+def test_model_accepts_a_provider_and_a_model_id_with_slashes(model):
+    assert ModelSelectionConfig(selector="jev", model=model).model == model
+
+
+@pytest.mark.parametrize(
+    "model",
+    ["jev-1.16", "ocgo/", "/jev-1.16", "ocgo/jev 1.16", "ocgo/jev\t1.16", "ocgo/jev\x001"],
+)
+def test_model_refuses_missing_parts_whitespace_and_control_characters(model):
+    with pytest.raises(ValidationError) as exc_info:
+        ModelSelectionConfig(selector="jev", model=model)
+    assert "<provider>/<model id>" in str(exc_info.value)
+
+
 @pytest.mark.parametrize(
     "key, accepted, rejected",
     [
