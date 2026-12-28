@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `snodo serve --tunnel` now starts for an account signed in with `snodo cloud login`, on both the cloudflared and the ws transport, and the sign-in messages name `snodo cloud login` as well as `snodo cloud connect`. Fixes #2362, #2363, #2364, #2365, #2366.
 - `snodo intent pull` records open GitHub issues as intents with a source block through the new intent_sources integration category and the `github-issues` plugin (`snodo plugin install github-issues`); an issue seen again is skipped and a changed issue is recorded as a superseding intent, and the category runs from the CLI and from `integration_run`. Fixes #2342, #2343, #2344, #2345, #2346, #2347, #2348, #2349, #2350, #2351, #2352, #2353, #2354, #2355, #2356, #2357, #2358, #2359, #2360, #2361.
 
 ## [0.41.0] — 2026-12-27
