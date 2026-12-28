@@ -80,6 +80,17 @@ await view.update(nextDetail);
 view.destroy();
 ```
 
+The optional `stage(stage)` reader receives an object with `kind`, `ref`, and,
+for agent stages, `agent`, and returns the stage detail shown in the modal. For
+`kind: "agent"` the answer may include an `agent_detail` object with `role`
+(`coder` or `validator`), `model`, `runs`, and `duration_seconds`. Each run has
+`t`, `phase`, and `outcome`; validator runs also carry `severity`,
+`severity_original`, `justification`, `reused`, and `justification_truncated`.
+Every value may be null, and a host may leave `agent_detail` out, in which case
+the modal shows the stage's events and log. `duration_seconds` is the task's
+recorded time for its latest run. Verdict text is not part of the plan detail
+payload.
+
 The detail shape is `PlanDetail` from `src/types.ts`: known keys are optional
 and extra keys are preserved. It carries the plan name, intent, waves, tasks,
 events and related plan state. The optional `recons` key lists reconciled
