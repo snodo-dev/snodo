@@ -684,3 +684,126 @@ def test_no_subprocess_is_started(monkeypatch):
     assert build_config(new, current)["providers"] == new["providers"]
     assert changes_to_confirm(new, current)
     assert missing_keys(new) == []
+
+
+_ADDRESS_FIELDS = ("base_url", "decision_url", "models_endpoint")
+
+
+def _address_changes(field, new_value, current_value=None):
+    current = {}
+    if current_value is not None:
+        current = {"providers": {"p": {field: current_value}}}
+    new = {"providers": {"p": {field: new_value}}}
+    return changes_to_confirm(new, current)
+
+
+def test_provider_address_password_is_hidden_in_records():
+    for field in _ADDRESS_FIELDS:
+        secret = f"secret-pass-{field}"
+        address = f"https://alice:{secret}@api.example:8443/v1/chat"
+        changes = _address_changes(field, address)
+        assert len(changes) == 1
+        record = changes[0]
+        assert record["path"] == f"providers.p.{field}"
+        assert record["text"] == f"{field}: https://***@api.example:8443/v1/chat"
+        text = _all_texts(changes)
+        assert secret not in text
+        assert "alice" not in text
+        assert "api.example:8443/v1/chat" in text
+        built = build_config({"providers": {"p": {field: address}}}, {})
+        assert built["providers"]["p"][field] == address
+
+
+def test_provider_address_query_and_fragment_values_are_hidden_in_records():
+    for field in _ADDRESS_FIELDS:
+        query_secret = f"query-secret-{field}"
+        fragment_secret = f"fragment-secret-{field}"
+        address = (
+            f"https://api.example/v1/models?key={query_secret}&mode=fast"
+            f"#{fragment_secret}"
+        )
+        changes = _address_changes(field, address)
+        assert len(changes) == 1
+        record = changes[0]
+        assert record["text"] == (
+            f"{field}: https://api.example/v1/models?key=***&mode=***#***"
+        )
+        text = _all_texts(changes)
+        assert query_secret not in text
+        assert fragment_secret not in text
+
+
+def test_provider_address_changed_only_in_hidden_part_is_still_listed():
+    for field in _ADDRESS_FIELDS:
+        old_secret = f"old-query-secret-{field}"
+        new_secret = f"new-query-secret-{field}"
+        changes = _address_changes(
+            field,
+            f"https://api.example/v1?key={new_secret}",
+            f"https://api.example/v1?key={old_secret}",
+        )
+        assert len(changes) == 1
+        record = changes[0]
+        assert record["text"] == (
+            f"{field} changed from https://api.example/v1?key=*** "
+            "to https://api.example/v1?key=***"
+        )
+        text = _all_texts(changes)
+        assert old_secret not in text
+        assert new_secret not in text
+
+        old_password = f"old-password-{field}"
+        new_password = f"new-password-{field}"
+        password_changes = _address_changes(
+            field,
+            f"https://user:{new_password}@api.example/v1",
+            f"https://user:{old_password}@api.example/v1",
+        )
+        assert len(password_changes) == 1
+        assert password_changes[0]["text"] == (
+            f"{field} changed from https://***@api.example/v1 "
+            "to https://***@api.example/v1"
+        )
+        password_text = _all_texts(password_changes)
+        assert old_password not in password_text
+        assert new_password not in password_text
+
+
+def test_provider_address_malformed_value_hides_after_at_or_query():
+    for field in _ADDRESS_FIELDS:
+        query_secret = f"malformed-query-secret-{field}"
+        query_changes = _address_changes(
+            field,
+            f"not an address?key={query_secret}@more",
+        )
+        assert len(query_changes) == 1
+        assert query_changes[0]["text"] == f"{field}: not an address?***"
+        assert query_secret not in _all_texts(query_changes)
+
+        at_secret = f"malformed-at-secret-{field}"
+        at_changes = _address_changes(field, f"not an address@{at_secret}?x=1")
+        assert len(at_changes) == 1
+        assert at_changes[0]["text"] == f"{field}: not an address@***"
+        assert at_secret not in _all_texts(at_changes)
+
+        credential_secret = f"malformed-credential-secret-{field}"
+        credential_changes = _address_changes(
+            field,
+            f"https://user:{credential_secret}@",
+        )
+        assert len(credential_changes) == 1
+        assert credential_secret not in _all_texts(credential_changes)
+        assert "***" in credential_changes[0]["text"]
+
+
+def test_provider_plain_address_is_shown_unchanged():
+    for field in _ADDRESS_FIELDS:
+        address = "https://plain.example:8443/v1/models"
+        changes = _address_changes(field, address)
+        assert changes == [
+            {
+                "path": f"providers.p.{field}",
+                "kind": "provider",
+                "text": f"{field}: {address}",
+            }
+        ]

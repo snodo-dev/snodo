@@ -12,6 +12,7 @@ import re
 from collections.abc import Mapping
 from copy import deepcopy
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from snodo.provider_key_files import provider_file
 
@@ -20,7 +21,9 @@ __all__ = ["build_config", "changes_to_confirm", "missing_keys"]
 _KEY_WRITTEN = "a key written in the file"
 _ENV_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 _KEY_FILE_REF_RE = re.compile(r"@keys/([A-Za-z0-9][A-Za-z0-9_.-]*)\.key\Z")
-_PROVIDER_SCALAR_FIELDS = ("base_url", "decision_url", "models_endpoint", "litellm_provider")
+_ADDRESS_FIELDS = ("base_url", "decision_url", "models_endpoint")
+_PROVIDER_SCALAR_FIELDS = (*_ADDRESS_FIELDS, "litellm_provider")
+_HIDDEN = "***"
 
 
 def _printable(value: str) -> str:
@@ -36,6 +39,54 @@ def _printable(value: str) -> str:
 
 def _path(*parts: Any) -> str:
     return ".".join(_printable(str(part)) for part in parts)
+
+
+def _malformed_address(text: str) -> str:
+    """Show the readable prefix, hiding anything after an address delimiter."""
+    cuts = [text.find(char) for char in ("@", "?", "#") if char in text]
+    if not cuts:
+        return text
+    cut = min(cuts)
+    prefix = text[:cut]
+    delimiter = text[cut]
+    if delimiter == "@":
+        scheme_sep = prefix.find("://")
+        start = scheme_sep + 3 if scheme_sep != -1 else prefix.rfind("/") + 1
+        if ":" in prefix[start:]:
+            prefix = prefix[:start] + _HIDDEN
+    return f"{prefix}{delimiter}{_HIDDEN}"
+
+
+def _redacted_query(query: str) -> str:
+    pieces: list[str] = []
+    for part in query.split("&"):
+        name, separator, _value = part.partition("=")
+        pieces.append(f"{name}={_HIDDEN}" if separator else _HIDDEN)
+    return "&".join(pieces)
+
+
+def _address_text(value: str) -> str:
+    """Return an address safe to show: hide credentials, query values and fragment."""
+    text = _printable(value)
+    try:
+        parsed = urlsplit(text)
+        hostname = parsed.hostname
+    except (ValueError, UnicodeError):
+        return _malformed_address(text)
+    if not parsed.scheme or not parsed.netloc or not hostname:
+        return _malformed_address(text)
+
+    netloc = parsed.netloc
+    has_userinfo = "@" in netloc
+    if has_userinfo:
+        netloc = f"{_HIDDEN}@{netloc.rpartition('@')[2]}"
+    has_query = bool(parsed.query)
+    query = _redacted_query(parsed.query) if has_query else ""
+    has_fragment = "#" in text
+    fragment = _HIDDEN if has_fragment else ""
+    if not (has_userinfo or has_query or has_fragment):
+        return text
+    return urlunsplit((parsed.scheme, netloc, parsed.path, query, fragment))
 
 
 def _mapping(value: Any) -> Mapping:
@@ -70,13 +121,15 @@ def _present(value: Any) -> bool:
     return True
 
 
-def _scalar_text(value: Any) -> str:
+def _scalar_text(value: Any, *, address: bool = False) -> str:
     if value is None:
         return "(not set)"
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, str):
-        return _printable(value) if value else "(empty)"
+        if not value:
+            return "(empty)"
+        return _address_text(value) if address else _printable(value)
     if isinstance(value, (int, float)):
         return _printable(str(value))
     return "<invalid value>"
@@ -311,12 +364,13 @@ def _provider_changes(
         new_value = _field(new_entry, field, "")
         if _same(old_value, new_value):
             continue
+        is_address = field in _ADDRESS_FIELDS
         text = _change_text(
             field,
             _present(old_value),
-            _scalar_text(old_value),
+            _scalar_text(old_value, address=is_address),
             _present(new_value),
-            _scalar_text(new_value),
+            _scalar_text(new_value, address=is_address),
         )
         if text:
             records.append(_record(f"{base_path}.{field}", "provider", text))
