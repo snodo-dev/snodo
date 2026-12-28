@@ -103,21 +103,40 @@
 }
 .plan-modal {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   width: min(100%, 48rem);
   max-height: 100%;
-  overflow: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   border: 1px solid var(--border);
   border-radius: 0.75rem;
   background: var(--surface);
   color: var(--text);
 }
-.plan-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.plan-modal-header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .plan-modal-close { flex: none; padding: 0.4rem 0.7rem; border: 1px solid var(--border); border-radius: 0.4rem; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
 .plan-modal-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.plan-modal-body { min-width: 0; padding: 1rem; overflow-wrap: anywhere; }
+.plan-modal-body { flex: 1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 1rem; overflow-wrap: anywhere; }
 .plan-modal-events { display: grid; gap: 0.3rem; margin: 0.5rem 0; padding-left: 1.25rem; font-size: 0.875rem; }
 .plan-modal-log { max-width: 100%; max-height: 20rem; overflow: auto; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.4rem; font-family: var(--mono, monospace); font-size: 0.8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.plan-modal-agent { display: grid; gap: 0.75rem; margin-bottom: 1rem; }
+.plan-modal-identity { margin: 0; font-weight: 600; }
+.plan-modal-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.plan-modal-outcome { font-weight: 600; }
+.plan-modal-severity { display: inline-block; padding: 0.1rem 0.5rem; border: 1px solid currentColor; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
+.plan-modal-severity-pass { color: var(--plan-pass); }
+.plan-modal-severity-warn { color: var(--plan-warn); }
+.plan-modal-severity-fail { color: var(--plan-fail); }
+.plan-modal-severity-other { color: var(--muted); }
+.plan-modal-original-severity, .plan-modal-reused, .plan-modal-cut { color: var(--muted); font-size: 0.85rem; }
+.plan-modal-label { margin: 0 0 0.25rem; color: var(--muted); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.plan-modal-justification { margin: 0; white-space: pre-wrap; }
+.plan-modal-justification-block .plan-modal-cut { margin: 0.25rem 0 0; }
+.plan-modal-task-time { margin: 0; }
+.plan-modal-runs { display: grid; gap: 0.35rem; margin: 0; padding-left: 1.25rem; font-size: 0.875rem; }
+.plan-modal-run { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.plan-modal-run-justification { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .plan-live-dot circle {
   fill: var(--plan-validator);
