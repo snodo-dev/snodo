@@ -723,24 +723,53 @@ shape, not this wire event).
 
 ## session_decision_updated
 
-Roughly three quarters of everything transmitted, and mostly restatement. The
-event ships the whole sub-dictionary for whichever key changed, re-sent on
-every write. Measured over one small session:
+The event records that a session decision changed, with enough to identify the
+changed record. The session checkpoint still keeps the full decision; the
+audited `value` carries only what changed, and for `halt` and `task_failure` a
+compact summary plus a digest of the full entry. No task spec or validator
+justification text appears in those summaries.
+
+Every key except `classification` writes one event when the stored value
+changed. Writing the same value again writes no event, for any key. When
+entries are removed, the event is still written with the remaining changed
+entries as `value`, which may be `{}`; removed entries are not included.
+
+The shape of `value` depends on `key`:
+
+- `halt`: a map from task ref to a summary with `task_ref`, `status`,
+  `halt_type`, `raw_halt_type`, `phase`, `reason`, `blocker_validators`,
+  `abstained_validators`, `validators` and `sha256`. `reason` is one line of at
+  most 200 characters. `blocker_validators` and `abstained_validators` list
+  validator ids and `validators` lists `{validator_id, severity}`, all derived
+  from the entry's `validator_results`; an abstention is a result whose
+  `severity` is `null` and is not an error. Fields the entry does not have are
+  left out.
+- `task_failure`: a map from task ref to a summary with `task_ref`, `attempt`,
+  `branch`, `phase`, `timestamp`, `validators` (from `failed_validators`, as
+  `{validator_id, severity}`) and `sha256`. Fields the entry does not have are
+  left out.
+- `classification`: the checkpoint is updated and no event is written, because
+  `task_classified` already carries the flow type, wave and summary.
+- `pending_decisions` and every other key: audited as before, with the added
+  or changed entries (or the scalar value) in `value`.
+
+`sha256` is the SHA-256 hex digest of the full entry serialised as canonical
+JSON (sorted keys, compact separators, UTF-8), so the checkpoint record can be
+checked against the hash-chained log. Existing audit logs are never rewritten.
+
+Measured over one small session before trimming:
 
 | key | events | value bytes | disposition |
 |---|---:|---:|---|
-| `halt` | 20 | 460,509 | Remove. A snapshot of every halt in the session; per-task halts arrive as `halt`. |
-| `classification` | 20 | 17,149 | Remove. Duplicate of `task_classified`. |
-| `task_failure` | 12 | 14,150 | Trim to task_ref, attempt, branch, reason. |
-| `pending_decisions` | 6 | 1,757 | Keep. Escalations awaiting `snodo authorize`, emitted nowhere else. |
-
-Consumers should not build on the `halt` or `classification` keys.
+| `halt` | 20 | 460,509 | Summarised per changed task as above; no spec, justification, attempts or validation blocks. |
+| `classification` | 20 | 17,149 | No event; checkpoint updated only. |
+| `task_failure` | 12 | 14,150 | Summarised per changed task as above; no spec or superseded spec. |
+| `pending_decisions` | 6 | 1,757 | Kept in full. Escalations awaiting `snodo authorize`, emitted nowhere else. |
 
 ## Planned changes
 
 Coming off the wire:
 
-- `session_decision_updated` keys `halt` and `classification`.
 - `verification_executed.output_tail` — 400 characters of unfiltered test
   output, the highest-risk field on the wire.
 - Absolute paths carrying the operator's home directory: envelope

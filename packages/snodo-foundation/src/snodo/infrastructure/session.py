@@ -17,6 +17,7 @@ from typing import Dict, Any, Optional, List
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
 
+from snodo.infrastructure.decision_audit import audited_decision_update
 from snodo.infrastructure.paths import resolve_home
 from snodo.project import cache_project_id, get_project_id
 
@@ -530,12 +531,12 @@ class SessionManager:
 
         from snodo.infrastructure.state import atomic_update_json
 
-        previous_value: List[Any] = [None]
+        previous: List[tuple[bool, Any]] = [(False, None)]
 
         def _updater(data: Dict[str, Any]) -> None:
             checkpoint = data.setdefault("checkpoint", {})
             decisions = checkpoint.setdefault("decisions", {})
-            previous_value[0] = decisions.get(key)
+            previous[0] = (key in decisions, decisions.get(key))
             decisions[key] = value
             now = datetime.now(UTC).isoformat()
             checkpoint["timestamp"] = now
@@ -544,15 +545,12 @@ class SessionManager:
         atomic_update_json(
             self.sessions_dir, f"{session_id}.json", _updater, strict=True,
         )
-        audited_value = value
-        if isinstance(value, dict):
-            previous = previous_value[0]
-            previous = previous if isinstance(previous, dict) else {}
-            audited_value = {
-                task_id: entry
-                for task_id, entry in value.items()
-                if task_id not in previous or previous[task_id] != entry
-            }
+        previous_present, previous_value = previous[0]
+        should_audit, audited_value = audited_decision_update(
+            key, value, previous_value, previous_present,
+        )
+        if not should_audit:
+            return
         self._audit("session_decision_updated", {
             "op": "session_decision_updated",
             "session_id": session_id,
