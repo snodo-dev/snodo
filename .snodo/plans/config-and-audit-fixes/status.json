@@ -1,0 +1,45 @@
+{
+  "tasks": {
+    "1.1_compact_session_decision_events": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "dc606d2f0aa3e47d"
+    },
+    "1.2_key_references_listed_and_redacted": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "833c69c0df6abd29"
+    },
+    "1.3_config_set_names_the_bad_setting": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f0e811b2ef8c990e"
+    },
+    "1.4_keychain_keys_for_providers_docs": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3fccbe199772b124"
+    },
+    "2.1_config_unset": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "dba3f6c2ba4038fb"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bf9163606e21cfbe"
+    }
+  },
+  "integration": {
+    "branch": "plan/config-and-audit-fixes/integration",
+    "base_sha": "9612f9d426bcb38f7ab133a9db0f6051bccf4b78",
+    "base_branch": "main"
+  }
+}

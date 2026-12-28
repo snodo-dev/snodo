@@ -1,0 +1,23 @@
+intent: 'Stop the audit log from storing full copies of halt reports and task specs,
+  and fix config key handling: list and redact api_key_ref keys, name the bad setting
+  when config set refuses, add config unset, and document Keychain keys for providers.'
+intent_ref: int_4ae42b
+name: config-and-audit-fixes
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_compact_session_decision_events
+  - 1.2_key_references_listed_and_redacted
+  - 1.3_config_set_names_the_bad_setting
+  - 1.4_keychain_keys_for_providers_docs
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_config_unset
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
