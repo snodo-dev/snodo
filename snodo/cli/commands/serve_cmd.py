@@ -501,11 +501,13 @@ def _warn_if_unservable_hostname(hostname: str) -> bool:
 
 
 def _get_snodo_api_key() -> str:
-    """Read the snodo API key from ~/.snodo/config.yml cloud section."""
+    """Resolve the snodo account credential (OAuth login or API key)."""
     from snodo.config import ConfigManager
+    from snodo.infrastructure.cloud_credentials import safe_cloud_sync_credential
 
     config = ConfigManager().load()
-    return config.get("cloud", {}).get("api_key", "")
+    credential, _is_oauth = safe_cloud_sync_credential(config)
+    return credential or ""
 
 
 def _generate_short_id() -> str:
@@ -950,7 +952,7 @@ def _run_tunnel(args, protocol, protocol_path) -> int:
     if not api_key:
         print("snodo serve --tunnel requires a free snodo account.", file=sys.stderr)
         print("  Sign up at: https://app.snodo.dev", file=sys.stderr)
-        print("  Then run: snodo cloud connect <api_key>", file=sys.stderr)
+        print("  Then run: snodo cloud login  (or: snodo cloud connect <api_key>)", file=sys.stderr)
         return 1
 
     # 3. Load existing tunnel config
@@ -1055,8 +1057,8 @@ def _run_tunnel(args, protocol, protocol_path) -> int:
             if e.status_code == 409:
                 _print_tunnel_conflict(e)
             elif e.status_code in (401, 403):
-                print("The tunnel worker rejected your snodo API key.", file=sys.stderr)
-                print("Re-run: snodo cloud connect <api_key>", file=sys.stderr)
+                print("The tunnel worker rejected your snodo credentials.", file=sys.stderr)
+                print("Run `snodo cloud login` again, or: snodo cloud connect <api_key>", file=sys.stderr)
             else:
                 print("This is not an authentication error — re-running "
                       "'snodo cloud connect' will not change it.", file=sys.stderr)
