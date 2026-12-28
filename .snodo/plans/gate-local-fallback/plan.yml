@@ -1,0 +1,22 @@
+intent: The make gate targets use ssh only when ssh exists and ~/.ssh/config defines
+  a host named GPU2; otherwise they run scripts/gate_remote.sh locally in the current
+  checkout, so make gate-task works in a container.
+intent_ref: int_bb2de2
+name: gate-local-fallback
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_makefile_local_gate
+  - 1.2_contributing_gate_modes
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_local_gate_routing_tests
+  - 2.2_remote_path_kept_test
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog

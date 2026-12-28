@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "1.1_makefile_local_gate": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b32140d431c79abe"
+    },
+    "1.2_contributing_gate_modes": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0ead958eb263f2ae"
+    },
+    "2.1_local_gate_routing_tests": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d95ae280fbeeb71d"
+    },
+    "2.2_remote_path_kept_test": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f00b61fe55acdb69"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "078d461a5372531c"
+    }
+  },
+  "integration": {
+    "branch": "plan/gate-local-fallback/integration",
+    "base_sha": "6c336f0f7ebcadd140747488ce89bb4ca177cf18",
+    "base_branch": "main"
+  }
+}
