@@ -4,3 +4,4 @@
 # Entries may remain after the project's first release.
 snodo-tracker-notion
 snodo-tracker-linear
+snodo-source-github
