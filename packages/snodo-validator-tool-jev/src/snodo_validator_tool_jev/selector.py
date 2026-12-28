@@ -79,6 +79,7 @@ def choose_model(
     key = api_key
     address = None
     extra_headers: Mapping[str, str] | None = None
+    provider_name = "typesafe"
     if provider_model:
         provider_name = str(provider_model).partition("/")[0] or str(provider_model)
         try:
@@ -113,8 +114,9 @@ def choose_model(
 
             manager = ConfigManager()
             providers = manager.get_providers()
-            provider_name = next((name for name in ("typesafe", "jev") if name in providers), None)
-            if provider_name is not None:
+            configured_name = next((name for name in ("typesafe", "jev") if name in providers), None)
+            if configured_name is not None:
+                provider_name = configured_name
                 provider = providers[provider_name]
                 if key is None:
                     try:
@@ -190,11 +192,38 @@ def choose_model(
     except httpx.TimeoutException:
         return fallback("error: request timed out. Check the endpoint or increase timeout_seconds")
     except httpx.HTTPStatusError as exc:
-        return fallback(f"error: HTTP {exc.response.status_code} from the decision API")
+        status = exc.response.status_code
+        reason = (
+            f"error: HTTP {status} from the decision API for provider "
+            f"{provider_name}, model {model}"
+        )
+        hint = _http_status_hint(status, provider_name)
+        if hint:
+            reason = f"{reason}; {hint}"
+        return fallback(reason)
     except httpx.HTTPError:
         return fallback("error: could not complete the HTTP request. Check the endpoint and network")
     except (ValueError, TypeError, OSError, json.JSONDecodeError):
         return fallback("error: malformed response; check the decision API response")
+
+
+def _http_status_hint(status: int, provider: str) -> str:
+    """Return one short next step for a refused selection request."""
+    if status == 401:
+        return "check the provider's API key"
+    if status == 403:
+        return (
+            "the key may not be allowed to use this model, or the model is not "
+            f"enabled; run `snodo models --provider {provider}` to list what the provider offers"
+        )
+    if status == 404:
+        return (
+            "check the model id and the decision address; run "
+            f"`snodo models --provider {provider}` to list what the provider offers"
+        )
+    if status in (402, 429):
+        return "a limit or balance was reached"
+    return ""
 
 
 @dataclass(frozen=True)

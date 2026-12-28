@@ -507,3 +507,89 @@ def test_named_provider_request_failure_does_not_leak_key(monkeypatch, failure):
     assert "provider-secret" not in warnings[0]
     assert "header-secret" not in choice.reason
     assert "header-secret" not in warnings[0]
+
+@pytest.mark.parametrize("status", [401, 402, 403, 404, 429, 500])
+@pytest.mark.parametrize("named_model", [False, True])
+def test_http_error_names_status_provider_model_and_hint(monkeypatch, status, named_model):
+    from types import SimpleNamespace
+
+    if named_model:
+        from snodo.config import ConfigManager
+
+        key = "provider-secret"
+        provider = "ocgo"
+        model = "jev-1.16"
+        address = "https://ocgo.example/v1/systemone"
+        endpoint = SimpleNamespace(
+            address=address,
+            model=model,
+            key=key,
+            extra_headers={"X-Secret": "header-secret"},
+        )
+        monkeypatch.setattr(
+            "snodo.decision_endpoint.resolve_decision_endpoint", lambda value: endpoint,
+        )
+        options = {"provider_model": "ocgo/jev-1.16"}
+    else:
+        from snodo.config import ConfigManager
+
+        key = "private-key"
+        provider = "typesafe"
+        model = "jev-latest"
+        address = "https://example.test/v1/systemone"
+        monkeypatch.setattr(ConfigManager, "get_providers", lambda self: {})
+        monkeypatch.setenv("TYPESAFE_API_KEY", key)
+        options = {}
+
+    def post(*args, **kwargs):
+        request = httpx.Request("POST", address)
+        response = httpx.Response(
+            status, request=request, text=f"answer-body-secret {key}",
+        )
+        raise httpx.HTTPStatusError(
+            f"{key} answer-body-secret header-secret {address}",
+            request=request, response=response,
+        )
+
+    monkeypatch.setattr("snodo_validator_tool_jev.httpx.post", post)
+    warnings = []
+    choice = choose_model(
+        ["first", "second"], "quality", "task",
+        warn=warnings.append, **options,
+    )
+
+    assert choice.model == "first"
+    assert choice.decided_by == "default"
+    assert choice.probability is None
+    assert len(warnings) == 1
+    reason = choice.reason
+    assert f"HTTP {status}" in reason
+    assert provider in reason
+    assert model in reason
+    for text in (reason, warnings[0]):
+        assert key not in text
+        assert "answer-body-secret" not in text
+        assert "header-secret" not in text
+        assert address not in text
+    if status == 401:
+        assert "key" in reason
+        assert "snodo models" not in reason
+    elif status == 403:
+        assert "key" in reason
+        assert "allowed" in reason
+        assert "enabled" in reason
+        assert f"snodo models --provider {provider}" in reason
+    elif status == 404:
+        assert "model id" in reason
+        assert "decision address" in reason
+        assert f"snodo models --provider {provider}" in reason
+    elif status in (402, 429):
+        assert "limit" in reason
+        assert "balance" in reason
+        assert "snodo models" not in reason
+    else:
+        assert reason == (
+            f"error: HTTP {status} from the decision API for provider "
+            f"{provider}, model {model}"
+        )
+
