@@ -25,7 +25,7 @@
       "spec_hash": "a0233b29c16bcc50"
     },
     "3.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "cc9c8984600760d3"
@@ -33,7 +33,7 @@
   },
   "integration": {
     "branch": "plan/plan-identity-on-events/integration",
-    "base_sha": "5cf8ff05ebbc48605c3be954f090da28d4c3910e",
+    "base_sha": "39647e315c87acc55218f3c7c0005c33a05d588e",
     "base_branch": "main"
   }
 }
