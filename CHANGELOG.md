@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.41.2] — 2026-12-28
+
 - Events of plan tasks and plan merges now name their plan, so the cloud places them under it. Fixes #2378, #2379, #2381.
 - A task's declared module now selects its test command. Fixes #2380.
 - `snodo serve` exits with a clear error when the sign-in keys cannot be loaded. Fixes #2377.
