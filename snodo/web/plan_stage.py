@@ -19,9 +19,11 @@ from snodo.infrastructure.plan_files import (
     _tail,
 )
 from snodo.infrastructure.plan_audit_events import read_plan_events
+from snodo.infrastructure.plan_task_timing import read_task_runs
 from snodo.web.task_spec import _safe_name
 
 _WAVE = re.compile(r"^\s*Wave\s+([^\s:]+):", re.MULTILINE)
+MAX_JUSTIFICATION_CHARS = 500
 
 
 def _validator_text(text, agent):
@@ -48,8 +50,93 @@ def _queue_text(text, kind, ref):
     return header + ('\n' + text[waves[-1].end():][summary.start():] if summary else '')
 
 
+def _optional_text(value):
+    return value if isinstance(value, str) else None
+
+
+def _agent_result(event, agent):
+    results = event.get('results')
+    if not isinstance(results, list):
+        return {}
+    for entry in results:
+        if isinstance(entry, dict) and entry.get('validator_id') == agent:
+            return entry
+    return {}
+
+
+def _bounded_justification(value):
+    if not isinstance(value, str):
+        return None, False
+    if len(value) <= MAX_JUSTIFICATION_CHARS:
+        return value, False
+    return value[:MAX_JUSTIFICATION_CHARS], True
+
+
+def _agent_model(events, agent, role):
+    for event in reversed(events):
+        if role == 'coder':
+            value = event.get('coder')
+        else:
+            value = _agent_result(event, agent).get('model')
+        if isinstance(value, str) and value:
+            return value
+    return None
+
+
+def _agent_runs(events, agent, role):
+    runs = []
+    for event in events:
+        run = {
+            't': event.get('t'),
+            'phase': _optional_text(event.get('phase')),
+            'outcome': _optional_text(event.get('outcome')),
+        }
+        if role == 'validator':
+            result = _agent_result(event, agent)
+            justification, truncated = _bounded_justification(result.get('justification'))
+            reused = result.get('reused')
+            run.update({
+                'severity': _optional_text(result.get('severity')),
+                'severity_original': _optional_text(result.get('severity_original')),
+                'justification': justification,
+                'reused': reused if isinstance(reused, bool) else None,
+                'justification_truncated': truncated,
+            })
+        runs.append(run)
+    return runs
+
+
+def _task_duration(project, task_id):
+    try:
+        runs = read_task_runs(project, task_id)
+    except (OSError, ValueError, TypeError, RuntimeError):
+        return None
+    if not runs:
+        return None
+    latest = runs[-1]
+    started = latest.get('started_at')
+    completed = latest.get('completed_at')
+    if (not isinstance(started, (int, float)) or isinstance(started, bool)
+            or not isinstance(completed, (int, float)) or isinstance(completed, bool)):
+        return None
+    return completed - started if completed >= started else 0.0
+
+
+def _agent_detail(project, task_id, agent, events, role):
+    return {
+        'role': role,
+        'model': _agent_model(events, agent, role),
+        'runs': _agent_runs(events, agent, role),
+        'duration_seconds': _task_duration(project, task_id),
+    }
+
+
 def build_stage_detail(project_path, plan_name, kind, ref, agent=None):
-    """Return a stage's compact audit events and bounded, redacted log evidence."""
+    """Return a stage's compact audit events and bounded, redacted log evidence.
+
+    Agent stages also include ``agent_detail``. Its ``duration_seconds`` is the
+    task's recorded time for its latest run, not this agent's own time.
+    """
     if (kind not in ('plan', 'wave', 'task', 'agent') or not _safe_name(plan_name)
             or not _safe_name(ref) or (agent is not None and not _safe_name(agent))
             or (kind == 'agent' and agent is None)):
@@ -72,14 +159,20 @@ def build_stage_detail(project_path, plan_name, kind, ref, agent=None):
             return None
         task_ids = list(all_tasks if kind == 'plan' else wave_tasks[ref] if kind == 'wave' else [ref])
         audit = _inside(root / 'audit.log', root)
-        events = read_plan_events(project, plan_name, task_ids) if audit and audit.is_file() else []
+        events = (read_plan_events(project, plan_name, task_ids, include_results=(kind == 'agent'))
+                  if audit and audit.is_file() else [])
         if kind != 'plan':
             events = [event for event in events if event.get('task') in task_ids]
+        agent_detail = None
         if kind == 'agent':
             events = [event for event in events if (agent == 'coder' and event['type'] == 'dispatch')
                       or (event['type'] == 'validate' and agent in event['validators'])]
             if not events:
                 return None
+            role = 'coder' if agent == 'coder' else 'validator'
+            agent_detail = _agent_detail(project, ref, agent, events, role)
+            events = [{key: value for key, value in event.items() if key != 'results'}
+                      for event in events]
         jobs = _jobs(root)
         records = [(job, _metadata(job, root)) for job in jobs]
         task_jobs = [(job, meta) for job, meta in records
@@ -106,7 +199,10 @@ def build_stage_detail(project_path, plan_name, kind, ref, agent=None):
                         break
                     log = None
         title = f'{kind.capitalize()} {ref}' + (f' — {agent}' if kind == 'agent' else '')
-        return _redact({'kind': kind, 'ref': ref, 'agent': agent, 'title': title, 'events': events,
-                        'log': log, 'note': None if log else 'No matching log evidence was found.'})
+        answer = {'kind': kind, 'ref': ref, 'agent': agent, 'title': title, 'events': events,
+                  'log': log, 'note': None if log else 'No matching log evidence was found.'}
+        if kind == 'agent':
+            answer['agent_detail'] = agent_detail
+        return _redact(answer)
     except (OSError, ValueError, TypeError, RuntimeError):
         return None

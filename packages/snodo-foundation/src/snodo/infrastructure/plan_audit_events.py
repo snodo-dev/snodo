@@ -29,12 +29,36 @@ def _ref_markers(refs):
     return markers
 
 
-def read_plan_events(project_path, plan_name, task_ids, since=None, until=None, limit=2000):
+def _compact_results(value):
+    """Keep only the validator verdict fields the stage view needs."""
+    if not isinstance(value, list):
+        return []
+    results = []
+    for entry in value:
+        if not isinstance(entry, dict):
+            continue
+        validator_id = entry.get("validator_id")
+        if not isinstance(validator_id, str) or not validator_id:
+            continue
+        compact = {"validator_id": validator_id}
+        for key in ("severity", "severity_original", "justification", "model"):
+            item = entry.get(key)
+            compact[key] = item if isinstance(item, str) else None
+        reused = entry.get("reused")
+        compact["reused"] = reused if isinstance(reused, bool) else None
+        results.append(compact)
+    return results
+
+
+def read_plan_events(project_path, plan_name, task_ids, since=None, until=None, limit=2000,
+                     include_results=False):
     """Return the newest matching events in time order, bounded in memory.
 
     Bounds are inclusive epoch seconds. Task references can recur across plans;
     callers should provide run-specific time bounds to help disambiguate them.
-    Events come from the active log and its newest rotated archives.
+    Events come from the active log and its newest rotated archives. Validator
+    result entries are included only when ``include_results`` is true, so the
+    default plan detail payload never carries verdict text.
     """
     if limit <= 0:
         return []
@@ -95,6 +119,8 @@ def read_plan_events(project_path, plan_name, task_ids, since=None, until=None, 
                             value = data.get(key)
                             if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
                                 compact[key] = value
+                    if include_results and event_type == "validate":
+                        compact["results"] = _compact_results(data.get("results"))
                     entry = (t, sequence, compact, data.get("plan_name"))
                     if len(newest) < limit:
                         heapq.heappush(newest, entry)

@@ -1,11 +1,14 @@
 """Recorded plan stage evidence is scoped, bounded and redacted."""
 
 import json
+from datetime import datetime, timezone
 
 import pytest
 import yaml
 
-from snodo.web.plan_stage import MAX_LOG_BYTES, build_stage_detail
+from snodo.infrastructure.plan_audit_events import read_plan_events
+from snodo.infrastructure.plan_detail import build_plan_detail
+from snodo.web.plan_stage import MAX_JUSTIFICATION_CHARS, MAX_LOG_BYTES, build_stage_detail
 
 
 @pytest.fixture
@@ -73,3 +76,160 @@ def test_symlinked_log_is_not_read(project, tmp_path):
     log.unlink()
     log.symlink_to(outside)
     assert build_stage_detail(project, 'demo', 'task', 'a')['log'] is None
+
+
+def _write_events(project, events):
+    lines = []
+    for index, (kind, data) in enumerate(events):
+        lines.append(json.dumps({
+            'timestamp': f'2025-01-01T00:00:{index:02d}+00:00',
+            'event_type': kind,
+            'data': data,
+        }))
+    (project / '.snodo/audit.log').write_text('\n'.join(lines) + '\n')
+
+
+def _write_task_state(project, task_id, started_at, completed_at):
+    directory = project / '.snodo' / 'tasks' / task_id
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / 'state.json').write_text(json.dumps({
+        'started_at': started_at,
+        'completed_at': completed_at,
+        'status': 'completed' if completed_at is not None else 'in_progress',
+    }))
+
+
+def test_validator_verdict_and_duration(project):
+    _write_events(project, [
+        ('validate', {
+            'task_ref': 'a', 'phase': 'post_execute', 'outcome': 'warn',
+            'validators_invoked': ['security'],
+            'results': [{
+                'validator_id': 'security', 'severity': 'warn',
+                'severity_original': 'blocker', 'justification': 'looks good',
+                'reused': True, 'model': 'validator-model',
+            }],
+        }),
+    ])
+    _write_task_state(project, 'a', 1000, 1042.5)
+    detail = build_stage_detail(project, 'demo', 'agent', 'a', 'security')
+    agent = detail['agent_detail']
+    assert agent['role'] == 'validator'
+    assert agent['model'] == 'validator-model'
+    assert agent['duration_seconds'] == 42.5
+    run, = agent['runs']
+    assert run['t'] == datetime(2025, 1, 1, tzinfo=timezone.utc).timestamp()
+    assert (run['phase'], run['outcome']) == ('post_execute', 'warn')
+    assert (run['severity'], run['severity_original']) == ('warn', 'blocker')
+    assert run['justification'] == 'looks good'
+    assert run['reused'] is True
+    assert run['justification_truncated'] is False
+    assert 'results' not in detail['events'][0]
+
+
+def test_validator_runs_oldest_first(project):
+    _write_events(project, [
+        ('validate', {
+            'task_ref': 'a', 'phase': 'pre_execute', 'outcome': 'pass',
+            'validators_invoked': ['security'],
+            'results': [{'validator_id': 'security', 'severity': 'pass',
+                         'justification': 'first', 'model': 'model-one'}],
+        }),
+        ('validate', {
+            'task_ref': 'a', 'phase': 'post_execute', 'outcome': 'warn',
+            'validators_invoked': ['security'],
+            'results': [{'validator_id': 'security', 'severity': 'warn',
+                         'justification': 'second', 'model': 'model-two'}],
+        }),
+    ])
+    agent = build_stage_detail(project, 'demo', 'agent', 'a', 'security')['agent_detail']
+    assert agent['model'] == 'model-two'
+    assert [run['justification'] for run in agent['runs']] == ['first', 'second']
+    assert [run['severity'] for run in agent['runs']] == ['pass', 'warn']
+    assert agent['runs'][0]['reused'] is None
+    assert agent['runs'][0]['severity_original'] is None
+
+
+def test_coder_agent_detail(project):
+    _write_events(project, [
+        ('dispatch', {'task_ref': 'a', 'phase': 'execute', 'outcome': 'pass',
+                      'coder_model': 'coder-model'}),
+    ])
+    _write_task_state(project, 'a', 200, None)
+    detail = build_stage_detail(project, 'demo', 'agent', 'a', 'coder')
+    agent = detail['agent_detail']
+    assert agent['role'] == 'coder'
+    assert agent['model'] == 'coder-model'
+    assert agent['duration_seconds'] is None
+    run, = agent['runs']
+    assert (run['phase'], run['outcome']) == ('execute', 'pass')
+    assert 'severity' not in run and 'justification' not in run
+
+
+def test_validator_without_results_has_nulls(project):
+    _write_events(project, [
+        ('validate', {'task_ref': 'a', 'phase': 'pre_execute', 'outcome': 'pass',
+                      'validators_invoked': ['security']}),
+    ])
+    run, = build_stage_detail(project, 'demo', 'agent', 'a', 'security')['agent_detail']['runs']
+    assert run['severity'] is None
+    assert run['severity_original'] is None
+    assert run['justification'] is None
+    assert run['reused'] is None
+    assert run['justification_truncated'] is False
+
+
+def test_validator_malformed_results_do_not_raise(project):
+    _write_events(project, [
+        ('validate', {
+            'task_ref': 'a', 'validators_invoked': ['security'],
+            'results': ['not-a-record', {'validator_id': 'security',
+                                         'severity': ['bad'], 'justification': 12}],
+        }),
+    ])
+    run, = build_stage_detail(project, 'demo', 'agent', 'a', 'security')['agent_detail']['runs']
+    assert run['severity'] is None and run['justification'] is None
+
+
+def test_long_justification_is_cut(project):
+    long_text = 'x' * (MAX_JUSTIFICATION_CHARS + 100)
+    _write_events(project, [
+        ('validate', {
+            'task_ref': 'a', 'validators_invoked': ['security'],
+            'results': [{'validator_id': 'security', 'severity': 'warn',
+                         'justification': long_text}],
+        }),
+    ])
+    run, = build_stage_detail(project, 'demo', 'agent', 'a', 'security')['agent_detail']['runs']
+    assert len(run['justification']) == MAX_JUSTIFICATION_CHARS
+    assert run['justification_truncated'] is True
+
+
+def test_justification_secret_is_redacted(project):
+    _write_events(project, [
+        ('validate', {
+            'task_ref': 'a', 'validators_invoked': ['security'],
+            'results': [{'validator_id': 'security', 'severity': 'warn',
+                         'justification': 'checked token=abc123 and looks good'}],
+        }),
+    ])
+    detail = build_stage_detail(project, 'demo', 'agent', 'a', 'security')
+    assert 'abc123' not in json.dumps(detail)
+    assert '[redacted]' in detail['agent_detail']['runs'][0]['justification']
+
+
+def test_plan_detail_payload_keeps_out_verdict_text(project):
+    verdict = 'unique-verdict-text-marker'
+    _write_events(project, [
+        ('validate', {
+            'task_ref': 'a', 'validators_invoked': ['security'],
+            'results': [{'validator_id': 'security', 'severity': 'blocker',
+                         'justification': verdict, 'model': 'secret-model'}],
+        }),
+    ])
+    detail = build_plan_detail(project, 'demo')
+    assert detail is not None
+    assert verdict not in json.dumps(detail)
+    assert all('results' not in event for event in detail['events'])
+    events = read_plan_events(project, 'demo', ['a'])
+    assert all('results' not in event for event in events)
