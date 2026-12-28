@@ -417,6 +417,19 @@
             "title": "Min Share",
             "type": "number"
           },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Provider and model that answers the selection questions, written as <provider>/<model id>. Unset asks the typesafe or jev provider for jev-latest.",
+            "title": "Model"
+          },
           "objective": {
             "default": "balanced",
             "description": "Objective used to compare candidate models",

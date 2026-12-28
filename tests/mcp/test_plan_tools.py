@@ -891,9 +891,11 @@ class TestBaseBranchLaunchArgument:
 # === Cloud plan graph emissions ===
 
 def _set_cloud_sync_enabled(monkeypatch, enabled=True):
-    from snodo.infrastructure import cloud_sync
+    from snodo.infrastructure import cloud_lease, cloud_sync
 
     monkeypatch.setattr(cloud_sync, "_should_sync", lambda config=None: enabled)
+    # Another test in the same worker may leave a lease cached in the process.
+    monkeypatch.setattr(cloud_lease, "get_current_lease", lambda: None)
 
 
 class TestPlanGraphEmit:

@@ -37,7 +37,7 @@ _SEARCH_PRUNED_DIRS = frozenset({".git", ".snodo"})
 # response in one turn, so each record stays small and the response says
 # plainly when it stopped early rather than silently returning a prefix.
 _MAX_SUMMARY_FILES = 200
-_MAX_SUMMARY_CHARS = 12000
+_MAX_SUMMARY_CHARS = 20000
 _MAX_LEADING_FIELDS = 6
 _MAX_TITLE_CHARS = 160
 _MAX_SEARCH_LINE_CHARS = 1000
