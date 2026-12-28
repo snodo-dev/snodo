@@ -504,6 +504,56 @@ same implementation, so the plan state the two leave cannot diverge. A recorded
 status is an operator's account — the audit entry is marked unjudged and
 `outside_loop`, and it is never a validator verdict or a substitute for one.
 
+## First run with a shared config
+
+If your team shares a Snodo config, follow these steps in order after installing Snodo. Discovery comes first because your team may run its own cloud at another address.
+
+1. Discover the team cloud, passing its address when the team runs its own or omitting it for the public cloud; discovery also signs you in.
+
+   ```bash
+   snodo cloud discover https://cloud.example.com
+   ```
+
+   See [Self-hosted cloud](configuration.md#self-hosted-cloud).
+
+2. Pull the shared config, which keeps a backup of the existing file.
+
+   ```bash
+   snodo config pull
+   ```
+
+   See [Pulling a shared config](configuration.md#pulling-a-shared-config).
+
+3. Check that the models and keys work; a pull brings no keys, so keys must be added on each computer.
+
+   ```bash
+   snodo models --check
+   ```
+
+4. In the project folder, initialize Snodo.
+
+   ```bash
+   snodo init
+   ```
+
+5. Propose criteria from the project's decision records.
+
+   ```bash
+   snodo intake
+   ```
+
+6. Check that the project is ready.
+
+   ```bash
+   snodo ready
+   ```
+
+7. Run a small example task.
+
+   ```bash
+   snodo run "add a hello() function that returns the string 'world', with a test"
+   ```
+
 ## CLI reference
 
 The maintained, complete command and flag index is the
