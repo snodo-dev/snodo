@@ -1,0 +1,22 @@
+intent: 'The Plan view no longer shows "This plan has no recorded intent.", and clicking
+  a coder or validator shows what that run did: model, outcome, severity, justification,
+  duration and log excerpt.'
+intent_ref: int_6290b8
+name: plan-view-agent-details
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_remove_no_intent_line
+  - 1.2_stage_payload_agent_verdict
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_modal_shows_agent_detail
+  - 2.2_document_agent_detail
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog

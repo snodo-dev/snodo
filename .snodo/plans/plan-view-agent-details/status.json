@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "1.1_remove_no_intent_line": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "429fd3c15277027b"
+    },
+    "1.2_stage_payload_agent_verdict": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "eff2cfc8ab760172"
+    },
+    "2.1_modal_shows_agent_detail": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1db9baff67e9cddb"
+    },
+    "2.2_document_agent_detail": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cd0f0f401de73ef9"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5dd6041d1b97c26d"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-view-agent-details/integration",
+    "base_sha": "bc983a600d25f9c6e9a554d9ad15c233ffec5c76",
+    "base_branch": "main"
+  }
+}
