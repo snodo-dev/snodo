@@ -118,6 +118,23 @@ def _recon_answer_summary(results: list) -> str:
     return summary[:_RECON_SUMMARY_LIMIT - len(_RECON_SUMMARY_MARKER)] + _RECON_SUMMARY_MARKER
 
 
+def _reported_cost_usd(item: dict):
+    """Return only provider-reported cost from a recon usage entry.
+
+    New entries save the provider's figure under ``cost_usd``. Older entries
+    saved it under ``cost`` with ``cost_source`` set to ``provider``. Any
+    estimated figure is withheld, and a missing cost stays None.
+    """
+    source = item.get("cost_source")
+    if source not in (None, "provider"):
+        return None
+    if "cost_usd" in item:
+        return item["cost_usd"]
+    if source == "provider":
+        return item.get("cost")
+    return None
+
+
 # Module-level thread registry so shutdown() can join threads from any
 # ReconManager instance (needed for test teardown where handler creates
 # its own manager internally).
@@ -1023,7 +1040,7 @@ class ReconManager:
                     "output_tokens": item.get("output_tokens"),
                     "cache_read_tokens": item.get("cache_read_tokens"),
                     "cache_write_tokens": item.get("cache_write_tokens"),
-                    "cost_usd": item.get("cost") if item.get("cost_source") == "provider" else None,
+                    "cost_usd": _reported_cost_usd(item),
                     "duration_ms": item.get("duration_ms"),
                     "outcome": "succeeded" if item.get("outcome") in ("success", "succeeded") else "failed",
                     "error_class": item.get("error_class"),
