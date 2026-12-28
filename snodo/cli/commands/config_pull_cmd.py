@@ -15,7 +15,13 @@ import yaml
 
 from snodo import cloud_urls, config_store
 from snodo.cloud_urls import resolve_cloud_urls
-from snodo.config_pull import build_config, changes_to_confirm, missing_keys
+from snodo.config_pull import (
+    build_config,
+    changes_to_confirm,
+    dropped_names,
+    missing_keys,
+    unchecked_command_keys,
+)
 from snodo.config_store import (
     CONFIG_READ_ERROR,
     ConfigEtagMismatch,
@@ -109,6 +115,28 @@ def _literal_key_names(current: dict[str, Any]) -> list[tuple[str, str]]:
             ):
                 found.append((kind, str(name)))
     return found
+
+
+def _dropped_line(dropped: dict[str, list[str]]) -> str:
+    parts: list[str] = []
+    if dropped.get("providers"):
+        parts.append("providers: " + ", ".join(dropped["providers"]))
+    if dropped.get("credentials"):
+        parts.append("credentials: " + ", ".join(dropped["credentials"]))
+    return "Dropped " + "; ".join(parts) + "."
+
+
+def _unchecked_line(unchecked: dict[str, list[str]]) -> str:
+    parts: list[str] = []
+    if unchecked.get("providers"):
+        parts.append("providers: " + ", ".join(unchecked["providers"]))
+    if unchecked.get("credentials"):
+        parts.append("credentials: " + ", ".join(unchecked["credentials"]))
+    return (
+        "Keys from command references were not checked for "
+        + "; ".join(parts)
+        + ". Run `snodo models --check` to check them."
+    )
 
 
 def _write_out(path: Path, text: str) -> int:
@@ -227,11 +255,15 @@ def config_pull_command(
         print("Configuration is unchanged; nothing was written.")
         return 0
 
+    dropped = dropped_names(new_config, current)
+    if dropped:
+        print(_dropped_line(dropped))
     changes = changes_to_confirm(new_config, current)
-    if changes:
-        print("Changes to confirm:")
-        for change in changes:
-            print(f"  {change['path']}: {change['text']}")
+    if changes or dropped:
+        if changes:
+            print("Changes to confirm:")
+            for change in changes:
+                print(f"  {change['path']}: {change['text']}")
         if not yes:
             if not (sys.stdin.isatty() and sys.stdout.isatty()):
                 print(
@@ -273,9 +305,12 @@ def config_pull_command(
                 f"for {kind} {name}."
             )
     missing = missing_keys(new_config)
+    unchecked = unchecked_command_keys(new_config)
     if missing:
         print("Missing key files and environment variables: " + ", ".join(missing))
-    else:
+    if unchecked:
+        print(_unchecked_line(unchecked))
+    if not missing and not unchecked:
         print("No key files or environment variables are missing.")
     return 0
 

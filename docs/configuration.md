@@ -60,12 +60,18 @@ unchanged.
 
 A shared config is data from another person. When it adds or changes a
 command, address or key source, Snodo lists those changes and asks once,
-defaulting to No (`[y/N]`); anything other than yes writes nothing. Without a
-terminal the pull refuses unless `--yes` is given. `snodo config pull --out
-<file>` writes the validated config to a new file with mode `0600`, leaves
-`config.yml` alone, asks nothing, makes no backup, and refuses to overwrite an
-existing file. A pull never reads, moves or changes key files or the keychain;
-it lists missing key files and environment variables by name.
+defaulting to No (`[y/N]`); anything other than yes writes nothing. If the
+shared config drops providers or credentials that the current file has, Snodo
+names the dropped providers and credentials on one line before it asks, and
+prints the same line with `--yes`. Without a terminal the pull refuses unless
+`--yes` is given. `snodo config pull --out <file>` writes the validated config
+to a new file with mode `0600`, leaves `config.yml` alone, asks nothing, makes
+no backup, and refuses to overwrite an existing file. A pull never reads,
+moves or changes key files or the keychain, and it never runs a `command:`
+reference; it lists missing key files and environment variables by name. When a
+provider or credential takes its key from a `command:` reference, the pull
+names those providers and credentials, says those keys were not checked, and
+points to `snodo models --check` instead of saying that nothing is missing.
 
 ## Reference configurations
 
