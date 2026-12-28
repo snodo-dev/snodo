@@ -126,6 +126,8 @@ def get_config_value(manager: ConfigManager, key_path: str) -> Any:
 def set_config_value(manager: ConfigManager, key_path: str, value: Any) -> None:
     parts = _config_parts(key_path)
     raw = manager.load()
+    # Name an existing problem in the file before blaming the key being set.
+    base = _validated_user_config(raw)
     # Dynamic entries can be introduced one declared field at a time.
     if parts[0] in {"providers", "credentials"} and len(parts) == 3:
         fields = (_ProviderConfig if parts[0] == "providers" else _CredentialConfig).model_fields
@@ -135,9 +137,11 @@ def set_config_value(manager: ConfigManager, key_path: str, value: Any) -> None:
         if not isinstance(section, dict) or not isinstance(section.setdefault(parts[1], {}), dict):
             raise ConfigKeyError(f"Invalid config value at {parts[0]}.{parts[1]}")
         section[parts[1]][parts[2]] = value
+        _validate_candidate_config(raw, key_path)
+        manager.set_value(parts, value)
+        return
     try:
-        candidate = _validated_user_config(raw)
-        cursor: Any = candidate
+        cursor: Any = base
         for part in parts[:-1]:
             cursor = cursor[int(part)] if isinstance(cursor, list) else cursor[part]
         if isinstance(cursor, list):
@@ -146,11 +150,11 @@ def set_config_value(manager: ConfigManager, key_path: str, value: Any) -> None:
             cursor[parts[-1]] = value
         else:
             raise KeyError(parts[-1])
-        _validated_user_config(candidate)
     except KeyError as exc:
         raise ConfigKeyError(f"Unknown config key: {key_path}") from exc
-    except (IndexError, ValueError, TypeError, ValidationError) as exc:
+    except (IndexError, ValueError, TypeError) as exc:
         raise ConfigKeyError(f"Invalid config value for {key_path}: {exc}") from exc
+    _validate_candidate_config(base, key_path)
     manager.set_value(parts, value)
 
 
@@ -161,17 +165,66 @@ def _config_parts(key_path: str) -> tuple[str, ...]:
     return parts
 
 
+_SAFE_AUTH_MESSAGES = (
+    "auth must be one of: chatgpt-oauth",
+    "An OAuth provider takes no API key (api_key, api_key_env, or api_key_ref).",
+)
+
+
+def _specific_validation_message(exc: ValidationError) -> str | None:
+    messages = {error.get("msg", "") for error in exc.errors(include_input=False)}
+    return next((safe for safe in _SAFE_AUTH_MESSAGES if f"Value error, {safe}" in messages), None)
+
+
+def _validation_findings(exc: ValidationError) -> list[dict[str, str]]:
+    findings = []
+    for error in exc.errors(include_input=False, include_url=False):
+        loc = tuple(error.get("loc", ()))
+        key_path = ".".join(str(part) for part in loc) or "$"
+        section = str(loc[0]) if loc else "root"
+        kind = error.get("type", "")
+        if kind == "extra_forbidden":
+            message = "Unknown configuration key."
+            hint = f"Check the spelling and supported keys in the {section} section."
+        elif loc == ("integrations_file",):
+            message = "integrations_file must be a path string."
+            hint = "Set integrations_file to a single file path string."
+        else:
+            message = "Invalid value or type."
+            hint = "Check the expected type and constraints for this setting."
+        # Error text is deliberately not included: pydantic messages can
+        # include field values, and credential-like keys must never leak.
+        if any(str(part).lower().replace("-", "_").endswith(_SECRET_PARTS) for part in loc):
+            message = "Invalid secret configuration value."
+        findings.append({"path": key_path, "section": section, "message": message, "hint": hint})
+    return sorted(findings, key=lambda item: (item["path"], item["message"]))
+
+
+def _invalid_config_message(findings: list[dict[str, str]]) -> str:
+    details = ", ".join(f"{item['path']} ({item['message']})" for item in findings)
+    return f"Config file is already invalid: {details}. Run `snodo config validate` to see all findings."
+
+
 def _validated_user_config(raw: dict) -> dict:
     try:
         return _UserConfig.model_validate(raw).model_dump(mode="python")
     except ValidationError as exc:
-        safe_messages = (
-            "auth must be one of: chatgpt-oauth",
-            "An OAuth provider takes no API key (api_key, api_key_env, or api_key_ref).",
-        )
-        messages = {error.get("msg", "") for error in exc.errors(include_input=False)}
-        message = next((safe for safe in safe_messages if f"Value error, {safe}" in messages), "Invalid config value.")
-        raise ConfigKeyError(message) from exc
+        specific = _specific_validation_message(exc)
+        if specific is not None:
+            raise ConfigKeyError(specific) from exc
+        raise ConfigKeyError(_invalid_config_message(_validation_findings(exc))) from exc
+
+
+def _validate_candidate_config(raw: dict, key_path: str) -> None:
+    try:
+        _UserConfig.model_validate(raw).model_dump(mode="python")
+    except ValidationError as exc:
+        specific = _specific_validation_message(exc)
+        if specific is not None:
+            raise ConfigKeyError(f"Invalid config value for {key_path}: {specific}") from exc
+        findings = _validation_findings(exc)
+        message = findings[0]["message"] if findings else "Invalid config value."
+        raise ConfigKeyError(f"Invalid config value for {key_path}: {message}") from exc
 
 
 def _findings_for_text(text: str, invalid_yaml_path: str) -> list[dict[str, str]]:
@@ -188,27 +241,7 @@ def _findings_for_text(text: str, invalid_yaml_path: str) -> list[dict[str, str]
         _UserConfig.model_validate(raw)
         return []
     except ValidationError as exc:
-        findings = []
-        for error in exc.errors(include_input=False, include_url=False):
-            loc = tuple(error.get("loc", ()))
-            key_path = ".".join(str(part) for part in loc) or "$"
-            section = str(loc[0]) if loc else "root"
-            kind = error.get("type", "")
-            if kind == "extra_forbidden":
-                message = "Unknown configuration key."
-                hint = f"Check the spelling and supported keys in the {section} section."
-            elif loc == ("integrations_file",):
-                message = "integrations_file must be a path string."
-                hint = "Set integrations_file to a single file path string."
-            else:
-                message = "Invalid value or type."
-                hint = "Check the expected type and constraints for this setting."
-            # Error text is deliberately not included: pydantic messages can
-            # include field values, and credential-like keys must never leak.
-            if any(str(part).lower().replace("-", "_").endswith(_SECRET_PARTS) for part in loc):
-                message = "Invalid secret configuration value."
-            findings.append({"path": key_path, "section": section, "message": message, "hint": hint})
-        return sorted(findings, key=lambda item: (item["path"], item["message"]))
+        return _validation_findings(exc)
 
 
 def validate_config_text(text: str) -> list[dict[str, str]]:
