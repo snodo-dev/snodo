@@ -1000,6 +1000,7 @@ def _execute_task(args, protocol: Protocol, task: Task, model: str) -> int:
         "wave_id": getattr(task, "wave_id", None),
         "plan_name": getattr(task, "plan_name", None),
         "plan_wave": getattr(task, "plan_wave", None),
+        "module_id": getattr(task, "module_id", None),
     }
 
     preserve_worktree = False

@@ -235,3 +235,22 @@ class TestInitialStatePlanIdentity:
 
         assert state["task"]["plan_name"] is None
         assert state["task"]["plan_wave"] is None
+
+
+class TestInitialStateModuleIdentity:
+    def test_initial_state_keeps_module_id(self):
+        """The initial state keeps the task's declared module."""
+        from snodo.engine.closure import _make_initial_state
+
+        task = {**ROOT_TASK, "module_id": "worker"}
+        state = _make_initial_state(task, "producer")
+
+        assert state["task"]["module_id"] == "worker"
+
+    def test_initial_state_without_module_has_no_module_id(self):
+        """A task without a module carries no module id."""
+        from snodo.engine.closure import _make_initial_state
+
+        state = _make_initial_state(ROOT_TASK, "producer")
+
+        assert state["task"]["module_id"] is None

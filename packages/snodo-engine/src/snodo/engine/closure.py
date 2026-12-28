@@ -91,6 +91,7 @@ def _make_initial_state(task_dict: dict, mode: str) -> dict:
             "wave_id": task_dict.get("wave_id"),
             "plan_name": task_dict.get("plan_name"),
             "plan_wave": task_dict.get("plan_wave"),
+            "module_id": task_dict.get("module_id"),
         },
         "current_mode": mode,
         "iteration": 0,
