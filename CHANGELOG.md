@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `snodo config pull` replaces `config.yml` with a shared config from the snodo cloud after keeping a timestamped backup, keeping the local `cloud` section and `integrations_file`; `--named-config` picks a shared config by name, `--out` writes the validated config to a new file, and new commands or changed addresses are listed and confirmed first. `cloud.config_api_url` holds the address of the shared config service. Fixes #2390, #2391, #2392, #2393, #2394, #2395.
+- The changelog records the shared config pull. Fixes #2396.
 - The audit log records a short summary and a digest of halts and failures, so it grows much more slowly. Fixes #2387.
 - Providers with `api_key_ref` are listed by `snodo models` and their keys are redacted from comparison errors. Fixes #2385.
 - `snodo config set` names the setting that makes the file invalid. Fixes #2384.
