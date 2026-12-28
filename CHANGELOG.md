@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- When OpenCode loses its connection to the model, a coder run now moves on after about a minute of silence, down from ten minutes. Fixes #2382, #2383.
+
 ## [0.41.2] — 2026-12-28
 
 - Events of plan tasks and plan merges now name their plan, so the cloud places them under it. Fixes #2378, #2379, #2381.
