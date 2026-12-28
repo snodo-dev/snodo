@@ -1574,7 +1574,7 @@ class TestTunnelRunErrors:
 
         assert result == 1
 
-    def test_no_snodo_account_shows_signup(self):
+    def test_no_snodo_account_shows_signup(self, capsys):
         """No API key shows signup URL and returns 1."""
         from types import SimpleNamespace
         from unittest.mock import MagicMock, patch
@@ -1591,7 +1591,12 @@ class TestTunnelRunErrors:
             with patch("snodo.cli.commands.serve_cmd._get_snodo_api_key", return_value=""):
                 result = _run_tunnel(args, mock_protocol, ".snodo/protocol.yml")
 
+        err = capsys.readouterr().err
+
         assert result == 1
+        assert "https://app.snodo.dev" in err
+        assert "snodo cloud login" in err
+        assert "snodo cloud connect" in err
 
     def test_first_run_provisions_and_starts_services(self):
         """First run provisions tunnel, saves config, starts subprocesses."""
