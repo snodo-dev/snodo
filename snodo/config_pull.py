@@ -20,7 +20,7 @@ __all__ = ["build_config", "changes_to_confirm", "missing_keys"]
 _KEY_WRITTEN = "a key written in the file"
 _ENV_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 _KEY_FILE_REF_RE = re.compile(r"@keys/([A-Za-z0-9][A-Za-z0-9_.-]*)\.key\Z")
-_PROVIDER_SCALAR_FIELDS = ("base_url", "models_endpoint", "litellm_provider")
+_PROVIDER_SCALAR_FIELDS = ("base_url", "decision_url", "models_endpoint", "litellm_provider")
 
 
 def _printable(value: str) -> str:

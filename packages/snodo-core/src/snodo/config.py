@@ -55,6 +55,7 @@ class ProviderConfig(BaseModel):
     account_id: str = ""
     account_id_env: str = ""
     base_url: str = ""
+    decision_url: str = ""
     litellm_provider: str = ""
     model_routes: list[ProviderModelRoute] = Field(default_factory=list)
     extra_headers: Dict[str, str] = Field(default_factory=dict)

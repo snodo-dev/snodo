@@ -138,6 +138,42 @@ def test_provider_changes_new_changed_and_equal():
     assert as_new["providers.custom.api_key_env"]["text"] == "key source: env:NEW_PROVIDER_KEY"
 
 
+def test_provider_decision_url_new_changed_and_equal():
+    current = {
+        "providers": {
+            "ocgo": {
+                "decision_url": "https://opencode.ai/inference/go/systemone/v1/systemone",
+            }
+        }
+    }
+    new_url = "https://gateway.example/v1/systemone"
+    new = {"providers": {"ocgo": {"decision_url": new_url}}}
+
+    as_new = changes_to_confirm(new, {})
+    assert as_new == [
+        {
+            "path": "providers.ocgo.decision_url",
+            "kind": "provider",
+            "text": f"decision_url: {new_url}",
+        }
+    ]
+
+    changed = changes_to_confirm(new, current)
+    assert changed == [
+        {
+            "path": "providers.ocgo.decision_url",
+            "kind": "provider",
+            "text": (
+                "decision_url changed from "
+                "https://opencode.ai/inference/go/systemone/v1/systemone "
+                f"to {new_url}"
+            ),
+        }
+    ]
+
+    assert changes_to_confirm(new, new) == []
+    assert changes_to_confirm(current, current) == []
+
 def test_provider_header_value_change_shows_only_header_names():
     current = {"providers": {"p": {"extra_headers": {"X-Auth": "old-secret-value"}}}}
     new = {"providers": {"p": {"extra_headers": {"X-Auth": "new-secret-value"}}}}
