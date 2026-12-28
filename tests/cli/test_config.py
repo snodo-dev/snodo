@@ -18,6 +18,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+import yaml
 from snodo.config import DEFAULT_MODEL, DEFAULT_PROVIDER_CATALOG, ConfigError, ConfigManager
 
 from snodo.cli.main import main
@@ -137,6 +138,23 @@ class TestKeyManagement:
         mgr.add_key("openai", "sk-test")
         assert mgr.remove_key("openai") is True
         assert mgr.get_key("openai") is None
+
+    @pytest.mark.parametrize("entry, left", [
+        ("    api_key: x\n    base_url: https://e.test/v1\n", {"base_url": "https://e.test/v1"}),
+        ("    api_key: x\n\n    # note\n    base_url: https://e.test/v1\n", {"base_url": "https://e.test/v1"}),
+        ("    base_url: https://e.test/v1\n    api_key: x\n", {"base_url": "https://e.test/v1"}),
+        ("    api_key: x\n", {}),
+    ])
+    def test_remove_key_keeps_the_other_provider_settings(self, mgr, entry, left):
+        """Removing the first setting must leave valid YAML when others remain."""
+        mgr.config_dir.mkdir(parents=True, exist_ok=True)
+        mgr.config_path.write_text(f"providers:\n  custom:\n{entry}  other:\n    base_url: https://o.test\nmodel: m\n")
+
+        assert mgr.remove_key("custom") is True
+
+        assert yaml.safe_load(mgr.config_path.read_text()) == {
+            "providers": {"custom": left, "other": {"base_url": "https://o.test"}}, "model": "m",
+        }
 
     def test_remove_key_nonexistent(self, mgr):
         assert mgr.remove_key("openai") is False

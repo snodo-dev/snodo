@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `snodo config remove` keeps `config.yml` valid when the provider has other settings, such as a base URL.
 - When OpenCode loses its connection to the model, a coder run now moves on after about a minute of silence, down from ten minutes. Fixes #2382, #2383.
 
 ## [0.41.2] — 2026-12-28

@@ -826,7 +826,10 @@ class ConfigManager:
                 key_line = lines[found]
                 if remove:
                     lines.pop(found)
-                    if found > 0 and re.match(r"^ *[^#\s][^:]*:\s*(?:#.*)?(?:\r?\n)?$", lines[found - 1]):
+                    # An emptied mapping becomes ``{}``; one that keeps other keys stays a block.
+                    rest = next((ln for ln in lines[found:] if ln.strip() and not ln.lstrip().startswith("#")), "")
+                    emptied = len(rest) - len(rest.lstrip(" ")) < indent
+                    if emptied and found > 0 and re.match(r"^ *[^#\s][^:]*:\s*(?:#.*)?(?:\r?\n)?$", lines[found - 1]):
                         parent = lines[found - 1]
                         lines[found - 1] = parent.rstrip("\r\n") + " {}" + ("\n" if parent.endswith("\n") else "")
                 else:
