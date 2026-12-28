@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `make gate-task` chooses tests from what the branch changed, so unpushed commits on the base branch no longer make every ticket run the whole test suite. Fixes #2404, #2407.
 - Validator usage is sent to the cloud with each validation, so usage totals there include it. Fixes #2402, #2403, #2405, #2406.
 - The cost of recon agents is sent to the cloud when the provider reported it. Fixes #2401.
 - `model_selection.model` lets Jev model selection use any configured provider, written as `<provider>/<model id>`, and a provider's optional `decision_url` gives its Jev address when it differs from `base_url`. Fixes #2397, #2398, #2399, #2400.
