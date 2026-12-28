@@ -28,11 +28,9 @@ jobs:
           git config --global init.defaultBranch main
       - name: Install dependencies
         run: uv sync --all-extras
-      # Keep the checks through the Python build in sync with release.yml. Tag validation is not
+      # Keep the checks through the test suite in sync with release.yml. Tag validation is not
       # applicable here because this workflow runs against a branch commit. The guard npm dry run
       # below mirrors the release workflow npm publish job without trusted-publisher credentials.
-      - name: Test suite
-        run: uv run pytest tests/ -q -n auto --timeout=60
       - name: Lint (ruff)
         run: uv run ruff check .
       - name: Architecture (import-linter)
@@ -49,6 +47,9 @@ jobs:
         run: uv build --all-packages
       - name: Check PyPI projects exist
         run: uv run python scripts/check_pypi_projects.py --dist dist
+      # The suite is the slowest step, so it runs last: a missing PyPI project fails first.
+      - name: Test suite
+        run: uv run pytest tests/ -q -n auto --timeout=60
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
