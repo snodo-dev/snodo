@@ -198,3 +198,21 @@ def test_cli_counter_failure_keeps_todays_descriptions(failure, cli_selection, m
     assert Manager.submitted[-1] == [["openai/b", "openai/a"]]
     assert len(records) == 1
     assert history == [{"activity": "recon", "models": ["openai/a", "openai/b"]}]
+
+
+def test_cli_passes_user_config_selection_model(cli_selection, monkeypatch):
+    from snodo.config import ConfigManager
+
+    _, chooser, history, records, _ = cli_selection
+    monkeypatch.setattr(ConfigManager, "get_model_selection", lambda self: {
+        "selector": "jev", "objective": "balanced", "applied_to": ["recon"],
+        "scorer": "shadow", "model": "ocgo/jev-1.16",
+    })
+    monkeypatch.setattr("snodo.model_selection_config.load_protocol", lambda path: None)
+
+    assert recon_cmd.recon_command(_args()) == 0
+    assert chooser == [(
+        ["openai/a", "openai/b"], "balanced", "choose a model",
+        {"descriptions": {}, "provider_model": "ocgo/jev-1.16"},
+    )]
+    assert len(records) == 1

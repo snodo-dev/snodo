@@ -864,3 +864,18 @@ def test_sampled_model_is_always_a_candidate(monkeypatch):
     assert all(model in CANDIDATES for model in models)
     assert "outside/model" not in models
 
+
+
+def test_configured_selection_model_is_passed_only_when_set(monkeypatch):
+    seen = []
+    def chooser(candidates, objective, text, **kwargs):
+        seen.append(dict(kwargs))
+        return SimpleNamespace(model="candidate/a", decided_by="jev")
+    policy = _policy(evidence_window_hours=0)
+    _install(monkeypatch, chooser, policy=policy)
+    _run([Validator(validator_id="a", validator_type="x")])
+    assert "provider_model" not in seen[0]
+    seen.clear()
+    policy.model = "ocgo/jev-1.16"
+    _run([Validator(validator_id="a", validator_type="x")])
+    assert seen[0]["provider_model"] == "ocgo/jev-1.16"

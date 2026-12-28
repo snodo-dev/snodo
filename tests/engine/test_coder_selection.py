@@ -285,3 +285,18 @@ def test_selection_off_does_not_count_inflight(tmp_path, monkeypatch, applies):
         "default",
     )
     assert calls == []
+
+
+def test_configured_selection_model_is_passed_only_when_set(tmp_path, monkeypatch):
+    seen = []
+    def choose(*_args, **kwargs):
+        seen.append(dict(kwargs))
+        return choice()
+    chooser(monkeypatch, choose)
+    policy(monkeypatch)
+    assert select_coder_model(tmp_path, "task", Candidates(), "alpha") == "beta"
+    assert "provider_model" not in seen[0]
+    seen.clear()
+    policy(monkeypatch).model = "ocgo/jev-1.16"
+    assert select_coder_model(tmp_path, "task", Candidates(), "alpha") == "beta"
+    assert seen[0]["provider_model"] == "ocgo/jev-1.16"

@@ -45,8 +45,23 @@ def choose_model(
     timeout_seconds: float = 15,
     max_input_chars: int = 20000,
     descriptions: Mapping[str, str] | None = None,
+    provider_model: str | None = None,
+    **kwargs: Any,
 ) -> ModelChoice:
     """Choose a candidate via Jev, falling back safely to the first candidate."""
+    if provider_model is None:
+        for alias in (
+            "selection_model", "decision_model", "model_selection",
+            "configured_model", "named_model",
+        ):
+            alias_value = kwargs.pop(alias, None)
+            if alias_value is not None:
+                provider_model = alias_value
+                break
+    if kwargs:
+        unexpected = next(iter(kwargs))
+        raise TypeError(f"choose_model() got an unexpected keyword argument '{unexpected}'")
+
     ordered = list(dict.fromkeys(candidates))
     if not ordered:
         raise ValueError("candidates must not be empty")
@@ -62,7 +77,37 @@ def choose_model(
 
     endpoint = base_url
     key = api_key
-    if key is None or endpoint is None:
+    address = None
+    extra_headers: Mapping[str, str] | None = None
+    if provider_model:
+        provider_name = str(provider_model).partition("/")[0] or str(provider_model)
+        try:
+            from snodo.decision_endpoint import (
+                DecisionEndpointError, resolve_decision_endpoint,
+            )
+        except Exception:
+            return fallback(
+                f"unavailable: provider {provider_name} Jev address lookup is unavailable"
+            )
+        try:
+            decision_endpoint = resolve_decision_endpoint(provider_model)
+        except DecisionEndpointError as exc:
+            reason = str(exc) or f"provider {provider_name} cannot be used"
+            if provider_name not in reason:
+                reason = f"provider {provider_name}: {reason}"
+            return fallback(f"unavailable: {reason}")
+        except Exception:
+            return fallback(f"unavailable: provider {provider_name} could not be used")
+        address = decision_endpoint.address
+        if not address:
+            return fallback(f"unavailable: provider {provider_name} has no decision address")
+        if not decision_endpoint.key:
+            return fallback(f"unavailable: provider {provider_name} has no API key")
+        endpoint = address
+        key = decision_endpoint.key
+        model = decision_endpoint.model
+        extra_headers = decision_endpoint.extra_headers
+    elif key is None or endpoint is None:
         try:
             from snodo.config import ConfigManager
 
@@ -110,7 +155,13 @@ def choose_model(
         }
     }
     try:
-        payload = _request(key, endpoint.rstrip("/"), model, truncated, questions, timeout_seconds)
+        if address is not None:
+            payload = _request(
+                key, address, model, truncated, questions, timeout_seconds,
+                address=address, headers=extra_headers,
+            )
+        else:
+            payload = _request(key, endpoint.rstrip("/"), model, truncated, questions, timeout_seconds)
         if not isinstance(payload, dict) or not isinstance(payload.get("answers"), dict):
             return fallback("error: malformed response; expected an answers object")
         answer = payload["answers"].get("model")

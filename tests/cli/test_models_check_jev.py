@@ -4,12 +4,17 @@ import sys
 from snodo.cli.commands import models_check
 
 
-def _selection(selector="jev", activities=None):
-    return SimpleNamespace(selector=selector, objective="quality", applied_to=activities or ["recon", "coder"])
+def _selection(selector="jev", activities=None, model=None):
+    selection = SimpleNamespace(
+        selector=selector, objective="quality", applied_to=activities or ["recon", "coder"],
+    )
+    if model is not None:
+        selection.model = model
+    return selection
 
 
-def _enable_jev(monkeypatch, chooser, activities=None):
-    selection = _selection(activities=activities)
+def _enable_jev(monkeypatch, chooser, activities=None, model=None):
+    selection = _selection(activities=activities, model=model)
     monkeypatch.setattr("snodo.infrastructure.paths.resolve_project_root", lambda: "/project")
     monkeypatch.setattr("snodo.model_selection_config.resolve_model_selection", lambda root: (selection, None))
     package = type(sys)("snodo_validator_tool_jev")
@@ -111,6 +116,55 @@ def test_models_check_coder_not_applied_output_is_unchanged(monkeypatch, capsys)
         "Configured model check:\n"
         "  OK       Jev model selector (recon)\n"
     )
+
+
+def test_models_check_reports_named_provider_and_model(monkeypatch, capsys):
+    seen = []
+    _enable_jev(
+        monkeypatch,
+        lambda *args, **kwargs: (
+            seen.append(kwargs) or SimpleNamespace(decided_by="jev", reason="")
+        ),
+        model="ocgo/jev-1.16",
+    )
+    result = models_check.check_configured_models(lambda: [], lambda *a, **k: None)
+    output = capsys.readouterr().out
+    assert result == 0
+    assert "ocgo" in output and "jev-1.16" in output
+    assert seen[0]["provider_model"] == "ocgo/jev-1.16"
+
+
+def test_models_check_named_provider_failure_reports_reason(monkeypatch, capsys):
+    seen = []
+    _enable_jev(
+        monkeypatch,
+        lambda *args, **kwargs: (
+            seen.append(kwargs) or SimpleNamespace(
+                decided_by="default", reason="Provider 'ocgo' has no API key",
+            )
+        ),
+        model="ocgo/jev-1.16",
+    )
+    result = models_check.check_configured_models(lambda: [], lambda *a, **k: None)
+    output = capsys.readouterr().out
+    assert result == 1
+    assert "FAILED   Jev model selector" in output
+    assert "Provider 'ocgo' has no API key" in output
+    assert seen[0]["provider_model"] == "ocgo/jev-1.16"
+
+
+def test_models_check_without_selection_model_omits_keyword(monkeypatch, capsys):
+    seen = []
+    _enable_jev(
+        monkeypatch,
+        lambda *args, **kwargs: (
+            seen.append(kwargs) or SimpleNamespace(decided_by="jev", reason="")
+        ),
+    )
+    result = models_check.check_configured_models(lambda: [], lambda *a, **k: None)
+    capsys.readouterr()
+    assert result == 0
+    assert seen == [{}]
 
 
 def test_models_check_jev_connectivity_runs_once_for_multiple_activities(monkeypatch, capsys):

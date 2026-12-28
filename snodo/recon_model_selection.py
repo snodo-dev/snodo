@@ -68,7 +68,11 @@ def select_recon_model(project_root, query, lanes, explicit_agents=False, recon_
             )
         except Exception:
             descriptions = dict(descriptions)
-        choice = choose_model(candidates, selection.objective, query, descriptions=descriptions)
+        options = {"descriptions": descriptions}
+        selection_model = getattr(selection, "model", None)
+        if selection_model:
+            options["provider_model"] = selection_model
+        choice = choose_model(candidates, selection.objective, query, **options)
     except ImportError:
         print("\033[33mWarning: Jev model chooser is unavailable; using the first configured recon model.\033[0m", file=sys.stderr)
         return metadata

@@ -307,7 +307,8 @@ def check_configured_models(
                 candidate_details.append(f"{activity} candidates without notes: {', '.join(without_notes)}")
         coder_detail = f"; {'; '.join(candidate_details)}" if candidate_details else ""
         if healthy:
-            print(f"  OK       Jev model selector ({label}){coder_detail}")
+            answered = f" — {reason}" if reason else ""
+            print(f"  OK       Jev model selector ({label}){answered}{coder_detail}")
         elif healthy is None:
             print(f"  NOT CHECKABLE Jev model selector ({label}): {reason}{coder_detail}")
         else:
@@ -352,14 +353,23 @@ def _check_jev_selection():
         from snodo_validator_tool_jev.selector import choose_model
     except ImportError:
         return None, activities, "Install the optional Jev package: pip install snodo-validator-tool-jev"
+    options = {}
+    selection_model = getattr(selection, "model", None)
+    if selection_model:
+        options["provider_model"] = selection_model
     try:
         choice = choose_model(
             ["openai/gpt-4o-mini", "anthropic/claude-3-haiku"],
             selection.objective,
             "Choose the best candidate for a brief harmless model-selection connectivity check.",
+            **options,
         )
     except Exception:
         return False, activities, "Jev chooser call failed; check the configured endpoint and credentials"
     if choice.decided_by == "jev":
-        return True, activities, None
+        answered = (
+            f"answered by {selection.model}"
+            if getattr(selection, "model", None) else None
+        )
+        return True, activities, answered
     return False, activities, _single_line_reason(choice.reason)

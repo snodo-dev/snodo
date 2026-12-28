@@ -28,9 +28,9 @@ Snodo process.
 
 Configure the model selector at the top level of `~/.snodo/config.yml`, beside
 `llm` and `model`; see [User configuration reference](configuration.md#model-selection).
-The `choose_model` selector helper reads its key and endpoint from a Snodo
-provider entry named `typesafe` (preferred) or `jev` in that same config. For
-example:
+By default, the `choose_model` selector helper reads its key and endpoint from a
+Snodo provider entry named `typesafe` (preferred) or `jev` in that same config.
+For example:
 
 ```yaml
 providers:
@@ -39,11 +39,31 @@ providers:
     base_url: "https://api.typesafe.ai"
 ```
 
-The key can also use the provider's configured `api_key_env`. An explicit
+Set `model_selection.model` to `<provider>/<model id>` to ask a different
+configured provider and model instead. The selector uses that provider's Jev
+address — its `decision_url` when set, otherwise derived from `base_url` — with
+the provider's own key and `extra_headers`, and sends the model id from the
+setting. For example, with an `ocgo` provider whose `decision_url` is
+`https://opencode.ai/inference/go/systemone/v1/systemone`:
+
+```yaml
+model_selection:
+  selector: jev
+  objective: balanced
+  applied_to: [coder, validators]
+  model: ocgo/jev-1.16
+```
+
+When the named provider cannot be used, the selector falls back to the first
+configured candidate with a warning whose reason names the provider; it does
+not switch silently to `typesafe`. With `model_selection.model` unset, the
+`typesafe`/`jev` lookup and `jev-latest` model stay as before. The provider
+entry's key can also use its configured `api_key_env`. An explicit
 selector key takes precedence, followed by the provider key and then
 `TYPESAFE_API_KEY`. Without a matching provider entry, the environment fallback
-continues to work. `snodo models --check` reports whether Jev is enabled and
-whether it responds. Model selection is configured once in user config; a
+continues to work. `snodo models --check` names the provider and model that
+answered, or the reason the request failed. Model selection is configured once
+in user config; a
 project may override it with a whole `model_selection` block in
 `.snodo/protocol.yml`, with no field-by-field merge. Model selection is wired
 for recon, validators, and coders. For coder selection, configure

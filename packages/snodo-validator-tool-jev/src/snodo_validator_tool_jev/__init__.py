@@ -45,11 +45,15 @@ def handle_decide(arguments: Mapping[str, Any], context: ValidatorToolContext) -
 def _request(
     api_key: str, base_url: str, model: str, state: str,
     questions: Mapping[str, Any], timeout: float,
+    *, address: str | None = None, headers: Mapping[str, str] | None = None,
 ) -> Any:
     """Send one decision request and decode its JSON response."""
+    request_headers = {"Authorization": f"Bearer {api_key}"}
+    if headers:
+        request_headers.update({str(name): str(value) for name, value in headers.items()})
     response = httpx.post(
-        f"{base_url}/v1/systemone",
-        headers={"Authorization": f"Bearer {api_key}"},
+        address or f"{base_url}/v1/systemone",
+        headers=request_headers,
         json={"model": model, "state": state, "questions": questions},
         timeout=timeout,
     )

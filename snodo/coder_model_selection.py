@@ -91,7 +91,11 @@ def select_coder_model_with_source(
     try:
         from snodo_validator_tool_jev.selector import choose_model
 
-        choice = choose_model(candidates, selection.objective, task_text, descriptions=descriptions)
+        options = {"descriptions": descriptions}
+        selection_model = getattr(selection, "model", None)
+        if selection_model:
+            options["provider_model"] = selection_model
+        choice = choose_model(candidates, selection.objective, task_text, **options)
         if choice.decided_by != "default" and choice.model in candidates:
             chosen = choice.model
             source = "jev"

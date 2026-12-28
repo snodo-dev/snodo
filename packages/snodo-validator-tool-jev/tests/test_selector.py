@@ -353,3 +353,157 @@ def test_probabilities_without_matching_candidates_fall_back_inside_candidates()
     model, info = sample_choice(choice, ["a", "b"], 1.0, None, _rng(1))
     assert model == "a"
     assert info.sampled is False
+
+
+def test_named_provider_uses_its_address_model_key_and_headers(monkeypatch):
+    from types import SimpleNamespace
+
+    endpoint = SimpleNamespace(
+        address="https://ocgo.example/inference/go/systemone/v1/systemone",
+        model="jev-1.16",
+        key="provider-secret",
+        extra_headers={"X-Session": "session-value"},
+    )
+    seen = []
+    monkeypatch.setattr(
+        "snodo.decision_endpoint.resolve_decision_endpoint",
+        lambda value: (seen.append(value) or endpoint),
+    )
+    monkeypatch.setattr(
+        "snodo.config.ConfigManager.get_providers",
+        lambda self: (_ for _ in ()).throw(AssertionError("typesafe lookup must not run")),
+    )
+    monkeypatch.setenv("TYPESAFE_API_KEY", "environment-secret")
+    captured = {}
+
+    def post(url, **kwargs):
+        captured.update(url=url, **kwargs)
+        return Response({"answers": {"model": {
+            "choice": "b", "probabilities": {"a": 0.2, "b": 0.8}, "confidence": 0.7,
+        }}})
+
+    monkeypatch.setattr("snodo_validator_tool_jev.httpx.post", post)
+    choice = choose_model(
+        ["a", "b"], "quality", "task details", provider_model="ocgo/jev-1.16",
+    )
+
+    assert seen == ["ocgo/jev-1.16"]
+    assert choice.model == "b" and choice.decided_by == "jev"
+    assert captured["url"] == endpoint.address
+    assert captured["headers"] == {
+        "Authorization": "Bearer provider-secret",
+        "X-Session": "session-value",
+    }
+    assert captured["json"]["model"] == "jev-1.16"
+    assert captured["json"]["state"] == "task details"
+    assert captured["timeout"] == 15
+
+
+def test_without_named_provider_request_is_unchanged(monkeypatch):
+    from snodo.config import ConfigManager
+
+    monkeypatch.setattr(ConfigManager, "get_providers", lambda self: {})
+    monkeypatch.setenv("TYPESAFE_API_KEY", "environment-secret")
+    captured = {}
+
+    def post(url, **kwargs):
+        captured.update(url=url, **kwargs)
+        return Response({"answers": {"model": {"choice": "b", "probabilities": {"b": 1}}}})
+
+    monkeypatch.setattr("snodo_validator_tool_jev.httpx.post", post)
+    assert choose_model(["a", "b"], "quality", "task details").model == "b"
+    assert captured["url"] == "https://api.typesafe.ai/v1/systemone"
+    assert captured["headers"] == {"Authorization": "Bearer environment-secret"}
+    assert captured["json"]["model"] == "jev-latest"
+    assert captured["json"]["state"] == "task details"
+    assert set(captured["json"]) == {"model", "state", "questions"}
+    assert captured["timeout"] == 15
+
+
+def _write_selector_config(tmp_path, monkeypatch, providers):
+    import yaml
+
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text(
+        yaml.safe_dump({"providers": providers}), encoding="utf-8",
+    )
+
+
+def test_unknown_named_provider_falls_back_with_provider_name(tmp_path, monkeypatch):
+    _write_selector_config(tmp_path, monkeypatch, {})
+    monkeypatch.setenv("TYPESAFE_API_KEY", "environment-secret")
+    monkeypatch.setattr(
+        "snodo_validator_tool_jev.httpx.post",
+        lambda *args, **kwargs: pytest.fail("HTTP must not be called"),
+    )
+    warnings = []
+    choice = choose_model(
+        ["first", "second"], "quality", "task",
+        warn=warnings.append, provider_model="missing/jev-1.16",
+    )
+    assert choice.model == "first" and choice.decided_by == "default"
+    assert "missing" in choice.reason and "missing" in warnings[0]
+    assert "environment-secret" not in choice.reason
+    assert "environment-secret" not in warnings[0]
+
+
+def test_named_provider_without_key_falls_back_without_typesafe(tmp_path, monkeypatch):
+    _write_selector_config(tmp_path, monkeypatch, {
+        "ocgo": {
+            "base_url": "https://gateway.example/v1",
+            "api_key": "",
+            "api_key_env": "",
+            "extra_headers": {"X-Secret": "header-secret"},
+        },
+    })
+    monkeypatch.setenv("TYPESAFE_API_KEY", "environment-secret")
+    monkeypatch.setattr(
+        "snodo_validator_tool_jev.httpx.post",
+        lambda *args, **kwargs: pytest.fail("HTTP must not be called"),
+    )
+    warnings = []
+    choice = choose_model(
+        ["first", "second"], "quality", "task",
+        warn=warnings.append, provider_model="ocgo/jev-1.16",
+    )
+    assert choice.model == "first" and choice.decided_by == "default"
+    assert "ocgo" in choice.reason and "ocgo" in warnings[0]
+    for text in (choice.reason, warnings[0]):
+        assert "environment-secret" not in text
+        assert "header-secret" not in text
+
+
+@pytest.mark.parametrize("failure", ["timeout", "http"])
+def test_named_provider_request_failure_does_not_leak_key(monkeypatch, failure):
+    from types import SimpleNamespace
+
+    endpoint = SimpleNamespace(
+        address="https://ocgo.example/v1/systemone",
+        model="jev-1.16",
+        key="provider-secret",
+        extra_headers={"X-Secret": "header-secret"},
+    )
+    monkeypatch.setattr(
+        "snodo.decision_endpoint.resolve_decision_endpoint", lambda value: endpoint,
+    )
+
+    def post(*args, **kwargs):
+        if failure == "timeout":
+            raise httpx.TimeoutException("provider-secret header-secret")
+        request = httpx.Request("POST", "https://example.test")
+        raise httpx.HTTPStatusError(
+            "provider-secret header-secret", request=request,
+            response=httpx.Response(503, request=request),
+        )
+
+    monkeypatch.setattr("snodo_validator_tool_jev.httpx.post", post)
+    warnings = []
+    choice = choose_model(
+        ["first", "second"], "quality", "task",
+        warn=warnings.append, provider_model="ocgo/jev-1.16",
+    )
+    assert choice.model == "first" and choice.decided_by == "default"
+    assert "provider-secret" not in choice.reason
+    assert "provider-secret" not in warnings[0]
+    assert "header-secret" not in choice.reason
+    assert "header-secret" not in warnings[0]

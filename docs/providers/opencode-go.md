@@ -32,6 +32,7 @@ providers:
   ocgo:
     api_key_env: OCGO_API_KEY
     base_url: https://opencode.ai/zen/go/v1
+    decision_url: https://opencode.ai/inference/go/systemone/v1/systemone
     litellm_provider: openai
     model_routes:
       - match: claude-*
@@ -42,6 +43,10 @@ providers:
 
 - `api_key_env` names the environment variable containing the gateway key.
 - `base_url` points snodo at the OpenCode Go API.
+- `decision_url` is the gateway's Jev decision endpoint,
+  `https://opencode.ai/inference/go/systemone/v1/systemone`. It is used when
+  `model_selection.model` names `ocgo`, so Jev selection reaches the gateway
+  through its own key and headers.
 - `litellm_provider` selects the default OpenAI-compatible API format.
 - `model_routes` overrides that format for matching model IDs.
 - Each `match` sends Claude or MiniMax IDs to the Anthropic Messages format.
@@ -88,6 +93,20 @@ role. For example, you can choose:
 Claude IDs need the Anthropic route rule above; Qwen uses the default route.
 Confirm that each example is present in your provider's model listing before
 using it.
+
+To let Jev model selection use the OpenCode Go gateway, name the `ocgo` provider
+and the `jev-1.16` model id in `model_selection`:
+
+```yaml
+model_selection:
+  selector: jev
+  objective: balanced
+  applied_to: [coder, validators]
+  model: ocgo/jev-1.16
+```
+
+The selector sends Jev questions to the provider's `decision_url` with the
+`ocgo` key and configured extra headers, and uses `jev-1.16` as the model id.
 
 ## 5. Verify the connection
 

@@ -855,12 +855,16 @@ def run_validators(
             except Exception:  # noqa: BLE001 — sampling is optional
                 sampler = None
 
+        selection_model = getattr(selection, "model", None)
+
         def choose(v: Validator) -> Tuple[str, Any, int]:
             from snodo_validator_tool_jev.selector import choose_model
             task_spec = task.root_spec or task.spec
             task_text = f"{task_spec}\n\nValidator criteria ({v.validator_id}):\n" + "\n".join(v.criteria or [])
-            choice = choose_model(candidates, selection.objective, task_text,
-                                  descriptions=with_load_hint(v.validator_id))
+            options: Dict[str, Any] = {"descriptions": with_load_hint(v.validator_id)}
+            if selection_model:
+                options["provider_model"] = selection_model
+            choice = choose_model(candidates, selection.objective, task_text, **options)
             return v.validator_id, choice, len(task_text)
         with ThreadPoolExecutor(max_workers=max(1, min(len(eligible), 8))) as chooser_pool:
             choice_futures = [chooser_pool.submit(choose, v) for v in eligible]

@@ -219,6 +219,7 @@ Set `model_selection` once at the top level of `~/.snodo/config.yml`, alongside
 
 | Key | Default | Range | Description |
 |---|---:|---|---|
+| `model` | unset | `<provider>/<model id>` | Provider and model that answer the Jev selection questions. When unset, the selector asks the `typesafe` or `jev` provider for `jev-latest`. The provider is the part before the first slash; the rest is the model id and may contain slashes. |
 | `temperature` | `0` | 0–2 | Sampling temperature for candidate selection. At `0`, Jev's top pick is used; above `0`, the validator pick is sampled from Jev's probabilities. |
 | `min_share` | `0` | 0–0.5 | Minimum share a candidate with fewer than 10 recent calls keeps when `temperature` is above `0`. |
 | `evidence_window_hours` | `3` | 0–168 | Hours of measured model evidence shown to Jev for each validator candidate; `0` turns the evidence off. |
@@ -232,6 +233,7 @@ model_selection:
   objective: balanced
   applied_to: [coder, validators]
   scorer: off
+  model: ocgo/jev-1.16
   temperature: 0.2
   min_share: 0.1
   evidence_window_hours: 6
@@ -244,6 +246,16 @@ llm:
       - model: claude-sonnet-4-20250514
         note: Strong at careful code review
 ```
+
+When `model_selection.model` is set, the selector asks that provider's Jev
+address with the provider's own key, extra headers, and model id. The address
+comes from the provider's `decision_url` when set, otherwise from its `base_url`.
+When the named provider is unknown, has no key, or has no usable address, the
+selector falls back to the first configured model and prints a warning naming
+the provider; it does not silently switch to the `typesafe` provider. When
+`model_selection.model` is unset, the selector keeps asking the `typesafe`
+(preferred) or `jev` provider for `jev-latest`, with the `TYPESAFE_API_KEY`
+environment fallback.
 
 For validators, Jev chooses separately for each eligible validator and task from
 `llm.validator.models`. For the coder, Jev chooses from `llm.coder.models` once
@@ -329,6 +341,7 @@ empty `extra_headers` map.
 | `account_id` | `""` | Provider account identifier, used by Cloudflare. |
 | `account_id_env` | `""` | Environment-variable name for the account identifier; Cloudflare defaults to `CLOUDFLARE_ACCOUNT_ID`. |
 | `base_url` | `""` | Custom API base URL for LiteLLM requests. |
+| `decision_url` | `""` | Full Jev decision endpoint address for this provider, used when `model_selection.model` names it. When unset, Jev uses `base_url` with `/systemone` or `/v1/systemone`. |
 | `litellm_provider` | `""` | LiteLLM provider route name, useful for custom-compatible providers. |
 | `model_routes` | `[]` | Ordered rules with `match` (model-ID prefix or simple glob) and `litellm_provider`; the first matching rule overrides the default route. |
 | `extra_headers` | `{}` | Extra HTTP headers; `{task_id}` in a value is substituted with the current task ID (`unknown` when absent). |
