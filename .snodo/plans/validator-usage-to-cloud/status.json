@@ -19,10 +19,10 @@
       "spec_hash": "a207daede990f002"
     },
     "2.1_validate_events_carry_usage": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "3f3a3e73ac1e9cd8"
+      "spec_hash": "d01f8e9d10715844"
     },
     "3.1_changelog": {
       "status": "pending",
@@ -33,7 +33,7 @@
   },
   "integration": {
     "branch": "plan/validator-usage-to-cloud/integration",
-    "base_sha": "cba092753ac01ef3fb431e9b41e01ee7c764c1b1",
+    "base_sha": "a93e42230e142298172261dd3110943900ede865",
     "base_branch": "main"
   }
 }
