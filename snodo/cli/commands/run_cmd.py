@@ -998,6 +998,8 @@ def _execute_task(args, protocol: Protocol, task: Task, model: str) -> int:
         "depth": getattr(task, "depth", 0) or 0,
         "flow_type": getattr(task, "flow_type", None),
         "wave_id": getattr(task, "wave_id", None),
+        "plan_name": getattr(task, "plan_name", None),
+        "plan_wave": getattr(task, "plan_wave", None),
     }
 
     preserve_worktree = False
