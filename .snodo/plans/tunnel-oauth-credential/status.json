@@ -13,13 +13,13 @@
       "spec_hash": "b664241d8c50d3cc"
     },
     "2.1_tunnel_credential_tests": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a7497d61754aca0a"
     },
     "2.2_no_account_message_assertion": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "565f6d5e6e9ca0ee"
@@ -33,7 +33,7 @@
   },
   "integration": {
     "branch": "plan/tunnel-oauth-credential/integration",
-    "base_sha": "d590e50092317d245949a54c84188bdc7c21a36a",
+    "base_sha": "b7e0c09c3e010685fc979ff4fe4189478cd749b4",
     "base_branch": "main"
   }
 }
