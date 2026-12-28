@@ -166,3 +166,95 @@ def test_input_callback_tracker_writes_no_usage_record(tmp_path, monkeypatch):
     assert [c["id"] for c in read_calls(job_dir)] == ["call-4"]
     state = json.loads((job_dir / "state.json").read_text(encoding="utf-8"))
     assert state["usage"] == []
+
+
+def test_success_saves_usage_before_ending_inflight_call(tmp_path, monkeypatch):
+    job_id = "j_inflight_success_order"
+    job_dir = _setup_job(tmp_path, job_id)
+    monkeypatch.setenv("SNODO_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("SNODO_JOB_ID", job_id)
+
+    import snodo.infrastructure.usage_tracker as usage_tracker_module
+
+    tracker = UsageTracker()
+    kwargs = _kwargs(call_id="call-order-success")
+    tracker.log_pre_api_call("gpt-test", [], kwargs)
+    response = SimpleNamespace(
+        usage=SimpleNamespace(prompt_tokens=4, completion_tokens=2)
+    )
+
+    original_end_call = usage_tracker_module.end_call
+    observed = {}
+
+    def _checking_end_call(job_dir_arg, call_id):
+        state = json.loads((job_dir / "state.json").read_text(encoding="utf-8"))
+        observed["usage_at_end"] = list(state["usage"])
+        observed["inflight_at_end"] = [c["id"] for c in read_calls(job_dir)]
+        original_end_call(job_dir_arg, call_id)
+
+    monkeypatch.setattr(usage_tracker_module, "end_call", _checking_end_call)
+    tracker.log_success_event(kwargs, response, 1.0, 1.5)
+
+    assert observed["inflight_at_end"] == ["call-order-success"]
+    assert len(observed["usage_at_end"]) == 1
+    assert observed["usage_at_end"][0]["outcome"] == "success"
+    assert read_calls(job_dir) == []
+
+
+def test_failure_saves_usage_before_ending_inflight_call(tmp_path, monkeypatch):
+    job_id = "j_inflight_failure_order"
+    job_dir = _setup_job(tmp_path, job_id)
+    monkeypatch.setenv("SNODO_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("SNODO_JOB_ID", job_id)
+
+    import snodo.infrastructure.usage_tracker as usage_tracker_module
+
+    tracker = UsageTracker()
+    kwargs = _kwargs(call_id="call-order-failure", role="validator", task_id="1.1_task")
+    tracker.log_pre_api_call("gpt-test", [], kwargs)
+
+    original_end_call = usage_tracker_module.end_call
+    observed = {}
+
+    def _checking_end_call(job_dir_arg, call_id):
+        state = json.loads((job_dir / "state.json").read_text(encoding="utf-8"))
+        observed["usage_at_end"] = list(state["usage"])
+        observed["inflight_at_end"] = [c["id"] for c in read_calls(job_dir)]
+        original_end_call(job_dir_arg, call_id)
+
+    monkeypatch.setattr(usage_tracker_module, "end_call", _checking_end_call)
+    tracker.log_failure_event(kwargs, RuntimeError("boom"), 1.0, 1.2)
+
+    assert observed["inflight_at_end"] == ["call-order-failure"]
+    assert len(observed["usage_at_end"]) == 1
+    assert observed["usage_at_end"][0]["outcome"] == "error"
+    assert observed["usage_at_end"][0]["error_class"] == "RuntimeError"
+    assert read_calls(job_dir) == []
+
+
+def test_inflight_call_ends_when_saving_usage_raises(tmp_path, monkeypatch):
+    job_id = "j_inflight_save_raises"
+    job_dir = _setup_job(tmp_path, job_id)
+    monkeypatch.setenv("SNODO_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("SNODO_JOB_ID", job_id)
+
+    import snodo.infrastructure.usage_tracker as usage_tracker_module
+
+    tracker = UsageTracker()
+    success_kwargs = _kwargs(call_id="call-save-raises-success")
+    tracker.log_pre_api_call("gpt-test", [], success_kwargs)
+
+    def _failing_persist(*_args, **_kwargs):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(usage_tracker_module, "_persist_usage", _failing_persist)
+    response = SimpleNamespace(
+        usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1)
+    )
+    tracker.log_success_event(success_kwargs, response, 1.0, 1.1)
+    assert read_calls(job_dir) == []
+
+    failure_kwargs = _kwargs(call_id="call-save-raises-failure", task_id="1.1_task")
+    tracker.log_pre_api_call("gpt-test", [], failure_kwargs)
+    tracker.log_failure_event(failure_kwargs, RuntimeError("boom"), 1.0, 1.1)
+    assert read_calls(job_dir) == []

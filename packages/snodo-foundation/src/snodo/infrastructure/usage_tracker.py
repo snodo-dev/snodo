@@ -151,18 +151,22 @@ class UsageTracker(CustomLogger):
 
     def log_success_event(self, kwargs, response_obj, start_time, end_time):
         """litellm callback — capture one completion record."""
-        self._end_inflight(kwargs)
-        self._record(kwargs, response_obj, start_time, end_time, outcome="success")
+        try:
+            self._record(kwargs, response_obj, start_time, end_time, outcome="success")
+        finally:
+            self._end_inflight(kwargs)
 
     def log_failure_event(self, kwargs, exception, start_time, end_time):
         """litellm callback — capture failed completion attempts too."""
-        self._end_inflight(kwargs)
         # Some providers attach a partial response to the exception even
         # though the completion failed. Preserve any usage it reports; the
         # requested model and correlation metadata still come from kwargs.
         response_obj = getattr(exception, "response", None)
-        self._record(kwargs, response_obj, start_time, end_time, outcome="error",
-                     error_class=type(exception).__name__)
+        try:
+            self._record(kwargs, response_obj, start_time, end_time, outcome="error",
+                         error_class=type(exception).__name__)
+        finally:
+            self._end_inflight(kwargs)
 
     def _record(self, kwargs, response_obj, start_time, end_time, outcome, error_class=None):
         prompt_tokens = usage_tokens_of(response_obj, "prompt")
