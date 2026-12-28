@@ -9,6 +9,10 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `snodo config set` and `snodo config get` accept `model_selection` settings, creating the section when it is missing and validating candidate values before writing. Fixes #2409, #2413.
+- `snodo config pull` hides passwords written inside addresses, names the providers and credentials whose `command:` keys it did not check, and names the providers and credentials a shared config drops. Fixes #2410, #2412.
+- The quickstart now walks through a first run with a shared config, from cloud discovery through `snodo config pull` to a first example task. Fixes #2408.
+- When a provider refuses a Jev model selection request, the message names the provider and the model and says what to check, such as the API key, its permissions or the decision address. Fixes #2411.
 - `make gate-task` chooses tests from what the branch changed, so unpushed commits on the base branch no longer make every ticket run the whole test suite. Fixes #2404, #2407.
 - Validator usage is sent to the cloud with each validation, so usage totals there include it. Fixes #2402, #2403, #2405, #2406.
 - The cost of recon agents is sent to the cloud when the provider reported it. Fixes #2401.
