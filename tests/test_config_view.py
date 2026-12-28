@@ -91,6 +91,7 @@ llm:
             "objective": "cost",
             "applied_to": ["coder", "validators"],
             "scorer": "shadow",
+            "model": None,
             "temperature": 0.0,
             "min_share": 0.0,
             "evidence_window_hours": 3,
@@ -118,6 +119,7 @@ def test_configured_model_selection_fills_defaults(tmp_path, monkeypatch):
         "objective": "balanced",
         "applied_to": [],
         "scorer": "off",
+        "model": None,
         "temperature": 0.0,
         "min_share": 0.0,
         "evidence_window_hours": 3,
@@ -324,6 +326,7 @@ llm:
         "objective",
         "applied_to",
         "scorer",
+        "model",
         "temperature",
         "min_share",
         "evidence_window_hours",
@@ -358,3 +361,29 @@ model_selection:
     assert selection["temperature"] == 1.25
     assert selection["min_share"] == 0.2
     assert selection["evidence_window_hours"] == 48
+
+
+def test_model_selection_model_is_projected_when_set(tmp_path, monkeypatch):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    _write_config(
+        tmp_path,
+        tmp_path,
+        """
+model_selection:
+  selector: jev
+  model: ocgo/jev-1.16
+""",
+    )
+
+    result = get_config_view()
+
+    assert result["model_selection"]["model"] == "ocgo/jev-1.16"
+
+
+def test_model_selection_model_is_unset_when_omitted(tmp_path, monkeypatch):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    _write_config(tmp_path, tmp_path, "model_selection:\n  selector: jev\n")
+
+    result = get_config_view()
+
+    assert result["model_selection"]["model"] is None
