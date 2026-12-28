@@ -9,6 +9,9 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Events of plan tasks and plan merges now name their plan, so the cloud places them under it. Fixes #2378, #2379, #2381.
+- A task's declared module now selects its test command. Fixes #2380.
+- `snodo serve` exits with a clear error when the sign-in keys cannot be loaded. Fixes #2377.
 - Clicking a coder or validator in the Plan view now shows its model, outcome, severity, justification and the task's time above the log, and the line about a missing recorded intent is gone. Fixes #2372, #2373, #2374, #2375, #2376.
 
 ## [0.41.1] — 2026-12-27
