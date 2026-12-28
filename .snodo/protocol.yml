@@ -75,6 +75,7 @@ validators:
     check_tool_access: true
     decision_shortlist_path: "docs/decisions"
     decision_shortlist_limit: 8
+    model: m5/qwen4
     tools:
       - "read_file"
       - "list_files"
