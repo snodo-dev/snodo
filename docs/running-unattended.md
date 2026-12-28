@@ -45,6 +45,10 @@ and Git’s merge handling decides what happens to the changes. When the owned s
 is unknown, the check watches everything as before. See [ADR 066]
 (decisions/066-operator-owned-plan-files-are-not-workspace-escapes.md).
 
+While a queue runs, write the next plan: propose it, write its specs, validate
+it and queue it, so it can start as soon as the current one ends. Only the run
+itself waits its turn.
+
 Whenever you start or report progress on an asynchronous job, give the operator
 the copy-ready `snodo logs <job_id> --watch` command with its real job id; it runs
 from the project folder (see [following a run](following-a-run.md)).
