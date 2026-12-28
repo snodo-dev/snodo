@@ -121,7 +121,13 @@ def read_plan_events(project_path, plan_name, task_ids, since=None, until=None, 
                                 compact[key] = value
                     if include_results and event_type == "validate":
                         compact["results"] = _compact_results(data.get("results"))
-                    entry = (t, sequence, compact, data.get("plan_name"))
+                    is_plan_delivery = (
+                        event_type == "task_merged"
+                        and task == plan_name
+                        and data.get("plan_wave") is None
+                        and data.get("plan_name") in (None, plan_name)
+                    )
+                    entry = (t, sequence, compact, data.get("plan_name"), is_plan_delivery)
                     if len(newest) < limit:
                         heapq.heappush(newest, entry)
                     elif entry[:2] > newest[0][:2]:
@@ -130,14 +136,15 @@ def read_plan_events(project_path, plan_name, task_ids, since=None, until=None, 
                 continue
     ordered = sorted(newest)
     foreign_merges = {}
-    for t, _, event, event_plan in ordered:
+    for t, _, event, event_plan, _ in ordered:
         if (event["type"] == "task_merged" and isinstance(event["task"], str)
                 and event_plan and event_plan != plan_name):
             foreign_merges[event["task"]] = t
 
     return [
-        event for t, _, event, event_plan in ordered
+        event for t, _, event, event_plan, is_plan_delivery in ordered
         if event["type"] == "plan_run"
+        or is_plan_delivery
         or (event["type"] == "task_merged" and not event_plan)
         or not isinstance(event["task"], str)
         or event["task"] not in foreign_merges

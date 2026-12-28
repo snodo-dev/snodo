@@ -511,8 +511,12 @@ subjects (with a truncation marker when capped), changed-file count, insertions
 and deletions. Measurement is best-effort; diffs, file contents and commits
 outside snodo's merge range are not sent. The plan-owned task events
 `task_classified`, `dispatch`, `task_complete`, `task_merged` and `halt` carry
-`plan_name` and the plan's `plan_wave` when applicable. `task_unmerged` carries
-the pinned `task_ref`, `branch`, `reason` and `session_id`, plus `plan_name` and
+`plan_name` and the plan's `plan_wave` when applicable. A plan delivery's
+`task_merged` event carries `plan_name` equal to the plan's name and no
+`plan_wave`; a `task_ref` equal to `plan_name` with no `plan_wave` marks the
+event as a delivery of the plan rather than a task merge. `task_unmerged`
+carries the pinned `task_ref`, `branch`, `reason` and `session_id`, plus
+`plan_name` and
 `plan_wave` when the task ran in a plan. `plan_proposed` and `plan_run` carry the
 authored `intent` (capped at 2,000 characters with the same `… [truncated]`
 marker) and the pinned hierarchy `{plan_name, waves: [{wave_id, task_refs}]}`;

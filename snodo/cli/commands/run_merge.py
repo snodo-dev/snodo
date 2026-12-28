@@ -231,6 +231,7 @@ def _merge_on_success(
     change_request_content: Optional[tuple[str, str]] = None,
     protocol: Optional[Protocol] = None,
     verification_task_ids: Optional[set[str]] = None,
+    plan_delivery_name: Optional[str] = None,
 ) -> tuple:
     """Merge the completed task's branch into the base branch.
 
@@ -426,6 +427,11 @@ def _merge_on_success(
                 return result, False, branch
             if audit_log:
                 authoritative_spec = getattr(task, "root_spec", None) or getattr(task, "spec", "")
+                plan_fields = (
+                    {"plan_name": plan_delivery_name}
+                    if plan_delivery_name
+                    else _plan_task_fields(project_root, plan_name, task.id, task)
+                )
                 audit_log.append_event("task_merged", {
                     "op": "task_merged",
                     "task_ref": task.id,
@@ -434,7 +440,7 @@ def _merge_on_success(
                     "session_id": session_id,
                     "spec": authoritative_spec,
                     **_merge_delivery(project_root, base_sha, merge_sha),
-                    **_plan_task_fields(project_root, plan_name, task.id, task),
+                    **plan_fields,
                 })
             print(f"✓ Merged {branch} into {target_ref or 'the base branch'}")
             return result, False, branch
@@ -612,6 +618,7 @@ def _deliver_plan_integration(
             f"Deliver plan: {plan_name}"[:_CHANGE_REQUEST_TITLE_LIMIT],
             f"Plan: {plan_name}\n\nIntent: {intent}"[:_CHANGE_REQUEST_BODY_LIMIT],
         ),
+        plan_delivery_name=plan_name,
     )
     if result:
         return 2
