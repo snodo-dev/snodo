@@ -98,7 +98,7 @@ class ConfigKeyError(ValueError):
     """A dotted config path is unknown or has an invalid value."""
 
 
-_EDITABLE_SECTIONS = {"providers", "credentials", "cloud", "notifications"}
+_EDITABLE_SECTIONS = {"providers", "credentials", "cloud", "notifications", "model_selection"}
 
 
 def is_secret_config_key(key_path: str) -> bool:
@@ -113,6 +113,16 @@ def is_secret_config_key(key_path: str) -> bool:
 def get_config_value(manager: ConfigManager, key_path: str) -> Any:
     parts = _config_parts(key_path)
     data = _validated_user_config(manager.load())
+    if parts[0] == "model_selection":
+        if len(parts) != 2 or parts[1] not in ModelSelectionConfig.model_fields:
+            raise ConfigKeyError(f"Unknown config key: {key_path}")
+        selection = data.get("model_selection")
+        if selection is None:
+            field = ModelSelectionConfig.model_fields[parts[1]]
+            if field.is_required():
+                raise ConfigKeyError(f"Not set: {key_path}")
+            return field.get_default(call_default_factory=True)
+        return selection[parts[1]]
     current: Any = data
     try:
         for part in parts:
@@ -129,6 +139,20 @@ def set_config_value(manager: ConfigManager, key_path: str, value: Any) -> None:
     raw = manager.load()
     # Name an existing problem in the file before blaming the key being set.
     base = _validated_user_config(raw)
+    if parts[0] == "model_selection":
+        if len(parts) != 2 or parts[1] not in ModelSelectionConfig.model_fields:
+            raise ConfigKeyError(f"Unknown config key: {key_path}")
+        candidate = dict(raw)
+        section = raw.get("model_selection")
+        if section is None:
+            candidate["model_selection"] = {parts[1]: value}
+        elif not isinstance(section, dict):
+            raise ConfigKeyError("Invalid config value at model_selection")
+        else:
+            candidate["model_selection"] = {**section, parts[1]: value}
+        _validate_candidate_config(candidate, key_path)
+        manager.set_value(parts, value)
+        return
     # Dynamic entries can be introduced one declared field at a time.
     if parts[0] in {"providers", "credentials"} and len(parts) == 3:
         fields = (_ProviderConfig if parts[0] == "providers" else _CredentialConfig).model_fields
@@ -224,6 +248,12 @@ def _validate_candidate_config(raw: dict, key_path: str) -> None:
         if specific is not None:
             raise ConfigKeyError(f"Invalid config value for {key_path}: {specific}") from exc
         findings = _validation_findings(exc)
+        if key_path.startswith("model_selection.") and findings:
+            details = "; ".join(
+                item["message"] if item["path"] == key_path else f"{item['path']} ({item['message']})"
+                for item in findings
+            )
+            raise ConfigKeyError(f"Invalid config value for {key_path}: {details}") from exc
         message = findings[0]["message"] if findings else "Invalid config value."
         raise ConfigKeyError(f"Invalid config value for {key_path}: {message}") from exc
 

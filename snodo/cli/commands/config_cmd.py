@@ -440,11 +440,11 @@ def _config_set(mgr: ConfigManager, key: str, value: str) -> int:
         mgr.set_model(value)
         print(f"Set model = {value}")
         return 0
-    elif key.startswith(("providers.", "credentials.", "cloud.", "notifications.")):
+    elif key.startswith(("providers.", "credentials.", "cloud.", "notifications.", "model_selection.")):
         try:
             import yaml
 
-            set_config_value(mgr, key, yaml.safe_load(value))
+            set_config_value(mgr, key, _parse_config_value(key, value))
         except (ConfigKeyError, ValueError, yaml.YAMLError) as e:
             print(f"Error setting {key}: {e}", file=sys.stderr)
             return 1
@@ -470,7 +470,7 @@ def _config_get(mgr: ConfigManager, key: str) -> int:
     elif key == "model":
         print(mgr.get_model())
         return 0
-    elif key.startswith(("providers.", "credentials.", "cloud.", "notifications.")):
+    elif key.startswith(("providers.", "credentials.", "cloud.", "notifications.", "model_selection.")):
         try:
             value = get_config_value(mgr, key)
         except ConfigKeyError as e:
@@ -481,6 +481,41 @@ def _config_get(mgr: ConfigManager, key: str) -> int:
     else:
         print(f"Error: Unknown config key: {key}", file=sys.stderr)
         return 1
+
+
+def _parse_config_value(key: str, value: str):
+    """Parse a CLI config value, using the model_selection field type."""
+    import yaml
+
+    if not key.startswith("model_selection."):
+        return yaml.safe_load(value)
+    from typing import Literal, get_args, get_origin
+
+    from snodo.compiler.models import ModelSelectionConfig
+
+    field = ModelSelectionConfig.model_fields.get(key.split(".", 1)[1])
+    loaded = yaml.safe_load(value)
+    if field is None:
+        return loaded
+    annotation = field.annotation
+    origin = get_origin(annotation)
+    args = get_args(annotation)
+    if origin is list:
+        if isinstance(loaded, list):
+            return loaded
+        if not value.strip():
+            return []
+        return [item.strip() for item in value.split(",") if item.strip()]
+    if annotation is str or str in args or (
+        origin is Literal and args and all(isinstance(arg, str) for arg in args)
+    ):
+        if isinstance(loaded, str):
+            return loaded
+        if loaded is None and key.endswith(".model"):
+            return None
+        # YAML 1.1 reads bare on/off/yes/no as booleans; keep text fields textual.
+        return value.strip()
+    return loaded
 
 
 # Settable llm.* keys and their value type.  The list mirrors the typed

@@ -227,6 +227,13 @@ Set `model_selection` once at the top level of `~/.snodo/config.yml`, alongside
 The evidence and sampling keys currently take effect for validator selection;
 coder and recon selection do not show the evidence yet.
 
+To choose the provider and model that answer the Jev selection questions without
+editing the file:
+
+```bash
+snodo config set model_selection.model example/jev-1
+```
+
 ```yaml
 model_selection:
   selector: jev
@@ -401,8 +408,9 @@ endpoint) are exempt; mock runs skip this check.
 
 User configuration is edited in `~/.snodo/config.yml` (or
 `$SNODO_HOME/config.yml`). `snodo config set/get` supports `model`, `engine.*`,
-`llm.*`, and typed dotted keys under `providers.*`, `cloud.*`, and
-`notifications.*`. For example, configure a local Ollama endpoint with:
+`llm.*`, and typed dotted keys under `providers.*`, `credentials.*`, `cloud.*`,
+`notifications.*`, and `model_selection.*`. For example, configure a local
+Ollama endpoint with:
 
 ```bash
 snodo config set providers.ollama.base_url http://localhost:11434/v1
