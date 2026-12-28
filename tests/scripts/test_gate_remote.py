@@ -2,12 +2,16 @@
 
 A gate runs over a terminal so a hangup reaches the remote process group, and
 ``scripts/gate_remote.sh`` is what catches that hangup and tears the group down
-— pytest and every worker with it. These tests exercise that file and the
+— pytest and every worker with it. These tests exercise that file and the remote (ssh)
 Makefile wiring around it, not the gate host, and hold the two promises the fix
 makes:
 
 * a normal gate's exit status and output are unchanged; and
 * an interrupted gate leaves none of its process tree running.
+
+The tests here pin the remote (ssh) path. Choosing between the remote and local
+paths, and the local recipes, are covered by the local-fallback tests in
+``tests/scripts/test_gate_local_fallback.py``.
 
 A canary proves the lifetime test can fail: a supervisor with no trap, hung up
 the same way, leaves the descendant it spawned behind. The fast cases run a
@@ -416,15 +420,19 @@ def test_a_detached_child_is_reaped_too(tmp_path: Path):
 
 
 # --- the Makefile asks for the mechanism the wrapper relies on --------------
+# These assertions pin the remote (ssh) recipes. Whether a gate takes the remote
+# path or the local fallback is decided by the routing tests in
+# tests/scripts/test_gate_local_fallback.py, not here.
 
 
 def test_gate_targets_run_the_wrapper_over_a_terminal():
     """The hangup only reaches the gate if `ssh` allocates the terminal.
 
-    ``-tt`` is the mechanism: without it a killed `make` or a dropped link
-    leaves the remote group with no controlling terminal to hang up. The
-    wrapper is what holds the trap, and GATE_SLOTS is the bound. Losing any of
-    the three silently restores the fault this fixes.
+    This covers the remote (ssh) path; choosing between remote and local is
+    covered by the local-fallback tests. ``-tt`` is the mechanism: without it a
+    killed `make` or a dropped link leaves the remote group with no controlling
+    terminal to hang up. The wrapper is what holds the trap, and GATE_SLOTS is
+    the bound. Losing any of the three silently restores the fault this fixes.
     """
     text = MAKEFILE.read_text(encoding="utf-8")
     assert "GATE_SSH   = ssh -q -tt $(GATE_HOST)" in text, (
@@ -433,6 +441,7 @@ def test_gate_targets_run_the_wrapper_over_a_terminal():
     )
     assert "bash scripts/gate_remote.sh gate'" in text
     assert "bash scripts/gate_remote.sh gate-ci'" in text
+    assert "bash scripts/gate_remote.sh gate-task'" in text
     assert "GATE_SLOTS ?= 2" in text, (
         "concurrent gates must be bounded so a burst cannot saturate the host"
     )
