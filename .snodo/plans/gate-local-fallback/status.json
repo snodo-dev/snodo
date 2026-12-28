@@ -13,13 +13,13 @@
       "spec_hash": "0ead958eb263f2ae"
     },
     "2.1_local_gate_routing_tests": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "d95ae280fbeeb71d"
     },
     "2.2_remote_path_kept_test": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f00b61fe55acdb69"
@@ -33,7 +33,7 @@
   },
   "integration": {
     "branch": "plan/gate-local-fallback/integration",
-    "base_sha": "6c336f0f7ebcadd140747488ce89bb4ca177cf18",
+    "base_sha": "fc6ad702a9c116ae8c3628bc112239274f2af2c4",
     "base_branch": "main"
   }
 }
