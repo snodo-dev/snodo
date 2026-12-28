@@ -58,3 +58,21 @@ def test_other_tasks_and_events_after_merge_are_kept(tmp_path):
         ("task_merged", "other"),
         ("validate", "reused"),
     ]
+
+
+def test_plan_deliveries_kept_with_and_without_plan_name(tmp_path):
+    plan = "viewed-plan"
+    _write_log(tmp_path, [
+        _event(1, "plan_run", plan_name=plan),
+        _event(2, "task_merged", task_ref=plan, branch="plan/viewed-plan/integration"),
+        _event(3, "task_merged", task_ref=plan, plan_name=plan,
+               branch="plan/viewed-plan/integration"),
+        _event(4, "task_merged", task_ref=plan, plan_name="other-plan"),
+    ])
+    events = read_plan_events(tmp_path, plan, ["1.1_task"])
+    assert [event["type"] for event in events] == [
+        "plan_run", "task_merged", "task_merged",
+    ]
+    assert [event["branch"] for event in events] == [
+        None, "plan/viewed-plan/integration", "plan/viewed-plan/integration",
+    ]
