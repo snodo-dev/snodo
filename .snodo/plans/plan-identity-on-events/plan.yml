@@ -1,0 +1,22 @@
+intent: Events of a plan task name their plan and wave, a plan-level merge names the
+  plan it delivers, a task's declared module reaches the engine, and snodo serve fails
+  cleanly when sign-in keys cannot be loaded.
+intent_ref: int_b1c6bb
+name: plan-identity-on-events
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_task_events_name_their_plan
+  - 1.2_plan_merge_names_its_plan
+  - 1.3_serve_missing_signin_keys
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_declared_module_reaches_engine
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog

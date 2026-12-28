@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "1.1_task_events_name_their_plan": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bef9a6a3eaf0dc22"
+    },
+    "1.2_plan_merge_names_its_plan": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1a13fe1717e0e05e"
+    },
+    "1.3_serve_missing_signin_keys": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1181fc9831b3ce6e"
+    },
+    "2.1_declared_module_reaches_engine": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a0233b29c16bcc50"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cc9c8984600760d3"
+    }
+  },
+  "integration": {
+    "branch": "plan/plan-identity-on-events/integration",
+    "base_sha": "0dbbc33d49f55026d99ddc2475174fdfe0be94cc",
+    "base_branch": "main"
+  }
+}
