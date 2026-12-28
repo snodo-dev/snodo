@@ -1,0 +1,14 @@
+intent: make gate-task chooses its tests from what the ticket's branch changed, so
+  unpushed commits on the base branch do not make every ticket run the whole suite.
+intent_ref: int_b1561e
+name: gate-tests-follow-the-ticket
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_ticket_base_for_test_selection
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog

@@ -1,0 +1,21 @@
+{
+  "tasks": {
+    "1.1_ticket_base_for_test_selection": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f4b717e4811d6128"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "07e71fec7a3e76ff"
+    }
+  },
+  "integration": {
+    "branch": "plan/gate-tests-follow-the-ticket/integration",
+    "base_sha": "9c3c809638bb82391a34e9b083e98802d1eb12d9",
+    "base_branch": "main"
+  }
+}
