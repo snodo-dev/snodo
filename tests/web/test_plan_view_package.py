@@ -76,3 +76,10 @@ def test_readme_documents_bundler_safe_d3() -> None:
     assert "global d3" in readme
     assert "CommonJS" in readme
     assert "AMD" in readme
+
+
+def test_plan_header_never_says_intent_is_missing() -> None:
+    for path in (SRC / "plan.js", STATIC / "plan.js"):
+        text = path.read_text(encoding="utf-8")
+        assert "This plan has no recorded intent." not in text
+        assert "This intent has ${siblings.siblings.length} other plans" in text

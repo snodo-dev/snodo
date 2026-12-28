@@ -63,9 +63,7 @@
     node.append(title);
     if (detail.intent_text || detail.intent) node.append(element("p", detail.intent_text || detail.intent));
     const siblings = detail.siblings || {};
-    if (!siblings.intent_known) {
-      node.append(element("p", "This plan has no recorded intent.", "plan-intent-note"));
-    } else if (Array.isArray(siblings.siblings) && siblings.siblings.length) {
+    if (siblings.intent_known && Array.isArray(siblings.siblings) && siblings.siblings.length) {
       node.append(element("p", `This intent has ${siblings.siblings.length} other plans`, "plan-intent-note"));
     }
     return node;
