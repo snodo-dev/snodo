@@ -123,6 +123,9 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
     install_hint: str = ""
     timeout_seconds: int = 1800
     silence_timeout_seconds: int = 600
+    #: Shorter silence limit applied after the coder reports a lost connection.
+    #: Fixed on purpose (not a configuration key); overridable for tests.
+    lost_connection_silence_seconds: int = 60
 
     #: Arguments that make the host CLI print its own version. Overridable per
     #: adapter because there is no cross-tool convention; a tool that does not
@@ -377,6 +380,15 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
     def _build_argv(self, prompt: str, project_root: str, model: str) -> list[str]:
         """Construct the subprocess argument list for the specific CLI tool."""
 
+    def _line_reports_lost_connection(self, line: str) -> bool:
+        """Return whether one raw output line reports a lost connection.
+
+        Receives the raw line before any rendering, so detection is identical
+        with and without a progress callback. False by default: host CLIs that
+        do not have a transport-error event keep their normal silence limit.
+        """
+        return False
+
     def _run_subprocess(self, argv: list[str], project_root: str) -> subprocess.CompletedProcess:
         """Run CLI subprocess with process-group isolation and live output streaming.
 
@@ -448,32 +460,47 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
         silence_halted = threading.Event()
         last_output_at = time.monotonic()
         output_lock = threading.Lock()
+        silence_limit = self.silence_timeout_seconds
+        silence_limit_applied = self.silence_timeout_seconds
 
         def _halt_for_silence() -> None:
+            nonlocal silence_limit_applied
             while proc.poll() is None and not silence_halted.is_set():
                 with output_lock:
                     quiet_for = time.monotonic() - last_output_at
-                if quiet_for >= self.silence_timeout_seconds:
+                    limit = silence_limit
+                if quiet_for >= limit:
                     silence_halted.set()
+                    with output_lock:
+                        silence_limit_applied = limit
                     try:
                         _cleanup_descendants()
                         os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
                     except (ProcessLookupError, OSError):
                         proc.kill()
                     return
-                output_seen.wait(timeout=min(0.1, self.silence_timeout_seconds - quiet_for))
+                output_seen.wait(timeout=min(0.1, max(0.0, limit - quiet_for)))
                 output_seen.clear()
 
         silence_watcher = threading.Thread(target=_halt_for_silence, daemon=True)
         silence_watcher.start()
 
         def _reader(stream: Any, sink: list[str]) -> None:
-            nonlocal last_output_at
+            nonlocal last_output_at, silence_limit
             try:
                 for line in iter(stream.readline, ""):
                     sink.append(line)
+                    now = time.monotonic()
+                    if self._line_reports_lost_connection(line):
+                        limit = min(
+                            self.silence_timeout_seconds,
+                            self.lost_connection_silence_seconds,
+                        )
+                    else:
+                        limit = self.silence_timeout_seconds
                     with output_lock:
-                        last_output_at = time.monotonic()
+                        last_output_at = now
+                        silence_limit = limit
                     output_seen.set()
                     if emit is not None:
                         self._emit_coder_line(emit, line)
@@ -520,6 +547,7 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
                 stderr="".join(err_chunks),
             )
             timeout_error.silence_halted = silence_halted.is_set()
+            timeout_error.silence_timeout_seconds = silence_limit_applied
             raise timeout_error from e
 
         if silence_halted.is_set():
@@ -527,11 +555,12 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
             _join_readers()
             silence_error = subprocess.TimeoutExpired(
                 cmd=argv,
-                timeout=self.silence_timeout_seconds,
+                timeout=silence_limit_applied,
                 output="".join(out_chunks),
                 stderr="".join(err_chunks),
             )
             silence_error.silence_halted = True
+            silence_error.silence_timeout_seconds = silence_limit_applied
             raise silence_error
 
         _cleanup_descendants()
@@ -680,7 +709,8 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
             self.last_timed_out = True
             self.last_timeout_limit = "silence" if silence_halted else "wall_clock"
             self.last_timeout_seconds = (
-                self.silence_timeout_seconds if silence_halted else self.timeout_seconds
+                getattr(e, "silence_timeout_seconds", self.silence_timeout_seconds)
+                if silence_halted else self.timeout_seconds
             )
             out_str = e.stdout or e.output or ""
             err_str = e.stderr or ""
@@ -696,7 +726,7 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
         if timed_out:
             if silence_halted:
                 msg = (
-                    f"{self.binary} run halted after {self.silence_timeout_seconds}s "
+                    f"{self.binary} run halted after {self.last_timeout_seconds}s "
                     "of silence (no output received)"
                 )
             else:

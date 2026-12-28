@@ -288,6 +288,26 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
                 rendered = str(event.get("text", ""))
         return f"{prefix}\n{rendered}" if prefix and rendered else (prefix or rendered)
 
+    def _line_reports_lost_connection(self, line: str) -> bool:
+        """Return whether one raw OpenCode event reports a transport error.
+
+        Only a structured error event whose message starts with ``Transport:``
+        counts: error text quoted inside a text event, a plain line, or an
+        error event with another message (usage limit, cancellation, websocket
+        close) keeps the normal silence handling.
+        """
+        try:
+            event = json.loads(line)
+        except (TypeError, ValueError):
+            return False
+        if not isinstance(event, dict) or event.get("type") != "error":
+            return False
+        error = event.get("error")
+        if not isinstance(error, dict):
+            return False
+        message = error.get("message")
+        return isinstance(message, str) and message.startswith("Transport:")
+
     @staticmethod
     def _error_text(event: dict) -> str:
         """Render an opencode 2.x error event as one readable line."""

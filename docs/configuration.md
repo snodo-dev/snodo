@@ -595,7 +595,7 @@ support it may ignore it.
 | `llm.coder.max_tokens` | `16000` | Coder completion token budget; minimum 1. |
 | `llm.coder.max_tool_turns` | `6` | Coder tool-turn limit (1–200). |
 | `llm.coder.timeout_seconds` | `1800` | Coder wall-clock timeout; minimum 1. |
-| `llm.coder.silence_timeout_seconds` | `600` | Stop a subprocess coder after this many seconds without output; minimum 1. |
+| `llm.coder.silence_timeout_seconds` | `600` | Stop a subprocess coder after this many seconds without output; minimum 1. After OpenCode reports a transport (lost-connection) error, the wait shortens to 60 seconds, or this configured value when lower, until further output arrives. |
 | `llm.coder.concurrency` | `1` | Maximum concurrent coders for this operator; minimum 1. |
 | `llm.validator.model` | unset | Validator model; falls back to `model`. |
 | `llm.validator.models` | `[]` | Candidate models for Jev selection when `model_selection.applied_to` includes `validators`. Entries may be model names or mappings with `model` and an optional `note`. |

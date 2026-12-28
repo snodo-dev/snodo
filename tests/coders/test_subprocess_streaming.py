@@ -15,6 +15,7 @@ and the pre-existing capture promises (full-text return, timeout partial
 output, stderr-only diagnostic tail).
 """
 
+import json
 import subprocess
 import sys
 import time
@@ -328,3 +329,142 @@ class TestDiagnosticTailStillFedByTheStream:
         assert len(boundary) == 1
         assert Path(boundary[0].split(": ", 1)[1]).resolve() == root.resolve()
         assert [line for line in streamed if line not in boundary] == ["rate limit reached"]
+
+
+_TRANSPORT_ERROR_EVENT = (
+    '{"type": "error", "error": {"message": '
+    '"Transport: ECONNRESET: The socket connection was closed unexpectedly"}}'
+)
+
+_TRANSPORT_HANG = f"""
+import sys
+import time
+
+print({_TRANSPORT_ERROR_EVENT!r}, flush=True)
+time.sleep(120)
+"""
+
+_TRANSPORT_RECOVERS = f"""
+import sys
+import time
+
+print({_TRANSPORT_ERROR_EVENT!r}, flush=True)
+print("RESUMED", flush=True)
+time.sleep(0.8)
+print("DONE", flush=True)
+"""
+
+_TRANSPORT_LOOKALIKES_HANG = """
+import sys
+import time
+
+print('{"type": "text", "part": {"text": "Transport: ECONNRESET"}}', flush=True)
+print("Transport: ECONNRESET: The socket connection was closed unexpectedly", flush=True)
+print('{"type": "error", "error": {"message": "The usage limit has been reached"}}', flush=True)
+time.sleep(120)
+"""
+
+
+class _TransportAwareAdapter(_ScriptedAdapter):
+    """Scripted adapter that recognizes OpenCode transport-error events."""
+
+    def _line_reports_lost_connection(self, line: str) -> bool:
+        try:
+            event = json.loads(line)
+        except (TypeError, ValueError):
+            return False
+        if not isinstance(event, dict) or event.get("type") != "error":
+            return False
+        error = event.get("error")
+        if not isinstance(error, dict):
+            return False
+        message = error.get("message")
+        return isinstance(message, str) and message.startswith("Transport:")
+
+
+class TestLostConnectionSilenceFeed:
+    @pytest.mark.parametrize("use_callback", [False, True])
+    def test_transport_error_shortens_silence_wait(
+        self, tmp_path, workspace, use_callback
+    ):
+        script = _script(tmp_path, "transport_hang", _TRANSPORT_HANG)
+        adapter = _TransportAwareAdapter(workspace=workspace, timeout_seconds=10)
+        adapter.silence_timeout_seconds = 30
+        adapter.lost_connection_silence_seconds = 0.3
+        seen: list[str] = []
+        if use_callback:
+            adapter.progress_callback = seen.append
+
+        started = time.monotonic()
+        with pytest.raises(subprocess.TimeoutExpired) as exc_info:
+            adapter._run_subprocess([sys.executable, "-u", str(script)], str(workspace))
+        elapsed = time.monotonic() - started
+
+        assert exc_info.value.silence_halted is True
+        assert exc_info.value.timeout == 0.3
+        assert elapsed < 3
+        assert "Transport: ECONNRESET" in exc_info.value.output
+        if use_callback:
+            assert any("Transport: ECONNRESET" in line for line in seen)
+
+    def test_reported_seconds_equal_the_short_wait(self, tmp_path, workspace):
+        script = _script(tmp_path, "transport_hang", _TRANSPORT_HANG)
+        adapter = _TransportAwareAdapter(workspace=workspace, timeout_seconds=10)
+        adapter._argv = [sys.executable, "-u", str(script)]
+        adapter.silence_timeout_seconds = 30
+        adapter.lost_connection_silence_seconds = 0.3
+
+        with pytest.raises(CoderTimeoutError) as exc_info:
+            adapter.implement(TaskSpec(description="hang", constraints=[]))
+
+        assert adapter.last_timeout_seconds == 0.3
+        assert adapter.last_timeout_limit == "silence"
+        assert exc_info.value.timeout_seconds == 0.3
+        assert exc_info.value.timeout_limit == "silence"
+        assert "after 0.3s of silence" in str(exc_info.value)
+
+    def test_later_output_restores_the_normal_silence_limit(self, tmp_path, workspace):
+        script = _script(tmp_path, "transport_recover", _TRANSPORT_RECOVERS)
+        adapter = _TransportAwareAdapter(workspace=workspace, timeout_seconds=10)
+        adapter.silence_timeout_seconds = 5
+        adapter.lost_connection_silence_seconds = 0.3
+
+        result = adapter._run_subprocess(
+            [sys.executable, "-u", str(script)], str(workspace)
+        )
+
+        assert result.returncode == 0
+        assert "RESUMED" in result.stdout
+        assert "DONE" in result.stdout
+
+    def test_configured_silence_below_short_wait_still_applies(
+        self, tmp_path, workspace
+    ):
+        script = _script(tmp_path, "transport_hang", _TRANSPORT_HANG)
+        adapter = _TransportAwareAdapter(workspace=workspace, timeout_seconds=10)
+        adapter.silence_timeout_seconds = 0.2
+        adapter.lost_connection_silence_seconds = 2.0
+
+        started = time.monotonic()
+        with pytest.raises(subprocess.TimeoutExpired) as exc_info:
+            adapter._run_subprocess([sys.executable, "-u", str(script)], str(workspace))
+        elapsed = time.monotonic() - started
+
+        assert exc_info.value.silence_halted is True
+        assert exc_info.value.timeout == 0.2
+        assert elapsed < 1.5
+
+    def test_non_transport_lines_do_not_shorten_wait(self, tmp_path, workspace):
+        script = _script(tmp_path, "transport_lookalikes", _TRANSPORT_LOOKALIKES_HANG)
+        adapter = _TransportAwareAdapter(workspace=workspace, timeout_seconds=10)
+        adapter.silence_timeout_seconds = 0.2
+        adapter.lost_connection_silence_seconds = 2.0
+
+        started = time.monotonic()
+        with pytest.raises(subprocess.TimeoutExpired) as exc_info:
+            adapter._run_subprocess([sys.executable, "-u", str(script)], str(workspace))
+        elapsed = time.monotonic() - started
+
+        assert exc_info.value.silence_halted is True
+        assert exc_info.value.timeout == 0.2
+        assert elapsed < 1.5

@@ -15,7 +15,9 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
+import time
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -25,6 +27,7 @@ from snodo.coders.opencode_cli_adapter import (
     OPENCODE_TASK_CONFINEMENT,
     OpenCodeCLIAdapter,
 )
+from snodo.coders.base import CoderTimeoutError
 from snodo.core.interfaces import TaskSpec
 from snodo.tools.workspace import WorkspaceMCP
 
@@ -830,3 +833,145 @@ def test_output_tail_single_tool_line_is_unchanged(tmp_path):
     tool = {"type": "tool", "part": {"tool": "shell", "state": {"status": "shell"}}}
 
     assert adapter._format_output_tail_stdout(json.dumps(tool)) == "[shell] shell"
+
+
+# ========== DROPPED CONNECTION SHORT SILENCE WAIT ==========
+
+_TRANSPORT_LINE = json.dumps({
+    "type": "error",
+    "error": {
+        "message": "Transport: ECONNRESET: The socket connection was closed unexpectedly",
+    },
+})
+
+
+def _transport_script(tmp_path, name, before="", delay=120):
+    body = "import pathlib, sys, time\n"
+    body += before
+    body += f"print({_TRANSPORT_LINE!r}, flush=True)\n"
+    body += f"time.sleep({delay})\n"
+    path = tmp_path / f"{name}.py"
+    path.write_text(body)
+    return path
+
+
+class TestLostConnectionSilenceWait:
+    @pytest.mark.parametrize("line, expected", [
+        (_TRANSPORT_LINE, True),
+        (json.dumps({"type": "error", "error": {"message": "Transport: The socket connection was closed unexpectedly"}}), True),
+        (json.dumps({"type": "text", "part": {"text": "Transport: ECONNRESET"}}), False),
+        ("Transport: ECONNRESET: The socket connection was closed unexpectedly\n", False),
+        (json.dumps({"type": "error", "error": {"message": "The usage limit has been reached"}}), False),
+        (json.dumps({"type": "error", "error": {"message": "Cancelled a request for input"}}), False),
+        (json.dumps({"type": "error", "error": {"message": "WebSocket closed with code 1006"}}), False),
+        ("not json\n", False),
+    ])
+    def test_only_transport_error_events_match(self, tmp_path, line, expected):
+        adapter = OpenCodeCLIAdapter(model="opencode-cli/test", workspace=tmp_path)
+        assert adapter._line_reports_lost_connection(line) is expected
+
+    @pytest.mark.parametrize("use_callback", [False, True])
+    def test_transport_error_stops_after_short_wait_and_keeps_file(
+        self, tmp_path, use_callback
+    ):
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        for cmd in (
+            ["git", "init", "-q"],
+            ["git", "config", "user.email", "test@test.com"],
+            ["git", "config", "user.name", "Test"],
+        ):
+            subprocess.run(cmd, cwd=repo, check=True)
+        (repo / "README.md").write_text("base\n")
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-qm", "initial"], cwd=repo, check=True)
+
+        script = _transport_script(
+            tmp_path, "write_hang",
+            before='pathlib.Path("partial.txt").write_text("kept\\n")\n',
+        )
+        adapter = OpenCodeCLIAdapter(model="opencode-cli/test", workspace=repo)
+        adapter.silence_timeout_seconds = 30
+        adapter.lost_connection_silence_seconds = 0.3
+        adapter.timeout_seconds = 10
+        if use_callback:
+            adapter.progress_callback = lambda _line: None
+
+        started = time.monotonic()
+        with patch.object(adapter, "_build_argv", return_value=[sys.executable, "-u", str(script)]), \
+             patch.object(adapter, "_record_binary_provenance"):
+            artifact = adapter.implement(TaskSpec(description="work", constraints=[]))
+        elapsed = time.monotonic() - started
+
+        assert elapsed < 3
+        assert adapter.last_timeout_seconds == 0.3
+        assert adapter.last_timeout_limit == "silence"
+        assert artifact.metadata["timed_out"] is True
+        assert artifact.metadata["timeout_seconds"] == 0.3
+        assert artifact.metadata["timeout_limit"] == "silence"
+        assert [(f.path, f.content) for f in artifact.files] == [("partial.txt", "kept\n")]
+
+    def test_transport_error_without_changes_raises_timeout_with_short_seconds(
+        self, tmp_path
+    ):
+        script = _transport_script(tmp_path, "hang")
+        adapter = OpenCodeCLIAdapter(model="opencode-cli/test", workspace=tmp_path)
+        adapter.silence_timeout_seconds = 30
+        adapter.lost_connection_silence_seconds = 0.3
+        adapter.timeout_seconds = 10
+
+        with pytest.raises(subprocess.TimeoutExpired) as exc_info:
+            adapter._run_subprocess([sys.executable, "-u", str(script)], str(tmp_path))
+
+        assert exc_info.value.silence_halted is True
+        assert exc_info.value.timeout == 0.3
+
+        with patch.object(adapter, "_build_argv", return_value=[sys.executable, "-u", str(script)]), \
+             patch.object(adapter, "_record_binary_provenance"):
+            with pytest.raises(CoderTimeoutError, match="after 0.3s of silence"):
+                adapter.implement(TaskSpec(description="work", constraints=[]))
+        assert adapter.last_timeout_seconds == 0.3
+        assert adapter.last_timeout_limit == "silence"
+
+    def test_later_output_restores_normal_silence_limit(self, tmp_path):
+        script = tmp_path / "recover.py"
+        script.write_text(
+            "import time\n"
+            f"print({_TRANSPORT_LINE!r}, flush=True)\n"
+            'print("RESUMED", flush=True)\n'
+            "time.sleep(0.8)\n"
+        )
+        adapter = OpenCodeCLIAdapter(model="opencode-cli/test", workspace=tmp_path)
+        adapter.silence_timeout_seconds = 5
+        adapter.lost_connection_silence_seconds = 0.3
+        adapter.timeout_seconds = 10
+
+        result = adapter._run_subprocess(
+            [sys.executable, "-u", str(script)], str(tmp_path)
+        )
+
+        assert result.returncode == 0
+        assert "RESUMED" in result.stdout
+
+    def test_configured_silence_below_short_wait_and_lookalikes_keep_normal_limit(
+        self, tmp_path
+    ):
+        script = _transport_script(tmp_path, "hang")
+        lookalike = tmp_path / "lookalike.py"
+        lookalike.write_text(
+            'import sys, time\n'
+            'print(\'{"type": "text", "part": {"text": "Transport: ECONNRESET"}}\', flush=True)\n'
+            'print("Transport: ECONNRESET: socket closed", flush=True)\n'
+            'print(\'{"type": "error", "error": {"message": "WebSocket closed with code 1006"}}\', flush=True)\n'
+            'time.sleep(120)\n'
+        )
+        for target in (script, lookalike):
+            adapter = OpenCodeCLIAdapter(model="opencode-cli/test", workspace=tmp_path)
+            adapter.silence_timeout_seconds = 0.2
+            adapter.lost_connection_silence_seconds = 2.0
+            adapter.timeout_seconds = 10
+            started = time.monotonic()
+            with pytest.raises(subprocess.TimeoutExpired) as exc_info:
+                adapter._run_subprocess([sys.executable, "-u", str(target)], str(tmp_path))
+            assert exc_info.value.timeout == 0.2
+            assert time.monotonic() - started < 1.5
