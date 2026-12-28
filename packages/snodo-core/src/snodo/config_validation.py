@@ -25,6 +25,7 @@ class _CloudConfig(BaseModel):
     api_url: str = "https://api.snodo.dev"
     models_url: str = "https://models.snodo.dev/v1"
     tunnel_api_url: str = "https://app.snodo.dev"
+    config_api_url: str = "https://app.snodo.dev/v1/config"
     sync_enabled: StrictBool = False
     liveness_interval_seconds: int = Field(default=60, ge=1)
     liveness_url: str | None = None

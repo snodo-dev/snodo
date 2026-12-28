@@ -9,11 +9,12 @@ def resolve_cloud_urls(config: dict[str, Any]) -> dict[str, dict[str, str | None
     """Return each cloud URL with its source (own key, base, derived, default, unset).
 
     Custom deployments deliberately do not inherit production-only model,
-    tunnel, or OAuth endpoints unless those endpoints are explicitly configured.
+    tunnel, config, or OAuth endpoints unless those endpoints are explicitly configured.
     """
     from snodo.config import (
         DEFAULT_CLOUD_API_URL,
         DEFAULT_CLOUD_MODELS_URL,
+        DEFAULT_CONFIG_API_URL,
         DEFAULT_CLOUD_OAUTH_METADATA_URL,
         DEFAULT_TUNNEL_API_URL,
         derive_liveness_url,
@@ -55,6 +56,7 @@ def resolve_cloud_urls(config: dict[str, Any]) -> dict[str, dict[str, str | None
 
     models, models_source = custom_sensitive("models_url", DEFAULT_CLOUD_MODELS_URL)
     tunnel, tunnel_source = custom_sensitive("tunnel_api_url", DEFAULT_TUNNEL_API_URL)
+    config_url, config_source = custom_sensitive("config_api_url", DEFAULT_CONFIG_API_URL)
     oauth, oauth_source = custom_sensitive("oauth_metadata_url", DEFAULT_CLOUD_OAUTH_METADATA_URL)
 
     return {
@@ -64,4 +66,5 @@ def resolve_cloud_urls(config: dict[str, Any]) -> dict[str, dict[str, str | None
         "models": {"url": models, "source": models_source},
         "tunnel": {"url": tunnel, "source": tunnel_source},
         "oauth_metadata": {"url": oauth, "source": oauth_source},
+        "config": {"url": config_url, "source": config_source},
     }

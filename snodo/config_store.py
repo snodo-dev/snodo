@@ -32,6 +32,8 @@ CONFIG_SAVE_ERROR = CONFIG_WRITE_ERROR
 
 #: Keep this many newest timestamped config backups beside the config file.
 BACKUP_RETENTION = 5
+#: Fixed label for a backup made before the whole config is replaced.
+KEPT_BACKUP_LABEL = "before-pull"
 _BACKUP_TIMESTAMP_RE = re.compile(r"\.bak-(\d{8}T\d{6}Z)(?:-(\d+))?\Z")
 
 
@@ -193,8 +195,20 @@ def _utc_timestamp() -> str:
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
-def backup_config(config_dir: Path | str | None = None) -> str | None:
-    """Copy an existing config file to a new owner-only timestamped backup."""
+def backup_config(
+    config_dir: Path | str | None = None,
+    kept: bool = False,
+    *,
+    keep: bool | None = None,
+) -> str | None:
+    """Copy an existing config file to a new owner-only timestamped backup.
+
+    Ordinary backups are named like ``config.yml.bak-<UTC time>`` and pruned
+    to the newest five. A ``kept`` backup is named like
+    ``config.yml.before-pull-<UTC time>`` and is never pruned.
+    """
+    if keep is not None:
+        kept = keep
     path = _manager(config_dir).config_path
     try:
         data = path.read_bytes()
@@ -202,7 +216,8 @@ def backup_config(config_dir: Path | str | None = None) -> str | None:
         return None
     except OSError:
         raise ConfigReadError(CONFIG_READ_ERROR) from None
-    base = f"{path.name}.bak-{_utc_timestamp()}"
+    label = KEPT_BACKUP_LABEL if kept else "bak"
+    base = f"{path.name}.{label}-{_utc_timestamp()}"
     name = base
     suffix = 1
     while True:
@@ -227,7 +242,8 @@ def backup_config(config_dir: Path | str | None = None) -> str | None:
             except OSError:
                 pass
             raise ConfigWriteError(CONFIG_BACKUP_ERROR) from None
-        _prune_backups(path)
+        if not kept:
+            _prune_backups(path)
         return name
 
 

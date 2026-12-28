@@ -19,7 +19,7 @@ def test_full_document_and_immutable_result():
     }, running_version="1.0")
     assert result.schema_version == 1
     assert all(getattr(result, key) == value for key, value in urls.items())
-    assert result.cloud_config() == {k: v for k, v in urls.items() if k != "config_api_url"}
+    assert result.cloud_config() == urls
     assert (result.edition, result.version, result.min_client_version) == ("hosted", "2.0", "1.0")
     assert not result.client_is_older
     with pytest.raises(FrozenInstanceError):

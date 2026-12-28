@@ -80,3 +80,4 @@ Snodo design decisions extracted from the development audit log and `.snodo/boot
 | [074](074-plan-detail-event-and-plan-view-library.md) | The plan detail event and the shared plan view library | 2026-12-25 | Fixes #2254; `plan_detail` event at cloud interface 11 and @snodo/plan-view (amends ADR 073) |
 | [075](075-liveness-join-keys-at-interface-12.md) | Liveness join keys at cloud interface 12 | 2026-12-25 | Fixes #2267; liveness join keys at cloud interface 12 (amends ADR 054 and ADR 074) |
 | [076](076-intent-sources.md) | Intent sources | 2026-12-27 | Fixes #2343; `intent_sources` category and optional source block on intent records (amends ADR 060) |
+| [077](077-a-shared-config-is-pulled-by-hand.md) | A shared config is pulled by hand | 2026-12-28 | Fixes #2394; `snodo config pull` replaces the user config after a backup and strict validation (builds on ADR 069 and ADR 046) |
