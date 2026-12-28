@@ -1,31 +1,31 @@
 {
   "tasks": {
     "1.1_config_address_setting": {
-      "status": "in_progress",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "56e9735e7fe79fb8"
     },
     "1.2_shared_config_client": {
-      "status": "in_progress",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b5750a7a1bf76a3c"
     },
     "1.3_compare_pulled_config": {
-      "status": "in_progress",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "15be66a1069cef9d"
     },
     "1.4_backup_that_is_kept": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "528f3a85c23eac9a"
     },
     "1.5_decision_record": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "7fd624e6765ac927"
