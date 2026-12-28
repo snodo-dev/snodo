@@ -1,0 +1,24 @@
+intent: 'Add snodo config pull: fetch a shared user config from the snodo cloud, back
+  up the current config.yml, replace it, keep this computer''s cloud section and integrations
+  file, and ask once before a new command or changed address takes effect.'
+name: config-pull
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_config_address_setting
+  - 1.2_shared_config_client
+  - 1.3_compare_pulled_config
+  - 1.4_backup_that_is_kept
+  - 1.5_decision_record
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_config_pull_command
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
+intent_ref: int_acce1c

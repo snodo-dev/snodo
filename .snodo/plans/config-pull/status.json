@@ -1,0 +1,51 @@
+{
+  "tasks": {
+    "1.1_config_address_setting": {
+      "status": "in_progress",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "56e9735e7fe79fb8"
+    },
+    "1.2_shared_config_client": {
+      "status": "in_progress",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b5750a7a1bf76a3c"
+    },
+    "1.3_compare_pulled_config": {
+      "status": "in_progress",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "15be66a1069cef9d"
+    },
+    "1.4_backup_that_is_kept": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "528f3a85c23eac9a"
+    },
+    "1.5_decision_record": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7fd624e6765ac927"
+    },
+    "2.1_config_pull_command": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e962835e56e01a7b"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fbaf4da3a8cc6147"
+    }
+  },
+  "integration": {
+    "branch": "plan/config-pull/integration",
+    "base_sha": "d8b2b5bb9e0efe3c0640cbbeb7d504e64426191c",
+    "base_branch": "main"
+  }
+}

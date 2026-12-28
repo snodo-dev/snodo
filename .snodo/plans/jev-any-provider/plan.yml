@@ -1,0 +1,21 @@
+intent: 'Let the Jev model selector use any configured provider: model_selection.model
+  names it as provider/model id, and a provider can give an optional decision_url
+  when its Jev address differs from its base_url.'
+intent_ref: int_b3e512
+name: jev-any-provider
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_selection_model_setting
+  - 1.2_decision_address_of_a_provider
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_selector_uses_the_named_provider
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog

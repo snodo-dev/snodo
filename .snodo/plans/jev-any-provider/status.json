@@ -1,0 +1,28 @@
+{
+  "tasks": {
+    "1.1_selection_model_setting": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1071d1ca6c2478f4"
+    },
+    "1.2_decision_address_of_a_provider": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0308e56f13b90a7f"
+    },
+    "2.1_selector_uses_the_named_provider": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cb319c6681f90ba4"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c1bea0574aeed552"
+    }
+  }
+}
