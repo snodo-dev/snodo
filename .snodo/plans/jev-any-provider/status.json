@@ -19,7 +19,7 @@
       "spec_hash": "cb319c6681f90ba4"
     },
     "3.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c1bea0574aeed552"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/jev-any-provider/integration",
-    "base_sha": "94484a021fd676bae1133c8014a7f57a1c7b88db",
+    "base_sha": "41a8acae516f838aca5bfe04dfd159f1c4eab395",
     "base_branch": "main"
   }
 }
