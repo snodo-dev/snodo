@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "1.1_tunnel_accepts_oauth_login": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ffb6fd4bc1500a12"
+    },
+    "1.2_serve_tunnel_spec_doc": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b664241d8c50d3cc"
+    },
+    "2.1_tunnel_credential_tests": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a7497d61754aca0a"
+    },
+    "2.2_no_account_message_assertion": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "565f6d5e6e9ca0ee"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fd825bbd5a913054"
+    }
+  },
+  "integration": {
+    "branch": "plan/tunnel-oauth-credential/integration",
+    "base_sha": "d590e50092317d245949a54c84188bdc7c21a36a",
+    "base_branch": "main"
+  }
+}

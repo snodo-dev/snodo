@@ -1,0 +1,21 @@
+intent: Make snodo serve --tunnel accept an OAuth login (snodo cloud login) as the
+  account credential, the same way the other cloud features do.
+intent_ref: int_7da77d
+name: tunnel-oauth-credential
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_tunnel_accepts_oauth_login
+  - 1.2_serve_tunnel_spec_doc
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_tunnel_credential_tests
+  - 2.2_no_account_message_assertion
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
