@@ -44,6 +44,7 @@ reports the failure and exits with status 1.
 | `snodo config set` | `<key> <value>` |
 | `snodo config get` | `<key>` |
 | `snodo config unset` | `<key>` |
+| `snodo config pull` | `[--named-config <name>]`, `[--out <file>]`, `[--yes]` |
 | `snodo config` (group options) | `--encrypt-provider-keys`, `--notify-test` |
 | `snodo mode show` | `--json` |
 | `snodo mode change` | `<new_mode>` |
@@ -137,7 +138,10 @@ notification targets, in `~/.snodo/config.yml`. `snodo config unset <key>`
 removes any dotted path or whole section that is present in the file, including
 unknown keys left over from an older config, after writing a timestamped
 backup beside the file. It keeps comments, order and line endings. See the
-[configuration reference](configuration.md). `snodo cloud schema --json`
+[configuration reference](configuration.md). `snodo config pull` fetches
+the organisation's default shared config (or `--named-config <name>`) after a
+kept backup, keeping the local `cloud` section and `integrations_file`; see
+[Pulling a shared config](configuration.md#pulling-a-shared-config). `snodo cloud schema --json`
 prints the generated cloud interface schema. `snodo config --notify-test` sends
 a test to every valid notification target, regardless of the delivery strategy.
 `snodo protocol schema --json` prints the generated, versioned JSON Schema for

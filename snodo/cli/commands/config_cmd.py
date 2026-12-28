@@ -12,6 +12,7 @@ import typer
 
 from snodo.config import ConfigManager, ConfigError, DEFAULT_MODEL
 from snodo.config_validation import ConfigKeyError, get_config_value, is_secret_config_key, set_config_value
+from snodo.cli.commands.config_pull_cmd import config_pull as _config_pull
 
 # ---------------------------------------------------------------------------
 # Self-registering Typer app (discovered by snodo/cli/main.py discovery loop)
@@ -20,6 +21,8 @@ from snodo.config_validation import ConfigKeyError, get_config_value, is_secret_
 COMMAND_NAME = "config"
 
 app = typer.Typer(invoke_without_command=True, help="Manage API keys and configuration")
+
+app.command(name="pull")(_config_pull)
 
 
 @app.callback()

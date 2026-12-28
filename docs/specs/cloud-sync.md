@@ -56,7 +56,10 @@ code and verifier go only to the discovered token endpoint; refresh and
 best-effort logout revocation send the refresh token only to the discovered
 token or advertised revocation endpoint. The OAuth access token is presented
 only to `{lease_url}/m` to exchange it for a lease; audit and liveness requests
-use the lease token, not the OAuth token. OAuth and cloud requests identify the
+use the lease token, not the OAuth token. The one other place the sign-in token
+is presented is the read-only shared-config endpoint at `cloud.config_api_url`
+(`GET <address>/<name>` or `GET <address>/default`) used by `snodo config pull`,
+which sends the OAuth access token directly as a Bearer token without a lease. OAuth and cloud requests identify the
 client with `User-Agent: snodo/<version>` and `X-Snodo-Device: <hostname>`.
 Credentials and OAuth flow secrets are not printed, logged, or recorded in
 audit events. OAuth adds no audit event or field.

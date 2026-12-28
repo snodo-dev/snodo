@@ -1,0 +1,344 @@
+"""Tests for `snodo config pull`."""
+
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+from snodo import config_pull
+from snodo.cli.commands import config_pull_cmd
+from snodo.cli.main import main
+from snodo.infrastructure.cloud_config_client import SharedConfig
+
+
+@pytest.fixture
+def config_home(tmp_path, monkeypatch):
+    home = tmp_path / "snodo"
+    home.mkdir()
+    monkeypatch.setenv("SNODO_HOME", str(home))
+    path = home / "config.yml"
+    monkeypatch.setattr(config_pull_cmd, "resolve_cloud_credential", lambda config: ("oauth-token", True))
+    return home, path
+
+
+def _write(path: Path, data) -> str:
+    if isinstance(data, str):
+        text = data
+    else:
+        text = yaml.safe_dump(data, sort_keys=False)
+    path.write_text(text, encoding="utf-8")
+    os.chmod(path, 0o600)
+    return text
+
+
+def _install_fetch(monkeypatch, document, name="default"):
+    calls: list[tuple[str, str, str | None]] = []
+
+    def fake(address, token, name=None):
+        calls.append((address, token, name))
+        return SharedConfig(
+            name=name or "default",
+            is_default=name is None,
+            updated_at="",
+            document=document,
+        )
+
+    monkeypatch.setattr(config_pull_cmd, "fetch_shared_config", fake)
+    return calls
+
+
+def _backups(path: Path) -> list[Path]:
+    return sorted(path.parent.glob(f"{path.name}.before-pull-*"))
+
+
+def _output(capsys) -> str:
+    captured = capsys.readouterr()
+    return captured.out + captured.err
+
+
+def _interactive(monkeypatch, answer):
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt: answer)
+
+
+def test_default_pull_keeps_local_settings_and_creates_kept_backup(config_home, monkeypatch, capsys):
+    home, path = config_home
+    current = {
+        "model": "local-model",
+        "providers": {"old": {"base_url": "https://old.invalid"}},
+        "cloud": {"api_key": "local-cloud-key", "config_api_url": "https://config.invalid"},
+        "integrations_file": "local-integrations.yml",
+    }
+    original = _write(path, current)
+    document = {
+        "model": "shared-model",
+        "providers": {
+            "shared": {"api_key_env": "SNODO_TEST_MISSING_KEY"},
+            "changed": {"base_url": "https://new.invalid"},
+        },
+        "cloud": {"api_key": "remote-key"},
+    }
+    calls = _install_fetch(monkeypatch, document)
+    monkeypatch.delenv("SNODO_TEST_MISSING_KEY", raising=False)
+    _interactive(monkeypatch, "yes")
+
+    assert main(["config", "pull"]) == 0
+
+    result = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert result["model"] == "shared-model"
+    assert result["cloud"] == current["cloud"]
+    assert result["integrations_file"] == "local-integrations.yml"
+    assert result["providers"] == document["providers"]
+    assert calls == [("https://config.invalid", "oauth-token", None)]
+
+    backups = _backups(path)
+    assert len(backups) == 1
+    assert re.fullmatch(r"config\.yml\.before-pull-\d{8}T\d{6}Z(?:-\d+)?", backups[0].name)
+    assert backups[0].read_text(encoding="utf-8") == original
+    assert backups[0].stat().st_mode & 0o777 == 0o600
+    assert path.stat().st_mode & 0o777 == 0o600
+
+    output = capsys.readouterr().out
+    assert backups[0].name in output
+    assert "default" in output
+    assert "SNODO_TEST_MISSING_KEY" in output
+    assert "local-cloud-key" not in output
+
+
+def test_named_pull_fetches_named_config(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    _write(path, {"model": "local"})
+    _install_fetch(monkeypatch, {"model": "named"})
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: False)
+
+    assert main(["config", "pull", "--named-config", "team"]) == 0
+
+    assert yaml.safe_load(path.read_text())["model"] == "named"
+    assert "team" in capsys.readouterr().out
+
+
+def test_invalid_document_prints_paths_and_changes_nothing(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    _write(path, {"model": "local"})
+    original = path.read_bytes()
+    _install_fetch(monkeypatch, {"providers": {"openai": {"bogus": True}}})
+    _interactive(monkeypatch, "yes")
+
+    assert main(["config", "pull"]) == 1
+
+    output = _output(capsys)
+    assert "providers.openai.bogus" in output
+    assert "Hint:" in output
+    assert path.read_bytes() == original
+    assert _backups(path) == []
+
+
+def test_unchanged_config_writes_nothing_not_even_backup(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    local = {"cloud": {"api_key": "local"}, "integrations_file": "mine.yml"}
+    document = {"model": "same", "providers": {"p": {"api_key_env": "SOME_KEY"}}}
+    _write(path, {**document, **local})
+    original = path.read_bytes()
+    _install_fetch(monkeypatch, {**document, "cloud": {"api_key": "remote"}})
+    monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("unexpected question"))
+
+    assert main(["config", "pull"]) == 0
+
+    assert "unchanged" in _output(capsys)
+    assert path.read_bytes() == original
+    assert _backups(path) == []
+
+
+@pytest.mark.parametrize("answer", ["yes", "y", "YeS"])
+def test_yes_answers_accept_changes(config_home, monkeypatch, answer):
+    _home, path = config_home
+    _write(path, {"model": "local"})
+    _install_fetch(monkeypatch, {"providers": {"p": {"base_url": "https://new.invalid"}}})
+    _interactive(monkeypatch, answer)
+
+    assert main(["config", "pull"]) == 0
+    assert yaml.safe_load(path.read_text())["providers"]["p"]["base_url"] == "https://new.invalid"
+    assert len(_backups(path)) == 1
+
+
+@pytest.mark.parametrize("answer", ["no", "n", "", "other"])
+def test_other_answers_change_nothing(config_home, monkeypatch, answer):
+    _home, path = config_home
+    _write(path, {"model": "local"})
+    original = path.read_bytes()
+    _install_fetch(monkeypatch, {"providers": {"p": {"base_url": "https://new.invalid"}}})
+    _interactive(monkeypatch, answer)
+
+    assert main(["config", "pull"]) == 1
+    assert path.read_bytes() == original
+    assert _backups(path) == []
+
+
+def test_no_terminal_refuses_unless_yes(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    _write(path, {"model": "local"})
+    original = path.read_bytes()
+    _install_fetch(monkeypatch, {"providers": {"p": {"base_url": "https://new.invalid"}}})
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: False)
+    monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("unexpected question"))
+
+    assert main(["config", "pull"]) == 1
+    assert "--yes" in _output(capsys)
+    assert path.read_bytes() == original
+    assert _backups(path) == []
+
+    assert main(["config", "pull", "--yes"]) == 0
+    assert yaml.safe_load(path.read_text())["providers"]["p"]["base_url"] == "https://new.invalid"
+    assert len(_backups(path)) == 1
+
+
+def test_out_writes_document_only_without_backup_or_question(config_home, monkeypatch, tmp_path, capsys):
+    _home, path = config_home
+    _write(path, {"model": "local", "cloud": {"api_key": "local-key"}, "integrations_file": "mine.yml"})
+    original = path.read_bytes()
+    target = tmp_path / "pulled.yml"
+    _install_fetch(monkeypatch, {"model": "shared", "providers": {"p": {"api_key_env": "X"}}})
+    monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("unexpected question"))
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: False)
+
+    assert main(["config", "pull", "--out", str(target)]) == 0
+
+    assert yaml.safe_load(target.read_text(encoding="utf-8")) == {
+        "model": "shared",
+        "providers": {"p": {"api_key_env": "X"}},
+    }
+    assert target.stat().st_mode & 0o777 == 0o600
+    assert path.read_bytes() == original
+    assert _backups(path) == []
+    assert str(target) in capsys.readouterr().out
+
+
+def test_out_refuses_existing_file(config_home, monkeypatch, tmp_path, capsys):
+    _home, path = config_home
+    _write(path, {"model": "local"})
+    original = path.read_bytes()
+    target = tmp_path / "existing.yml"
+    target.write_text("old: content\n", encoding="utf-8")
+    _install_fetch(monkeypatch, {"model": "shared"})
+
+    assert main(["config", "pull", "--out", str(target)]) == 1
+
+    assert target.read_text(encoding="utf-8") == "old: content\n"
+    assert path.read_bytes() == original
+    assert _backups(path) == []
+    assert "exists" in _output(capsys)
+
+
+def test_no_sign_in_is_refused_without_fetch(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    _write(path, {"model": "local"})
+    original = path.read_bytes()
+    monkeypatch.setattr(config_pull_cmd, "resolve_cloud_credential", lambda config: (None, False))
+    monkeypatch.setattr(config_pull_cmd, "fetch_shared_config", lambda *a, **k: pytest.fail("unexpected fetch"))
+
+    assert main(["config", "pull"]) == 1
+    assert "snodo cloud login" in _output(capsys)
+    assert path.read_bytes() == original
+
+
+def test_api_key_only_is_not_used(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    secret = "sndo_live_secret_api_key_value"
+    _write(path, {"model": "local", "cloud": {"api_key": secret}})
+    original = path.read_bytes()
+    monkeypatch.setattr(config_pull_cmd, "resolve_cloud_credential", lambda config: (secret, False))
+    monkeypatch.setattr(config_pull_cmd, "fetch_shared_config", lambda *a, **k: pytest.fail("unexpected fetch"))
+
+    assert main(["config", "pull"]) == 1
+    output = _output(capsys)
+    assert "snodo cloud login" in output
+    assert secret not in output
+    assert path.read_bytes() == original
+
+
+def test_no_config_address_names_discover_and_option(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    _write(path, {"model": "local", "cloud": {"base_url": "https://api.custom.invalid"}})
+    original = path.read_bytes()
+    monkeypatch.setattr(config_pull_cmd, "fetch_shared_config", lambda *a, **k: pytest.fail("unexpected fetch"))
+
+    assert main(["config", "pull"]) == 1
+    output = _output(capsys)
+    assert "snodo cloud discover <url>" in output
+    assert "--config-api-url" in output
+    assert path.read_bytes() == original
+
+
+def test_missing_keys_are_listed_by_name(config_home, monkeypatch, tmp_path, capsys):
+    _home, path = config_home
+    _write(path, {"model": "local"})
+    keys = tmp_path / "keys"
+    keys.mkdir()
+    monkeypatch.setattr(config_pull, "provider_file", lambda name: keys / f"{name}.key")
+    monkeypatch.delenv("MISSING_ENV_KEY", raising=False)
+    document = {
+        "providers": {
+            "a": {"api_key_env": "MISSING_ENV_KEY"},
+            "b": {"api_key": "@keys/missingfile.key"},
+        }
+    }
+    _install_fetch(monkeypatch, document)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: False)
+
+    assert main(["config", "pull", "--yes"]) == 0
+    output = capsys.readouterr().out
+    assert "MISSING_ENV_KEY" in output
+    assert "missingfile" in output
+
+
+def test_literal_key_in_old_file_is_named_by_provider_only(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    secret = "sk-old-literal-secret-value"
+    _write(
+        path,
+        {
+            "model": "local",
+            "providers": {"openai": {"api_key": secret}},
+        },
+    )
+    document = {"providers": {"openai": {"api_key_env": "OPENAI_API_KEY"}}}
+    _install_fetch(monkeypatch, document)
+    _interactive(monkeypatch, "yes")
+
+    assert main(["config", "pull"]) == 0
+    output = _output(capsys)
+    assert secret not in output
+    assert "openai" in output
+    assert "backup" in output and "holds" in output
+    backups = _backups(path)
+    assert len(backups) == 1
+    assert secret in backups[0].read_text(encoding="utf-8")
+    assert secret not in path.read_text(encoding="utf-8")
+
+
+def test_config_changed_during_question_refuses_write(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    _write(path, {"model": "local"})
+    _install_fetch(monkeypatch, {"providers": {"p": {"base_url": "https://new.invalid"}}})
+    changed = "model: changed-externally\n"
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+
+    def answer(prompt):
+        path.write_text(changed, encoding="utf-8")
+        return "yes"
+
+    monkeypatch.setattr("builtins.input", answer)
+
+    assert main(["config", "pull"]) == 1
+    assert path.read_text(encoding="utf-8") == changed
+    assert "changed on disk" in _output(capsys)

@@ -43,6 +43,30 @@ omitted. `snodo config show` redacts configured credentials and notification
 destinations. The config file is saved with owner-only (`0600`) permissions.
 Saving through Snodo rewrites YAML, so comments in the file are not preserved.
 
+## Pulling a shared config
+
+`snodo config pull` fetches the organisation's default shared config from the
+snodo cloud and replaces `~/.snodo/config.yml` after keeping a backup. Use
+`snodo config pull --named-config <name>` to fetch a named config instead. A
+pull uses the cloud sign-in (`snodo cloud login`), not a cloud API key.
+
+The pull replaces the whole config file, so local edits and comments live only
+in the backup. The local `cloud` section and `integrations_file` are kept
+because they belong to this computer and its sign-in; `integrations.yml` is not
+touched. Before replacing the file, Snodo saves the old bytes as
+`~/.snodo/config.yml.before-pull-<UTC time>`. This kept backup is never pruned
+by Snodo. An invalid pulled config or a failed backup leaves `config.yml`
+unchanged.
+
+A shared config is data from another person. When it adds or changes a
+command, address or key source, Snodo lists those changes and asks once,
+defaulting to No (`[y/N]`); anything other than yes writes nothing. Without a
+terminal the pull refuses unless `--yes` is given. `snodo config pull --out
+<file>` writes the validated config to a new file with mode `0600`, leaves
+`config.yml` alone, asks nothing, makes no backup, and refuses to overwrite an
+existing file. A pull never reads, moves or changes key files or the keychain;
+it lists missing key files and environment variables by name.
+
 ## Reference configurations
 
 These complete `~/.snodo/config.yml` examples start with a small setup and build toward more specific model, notification, and cloud choices. Provider credentials and destinations use environment-variable references or unmistakably fake example values; replace the variable names with your own environment setup.
