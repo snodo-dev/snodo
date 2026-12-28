@@ -19,7 +19,7 @@
       "spec_hash": "e9b44b891568b366"
     },
     "2.1_pull_says_what_it_did_not_check": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "51d4b09dfc4adbb3"
@@ -31,7 +31,7 @@
       "spec_hash": "3386fe911a3621eb"
     },
     "2.2_jev_refusal_says_why": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3cb05629da371aeb"
@@ -39,7 +39,7 @@
   },
   "integration": {
     "branch": "plan/config-set-and-pull-fixes/integration",
-    "base_sha": "045cae5abb51d9947154714e25dc372e39a16246",
+    "base_sha": "caffb57cce1892ee20f1fc0e146b8cc5bebdc27a",
     "base_branch": "main"
   }
 }
