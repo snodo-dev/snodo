@@ -15,10 +15,9 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Providers with `api_key_ref` are listed by `snodo models` and their keys are redacted from comparison errors. Fixes #2385.
 - `snodo config set` names the setting that makes the file invalid. Fixes #2384.
 - `snodo config unset` removes a setting or section. Fixes #2388.
-- The provider docs show how to keep a key in the macOS Keychain. Fixes #2386.
+- The provider docs show how to keep a key in the macOS Keychain. Fixes #2386, #2389.
 - `snodo config remove` keeps `config.yml` valid when the provider has other settings, such as a base URL.
 - When OpenCode loses its connection to the model, a coder run now moves on after about a minute of silence, down from ten minutes. Fixes #2382, #2383.
-- The changelog records the config and audit log fixes. Fixes #2389.
 
 ## [0.41.2] — 2026-12-28
 
