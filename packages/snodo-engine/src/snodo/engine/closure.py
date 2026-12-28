@@ -89,6 +89,8 @@ def _make_initial_state(task_dict: dict, mode: str) -> dict:
             "depth": task_dict.get("depth", 0),
             "flow_type": task_dict.get("flow_type"),
             "wave_id": task_dict.get("wave_id"),
+            "plan_name": task_dict.get("plan_name"),
+            "plan_wave": task_dict.get("plan_wave"),
         },
         "current_mode": mode,
         "iteration": 0,

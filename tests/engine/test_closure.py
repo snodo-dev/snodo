@@ -214,3 +214,24 @@ class TestOverDeepSiblingDoesNotSkipOthers:
         ]
         _, tree, _ = self._run(spawned)
         assert tree.outcome == "recovery_exhausted"
+
+
+class TestInitialStatePlanIdentity:
+    def test_initial_state_keeps_plan_name_and_plan_wave(self):
+        """The initial state keeps the task's plan name and wave."""
+        from snodo.engine.closure import _make_initial_state
+
+        task = {**ROOT_TASK, "plan_name": "ship", "plan_wave": "w_plan_1"}
+        state = _make_initial_state(task, "producer")
+
+        assert state["task"]["plan_name"] == "ship"
+        assert state["task"]["plan_wave"] == "w_plan_1"
+
+    def test_initial_state_without_plan_has_no_plan_identity(self):
+        """A task outside a plan carries no plan identity."""
+        from snodo.engine.closure import _make_initial_state
+
+        state = _make_initial_state(ROOT_TASK, "producer")
+
+        assert state["task"]["plan_name"] is None
+        assert state["task"]["plan_wave"] is None
