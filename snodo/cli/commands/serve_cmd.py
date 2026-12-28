@@ -253,8 +253,11 @@ def _run_server(args, protocol) -> int:
 
     from snodo.cli.commands.serve_ws_auth import configure_tunnel_auth
 
+    tunnel_auth_config = configure_tunnel_auth(project_root, _load_tunnel_config)
+    if tunnel_auth_config == 1:
+        return 1
     (tunnel_config, tunnel_hostname, ws_tunnel, ws_public_hostname, ws_hosts,
-     tunnel_auth, oauth_enabled, access_verifier, extra_kwargs) = configure_tunnel_auth(project_root, _load_tunnel_config)
+     tunnel_auth, oauth_enabled, access_verifier, extra_kwargs) = tunnel_auth_config
 
     verbose = bool(getattr(args, "verbose", False))
     if verbose:

@@ -374,6 +374,7 @@ def test_ws_public_hostname_is_allowed_and_registered(monkeypatch):
         "public_hostname": "public-pub.snodo.dev",
     })
     monkeypatch.setattr(serve_cmd, "_choose_serve_port", lambda _: 8080)
+    monkeypatch.setattr("snodo.infrastructure.jwks.JwksClient.fetch", lambda _: True)
     monkeypatch.setattr("snodo.infrastructure.cloud_liveness.install", lambda: None)
     monkeypatch.setattr("snodo.infrastructure.cloud_liveness.uninstall", lambda: None)
     recorded = {}
@@ -414,6 +415,7 @@ def test_ws_without_public_hostname_keeps_private_host_allowlist(monkeypatch):
         "hostname": "private-ws.snodo.dev", "transport": "ws",
     })
     monkeypatch.setattr(serve_cmd, "_choose_serve_port", lambda _: 8080)
+    monkeypatch.setattr("snodo.infrastructure.jwks.JwksClient.fetch", lambda _: True)
     monkeypatch.setattr("snodo.infrastructure.cloud_liveness.install", lambda: None)
     monkeypatch.setattr("snodo.infrastructure.cloud_liveness.uninstall", lambda: None)
     recorded = {}
@@ -439,3 +441,26 @@ def test_ws_without_public_hostname_keeps_private_host_allowlist(monkeypatch):
         "https://private-ws.snodo.dev",
     ]
     assert recorded["public_hostname"] is None
+
+def test_serve_stops_with_error_when_signin_keys_cannot_load(monkeypatch, capsys):
+    from types import SimpleNamespace
+
+    server = MagicMock()
+    server.get_tools.return_value = []
+    mcp = MagicMock()
+    protocol = SimpleNamespace(protocol_id="test", get_mode=lambda _: True)
+    monkeypatch.setattr("snodo.mcp.server.ProtocolMCPServer", lambda **_: server)
+    monkeypatch.setattr("snodo.mcp.transport.build_fastmcp_server", lambda *_a, **_k: mcp)
+    monkeypatch.setattr(serve_cmd, "_derive_project_root", lambda _: "/project")
+    monkeypatch.setattr(serve_cmd, "_load_tunnel_config", lambda _: {
+        "hostname": "private-ws.snodo.dev", "transport": "ws", "org_id": "org-1",
+    })
+    monkeypatch.setattr("snodo.infrastructure.jwks.JwksClient.fetch", lambda _: False)
+
+    status = serve_cmd._run_server(SimpleNamespace(
+        protocol="protocol.yml", mode=None, transport="streamable-http", port=8080,
+    ), protocol)
+
+    assert status == 1
+    assert "Error: OAuth 2.1 required for managed tunnels; could not load JWKS" in capsys.readouterr().err
+    assert not mcp.run.called
