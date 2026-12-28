@@ -1,0 +1,45 @@
+{
+  "tasks": {
+    "1.1_config_set_model_selection": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5df3a58f6d570f45"
+    },
+    "1.2_pull_hides_address_passwords": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "701378b2f7f79438"
+    },
+    "1.3_first_run_with_a_shared_config": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e9b44b891568b366"
+    },
+    "2.1_pull_says_what_it_did_not_check": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "51d4b09dfc4adbb3"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3386fe911a3621eb"
+    },
+    "2.2_jev_refusal_says_why": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3cb05629da371aeb"
+    }
+  },
+  "integration": {
+    "branch": "plan/config-set-and-pull-fixes/integration",
+    "base_sha": "045cae5abb51d9947154714e25dc372e39a16246",
+    "base_branch": "main"
+  }
+}

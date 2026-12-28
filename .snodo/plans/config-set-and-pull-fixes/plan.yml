@@ -1,0 +1,23 @@
+intent: Model selection can be set from the command line, and config pull prints no
+  password, says which keys it did not check and which providers it drops, with the
+  first run documented.
+intent_ref: int_170a2d
+name: config-set-and-pull-fixes
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_config_set_model_selection
+  - 1.2_pull_hides_address_passwords
+  - 1.3_first_run_with_a_shared_config
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_pull_says_what_it_did_not_check
+  - 2.2_jev_refusal_says_why
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
