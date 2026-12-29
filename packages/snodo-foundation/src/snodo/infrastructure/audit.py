@@ -42,7 +42,7 @@ _LOCAL_EVENT_DATA_KEYS: dict[str, tuple[str, ...]] = {
     "recon_completed": (
         "recon_id", "status", "succeeded_agents", "failed_agents",
         "duration", "completed_at", "summary",
-        "usage",
+        "usage", "answers",
     ),
     "intent_recorded": ("intent_id", "issue", "supersedes"),
     "retry_worktree_continued": (
