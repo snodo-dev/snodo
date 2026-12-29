@@ -1,0 +1,25 @@
+intent: When a first task does not go well, snodo start says in plain words what failed,
+  and a check's message is never mixed up with house rules.
+intent_ref: int_4f993f
+name: a-first-failure-reads-clearly
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_numbers_are_not_criteria
+  - 1.2_the_trust_answer_is_kept
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_a_failed_step_is_marked
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_the_screen_tells_good_from_bad
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog

@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "1.1_numbers_are_not_criteria": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0da22c4571c072ad"
+    },
+    "1.2_the_trust_answer_is_kept": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "622ac218dfe07566"
+    },
+    "2.1_a_failed_step_is_marked": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0bf27a45015eb6ca"
+    },
+    "3.1_the_screen_tells_good_from_bad": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f1d5869a0f511c77"
+    },
+    "4.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "18123f7e70c031ae"
+    }
+  },
+  "integration": {
+    "branch": "plan/a-first-failure-reads-clearly/integration",
+    "base_sha": "908df7beaa4e7741a493f5a3b308bdabbf7779c8",
+    "base_branch": "main"
+  }
+}
