@@ -248,14 +248,29 @@ class _LineStream:
 def sign_in(
     on_line: Callable[[str], None] | None = None,
     *,
-    no_browser: bool = False,
+    no_browser: bool | None = None,
 ) -> SignInResult:
     """Start the existing cloud sign-in and report whether it worked.
 
-    Output lines are handed to *on_line* while the sign-in waits. Without a
-    callback nothing is printed; the returned data never contains a token.
+    When *no_browser* is not given, the side with the pasted code is used if
+    no browser can be opened here. Output lines are handed to *on_line* while
+    the sign-in waits. Without a callback nothing is printed; the returned
+    data never contains a token.
     """
-    from snodo.cli.commands.cloud_cmd import cloud_login_command
+    from snodo.cli.commands.cloud_cmd import (
+        NO_BROWSER_NOTICE,
+        can_open_browser,
+        cloud_login_command,
+    )
+
+    effective_no_browser = no_browser
+    announce_headless = False
+    if effective_no_browser is None:
+        if can_open_browser():
+            effective_no_browser = False
+        else:
+            effective_no_browser = True
+            announce_headless = True
 
     lines: list[str] = []
 
@@ -272,7 +287,9 @@ def sign_in(
     err = _LineStream(emit)
     try:
         with redirect_stdout(out), redirect_stderr(err):
-            code = cloud_login_command(no_browser=no_browser)
+            if announce_headless:
+                print(NO_BROWSER_NOTICE)
+            code = cloud_login_command(no_browser=bool(effective_no_browser))
     except KeyboardInterrupt:
         out.finish()
         err.finish()

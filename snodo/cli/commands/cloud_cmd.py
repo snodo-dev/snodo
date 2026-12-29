@@ -4,7 +4,10 @@ FILE: snodo/cli/commands/cloud_cmd.py
 """
 
 import base64
+import inspect
 import json
+import os
+import platform
 import sys
 import time
 from datetime import datetime, timezone
@@ -211,12 +214,79 @@ def cloud_connect_command(api_key: str) -> int:
     return 0
 
 
+NO_BROWSER_NOTICE = "No browser can be opened here; using the pasted-code sign-in."
+
+
+def can_open_browser() -> bool:
+    """Return whether a browser can likely be opened from this machine.
+
+    An ssh session, or Linux without a display, cannot open one.
+    """
+    if any(
+        os.environ.get(name)
+        for name in ("SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY")
+    ):
+        return False
+    is_linux = sys.platform.startswith("linux") or platform.system().lower() == "linux"
+    if is_linux and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        return False
+    return True
+
+
+def _show_auth_url(url: str) -> None:
+    print(url, flush=True)
+
+
+def _read_pasted_code(prompt_text: str) -> str:
+    text = str(prompt_text)
+    question = text.rstrip()
+    if question:
+        print(question, flush=True)
+    if getattr(input, "__module__", "") == "builtins" and getattr(input, "__name__", "") == "input":
+        return input()
+    return input(text)
+
+
+def _pasted_receiver_kwargs(receive, redirect_uri: str) -> dict[str, object]:
+    kwargs: dict[str, object] = {"redirect_uri": redirect_uri}
+    try:
+        parameters = inspect.signature(receive).parameters
+    except (TypeError, ValueError):
+        return kwargs
+    if any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in parameters.values()
+    ):
+        kwargs["print_url"] = _show_auth_url
+        kwargs["prompt"] = _read_pasted_code
+        return kwargs
+    if "print_url" in parameters:
+        kwargs["print_url"] = _show_auth_url
+    if "prompt" in parameters:
+        kwargs["prompt"] = _read_pasted_code
+    return kwargs
+
+
 def cloud_login_command(*, no_browser: bool = False) -> int:
     """Complete the public-client OAuth flow and enable cloud sync."""
     from snodo.config import ConfigManager
     from snodo.infrastructure.cloud_oauth_client import CloudOAuthClient, CloudOAuthError, oauth_state, pkce_verifier
     from snodo.infrastructure.cloud_oauth_loopback import CloudOAuthLoopbackError, receive_authorization_code, receive_pasted_authorization_code
     from snodo.infrastructure.cloud_oauth_store import CloudOAuthState, load_oauth_state, save_oauth_state
+
+    use_pasted = bool(no_browser)
+    if not use_pasted and not can_open_browser():
+        use_pasted = True
+        print(NO_BROWSER_NOTICE)
+
+    sensitive: list[str] = []
+
+    def safe_reason(error: Exception) -> str:
+        text = str(error)
+        for secret in sensitive:
+            if isinstance(secret, str) and secret:
+                text = text.replace(secret, "[redacted]")
+        return text[:200]
 
     try:
         mgr = ConfigManager()
@@ -230,31 +300,39 @@ def cloud_login_command(*, no_browser: bool = False) -> int:
         client.discover()
         client_name = client.client_name
         client_id = previous.client_id
-        newly_registered = client_id is None or previous.registered_client_name != client_name or (no_browser and not previous.supports_code_redirect)
+        newly_registered = client_id is None or previous.registered_client_name != client_name or (use_pasted and not previous.supports_code_redirect)
         if newly_registered:
             client_id = client.register_client()
         verifier = pkce_verifier()
+        sensitive.append(verifier)
         state = oauth_state()
         def auth_url(redirect_uri: str) -> str:
             return client.authorization_url(client_id, redirect_uri, verifier, state)
 
-        if no_browser:
+        if use_pasted:
             redirect_uri = client.code_redirect_uri()
             code, actual_redirect_uri = receive_pasted_authorization_code(
-                auth_url(redirect_uri), state, redirect_uri=redirect_uri,
+                auth_url(redirect_uri),
+                state,
+                **_pasted_receiver_kwargs(receive_pasted_authorization_code, redirect_uri),
             )
         else:
             code, actual_redirect_uri = receive_authorization_code(auth_url, state)
+        sensitive.append(code)
         tokens = client.exchange_code(client_id, code, actual_redirect_uri, verifier)
+        refresh_token = tokens.get("refresh_token")
+        if isinstance(refresh_token, str) and refresh_token:
+            sensitive.append(refresh_token)
         access_token = tokens.get("access_token")
         if not isinstance(access_token, str) or not access_token:
             raise CloudOAuthError("OAuth token response did not include an access token")
+        sensitive.append(access_token)
         expires_in = tokens.get("expires_in")
         expires_at = time.time() + expires_in if isinstance(expires_in, (int, float)) and not isinstance(expires_in, bool) else None
         save_oauth_state(CloudOAuthState(
             client_id=client_id,
             access_token=access_token,
-            refresh_token=tokens.get("refresh_token") if isinstance(tokens.get("refresh_token"), str) else None,
+            refresh_token=refresh_token if isinstance(refresh_token, str) else None,
             expires_at=expires_at,
             scope=tokens.get("scope") if isinstance(tokens.get("scope"), str) else None,
             registered_client_name=client_name,
@@ -267,6 +345,9 @@ def cloud_login_command(*, no_browser: bool = False) -> int:
         if cloud.get("api_key"):
             print("OAuth is now in use. Run `snodo cloud connect <api_key>` to switch back to API-key authentication.")
         return 0
+    except KeyboardInterrupt:
+        print("Cloud sign-in was cancelled.", file=sys.stderr)
+        return 1
     except CloudOAuthLoopbackError as err:
         text = str(err).lower()
         if "timed out" in text:
@@ -277,7 +358,7 @@ def cloud_login_command(*, no_browser: bool = False) -> int:
             print("Cloud sign-in code state did not match. Copy the complete code#state value and try again.", file=sys.stderr)
         else:
             print("Cloud sign-in failed. Run `snodo cloud login` to try again.", file=sys.stderr)
-        print(f"Reason: {str(err)[:200]}", file=sys.stderr)
+        print(f"Reason: {safe_reason(err)}", file=sys.stderr)
         return 1
     except Exception as err:
         reason = str(err).lower()
@@ -288,7 +369,7 @@ def cloud_login_command(*, no_browser: bool = False) -> int:
         else:
             print("Cloud sign-in failed. Check your connection and try `snodo cloud login` again.", file=sys.stderr)
         if isinstance(err, CloudOAuthError):
-            print(f"Reason: {str(err)[:200]}", file=sys.stderr)
+            print(f"Reason: {safe_reason(err)}", file=sys.stderr)
         return 1
 
 

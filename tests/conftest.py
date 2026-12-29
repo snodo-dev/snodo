@@ -49,6 +49,14 @@ def disable_wave_for_non_spinner_tests(monkeypatch, request):
         monkeypatch.setenv("SNODO_NO_SPINNER", "1")
 
 
+@pytest.fixture(autouse=True)
+def normalize_browser_environment(monkeypatch):
+    """Give every test the same browser surroundings regardless of the machine."""
+    for name in ("SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("DISPLAY", ":0")
+
+
 def _head_state(repo_root: Path) -> tuple:
     """Return (branch, commit) of *repo_root*'s HEAD."""
     branch = subprocess.run(

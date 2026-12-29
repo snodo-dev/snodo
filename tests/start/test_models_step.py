@@ -787,3 +787,191 @@ def test_model_result_types_have_no_second_names():
     assert result.lines == ("coder answered.",)
     assert not hasattr(result, "sentences")
 
+
+
+def _install_fake_oauth(monkeypatch, *, pasted):
+    from snodo.infrastructure.cloud_oauth_client import CloudOAuthClient
+    from snodo.infrastructure.cloud_oauth_store import load_oauth_state
+
+    for name in (
+        "SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY",
+        "DISPLAY", "WAYLAND_DISPLAY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    origin = "https://mcp-auth.snodo.dev"
+    state = "state-value"
+    access_token = "access-secret-token"
+    refresh_token = "refresh-secret-token"
+    verifier = "verifier-secret"
+    manager = SimpleNamespace(
+        values=[],
+        load=lambda: {"cloud": {"oauth_metadata_url": f"{origin}/metadata"}},
+        set_value=lambda path, value: manager.values.append((path, value)),
+    )
+    monkeypatch.setattr("snodo.config.ConfigManager", lambda: manager)
+    metadata = {
+        "issuer": origin,
+        "authorization_endpoint": f"{origin}/oauth/authorize",
+        "token_endpoint": f"{origin}/oauth/token",
+        "registration_endpoint": f"{origin}/oauth/register",
+        "jwks_uri": f"{origin}/jwks",
+    }
+    monkeypatch.setattr(
+        CloudOAuthClient, "_json_request", lambda self, *args, **kwargs: metadata,
+    )
+    monkeypatch.setattr(CloudOAuthClient, "register_client", lambda self: "client-id")
+    exchanges = []
+
+    def exchange(self, client_id, code, redirect_uri, chosen_verifier):
+        exchanges.append((client_id, code, redirect_uri, chosen_verifier))
+        return {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "expires_in": 3600,
+        }
+
+    monkeypatch.setattr(CloudOAuthClient, "exchange_code", exchange)
+    monkeypatch.setattr(
+        "snodo.infrastructure.cloud_oauth_client.oauth_state", lambda: state,
+    )
+    monkeypatch.setattr(
+        "snodo.infrastructure.cloud_oauth_client.pkce_verifier", lambda: verifier,
+    )
+    prompts = []
+
+    def fake_input(prompt):
+        prompts.append(prompt)
+        if isinstance(pasted, BaseException):
+            raise pasted
+        return pasted
+
+    monkeypatch.setattr("builtins.input", fake_input)
+    return SimpleNamespace(
+        exchanges=exchanges,
+        prompts=prompts,
+        access_token=access_token,
+        refresh_token=refresh_token,
+        verifier=verifier,
+        state=state,
+        origin=origin,
+        manager=manager,
+        load_oauth_state=load_oauth_state,
+    )
+
+
+def test_sign_in_in_ssh_uses_pasted_code_and_shows_link_and_question(
+    env, monkeypatch, capsys,
+):
+    oauth = _install_fake_oauth(
+        monkeypatch, pasted="auth-code#state-value",
+    )
+    monkeypatch.setenv("SSH_CONNECTION", "198.51.100.1 12345 203.0.113.1 22")
+    seen = []
+
+    result = sign_in(seen.append)
+
+    assert result.ok is True
+    assert result.signed_in is True
+    assert result.cancelled is False
+    assert any(
+        line.startswith(f"{oauth.origin}/oauth/authorize?") for line in seen
+    )
+    assert any("Paste the code shown in your browser" in line for line in seen)
+    assert any("No browser" in line for line in seen)
+    assert oauth.prompts == ["Paste the code shown in your browser: "]
+    assert oauth.exchanges[0][1] == "auth-code"
+    assert oauth.exchanges[0][2] == f"{oauth.origin}/cli/code"
+    assert oauth.exchanges[0][3] == oauth.verifier
+    assert oauth.load_oauth_state().access_token == oauth.access_token
+    for text in (*seen, repr(result), result.message):
+        assert "auth-code" not in text
+        assert oauth.access_token not in text
+        assert oauth.refresh_token not in text
+        assert oauth.verifier not in text
+    assert capsys.readouterr() == ("", "")
+
+
+def test_sign_in_linux_without_display_uses_pasted_code(env, monkeypatch, capsys):
+    oauth = _install_fake_oauth(
+        monkeypatch, pasted="auth-code#state-value",
+    )
+    monkeypatch.setattr(sys, "platform", "linux")
+    seen = []
+
+    result = sign_in(seen.append)
+
+    assert result.ok is True
+    assert any("No browser" in line for line in seen)
+    assert any("Paste the code shown in your browser" in line for line in seen)
+    assert oauth.exchanges[0][1] == "auth-code"
+    assert capsys.readouterr() == ("", "")
+
+
+def test_sign_in_with_browser_stays_unchanged(env, monkeypatch, capsys):
+    from snodo.cli.commands import cloud_cmd
+
+    calls = []
+
+    def fake_login(*, no_browser=False):
+        calls.append(no_browser)
+        print("Open https://sign-in.example.test/start")
+        return 0
+
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", fake_login)
+    monkeypatch.delenv("SSH_CONNECTION", raising=False)
+    monkeypatch.delenv("SSH_CLIENT", raising=False)
+    monkeypatch.delenv("SSH_TTY", raising=False)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    seen = []
+
+    result = sign_in(seen.append)
+
+    assert result.ok is True
+    assert calls == [False]
+    assert "No browser" not in "\n".join(seen)
+    assert "Open https://sign-in.example.test/start" in seen
+    assert capsys.readouterr() == ("", "")
+
+
+def test_sign_in_wrong_pasted_state_hides_code_and_stores_nothing(
+    env, monkeypatch, capsys,
+):
+    oauth = _install_fake_oauth(
+        monkeypatch, pasted="auth-code#wrong-state",
+    )
+    monkeypatch.setenv("SSH_CONNECTION", "198.51.100.1 12345 203.0.113.1 22")
+    seen = []
+
+    result = sign_in(seen.append)
+
+    assert result.ok is False
+    assert result.signed_in is False
+    assert any("state did not match" in line.lower() for line in seen)
+    assert oauth.exchanges == []
+    assert oauth.load_oauth_state().access_token is None
+    for text in (*seen, repr(result), result.message):
+        assert "auth-code" not in text
+        assert oauth.access_token not in text
+        assert oauth.refresh_token not in text
+    assert capsys.readouterr() == ("", "")
+
+
+def test_sign_in_keyboard_interrupt_at_question_is_cancelled(
+    env, monkeypatch, capsys,
+):
+    oauth = _install_fake_oauth(monkeypatch, pasted=KeyboardInterrupt())
+    monkeypatch.setenv("SSH_CONNECTION", "198.51.100.1 12345 203.0.113.1 22")
+    seen = []
+
+    result = sign_in(seen.append)
+
+    assert result.ok is False
+    assert result.signed_in is False
+    assert result.cancelled is True
+    assert "cancelled" in result.message.lower()
+    assert oauth.exchanges == []
+    assert oauth.load_oauth_state().access_token is None
+    for text in (*seen, repr(result), result.message):
+        assert oauth.access_token not in text
+        assert oauth.refresh_token not in text
+    assert capsys.readouterr() == ("", "")
