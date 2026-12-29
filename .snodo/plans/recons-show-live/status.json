@@ -7,10 +7,10 @@
       "spec_hash": "c2d1e16e2654babd"
     },
     "2.1_recon_live_without_session": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "04ea53b8549bdcd9"
+      "spec_hash": "ab50ec61852d031a"
     },
     "3.1_changelog": {
       "status": "pending",
@@ -21,7 +21,7 @@
   },
   "integration": {
     "branch": "plan/recons-show-live/integration",
-    "base_sha": "47aa26501c5b4cc02180e577d8758846291926d6",
+    "base_sha": "bb2151e495954251556c39ce9e98fd892be1f66d",
     "base_branch": "main"
   }
 }
