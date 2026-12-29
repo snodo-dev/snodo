@@ -36,6 +36,7 @@ reports the failure and exits with status 1.
 | Command | Arguments and options |
 |---|---|
 | `snodo init` | `--template`/`-t`, `--force`/`-f`, `--mode`/`-m`, `--project-id`, `--force-keygen`, `--yes`/`-y`, `--no-input`, `--test-command`/`-c`, `--delivery` |
+| `snodo start` | `--again`, `--json` |
 | `snodo config show` | — |
 | `snodo config add` | `<provider> [key]`, `--ref env:NAME\|command:COMMAND` (choose key or reference) |
 | `snodo config remove` | `<provider>` |

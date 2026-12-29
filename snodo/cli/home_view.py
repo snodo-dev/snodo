@@ -16,16 +16,38 @@ def render_home_view(*, color: bool = False) -> str:
         try:
             Repo(str(Path.cwd()), search_parent_directories=True)
         except (InvalidGitRepositoryError, NoSuchPathError):
-            lines = ["Snodo · outside a project", "", "Next step:", "  cd into a git repository"]
+            lines = [
+                "Snodo · outside a project",
+                "",
+                "Next step:",
+                "  snodo start",
+                "  or cd into a git repository",
+            ]
         else:
-            lines = ["Snodo · repository", "", "! Snodo   project not initialized", "", "Next step:", "  snodo init"]
+            lines = [
+                "Snodo · repository",
+                "",
+                "! Snodo   project not initialized",
+                "",
+                "Next step:",
+                "  snodo start",
+                "  or set it up by hand: snodo init",
+            ]
         return _finish(lines, color)
 
     project_root = Path(root)
     protocol_path = project_root / ".snodo" / "protocol.yml"
     protocol = load_protocol(protocol_path)
     if protocol is None:
-        lines = [f"Snodo · {project_root.name}", "", "! protocol   could not load .snodo/protocol.yml", "", "Next step:", "  snodo ready"]
+        lines = [
+            f"Snodo · {project_root.name}",
+            "",
+            "! protocol   could not load .snodo/protocol.yml",
+            "",
+            "Next step:",
+            "  snodo start",
+            "  or check the protocol: snodo ready",
+        ]
         return _finish(lines, color)
 
     mode_id = getattr(protocol, "initial_mode", None) or "unknown"
