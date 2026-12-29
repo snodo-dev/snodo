@@ -1,0 +1,19 @@
+intent: A plan that has delivered nothing never shows "in main", and a plan whose
+  last attempt has ended never shows as still running.
+intent_ref: int_4c5ae1
+name: a-stopped-plan-looks-stopped
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_nothing_delivered_is_not_in_main
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_only_the_last_attempt_can_be_running
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog

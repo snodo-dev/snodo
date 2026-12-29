@@ -1,0 +1,27 @@
+{
+  "tasks": {
+    "1.1_nothing_delivered_is_not_in_main": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "11dd017ca6352ddc"
+    },
+    "2.1_only_the_last_attempt_can_be_running": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "95c45088d2d58ab5"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "947a1c2a87251c76"
+    }
+  },
+  "integration": {
+    "branch": "plan/a-stopped-plan-looks-stopped/integration",
+    "base_sha": "ae917ef9fdf91071b21b521e60a0be40ff735cb0",
+    "base_branch": "main"
+  }
+}
