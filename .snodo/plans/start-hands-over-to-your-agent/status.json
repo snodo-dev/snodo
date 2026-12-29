@@ -1,0 +1,57 @@
+{
+  "tasks": {
+    "1.1_the_decision_says_who_dispatches": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d68d1be2804f092a"
+    },
+    "1.2_connect_the_agents": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ffed09cc3f006169"
+    },
+    "1.3_the_dashboard_can_be_opened_by_the_guide": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "07aa6272814b6e32"
+    },
+    "2.1_the_last_two_steps": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0404ed8bf0a53550"
+    },
+    "3.1_docs_for_the_handover": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a74c646627431f0a"
+    },
+    "3.2_no_code_for_a_task_of_the_guide": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "bb87605af88cb386"
+    },
+    "4.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1538a972c1263313"
+    },
+    "3.3_house_rules_know_the_tests": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c38e77fa3c7c1957"
+    }
+  },
+  "integration": {
+    "branch": "plan/start-hands-over-to-your-agent/integration",
+    "base_sha": "54427cc3797b4cc488651bb79e80a52590100e11",
+    "base_branch": "main"
+  }
+}

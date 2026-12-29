@@ -1,0 +1,29 @@
+intent: snodo start prepares a project, connects the person's own agent to it, says
+  what to tell that agent, and opens the dashboard with the work and the house rules.
+  It runs no task itself.
+intent_ref: int_571698
+name: start-hands-over-to-your-agent
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_the_decision_says_who_dispatches
+  - 1.2_connect_the_agents
+  - 1.3_the_dashboard_can_be_opened_by_the_guide
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_the_last_two_steps
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_docs_for_the_handover
+  - 3.2_no_code_for_a_task_of_the_guide
+  - 3.3_house_rules_know_the_tests
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog
