@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.41.3] — 2026-12-28
+
 - `snodo config set` and `snodo config get` accept `model_selection` settings, creating the section when it is missing and validating candidate values before writing. Fixes #2409, #2413.
 - `snodo config pull` hides passwords written inside addresses, names the providers and credentials whose `command:` keys it did not check, and names the providers and credentials a shared config drops. Fixes #2410, #2412.
 - The quickstart now walks through a first run with a shared config, from cloud discovery through `snodo config pull` to a first example task. Fixes #2408.
