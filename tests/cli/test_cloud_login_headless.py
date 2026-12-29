@@ -152,6 +152,7 @@ def test_linux_without_display_uses_pasted_code(monkeypatch, tmp_path, capsys):
 
 def test_machine_with_browser_keeps_browser_flow(monkeypatch, tmp_path, capsys):
     _setup(monkeypatch, tmp_path, pasted="unused")
+    monkeypatch.setenv("DISPLAY", ":0")
     browser_calls = _disable_browser_receiver(monkeypatch)
     monkeypatch.setattr(
         "snodo.infrastructure.cloud_oauth_loopback.receive_pasted_authorization_code",

@@ -921,6 +921,7 @@ def test_sign_in_with_browser_stays_unchanged(env, monkeypatch, capsys):
     monkeypatch.delenv("SSH_CONNECTION", raising=False)
     monkeypatch.delenv("SSH_CLIENT", raising=False)
     monkeypatch.delenv("SSH_TTY", raising=False)
+    monkeypatch.setenv("DISPLAY", ":0")
     monkeypatch.setattr(sys, "platform", "darwin")
     seen = []
 
