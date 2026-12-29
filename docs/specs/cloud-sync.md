@@ -269,23 +269,32 @@ The machine pushes; nothing reaches inward. The tunnel remains a convenience,
 not a requirement.
 
 **Change-driven, with a floor while running.** A push starts when something
-actually changes: a plan/task status write (planner `update_status`), or an
-engine transition observed through the audit log of a running process
-(`dispatch`, `transition`, `halt`, `task_complete`, `task_merged`,
-`token_consumed`, `post_validation_route`, `verification_executed`,
-`unverified_merge_blocked`, `execution_failed`, `session_started`,
-`session_task_changed`). The task's final word is on the wire regardless of
-when its `state.json` was last rewritten: every snapshot carries what the
-last event was, and a terminal event (`halt`, `task_complete`, …) forces the
-push past the throttle. But a run that is quiet is still a run: while a
-session has work running, at least one push per interval is sent even when
-nothing changed, so silence on the far side means the machine stopped rather
-than that the session had nothing new to say (Fixes #323). The floor is not a
-heartbeat — a repeat carries the same true snapshot and no state is
-fabricated — and a session with nothing running still sends nothing: if no
-plan has begun and there is no task or job record, the snapshot is not built.
-Once every task and job has settled, the terminal push is the run's last
-word and the floor stops.
+actually changes: a plan/task status write (planner `update_status`), a recon
+start or end (`recon_started`, `recon_completed`), or an engine transition
+observed through the audit log of a running process (`dispatch`, `transition`,
+`halt`, `task_complete`, `task_merged`, `token_consumed`,
+`post_validation_route`, `verification_executed`, `unverified_merge_blocked`,
+`execution_failed`, `session_started`, `session_task_changed`). Both recon
+events bypass the interval throttle: a recon is often shorter than the push
+interval, so neither its start nor its completion is lost to it. The task's
+final word is on the wire regardless of when its `state.json` was last
+rewritten: every snapshot carries what the last event was, and a terminal
+event (`halt`, `task_complete`, …) forces the push past the throttle. But a
+run that is quiet is still a run: while a session has work running — a begun
+plan, a task or job record, or a running recon — at least one push per
+interval is sent even when nothing changed, so silence on the far side means
+the machine stopped rather than that the session had nothing new to say
+(Fixes #323). The floor is not a heartbeat — a repeat carries the same true
+snapshot and no state is fabricated — and a session with nothing running
+still sends nothing: if no plan has begun and there is no task, job or running
+recon record, the snapshot is not built. A snapshot with only a running recon
+is sent under a lease advertising interface 6 or later, with `recons` filled
+and `plans`, `tasks` and `jobs` empty; under an older lease, or one advertising
+no interface version, it is not posted and no push error is recorded. Once
+every task and job has settled and no recon is running, the terminal push is
+the run's last word and the floor stops. When the last recon ends and nothing
+else runs, no closing snapshot is sent: `recon_completed` is the record of its
+end.
 
 **Two clocks, deliberately distinct** (Fixes #324). A plan/task status write
 changes what is running *and* fires a push, but it appends no audit event — so

@@ -224,6 +224,8 @@ TRIGGER_EVENTS = frozenset({
     "execution_failed",
     "session_started",
     "session_task_changed",
+    "recon_started",
+    "recon_completed",
 })
 
 #: Transitions that end a run's claim to be live. These bypass the throttle:
@@ -235,6 +237,14 @@ TERMINAL_EVENTS = frozenset({
     "task_merged",
     "execution_failed",
     "unverified_merge_blocked",
+})
+
+#: Events that bypass the interval throttle. Recon start and end join the
+#: terminal engine transitions: a recon is often shorter than the push
+#: interval, so neither its start nor its completion may be lost to it.
+_THROTTLE_BYPASS_EVENTS = TERMINAL_EVENTS | frozenset({
+    "recon_started",
+    "recon_completed",
 })
 
 #: Plan-task statuses that settle a task (the planner's own vocabulary). The
@@ -464,9 +474,7 @@ def _deliver(session_id: str, project_root: str, include_mock: bool = False) -> 
             # Nothing has run in this session: no status is true yet, and a
             # payload of "everything pending" would be noise (Fixes #291).
             return
-        if not (snapshot.get("plans") or snapshot.get("tasks") or snapshot.get("jobs")):
-            # A recon-only local snapshot has no v5 representation. Do not
-            # turn it into a new empty network push while the wire stays v5.
+        if not any(snapshot.get(key) for key in ("plans", "tasks", "jobs", "recons")):
             return
         with _lock:
             _sessions.setdefault(
@@ -576,12 +584,13 @@ def _snapshot_is_live(snapshot: LivenessSnapshot) -> bool:
     keep repeating a settled snapshot and turn a finished run into a
     heartbeat (Fixes #323).
 
-    The collapsed snapshot is enough to decide. Enumerated top-level tasks
-    and jobs are live by construction; a plan counts as live while any of its
-    statuses is neither terminal nor ``pending``, and a job nested under a
-    settled node keeps its task live so a straggler cannot hide.
+    The collapsed snapshot is enough to decide. Enumerated top-level tasks,
+    jobs and running recons are live by construction; a plan counts as live
+    while any of its statuses is neither terminal nor ``pending``, and a job
+    nested under a settled node keeps its task live so a straggler cannot
+    hide.
     """
-    if snapshot.get("tasks") or snapshot.get("jobs"):
+    if snapshot.get("tasks") or snapshot.get("jobs") or snapshot.get("recons"):
         return True
     for plan in snapshot.get("plans") or []:
         counts = [plan.get("status_counts") or {}]
@@ -648,10 +657,21 @@ def _post_snapshot(
                          f"{lease_url.rstrip('/')}/m -> no response: lease unavailable", state)
             return False, None, not state.is_refused(session_id)
         # Recons are local until the lease advertises v6; join keys wait for
-        # v12. Missing capability metadata preserves the exact v5 body.
-        wire_snapshot = wire_for_lease(
-            snapshot, getattr(lease, "interface_version", None),
-        )
+        # v12. Missing capability metadata preserves the exact v5 body. A
+        # recon-only snapshot has nothing to say under an older lease: skip it
+        # as a normal outcome, recording no push error.
+        interface_version = getattr(lease, "interface_version", None)
+        if (
+            snapshot.get("recons")
+            and not (
+                snapshot.get("plans")
+                or snapshot.get("tasks")
+                or snapshot.get("jobs")
+            )
+            and (interface_version or 0) < 6
+        ):
+            return False, None, False
+        wire_snapshot = wire_for_lease(snapshot, interface_version)
         if (project_root and (getattr(lease, "interface_version", None) or 0) >= 9
                 and _sync_gate_open(config)):
             from snodo.infrastructure.cloud_live_specs import prepare_snapshot
@@ -1369,7 +1389,7 @@ def _on_audit_event(event: Any, audit_log: Any) -> None:
             return
         request_liveness_push(
             str(session_id), project_root,
-            force=event_type in TERMINAL_EVENTS,
+            force=event_type in _THROTTLE_BYPASS_EVENTS,
         )
     except Exception as exc:  # noqa: BLE001 — an observer never breaks an append
         _logger.debug("liveness audit listener skipped: %s", exc)

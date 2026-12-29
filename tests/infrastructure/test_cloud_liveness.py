@@ -932,19 +932,137 @@ class TestPayloadContent:
         assert posts.calls[0][1]["recons"][0]["id"] == "rec_v6"
 
     def test_recon_only_does_not_create_a_v5_network_push(self, tmp_path):
+        from snodo.infrastructure.cloud_lease import CloudLease
+        from snodo.infrastructure.cloud_sync import CloudSyncState
+
         root = tmp_path / "recon-only"
         _write(root / ".snodo" / "recons" / "rec_local" / "state.json", {
             "recon_id": "rec_local", "query": "local question",
             "agents": [["model-a"]], "status": "running",
             "created_at": 1787000000.0, "pid": os.getpid(),
         })
+        lease = CloudLease(
+            "ls_v5_recon", "tok", time.time() + 3600, interface_version=5,
+        )
         posts = _Posts()
 
-        with patch("httpx.post", posts):
-            cloud_liveness.request_liveness_push("sess_test_1", str(root))
+        with patch.object(cloud_liveness, "resolve_home", lambda: tmp_path), \
+                patch("snodo.infrastructure.cloud_sync.resolve_home", lambda: tmp_path), \
+                patch("snodo.infrastructure.cloud_lease.get_admission_lease",
+                      return_value=lease), \
+                patch.object(cloud_liveness, "_schedule_floor", _no_floor), \
+                patch.object(cloud_liveness, "push_pending_events", lambda *_a, **_k: None), \
+                patch("httpx.post", posts):
+            assert cloud_liveness.request_liveness_push("sess_test_1", str(root))
             cloud_liveness.wait_for_pushes()
 
         assert posts.calls == []
+        summary = CloudSyncState(tmp_path / "cloud_sync.json").get_summary()
+        assert "last_liveness_error" not in summary.get("sess_test_1", {})
+        assert "liveness_failure_count" not in summary.get("sess_test_1", {})
+
+    def test_recon_only_snapshot_posts_under_v6_lease(self, tmp_path):
+        from snodo.infrastructure.cloud_lease import CloudLease
+
+        root = tmp_path / "recon-only-v6"
+        _write(root / ".snodo" / "recons" / "rec_v6_only" / "state.json", {
+            "recon_id": "rec_v6_only", "query": "v6 question",
+            "agents": [["model-a"]], "status": "running",
+            "created_at": 1787000000.0, "pid": os.getpid(),
+        })
+        lease = CloudLease(
+            "ls_v6_recon", "tok", time.time() + 3600, interface_version=6,
+        )
+        posts = _Posts()
+        with patch("snodo.infrastructure.cloud_lease.get_admission_lease",
+                   return_value=lease), \
+                patch.object(cloud_liveness, "_schedule_floor", _no_floor), \
+                patch.object(cloud_liveness, "push_pending_events", lambda *_a, **_k: None), \
+                patch("httpx.post", posts):
+            assert cloud_liveness.request_liveness_push("sess_test_1", str(root))
+            cloud_liveness.wait_for_pushes()
+
+        assert len(posts.calls) == 1
+        _, body = posts.calls[0]
+        assert [recon["id"] for recon in body["recons"]] == ["rec_v6_only"]
+        assert body["plans"] == []
+        assert body["tasks"] == []
+        assert body["jobs"] == []
+
+    def test_recon_only_floor_repeats_while_running_and_stops_when_ended(self, tmp_path):
+        from snodo.infrastructure.cloud_lease import CloudLease
+
+        root = tmp_path / "recon-floor"
+        recon_state = root / ".snodo" / "recons" / "rec_floor" / "state.json"
+        _write(recon_state, {
+            "recon_id": "rec_floor", "query": "floor question",
+            "agents": [["model-a"]], "status": "running",
+            "created_at": 1787000000.0, "pid": os.getpid(),
+        })
+        lease = CloudLease(
+            "ls_v6_floor", "tok", time.time() + 3600, interface_version=6,
+        )
+        posts = _Posts()
+        with patch("snodo.infrastructure.cloud_lease.get_admission_lease",
+                   return_value=lease), \
+                patch.object(cloud_liveness, "push_pending_events", lambda *_a, **_k: None), \
+                patch.object(cloud_liveness, "time", wraps=time) as clock, \
+                patch.object(cloud_liveness.threading, "Timer") as timer, \
+                patch.object(cloud_liveness, "LIVENESS_THROTTLE_SECONDS", 10.0), \
+                patch("httpx.post", posts):
+            clock.monotonic.return_value = 100.0
+            assert cloud_liveness.request_liveness_push("sess_test_1", str(root))
+            cloud_liveness.wait_for_pushes()
+            assert len(posts.calls) == 1
+            timer.assert_called_once()
+            delay, callback = timer.call_args.args
+            args = timer.call_args.kwargs["args"]
+            assert delay == 10.0
+            timer.return_value.start.assert_called_once()
+
+            clock.monotonic.return_value = 110.0
+            callback(*args)
+            cloud_liveness.wait_for_pushes()
+            assert len(posts.calls) == 2
+            assert timer.call_count == 2
+            repeat_callback = timer.call_args.args[1]
+            repeat_args = timer.call_args.kwargs["args"]
+
+            _write(recon_state, {
+                "recon_id": "rec_floor", "query": "floor question",
+                "agents": [["model-a"]], "status": "completed",
+                "created_at": 1787000000.0, "pid": os.getpid(),
+            })
+            clock.monotonic.return_value = 130.0
+            repeat_callback(*repeat_args)
+            cloud_liveness.wait_for_pushes()
+            assert len(posts.calls) == 2
+            assert timer.call_count == 2
+
+    def test_recon_events_start_a_push_inside_the_throttle_window(self, project):
+        root, _ = project
+        posts = _Posts()
+        from snodo.infrastructure.audit import AuditLog
+        log = AuditLog(str(root / ".snodo" / "audit.log"), project_id="local:test123")
+        with patch("httpx.post", posts), \
+                patch.object(cloud_liveness, "_schedule_floor", _no_floor), \
+                patch.object(cloud_liveness, "push_pending_events", lambda *_a, **_k: None):
+            assert cloud_liveness.request_liveness_push("sess_test_1", str(root))
+            cloud_liveness.wait_for_pushes()
+            assert len(posts.calls) == 1
+
+            cloud_liveness.install()
+            log.append_event("recon_started", {
+                "recon_id": "rec_1", "session_id": "sess_test_1",
+            })
+            cloud_liveness.wait_for_pushes()
+            assert len(posts.calls) == 2
+
+            log.append_event("recon_completed", {
+                "recon_id": "rec_1", "session_id": "sess_test_1",
+            })
+            cloud_liveness.wait_for_pushes()
+            assert len(posts.calls) == 3
 
     def test_task_ref_links_a_job_to_its_plan_task(self, project):
         """A job nested under its task keeps its identity off the top level.
