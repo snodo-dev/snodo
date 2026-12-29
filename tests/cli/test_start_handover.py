@@ -209,6 +209,66 @@ def test_watch_starts_dashboard_for_this_project_alone_with_both_addresses(
     assert f"snodo dashboard --web --projects {project}" in screen.text
 
 
+def test_watch_in_ssh_shows_the_tunnel_instead_of_the_browser_prompt(
+    env, monkeypatch
+):
+    make_project(env, "dotgap", "dotgap")
+
+    def serve(projects, **kwargs):
+        kwargs["on_ready"]("http://127.0.0.1:55444")
+
+    monkeypatch.setattr(start_handover, "serve", serve)
+    monkeypatch.setenv("SSH_CONNECTION", "198.51.100.1 12345 203.0.113.9 22")
+    monkeypatch.setattr("snodo.web.app.getpass.getuser", lambda: "alice")
+    screen = Screen()
+
+    start_handover.handle_watch(screen)
+
+    from snodo.web import app as dashboard_app
+
+    assert dashboard_app.SSH_NOTICE in screen.text
+    assert (
+        "ssh -N -L 55444:127.0.0.1:55444 alice@203.0.113.9" in screen.text
+    )
+    assert "Press Enter" not in screen.text
+
+
+def test_watch_with_real_serve_shows_the_ssh_hint_once(
+    env, monkeypatch, capsys
+):
+    import socket
+
+    from snodo.web import app as dashboard_app
+
+    make_project(env, "dotgap", "dotgap")
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.bind(("127.0.0.1", 0))
+    sock.listen(socket.SOMAXCONN)
+    port = sock.getsockname()[1]
+
+    class Server:
+        def __init__(self, config):
+            self.config = config
+
+        def run(self, sockets):
+            self.sockets = list(sockets)
+
+    monkeypatch.setattr(dashboard_app, "_bind_socket", lambda _port=None: sock)
+    monkeypatch.setattr(dashboard_app.uvicorn, "Server", Server)
+    monkeypatch.setenv("SSH_CONNECTION", "198.51.100.1 12345 203.0.113.9 22")
+    monkeypatch.setattr(dashboard_app.getpass, "getuser", lambda: "alice")
+    try:
+        screen = Screen()
+        start_handover.handle_watch(screen)
+        out = plain(capsys.readouterr().out)
+        total = screen.text + "\n" + out
+        assert total.count(dashboard_app.SSH_NOTICE) == 1
+        assert f"ssh -N -L {port}:127.0.0.1:{port} alice@203.0.113.9" in total
+        assert "Press Enter" not in total
+    finally:
+        sock.close()
+
+
 def all_done_steps():
     facts = {
         "model_access": "Key found.",

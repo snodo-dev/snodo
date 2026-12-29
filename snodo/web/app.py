@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import getpass
 import logging
+import os
 import secrets
 import sys
 import threading
@@ -11,7 +13,7 @@ import webbrowser
 from urllib.parse import urlsplit
 import socket
 from pathlib import Path
-from typing import Callable, Iterable, TextIO
+from typing import Callable, Iterable, Mapping, TextIO
 
 import uvicorn
 from starlette.applications import Starlette
@@ -246,8 +248,75 @@ def _bind_one(port: int) -> socket.socket:
     return sock
 
 
+SSH_ENV_NAMES = ("SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY")
+SSH_NOTICE = (
+    "You are on a server. On your own computer, run this and then open the "
+    "address there:"
+)
+
+
+def in_ssh_session(environ: Mapping[str, str] | None = None) -> bool:
+    """Return whether this process is running inside an ssh session."""
+    env = os.environ if environ is None else environ
+    return any(env.get(name) for name in SSH_ENV_NAMES)
+
+
+def _ssh_user() -> str:
+    try:
+        return getpass.getuser()
+    except Exception:
+        return os.environ.get("USER") or os.environ.get("LOGNAME") or ""
+
+
+def _ssh_server_address(environ: Mapping[str, str] | None = None) -> str:
+    env = os.environ if environ is None else environ
+    fields = str(env.get("SSH_CONNECTION") or "").split()
+    if len(fields) >= 3 and fields[2]:
+        host = fields[2].strip()
+        if host.startswith("[") and host.endswith("]"):
+            host = host[1:-1]
+        return host
+    return socket.gethostname()
+
+
+def ssh_tunnel_command(
+    port: int,
+    *,
+    environ: Mapping[str, str] | None = None,
+    user: str | None = None,
+    host: str | None = None,
+) -> str:
+    """Return the ssh command that forwards *port* to the person's computer."""
+    user = _ssh_user() if user is None else user
+    host = _ssh_server_address(environ) if host is None else host
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1]
+    return f"ssh -N -L {port}:127.0.0.1:{port} {user}@{host}"
+
+
+def ssh_tunnel_lines(
+    port: int, environ: Mapping[str, str] | None = None
+) -> tuple[str, str]:
+    """Return the server notice and the indented tunnel command for *port*."""
+    return SSH_NOTICE, f"  {ssh_tunnel_command(port, environ=environ)}"
+
+
+def _print_ssh_tunnel(port: int, stdout: TextIO) -> None:
+    notice, command = ssh_tunnel_lines(port)
+    print(notice, file=stdout, flush=True)
+    print(command, file=stdout, flush=True)
+
+
+def _port_from_url(url: str) -> int:
+    port = urlsplit(url).port
+    return port if port is not None else DASHBOARD_PORT_START
+
+
 def _offer_browser(url: str, stdin: TextIO, stdout: TextIO, opener: Callable[[str], bool]) -> None:
     """Offer to open the dashboard without blocking the server or its shutdown."""
+    if in_ssh_session():
+        _print_ssh_tunnel(_port_from_url(url), stdout)
+        return
     if not (stdin.isatty() and stdout.isatty()):
         return
     print("Press Enter to open it in your browser (Ctrl+C stops the server).", file=stdout, flush=True)
@@ -288,7 +357,11 @@ def serve(
     else:
         on_ready(url)
     browser_url = url + (page or "")
-    _offer_browser(browser_url, sys.stdin, sys.stdout, webbrowser.open)
+    if in_ssh_session():
+        if not getattr(on_ready, "handles_remote_hint", False):
+            _print_ssh_tunnel(selected_port, sys.stdout)
+    else:
+        _offer_browser(browser_url, sys.stdin, sys.stdout, webbrowser.open)
     config = uvicorn.Config(
         create_app(projects),
         host="127.0.0.1",

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from snodo.start import agent_step, memory
 
@@ -292,6 +293,19 @@ def running_tasks(project: str | Path) -> tuple[str, ...]:
     return tuple(_running_in(snodo / "jobs") + _running_in(snodo / "tasks"))
 
 
+def _show_ssh_tunnel(screen: Any, address: str) -> bool:
+    """Show the ssh tunnel hint in an ssh session and say whether it was shown."""
+    from snodo.web.app import DASHBOARD_PORT_START, in_ssh_session, ssh_tunnel_lines
+
+    if not in_ssh_session():
+        return False
+    port = urlsplit(str(address)).port or DASHBOARD_PORT_START
+    notice, command = ssh_tunnel_lines(port)
+    _print(screen, notice)
+    _print_verbatim(screen, command)
+    return True
+
+
 def handle_watch(
     screen: Any,
     step: Any = None,
@@ -319,6 +333,8 @@ def handle_watch(
         base = str(address).rstrip("/") + "/"
         _print_verbatim(screen, f"  {base}{NOW_PAGE}   {NOW_LABEL}")
         _print_verbatim(screen, f"  {base}{PROTOCOL_PAGE}   {PROTOCOL_LABEL}")
+        if _show_ssh_tunnel(screen, address):
+            setattr(on_ready, "handles_remote_hint", True)
 
     interrupted = False
     try:

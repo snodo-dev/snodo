@@ -8,6 +8,14 @@ snodo dashboard --web
 
 In a terminal, the command offers to open the page when you press Enter.
 
+In an ssh session, the dashboard instead prints a command such as
+`ssh -N -L 44331:127.0.0.1:44331 <user>@<server>` and does not offer to open a
+browser on the server. Run that command on your own computer, then open the
+dashboard address there. The server address is the third field of
+`SSH_CONNECTION`, or the computer's hostname when that field is missing. The
+tunnel uses the same port on both ends so the dashboard's loopback Host check
+still accepts the request.
+
 To scan projects under a folder, pass it as a root:
 
 ```sh
