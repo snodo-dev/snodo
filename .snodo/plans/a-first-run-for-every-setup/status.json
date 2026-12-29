@@ -43,7 +43,7 @@
       "spec_hash": "ffb0896a9a369504"
     },
     "2.3_a_merged_change_can_be_seen": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "fea38cd37a6ce578"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/a-first-run-for-every-setup/integration",
-    "base_sha": "570f1935b9a45465e209500d1bce44c25ac8c15c",
+    "base_sha": "38e7769508fd1cc40c264e9364be644ae542070a",
     "base_branch": "main"
   }
 }
