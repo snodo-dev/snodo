@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- A task that is tried again shows as running at once, and a run reports to the cloud when it starts and not only when the coder has finished. Fixes #2471, #2472, #2473.
 - When snodo stops a coder because it has been silent too long, it first lists the programs that were running and for how long. Fixes #2465, #2466.
 - A plan that has delivered nothing no longer shows as "in main". Fixes #2462.
 - A plan whose last attempt has ended no longer shows as running because an earlier attempt never wrote its end. Fixes #2463, #2464.
