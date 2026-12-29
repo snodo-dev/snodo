@@ -24,16 +24,11 @@ from snodo.paths import resolve_home
 __all__ = [
     "START_FILE",
     "StartMemory",
-    "StartState",
     "config_fingerprint",
-    "fingerprint_config",
-    "get_start",
     "load_start",
     "protocol_fingerprint",
-    "read_start",
     "save_start",
     "start_path",
-    "write_start",
 ]
 
 START_FILE = "start.json"
@@ -50,34 +45,6 @@ class StartMemory:
     models_fingerprint: str | None = None
     trusted_project: str | None = None
     trusted_fingerprint: str | None = None
-
-    @property
-    def project_path(self) -> str | None:
-        """Alias for the chosen project path."""
-        return self.project
-
-    @property
-    def starter_id(self) -> str | None:
-        """Alias for the chosen starter id."""
-        return self.starter
-
-    @property
-    def job_id(self) -> str | None:
-        """Alias for the first task's job id."""
-        return self.job
-
-    @property
-    def models_config_fingerprint(self) -> str | None:
-        """Alias for the config fingerprint used at the last model check."""
-        return self.models_fingerprint
-
-    @property
-    def trusted_protocol_fingerprint(self) -> str | None:
-        """The protocol fingerprint remembered with the trust answer."""
-        return self.trusted_fingerprint
-
-
-StartState = StartMemory
 
 
 def _home(home: str | Path | None = None) -> Path:
@@ -146,10 +113,6 @@ def load_start(home: str | Path | None = None) -> StartMemory:
     return _memory_from_data(data)
 
 
-read_start = load_start
-get_start = load_start
-
-
 def save_start(memory: StartMemory, home: str | Path | None = None) -> None:
     """Atomically write ``start.json`` in the snodo home."""
     directory = _home(home)
@@ -177,9 +140,6 @@ def save_start(memory: StartMemory, home: str | Path | None = None) -> None:
             os.unlink(temporary)
 
 
-write_start = save_start
-
-
 def config_fingerprint(home: str | Path | None = None) -> str:
     """Return a secret-free fingerprint of the config file as it is now.
 
@@ -192,9 +152,6 @@ def config_fingerprint(home: str | Path | None = None) -> str:
     except OSError:
         data = b""
     return hashlib.sha256(data).hexdigest()
-
-
-fingerprint_config = config_fingerprint
 
 
 def protocol_fingerprint(project: str | Path) -> str:

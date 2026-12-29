@@ -12,7 +12,7 @@ from snodo.start.memory import (
     save_start,
     start_path,
 )
-from snodo.start.steps import STEP_TITLES, get_steps, next_step
+from snodo.start.steps import STEP_TITLES, next_step, read_steps
 
 
 @pytest.fixture
@@ -78,6 +78,28 @@ def write_config(home, *, secret="sk-test-secret-1234567890", coder="gpt-4o", va
     (home / "config.yml").write_text(yaml.safe_dump(data), encoding="utf-8")
 
 
+def write_model_config(home, *, coder, validator, providers):
+    home.mkdir(parents=True, exist_ok=True)
+    data = {
+        "model": coder,
+        "providers": providers,
+        "llm": {
+            "coder": {"model": coder},
+            "validator": {"model": validator},
+        },
+    }
+    (home / "config.yml").write_text(yaml.safe_dump(data), encoding="utf-8")
+
+
+def remember_model_check():
+    save_start(
+        StartMemory(
+            models_checked_at=time.time(),
+            models_fingerprint=config_fingerprint(),
+        )
+    )
+
+
 def write_cloud_sign_in(home, token="cloud-secret-token"):
     home.mkdir(parents=True, exist_ok=True)
     (home / "cloud_oauth.json").write_text(
@@ -113,7 +135,7 @@ def step(steps, step_id):
 
 
 def test_empty_computer(env):
-    steps = get_steps()
+    steps = read_steps()
 
     assert [(item.id, item.title) for item in steps] == list(STEP_TITLES)
     assert [item.id for item in steps] == [
@@ -134,7 +156,7 @@ def test_empty_computer(env):
 def test_sign_in_without_config(env):
     write_cloud_sign_in(env)
 
-    steps = get_steps()
+    steps = read_steps()
 
     assert step(steps, "model_access").done is True
     assert step(steps, "models").done is False
@@ -144,7 +166,7 @@ def test_sign_in_without_config(env):
 def test_own_key_without_cloud(env):
     write_config(env)
 
-    steps = get_steps()
+    steps = read_steps()
 
     assert step(steps, "model_access").done is True
     assert step(steps, "models").done is False
@@ -161,7 +183,7 @@ def test_models_that_answered(env):
         )
     )
 
-    steps = get_steps()
+    steps = read_steps()
 
     assert step(steps, "model_access").done is True
     assert step(steps, "models").done is True
@@ -177,11 +199,11 @@ def test_config_changed_after_models_answered(env):
             models_fingerprint=config_fingerprint(),
         )
     )
-    assert step(get_steps(), "models").done is True
+    assert step(read_steps(), "models").done is True
 
     write_config(env, coder="gpt-4o-mini", validator="gpt-4o")
 
-    steps = get_steps()
+    steps = read_steps()
     models = step(steps, "models")
     assert models.done is False
     assert any("changed" in sentence for sentence in models.missing)
@@ -192,7 +214,7 @@ def test_project_without_a_commit(env):
     repo = make_repo(env.parent / "no-commit", commit=False)
     save_start(StartMemory(project=str(repo)))
 
-    steps = get_steps()
+    steps = read_steps()
     project = step(steps, "project")
 
     assert project.done is False
@@ -205,13 +227,13 @@ def test_project_without_house_rules(env):
     repo = make_repo(env.parent / "no-rules")
     save_start(StartMemory(project=str(repo)))
 
-    steps = get_steps()
+    steps = read_steps()
     rules = step(steps, "house_rules")
     assert rules.done is False
     assert any("protocol.yml" in sentence for sentence in rules.missing)
 
     write_house_rules(repo)
-    assert step(get_steps(), "house_rules").done is True
+    assert step(read_steps(), "house_rules").done is True
 
 
 def test_protocol_is_not_enough_without_local_setup(env):
@@ -221,7 +243,7 @@ def test_protocol_is_not_enough_without_local_setup(env):
     (snodo_dir / "protocol.yml").write_text("protocol_id: solo\n", encoding="utf-8")
     save_start(StartMemory(project=str(repo)))
 
-    rules = step(get_steps(), "house_rules")
+    rules = step(read_steps(), "house_rules")
 
     assert rules.done is False
     assert any(
@@ -236,7 +258,7 @@ def test_local_setup_is_still_enough_without_a_trust_answer(env):
     write_house_rules(repo)
     save_start(StartMemory(project=str(repo)))
 
-    rules = step(get_steps(), "house_rules")
+    rules = step(read_steps(), "house_rules")
 
     assert rules.done is True
     assert rules.fact == str(repo / ".snodo" / "protocol.yml")
@@ -256,7 +278,7 @@ def test_running_first_task_then_ended(env):
     )
     write_job_state(repo, "j_abc123", {"status": "running", "completed_at": None})
 
-    running = get_steps()
+    running = read_steps()
     assert [item.done for item in running] == [True, True, True, True, False, False]
     assert next_step(running).id == "first_task"
     assert any("not ended" in sentence for sentence in step(running, "first_task").missing)
@@ -266,7 +288,7 @@ def test_running_first_task_then_ended(env):
         "j_abc123",
         {"status": "completed", "exit_code": 0, "completed_at": time.time()},
     )
-    ended = get_steps()
+    ended = read_steps()
     assert all(item.done for item in ended)
     assert next_step(ended) is None
     assert "j_abc123" in step(ended, "first_task").fact
@@ -277,7 +299,7 @@ def test_broken_start_json_reads_as_empty(env):
     start_path().write_text("{not json", encoding="utf-8")
 
     assert load_start() == StartMemory()
-    steps = get_steps()
+    steps = read_steps()
     assert step(steps, "project").done is False
     assert step(steps, "models").done is False
     assert step(steps, "first_task").done is False
@@ -302,7 +324,7 @@ def test_no_secret_appears_in_result_or_start_json(env):
     save_start(memory)
     write_job_state(repo, "j_abc123", {"status": "completed", "completed_at": time.time()})
 
-    result = repr(get_steps())
+    result = repr(read_steps())
     saved = start_path().read_text(encoding="utf-8")
     for secret in (secret_key, cloud_token, person_name, person_email):
         assert secret not in result
@@ -328,8 +350,209 @@ def test_broken_start_json_keeps_real_state_visible(env):
     write_cloud_sign_in(env)
     start_path().write_text("[]", encoding="utf-8")
 
-    steps = get_steps()
+    steps = read_steps()
 
     assert step(steps, "model_access").done is True
     assert step(steps, "project").done is False
     assert next_step(steps).id == "models"
+
+LOCAL_PROVIDER = {
+    "local": {
+        "base_url": "http://localhost:11434/v1",
+        "litellm_provider": "openai",
+    }
+}
+
+LOGIN_CODERS = (
+    "opencode-cli/openai/gpt-4o",
+    "claude-cli/claude-sonnet-4-20250514",
+    "codex-cli/gpt-5",
+    "agy/gemini-2.5-pro",
+)
+
+
+@pytest.mark.parametrize("passed_check", [False, True])
+def test_local_provider_with_own_base_url_needs_no_key(env, passed_check):
+    write_model_config(
+        env,
+        coder="local/qwen2.5-coder:14b",
+        validator="local/llama3.1:8b",
+        providers=LOCAL_PROVIDER,
+    )
+    if passed_check:
+        remember_model_check()
+
+    steps = read_steps()
+    access = step(steps, "model_access")
+    models = step(steps, "models")
+
+    assert access.done is True
+    assert access.fact == "A model on your own server is set up."
+    if passed_check:
+        assert models.done is True
+        assert not models.missing
+        assert "local/qwen2.5-coder:14b" in models.fact
+    else:
+        assert models.done is False
+        assert models.missing == ("The models have not answered a check yet.",)
+        assert "snodo models --check" in models.commands
+
+
+@pytest.mark.parametrize("coder", LOGIN_CODERS)
+@pytest.mark.parametrize("passed_check", [False, True])
+def test_coder_with_own_login_needs_no_key(env, coder, passed_check):
+    write_model_config(env, coder=coder, validator=coder, providers={})
+    if passed_check:
+        remember_model_check()
+
+    steps = read_steps()
+    access = step(steps, "model_access")
+    models = step(steps, "models")
+
+    assert access.done is True
+    assert access.fact == "Your coder signs in by itself."
+    if passed_check:
+        assert models.done is True
+        assert not models.missing
+        assert coder in models.fact
+    else:
+        assert models.done is False
+        assert models.missing == ("The models have not answered a check yet.",)
+        assert "snodo models --check" in models.commands
+
+
+@pytest.mark.parametrize("passed_check", [False, True])
+def test_coder_with_own_login_and_keyed_provider(env, passed_check):
+    write_model_config(
+        env,
+        coder="claude-cli/claude-sonnet-4-20250514",
+        validator="gpt-4o-mini",
+        providers={"openai": {"api_key": "sk-test-secret-1234567890"}},
+    )
+    if passed_check:
+        remember_model_check()
+
+    steps = read_steps()
+    access = step(steps, "model_access")
+    models = step(steps, "models")
+
+    assert access.done is True
+    assert access.fact == "Your coder signs in by itself."
+    if passed_check:
+        assert models.done is True
+        assert not models.missing
+    else:
+        assert models.done is False
+        assert models.missing == ("The models have not answered a check yet.",)
+        assert "snodo models --check" in models.commands
+
+
+@pytest.mark.parametrize("passed_check", [False, True])
+def test_provider_that_needs_a_key_without_one(env, passed_check):
+    write_model_config(
+        env,
+        coder="gpt-4o",
+        validator="gpt-4o-mini",
+        providers={},
+    )
+    if passed_check:
+        remember_model_check()
+
+    steps = read_steps()
+    access = step(steps, "model_access")
+    models = step(steps, "models")
+
+    if passed_check:
+        assert access.done is True
+        assert models.done is True
+        assert not models.missing
+    else:
+        assert access.done is False
+        assert "No model access is set up yet." in access.missing
+        assert models.done is False
+        assert any(
+            "key for the coder model (openai) is missing" in sentence
+            for sentence in models.missing
+        )
+        assert any(
+            "key for the validator model (openai) is missing" in sentence
+            for sentence in models.missing
+        )
+        assert "snodo config add openai <key>" in models.commands
+
+
+def test_check_for_another_config_does_not_count_for_local_model(env):
+    write_model_config(
+        env,
+        coder="local/qwen2.5-coder:14b",
+        validator="local/llama3.1:8b",
+        providers=LOCAL_PROVIDER,
+    )
+    remember_model_check()
+    assert step(read_steps(), "models").done is True
+
+    write_model_config(
+        env,
+        coder="local/other-model",
+        validator="local/llama3.1:8b",
+        providers=LOCAL_PROVIDER,
+    )
+
+    steps = read_steps()
+    assert step(steps, "model_access").done is True
+    models = step(steps, "models")
+    assert models.done is False
+    assert any("changed" in sentence for sentence in models.missing)
+    assert not any("key" in sentence for sentence in models.missing)
+    assert "snodo models --check" in models.commands
+
+
+def test_check_for_another_config_does_not_count_for_keyed_provider(env):
+    write_model_config(
+        env,
+        coder="gpt-4o",
+        validator="gpt-4o-mini",
+        providers={},
+    )
+    remember_model_check()
+
+    write_model_config(
+        env,
+        coder="gpt-4o-mini",
+        validator="gpt-4o",
+        providers={},
+    )
+
+    steps = read_steps()
+    models = step(steps, "models")
+    assert models.done is False
+    assert any("changed" in sentence for sentence in models.missing)
+    assert any(
+        "key for the coder model (openai) is missing" in sentence
+        for sentence in models.missing
+    )
+    assert "snodo models --check" in models.commands
+
+
+def test_existing_start_json_with_old_field_names_is_read(env):
+    env.mkdir(parents=True)
+    start_path().write_text(
+        json.dumps(
+            {
+                "project_path": "/tmp/project",
+                "starter_id": "dotgap",
+                "job_id": "j_abc123",
+                "models_checked_at": 123.5,
+                "models_config_fingerprint": "abc123",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert load_start() == StartMemory(
+        project="/tmp/project",
+        starter="dotgap",
+        job="j_abc123",
+        models_checked_at=123.5,
+        models_fingerprint="abc123",
+    )
