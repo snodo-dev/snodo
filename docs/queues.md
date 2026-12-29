@@ -48,7 +48,10 @@ completed plan work stays on the queue integration branch until queue delivery.
 For ordinary-run details, see [Following a plan run](following-a-plan-run.md#plan-integration-and-delivery).
 
 If queue delivery fails, the queue run exits non-zero and keeps its integration
-branch and worktree for resolution and a later run.
+branch and worktree for resolution and a later run. A plan leaves its queue only
+when all its tasks are completed and its work has been delivered or it has no
+remaining integration branch; a completed plan whose integration branch still
+holds undelivered work stays in its queue for the next run.
 
 Each queue run uses one base for every plan in the queue. With `push_branch` or
 `change_request` delivery, Snodo records that base in the queue integration
