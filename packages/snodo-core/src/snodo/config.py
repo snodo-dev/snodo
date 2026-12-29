@@ -323,6 +323,111 @@ class ConfigError(Exception):
     """Configuration error."""
 
 
+def _render_flow_value(value: Any) -> str:
+    """Render one value for insertion into a YAML flow collection."""
+    dumped = yaml.safe_dump(value, default_flow_style=True, sort_keys=False, width=10**9)
+    lines = dumped.splitlines()
+    if lines and lines[-1] == "...":
+        lines = lines[:-1]
+    return "\n".join(lines)
+
+
+def _render_flow_entry(path: tuple[str, ...], value: Any) -> str:
+    """Render the missing suffix of *path* as one flow-mapping entry."""
+    addition: Any = value
+    for component in reversed(path):
+        addition = {component: addition}
+    dumped = yaml.safe_dump(
+        addition, default_flow_style=True, sort_keys=False, width=10**9
+    ).strip()
+    if dumped.startswith("{") and dumped.endswith("}"):
+        dumped = dumped[1:-1].strip()
+    return dumped
+
+
+def _insert_into_flow_mapping(text: str, node: yaml.MappingNode, entry: str) -> str:
+    open_index = node.start_mark.index
+    close_index = node.end_mark.index - 1
+    inner = text[open_index + 1:close_index]
+    if not inner.strip():
+        replacement = entry
+    else:
+        content = inner.rstrip()
+        trailing = inner[len(content):]
+        if content.endswith(","):
+            replacement = content + " " + entry + trailing
+        else:
+            replacement = content + ", " + entry + trailing
+    return text[:open_index + 1] + replacement + text[close_index:]
+
+
+def _remove_from_flow_mapping(
+    text: str,
+    parent: yaml.MappingNode,
+    key_node: yaml.Node,
+    value_node: yaml.Node,
+) -> str:
+    map_open = parent.start_mark.index
+    map_close = parent.end_mark.index - 1
+    start = key_node.start_mark.index
+    end = value_node.end_mark.index
+    after = end
+    while after < map_close and text[after] in " \t":
+        after += 1
+    if after < map_close and text[after] == ",":
+        delete_end = after + 1
+        while delete_end < map_close and text[delete_end] in " \t":
+            delete_end += 1
+        return text[:start] + text[delete_end:]
+    before = start - 1
+    while before > map_open and text[before] != ",":
+        before -= 1
+    if before > map_open and text[before] == ",":
+        return text[:before] + text[end:]
+    return text[:map_open + 1] + text[map_close:]
+
+
+def _edit_flow_yaml(
+    text: str,
+    path: tuple[str, ...],
+    value: Any = None,
+    remove: bool = False,
+) -> Optional[str]:
+    """Edit a value whose parent mapping is written in flow style."""
+    if not text.strip():
+        return None
+    try:
+        root = yaml.compose(text)
+    except yaml.YAMLError:
+        return None
+    node = root
+    chain: list[tuple[yaml.MappingNode, yaml.Node, yaml.Node]] = []
+    for depth, key in enumerate(path):
+        if not isinstance(node, yaml.MappingNode):
+            return None
+        match = None
+        for key_node, value_node in node.value:
+            if isinstance(key_node, yaml.ScalarNode) and str(key_node.value) == key:
+                match = (key_node, value_node)
+        if match is None:
+            if not node.flow_style or remove:
+                return None
+            entry = _render_flow_entry(path[depth:], value)
+            return _insert_into_flow_mapping(text, node, entry)
+        chain.append((node, match[0], match[1]))
+        node = match[1]
+    parent, key_node, value_node = chain[-1]
+    if not parent.flow_style:
+        return None
+    if remove:
+        return _remove_from_flow_mapping(text, parent, key_node, value_node)
+    return (
+        text[:value_node.start_mark.index]
+        + _render_flow_value(value)
+        + text[value_node.end_mark.index:]
+    )
+
+
 class ConfigManager:
     """Manages Snodo user configuration.
 
@@ -790,9 +895,64 @@ class ConfigManager:
         """Remove one YAML value while retaining all unrelated source text."""
         self._edit_value(path, remove=True)
 
+    def _commit_edit(
+        self,
+        original: str,
+        updated: str,
+        path: tuple[str, ...],
+        value: Any = None,
+        remove: bool = False,
+    ) -> None:
+        target = ".".join(path)
+        action = "remove" if remove else "set"
+        message = f"Could not safely {action} {target}; config file was left unchanged"
+        try:
+            original_parsed = yaml.safe_load(original)
+            parsed = yaml.safe_load(updated)
+        except Exception:
+            raise ConfigError(message) from None
+        if original_parsed is None and not original.strip():
+            original_parsed = {}
+        if not isinstance(original_parsed, dict):
+            raise ConfigError(message)
+        expected = copy.deepcopy(original_parsed)
+        cursor: Any = expected
+        if remove:
+            found = True
+            for key in path[:-1]:
+                if isinstance(cursor, dict) and key in cursor:
+                    cursor = cursor[key]
+                else:
+                    found = False
+                    break
+            if found and isinstance(cursor, dict):
+                cursor.pop(path[-1], None)
+        else:
+            for key in path[:-1]:
+                if not isinstance(cursor, dict):
+                    break
+                if not isinstance(cursor.get(key), dict):
+                    cursor[key] = {}
+                cursor = cursor[key]
+            if isinstance(cursor, dict):
+                cursor[path[-1]] = value
+        try:
+            matches = yaml.safe_dump(parsed, sort_keys=True) == yaml.safe_dump(
+                expected, sort_keys=True
+            )
+        except Exception:
+            matches = False
+        if not matches:
+            raise ConfigError(message)
+        self._atomic_write(updated)
+
     def _edit_value(self, path: tuple[str, ...], value: Any = None, remove: bool = False) -> None:
         self.config_dir.mkdir(parents=True, exist_ok=True)
         text = self.config_path.read_text() if self.config_path.exists() else ""
+        flow_updated = _edit_flow_yaml(text, path, value=value, remove=remove)
+        if flow_updated is not None:
+            self._commit_edit(text, flow_updated, path, value=value, remove=remove)
+            return
         lines = text.splitlines(keepends=True)
         # Locate the requested mapping by indentation and exact YAML key.
         start, end, indent = 0, len(lines), -1
@@ -826,7 +986,7 @@ class ConfigManager:
                     prefix = "" if insertion == 0 or lines[insertion - 1].endswith("\n") else "\n"
                     lines[insertion:insertion] = [prefix + rendered]
                     updated = "".join(lines)
-                self._atomic_write(updated)
+                self._commit_edit(text, updated, path, value=value)
                 return
             indent = wanted_indent
             start = found + 1
@@ -852,11 +1012,11 @@ class ConfigManager:
                     old_value = key_line[len(prefix):].rstrip("\r\n")
                     if " #" in old_value:
                         comment = " #" + old_value.split(" #", 1)[1]
-                    rendered = yaml.safe_dump(value, default_flow_style=True, sort_keys=False).splitlines()[0]
+                    rendered = _render_flow_value(value)
                     newline = "\n" if key_line.endswith("\n") else ""
                     lines[found] = f"{prefix}{rendered}{comment}{newline}"
                 # Remove just the target line (and retain blank lines verbatim).
-                self._atomic_write("".join(lines))
+                self._commit_edit(text, "".join(lines), path, value=value, remove=remove)
                 return
 
     def add_key(self, provider: str, key: str) -> None:

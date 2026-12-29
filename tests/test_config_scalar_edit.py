@@ -235,11 +235,10 @@ def test_out_of_range_values_are_refused(path, value):
 @pytest.mark.parametrize(
     "text",
     [
-        "llm: {coder: {max_tool_turns: 3}}\n",
         "llm: []\n",
     ],
 )
-def test_flow_style_llm_section_is_refused(text):
+def test_flow_style_non_mapping_section_is_refused(text):
     with pytest.raises(ConfigScalarEditError, match="flow style"):
         apply_config_scalar_edits(
             text, [{"path": "llm.coder.max_tool_turns", "value": 4}]
@@ -249,15 +248,107 @@ def test_flow_style_llm_section_is_refused(text):
 @pytest.mark.parametrize(
     "text",
     [
-        "llm:\n  coder: {max_tool_turns: 3}\n",
         "llm:\n  coder: []\n",
     ],
 )
-def test_flow_style_role_mapping_is_refused(text):
+def test_flow_style_non_mapping_role_is_refused(text):
     with pytest.raises(ConfigScalarEditError, match="flow style"):
         apply_config_scalar_edits(
             text, [{"path": "llm.coder.max_tool_turns", "value": 4}]
         )
+
+
+def test_one_line_role_changes_and_additions_keep_list_and_comment():
+    text = "llm:\n  coder: {max_tool_turns: 3, fallback: [a, b]}  # keep\n"
+    out, changes = apply_config_scalar_edits(
+        text,
+        [
+            {"path": "llm.coder.max_tool_turns", "value": 6},
+            {"path": "llm.coder.timeout_seconds", "value": 900},
+        ],
+    )
+    parsed = yaml.safe_load(out)
+    assert parsed["llm"]["coder"]["max_tool_turns"] == 6
+    assert parsed["llm"]["coder"]["timeout_seconds"] == 900
+    assert parsed["llm"]["coder"]["fallback"] == ["a", "b"]
+    assert "fallback: [a, b]" in out
+    assert "# keep" in out
+    assert [change["path"] for change in changes] == [
+        "llm.coder.max_tool_turns",
+        "llm.coder.timeout_seconds",
+    ]
+
+
+def test_nested_one_line_section_changes_and_additions_keep_list():
+    text = "llm: {coder: {max_tool_turns: 3, fallback: [a, b]}}\n"
+    out, _ = apply_config_scalar_edits(
+        text,
+        [
+            {"path": "llm.coder.max_tool_turns", "value": 7},
+            {"path": "llm.coder.silence_timeout_seconds", "value": 45},
+        ],
+    )
+    parsed = yaml.safe_load(out)
+    assert parsed["llm"]["coder"] == {
+        "max_tool_turns": 7,
+        "fallback": ["a", "b"],
+        "silence_timeout_seconds": 45,
+    }
+    assert "fallback: [a, b]" in out
+
+
+def test_one_line_section_adds_missing_role():
+    text = "llm: {coder: {max_tool_turns: 3}}\n"
+    out, _ = apply_config_scalar_edits(
+        text, [{"path": "llm.validator.max_tool_turns", "value": 4}]
+    )
+    assert yaml.safe_load(out) == {
+        "llm": {
+            "coder": {"max_tool_turns": 3},
+            "validator": {"max_tool_turns": 4},
+        }
+    }
+
+
+def test_failed_read_back_names_setting_and_hides_content(monkeypatch):
+    from snodo import config_scalar_edit as module
+
+    real_load = yaml.safe_load
+
+    def unreadable(text):
+        if text == "llm:\n  coder: {max_tool_turns: 3}\n":
+            return real_load(text)
+        raise yaml.YAMLError("secret-value")
+
+    monkeypatch.setattr(module.yaml, "safe_load", unreadable)
+    with pytest.raises(ConfigScalarEditError) as error:
+        apply_config_scalar_edits(
+            "llm:\n  coder: {max_tool_turns: 3}\n",
+            [{"path": "llm.coder.max_tool_turns", "value": 4}],
+        )
+    assert "llm.coder.max_tool_turns" in str(error.value)
+    assert "secret-value" not in str(error.value)
+
+
+def test_failed_value_check_names_setting_and_hides_content(monkeypatch):
+    from snodo import config_scalar_edit as module
+
+    real_load = yaml.safe_load
+
+    def wrong_value(text):
+        parsed = real_load(text)
+        if parsed == {"llm": {"coder": {"max_tool_turns": 4}}}:
+            return {"llm": {"coder": {"max_tool_turns": 5}}}
+        return parsed
+
+    monkeypatch.setattr(module.yaml, "safe_load", wrong_value)
+    with pytest.raises(ConfigScalarEditError) as error:
+        apply_config_scalar_edits(
+            "llm:\n  coder: {max_tool_turns: 3}\n",
+            [{"path": "llm.coder.max_tool_turns", "value": 4}],
+        )
+    assert "llm.coder.max_tool_turns" in str(error.value)
+    assert "max_tool_turns" in str(error.value)
 
 
 @pytest.mark.parametrize(
