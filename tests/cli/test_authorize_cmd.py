@@ -554,3 +554,115 @@ class TestListPending:
         assert "protocol edit" in line.lower()
         assert "snodo protocol apply" in line
         assert "Add a validator" in line
+
+
+# ------------------------------------------------------------------#
+# Mode fallback in a cloned project (no .snodo/state.json)
+# ------------------------------------------------------------------#
+
+_CLONE_PROTOCOL = """
+protocol_id: "test-proto"
+name: "Test Protocol"
+version: "1.0.0"
+initial_mode: "producer"
+modes:
+  - mode_id: "producer"
+    name: "Producer"
+validators:
+  - validator_id: "quality"
+    validator_type: "quality"
+    evaluation_phase: "post_execute"
+"""
+
+
+class TestAuthorizeClonedProject:
+
+    @pytest.fixture(autouse=True)
+    def _signing_keys(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("HOME", str(tmp_path / "home"))
+        from snodo.infrastructure.signing_keys import generate_keypair
+        generate_keypair()
+
+    def _project(self, tmp_path, protocol_text=_CLONE_PROTOCOL):
+        project = tmp_path / "project"
+        snodo_dir = project / ".snodo"
+        snodo_dir.mkdir(parents=True)
+        if protocol_text is not None:
+            (snodo_dir / "protocol.yml").write_text(protocol_text)
+        return project
+
+    def test_without_state_uses_protocol_initial_mode(self, tmp_path, monkeypatch):
+        """No state.json -> authorize finds the starting mode's session."""
+        from snodo.cli.commands.authorize_cmd import authorize_command
+
+        project = self._project(tmp_path)
+        monkeypatch.setattr(
+            "snodo.cli.commands.authorize_cmd.require_project_root",
+            lambda: str(project),
+        )
+        session = _make_session_with_pending("t_clone", {
+            "type": "adjudicate",
+            "validator_id": "security",
+            "severity": "warn",
+            "decision": "proceed",
+            "justification": "Reviewed",
+        })
+        mgr = MagicMock()
+        mgr.get_active_session.return_value = session
+        with patch("snodo.cli.commands.authorize_cmd.SessionManager", return_value=mgr):
+            result = authorize_command(SimpleNamespace(task_id="t_clone", yes=True))
+
+        assert result == 0
+        mgr.get_active_session.assert_called_once_with("producer", str(project))
+        assert not (project / ".snodo" / "state.json").exists()
+
+    def test_current_mode_wins_without_reading_protocol(self, tmp_path, monkeypatch):
+        """A current mode is used unchanged, and the protocol is not read."""
+        from snodo.cli.commands.authorize_cmd import authorize_command
+
+        project = self._project(tmp_path)
+        (project / ".snodo" / "state.json").write_text(
+            '{"current_mode": "review"}'
+        )
+        monkeypatch.setattr(
+            "snodo.cli.commands.authorize_cmd.require_project_root",
+            lambda: str(project),
+        )
+
+        def fail_if_read(_path):
+            raise AssertionError("protocol must not be read when a mode is set")
+
+        monkeypatch.setattr(
+            "snodo.cli.commands.active_mode.load_protocol", fail_if_read,
+        )
+        session = _make_session_with_pending("t_mode", {})
+        mgr = MagicMock()
+        mgr.get_active_session.return_value = session
+        with patch("snodo.cli.commands.authorize_cmd.SessionManager", return_value=mgr):
+            authorize_command(
+                SimpleNamespace(task_id=None, yes=False, reject_all=False)
+            )
+
+        mgr.get_active_session.assert_called_once_with("review", str(project))
+
+    @pytest.mark.parametrize("protocol_text", [None, "invalid: [yaml"])
+    def test_no_readable_protocol_reports_no_active_mode(
+        self, tmp_path, monkeypatch, capsys, protocol_text,
+    ):
+        """Without state or a readable protocol, no mode is available."""
+        from snodo.cli.commands.authorize_cmd import authorize_command
+
+        project = self._project(tmp_path, protocol_text=protocol_text)
+        monkeypatch.setattr(
+            "snodo.cli.commands.authorize_cmd.require_project_root",
+            lambda: str(project),
+        )
+        with patch("snodo.cli.commands.authorize_cmd.SessionManager") as MockSM:
+            result = authorize_command(
+                SimpleNamespace(task_id="t1", yes=False, reject_all=False)
+            )
+
+        assert result == 1
+        assert "No active mode" in capsys.readouterr().err
+        MockSM.assert_not_called()
+        assert not (project / ".snodo" / "state.json").exists()

@@ -436,9 +436,9 @@ def task_show_command(args) -> int:
 
     from snodo.infrastructure.state import read_state
     from snodo.infrastructure.session import SessionManager
+    from snodo.cli.commands.active_mode import resolve_active_mode
 
-    state = read_state(project_root)
-    mode = state.current_mode
+    mode = resolve_active_mode(project_root, read_state(project_root).current_mode)
     if not mode:
         if json_out:
             from snodo.cli.json_output import emit_error

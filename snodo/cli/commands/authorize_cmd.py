@@ -18,6 +18,7 @@ from types import SimpleNamespace
 
 import typer
 
+from snodo.cli.commands.active_mode import resolve_active_mode
 from snodo.infrastructure.paths import require_project_root
 from snodo.infrastructure.state import read_state
 from snodo.infrastructure.session import SessionManager
@@ -66,7 +67,7 @@ def authorize_command(args) -> int:
 
     project_root = require_project_root()
     state = read_state(project_root)
-    mode = state.current_mode
+    mode = resolve_active_mode(project_root, state.current_mode)
 
     if not mode:
         print("Error: No active mode. Run 'snodo mode change <mode>' first.",
