@@ -60,6 +60,27 @@ class Step:
     commands: tuple[str, ...] = ()
 
 
+def _invalid_config_sentence(findings: list[dict[str, Any]]) -> str:
+    first = findings[0] if findings else {}
+    key = (
+        first.get("path")
+        or first.get("key")
+        or first.get("section")
+        or "$"
+    )
+    message = first.get("message") or "Invalid value."
+    hint = first.get("hint") or ""
+    sentence = f"The config is not valid. {key}: {message}"
+    if hint:
+        sentence = f"{sentence} Hint: {hint}"
+    more = len(findings) - 1
+    if more == 1:
+        sentence = f"{sentence} There is 1 more finding."
+    elif more > 1:
+        sentence = f"{sentence} There are {more} more findings."
+    return sentence
+
+
 def _home(home: str | Path | None = None) -> Path:
     return resolve_home() if home is None else Path(home).expanduser()
 
@@ -391,19 +412,21 @@ def _models_step(
 ) -> Step:
     missing: list[str] = []
     commands: list[str] = []
+    config_invalid = False
 
     findings = validate_config(manager)
     if findings:
-        missing.append("The config is not valid.")
+        config_invalid = True
+        missing.append(_invalid_config_sentence(findings))
         commands.append("snodo config validate")
     try:
         manager.load()
     except ConfigError:
-        if "The config is not valid." not in missing:
+        if not config_invalid:
             missing.append("The config is not valid.")
             commands.append("snodo config validate")
     except Exception:
-        if "The config is not valid." not in missing:
+        if not config_invalid:
             missing.append("The config could not be read.")
             commands.append("snodo config validate")
 
@@ -465,9 +488,25 @@ def _models_step(
     if not memory.models_checked_at:
         missing.append("The models have not answered a check yet.")
         commands.append("snodo models --check")
+        commands.extend(
+            f"snodo config set {setting} <model>"
+            for setting in (
+                "llm.coder.model",
+                "llm.validator.model",
+                "llm.classifier.model",
+            )
+        )
     elif not models_answered:
         missing.append("The config changed since the models last answered.")
         commands.append("snodo models --check")
+        commands.extend(
+            f"snodo config set {setting} <model>"
+            for setting in (
+                "llm.coder.model",
+                "llm.validator.model",
+                "llm.classifier.model",
+            )
+        )
 
     done = not missing and bool(coder_model and validator_model) and not key_problem
     fact = ""

@@ -684,3 +684,36 @@ def test_trust_answer_for_another_project_does_not_count(env):
 
     assert start_steps._trust_remembered_for(memory, env) is False
 
+
+def test_invalid_config_step_names_the_first_finding(env):
+    env.mkdir(parents=True, exist_ok=True)
+    (env / "config.yml").write_text("not_a_key: 1\n", encoding="utf-8")
+
+    models = step(read_steps(), "models")
+
+    assert models.done is False
+    sentence = next(
+        item for item in models.missing if item.startswith("The config is not valid.")
+    )
+    assert "not_a_key" in sentence
+    assert "Unknown configuration key." in sentence
+    assert "Check the spelling and supported keys in the not_a_key section." in sentence
+    assert "more finding" not in sentence
+
+
+def test_invalid_config_step_counts_the_other_findings(env):
+    env.mkdir(parents=True, exist_ok=True)
+    (env / "config.yml").write_text(
+        "alpha: 1\nbeta: 2\ngamma: 3\n", encoding="utf-8",
+    )
+
+    models = step(read_steps(), "models")
+
+    assert models.done is False
+    sentence = next(
+        item for item in models.missing if item.startswith("The config is not valid.")
+    )
+    assert "alpha" in sentence
+    assert "Unknown configuration key." in sentence
+    assert "Check the spelling and supported keys in the alpha section." in sentence
+    assert "2 more findings" in sentence

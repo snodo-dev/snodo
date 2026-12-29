@@ -49,6 +49,13 @@ _ROLE_LABELS = {
     "classifier": "sorts the work",
     "recon": "looks around the code",
 }
+_NEEDED_ROLES = ("coder", "validator", "classifier")
+_ROLE_SETTINGS = {
+    "coder": "llm.coder.model",
+    "validator": "llm.validator.model",
+    "classifier": "llm.classifier.model",
+    "recon": "llm.recon.models",
+}
 
 
 @dataclass(frozen=True)
@@ -102,6 +109,8 @@ class RoleCheck:
     reason: str = ""
     allowance_used: bool = False
     renews_at: str | None = None
+    needed: bool = True
+    command: str = ""
 
 
 @dataclass(frozen=True)
@@ -115,6 +124,10 @@ class CheckResult:
     @property
     def lines(self) -> tuple[str, ...]:
         return tuple(item.sentence for item in self.roles)
+
+    @property
+    def commands(self) -> tuple[str, ...]:
+        return tuple(item.command for item in self.roles if item.command)
 
 
 def _home(home: str | Path | None) -> Path:
@@ -541,7 +554,126 @@ def _renewal_time(reason: str) -> str | None:
     return f"at {when}"
 
 
-def _role_sentence(result: Any, reason: str) -> tuple[str, bool, str | None]:
+_TURN_PREFIX_RE = re.compile(r"(?i)^\s*(?:turn\s+\d+\s+failed\s*:\s*)+")
+_URL_RE = re.compile(
+    r"(?i)\b(?:https?://|www\.)[^\s,;)]+|"
+    r"\b(?:[a-z0-9-]+\.)+(?:com|dev|ai|io|org|net|co|cloud|app)(?:/[^\s,;)]*)?"
+)
+_EMAIL_RE = re.compile(r"\b[^\s@]+@[^\s@]+\b")
+_ACCOUNT_ID_RE = re.compile(
+    r"(?i)\b(?:account|acct|org|organization|workspace|project|user|team|key)"
+    r"[_-]?(?:id)?\s*[:=]\s*[A-Za-z0-9_.-]{3,}\b|"
+    r"\b(?:account|acct|org|organization|workspace|project|user|team)"
+    r"(?:\s+id)?\s+[A-Za-z0-9_-]{4,}\b|"
+    r"\b(?:acct|account|org|user|team|workspace|project)[-_][A-Za-z0-9]{4,}\b"
+)
+_ERROR_CLASS_RE = re.compile(r"\b[A-Za-z_][\w]*(?:Error|Exception)\b\s*[-:]?\s*")
+_EXCEPTION_WORD_RE = re.compile(r"(?i)\b(?:litellm|exception)\b[._:-]?\s*")
+_LIBRARY_DOT_RE = re.compile(
+    r"(?i)\b(?:litellm|openai|anthropic|google|deepseek|openrouter|ollama)\."
+)
+_LEADING_JUNK_RE = re.compile(r"^[\s.:;,-]+")
+_UNREACHABLE_RE = re.compile(
+    r"(?i)(?:apiconnectionerror|serviceunavailableerror|timeouterror|"
+    r"apitimeouterror|connection\s*error|connectionerror|"
+    r"could\s+not\s+connect|couldn't\s+connect|cannot\s+connect|"
+    r"failed\s+to\s+connect|connection\s+refused|"
+    r"could\s+not\s+be\s+reached|not\s+reachable|"
+    r"name\s+or\s+service\s+not\s+known|nodename\s+nor\s+servname|"
+    r"temporary\s+failure\s+in\s+name\s+resolution|getaddrinfo|"
+    r"network\s+is\s+unreachable|no\s+route\s+to\s+host|"
+    r"connection\s+reset|server\s+disconnected|service\s+unavailable|"
+    r"bad\s+gateway|gateway\s+timeout|timed\s+out|time\s*out|"
+    r"timeout|unreachable|econnrefused|enotfound|etimedout|\bdns\b|"
+    r"\b50[234]\b)"
+)
+_REFUSED_RE = re.compile(
+    r"(?i)(?:\b401\b|\b403\b|unauthori[sz]ed|unauthenticated|"
+    r"invalid\s+(?:api[\s_-]?|x-api-)?key|incorrect\s+api[\s_-]?key|"
+    r"api[\s_-]?key\s+(?:is\s+)?invalid|api[\s_-]?key\s+is\s+not\s+valid|"
+    r"invalid[_-]api[_-]key|authentication\s+(?:failed|error)|"
+    r"authenticationerror|key\s+(?:was|is)\s+refused|"
+    r"api[\s_-]?key\s+(?:was\s+)?rejected|invalid\s+key|"
+    r"permission\s*denied|permissiondenied|\bforbidden\b|"
+    r"authorization\s+(?:failed|error)|auth(?:entication)?\s+failed)"
+)
+
+
+def _is_ended_subscription(reason: str) -> bool:
+    lower = reason.lower()
+    if "subscription" in lower or "plan" in lower:
+        if any(
+            word in lower
+            for word in (
+                "ended",
+                "expired",
+                "inactive",
+                "cancel",
+                "no longer",
+                "not active",
+                "is over",
+                "has end",
+            )
+        ):
+            return True
+    return any(
+        phrase in lower
+        for phrase in (
+            "subscription ended",
+            "subscription has ended",
+            "subscription is over",
+        )
+    )
+
+
+def _provider_words(reason: str) -> str:
+    """Keep the provider's own words, without library, class or secret text."""
+    value = _redact(reason)
+    value = _TURN_PREFIX_RE.sub("", value)
+    value = _URL_RE.sub("", value)
+    value = _EMAIL_RE.sub("", value)
+    value = _ACCOUNT_ID_RE.sub("", value)
+    value = _LIBRARY_DOT_RE.sub("", value)
+    value = _ERROR_CLASS_RE.sub("", value)
+    value = _EXCEPTION_WORD_RE.sub("", value)
+    value = value.replace("litellm", "").replace("Litellm", "")
+    value = re.sub(r"\s+", " ", value)
+    value = _LEADING_JUNK_RE.sub("", value).strip()
+    return value.strip(" -:;,")
+
+
+def _plain_reason(reason: str) -> tuple[str, bool, str | None]:
+    """Turn a raw check failure into plain words and safe provider text."""
+    if _is_ended_subscription(reason):
+        return "The subscription for this key has ended.", False, None
+    if _is_free_allowance(reason):
+        renewal = _renewal_time(reason)
+        sentence = "The free allowance is used up"
+        if renewal:
+            sentence = f"{sentence}; it renews {renewal}"
+        return f"{sentence}.", True, renewal
+    if _UNREACHABLE_RE.search(reason):
+        return "The server could not be reached.", False, None
+    if _REFUSED_RE.search(reason):
+        return "The key was refused.", False, None
+    return _provider_words(reason), False, None
+
+
+def _finish_reason_sentence(reason: str) -> str:
+    value = _single_line(reason)
+    if not value:
+        return ""
+    if value[-1] not in ".!?":
+        value += "."
+    return value
+
+
+def _role_sentence(
+    result: Any,
+    reason: str,
+    *,
+    needed: bool = True,
+) -> tuple[str, bool, str | None]:
     raw_role = str(getattr(result, "role", "") or "model")
     role = _ROLE_LABELS.get(raw_role, raw_role)
     model = str(getattr(result, "model", "") or getattr(result, "name", "") or "model")
@@ -550,16 +682,22 @@ def _role_sentence(result: Any, reason: str) -> tuple[str, bool, str | None]:
         return f"{role} ({model}) answered.", False, None
     if answered is None:
         return f"{role} ({model}) could not be checked.", False, None
-    if _is_free_allowance(reason):
-        renewal = _renewal_time(reason)
-        sentence = f"{role} ({model}) did not answer: the free allowance is used up"
-        if renewal:
-            sentence = f"{sentence}; it renews {renewal}"
-        return f"{_single_line(sentence)}.", True, renewal
-    detail = _single_line(reason)
-    if detail:
-        return f"{role} ({model}) did not answer: {detail}", False, None
-    return f"{role} ({model}) did not answer.", False, None
+    plain, allowance_used, renewal = _plain_reason(reason)
+    reason_sentence = _finish_reason_sentence(_redact(plain))
+    if not reason_sentence:
+        return f"{role} ({model}) did not answer.", allowance_used, renewal
+    return (
+        f"{reason_sentence} {role} ({model}) did not answer.",
+        allowance_used,
+        renewal,
+    )
+
+
+def _role_command(role: str, answered: bool | None) -> str:
+    if answered is True:
+        return ""
+    setting = _ROLE_SETTINGS.get(role, f"llm.{role}.model")
+    return f"snodo config set {setting} <model>"
 
 
 def _redact_model_reason(reason: Any, model: str) -> str:
@@ -641,22 +779,45 @@ def check_models(
             continue
         model = str(getattr(result, "model", "") or getattr(result, "name", "") or "")
         reason = _redact_model_reason(getattr(result, "reason", "") or "", model)
-        sentence, allowance_used, renews_at = _role_sentence(result, reason)
+        needed = role_name in _NEEDED_ROLES
+        answered = getattr(result, "answered", None)
+        sentence, allowance_used, renews_at = _role_sentence(
+            result, reason, needed=needed,
+        )
         sentence = _single_line(_redact(sentence))
+        plain_reason, _allowance, _renewal = _plain_reason(reason)
+        stored_reason = (
+            _single_line(_redact(plain_reason))
+            if answered is not True
+            else _single_line(_redact_model_reason(reason, model))
+        )
         roles.append(
             RoleCheck(
                 role=role_name,
                 model=model,
-                answered=getattr(result, "answered", None),
+                answered=answered,
                 sentence=sentence,
-                reason=_single_line(reason),
+                reason=stored_reason,
                 allowance_used=allowance_used,
                 renews_at=renews_at,
+                needed=needed,
+                command=_role_command(role_name, answered),
             )
         )
 
-    ok = not any(item.answered is False for item in roles)
-    good = ok and bool(roles) and all(item.answered is True for item in roles)
+    by_role: dict[str, list[RoleCheck]] = {}
+    for item in roles:
+        by_role.setdefault(item.role, []).append(item)
+    failed_needed = any(
+        role in by_role
+        and not any(item.answered is True for item in by_role[role])
+        for role in _NEEDED_ROLES
+    )
+    ok = not failed_needed
+    good = all(
+        any(item.answered is True for item in by_role.get(role, ()))
+        for role in _NEEDED_ROLES
+    )
     remembered = False
     if good:
         directory = _home(home)

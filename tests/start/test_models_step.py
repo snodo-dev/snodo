@@ -708,6 +708,203 @@ def test_check_models_shows_recon_in_plain_words(env, monkeypatch, tmp_path):
     assert "recon" not in result.roles[0].sentence
 
 
+def test_check_models_dead_recon_model_does_not_hold_up_the_step(
+    env, monkeypatch, tmp_path,
+):
+    from snodo.start.steps import read_steps
+
+    _isolate_check(monkeypatch, tmp_path)
+    write_config(
+        env,
+        {
+            "model": "openai/good",
+            "providers": {"openai": {"api_key": "sk-good-key-1234567890"}},
+            "llm": {
+                "coder": {"model": "openai/good"},
+                "validator": {"model": "openai/good"},
+            },
+        },
+    )
+
+    def canary(model, role="validator", completion_fn=None):
+        if role == "recon":
+            raise RuntimeError(
+                "turn 1 failed: litellm.PermissionDeniedError: OpenAIException - "
+                "The subscription for this API key's workspace has ended."
+            )
+        return None
+
+    result = check_models(
+        configured_models=lambda: [
+            ("coder", "openai/good"),
+            ("validator", "openai/good"),
+            ("classifier", "openai/good"),
+            ("recon", "openai/bad"),
+        ],
+        canary_call=canary,
+    )
+
+    assert result.ok is True
+    assert result.remembered is True
+    recon = next(item for item in result.roles if item.role == "recon")
+    assert recon.answered is False
+    assert recon.needed is False
+    assert recon.sentence.startswith("The subscription for this key has ended.")
+    assert recon.command == "snodo config set llm.recon.models <model>"
+    models = next(item for item in read_steps() if item.id == "models")
+    assert models.done is True
+
+
+@pytest.mark.parametrize(
+    ("dead_role", "setting"),
+    [
+        ("coder", "llm.coder.model"),
+        ("validator", "llm.validator.model"),
+        ("classifier", "llm.classifier.model"),
+    ],
+)
+def test_check_models_dead_needed_role_holds_up_the_step(
+    env, monkeypatch, tmp_path, dead_role, setting,
+):
+    _isolate_check(monkeypatch, tmp_path)
+    write_config(
+        env,
+        {
+            "model": "openai/good",
+            "providers": {"openai": {"api_key": "sk-good-key-1234567890"}},
+            "llm": {
+                "coder": {"model": "openai/good"},
+                "validator": {"model": "openai/good"},
+            },
+        },
+    )
+
+    def canary(model, role="validator", completion_fn=None):
+        if role == dead_role:
+            raise RuntimeError("turn 1 failed: litellm.AuthenticationError: "
+                               "Incorrect API key provided")
+        return None
+
+    result = check_models(
+        configured_models=lambda: [
+            ("coder", "openai/good"),
+            ("validator", "openai/good"),
+            ("classifier", "openai/good"),
+        ],
+        canary_call=canary,
+    )
+
+    assert result.ok is False
+    assert result.remembered is False
+    dead = next(item for item in result.roles if item.role == dead_role)
+    assert dead.answered is False
+    assert dead.needed is True
+    assert dead.command == f"snodo config set {setting} <model>"
+    assert dead.sentence.startswith("The key was refused.")
+    assert load_start().models_checked_at is None
+
+
+def test_check_models_role_with_two_models_needs_one_answer(
+    env, monkeypatch, tmp_path,
+):
+    _isolate_check(monkeypatch, tmp_path)
+    write_config(
+        env,
+        {
+            "model": "openai/good",
+            "providers": {"openai": {"api_key": "sk-good-key-1234567890"}},
+            "llm": {
+                "coder": {"model": "openai/good"},
+                "validator": {"model": "openai/bad"},
+                "classifier": {"model": "openai/good"},
+            },
+        },
+    )
+
+    def canary(model, role="validator", completion_fn=None):
+        if model == "openai/bad":
+            raise RuntimeError(
+                "turn 1 failed: litellm.APIConnectionError: OpenAIException - "
+                "Connection error."
+            )
+        return None
+
+    result = check_models(
+        configured_models=lambda: [
+            ("coder", "openai/good"),
+            ("validator", "openai/bad"),
+            ("validator", "openai/good"),
+            ("classifier", "openai/good"),
+        ],
+        canary_call=canary,
+    )
+
+    assert result.ok is True
+    assert result.remembered is True
+    validator_roles = [item for item in result.roles if item.role == "validator"]
+    assert [item.answered for item in validator_roles] == [False, True]
+    assert validator_roles[0].needed is True
+    assert validator_roles[0].sentence.startswith("The server could not be reached.")
+    assert validator_roles[0].command == "snodo config set llm.validator.model <model>"
+    assert validator_roles[1].command == ""
+
+
+@pytest.mark.parametrize(
+    ("raw_reason", "expected_start"),
+    [
+        (
+            "turn 1 failed: litellm.PermissionDeniedError: OpenAIException - "
+            "The OpenCode Go subscription for this API key's workspace has ended. "
+            "An account https://platform.openai.com/account/billing",
+            "The subscription for this key has ended.",
+        ),
+        (
+            "turn 1 failed: litellm.APIConnectionError: OpenAIException - "
+            "Connection error.",
+            "The server could not be reached.",
+        ),
+        (
+            "turn 1 failed: litellm.AuthenticationError: OpenAIException - "
+            "Incorrect API key provided: sk-secret-key-1234567890",
+            "The key was refused.",
+        ),
+        (
+            "turn 1 failed: litellm.BadRequestError: OpenAIException - "
+            "provider said no about this request",
+            "provider said no",
+        ),
+    ],
+)
+def test_check_models_failure_sentences_are_plain_and_safe(
+    env, monkeypatch, tmp_path, raw_reason, expected_start,
+):
+    _isolate_check(monkeypatch, tmp_path)
+    write_config(
+        env,
+        {
+            "model": "openai/good",
+            "providers": {"openai": {"api_key": "sk-secret-key-1234567890"}},
+        },
+    )
+
+    def canary(model, role="validator", completion_fn=None):
+        raise RuntimeError(raw_reason)
+
+    result = check_models(
+        configured_models=lambda: [("coder", "openai/bad")],
+        canary_call=canary,
+    )
+
+    sentence = result.roles[0].sentence
+    assert sentence.startswith(expected_start)
+    assert "litellm" not in sentence
+    assert "Exception" not in sentence
+    assert "sk-secret-key-1234567890" not in sentence
+    assert "platform.openai.com" not in sentence
+    assert "litellm" not in result.roles[0].reason
+    assert "Exception" not in result.roles[0].reason
+
+
 def test_model_result_types_have_no_second_names():
     from snodo.start.models_step import CheckResult, RoleCheck
 
