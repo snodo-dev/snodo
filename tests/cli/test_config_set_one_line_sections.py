@@ -199,3 +199,54 @@ def test_existing_block_section_edit_still_works(config_home, capsys):
     assert path.read_text(encoding="utf-8") == original.replace(
         "max_tool_turns: 6 # keep this", "max_tool_turns: 12 # keep this"
     )
+
+def test_unset_inside_one_line_section_keeps_list_and_comment(tmp_path):
+    from snodo.config import ConfigManager
+
+    original = (
+        "llm:\n"
+        "  validator: {model: ocgo2/a, fallback: [a, b]}  # keep\n"
+    )
+    manager = ConfigManager(config_dir=tmp_path)
+    manager.config_path.write_text(original, encoding="utf-8")
+
+    manager.remove_value(("llm", "validator", "model"))
+
+    text = manager.config_path.read_text(encoding="utf-8")
+    assert yaml.safe_load(text) == {
+        "llm": {"validator": {"fallback": ["a", "b"]}}
+    }
+    assert "fallback: [a, b]" in text
+    assert "# keep" in text
+
+
+def test_unset_inside_nested_one_line_section_keeps_list(tmp_path):
+    from snodo.config import ConfigManager
+
+    original = "llm: {validator: {model: ocgo2/a, fallback: [a, b]}}\n"
+    manager = ConfigManager(config_dir=tmp_path)
+    manager.config_path.write_text(original, encoding="utf-8")
+
+    manager.remove_value(("llm", "validator", "model"))
+
+    text = manager.config_path.read_text(encoding="utf-8")
+    assert yaml.safe_load(text) == {
+        "llm": {"validator": {"fallback": ["a", "b"]}}
+    }
+    assert "fallback: [a, b]" in text
+
+
+def test_unset_one_line_section_removes_it_cleanly(config_home, capsys):
+    _home, path, write = config_home
+    original = (
+        "model: keep\n"
+        "llm:\n"
+        "  validator: {model: ocgo2/a, fallback: [a, b]}\n"
+    )
+    write(original)
+
+    assert main(["config", "unset", "llm.validator"]) == 0
+
+    text = path.read_text(encoding="utf-8")
+    assert yaml.safe_load(text) == {"model": "keep", "llm": {}}
+    assert "llm.validator" in _output(capsys)

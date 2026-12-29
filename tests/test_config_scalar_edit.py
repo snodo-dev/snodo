@@ -238,7 +238,7 @@ def test_out_of_range_values_are_refused(path, value):
         "llm: []\n",
     ],
 )
-def test_flow_style_llm_section_is_refused(text):
+def test_flow_style_non_mapping_section_is_refused(text):
     with pytest.raises(ConfigScalarEditError, match="flow style"):
         apply_config_scalar_edits(
             text, [{"path": "llm.coder.max_tool_turns", "value": 4}]
@@ -251,7 +251,7 @@ def test_flow_style_llm_section_is_refused(text):
         "llm:\n  coder: []\n",
     ],
 )
-def test_flow_style_role_mapping_is_refused(text):
+def test_flow_style_non_mapping_role_is_refused(text):
     with pytest.raises(ConfigScalarEditError, match="flow style"):
         apply_config_scalar_edits(
             text, [{"path": "llm.coder.max_tool_turns", "value": 4}]
