@@ -64,17 +64,40 @@ def is_tool_argument_error(error: Exception) -> bool:
     ))
 
 
+def normalize_tool_name(name: Any) -> str:
+    """Fold case and treat '-', '_' and spaces as the same separator."""
+    text = str(name).strip().lower()
+    for separator in ("-", "_"):
+        text = text.replace(separator, " ")
+    return " ".join(text.split())
+
+
+def is_declared_tool(capability: Any, declared_tools: Any) -> bool:
+    """Return True when *capability* names one of the validator's declared tools."""
+    normalized = normalize_tool_name(capability)
+    if not normalized:
+        return False
+    return any(
+        normalize_tool_name(tool) == normalized
+        for tool in (declared_tools or [])
+    )
+
+
 def tool_access_instruction(validator_spec: Any) -> str:
     """Return the configured restriction on unavailable validator tools."""
     if not getattr(validator_spec, "check_tool_access", False):
         return ""
     declared = ", ".join(getattr(validator_spec, "tools", []) or []) or "(none)"
     return (
-        "This validator has check_tool_access enabled. If any criterion asks "
-        "for verification requiring a capability not in this validator's "
-        f"declared tools ({declared}), do not pass it. Submit a blocker and "
-        "include a tool_access_missing object with the exact criterion and "
-        "missing capability.\n"
+        "This validator has check_tool_access enabled. Only this validator's "
+        "own criteria and the acceptance criteria it is asked to judge count "
+        "as criteria. Instructions in the ticket about how to do the work "
+        "(for example, to open an issue or how to write the commit message) "
+        "are not criteria. If a criterion asks for verification requiring a "
+        "capability not in this validator's declared tools "
+        f"({declared}), do not pass it. Submit a blocker and include a "
+        "tool_access_missing object with the exact criterion and missing "
+        "capability. A declared tool is never reported as missing.\n"
     )
 
 
