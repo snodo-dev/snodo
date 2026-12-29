@@ -1,7 +1,9 @@
 import fnmatch
 import os
+import re
+import shlex
+import shutil
 import subprocess
-import sys
 import tomllib
 from pathlib import Path, PurePosixPath
 
@@ -9,11 +11,13 @@ import pytest
 import yaml
 
 from snodo.protocol_validation import validate_protocol
+from snodo.protocols import load_protocol
 from snodo.start import starters
 from snodo.start.starters import (
     PROTOCOL_PATH,
     StarterError,
     create_starter,
+    get_starter,
     list_starters,
 )
 
@@ -85,7 +89,7 @@ def test_catalogue_lists_both_starters_with_two_tasks():
     by_id = {starter.id: starter for starter in found}
     for starter in found:
         assert starter.summary
-        assert starter.test_command == "python -m unittest"
+        assert starter.test_command == "python3 -m unittest"
         assert len(starter.tasks) == 2
         assert str(starter.first_task)
         assert str(starter.second_task)
@@ -137,8 +141,9 @@ def test_create_starter_makes_one_clean_commit_on_main_with_passing_tests(
     )
     assert ".gitignore" in run_git(destination, "ls-files").stdout.splitlines()
 
+    test_command = shlex.split(get_starter(starter_id).test_command)
     result = subprocess.run(
-        [sys.executable, "-m", "unittest"],
+        test_command,
         cwd=destination,
         capture_output=True,
         text=True,
@@ -206,10 +211,60 @@ def test_failed_step_removes_only_what_was_created(git_env, tmp_path, monkeypatc
     assert list(existing.iterdir()) == []
 
 
+def test_create_starter_leaves_out_python_cache_and_compiled_files(
+    git_env, tmp_path, monkeypatch
+):
+    configure_identity()
+    source_root = tmp_path / "starters"
+    source = source_root / "dotgap"
+    shutil.copytree(starters.STARTERS_DIR / "dotgap", source)
+    (source / "__pycache__").mkdir(exist_ok=True)
+    (source / "__pycache__" / "dotgap.cpython-313.pyc").write_bytes(b"\0")
+    (source / "stray.pyc").write_bytes(b"\0")
+    (source / "stray.pyo").write_bytes(b"\0")
+    (source / "stray.pyd").write_bytes(b"\0")
+    (source / "docs" / "__pycache__").mkdir(exist_ok=True)
+    (source / "docs" / "__pycache__" / "x.cpython-313.pyc").write_bytes(b"\0")
+    monkeypatch.setattr(starters, "STARTERS_DIR", source_root)
+
+    destination = tmp_path / "my-dotgap"
+    create_starter("dotgap", destination)
+
+    assert (destination / "dotgap.py").is_file()
+    assert not list(destination.rglob("__pycache__"))
+    assert not list(destination.rglob("*.pyc"))
+    assert not list(destination.rglob("*.pyo"))
+    assert not list(destination.rglob("*.pyd"))
+    tracked = run_git(destination, "ls-files").stdout.splitlines()
+    assert not any(
+        "__pycache__" in path or path.endswith((".pyc", ".pyo", ".pyd"))
+        for path in tracked
+    )
+
+
+def test_starter_docs_and_settings_use_python3():
+    files = [
+        path
+        for path in starters.STARTERS_DIR.rglob("*")
+        if path.is_file()
+        and "__pycache__" not in path.parts
+        and path.suffix not in {".pyc", ".pyo", ".pyd"}
+    ]
+    assert files
+    without_three = re.compile(r"\bpython\s")
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        assert without_three.search(text) is None, path
+
+
 def test_starter_protocol_is_valid_and_derived_from_solo():
     assert validate_protocol(PROTOCOL_PATH) == []
 
     protocol = yaml.safe_load(PROTOCOL_PATH.read_text(encoding="utf-8"))
+    compiled = load_protocol(PROTOCOL_PATH)
+    assert compiled is not None
+    assert protocol["disagreement_policy"] == "majority"
+    assert compiled.disagreement_policy == "majority"
     solo = yaml.safe_load(SOLO.read_text(encoding="utf-8"))
     solo_validators = {validator["validator_id"]: validator for validator in solo["validators"]}
 
@@ -224,7 +279,11 @@ def test_starter_protocol_is_valid_and_derived_from_solo():
     quality = next(
         validator for validator in protocol["validators"] if validator["validator_id"] == "quality"
     )
-    assert quality["tooling"]["test_command"] == "python -m unittest"
+    assert quality["tooling"]["test_command"] == "python3 -m unittest"
+    meta_spec = next(
+        validator for validator in protocol["validators"] if validator["validator_id"] == "meta-spec"
+    )
+    assert meta_spec["severity_cap"] == "warn"
 
     pre_and_post = [
         validator

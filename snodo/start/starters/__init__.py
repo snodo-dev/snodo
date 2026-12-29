@@ -22,7 +22,6 @@ from snodo.start.project_checks import check_folder
 STARTERS_DIR = Path(__file__).parent
 CATALOG_PATH = STARTERS_DIR / "catalog.yml"
 PROTOCOL_PATH = STARTERS_DIR / "protocol.yml"
-STARTER_PROTOCOL_PATH = PROTOCOL_PATH
 
 #: Seconds one git command may run while creating a starter.
 GIT_TIMEOUT_SECONDS = 30
@@ -43,23 +42,8 @@ class StarterTask(str):
         return task
 
     @property
-    def text(self) -> str:
-        """Return the task's words."""
-        return str(self)
-
-    @property
     def against_decision(self) -> str | None:
         """Return the decision record this task goes against, if any."""
-        return self._against_decision
-
-    @property
-    def decision(self) -> str | None:
-        """Alias for :attr:`against_decision`."""
-        return self._against_decision
-
-    @property
-    def goes_against_decision(self) -> str | None:
-        """Alias for :attr:`against_decision`."""
         return self._against_decision
 
 
@@ -72,11 +56,6 @@ class Starter:
     test_command: str
     first_task: StarterTask
     second_task: StarterTask
-
-    @property
-    def description(self) -> str:
-        """Alias for :attr:`summary`."""
-        return self.summary
 
     @property
     def tasks(self) -> tuple[StarterTask, StarterTask]:
@@ -93,31 +72,16 @@ class Starter:
         """Alias for :attr:`second_task_decision`."""
         return self.second_task.against_decision
 
-    @property
-    def against_decision(self) -> str | None:
-        """Return the decision the second task goes against."""
-        return self.second_task.against_decision
-
 
 def _text(value: Any) -> str:
     return " ".join(str(value).split())
 
 
 def _task(value: Any, against_decision: str | None = None) -> StarterTask:
-    if isinstance(value, dict):
-        text = _text(value.get("text") or value.get("task") or "")
-        decision = (
-            value.get("against_decision")
-            or value.get("decision")
-            or value.get("goes_against_decision")
-            or against_decision
-        )
-    else:
-        text = _text(value or "")
-        decision = against_decision
+    text = _text(value or "")
     if not text:
         raise StarterError("A starter task has no words.")
-    return StarterTask(text, str(decision) if decision else None)
+    return StarterTask(text, str(against_decision) if against_decision else None)
 
 
 def _load_catalog() -> list[Starter]:
@@ -134,15 +98,11 @@ def _load_catalog() -> list[Starter]:
         if not isinstance(entry, dict) or not entry.get("id"):
             raise StarterError("Every starter needs an id.")
         starter_id = str(entry["id"])
-        summary = _text(entry.get("summary") or entry.get("description") or "")
+        summary = _text(entry.get("summary") or "")
         test_command = _text(entry.get("test_command") or "")
         if not summary or not test_command:
             raise StarterError(f"Starter {starter_id!r} needs a summary and test command.")
-        second_decision = (
-            entry.get("second_task_against_decision")
-            or entry.get("second_task_decision")
-            or entry.get("against_decision")
-        )
+        second_decision = entry.get("second_task_against_decision")
         starters.append(
             Starter(
                 id=starter_id,
@@ -170,17 +130,9 @@ def get_starter(starter_id: str) -> Starter:
     raise StarterError(f"Unknown starter {starter_id!r}. Available: {available}.")
 
 
-def starter_protocol_path() -> Path:
-    """Return the path of the protocol a starter project gets later."""
-    return PROTOCOL_PATH
-
-
 def read_starter_protocol() -> str:
     """Return the starter protocol YAML text."""
     return PROTOCOL_PATH.read_text(encoding="utf-8")
-
-
-starter_protocol_text = read_starter_protocol
 
 
 def _git_env() -> dict[str, str]:
@@ -248,7 +200,16 @@ def _cleanup(
             ancestor.rmdir()
 
 
-def create_starter(starter_id: str | Path, folder: str | Path) -> Path:
+def _ignore_copy_artifacts(folder: str, names: list[str]) -> set[str]:
+    """Keep Python caches and compiled files out of a new starter project."""
+    return {
+        name
+        for name in names
+        if name == "__pycache__" or name.endswith((".pyc", ".pyo", ".pyd"))
+    }
+
+
+def create_starter(starter_id: str, folder: str | Path) -> Path:
     """Create *starter_id* in *folder* and return the folder's path.
 
     The folder must not exist yet or must be empty. Its files are copied from
@@ -256,11 +217,7 @@ def create_starter(starter_id: str | Path, folder: str | Path) -> Path:
     branch ``main`` is made with one commit that uses the person's own git
     identity. On a failed step everything this function created is removed.
     """
-    known = {starter.id for starter in list_starters()}
-    if isinstance(starter_id, Path) or str(starter_id) not in known:
-        if isinstance(folder, str) and folder in known:
-            starter_id, folder = folder, starter_id
-    starter = get_starter(str(starter_id))
+    starter = get_starter(starter_id)
 
     path = Path(folder).expanduser()
     existed = path.exists()
@@ -290,7 +247,12 @@ def create_starter(starter_id: str | Path, folder: str | Path) -> Path:
     try:
         if not existed:
             path.mkdir(parents=True)
-        shutil.copytree(source, path, dirs_exist_ok=True)
+        shutil.copytree(
+            source,
+            path,
+            dirs_exist_ok=True,
+            ignore=_ignore_copy_artifacts,
+        )
         (path / ".gitignore").write_text(STARTER_GITIGNORE, encoding="utf-8")
         _run_git(path, "init", "-b", "main")
         _run_git(path, "add", "-A")
@@ -307,21 +269,15 @@ def create_starter(starter_id: str | Path, folder: str | Path) -> Path:
     return path
 
 
-create_starter_project = create_starter
-
 __all__ = [
     "CATALOG_PATH",
     "PROTOCOL_PATH",
-    "STARTER_PROTOCOL_PATH",
     "STARTERS_DIR",
     "Starter",
     "StarterError",
     "StarterTask",
     "create_starter",
-    "create_starter_project",
     "get_starter",
     "list_starters",
     "read_starter_protocol",
-    "starter_protocol_path",
-    "starter_protocol_text",
 ]

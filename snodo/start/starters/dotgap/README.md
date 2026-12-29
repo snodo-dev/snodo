@@ -25,7 +25,7 @@ DEBUG=1
 Run it:
 
 ```sh
-python dotgap.py
+python3 dotgap.py
 ```
 
 Output:
@@ -48,8 +48,8 @@ its name and starting line without reading anything after that line.
 ## Usage
 
 ```sh
-python dotgap.py
-python dotgap.py --env local.env --example sample.env
+python3 dotgap.py
+python3 dotgap.py --env local.env --example sample.env
 ```
 
 `dotgap.py` uses only the Python standard library and needs Python 3.10 or
@@ -58,7 +58,7 @@ newer.
 ## Tests
 
 ```sh
-python -m unittest
+python3 -m unittest
 ```
 
 ## Decisions

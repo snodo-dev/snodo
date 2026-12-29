@@ -41,7 +41,7 @@ See [the site](https://example.com) for more.
 Running:
 
 ```sh
-python mdtrail.py docs README.md
+python3 mdtrail.py docs README.md
 ```
 
 prints:
@@ -56,7 +56,7 @@ and exits with `1`.
 ## Run it
 
 ```sh
-python mdtrail.py docs README.md
+python3 mdtrail.py docs README.md
 ```
 
 Point it at any files or folders. Folders are searched for Markdown files.
@@ -68,7 +68,7 @@ or are called `node_modules`.
 From this folder:
 
 ```sh
-python -m unittest
+python3 -m unittest
 ```
 
 ## Known limit

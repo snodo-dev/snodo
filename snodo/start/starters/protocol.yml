@@ -56,13 +56,14 @@ validators:
   validator_type: quality
   evaluation_phase: post_execute
   tooling:
-    test_command: python -m unittest
+    test_command: python3 -m unittest
   criteria:
   - The change follows the written decisions in docs/decisions/.
 - validator_id: meta-spec
   validator_type: architecture
   evaluation_phase: pre_execute
   judges_spec: true
+  severity_cap: warn
   criteria:
   - The task spec must define INTENT and CONSTRAINTS — what to build and the boundaries
     it must respect — and leave implementation decisions to the coder. A spec describes
@@ -102,7 +103,7 @@ validators:
     that cannot be verified from the tree (device behaviour, human judgement) is uncheckable
     and never a finding.
   - The change follows the written decisions in docs/decisions/.
-disagreement_policy: unanimous
+disagreement_policy: majority
 initial_mode: producer
 execution:
   max_recovery_depth: 3

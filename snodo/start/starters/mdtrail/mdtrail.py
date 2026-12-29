@@ -155,7 +155,7 @@ def scan(files: list[Path], root: Path | None = None, unreadable=None):
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if not args:
-        print("usage: python mdtrail.py PATH [PATH ...]", file=sys.stderr)
+        print("usage: python3 mdtrail.py PATH [PATH ...]", file=sys.stderr)
         return 2
     paths = [Path(arg) for arg in args]
     missing = [path for path in paths if not path.exists()]
