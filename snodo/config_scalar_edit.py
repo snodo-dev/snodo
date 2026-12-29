@@ -163,6 +163,76 @@ def _replace_key_line(line: str, field: str, value: int) -> str:
     _, comment = _split_comment(body[len(f"    {field}:"):])
     return f"    {field}: {value}{comment}{line[len(body):]}"
 
+def _render_flow_scalar(value: Any) -> str:
+    dumped = yaml.safe_dump(value, default_flow_style=True, sort_keys=False, width=10**9)
+    lines = dumped.splitlines()
+    if lines and lines[-1] == "...":
+        lines = lines[:-1]
+    return "\n".join(lines)
+
+
+def _render_flow_entry(path: tuple[str, ...], value: Any) -> str:
+    addition: Any = value
+    for component in reversed(path):
+        addition = {component: addition}
+    dumped = yaml.safe_dump(
+        addition, default_flow_style=True, sort_keys=False, width=10**9
+    ).strip()
+    if dumped.startswith("{") and dumped.endswith("}"):
+        dumped = dumped[1:-1].strip()
+    return dumped
+
+
+def _insert_into_flow_mapping(text: str, node: yaml.MappingNode, entry: str) -> str:
+    open_index = node.start_mark.index
+    close_index = node.end_mark.index - 1
+    inner = text[open_index + 1:close_index]
+    if not inner.strip():
+        replacement = entry
+    else:
+        content = inner.rstrip()
+        trailing = inner[len(content):]
+        if content.endswith(","):
+            replacement = content + " " + entry + trailing
+        else:
+            replacement = content + ", " + entry + trailing
+    return text[:open_index + 1] + replacement + text[close_index:]
+
+
+def _try_flow_scalar_edit(text: str, path: tuple[str, ...], value: int) -> str | None:
+    """Edit a scalar whose parent mapping is written in flow style."""
+    if not text.strip():
+        return None
+    try:
+        root = yaml.compose(text)
+    except yaml.YAMLError:
+        return None
+    node = root
+    chain: list[tuple[yaml.MappingNode, yaml.Node, yaml.Node]] = []
+    for depth, key in enumerate(path):
+        if not isinstance(node, yaml.MappingNode):
+            return None
+        match = None
+        for key_node, value_node in node.value:
+            if isinstance(key_node, yaml.ScalarNode) and str(key_node.value) == key:
+                match = (key_node, value_node)
+        if match is None:
+            if not node.flow_style:
+                return None
+            entry = _render_flow_entry(path[depth:], value)
+            return _insert_into_flow_mapping(text, node, entry)
+        chain.append((node, match[0], match[1]))
+        node = match[1]
+    parent, _key_node, value_node = chain[-1]
+    if not parent.flow_style:
+        return None
+    return (
+        text[:value_node.start_mark.index]
+        + _render_flow_scalar(value)
+        + text[value_node.end_mark.index:]
+    )
+
+
 def apply_config_scalar_edits(text: str, edits: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
     """Apply bounded user-config scalar edits, keeping comments and layout."""
     if not edits:
@@ -179,8 +249,30 @@ def apply_config_scalar_edits(text: str, edits: list[dict[str, Any]]) -> tuple[s
     newline = "\r\n" if "\r\n" in text else "\n"
     final_newline = text.endswith(("\n", "\r"))
     changes: list[dict[str, Any]] = []
+    applied_paths: list[str] = []
     for edit in edits:
         path, section, role, field, value = _parse_edit(edit)
+        applied_paths.append(path)
+        llm_current = expected.get(section)
+        role_current = llm_current.get(role) if isinstance(llm_current, dict) else None
+        before = role_current.get(field) if isinstance(role_current, dict) else None
+        flow_updated = _try_flow_scalar_edit(
+            "".join(lines), (section, role, field), value
+        )
+        if flow_updated is not None:
+            if llm_current is not None and not isinstance(llm_current, dict):
+                raise ConfigScalarEditError(f"{section} must be a mapping")
+            if role_current is not None and not isinstance(role_current, dict):
+                raise ConfigScalarEditError(f"{section}.{role} must be a mapping")
+            lines = flow_updated.splitlines(keepends=True)
+            target = role_current if isinstance(role_current, dict) else {}
+            target[field] = value
+            if isinstance(llm_current, dict):
+                llm_current[role] = target
+            else:
+                expected[section] = {role: target}
+            changes.append({"path": path, "before": before, "after": value})
+            continue
         span = _section_span(lines, section)
         role_span = None
         key_index = None
@@ -192,10 +284,8 @@ def apply_config_scalar_edits(text: str, edits: list[dict[str, Any]]) -> tuple[s
             role_span = _role_span(lines, start, end, role)
             if role_span is not None:
                 role_start, role_end = role_span
-        llm_current = expected.get(section)
         if llm_current is not None and not isinstance(llm_current, dict):
             raise ConfigScalarEditError(f"{section} must be a mapping")
-        role_current = llm_current.get(role) if isinstance(llm_current, dict) else None
         if role_current is not None and not isinstance(role_current, dict):
             raise ConfigScalarEditError(f"{section}.{role} must be a mapping")
         if span is not None and role_span is None and isinstance(llm_current, dict) and role in llm_current:
@@ -204,7 +294,6 @@ def apply_config_scalar_edits(text: str, edits: list[dict[str, Any]]) -> tuple[s
             key_index = _find_key(lines, role_start, role_end, f"{section}.{role}", field)
             if key_index is None and isinstance(role_current, dict) and field in role_current:
                 raise ConfigScalarEditError(f"{path} is not a single-line key")
-        before = role_current.get(field) if isinstance(role_current, dict) else None
         if span is None:
             _append_section(lines, section, role, field, value, newline, final_newline)
             expected[section] = {role: {field: value}}
@@ -229,10 +318,21 @@ def apply_config_scalar_edits(text: str, edits: list[dict[str, Any]]) -> tuple[s
     result = "".join(lines)
     if not final_newline and result.endswith(newline):
         result = result[:-len(newline)]
+    settings = ", ".join(applied_paths)
     try:
         parsed = yaml.safe_load(result)
-    except yaml.YAMLError:
-        raise ConfigScalarEditError("edited config YAML does not parse") from None
-    if yaml.safe_dump(parsed, sort_keys=True) != yaml.safe_dump(expected, sort_keys=True):
-        raise ConfigScalarEditError("edited config does not show exactly the requested changes")
+    except Exception:
+        raise ConfigScalarEditError(
+            f"edited config YAML does not parse for {settings}"
+        ) from None
+    try:
+        matches = yaml.safe_dump(parsed, sort_keys=True) == yaml.safe_dump(
+            expected, sort_keys=True
+        )
+    except Exception:
+        matches = False
+    if not matches:
+        raise ConfigScalarEditError(
+            f"edited config does not show exactly the requested changes for {settings}"
+        )
     return result, changes

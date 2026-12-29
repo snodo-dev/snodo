@@ -453,7 +453,11 @@ def _config_set(mgr: ConfigManager, key: str, value: str) -> int:
     elif len(parts) == 2 and parts[0] == "llm":
         return _set_llm_value(mgr, parts[1], value)
     elif key == "model":
-        mgr.set_model(value)
+        try:
+            mgr.set_model(value)
+        except (ConfigError, ValueError) as e:
+            print(f"Error setting model: {e}", file=sys.stderr)
+            return 1
         print(f"Set model = {value}")
         return 0
     elif key.startswith(("providers.", "credentials.", "cloud.", "notifications.", "model_selection.")):
@@ -461,7 +465,7 @@ def _config_set(mgr: ConfigManager, key: str, value: str) -> int:
             import yaml
 
             set_config_value(mgr, key, _parse_config_value(key, value))
-        except (ConfigKeyError, ValueError, yaml.YAMLError) as e:
+        except (ConfigKeyError, ConfigError, ValueError, yaml.YAMLError) as e:
             print(f"Error setting {key}: {e}", file=sys.stderr)
             return 1
         print(f"Set {key} = {'[redacted]' if is_secret_config_key(key) else value}")
@@ -623,7 +627,11 @@ def _set_llm_value(mgr: ConfigManager, subkey: str, value: str) -> int:
         config.setdefault("llm", {}).setdefault("validator", {})["fallback"] = parsed
         mgr.save(config)
     else:
-        mgr.set_value(path, parsed)
+        try:
+            mgr.set_value(path, parsed)
+        except (ConfigError, ValueError) as e:
+            print(f"Error setting llm.{subkey}: {e}", file=sys.stderr)
+            return 1
     print(f"Set llm.{subkey} = {value}")
     return 0
 
