@@ -12,11 +12,12 @@
     "1.5_nvidia_is_a_known_provider": "completed",
     "2.1_an_own_key_covers_every_role": "completed",
     "2.2_the_dashboard_from_another_computer": "completed",
-    "3.1_free_models_without_an_account": "completed"
+    "3.1_free_models_without_an_account": "completed",
+    "4.1_snodo_cloud_is_an_optional_step": "completed"
   },
   "integration": {
     "branch": "plan/start-needs-no-account/integration",
-    "base_sha": "22bcafc000786f0c5e955517f0be0280720fcbbf",
+    "base_sha": "fbe79e0f4688e191c51692387039dcad2d627f20",
     "base_branch": "main"
   }
 }
