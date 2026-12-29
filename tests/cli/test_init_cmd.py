@@ -308,28 +308,164 @@ def test_configure_test_command_injection(tmp_path):
 # 6. RS256 Keypair Generation
 # ============================================================================
 
-def test_init_command_generates_signing_keys(git_project_dir, monkeypatch, capsys):
-    """init_command generates RS256 decision signing keypair."""
-    monkeypatch.chdir(git_project_dir)
+@pytest.fixture
+def init_key_home(isolate_home, tmp_path, monkeypatch):
+    """Isolate HOME for one init test and return its NO-AGENT key directory."""
+    home = isolate_home / "init-key-cases" / tmp_path.name
+    home.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    return home / ".ssh" / "NO-AGENT"
 
-    args = SimpleNamespace(
+
+def _init_args(*, force_keygen=False):
+    return SimpleNamespace(
         template="solo",
         force=False,
         mode=None,
         project_id=None,
-        force_keygen=True,
+        force_keygen=force_keygen,
         yes=True,
         no_input=False,
         test_command=None,
     )
 
-    res = init_command(args)
-    assert res == 0
 
+def _key_pems():
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    priv_pem = private.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+    pub_pem = private.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    return priv_pem, pub_pem
+
+
+def _seed_keys(key_dir: Path, state: str):
+    """Populate key_dir with the named signing-key state and return its PEMs."""
+    key_dir.mkdir(parents=True, exist_ok=True)
+    priv_pem, pub_pem = _key_pems()
+    priv_path = key_dir / "snodo.pem"
+    pub_path = key_dir / "snodo.pub.pem"
+    if state in ("pair", "private_only"):
+        priv_path.write_bytes(priv_pem)
+    if state in ("pair", "public_only"):
+        pub_path.write_bytes(pub_pem)
+    return priv_path, pub_path, priv_pem, pub_pem
+
+
+def test_init_command_generates_signing_keys(git_project_dir, init_key_home, monkeypatch, capsys):
+    """init_command generates and reports a new RS256 signing keypair."""
+    monkeypatch.chdir(git_project_dir)
+
+    res = init_command(_init_args())
+
+    assert res == 0
     out = capsys.readouterr().out
-    assert ("RS256 keypair generated:" in out) or ("Using existing RS256 keypair:" in out)
-    assert "Private:" in out
-    assert "Public:" in out
+    assert "RS256 keypair generated:" in out
+    assert f"  Private: {init_key_home / 'snodo.pem'}" in out
+    assert f"  Public:  {init_key_home / 'snodo.pub.pem'}" in out
+    assert (init_key_home / "snodo.pem").exists()
+    assert (init_key_home / "snodo.pub.pem").exists()
+
+
+def test_init_command_generates_new_signing_keypair(git_project_dir, init_key_home, monkeypatch, capsys):
+    """With no keys present, init creates and reports a new pair."""
+    monkeypatch.chdir(git_project_dir)
+
+    res = init_command(_init_args())
+
+    assert res == 0
+    out = capsys.readouterr().out
+    assert "RS256 keypair generated:" in out
+    assert f"  Private: {init_key_home / 'snodo.pem'}" in out
+    assert f"  Public:  {init_key_home / 'snodo.pub.pem'}" in out
+    assert (init_key_home / "snodo.pem").exists()
+    assert (init_key_home / "snodo.pub.pem").exists()
+
+
+def test_init_command_reports_existing_signing_keypair(git_project_dir, init_key_home, monkeypatch, capsys):
+    """With both key files present, init reports the existing pair."""
+    from snodo.infrastructure.signing_keys import generate_keypair
+
+    monkeypatch.chdir(git_project_dir)
+    generate_keypair()
+
+    res = init_command(_init_args())
+
+    assert res == 0
+    out = capsys.readouterr().out
+    assert "Using existing RS256 keypair:" in out
+    assert "RS256 keypair generated:" not in out
+    assert f"  Private: {init_key_home / 'snodo.pem'}" in out
+    assert f"  Public:  {init_key_home / 'snodo.pub.pem'}" in out
+
+
+def test_init_command_keeps_public_only_signing_key(git_project_dir, init_key_home, monkeypatch, capsys):
+    """With only the public key present, init keeps it and never claims to sign."""
+    monkeypatch.chdir(git_project_dir)
+    priv_path, pub_path, _, pub_pem = _seed_keys(init_key_home, "public_only")
+
+    res = init_command(_init_args())
+
+    assert res == 0
+    out = capsys.readouterr().out
+    assert "public key" in out
+    assert "check approvals" in out
+    assert "cannot sign" in out
+    assert "RS256 keypair generated:" not in out
+    assert "Using existing RS256 keypair:" not in out
+    assert "Private:" not in out
+    assert str(priv_path) not in out
+    assert not priv_path.exists()
+    assert pub_path.read_bytes() == pub_pem
+
+
+def test_init_command_warns_on_private_only_signing_key(git_project_dir, init_key_home, monkeypatch, capsys):
+    """With only the private key present, init succeeds with the clear warning."""
+    monkeypatch.chdir(git_project_dir)
+    priv_path, pub_path, priv_pem, _ = _seed_keys(init_key_home, "private_only")
+
+    res = init_command(_init_args())
+
+    assert res == 0
+    captured = capsys.readouterr()
+    assert "Warning: Could not generate signing keys:" in captured.err
+    assert "public key is missing" in captured.err.lower()
+    assert "snodo init --force-keygen" in captured.err
+    assert "RS256 keypair generated:" not in captured.out
+    assert "Using existing RS256 keypair:" not in captured.out
+    assert "Private:" not in captured.out
+    assert priv_path.read_bytes() == priv_pem
+    assert not pub_path.exists()
+
+
+@pytest.mark.parametrize("state", ["empty", "public_only", "private_only", "pair"])
+def test_init_command_force_keygen_creates_new_pair(
+    state, git_project_dir, init_key_home, monkeypatch, capsys
+):
+    """--force-keygen writes a new reported pair whatever keys were present."""
+    monkeypatch.chdir(git_project_dir)
+    if state != "empty":
+        _seed_keys(init_key_home, state)
+
+    res = init_command(_init_args(force_keygen=True))
+
+    assert res == 0
+    out = capsys.readouterr().out
+    assert "RS256 keypair generated:" in out
+    assert "Using existing RS256 keypair:" not in out
+    assert f"  Private: {init_key_home / 'snodo.pem'}" in out
+    assert f"  Public:  {init_key_home / 'snodo.pub.pem'}" in out
+    assert (init_key_home / "snodo.pem").exists()
+    assert (init_key_home / "snodo.pub.pem").exists()
 
 
 # ============================================================================
