@@ -38,7 +38,7 @@ reports the failure and exits with status 1.
 | `snodo init` | `--template`/`-t`, `--force`/`-f`, `--mode`/`-m`, `--project-id`, `--force-keygen`, `--yes`/`-y`, `--no-input`, `--test-command`/`-c`, `--delivery` |
 | `snodo start` | `--again`, `--json` |
 | `snodo config show` | — |
-| `snodo config add` | `<provider> [key]`, `--ref env:NAME\|command:COMMAND` (choose key or reference) |
+| `snodo config add` | asks `API key for <provider>: ` (hidden input) when no key or `--ref` is given; otherwise `<provider> [key]`, `--ref env:NAME\|command:COMMAND`, `--credential`, `--user <user>` |
 | `snodo config remove` | `<provider>` |
 | `snodo config test` | — |
 | `snodo config validate` | `[--json]` |
