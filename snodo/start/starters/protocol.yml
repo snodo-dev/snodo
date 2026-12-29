@@ -1,0 +1,116 @@
+protocol_id: solo
+name: Solo Developer Protocol
+version: 1.0.0
+modes:
+- mode_id: producer
+  name: Producer Mode
+  tools:
+  - edit
+  - write
+  - decide
+  - dispatch
+  - test
+  - validate
+  - review
+  - approve
+  - commit
+  - merge
+  - pr
+  - plan
+  - queue
+  - read
+  concurrency: 1
+  validators:
+  - security
+  - architecture
+  - quality
+  - meta-spec
+  - acceptance
+  transitions: {}
+validators:
+- validator_id: security
+  validator_type: security
+  evaluation_phase: pre_execute
+  check_tool_access: true
+  tools:
+  - read_file
+  - list_files
+  criteria:
+  - Check for security vulnerabilities
+  - Validate input sanitization
+  - Check authentication/authorization
+  - The change follows the written decisions in docs/decisions/.
+- validator_id: architecture
+  validator_type: architecture
+  evaluation_phase: pre_execute
+  scope: wave
+  tools:
+  - read_file
+  - list_files
+  criteria:
+  - Check design patterns
+  - Validate separation of concerns
+  - Check for tight coupling
+  - The change follows the written decisions in docs/decisions/.
+- validator_id: quality
+  validator_type: quality
+  evaluation_phase: post_execute
+  tooling:
+    test_command: python -m unittest
+  criteria:
+  - The change follows the written decisions in docs/decisions/.
+- validator_id: meta-spec
+  validator_type: architecture
+  evaluation_phase: pre_execute
+  judges_spec: true
+  criteria:
+  - The task spec must define INTENT and CONSTRAINTS — what to build and the boundaries
+    it must respect — and leave implementation decisions to the coder. A spec describes
+    behavior and contracts; it does not transcribe the implementation.
+  - 'ALLOWED in a spec (these are constraints, not implementation): function and method
+    signatures, exported names, type and interface shapes, behavioral requirements
+    (what it must do, what inputs it must reject), hard constraints (algorithm choice
+    such as HS256, framework limits, dependency restrictions), specific required values
+    that are genuine requirements (e.g. a 7-day expiry, a max-age), acceptance criteria,
+    and occasional short code hints that clarify a constraint.'
+  - 'PROHIBITED in a spec (this is the coder''s job): literal function bodies, transcribed
+    implementation logic, exact statement-by-statement code the coder should author,
+    regex literals and exact API-call sequences presented as the implementation, and
+    any spec that leaves the coder no implementation decisions to make.'
+  - 'Guideline for judgment: if more than roughly 40% of the spec is literal implementation
+    code rather than intent, contracts, and constraints, the spec is code-prescriptive
+    and must be rejected as a blocker. The orchestrator must re-issue the task as
+    intent plus constraints, not as transcribed code.'
+  - A correctly-scoped spec leaves the coder room to author the implementation while
+    still being unambiguous about what 'done' means. Reject specs that read as code
+    wearing a spec's clothes.
+  - The change follows the written decisions in docs/decisions/.
+- validator_id: acceptance
+  validator_type: acceptance
+  evaluation_phase: post_execute
+  severity_cap: warn
+  tools:
+  - read_file
+  - read_file_lines
+  - list_files
+  - git_show
+  - git_log
+  - read_diff_between_refs
+  criteria:
+  - Judge the produced artifacts against the acceptance criteria in the task spec.
+    A criterion that is verifiable from the tree and unmet is a warn; a criterion
+    that cannot be verified from the tree (device behaviour, human judgement) is uncheckable
+    and never a finding.
+  - The change follows the written decisions in docs/decisions/.
+disagreement_policy: unanimous
+initial_mode: producer
+execution:
+  max_recovery_depth: 3
+  delivery: local_merge
+queue:
+  non_blocking: false
+  parallel_runs: 1
+write_allowed_prefixes:
+- .snodo/
+protected_paths: []
+global_constraints: []
