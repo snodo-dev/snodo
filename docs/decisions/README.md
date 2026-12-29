@@ -83,3 +83,4 @@ Snodo design decisions extracted from the development audit log and `.snodo/boot
 | [077](077-a-shared-config-is-pulled-by-hand.md) | A shared config is pulled by hand | 2026-12-28 | Fixes #2394; `snodo config pull` replaces the user config after a backup and strict validation (builds on ADR 069 and ADR 046) |
 | [078](078-signing-keys-belong-to-the-machine.md) | Signing keys belong to the machine | 2026-12-29 | Fixes #2420; machine keys are created on first use (builds on ADR 014) |
 | [079](079-recon-progress-and-answers-at-interface-14.md) | Recon progress and answers at cloud interface 14 | 2026-12-29 | Fixes #2422; per-agent recon progress and answers at cloud interface 14 (amends ADR 054) |
+| [080](080-getting-started-is-one-list-of-steps.md) | Getting started is one list of steps | 2026-12-29 | Fixes #2435; one six-step getting-started flow shared by the terminal and the local dashboard |
