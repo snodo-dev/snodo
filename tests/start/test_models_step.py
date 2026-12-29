@@ -1,0 +1,583 @@
+"""Tests for the getting-started Models step glue."""
+
+from __future__ import annotations
+
+import sys
+import time
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+from snodo.config import ConfigManager
+from snodo.infrastructure.cloud_config_client import CloudConfigError, SharedConfig
+from snodo.infrastructure.model_discovery import ModelInfo
+from snodo.start import models_step
+from snodo.start.memory import config_fingerprint, load_start
+from snodo.start.models_step import (
+    OFFERED_PROVIDERS,
+    check_models,
+    provider_choices,
+    pull_starter_config,
+    sign_in,
+    use_own_key,
+)
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    home = tmp_path / "snodo-home"
+    monkeypatch.setenv("SNODO_HOME", str(home))
+    fake_home = tmp_path / "user-home"
+    fake_home.mkdir()
+    monkeypatch.setenv("HOME", str(fake_home))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(fake_home / ".config"))
+    for variable in (
+        "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY",
+        "OPENROUTER_API_KEY",
+        "GEMINI_API_KEY",
+        "CLOUDFLARE_API_KEY",
+        "DEEPSEEK_API_KEY",
+    ):
+        monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("unexpected question"))
+    return home
+
+
+def write_config(home, data):
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "config.yml").write_text(
+        yaml.safe_dump(data, sort_keys=False), encoding="utf-8",
+    )
+
+
+def read_config(home):
+    return yaml.safe_load((home / "config.yml").read_text(encoding="utf-8"))
+
+
+def install_cloud_fetch(monkeypatch, document, *, credential=("oauth-token", True)):
+    from snodo.cli.commands import config_pull_cmd
+
+    calls = []
+
+    def fetch(address, token, name=None):
+        calls.append((address, token, name))
+        if isinstance(document, Exception):
+            raise document
+        return SharedConfig(
+            name=name or "default",
+            is_default=name is None,
+            updated_at="",
+            document=document,
+        )
+
+    monkeypatch.setattr(config_pull_cmd, "fetch_shared_config", fetch)
+    monkeypatch.setattr(
+        config_pull_cmd, "resolve_cloud_credential", lambda config: credential,
+    )
+    return calls
+
+
+def test_sign_in_works_and_prints_nothing(env, monkeypatch, capsys):
+    from snodo.cli.commands import cloud_cmd
+
+    def fake_login(*, no_browser=False):
+        print("✓ Signed in to snodo cloud as Private Person")
+        return 0
+
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", fake_login)
+
+    result = sign_in()
+
+    assert result.ok is True
+    assert result.signed_in is True
+    assert result.cancelled is False
+    assert "signed in" in result.message.lower()
+    assert "Private Person" not in repr(result)
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == ""
+
+
+def test_sign_in_cancelled(env, monkeypatch, capsys):
+    from snodo.cli.commands import cloud_cmd
+
+    def fake_login(*, no_browser=False):
+        print("Cloud sign-in was denied. Run `snodo cloud login` to try again.", file=sys.stderr)
+        return 1
+
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", fake_login)
+
+    result = sign_in()
+
+    assert result.ok is False
+    assert result.signed_in is False
+    assert result.cancelled is True
+    assert "cancelled" in result.message.lower()
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == ""
+
+
+def test_sign_in_keyboard_interrupt_is_cancelled(env, monkeypatch):
+    from snodo.cli.commands import cloud_cmd
+
+    def fake_login(*, no_browser=False):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", fake_login)
+
+    result = sign_in()
+
+    assert result.ok is False
+    assert result.cancelled is True
+    assert "cancelled" in result.message.lower()
+
+
+def test_pull_starter_needs_agreement_then_writes_with_backup(env, monkeypatch, capsys):
+    document = {
+        "model": "shared-model",
+        "providers": {"openai": {"api_key_env": "OPENAI_API_KEY"}},
+    }
+    write_config(env, {"model": "local-model"})
+    calls = install_cloud_fetch(monkeypatch, document)
+
+    preview = pull_starter_config()
+
+    assert preview.ok is True
+    assert preview.needs_agreement is True
+    assert preview.written is False
+    assert preview.unchanged is False
+    assert preview.no_starter is False
+    paths = [change.path for change in preview.changes]
+    assert "model" in paths
+    assert "providers.openai.api_key_env" in paths
+    assert any("env:OPENAI_API_KEY" in change.text for change in preview.changes)
+    assert read_config(env) == {"model": "local-model"}
+    assert calls == [("https://app.snodo.dev/v1/config", "oauth-token", "starter")]
+    assert capsys.readouterr() == ("", "")
+
+    applied = pull_starter_config(agreed=True)
+
+    assert applied.ok is True
+    assert applied.written is True
+    assert applied.needs_agreement is False
+    assert applied.backup is not None
+    assert applied.backup.startswith("config.yml.before-pull-")
+    assert (env / applied.backup).is_file()
+    assert read_config(env)["model"] == "shared-model"
+    assert read_config(env)["providers"]["openai"]["api_key_env"] == "OPENAI_API_KEY"
+    assert any(change.path == "model" for change in applied.changes)
+    assert capsys.readouterr() == ("", "")
+
+
+def test_pull_starter_when_cloud_has_none_names_own_key_way(env, monkeypatch, capsys):
+    write_config(env, {"model": "local-model"})
+    install_cloud_fetch(
+        monkeypatch,
+        CloudConfigError("Shared config 'starter' was not found"),
+    )
+
+    preview = pull_starter_config()
+
+    assert preview.ok is False
+    assert preview.no_starter is True
+    assert preview.written is False
+    assert preview.message == (
+        "The snodo cloud has no shared config named 'starter' yet; "
+        "you can use your own API key instead."
+    )
+    assert "own API key" in preview.message
+    assert read_config(env) == {"model": "local-model"}
+    assert capsys.readouterr() == ("", "")
+
+    applied = pull_starter_config(agreed=True)
+
+    assert applied.ok is False
+    assert applied.no_starter is True
+    assert applied.written is False
+    assert "own API key" in applied.message
+    assert capsys.readouterr() == ("", "")
+
+
+def test_pull_starter_unchanged_writes_nothing(env, monkeypatch, capsys):
+    document = {"model": "same", "providers": {"p": {"api_key_env": "SOME_KEY"}}}
+    write_config(env, {**document, "cloud": {"api_key": "local-cloud-key"}})
+    install_cloud_fetch(monkeypatch, document)
+
+    result = pull_starter_config()
+
+    assert result.ok is True
+    assert result.unchanged is True
+    assert result.written is False
+    assert result.needs_agreement is False
+    assert result.changes == ()
+    assert read_config(env)["cloud"]["api_key"] == "local-cloud-key"
+    assert not list(env.glob("config.yml.before-pull-*"))
+    assert capsys.readouterr() == ("", "")
+
+
+def test_pull_without_sign_in_does_not_fetch(env, monkeypatch, capsys):
+    from snodo.cli.commands import config_pull_cmd
+
+    write_config(env, {"model": "local-model"})
+    monkeypatch.setattr(
+        config_pull_cmd,
+        "resolve_cloud_credential",
+        lambda config: ("cloud-api-key", False),
+    )
+    monkeypatch.setattr(
+        config_pull_cmd,
+        "fetch_shared_config",
+        lambda *args, **kwargs: pytest.fail("unexpected cloud fetch"),
+    )
+
+    result = pull_starter_config()
+
+    assert result.ok is False
+    assert result.needs_sign_in is True
+    assert "own API key" in result.message
+    assert capsys.readouterr() == ("", "")
+
+
+def test_offered_providers_are_alphabetical_including_configured(env):
+    assert OFFERED_PROVIDERS == ("anthropic", "deepseek", "google", "openai", "openrouter")
+    write_config(
+        env,
+        {"providers": {"zeta": {"base_url": "https://zeta.invalid"}, "custom": {}}},
+    )
+
+    choices = provider_choices()
+
+    assert choices == (
+        "anthropic", "custom", "deepseek", "google", "openai", "openrouter", "zeta",
+    )
+    assert list(choices) == sorted(choices)
+
+
+def test_own_key_stores_key_and_chosen_models_with_models_returned(env, monkeypatch, capsys):
+    secret = "sk-or-secret-key-1234567890"
+    infos = [
+        ModelInfo(
+            provider="openrouter",
+            id="vendor/z-no-tools:free",
+            full_string="openrouter/vendor/z-no-tools:free",
+            display_name="No tools",
+        ),
+        ModelInfo(
+            provider="openrouter",
+            id="vendor/b-paid",
+            full_string="openrouter/vendor/b-paid",
+            display_name="Paid tools",
+        ),
+        ModelInfo(
+            provider="openrouter",
+            id="vendor/a-free:free",
+            full_string="openrouter/vendor/a-free:free",
+            display_name="Free tools",
+        ),
+    ]
+    monkeypatch.setattr(
+        models_step, "discover_models",
+        lambda providers, force_refresh=False: infos,
+    )
+    monkeypatch.setattr(
+        models_step,
+        "_supports_tools",
+        lambda model: "no-tools" not in model,
+    )
+
+    result = use_own_key(
+        "openrouter",
+        secret,
+        coder_model="openrouter/vendor/b-paid",
+        validator_model="openrouter/vendor/a-free:free",
+        classifier_model="openrouter/vendor/a-free:free",
+    )
+
+    assert result.ok is True
+    assert result.key_stored is True
+    assert result.provider == "openrouter"
+    assert result.coder_model == "openrouter/vendor/b-paid"
+    assert result.validator_model == "openrouter/vendor/a-free:free"
+    assert result.classifier_model == "openrouter/vendor/a-free:free"
+    assert [choice.model for choice in result.models] == [
+        "openrouter/vendor/a-free:free",
+        "openrouter/vendor/b-paid",
+        "openrouter/vendor/z-no-tools:free",
+    ]
+    assert [choice.tools for choice in result.models] == [True, True, False]
+    assert [choice.free for choice in result.models] == [True, False, True]
+    assert result.models[0].supports_tools is True
+    assert result.models[0].is_free is True
+
+    config = read_config(env)
+    assert config["providers"]["openrouter"]["api_key"] == secret
+    assert config["llm"] == {
+        "coder": {"model": "openrouter/vendor/b-paid"},
+        "validator": {"model": "openrouter/vendor/a-free:free"},
+        "classifier": {"model": "openrouter/vendor/a-free:free"},
+    }
+    assert secret not in repr(result)
+    assert capsys.readouterr() == ("", "")
+
+
+def test_own_key_accepts_other_configured_provider(env, monkeypatch):
+    secret = "custom-secret-key-987654321"
+    monkeypatch.setattr(
+        models_step, "discover_models",
+        lambda providers, force_refresh=False: [],
+    )
+    write_config(
+        env,
+        {"providers": {"mycorp": {"models_endpoint": "https://models.mycorp.invalid"}}},
+    )
+
+    result = use_own_key("mycorp", secret, coder_model="mycorp/model-a")
+
+    assert result.ok is True
+    assert result.key_stored is True
+    assert read_config(env)["providers"]["mycorp"]["api_key"] == secret
+    assert read_config(env)["llm"]["coder"]["model"] == "mycorp/model-a"
+    assert secret not in repr(result)
+
+
+def test_own_key_way_never_calls_snodo_cloud(env, monkeypatch):
+    from snodo.cli.commands import cloud_cmd, config_pull_cmd
+
+    def fail_cloud(*args, **kwargs):
+        raise AssertionError("the own-key way must not contact snodo cloud")
+
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", fail_cloud)
+    monkeypatch.setattr(config_pull_cmd, "fetch_shared_config", fail_cloud)
+    monkeypatch.setattr(config_pull_cmd, "resolve_cloud_credential", fail_cloud)
+    monkeypatch.setattr(
+        models_step,
+        "discover_models",
+        lambda providers, force_refresh=False: [
+            SimpleNamespace(
+                id="gpt-4o",
+                full_string="openai/gpt-4o",
+                display_name="GPT-4o",
+                context_window=128000,
+            )
+        ],
+    )
+    monkeypatch.setattr(models_step, "_supports_tools", lambda model: True)
+
+    result = use_own_key(
+        "openai",
+        "sk-openai-secret-12345678",
+        coder_model="openai/gpt-4o",
+        validator_model="openai/gpt-4o",
+        classifier_model="openai/gpt-4o",
+    )
+
+    assert result.ok is True
+    assert result.models[0].model == "openai/gpt-4o"
+    assert not (env / "cloud_oauth.json").exists()
+
+
+def test_own_key_error_and_results_never_contain_key(env, monkeypatch):
+    secret = "sk-super-secret-key-5566778899"
+
+    def failing_add_key(self, provider, key):
+        raise RuntimeError(f"could not store key {key}")
+
+    monkeypatch.setattr(ConfigManager, "add_key", failing_add_key)
+
+    result = use_own_key("openai", secret)
+
+    assert result.ok is False
+    assert result.key_stored is False
+    assert secret not in repr(result)
+    assert "[redacted]" in result.message
+
+
+def _isolate_check(monkeypatch, tmp_path):
+    monkeypatch.setattr("snodo.infrastructure.paths.resolve_project_root", lambda: str(tmp_path))
+    monkeypatch.setattr(
+        "snodo.model_selection_config.resolve_model_selection",
+        lambda root: (None, None),
+    )
+    monkeypatch.setattr(
+        ConfigManager,
+        "_provider_for_model",
+        staticmethod(lambda model: model.split("/", 1)[0]),
+    )
+    monkeypatch.setattr(ConfigManager, "provider_uses_oauth", lambda self, provider: False)
+    monkeypatch.setattr(
+        ConfigManager,
+        "resolve_litellm_model",
+        staticmethod(lambda model: model),
+    )
+    monkeypatch.setattr(ConfigManager, "get_key_for_model", lambda self, model: None)
+    monkeypatch.setattr("snodo.coders.availability.check_coder_available", lambda name: None)
+
+
+def test_check_models_reports_one_line_per_role_and_one_failure(env, monkeypatch, tmp_path, capsys):
+    secret = "sk-abcdefgh12345678"
+    _isolate_check(monkeypatch, tmp_path)
+    write_config(
+        env,
+        {
+            "model": "openai/good",
+            "providers": {"openai": {"api_key": secret}},
+        },
+    )
+
+    def canary(model, role="validator", completion_fn=None):
+        if model == "anthropic/bad":
+            raise RuntimeError(f"provider rejected request for {secret}")
+        return None
+
+    result = check_models(
+        configured_models=lambda: [
+            ("coder", "openai/good"),
+            ("validator", "anthropic/bad"),
+            ("classifier", "openai/good"),
+        ],
+        canary_call=canary,
+    )
+
+    assert result.ok is False
+    assert result.remembered is False
+    assert len(result.roles) == 3
+    assert [item.role for item in result.roles] == ["coder", "validator", "classifier"]
+    assert [item.answered for item in result.roles] == [True, False, True]
+    assert "answered" in result.roles[0].sentence
+    assert "openai/good" in result.roles[0].sentence
+    assert "did not answer" in result.roles[1].sentence
+    assert "anthropic/bad" in result.roles[1].sentence
+    assert len(result.lines) == 3
+    assert secret not in repr(result)
+    assert load_start().models_checked_at is None
+    assert capsys.readouterr() == ("", "")
+
+
+def test_check_models_remembers_a_good_result(env, monkeypatch, tmp_path):
+    _isolate_check(monkeypatch, tmp_path)
+    write_config(
+        env,
+        {
+            "model": "openai/good",
+            "providers": {"openai": {"api_key": "sk-good-key-1234567890"}},
+        },
+    )
+
+    def canary(model, role="validator", completion_fn=None):
+        return None
+
+    result = check_models(
+        configured_models=lambda: [
+            ("coder", "openai/good"),
+            ("validator", "openai/good"),
+            ("classifier", "openai/good"),
+        ],
+        canary_call=canary,
+    )
+
+    assert result.ok is True
+    assert result.remembered is True
+    assert all(item.answered is True for item in result.roles)
+    memory = load_start()
+    assert isinstance(memory.models_checked_at, float)
+    assert memory.models_checked_at <= time.time()
+    assert memory.models_fingerprint == config_fingerprint()
+
+
+def test_check_models_used_up_free_allowance_includes_renewal_time(
+    env, monkeypatch, tmp_path, capsys,
+):
+    _isolate_check(monkeypatch, tmp_path)
+    write_config(
+        env,
+        {
+            "model": "openrouter/free",
+            "providers": {"openrouter": {"api_key": "sk-or-test-1234567890"}},
+        },
+    )
+
+    def canary(model, role="validator", completion_fn=None):
+        raise RuntimeError(
+            "429 Rate limit exceeded: free-models-per-day; "
+            "resets at 2026-12-30T00:00:00Z. Add 10 credits for more."
+        )
+
+    result = check_models(
+        configured_models=lambda: [("coder", "openrouter/free")],
+        canary_call=canary,
+    )
+
+    assert result.ok is False
+    assert result.remembered is False
+    role = result.roles[0]
+    assert role.answered is False
+    assert role.allowance_used is True
+    assert role.renews_at == "at 2026-12-30T00:00:00Z"
+    sentence = role.sentence.lower()
+    assert "free allowance" in sentence
+    assert "used up" in sentence
+    assert "2026-12-30t00:00:00z" in sentence
+    assert "renews" in sentence
+    assert capsys.readouterr() == ("", "")
+
+
+def test_check_models_free_allowance_without_renewal_time(env, monkeypatch, tmp_path):
+    _isolate_check(monkeypatch, tmp_path)
+    write_config(
+        env,
+        {
+            "model": "openrouter/free",
+            "providers": {"openrouter": {"api_key": "sk-or-test-1234567890"}},
+        },
+    )
+
+    def canary(model, role="validator", completion_fn=None):
+        raise RuntimeError("Rate limit exceeded: free-models-per-day")
+
+    result = check_models(
+        configured_models=lambda: [("validator", "openrouter/free")],
+        canary_call=canary,
+    )
+
+    role = result.roles[0]
+    assert role.allowance_used is True
+    assert role.renews_at is None
+    assert "free allowance is used up" in role.sentence.lower()
+    assert "renews" not in role.sentence.lower()
+
+
+def test_no_key_in_pull_or_check_results(env, monkeypatch, tmp_path):
+    secret = "sk-old-literal-secret-99887766"
+    _isolate_check(monkeypatch, tmp_path)
+    write_config(
+        env,
+        {
+            "model": "local",
+            "providers": {"openai": {"api_key": secret}},
+        },
+    )
+    install_cloud_fetch(
+        monkeypatch,
+        {
+            "model": "shared",
+            "providers": {"openai": {"api_key_env": "OPENAI_API_KEY"}},
+        },
+    )
+    pulled = pull_starter_config()
+
+    def canary(model, role="validator", completion_fn=None):
+        raise RuntimeError(f"failed with {secret}")
+
+    checked = check_models(
+        configured_models=lambda: [("coder", "openai/bad")],
+        canary_call=canary,
+    )
+
+    for result in (pulled, checked):
+        text = repr(result)
+        assert secret not in text
+    assert any("a key written in the file" in change.text for change in pulled.changes)
+    assert "[redacted]" in checked.roles[0].reason
