@@ -56,7 +56,7 @@ reports the failure and exits with status 1.
 | `snodo session delete` | `<session_id>` |
 | `snodo session prune` | `--days` |
 | `snodo models shadow-report` | `--activity <name>` (omit to report all recorded activities), `--json` |
-| `snodo models` | `--provider`/`-p`, `--authenticate`, `--flush`, `--stats`, `--provenance`, `--provenance-limit`, `--check`, `--benchmark[=<provider>/<model>]`, `--benchmark-runs`, `--context-tokens` (repeatable), `--parallel-sessions` (1–10, default 1), `--mixed-sessions`, `--workload`, `--set-baseline`, `--compare`, `--benchmark-run`, `--validator`, `--model`, `--plan`, `--task`/`--task-id`, `--job`, `--json`, `--id`, `--id-contains`, `--max-output-cost`, `--min-output-cost`, `--max-input-cost`, `--min-context`, `--usage-stats`, `--days`, `--role`; `--check` checks Jev when enabled by the project protocol or user config, and reports when Jev is not enabled |
+| `snodo models` | `--provider`/`-p`, `--provider-list`, `--authenticate`, `--flush`, `--stats`, `--provenance`, `--provenance-limit`, `--check`, `--benchmark[=<provider>/<model>]`, `--benchmark-runs`, `--context-tokens` (repeatable), `--parallel-sessions` (1–10, default 1), `--mixed-sessions`, `--workload`, `--set-baseline`, `--compare`, `--benchmark-run`, `--validator`, `--model`, `--plan`, `--task`/`--task-id`, `--job`, `--json`, `--id`, `--id-contains`, `--max-output-cost`, `--min-output-cost`, `--max-input-cost`, `--min-context`, `--usage-stats`, `--days`, `--role`; `--check` checks Jev when enabled by the project protocol or user config, and reports when Jev is not enabled |
 | `snodo cloud connect` | `<api_key>` |
 | `snodo cloud discover` | `[<url>]`, `--yes`, `--dry-run`, `--no-browser` |
 | `snodo cloud set-base-url` | `<url>`, `--lease-url`, `--liveness-url`, `--models-url`, `--tunnel-api-url`, `--oauth-metadata-url`, `--config-api-url`, `--dry-run` |
@@ -79,6 +79,8 @@ reports the failure and exits with status 1.
 | `snodo uninstall` | `--mode`, `--all`, `--purge`, `--orphans`, `--yes`/`-y` |
 
 Run `snodo models shadow-report` to report Jev/scorer agreement for every activity in the local shadow log, or add `--activity coder` or `--activity validators` (or another activity) to show just one. Add `--json` for machine-readable output; with no activity filter, the payload includes an `activities` array. A coder activity appears once coder records exist. The scorer abstains until each candidate has at least 10 recorded calls.
+
+`snodo models --provider-list` prints one line for each provider with its name, where its key comes from (the config file, an encrypted key file, an environment variable named with it, a command, a sign-in, or no key needed), and the roles that use it. A provider written in the config with no key is still listed as `no key`, with the unset variable when one is named; known providers absent from the config without a key are omitted. It sends no request, runs no command reference, and never shows a key or command arguments. `--json` emits `snodo.models-provider-list.v1` with `schema`, `ok`, and `providers`; each provider has `name`, `source` (`config_file`, `encrypted_key_file`, `env`, `command`, `sign_in`, `no_key_needed`, or `no_key`), `env_var`, `key_available`, and `roles`. Running `snodo models` without an option keeps its current list and names `--provider-list` in its last line.
 
 For a ChatGPT subscription, configure `auth: chatgpt-oauth` and run `snodo models --provider chatgpt --authenticate` to sign in; see the [ChatGPT provider guide](providers/chatgpt.md).
 
