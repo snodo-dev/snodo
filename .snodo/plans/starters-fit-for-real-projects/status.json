@@ -1,0 +1,33 @@
+{
+  "tasks": {
+    "1.1_dotgap_keeps_its_promise": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "25c22b336dd7f36d"
+    },
+    "1.2_mdtrail_trusts_good_links": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6aa1e2aaca456b20"
+    },
+    "1.3_our_docs_have_no_dead_links": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "65af299900667eb2"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "8a636e80fcb346eb"
+    }
+  },
+  "integration": {
+    "branch": "plan/starters-fit-for-real-projects/integration",
+    "base_sha": "0d3df2cdbc2168bb64e8974c009fbf86591dce9d",
+    "base_branch": "main"
+  }
+}

@@ -1,0 +1,16 @@
+intent: dotgap never prints any part of a value, mdtrail does not call a good link
+  dead, and snodo's own docs have no dead links.
+intent_ref: int_3884f5
+name: starters-fit-for-real-projects
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_dotgap_keeps_its_promise
+  - 1.2_mdtrail_trusts_good_links
+  - 1.3_our_docs_have_no_dead_links
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog
