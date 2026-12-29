@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Optional, TypedDict
 
+from snodo.infrastructure import cloud_live_answers
 from snodo.infrastructure.cloud_sync import CloudSyncState
 from snodo.infrastructure.recon_progress import (
     ReconAgentProgress,
@@ -108,6 +109,102 @@ def collect_recons(recons_dir: Path, now: float) -> list[LivenessReconWithAgents
             "agents": read_recon_progress(entry),
         })
     return recons
+
+
+def _read_recon_results(root: Path, recon_id: str) -> list[dict]:
+    """Read one running recon's saved results, never following links outside it."""
+    recons_dir = root / ".snodo" / "recons"
+    try:
+        base = recons_dir.resolve(strict=True)
+        path = (base / recon_id / "results.json").resolve(strict=True)
+    except (OSError, RuntimeError):
+        return []
+    if not path.is_relative_to(base) or not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError, RecursionError) as exc:
+        _logger.debug("liveness: recon results unreadable: %s", exc)
+        return []
+    if not isinstance(data, list):
+        return []
+    return [item for item in data if isinstance(item, dict)]
+
+
+def _answers_by_lane(results: list[dict]) -> dict[int, str]:
+    """Answers keyed by lane; failed agents and results without a lane are omitted."""
+    answers: dict[int, str] = {}
+    for result in results:
+        lane = result.get("lane")
+        if isinstance(lane, bool) or not isinstance(lane, int):
+            continue
+        if result.get("error"):
+            continue
+        answer = result.get("result")
+        if isinstance(answer, str) and answer:
+            answers[lane] = answer
+    return answers
+
+
+def schedule_upload(
+    answer: str, base_url: str, api_key: str, interface_version: int,
+) -> str | None:
+    """Upload one answer through the shared content-addressed answer path."""
+    return cloud_live_answers.schedule_upload(
+        answer, base_url, api_key, interface_version,
+    )
+
+
+def prepare_snapshot(
+    snapshot: dict,
+    root: str,
+    base_url: str,
+    api_key: str,
+    interface_version: int | None = 14,
+) -> dict:
+    """Add answer hashes to running recon agent entries and queue uploads."""
+    from copy import deepcopy
+
+    result = deepcopy(snapshot)
+    if (
+        isinstance(interface_version, bool)
+        or not isinstance(interface_version, int)
+        or interface_version < cloud_live_answers.ANSWER_INTERFACE_VERSION
+    ):
+        return result
+    root_path = Path(root)
+    for recon in result.get("recons") or []:
+        if not isinstance(recon, dict):
+            continue
+        agents = recon.get("agents")
+        recon_id = recon.get("id")
+        if not isinstance(agents, list) or not isinstance(recon_id, str) or not recon_id:
+            continue
+        answers = _answers_by_lane(_read_recon_results(root_path, recon_id))
+        if not answers:
+            continue
+        for agent in agents:
+            if not isinstance(agent, dict):
+                continue
+            lane = agent.get("lane")
+            if isinstance(lane, bool) or not isinstance(lane, int):
+                continue
+            answer = answers.get(lane)
+            if answer is None:
+                continue
+            try:
+                digest = schedule_upload(answer, base_url, api_key, interface_version)
+            except Exception as exc:  # noqa: BLE001 — upload failure never breaks a snapshot
+                _logger.debug("liveness: answer upload skipped: %s", type(exc).__name__)
+                continue
+            if digest is not None:
+                agent["answer_hash"] = digest
+    return result
+
+
+prepare_answers = prepare_snapshot
+prepare_recon_answers = prepare_snapshot
+add_recon_answer_hashes = prepare_snapshot
 
 
 def project_identity(project_root: str) -> tuple[str, str]:

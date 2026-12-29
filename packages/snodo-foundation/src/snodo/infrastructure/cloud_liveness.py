@@ -674,6 +674,12 @@ def _post_snapshot(
             from snodo.infrastructure.cloud_live_specs import delivery_suppressed
             if not delivery_suppressed(project_root, session_id, include_mock=include_mock):
                 wire_snapshot = prepare_snapshot(wire_snapshot, project_root, liveness_url, api_key)
+                if (interface_version or 0) >= 14:
+                    from snodo.infrastructure import liveness_recons
+                    wire_snapshot = liveness_recons.prepare_snapshot(
+                        wire_snapshot, project_root, liveness_url, api_key,
+                        interface_version,
+                    )
         body = json.dumps(wire_snapshot).encode()
         url = f"{liveness_url.rstrip('/')}/i/{quote(lease.jti, safe='')}"
         try:
