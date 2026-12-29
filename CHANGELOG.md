@@ -13,6 +13,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Six links between the documents that did not work on GitHub are fixed. Fixes #2451, #2453.
 - A validator no longer repeats a call when a free allowance is used up, goes on with the next configured model if there is one, and otherwise shows the provider's message with the renewal time. Fixes #2448, #2449.
 - `snodo start` leads a new person from nothing to a first real task that was checked and merged, with their own API key or with a sign-in to snodo cloud, and carries on where it stopped; snodo cloud is not needed. Fixes #2435, #2437, #2438, #2440, #2441, #2442, #2443, #2445, #2446, #2447.
+- The `snodo start` guide also works with a local model that needs no key, with a coder that signs in by itself and in a cloned project, and lets the person choose the models. Fixes #2454, #2455, #2456, #2457, #2458, #2459, #2460, #2461.
 - Two small open source tools ship as starter projects: `dotgap` and `mdtrail`, and a starter project can be created from them. Fixes #2434, #2436, #2439.
 - `snodo init` says at once when git has no name or the project has no first commit. Fixes #2444.
 - A task that cannot start is recorded as errored with its reason, locally and in the cloud. Fixes #2432, #2433.
