@@ -1,10 +1,36 @@
 """Workload selection helpers for model benchmarks."""
 
+import hashlib
+from pathlib import Path
+
 from snodo.cli.commands.models_benchmark_adr_judge import (
     build_messages, load_fixture, score_answer, submit_verdict_tool,
 )
 
 WORKLOADS = ("default", "adr-judge")
+_FIXTURE_PATH = Path(__file__).with_name("model_benchmark_adr_judge_fixture.txt")
+_WORKLOAD_DESCRIPTIONS = {
+    "adr-judge": "judge a ticket against decision records",
+}
+
+
+def prompt_details(workload: str, prompt: str, request=None) -> dict | None:
+    """Describe the prompt actually sent for a scored workload."""
+    if workload != "adr-judge":
+        return None
+    messages = request[0] if request is not None else workload_request(workload, prompt)[0]
+    text = "\n\n".join(message["content"] for message in messages)
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    description = _WORKLOAD_DESCRIPTIONS[workload]
+    return {
+        "workload": workload,
+        "description": description,
+        "file": str(_FIXTURE_PATH),
+        "chars": len(text),
+        "sha256": digest,
+        "text": text,
+        "identity": f"{description!r} ({len(text)} chars, sha256:{digest[:12]})",
+    }
 
 
 def workload_request(workload: str, prompt: str, context_tokens: int = 0) -> tuple[list[dict], list | None, dict | None]:
@@ -49,6 +75,7 @@ def print_verdicts(workload: str, results: list[dict], single: bool) -> None:
     else:
         for number, result in enumerate(results, 1):
             print(f"  verdict run {number} {result.get('verdict', 'n/a')}")
+    print("  verdict match means: the model gave the expected verdict")
 
 
 def reject_unknown_workload(workload: str) -> bool:

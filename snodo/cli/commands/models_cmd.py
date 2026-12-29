@@ -1143,7 +1143,9 @@ def models_benchmark_command(args) -> int:
         return 0
     request, attempted_runs = prepare_benchmark(selected_workload, prompt, 0, runs)
     if not json_mode:
-        _print_benchmark_intent(model, prompt, attempted_runs)
+        _print_benchmark_intent(
+            model, prompt, attempted_runs, workload=selected_workload, request=request
+        )
     results = []
     samples = []
     call_count = attempted_runs
@@ -1171,7 +1173,11 @@ def models_benchmark_command(args) -> int:
             from snodo.cli.json_output import emit_json
 
             emit_json(
-                _benchmark_json_payload(model, prompt, samples, attempted_runs), exit_code=1
+                _benchmark_json_payload(
+                    model, prompt, samples, attempted_runs,
+                    workload=selected_workload, request=request,
+                ),
+                exit_code=1,
             )
         print(f"All {attempted_runs} benchmark run(s) failed.", file=sys.stderr)
         return 1
@@ -1179,11 +1185,21 @@ def models_benchmark_command(args) -> int:
     if json_mode:
         from snodo.cli.json_output import emit_json
 
-        return emit_json(_benchmark_json_payload(model, prompt, samples, runs))
+        return emit_json(
+            _benchmark_json_payload(
+                model, prompt, samples, runs,
+                workload=selected_workload, request=request,
+            )
+        )
 
     if attempted_runs == 1:
-        _print_benchmark_report(model, prompt, results[0])
+        _print_benchmark_report(
+            model, prompt, results[0], workload=selected_workload, request=request
+        )
     else:
-        _print_benchmark_distribution(model, prompt, results, attempted_runs)
+        _print_benchmark_distribution(
+            model, prompt, results, attempted_runs,
+            workload=selected_workload, request=request,
+        )
     print_verdicts(selected_workload, results, attempted_runs == 1)
     return 0

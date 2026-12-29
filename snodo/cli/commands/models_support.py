@@ -168,8 +168,16 @@ def _benchmark_json_payload(
     prompt: str,
     samples: list,
     attempted_runs: int,
+    *,
+    workload: str = "default",
+    request: Optional[Any] = None,
 ) -> dict:
     """Build the stable machine payload without changing benchmark arithmetic."""
+    from snodo.cli.commands.models_benchmark_workload import prompt_details
+
+    details = prompt_details(workload, prompt, request)
+    sent_prompt = details["text"] if details else prompt
+    prompt_file = details["file"] if details else str(_BENCHMARK_PROMPT_PATH)
     successful = [sample for sample in samples if sample.get("ok")]
 
     def _distribution(key: str) -> Optional[dict]:
@@ -184,9 +192,9 @@ def _benchmark_json_payload(
         "model": model,
         "snodo_version": __version__,
         "prompt": {
-            "file": str(_BENCHMARK_PROMPT_PATH),
-            "chars": len(prompt),
-            "sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
+            "file": prompt_file,
+            "chars": len(sent_prompt),
+            "sha256": hashlib.sha256(sent_prompt.encode("utf-8")).hexdigest(),
         },
         "attempted_runs": attempted_runs,
         "succeeded_runs": len(successful),
@@ -247,23 +255,51 @@ def _benchmark_prompt_identity(prompt: str) -> str:
     return f"{first_line!r} ({len(prompt)} chars{tokens}, sha256:{digest})"
 
 
-def _print_benchmark_intent(model: str, prompt: str, runs: int) -> None:
+def _print_benchmark_intent(
+    model: str,
+    prompt: str,
+    runs: int,
+    *,
+    workload: str = "default",
+    request: Optional[Any] = None,
+) -> None:
     """Say what is about to be spent, before it is spent."""
+    from snodo.cli.commands.models_benchmark_workload import prompt_details
+
+    details = prompt_details(workload, prompt, request)
     print(f"About to benchmark one model with one fixed prompt ({runs} run(s)).")
     print(f"  model:  {model}")
-    print(f"  prompt: {_benchmark_prompt_identity(prompt)}")
-    print(f"  source: {_BENCHMARK_PROMPT_PATH}")
+    if details:
+        print(f"  workload: {details['workload']} — {details['description']}")
+        print(f"  prompt: {details['identity']}")
+        print(f"  source: {details['file']}")
+    else:
+        print(f"  prompt: {_benchmark_prompt_identity(prompt)}")
+        print(f"  source: {_BENCHMARK_PROMPT_PATH}")
     from snodo.cli.commands.models_benchmark_wording import benchmark_cost_message
 
     print(f"  {benchmark_cost_message(model, runs)}")
     print()
 
 
-def _print_benchmark_report(model: str, prompt: str, result: Dict[str, Any]) -> None:
+def _print_benchmark_report(
+    model: str,
+    prompt: str,
+    result: Dict[str, Any],
+    *,
+    workload: str = "default",
+    request: Optional[Any] = None,
+) -> None:
     from .models_benchmark_report import print_benchmark_report
 
     print_benchmark_report(
-        model, prompt, result, _benchmark_prompt_identity, _BENCHMARK_PROMPT_PATH
+        model,
+        prompt,
+        result,
+        _benchmark_prompt_identity,
+        _BENCHMARK_PROMPT_PATH,
+        workload=workload,
+        request=request,
     )
 
 
@@ -272,8 +308,14 @@ def _print_benchmark_distribution(
     prompt: str,
     results: list,
     attempted_runs: int,
+    *,
+    workload: str = "default",
+    request: Optional[Any] = None,
 ) -> None:
     """Print statistics over successful runs without averaging output lengths."""
+    from snodo.cli.commands.models_benchmark_workload import prompt_details
+
+    details = prompt_details(workload, prompt, request)
 
     def _stats(key: str) -> Optional[Tuple[float, float]]:
         values = [r[key] for r in results if r.get(key) is not None]
@@ -289,8 +331,13 @@ def _print_benchmark_distribution(
 
     print(f"Benchmark result: {model}")
     print(f"  runs         {len(results)} succeeded / {attempted_runs} attempted")
-    print(f"  prompt       {_benchmark_prompt_identity(prompt)}")
-    print(f"  prompt file  {_BENCHMARK_PROMPT_PATH}")
+    if details:
+        print(f"  workload     {details['workload']} — {details['description']}")
+        print(f"  prompt       {details['identity']}")
+        print(f"  prompt file  {details['file']}")
+    else:
+        print(f"  prompt       {_benchmark_prompt_identity(prompt)}")
+        print(f"  prompt file  {_BENCHMARK_PROMPT_PATH}")
     print("  statistics   successful runs only; output lengths are not averaged")
     print(
         f"  timing       first token {_format_stats(_stats('time_to_first_token'), 's')}"
