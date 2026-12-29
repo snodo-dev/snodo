@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from snodo.start.memory import StartMemory, load_start, save_start
+from snodo.start.run_diff import Diff, _read_diff, _strip_known_root
 
 __all__ = [
     "Check",
@@ -127,16 +128,6 @@ class TryOutcome:
 
 
 @dataclass(frozen=True)
-class Diff:
-    """The task's change, shortened when long, and the full-view command."""
-
-    patch: str
-    stat: str = ""
-    truncated: bool = False
-    command: str = ""
-
-
-@dataclass(frozen=True)
 class Outcome:
     """What happened to the first task once its job has ended."""
 
@@ -201,19 +192,6 @@ def _same_project(recorded: Any, project: Path) -> bool:
         return Path(recorded).expanduser().resolve() == project.resolve()
     except (OSError, RuntimeError):
         return Path(recorded).expanduser() == project
-
-
-def _strip_known_root(text: str, project_root: str | Path | None) -> str:
-    if not project_root:
-        return text
-    try:
-        roots = {str(Path(project_root).expanduser()), str(Path(project_root).expanduser().resolve())}
-    except (OSError, RuntimeError):
-        roots = {str(Path(project_root).expanduser())}
-    for root in sorted((value for value in roots if len(value) > 1), key=len, reverse=True):
-        text = text.replace(root.rstrip("/") + "/", "")
-        text = text.replace(root.rstrip("/"), ".")
-    return text
 
 
 def _basename(value: str) -> str:
@@ -991,48 +969,6 @@ def _not_done_reason(
     return "The task did not finish."
 
 
-def _read_diff(
-    project_root: Path,
-    try_id: str,
-    branch: str | None,
-    halt_entry: dict[str, Any] | None,
-    max_lines: int,
-) -> Diff | None:
-    try:
-        from snodo.cli.commands.task_diff import task_diff
-    except Exception:
-        return None
-    failure_entry = {"branch": branch} if branch else {}
-    try:
-        payload = task_diff(
-            str(project_root),
-            try_id,
-            failure_entry,
-            halt_entry if isinstance(halt_entry, dict) else {},
-            max_lines,
-        )
-    except Exception:
-        return None
-    if not isinstance(payload, dict) or payload.get("message"):
-        return None
-    patch = payload.get("patch")
-    stat = payload.get("stat")
-    if not isinstance(patch, str):
-        patch = ""
-    if not isinstance(stat, str):
-        stat = ""
-    if not patch and not stat:
-        return None
-    patch = _strip_known_root(patch, project_root)
-    stat = _strip_known_root(stat, project_root)
-    return Diff(
-        patch=patch,
-        stat=stat,
-        truncated=bool(payload.get("truncated")),
-        command=f"snodo task show {try_id} --diff --max-diff-lines 0",
-    )
-
-
 def first_run_outcome(
     project: str | Path,
     job_id: str | None = None,
@@ -1142,6 +1078,9 @@ def first_run_outcome(
             diff_branch,
             halt_entry,
             max_diff_lines,
+            base_sha=merged_event.data.get("base_sha") if merged_event is not None else None,
+            merge_sha=merged_event.data.get("merge_sha") if merged_event is not None else None,
+            merged=merged_event is not None,
         )
 
     return Outcome(

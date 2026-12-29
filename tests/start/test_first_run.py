@@ -133,6 +133,14 @@ def make_change_branch(repo, branch, filename="hello.py", lines=1):
     run_git(repo, "checkout", "main")
 
 
+def merge_change_branch(repo, branch):
+    base_sha = run_git(repo, "rev-parse", "HEAD").stdout.strip()
+    run_git(repo, "merge", "--no-ff", "-m", f"Merge {branch}", branch)
+    merge_sha = run_git(repo, "rev-parse", "HEAD").stdout.strip()
+    run_git(repo, "branch", "-d", branch)
+    return base_sha, merge_sha
+
+
 def validation(phase, results, outcome="passed", task_ref="task_demo"):
     return (
         "validate",
@@ -260,6 +268,7 @@ def test_run_that_passed_at_once(env, tmp_path, capsys):
     repo = make_project(tmp_path)
     branch = "task/task_demo/add-greeting"
     make_change_branch(repo, branch, "hello.py")
+    base_sha, merge_sha = merge_change_branch(repo, branch)
     write_job(repo, status="completed")
     write_events(
         repo,
@@ -284,7 +293,8 @@ def test_run_that_passed_at_once(env, tmp_path, capsys):
                     "task_ref": "task_demo",
                     "branch": branch,
                     "target_branch": "main",
-                    "merge_sha": "a" * 40,
+                    "base_sha": base_sha,
+                    "merge_sha": merge_sha,
                 },
             ),
         ],
@@ -303,9 +313,17 @@ def test_run_that_passed_at_once(env, tmp_path, capsys):
     assert outcome.next_command is None
     assert outcome.diff is not None
     assert "hello.py" in outcome.diff.patch
+    assert "hello.py" in outcome.diff.stat
     assert outcome.diff.truncated is False
-    assert "snodo task show task_demo --diff" in outcome.diff.command
-    assert "--max-diff-lines 0" in outcome.diff.command
+    assert outcome.diff.command == f"git diff {base_sha[:7]} {merge_sha[:7]}"
+    printed = subprocess.run(
+        outcome.diff.command.split(),
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert printed.stdout == outcome.diff.patch
     assert states(progress) == [FINISHED] * 5
     assert progress.ended is True
     assert "PROMPT_TEXT_MUST_NOT_APPEAR" not in repr(outcome)
@@ -565,6 +583,7 @@ def test_long_diff_is_shortened_with_the_full_command(env, tmp_path):
     repo = make_project(tmp_path)
     branch = "task/task_demo/long-change"
     make_change_branch(repo, branch, "long.py", lines=120)
+    base_sha, merge_sha = merge_change_branch(repo, branch)
     write_job(repo, status="completed")
     write_events(
         repo,
@@ -577,7 +596,16 @@ def test_long_diff_is_shortened_with_the_full_command(env, tmp_path):
             ),
             validation("post_execute", passing_results()),
             ("task_complete", {"task_ref": "task_demo", "artifacts": ["long.py"]}),
-            ("task_merged", {"task_ref": "task_demo", "branch": branch, "target_branch": "main"}),
+            (
+                "task_merged",
+                {
+                    "task_ref": "task_demo",
+                    "branch": branch,
+                    "target_branch": "main",
+                    "base_sha": base_sha,
+                    "merge_sha": merge_sha,
+                },
+            ),
         ],
     )
 
@@ -586,4 +614,125 @@ def test_long_diff_is_shortened_with_the_full_command(env, tmp_path):
     assert outcome.diff is not None
     assert outcome.diff.truncated is True
     assert len(outcome.diff.patch.splitlines()) == 10
+    assert outcome.diff.command == f"git diff {base_sha[:7]} {merge_sha[:7]}"
+    full = subprocess.run(
+        outcome.diff.command.split(),
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert "\n".join(full.splitlines()[:10]) == outcome.diff.patch
+    assert len(full.splitlines()) > 10
+
+
+def test_merged_task_without_commit_ids_has_no_diff(env, tmp_path):
+    repo = make_project(tmp_path)
+    branch = "task/task_demo/no-ids"
+    make_change_branch(repo, branch, "hello.py")
+    merge_change_branch(repo, branch)
+    write_job(repo, status="completed")
+    write_events(
+        repo,
+        [
+            (
+                "task_merged",
+                {
+                    "task_ref": "task_demo",
+                    "branch": branch,
+                    "target_branch": "main",
+                },
+            ),
+        ],
+    )
+
+    outcome = first_run_outcome(repo, "j_abc123")
+
+    assert outcome.ended is True
+    assert outcome.merged is True
+    assert outcome.diff is None
+
+
+def test_merged_task_with_unknown_commit_ids_has_no_diff(env, tmp_path):
+    repo = make_project(tmp_path)
+    branch = "task/task_demo/unknown-ids"
+    make_change_branch(repo, branch, "hello.py")
+    merge_change_branch(repo, branch)
+    write_job(repo, status="completed")
+    write_events(
+        repo,
+        [
+            (
+                "task_merged",
+                {
+                    "task_ref": "task_demo",
+                    "branch": branch,
+                    "target_branch": "main",
+                    "base_sha": "a" * 40,
+                    "merge_sha": "b" * 40,
+                },
+            ),
+        ],
+    )
+
+    outcome = first_run_outcome(repo, "j_abc123")
+
+    assert outcome.merged is True
+    assert outcome.diff is None
+
+
+def test_merged_task_with_non_hex_commit_ids_has_no_diff(env, tmp_path):
+    repo = make_project(tmp_path)
+    branch = "task/task_demo/bad-ids"
+    make_change_branch(repo, branch, "hello.py")
+    merge_change_branch(repo, branch)
+    write_job(repo, status="completed")
+    write_events(
+        repo,
+        [
+            (
+                "task_merged",
+                {
+                    "task_ref": "task_demo",
+                    "branch": branch,
+                    "target_branch": "main",
+                    "base_sha": "--output=/tmp/escaped",
+                    "merge_sha": "HEAD~1",
+                },
+            ),
+        ],
+    )
+
+    outcome = first_run_outcome(repo, "j_abc123")
+
+    assert outcome.merged is True
+    assert outcome.diff is None
+
+
+def test_unmerged_task_keeps_its_branch_diff_and_command(env, tmp_path):
+    repo = make_project(tmp_path)
+    branch = "task/task_demo/unmerged-change"
+    make_change_branch(repo, branch, "hello.py")
+    write_job(repo, status="unmerged")
+    write_events(
+        repo,
+        [
+            (
+                "task_unmerged",
+                {
+                    "task_ref": "task_demo",
+                    "branch": branch,
+                    "reason": "The work was not merged.",
+                },
+            ),
+        ],
+    )
+
+    outcome = first_run_outcome(repo, "j_abc123")
+
+    assert outcome.ended is True
+    assert outcome.merged is False
+    assert outcome.diff is not None
+    assert "hello.py" in outcome.diff.patch
+    assert outcome.diff.truncated is False
     assert outcome.diff.command == "snodo task show task_demo --diff --max-diff-lines 0"
