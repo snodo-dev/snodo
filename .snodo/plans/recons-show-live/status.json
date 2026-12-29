@@ -13,7 +13,7 @@
       "spec_hash": "ab50ec61852d031a"
     },
     "3.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "043dc2353012e562"
@@ -21,7 +21,7 @@
   },
   "integration": {
     "branch": "plan/recons-show-live/integration",
-    "base_sha": "bb2151e495954251556c39ce9e98fd892be1f66d",
+    "base_sha": "2483418e58d6ee9ba48378521a68aacb59b62ab8",
     "base_branch": "main"
   }
 }
