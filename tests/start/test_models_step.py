@@ -135,6 +135,33 @@ def test_sign_in_keyboard_interrupt_is_cancelled(env, monkeypatch):
     assert "cancelled" in result.message.lower()
 
 
+def test_sign_in_streams_lines_while_it_waits_and_never_streams_a_token(
+    env, monkeypatch, capsys,
+):
+    from snodo.cli.commands import cloud_cmd
+
+    seen = []
+
+    def fake_login(*, no_browser=False):
+        print("Open https://sign-in.example.test/start")
+        assert seen == ["Open https://sign-in.example.test/start"]
+        print("Compare code ABCD-EFGH")
+        assert seen[-1] == "Compare code ABCD-EFGH"
+        print("token=super-secret-token-value")
+        return 0
+
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", fake_login)
+
+    result = sign_in(seen.append)
+
+    assert result.ok is True
+    assert "Open https://sign-in.example.test/start" in seen
+    assert "Compare code ABCD-EFGH" in seen
+    assert all("super-secret-token-value" not in line for line in seen)
+    assert "super-secret-token-value" not in repr(result)
+    assert capsys.readouterr() == ("", "")
+
+
 def test_pull_starter_needs_agreement_then_writes_with_backup(env, monkeypatch, capsys):
     document = {
         "model": "shared-model",
@@ -216,6 +243,40 @@ def test_pull_starter_unchanged_writes_nothing(env, monkeypatch, capsys):
     assert read_config(env)["cloud"]["api_key"] == "local-cloud-key"
     assert not list(env.glob("config.yml.before-pull-*"))
     assert capsys.readouterr() == ("", "")
+
+
+def test_pull_starter_sets_turn_limit_when_missing(env, monkeypatch):
+    document = {
+        "model": "shared-model",
+        "providers": {"openai": {"api_key_env": "OPENAI_API_KEY"}},
+    }
+    write_config(env, {"model": "local-model"})
+    install_cloud_fetch(monkeypatch, document)
+
+    applied = pull_starter_config(agreed=True)
+
+    assert applied.ok is True
+    assert applied.written is True
+    assert applied.max_tool_turns_set is True
+    assert "30" in applied.message
+    assert read_config(env)["llm"]["coder"]["max_tool_turns"] == 30
+
+
+def test_pull_starter_keeps_a_starter_turn_limit(env, monkeypatch):
+    document = {
+        "model": "shared-model",
+        "providers": {"openai": {"api_key_env": "OPENAI_API_KEY"}},
+        "llm": {"coder": {"max_tool_turns": 12}},
+    }
+    write_config(env, {"model": "local-model"})
+    install_cloud_fetch(monkeypatch, document)
+
+    applied = pull_starter_config(agreed=True)
+
+    assert applied.ok is True
+    assert applied.max_tool_turns_set is False
+    assert "30" not in applied.message
+    assert read_config(env)["llm"]["coder"]["max_tool_turns"] == 12
 
 
 def test_pull_without_sign_in_does_not_fetch(env, monkeypatch, capsys):
@@ -309,13 +370,16 @@ def test_own_key_stores_key_and_chosen_models_with_models_returned(env, monkeypa
     ]
     assert [choice.tools for choice in result.models] == [True, True, False]
     assert [choice.free for choice in result.models] == [True, False, True]
-    assert result.models[0].supports_tools is True
-    assert result.models[0].is_free is True
+    assert result.max_tool_turns_set is True
+    assert "30" in result.message
 
     config = read_config(env)
     assert config["providers"]["openrouter"]["api_key"] == secret
     assert config["llm"] == {
-        "coder": {"model": "openrouter/vendor/b-paid"},
+        "coder": {
+            "model": "openrouter/vendor/b-paid",
+            "max_tool_turns": 30,
+        },
         "validator": {"model": "openrouter/vendor/a-free:free"},
         "classifier": {"model": "openrouter/vendor/a-free:free"},
     }
@@ -377,6 +441,29 @@ def test_own_key_way_never_calls_snodo_cloud(env, monkeypatch):
     assert result.ok is True
     assert result.models[0].model == "openai/gpt-4o"
     assert not (env / "cloud_oauth.json").exists()
+
+
+def test_own_key_keeps_an_existing_turn_limit(env, monkeypatch):
+    secret = "sk-keep-secret-1234567890"
+    monkeypatch.setattr(
+        models_step, "discover_models",
+        lambda providers, force_refresh=False: [],
+    )
+    write_config(
+        env,
+        {
+            "providers": {"openai": {}},
+            "llm": {"coder": {"max_tool_turns": 12}},
+        },
+    )
+
+    result = use_own_key("openai", secret, coder_model="openai/model-a")
+
+    assert result.ok is True
+    assert result.max_tool_turns_set is False
+    assert "30" not in result.message
+    assert read_config(env)["llm"]["coder"]["max_tool_turns"] == 12
+    assert secret not in repr(result)
 
 
 def test_own_key_error_and_results_never_contain_key(env, monkeypatch):
@@ -581,3 +668,122 @@ def test_no_key_in_pull_or_check_results(env, monkeypatch, tmp_path):
         assert secret not in text
     assert any("a key written in the file" in change.text for change in pulled.changes)
     assert "[redacted]" in checked.roles[0].reason
+
+def test_check_models_outside_a_project_prints_no_missing_protocol_error(
+    env, monkeypatch, tmp_path, capsys,
+):
+    monkeypatch.chdir(tmp_path)
+    secret = "sk-outside-secret-12345678"
+    write_config(
+        env,
+        {
+            "model": "openai/good",
+            "providers": {"openai": {"api_key": secret}},
+        },
+    )
+    monkeypatch.setattr("snodo.infrastructure.paths.resolve_project_root", lambda: None)
+    monkeypatch.setattr(
+        ConfigManager,
+        "_provider_for_model",
+        staticmethod(lambda model: model.split("/", 1)[0]),
+    )
+    monkeypatch.setattr(ConfigManager, "provider_uses_oauth", lambda self, provider: False)
+    monkeypatch.setattr(
+        ConfigManager,
+        "resolve_litellm_model",
+        staticmethod(lambda model: model),
+    )
+    monkeypatch.setattr(ConfigManager, "get_key_for_model", lambda self, model: None)
+    monkeypatch.setattr("snodo.coders.availability.check_coder_available", lambda name: None)
+
+    result = check_models(
+        configured_models=lambda: [("coder", "openai/good")],
+        canary_call=lambda model, role="validator", completion_fn=None: None,
+    )
+
+    assert result.ok is True
+    captured = capsys.readouterr()
+    assert "Error" not in captured.out
+    assert "Error" not in captured.err
+    assert "Protocol file not found" not in captured.err
+    assert "snodo init" not in captured.err
+    assert secret not in repr(result)
+
+
+def test_check_models_still_shows_a_real_failure_outside_a_project(
+    env, monkeypatch, tmp_path, capsys,
+):
+    monkeypatch.chdir(tmp_path)
+    write_config(
+        env,
+        {
+            "model": "openai/good",
+            "providers": {"openai": {"api_key": "sk-failing-secret-12345678"}},
+        },
+    )
+    monkeypatch.setattr("snodo.infrastructure.paths.resolve_project_root", lambda: None)
+    monkeypatch.setattr(
+        ConfigManager,
+        "_provider_for_model",
+        staticmethod(lambda model: model.split("/", 1)[0]),
+    )
+    monkeypatch.setattr(ConfigManager, "provider_uses_oauth", lambda self, provider: False)
+    monkeypatch.setattr(
+        ConfigManager,
+        "resolve_litellm_model",
+        staticmethod(lambda model: model),
+    )
+    monkeypatch.setattr(ConfigManager, "get_key_for_model", lambda self, model: None)
+    monkeypatch.setattr("snodo.coders.availability.check_coder_available", lambda name: None)
+
+    def canary(model, role="validator", completion_fn=None):
+        raise RuntimeError("provider said no")
+
+    result = check_models(
+        configured_models=lambda: [("coder", "openai/bad")],
+        canary_call=canary,
+    )
+
+    assert result.ok is False
+    assert result.roles[0].answered is False
+    assert "did not answer" in result.roles[0].sentence
+    assert "provider said no" in result.roles[0].sentence
+    captured = capsys.readouterr()
+    assert "Error" not in captured.err
+    assert "Protocol file not found" not in captured.err
+
+
+def test_check_models_shows_recon_in_plain_words(env, monkeypatch, tmp_path):
+    _isolate_check(monkeypatch, tmp_path)
+    write_config(
+        env,
+        {
+            "model": "openai/good",
+            "providers": {"openai": {"api_key": "sk-recon-secret-12345678"}},
+        },
+    )
+
+    result = check_models(
+        configured_models=lambda: [("recon", "openai/good")],
+        canary_call=lambda model, role="validator", completion_fn=None: None,
+    )
+
+    assert result.ok is True
+    assert result.roles[0].sentence.startswith("looks around the code (")
+    assert "recon" not in result.roles[0].sentence
+
+
+def test_model_result_types_have_no_second_names():
+    from snodo.start.models_step import CheckResult, RoleCheck
+
+    choice = models_step.ModelChoice(
+        id="m", model="p/m", name="M", provider="p", tools=True,
+    )
+    assert not hasattr(choice, "is_free")
+    assert not hasattr(choice, "supports_tools")
+    role = RoleCheck("coder", "p/m", True, "coder answered.")
+    assert not hasattr(role, "line")
+    result = CheckResult(True, True, (role,))
+    assert result.lines == ("coder answered.",)
+    assert not hasattr(result, "sentences")
+

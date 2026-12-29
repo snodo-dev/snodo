@@ -29,6 +29,9 @@ INTRO = "snodo runs on this computer. You do not need snodo cloud to use it."
 CARRY_ON = "When the above is fixed, `snodo start` carries on from there."
 DEFAULT_WIDTH = 80
 POLL_SECONDS = 0.5
+MODEL_PAGE_SIZE = 10
+MODEL_BOTH_NOTE = "One model for both works; a second model for the checks finds more."
+TURN_LIMIT_LINE = "Coder turn limit set to 30."
 
 _MARK_RE = re.compile(r"(?m)^(\s*)([✓!›])")
 
@@ -414,6 +417,121 @@ def _choose_provider(screen: _Screen) -> str:
         screen.print(f"Choose 1-{len(names)}.")
 
 
+def _hide_key(text: Any, key: str) -> str:
+    value = str(text or "")
+    return value.replace(key, "[redacted]") if key else value
+
+
+def _choice_name(choice: Any) -> str:
+    return str(getattr(choice, "model", "") or getattr(choice, "id", "") or "")
+
+
+def _choice_sort_key(choice: Any) -> tuple[bool, str]:
+    return (not bool(getattr(choice, "tools", False)), _choice_name(choice).lower())
+
+
+def _choice_marks(choice: Any) -> str:
+    marks = [] if getattr(choice, "tools", False) else ["no tools"]
+    if getattr(choice, "free", False):
+        marks.append("free")
+    return f"  ({', '.join(marks)})" if marks else ""
+
+
+def _show_model_choices(screen: _Screen, choices: list[Any]) -> None:
+    for number, choice in enumerate(choices[:MODEL_PAGE_SIZE], start=1):
+        screen.print(f"    {number}. {_choice_name(choice)}{_choice_marks(choice)}")
+    remaining = len(choices) - MODEL_PAGE_SIZE
+    if remaining > 0:
+        screen.print(f"    ... and {remaining} more; type part of a name to narrow the list.")
+
+
+def _exact_model_choice(choices: list[Any], answer: str) -> Any | None:
+    wanted = answer.strip().lower()
+    if not wanted:
+        return None
+    for field in ("model", "id", "name"):
+        for choice in choices:
+            if str(getattr(choice, field, "") or "").lower() == wanted:
+                return choice
+    return None
+
+
+def _matching_model_choices(choices: list[Any], query: str) -> list[Any]:
+    wanted = query.strip().lower()
+    if not wanted:
+        return []
+    return [
+        choice for choice in choices
+        if any(
+            wanted in str(getattr(choice, field, "") or "").lower()
+            for field in ("model", "id", "name")
+        )
+    ]
+
+
+def _choose_model(
+    screen: _Screen,
+    choices: tuple[Any, ...],
+    *,
+    question: str,
+    default: str | None = None,
+    typed_ok: bool = False,
+) -> str:
+    ordered = sorted(choices, key=_choice_sort_key)
+    visible = list(ordered)
+    while True:
+        if visible:
+            _show_model_choices(screen, visible)
+        elif typed_ok:
+            screen.print("  Type a model name for this provider.")
+        if default:
+            answer = _ask(f"{question} [{default}]: ").strip()
+            if not answer:
+                return default
+        else:
+            answer = _ask(f"{question}: ").strip()
+            if not answer:
+                screen.print("Type a number or a model name.")
+                continue
+        if ordered and answer.isdigit():
+            index = int(answer)
+            shown = visible[:MODEL_PAGE_SIZE]
+            if 1 <= index <= len(shown):
+                return _choice_name(shown[index - 1])
+            screen.print(f"Choose 1-{len(shown)}.")
+            continue
+        if not ordered:
+            if typed_ok:
+                return answer
+            screen.print("No model list is available; type a model name.")
+            continue
+        exact = _exact_model_choice(ordered, answer)
+        if exact is not None:
+            return _choice_name(exact)
+        matched = _matching_model_choices(ordered, answer)
+        if matched:
+            visible = matched
+            continue
+        screen.print(
+            f"No model contains {answer}. "
+            "Type a number, a full name, or part of a name."
+        )
+
+
+def _choose_role_models(screen: _Screen, choices: tuple[Any, ...]) -> tuple[str, str] | None:
+    screen.print(f"  {MODEL_BOTH_NOTE}")
+    coder = _choose_model(
+        screen, choices, question="Model that writes the code", typed_ok=True,
+    )
+    if not coder:
+        return None
+    validator = _choose_model(
+        screen, choices, question="Model that checks the work",
+        default=coder, typed_ok=True,
+    )
+    return coder, validator
+
+
 def _own_key_flow(screen: _Screen) -> str | bool:
     provider = _choose_provider(screen)
     if not provider:
@@ -426,55 +544,51 @@ def _own_key_flow(screen: _Screen) -> str | bool:
     try:
         result = models_step.use_own_key(provider, key)
     except Exception as error:
-        screen.print(f"The key could not be stored: {error}")
+        screen.print(f"The key could not be stored: {_hide_key(error, key)}")
         return False
     if not getattr(result, "ok", False):
         message = getattr(result, "message", "") or "The key could not be stored."
-        screen.print(message)
+        screen.print(_hide_key(message, key))
         return False
 
-    coder = getattr(result, "coder_model", None)
-    validator = getattr(result, "validator_model", None)
-    if not (coder and validator):
-        choices = tuple(getattr(result, "models", ()) or ())
-        if choices:
-            chosen = next(
-                (
-                    item
-                    for item in choices
-                    if getattr(item, "tools", False)
-                    or getattr(item, "supports_tools", False)
-                ),
-                choices[0],
-            )
-            model = getattr(chosen, "model", "") or getattr(chosen, "id", "")
-            if model:
-                coder = validator = model
-                try:
-                    applied = models_step.use_own_key(
-                        provider,
-                        key,
-                        coder_model=coder,
-                        validator_model=validator,
-                    )
-                    if not getattr(applied, "ok", True):
-                        message = getattr(applied, "message", "")
-                        if message:
-                            screen.print(message)
-                        return False
-                except Exception as error:
-                    screen.print(f"The chosen models could not be saved: {error}")
-                    return False
-        else:
-            message = getattr(result, "message", "")
-            if message and "key was stored" not in message.lower():
-                screen.print(message)
+    turn_set = bool(getattr(result, "max_tool_turns_set", False))
+    announced_turn = TURN_LIMIT_LINE in str(getattr(result, "message", "") or "")
+    choices = tuple(getattr(result, "models", ()) or ())
+    if not choices:
+        message = str(getattr(result, "message", "") or "")
+        if message:
+            screen.print(_hide_key(message, key))
+    chosen = _choose_role_models(screen, choices)
+    if chosen is None:
+        return False
+    coder, validator = chosen
+    try:
+        applied = models_step.use_own_key(
+            provider, key, coder_model=coder, validator_model=validator,
+        )
+    except Exception as error:
+        screen.print(f"The chosen models could not be saved: {_hide_key(error, key)}")
+        return False
+    if not getattr(applied, "ok", True):
+        message = getattr(applied, "message", "")
+        if message:
+            screen.print(_hide_key(message, key))
+        return False
+    turn_set = turn_set or bool(getattr(applied, "max_tool_turns_set", False))
+    applied_message = str(getattr(applied, "message", "") or "")
+    if turn_set and not (announced_turn or TURN_LIMIT_LINE in applied_message):
+        screen.print(TURN_LIMIT_LINE)
     return True
 
 
 def _sign_in_flow(screen: _Screen) -> str | bool:
+    def show_line(line: str) -> None:
+        text = str(line or "").rstrip("\r\n")
+        if text.strip():
+            screen.print(text)
+
     try:
-        result = models_step.sign_in()
+        result = models_step.sign_in(on_line=show_line)
     except Exception as error:
         screen.print(f"Sign-in did not complete: {error}")
         return False
@@ -501,6 +615,12 @@ def _sign_in_flow(screen: _Screen) -> str | bool:
     if getattr(preview, "unchanged", False):
         if getattr(preview, "message", ""):
             screen.print(preview.message)
+        try:
+            turn_set = bool(models_step.ensure_coder_turn_limit())
+        except Exception:
+            turn_set = False
+        if turn_set:
+            screen.print(TURN_LIMIT_LINE)
         return True
     if getattr(preview, "needs_agreement", False):
         _render_config_changes(screen, preview)
@@ -513,8 +633,14 @@ def _sign_in_flow(screen: _Screen) -> str | bool:
         except Exception as error:
             screen.print(f"The cloud config 'starter' could not be applied: {error}")
             return True
-        if getattr(applied, "message", ""):
-            screen.print(applied.message)
+        applied_message = str(getattr(applied, "message", "") or "")
+        if applied_message:
+            screen.print(applied_message)
+        if (
+            getattr(applied, "max_tool_turns_set", False)
+            and TURN_LIMIT_LINE not in applied_message
+        ):
+            screen.print(TURN_LIMIT_LINE)
         return True
     if getattr(preview, "message", ""):
         screen.print(preview.message)
@@ -551,6 +677,7 @@ def _role_label(role: str) -> str:
         "coder": "writes the code",
         "validator": "checks the work",
         "classifier": "sorts the work",
+        "recon": "looks around the code",
     }.get(role, role or "model")
 
 
@@ -571,6 +698,8 @@ def _handle_models(screen: _Screen, step: Any, context: dict[str, Any]) -> None:
             screen.print(f"✓ {label}   {model}   answered")
         else:
             detail = sentence or "did not answer"
+            if role_name and detail.startswith(f"{role_name} "):
+                detail = label + detail[len(role_name):]
             screen.print(f"! {label}   {model}")
             screen.print(f"    {detail}")
     if not roles and getattr(result, "ok", True):

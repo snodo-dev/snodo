@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import io
 import re
+import sys
 import time
 from collections.abc import Callable, Mapping
 from contextlib import redirect_stderr, redirect_stdout
@@ -44,6 +45,7 @@ __all__ = [
     "RoleCheck",
     "SignInResult",
     "check_models",
+    "ensure_coder_turn_limit",
     "provider_choices",
     "pull_starter_config",
     "sign_in",
@@ -62,6 +64,14 @@ _NEEDS_SIGN_IN = (
     "Sign in to snodo cloud first to pull the starter config; "
     "you can use your own API key instead."
 )
+_CODER_TURN_LIMIT = 30
+_TURN_LIMIT_SENTENCE = f"Coder turn limit set to {_CODER_TURN_LIMIT}."
+_ROLE_LABELS = {
+    "coder": "writes the code",
+    "validator": "checks the work",
+    "classifier": "sorts the work",
+    "recon": "looks around the code",
+}
 
 
 @dataclass(frozen=True)
@@ -98,6 +108,7 @@ class PullResult:
     dropped: tuple[ConfigChange, ...] = ()
     missing: tuple[str, ...] = ()
     backup: str | None = None
+    max_tool_turns_set: bool = False
 
 
 @dataclass(frozen=True)
@@ -112,14 +123,6 @@ class ModelChoice:
     free: bool = False
     context_window: int = 0
 
-    @property
-    def is_free(self) -> bool:
-        return self.free
-
-    @property
-    def supports_tools(self) -> bool:
-        return self.tools
-
 
 @dataclass(frozen=True)
 class OwnKeyResult:
@@ -133,6 +136,7 @@ class OwnKeyResult:
     validator_model: str | None = None
     classifier_model: str | None = None
     message: str = ""
+    max_tool_turns_set: bool = False
 
 
 @dataclass(frozen=True)
@@ -147,10 +151,6 @@ class RoleCheck:
     allowance_used: bool = False
     renews_at: str | None = None
 
-    @property
-    def line(self) -> str:
-        return self.sentence
-
 
 @dataclass(frozen=True)
 class CheckResult:
@@ -163,10 +163,6 @@ class CheckResult:
     @property
     def lines(self) -> tuple[str, ...]:
         return tuple(item.sentence for item in self.roles)
-
-    @property
-    def sentences(self) -> tuple[str, ...]:
-        return self.lines
 
 
 def _home(home: str | Path | None) -> Path:
@@ -208,17 +204,84 @@ def _looks_cancelled(text: str) -> bool:
     return any(word in lower for word in ("cancel", "denied", "timed out", "timeout"))
 
 
-def sign_in(*, no_browser: bool = False) -> SignInResult:
-    """Start the existing cloud sign-in and report whether it worked."""
+_LINE_SECRET_RE = re.compile(
+    r"(?i)\b(access[_-]?token|refresh[_-]?token|id[_-]?token|token|"
+    r"authorization|api[_-]?key|secret|password|code_verifier)\s*"
+    r"([:=])\s*([^\s,;]+)"
+)
+
+
+def _sign_in_line(text: str) -> str:
+    """Make one sign-in output line safe to show, with no credential in it."""
+    value = _redact(text)
+    return _LINE_SECRET_RE.sub(r"\1\2[redacted]", value)
+
+
+class _LineStream:
+    """A text stream that hands complete lines to a callback as they arrive."""
+
+    def __init__(self, on_line: Callable[[str], None]) -> None:
+        self._on_line = on_line
+        self._buffer = ""
+
+    def write(self, text: str) -> int:
+        if not isinstance(text, str):
+            text = str(text)
+        self._buffer += text
+        while "\n" in self._buffer:
+            line, self._buffer = self._buffer.split("\n", 1)
+            self._emit(line.rstrip("\r"))
+        return len(text)
+
+    def flush(self) -> None:
+        if self._buffer:
+            line, self._buffer = self._buffer, ""
+            self._emit(line.rstrip("\r"))
+
+    def finish(self) -> None:
+        self.flush()
+
+    def _emit(self, line: str) -> None:
+        self._on_line(line)
+
+
+def sign_in(
+    on_line: Callable[[str], None] | None = None,
+    *,
+    no_browser: bool = False,
+) -> SignInResult:
+    """Start the existing cloud sign-in and report whether it worked.
+
+    Output lines are handed to *on_line* while the sign-in waits. Without a
+    callback nothing is printed; the returned data never contains a token.
+    """
     from snodo.cli.commands.cloud_cmd import cloud_login_command
 
+    lines: list[str] = []
+
+    def emit(raw: str) -> None:
+        safe = _sign_in_line(raw)
+        lines.append(safe)
+        if on_line is not None:
+            try:
+                on_line(safe)
+            except Exception:
+                return
+
+    out = _LineStream(emit)
+    err = _LineStream(emit)
     try:
-        code, out, err = _capture(lambda: cloud_login_command(no_browser=no_browser))
+        with redirect_stdout(out), redirect_stderr(err):
+            code = cloud_login_command(no_browser=no_browser)
     except KeyboardInterrupt:
+        out.finish()
+        err.finish()
         return SignInResult(
             False, False, True, "Sign-in was cancelled."
         )
     except Exception as error:
+        out.finish()
+        err.finish()
         detail = _redact(str(error))
         cancelled = _looks_cancelled(detail)
         return SignInResult(
@@ -227,11 +290,13 @@ def sign_in(*, no_browser: bool = False) -> SignInResult:
             cancelled,
             "Sign-in was cancelled." if cancelled else "Sign-in did not complete.",
         )
+    out.finish()
+    err.finish()
     if code == 0:
         return SignInResult(
             True, True, False, "Signed in to snodo cloud."
         )
-    combined = f"{out}\n{err}"
+    combined = "\n".join(lines)
     if _looks_cancelled(combined):
         return SignInResult(False, False, True, "Sign-in was cancelled.")
     return SignInResult(False, False, False, "Sign-in did not complete.")
@@ -468,15 +533,28 @@ def pull_starter_config(*, agreed: bool = False) -> PullResult:
     output = f"{out}\n{err}"
     lower = output.lower()
     if code == 0:
-        if "unchanged" in lower:
-            return PullResult(
-                True, False, True, False, False, False,
-                "Your config already matches the cloud config 'starter'.",
-            )
+        turn_limit_set = False
+        try:
+            turn_limit_set = _ensure_coder_turn_limit(ConfigManager(config_dir=_home(None)))
+        except Exception:
+            turn_limit_set = False
         try:
             new_config = _current_mapping()
         except Exception:
             new_config = {}
+        note = f"\n{_TURN_LIMIT_SENTENCE}" if turn_limit_set else ""
+        if "unchanged" in lower:
+            return PullResult(
+                True,
+                turn_limit_set,
+                True,
+                False,
+                False,
+                False,
+                "Your config already matches the cloud config 'starter'." + note,
+                changes=_all_changes(new_config, current) if turn_limit_set else (),
+                max_tool_turns_set=turn_limit_set,
+            )
         return PullResult(
             True,
             True,
@@ -484,11 +562,12 @@ def pull_starter_config(*, agreed: bool = False) -> PullResult:
             False,
             False,
             False,
-            "Your config now uses the cloud config 'starter'.",
+            "Your config now uses the cloud config 'starter'." + note,
             changes=_all_changes(new_config, current),
             dropped=_dropped_changes(new_config, current),
             missing=tuple(missing_keys(new_config)),
             backup=_parse_backup(output),
+            max_tool_turns_set=turn_limit_set,
         )
     if "not found" in lower or "no default shared config" in lower:
         return PullResult(
@@ -570,6 +649,23 @@ def _choice_from_info(info: Any, provider: str) -> ModelChoice:
     )
 
 
+def _ensure_coder_turn_limit(manager: ConfigManager) -> bool:
+    """Set llm.coder.max_tool_turns to 30 only when the config has no value."""
+    config = manager.load()
+    llm = config.get("llm") if isinstance(config, Mapping) else None
+    coder = llm.get("coder") if isinstance(llm, Mapping) else None
+    if isinstance(coder, Mapping) and coder.get("max_tool_turns") is not None:
+        return False
+    manager.set_value(("llm", "coder", "max_tool_turns"), _CODER_TURN_LIMIT)
+    return True
+
+
+def ensure_coder_turn_limit(home: str | Path | None = None) -> bool:
+    """Ensure the own-key coder turn limit on the selected config."""
+    directory = _home(home)
+    return _ensure_coder_turn_limit(ConfigManager(config_dir=directory))
+
+
 def _write_role_models(
     manager: ConfigManager,
     coder_model: str | None,
@@ -628,10 +724,12 @@ def use_own_key(
             (),
             message=_redact(str(error), key) or "The key could not be stored.",
         )
+    turn_limit_set = False
     try:
         coder, validator, classifier = _write_role_models(
             manager, coder_model, validator_model, classifier_model,
         )
+        turn_limit_set = _ensure_coder_turn_limit(manager)
     except Exception as error:
         return OwnKeyResult(
             False,
@@ -641,7 +739,7 @@ def use_own_key(
             message=_redact(str(error), key) or "The chosen models could not be saved.",
         )
     models: list[ModelChoice] = []
-    message = "The key was stored."
+    base_message = "The key was stored."
     try:
         providers = manager.get_providers()
         pc = providers.get(provider_name)
@@ -650,14 +748,17 @@ def use_own_key(
             models = [_choice_from_info(info, provider_name) for info in found]
     except Exception as error:
         detail = _redact(str(error), key)
-        message = "The key was stored, but the provider's models could not be listed."
+        base_message = "The key was stored, but the provider's models could not be listed."
         if detail:
-            message = f"{message} {detail}"
+            base_message = f"{base_message} {detail}"
     if not models:
-        if message == "The key was stored.":
-            message = "The key was stored, but no models could be listed for this provider."
+        if base_message == "The key was stored.":
+            base_message = "The key was stored, but no models could be listed for this provider."
     else:
         models.sort(key=lambda choice: (not choice.tools, choice.model.lower()))
+    message = base_message
+    if turn_limit_set:
+        message = f"{base_message}\n{_TURN_LIMIT_SENTENCE}"
     return OwnKeyResult(
         True,
         provider_name,
@@ -667,6 +768,7 @@ def use_own_key(
         validator_model=validator,
         classifier_model=classifier,
         message=message,
+        max_tool_turns_set=turn_limit_set,
     )
 
 
@@ -708,7 +810,8 @@ def _renewal_time(reason: str) -> str | None:
 
 
 def _role_sentence(result: Any, reason: str) -> tuple[str, bool, str | None]:
-    role = str(getattr(result, "role", "") or "model")
+    raw_role = str(getattr(result, "role", "") or "model")
+    role = _ROLE_LABELS.get(raw_role, raw_role)
     model = str(getattr(result, "model", "") or getattr(result, "name", "") or "model")
     answered = getattr(result, "answered", None)
     if answered is True:
@@ -736,6 +839,39 @@ def _redact_model_reason(reason: Any, model: str) -> str:
         return _redact(reason)
 
 
+def _drop_missing_protocol() -> bool:
+    """Whether this run is outside a project with a protocol file."""
+    try:
+        from snodo.infrastructure.paths import resolve_project_root
+
+        root = resolve_project_root()
+    except Exception:
+        return True
+    if not root:
+        return True
+    try:
+        return not (Path(root) / ".snodo" / "protocol.yml").is_file()
+    except Exception:
+        return True
+
+
+def _forward_check_output(text: str, stream: Any, drop_missing_protocol: bool) -> None:
+    """Show real check output, dropping only a missing-project protocol notice."""
+    if not text:
+        return
+    kept: list[str] = []
+    for line in text.splitlines(keepends=True):
+        stripped = line.strip()
+        if drop_missing_protocol and (
+            stripped.startswith("Error: Protocol file not found:")
+            or stripped == "Run 'snodo init' to create default protocol."
+        ):
+            continue
+        kept.append(line)
+    if kept:
+        stream.write("".join(kept))
+
+
 def check_models(
     home: str | Path | None = None,
     *,
@@ -759,7 +895,13 @@ def check_models(
 
         canary_call = _run_canary_call
 
-    results = collect_model_check_results(configured_models, canary_call)
+    out = io.StringIO()
+    err = io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        results = collect_model_check_results(configured_models, canary_call)
+    drop_missing_protocol = _drop_missing_protocol()
+    _forward_check_output(out.getvalue(), sys.stdout, drop_missing_protocol)
+    _forward_check_output(err.getvalue(), sys.stderr, drop_missing_protocol)
     roles: list[RoleCheck] = []
     for result in results:
         role_name = str(getattr(result, "role", "") or "")

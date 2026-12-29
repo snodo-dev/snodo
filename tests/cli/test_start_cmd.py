@@ -113,6 +113,24 @@ class Flow:
         self.sign_in_ok = True
         self.no_starter = False
         self.require_agreement = False
+        self.turn_limit_set = True
+        self.model_choices = (
+            ModelChoice(
+                id="claude",
+                model="anthropic/claude",
+                name="Claude",
+                provider="anthropic",
+                tools=True,
+            ),
+            ModelChoice(
+                id="mini",
+                model="anthropic/mini",
+                name="Mini",
+                provider="anthropic",
+                tools=False,
+            ),
+        )
+        self.models_message = "The key was stored."
 
         self.inputs: list[str] = []
         self.prompts: list[str] = []
@@ -230,21 +248,8 @@ class Flow:
 
     def use_own_key(self, provider, key, **kwargs):
         self.calls.append(("own_key", provider, key, dict(kwargs)))
-        choices = (
-            ModelChoice(
-                id="claude",
-                model="anthropic/claude",
-                name="Claude",
-                provider=provider,
-                tools=True,
-            ),
-            ModelChoice(
-                id="mini",
-                model="anthropic/mini",
-                name="Mini",
-                provider=provider,
-                tools=False,
-            ),
+        choices = tuple(
+            replace(choice, provider=provider) for choice in self.model_choices
         )
         if not kwargs.get("coder_model"):
             self.model_access_done = True
@@ -253,7 +258,8 @@ class Flow:
                 provider,
                 True,
                 choices,
-                message="The key was stored.",
+                message=self.models_message,
+                max_tool_turns_set=self.turn_limit_set,
             )
         return OwnKeyResult(
             True,
@@ -262,7 +268,8 @@ class Flow:
             choices,
             coder_model=kwargs.get("coder_model"),
             validator_model=kwargs.get("validator_model"),
-            message="The key was stored.",
+            message=self.models_message,
+            max_tool_turns_set=self.turn_limit_set,
         )
 
     def check_models(self, home=None, **_kwargs):
@@ -290,7 +297,7 @@ class Flow:
             ),
         )
 
-    def sign_in(self, *, no_browser: bool = False):
+    def sign_in(self, on_line=None, *, no_browser: bool = False):
         self.calls.append(("sign_in",))
         if self.sign_in_ok:
             self.model_access_done = True
@@ -332,6 +339,7 @@ class Flow:
                 False,
                 False,
                 "Your config now uses the cloud config 'starter'.",
+                max_tool_turns_set=self.turn_limit_set,
             )
         return PullResult(
             True,
@@ -448,7 +456,7 @@ def test_full_first_run_with_own_key_and_starter(flow, capsys):
     starter = get_starter("dotgap")
     flow.progress_queue.append(passed_progress(ended=True))
     flow.outcome_queue.append(passed_outcome())
-    flow.inputs = ["", "", "sk-test-key", "1", "", "y", "", "n"]
+    flow.inputs = ["", "", "sk-test-key", "1", "", "1", "", "y", "", "n"]
 
     assert start_cmd.start_command() == 0
     out = capsys.readouterr().out
@@ -462,6 +470,7 @@ def test_full_first_run_with_own_key_and_starter(flow, capsys):
     assert "sk-test-key" not in out
     assert "writes the code" in out
     assert "checks the work" in out
+    assert "Coder turn limit set to 30." in out
     assert "Project  step 3 of 6" in out
     assert f"1. {starter.id}" in out
     assert "A project of mine" in out
@@ -504,6 +513,174 @@ def test_full_first_run_with_sign_in(flow, capsys):
     assert "Your config now uses the cloud config 'starter'." in out
     assert "Done on the first try" in out
     assert flow.pull_calls == [False, True]
+
+
+def run_own_key_choice(flow, answers, capsys):
+    flow.project_ready_after_choose = False
+    flow.inputs = ["", "", "sk-test-key", *answers, "3", ""]
+    assert start_cmd.start_command() == 1
+    out = capsys.readouterr().out
+    own_calls = [call for call in flow.calls if call[0] == "own_key"]
+    assert len(own_calls) >= 2
+    chosen = own_calls[-1][3]
+    return chosen, out
+
+
+def test_own_key_model_choice_by_number_and_enter_keeps_the_same_model(
+    flow, capsys,
+):
+    chosen, out = run_own_key_choice(flow, ["1", ""], capsys)
+
+    assert chosen == {
+        "coder_model": "anthropic/claude",
+        "validator_model": "anthropic/claude",
+    }
+    assert "One model for both works; a second model for the checks finds more." in out
+    assert "anthropic/mini  (no tools)" in out
+    assert "Model that checks the work [anthropic/claude]: " in flow.prompts
+    assert "Coder turn limit set to 30." in out
+
+
+def test_own_key_model_choice_by_full_name(flow, capsys):
+    chosen, out = run_own_key_choice(flow, ["anthropic/mini", "anthropic/claude"], capsys)
+
+    assert chosen == {
+        "coder_model": "anthropic/mini",
+        "validator_model": "anthropic/claude",
+    }
+    assert "anthropic/claude" in out
+
+
+def test_own_key_model_choice_by_part_of_a_name_filters_the_list(flow, capsys):
+    chosen, out = run_own_key_choice(flow, ["clau", "1", ""], capsys)
+
+    assert chosen == {
+        "coder_model": "anthropic/claude",
+        "validator_model": "anthropic/claude",
+    }
+    assert "anthropic/mini" in out
+    assert "1. anthropic/claude" in out
+
+
+def test_own_key_first_question_has_no_default_on_enter(flow, capsys):
+    chosen, out = run_own_key_choice(flow, ["", "2", ""], capsys)
+
+    assert chosen == {
+        "coder_model": "anthropic/mini",
+        "validator_model": "anthropic/mini",
+    }
+    assert flow.prompts.count("Model that writes the code: ") == 2
+    assert "Type a number or a model name." in out
+
+
+def test_own_key_when_models_cannot_be_listed_accepts_a_typed_name(
+    flow, capsys,
+):
+    flow.model_choices = ()
+    flow.models_message = (
+        "The key was stored, but the provider's models could not be listed."
+    )
+
+    chosen, out = run_own_key_choice(flow, ["custom/model-a", ""], capsys)
+
+    assert chosen == {
+        "coder_model": "custom/model-a",
+        "validator_model": "custom/model-a",
+    }
+    assert "could not be listed" in out
+    assert "Error" not in out
+
+
+def test_own_key_lists_tools_first_marks_others_and_shows_at_most_ten(
+    flow, capsys,
+):
+    choices = [
+        ModelChoice(
+            id=f"m{index}",
+            model=f"anthropic/model-{index:02d}",
+            name=f"Model {index}",
+            provider="anthropic",
+            tools=index == 11,
+        )
+        for index in range(12)
+    ]
+    flow.model_choices = tuple(choices)
+
+    chosen, out = run_own_key_choice(flow, ["1", ""], capsys)
+
+    assert chosen["coder_model"] == "anthropic/model-11"
+    assert "... and 2 more" in out
+    assert "no tools" in out
+    assert "1. anthropic/model-11" in out
+    assert "anthropic/model-10" not in out
+    assert out.count("anthropic/model-11") == 2
+
+
+def test_own_key_never_shows_the_key_in_an_error(flow, monkeypatch, capsys):
+    secret = "sk-start-secret-1234567890"
+
+    def failing_use_own_key(provider, key, **kwargs):
+        raise RuntimeError(f"could not save key {key}")
+
+    monkeypatch.setattr(models_step, "use_own_key", failing_use_own_key)
+    flow.inputs = ["", "", secret]
+
+    assert start_cmd.start_command() == 1
+    out = capsys.readouterr().out
+
+    assert secret not in out
+    assert "[redacted]" in out
+
+
+def test_sign_in_address_reaches_the_screen_before_sign_in_ends(
+    flow, monkeypatch, capsys,
+):
+    seen_during_sign_in = []
+
+    def streaming_sign_in(*, on_line=None, no_browser=False):
+        flow.calls.append(("sign_in",))
+        assert on_line is not None
+        on_line("Open https://sign-in.example.test/start and compare ABCD")
+        seen_during_sign_in.append(capsys.readouterr().out)
+        flow.model_access_done = True
+        return SignInResult(True, True, False, "Signed in to snodo cloud.")
+
+    flow.no_starter = True
+    flow.project_ready_after_choose = False
+    monkeypatch.setattr(models_step, "sign_in", streaming_sign_in)
+    flow.inputs = ["2", "3", ""]
+
+    assert start_cmd.start_command() == 1
+    capsys.readouterr()
+
+    assert "https://sign-in.example.test/start" in seen_during_sign_in[0]
+    assert "ABCD" in seen_during_sign_in[0]
+
+
+def test_models_step_shows_recon_in_plain_words(flow, monkeypatch, capsys):
+    flow.model_access_done = True
+
+    def fake_check_models(home=None, **_kwargs):
+        return CheckResult(
+            ok=True,
+            remembered=True,
+            roles=(
+                RoleCheck(
+                    "recon",
+                    "anthropic/claude",
+                    True,
+                    "looks around the code (anthropic/claude) answered.",
+                ),
+            ),
+        )
+
+    monkeypatch.setattr(models_step, "check_models", fake_check_models)
+
+    assert start_cmd.start_command() == 1
+    out = capsys.readouterr().out
+
+    assert "looks around the code" in out
+    assert "recon" not in out
 
 
 def test_no_starter_config_names_own_key_way(flow, capsys):
