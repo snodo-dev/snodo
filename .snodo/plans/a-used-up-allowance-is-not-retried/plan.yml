@@ -1,0 +1,15 @@
+intent: When a free allowance of model use is used up, the checks stop asking at once,
+  go to another configured model if there is one, and otherwise say in plain words
+  that the allowance is used up and when it renews.
+intent_ref: int_90920e
+name: a-used-up-allowance-is-not-retried
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_checks_stop_when_the_allowance_is_used_up
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog

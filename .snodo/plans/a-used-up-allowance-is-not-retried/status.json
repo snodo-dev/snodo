@@ -1,0 +1,21 @@
+{
+  "tasks": {
+    "1.1_checks_stop_when_the_allowance_is_used_up": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "0cac739491dfeae3"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "10bbc2e022e03b8c"
+    }
+  },
+  "integration": {
+    "branch": "plan/a-used-up-allowance-is-not-retried/integration",
+    "base_sha": "eca71f1ad67199fb015596d13b1a318450a2a8d0",
+    "base_branch": "main"
+  }
+}
