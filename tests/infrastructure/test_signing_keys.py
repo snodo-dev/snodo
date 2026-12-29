@@ -260,3 +260,196 @@ def test_hs256_legacy_record_returned_none():
 
     verifier = VerifyOnlyDecisionRecordIssuer(private.public_key())
     assert verifier.verify_record(hs256_jwt) is None
+
+
+# ------------------------------------------------------------------#
+# Signing key creation rules
+# ------------------------------------------------------------------#
+
+@pytest.fixture
+def clean_key_home(isolate_home, tmp_path, monkeypatch):
+    """Point HOME at an empty subdirectory of the isolated fake home."""
+    home = isolate_home / "signing-key-cases" / tmp_path.name
+    home.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    return home
+
+
+def _new_key_pems():
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    priv_pem = private.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+    pub_pem = private.public_key().public_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    return priv_pem, pub_pem
+
+
+def _assert_pair_matches(priv_path: Path, pub_path: Path):
+    from cryptography.hazmat.primitives import serialization
+
+    private = serialization.load_pem_private_key(priv_path.read_bytes(), password=None)
+    public = serialization.load_pem_public_key(pub_path.read_bytes())
+    assert private.public_key().public_numbers() == public.public_numbers()
+
+
+def test_public_only_is_left_untouched(clean_key_home):
+    """A verify-only machine keeps its public key and gets no private key."""
+    from snodo.infrastructure.signing_keys import (
+        ensure_keypair,
+        generate_keypair,
+        keypair_exists,
+    )
+
+    key_dir = clean_key_home / ".ssh" / "NO-AGENT"
+    key_dir.mkdir(parents=True)
+    _, pub_pem = _new_key_pems()
+    pub_path = key_dir / "snodo.pub.pem"
+    priv_path = key_dir / "snodo.pem"
+    pub_path.write_bytes(pub_pem)
+
+    generate_keypair()
+
+    assert pub_path.read_bytes() == pub_pem
+    assert not priv_path.exists()
+    assert not keypair_exists()
+    assert [p.name for p in key_dir.iterdir()] == ["snodo.pub.pem"]
+
+    assert ensure_keypair() is False
+    assert pub_path.read_bytes() == pub_pem
+    assert not priv_path.exists()
+    assert [p.name for p in key_dir.iterdir()] == ["snodo.pub.pem"]
+
+
+def test_private_only_raises_without_writing(clean_key_home):
+    """A missing public half is refused with force-keygen guidance."""
+    from snodo.infrastructure.signing_keys import ensure_keypair, generate_keypair
+
+    key_dir = clean_key_home / ".ssh" / "NO-AGENT"
+    key_dir.mkdir(parents=True)
+    priv_pem, _ = _new_key_pems()
+    priv_path = key_dir / "snodo.pem"
+    pub_path = key_dir / "snodo.pub.pem"
+    priv_path.write_bytes(priv_pem)
+
+    with pytest.raises(FileNotFoundError) as excinfo:
+        generate_keypair()
+
+    message = str(excinfo.value)
+    assert "public key is missing" in message.lower()
+    assert "snodo init --force-keygen" in message
+    assert "new pair" in message
+    assert priv_path.read_bytes() == priv_pem
+    assert not pub_path.exists()
+    assert [p.name for p in key_dir.iterdir()] == ["snodo.pem"]
+
+    with pytest.raises(FileNotFoundError, match="snodo init --force-keygen"):
+        ensure_keypair()
+
+    assert priv_path.read_bytes() == priv_pem
+    assert not pub_path.exists()
+    assert [p.name for p in key_dir.iterdir()] == ["snodo.pem"]
+
+
+def test_neither_present_creates_matching_pair_with_permissions(clean_key_home):
+    """A fresh machine gets both keys with the documented modes and README."""
+    import stat
+
+    from snodo.infrastructure.signing_keys import generate_keypair, keypair_exists
+
+    priv, pub = generate_keypair()
+    priv_path, pub_path = Path(priv), Path(pub)
+    key_dir = clean_key_home / ".ssh" / "NO-AGENT"
+
+    assert priv_path == key_dir / "snodo.pem"
+    assert pub_path == key_dir / "snodo.pub.pem"
+    assert keypair_exists()
+    assert stat.S_IMODE(key_dir.stat().st_mode) == 0o700
+    assert stat.S_IMODE(priv_path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(pub_path.stat().st_mode) == 0o644
+    assert (key_dir / "README.txt").is_file()
+    assert "DANGER" in (key_dir / "README.txt").read_text()
+    _assert_pair_matches(priv_path, pub_path)
+
+
+def test_force_replaces_both_keys_with_a_new_matching_pair(clean_key_home):
+    """force=True still regenerates both halves."""
+    from snodo.infrastructure.signing_keys import generate_keypair
+
+    priv, pub = generate_keypair()
+    priv_path, pub_path = Path(priv), Path(pub)
+    old_priv = priv_path.read_bytes()
+    old_pub = pub_path.read_bytes()
+
+    generate_keypair(force=True)
+
+    assert priv_path.read_bytes() != old_priv
+    assert pub_path.read_bytes() != old_pub
+    _assert_pair_matches(priv_path, pub_path)
+
+
+def test_ensure_keypair_reports_creation_and_never_loads_existing_private(
+    clean_key_home,
+):
+    """ensure_keypair returns True once, then False without reading the key."""
+    from snodo.infrastructure.signing_keys import ensure_keypair, keypair_exists
+
+    assert ensure_keypair() is True
+    assert keypair_exists()
+    priv_path = clean_key_home / ".ssh" / "NO-AGENT" / "snodo.pem"
+    pub_path = clean_key_home / ".ssh" / "NO-AGENT" / "snodo.pub.pem"
+    _assert_pair_matches(priv_path, pub_path)
+
+    assert ensure_keypair() is False
+
+    # Corrupt content proves the helper checks existence only and never
+    # parses or loads an existing private key.
+    priv_path.write_bytes(b"not a private key")
+    pub_path.write_bytes(b"not a public key")
+    assert ensure_keypair() is False
+    assert priv_path.read_bytes() == b"not a private key"
+    assert pub_path.read_bytes() == b"not a public key"
+
+
+@pytest.mark.parametrize("entrypoint", ["generate_keypair", "ensure_keypair"])
+def test_concurrent_first_calls_leave_one_matching_pair(clean_key_home, entrypoint):
+    """Several simultaneous first calls all succeed against one pair."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    import snodo.infrastructure.signing_keys as signing_keys
+
+    entry = getattr(signing_keys, entrypoint)
+    workers = 6
+    barrier = threading.Barrier(workers)
+
+    def call():
+        barrier.wait()
+        return entry()
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(lambda _: call(), range(workers)))
+
+    if entrypoint == "ensure_keypair":
+        assert results.count(True) == 1
+        assert results.count(False) == workers - 1
+
+    key_dir = clean_key_home / ".ssh" / "NO-AGENT"
+    priv_path = key_dir / "snodo.pem"
+    pub_path = key_dir / "snodo.pub.pem"
+    assert priv_path.is_file()
+    assert pub_path.is_file()
+    _assert_pair_matches(priv_path, pub_path)
+    assert sorted(p.name for p in key_dir.iterdir()) == [
+        "README.txt",
+        "snodo.pem",
+        "snodo.pub.pem",
+    ]

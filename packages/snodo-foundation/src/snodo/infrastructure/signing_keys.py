@@ -33,8 +33,14 @@ Key location: ~/.ssh/NO-AGENT/snodo.pem (private, 0600)
               ~/.ssh/NO-AGENT/snodo.pub.pem (public, 0644)
 """
 
+import fcntl
 import os
+import tempfile
+import threading
+from contextlib import contextmanager
 from pathlib import Path
+
+_KEY_CREATION_LOCK = threading.Lock()
 
 # The key directory name is a deliberate deterrence signal (see threat model
 # above) and the on-disk location for a real install is fixed at
@@ -65,26 +71,77 @@ def keypair_exists() -> bool:
     return priv.exists() and pub.exists()
 
 
-def generate_keypair(*, force: bool = False) -> tuple:
-    """Generate an RSA 2048-bit keypair at ~/.ssh/NO-AGENT/.
+def _missing_public_key_error(priv: Path, pub: Path) -> FileNotFoundError:
+    return FileNotFoundError(
+        f"Public key not found: the public key is missing at {pub} "
+        f"while the private key exists at {priv}. "
+        "Run 'snodo init --force-keygen' to make a new pair."
+    )
 
-    Creates the directory (0700) if absent.  Writes the private key
-    (0600) and public key (0644).  Idempotent — does not overwrite
-    existing keys unless *force* is True.  Writes a README explaining
-    the danger.
 
-    Args:
-        force: If True, regenerate even if keys already exist.
+@contextmanager
+def _locked_key_dir():
+    """Serialise keypair creation across threads and processes.
 
-    Returns:
-        (private_key_path, public_key_path) tuple.
+    The directory itself is the lock: a process that dies releases the
+    ``flock`` immediately and no extra lock file is left in the key folder.
     """
-    priv, pub = _key_paths()
+    with _KEY_CREATION_LOCK:
+        key_dir = _key_dir()
+        key_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd = os.open(key_dir, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield key_dir
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
 
-    if not force and keypair_exists():
-        return str(priv), str(pub)
 
-    key_dir = _key_dir()
+def _write_new(path: Path, data: bytes, mode: int) -> None:
+    """Create *path* exclusively with *mode*; never replace an existing file."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+        os.chmod(path, mode)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+
+
+def _replace_file(path: Path, data: bytes, mode: int) -> None:
+    """Atomically replace *path* with *data*, setting *mode*."""
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+        os.chmod(tmp_path, mode)
+        os.replace(tmp_path, path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def _generate_locked(priv: Path, pub: Path, key_dir: Path, *, force: bool) -> bool:
+    """Create or replace the keypair while the key directory is locked.
+
+    Returns True when a new pair was written, False when an existing pair or a
+    public-key-only install was left untouched.
+    """
+    priv_exists = priv.exists()
+    pub_exists = pub.exists()
+    if not force:
+        if priv_exists and pub_exists:
+            return False
+        if pub_exists:
+            # A verify-only machine holds just the public key.  Leave it alone
+            # and never mint a new private half behind the operator's back.
+            return False
+        if priv_exists:
+            raise _missing_public_key_error(priv, pub)
+
     key_dir.mkdir(parents=True, exist_ok=True)
     os.chmod(key_dir, 0o700)
 
@@ -112,24 +169,68 @@ def generate_keypair(*, force: bool = False) -> tuple:
         backend=default_backend(),
     )
 
-    # Write private key (PEM, 0600)
+    # Encode private key (PEM, 0600)
     priv_pem = private_key.private_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PrivateFormat.PKCS8,
         encryption_algorithm=serialization.NoEncryption(),
     )
-    priv.write_bytes(priv_pem)
-    os.chmod(priv, 0o600)
 
-    # Write public key (PEM, 0644)
+    # Encode public key (PEM, 0644)
     pub_pem = private_key.public_key().public_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     )
-    pub.write_bytes(pub_pem)
-    os.chmod(pub, 0o644)
 
+    if force:
+        _replace_file(priv, priv_pem, 0o600)
+        _replace_file(pub, pub_pem, 0o644)
+    else:
+        _write_new(priv, priv_pem, 0o600)
+        try:
+            _write_new(pub, pub_pem, 0o644)
+        except BaseException:
+            priv.unlink(missing_ok=True)
+            raise
+    return True
+
+
+def generate_keypair(*, force: bool = False) -> tuple:
+    """Generate an RSA 2048-bit keypair at ~/.ssh/NO-AGENT/.
+
+    Creates the directory (0700) if absent.  Writes the private key
+    (0600) and public key (0644).  Idempotent — does not overwrite
+    existing keys unless *force* is True.  Writes a README explaining
+    the danger.
+
+    A machine with only the public key is a valid verify-only state and
+    is left unchanged.  A machine with only the private key is refused
+    until the operator asks for a new pair with ``--force-keygen``.
+
+    Args:
+        force: If True, regenerate even if keys already exist.
+
+    Returns:
+        (private_key_path, public_key_path) tuple.
+    """
+    priv, pub = _key_paths()
+    with _locked_key_dir() as key_dir:
+        _generate_locked(priv, pub, key_dir, force=force)
     return str(priv), str(pub)
+
+
+def ensure_keypair() -> bool:
+    """Make sure the signing keys are present, returning True if created.
+
+    Follows the same rules as :func:`generate_keypair` without ``force``:
+    both halves present or only the public key present are left untouched,
+    only the private key present raises a clear error, and neither present
+    creates one matching pair.  An existing private key is never opened or
+    loaded.
+    """
+    priv, pub = _key_paths()
+    with _locked_key_dir() as key_dir:
+        return _generate_locked(priv, pub, key_dir, force=False)
 
 
 def load_private_key():
