@@ -98,6 +98,7 @@ class Flow:
         self.calls: list[tuple] = []
         self.trust_answers: list[bool] = []
 
+        save_start(StartMemory(cloud_offer_declined=True))
         monkeypatch.setattr("sys.stdin.isatty", lambda: True)
         monkeypatch.setattr("sys.stdout.isatty", lambda: True)
         monkeypatch.setattr(start_cmd, "_is_interactive", lambda: True)
@@ -647,6 +648,7 @@ def test_again_forgets_project_and_first_task_only(flow, capsys):
             starter="dotgap",
             models_checked_at=123.0,
             models_fingerprint="abc123",
+            cloud_offer_declined=True,
         )
     )
 
@@ -658,6 +660,7 @@ def test_again_forgets_project_and_first_task_only(flow, capsys):
     assert after.starter is None
     assert after.models_checked_at == 123.0
     assert after.models_fingerprint == "abc123"
+    assert after.cloud_offer_declined is True
 
 
 def test_json_prints_steps_and_asks_nothing(flow, capsys):
@@ -940,3 +943,38 @@ def test_paths_inside_home_are_shown_with_tilde(flow, capsys):
     assert "✓ Project   ~/dotgap" in second_out
     assert "✓ House rules   ~/dotgap/.snodo/protocol.yml" in second_out
     assert str(flow.user_home) not in second_out
+
+
+def test_cloud_offer_is_in_watch_step_not_numbered_and_dashboard_starts(
+    flow, monkeypatch, capsys
+):
+    flow.prepare_ready_through_models()
+    flow.preselect_project("dotgap")
+    flow.house_rules_done = True
+    flow.your_agent_done = True
+    flow.watch_done = True
+    current = load_start()
+    save_start(replace(current, cloud_offer_declined=False))
+    flow.inputs = [""]
+
+    assert start_cmd.start_command() == 0
+    out = capsys.readouterr().out
+    after = load_start()
+
+    assert "Optional: create a free account and follow your runs from snodo cloud" in out
+    assert "https://app.snodo.dev/" in out
+    assert "Connect this computer now? [y/N]: " in flow.prompts
+    assert "Watch it work  step 6 of 6" not in out
+    assert "✓ Watch it work" in out
+    assert "snodo cloud is optional: `snodo cloud login`" not in out
+    assert after.cloud_offer_declined is True
+    assert flow.serve_calls
+
+    flow.inputs = []
+    flow.prompts.clear()
+    assert start_cmd.start_command() == 0
+    second_out = capsys.readouterr().out
+
+    assert "Connect this computer now? [y/N]: " not in flow.prompts
+    assert "snodo cloud is optional: `snodo cloud login`" in second_out
+    assert len(flow.serve_calls) == 2

@@ -154,14 +154,63 @@ def test_empty_computer(env):
     assert not list(env.glob("start.json"))
 
 
-def test_sign_in_without_config(env):
+def test_sign_in_without_a_cloud_model_does_not_complete_model_access(env):
     write_cloud_sign_in(env)
 
     steps = read_steps()
 
-    assert step(steps, "model_access").done is True
+    access = step(steps, "model_access")
+    assert access.done is False
+    assert access.missing == ("No model access is set up yet.",)
+    assert step(steps, "models").done is False
+    assert next_step(steps).id == "model_access"
+
+
+def test_sign_in_with_a_cloud_model_completes_model_access(env):
+    write_cloud_sign_in(env)
+    write_model_config(
+        env,
+        coder="snodo-cloud/gpt-6-luna",
+        validator="snodo-cloud/gpt-6-luna",
+        providers={},
+    )
+
+    steps = read_steps()
+
+    access = step(steps, "model_access")
+    assert access.done is True
+    assert access.fact == "Signed in to snodo cloud."
     assert step(steps, "models").done is False
     assert next_step(steps).id == "models"
+
+
+def test_sign_in_with_another_model_and_no_key_does_not_complete_model_access(env):
+    write_cloud_sign_in(env)
+    write_model_config(
+        env,
+        coder="gpt-4o",
+        validator="gpt-4o-mini",
+        providers={},
+    )
+
+    steps = read_steps()
+
+    assert step(steps, "model_access").done is False
+    assert next_step(steps).id == "model_access"
+
+
+def test_cloud_model_without_sign_in_or_key_does_not_complete_model_access(env):
+    write_model_config(
+        env,
+        coder="snodo-cloud/gpt-6-luna",
+        validator="snodo-cloud/gpt-6-luna",
+        providers={},
+    )
+
+    steps = read_steps()
+
+    assert step(steps, "model_access").done is False
+    assert next_step(steps).id == "model_access"
 
 
 def test_own_key_without_cloud(env):
@@ -370,6 +419,12 @@ def test_memory_round_trip_and_atomic_write_leaves_no_temporary(env):
 def test_broken_start_json_keeps_real_state_visible(env):
     env.mkdir(parents=True)
     write_cloud_sign_in(env)
+    write_model_config(
+        env,
+        coder="snodo-cloud/gpt-6-luna",
+        validator="snodo-cloud/gpt-6-luna",
+        providers={},
+    )
     start_path().write_text("[]", encoding="utf-8")
 
     steps = read_steps()

@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from snodo.cli.commands import start_cmd, start_handover
+from snodo.cli.commands import cloud_cmd, start_cmd, start_handover
+from snodo.config import ConfigManager
+from snodo.infrastructure.cloud_oauth_store import CloudOAuthState, save_oauth_state
 from snodo.start.agent_step import AgentConnection, ConnectResult
-from snodo.start.memory import StartMemory, save_start
+from snodo.start.memory import StartMemory, load_start, save_start
 from snodo.start.steps import STEP_TITLES, Step
 from snodo.start.starters import get_starter
 
@@ -59,11 +62,19 @@ def env(tmp_path, monkeypatch):
     return SimpleNamespace(snodo_home=snodo_home, user_home=user_home, work=work)
 
 
-def make_project(env, name: str, starter: str | None) -> Path:
+def make_project(
+    env, name: str, starter: str | None, *, cloud_declined: bool = False
+) -> Path:
     project = env.work / name
     (project / ".snodo").mkdir(parents=True)
     (project / ".snodo" / "protocol.yml").write_text("protocol_id: solo\n", encoding="utf-8")
-    save_start(StartMemory(project=str(project.resolve()), starter=starter))
+    save_start(
+        StartMemory(
+            project=str(project.resolve()),
+            starter=starter,
+            cloud_offer_declined=cloud_declined,
+        )
+    )
     return project
 
 
@@ -186,7 +197,7 @@ def test_starter_project_shows_both_texts_and_own_project_shows_one(env, monkeyp
 def test_watch_starts_dashboard_for_this_project_alone_with_both_addresses(
     env, monkeypatch
 ):
-    project = make_project(env, "dotgap", "dotgap")
+    project = make_project(env, "dotgap", "dotgap", cloud_declined=True)
     calls: list[dict] = []
 
     def serve(projects, **kwargs):
@@ -212,7 +223,7 @@ def test_watch_starts_dashboard_for_this_project_alone_with_both_addresses(
 def test_watch_in_ssh_shows_the_tunnel_instead_of_the_browser_prompt(
     env, monkeypatch
 ):
-    make_project(env, "dotgap", "dotgap")
+    make_project(env, "dotgap", "dotgap", cloud_declined=True)
 
     def serve(projects, **kwargs):
         kwargs["on_ready"]("http://127.0.0.1:55444")
@@ -282,7 +293,7 @@ def all_done_steps():
 
 
 def test_second_start_shows_done_lines_text_and_dashboard_again(env, monkeypatch, capsys):
-    project = make_project(env, "dotgap", "dotgap")
+    project = make_project(env, "dotgap", "dotgap", cloud_declined=True)
     starter = get_starter("dotgap")
     saved = [
         Step(
@@ -340,7 +351,7 @@ def test_second_start_shows_done_lines_text_and_dashboard_again(env, monkeypatch
 
 
 def run_start_with_dashboard(monkeypatch, env, *, raise_interrupt: bool):
-    project = make_project(env, "dotgap", "dotgap")
+    project = make_project(env, "dotgap", "dotgap", cloud_declined=True)
     steps = all_done_steps()
     monkeypatch.setattr(start_cmd.steps_module, "read_steps", lambda home=None: steps)
     monkeypatch.setattr(start_cmd, "_is_interactive", lambda: True)
@@ -434,3 +445,187 @@ def test_missing_terminal_asks_connects_and_starts_nothing(env, monkeypatch, cap
     assert "! Your agent  step 5 of 6" in out
     assert "! Watch it work  step 6 of 6" in out
     assert called == []
+
+
+def _serve_recorder(monkeypatch):
+    calls: list[dict] = []
+
+    def serve(projects, **kwargs):
+        calls.append({"projects": list(projects), **kwargs})
+        kwargs.get("on_ready", lambda _address: None)("http://127.0.0.1:55444")
+
+    monkeypatch.setattr(start_handover, "serve", serve)
+    return calls
+
+
+def _set_sync(env, enabled: bool) -> None:
+    ConfigManager(config_dir=env.snodo_home).set_value(
+        ("cloud", "sync_enabled"), enabled
+    )
+
+
+def _sync_enabled(env) -> bool:
+    config = ConfigManager(config_dir=env.snodo_home).load()
+    cloud = config.get("cloud") if isinstance(config, dict) else None
+    return bool(isinstance(cloud, dict) and cloud.get("sync_enabled"))
+
+
+def test_cloud_offer_enter_changes_nothing_and_is_not_asked_again(env, monkeypatch):
+    project = make_project(env, "dotgap", "dotgap")
+    calls = _serve_recorder(monkeypatch)
+    screen = Screen(inputs=[""])
+
+    start_handover.handle_watch(screen)
+
+    assert screen.prompts == ["Connect this computer now? [y/N]: "]
+    assert start_handover.CLOUD_OFFER_LINE in " ".join(screen.text.split())
+    assert "records of your tasks and checks are sent" in " ".join(screen.text.split())
+    assert "code is not sent except where an answer quotes it" in " ".join(
+        screen.text.split()
+    )
+    assert "https://app.snodo.dev/" in screen.text
+    assert not (env.snodo_home / "cloud_oauth.json").exists()
+    assert _sync_enabled(env) is False
+    after = load_start()
+    assert after.cloud_offer_declined is True
+    assert after.project == str(project.resolve())
+    assert len(calls) == 1
+
+    second = Screen(inputs=[])
+    start_handover.handle_watch(second)
+
+    assert second.prompts == []
+    assert "snodo cloud is optional: `snodo cloud login`" in second.text
+    assert start_handover.CLOUD_CONNECT_QUESTION.strip() not in second.text
+    assert len(calls) == 2
+
+
+def test_cloud_offer_yes_with_browser_signs_in_and_shows_next_steps(env, monkeypatch):
+    make_project(env, "dotgap", "dotgap")
+    calls = _serve_recorder(monkeypatch)
+    seen_no_browser: list[bool] = []
+    secret = "cloud-secret-token-12345"
+
+    monkeypatch.setattr(cloud_cmd, "can_open_browser", lambda: True)
+
+    def fake_login(*, no_browser=False):
+        seen_no_browser.append(no_browser)
+        ConfigManager().set_value(("cloud", "sync_enabled"), True)
+        save_oauth_state(
+            CloudOAuthState(
+                client_id="client-id",
+                access_token=secret,
+                refresh_token="refresh-secret",
+                expires_at=time.time() + 3600,
+            )
+        )
+        print("✓ Signed in to snodo cloud as Private Person; audit sync enabled.")
+        return 0
+
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", fake_login)
+    screen = Screen(inputs=["y"])
+
+    start_handover.handle_watch(screen)
+
+    text = screen.text
+    assert screen.prompts == ["Connect this computer now? [y/N]: "]
+    assert start_handover.CLOUD_SIGN_IN_LINE in text
+    assert "Signed in to snodo cloud." in text
+    assert "Your new runs appear at https://app.snodo.dev/." in text
+    assert "snodo config set cloud.sync_enabled false" in text
+    assert seen_no_browser == [False]
+    assert _sync_enabled(env) is True
+    assert "Private Person" not in text
+    assert secret not in text
+    assert "refresh-secret" not in text
+    assert len(calls) == 1
+
+
+def test_cloud_offer_yes_with_pasted_code_signs_in(env, monkeypatch):
+    make_project(env, "dotgap", "dotgap")
+    calls = _serve_recorder(monkeypatch)
+    seen_no_browser: list[bool] = []
+
+    monkeypatch.setattr(cloud_cmd, "can_open_browser", lambda: False)
+
+    def fake_login(*, no_browser=False):
+        seen_no_browser.append(no_browser)
+        print("https://sign-in.example.test/authorize")
+        print("Paste the code shown in your browser: ")
+        ConfigManager().set_value(("cloud", "sync_enabled"), True)
+        print("✓ Signed in to snodo cloud as Private Person; audit sync enabled.")
+        return 0
+
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", fake_login)
+    screen = Screen(inputs=["yes"])
+
+    start_handover.handle_watch(screen)
+
+    text = screen.text
+    assert seen_no_browser == [True]
+    assert "No browser can be opened here; using the pasted-code sign-in." in text
+    assert "https://sign-in.example.test/authorize" in text
+    assert "Paste the code shown in your browser:" in text
+    assert "Your new runs appear at https://app.snodo.dev/." in text
+    assert "snodo config set cloud.sync_enabled false" in text
+    assert "Private Person" not in text
+    assert _sync_enabled(env) is True
+    assert len(calls) == 1
+
+
+def test_cloud_sign_in_failure_leaves_sync_and_starts_dashboard(env, monkeypatch):
+    make_project(env, "dotgap", "dotgap")
+    calls = _serve_recorder(monkeypatch)
+    _set_sync(env, False)
+
+    def fake_login(*, no_browser=False):
+        print("Cloud sign-in failed. Run `snodo cloud login` to try again.")
+        return 1
+
+    monkeypatch.setattr(cloud_cmd, "can_open_browser", lambda: True)
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", fake_login)
+    screen = Screen(inputs=["y"])
+
+    start_handover.handle_watch(screen)
+
+    assert "Sign-in did not complete." in screen.text
+    assert screen.text.count("Sign-in did not complete.") == 1
+    assert "Cloud sign-in failed." not in screen.text
+    assert _sync_enabled(env) is False
+    assert not (env.snodo_home / "cloud_oauth.json").exists()
+    assert len(calls) == 1
+
+
+def test_cloud_sign_in_ctrl_c_says_cancelled_and_starts_dashboard(env, monkeypatch):
+    make_project(env, "dotgap", "dotgap")
+    calls = _serve_recorder(monkeypatch)
+    _set_sync(env, False)
+
+    def fake_login(*, no_browser=False):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cloud_cmd, "can_open_browser", lambda: True)
+    monkeypatch.setattr(cloud_cmd, "cloud_login_command", fake_login)
+    screen = Screen(inputs=["y"])
+
+    start_handover.handle_watch(screen)
+
+    assert "Sign-in was cancelled." in screen.text
+    assert screen.text.count("Sign-in was cancelled.") == 1
+    assert _sync_enabled(env) is False
+    assert len(calls) == 1
+
+
+def test_cloud_sync_already_on_asks_nothing_and_gives_address(env, monkeypatch):
+    make_project(env, "dotgap", "dotgap")
+    calls = _serve_recorder(monkeypatch)
+    _set_sync(env, True)
+    screen = Screen(inputs=[])
+
+    start_handover.handle_watch(screen)
+
+    assert screen.prompts == []
+    assert "https://app.snodo.dev/" in screen.text
+    assert start_handover.CLOUD_OFFER_LINE not in screen.text
+    assert start_handover.CLOUD_CONNECT_QUESTION.strip() not in screen.text
+    assert len(calls) == 1

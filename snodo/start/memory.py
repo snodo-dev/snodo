@@ -3,10 +3,11 @@
 The only local state the flow keeps is ``start.json`` in the snodo home. It
 holds the chosen project, the starter it came from, the remembered trust
 answer and protocol fingerprint of a project that brings its own house rules,
-and when the configured models last answered together with a fingerprint of
-the config they were checked with. An older file may still have a job field;
-it is ignored and dropped on the next write. It never holds a key, token, name,
-email or protocol text.
+when the configured models last answered together with a fingerprint of
+the config they were checked with, and whether the optional snodo cloud offer
+was declined. An older file may still have a job field; it is ignored and
+dropped on the next write. It never holds a key, token, name, email or
+protocol text.
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ class StartMemory:
     models_fingerprint: str | None = None
     trusted_project: str | None = None
     trusted_fingerprint: str | None = None
+    cloud_offer_declined: bool = False
 
 
 def _home(home: str | Path | None = None) -> Path:
@@ -60,6 +62,10 @@ def _text_or_none(value: Any) -> str | None:
     if isinstance(value, str) and value.strip():
         return value
     return None
+
+
+def _bool_or_false(value: Any) -> bool:
+    return value is True
 
 
 def _time_or_none(value: Any) -> float | str | None:
@@ -98,6 +104,7 @@ def _memory_from_data(data: Any) -> StartMemory:
                 ),
             )
         ),
+        cloud_offer_declined=_bool_or_false(data.get("cloud_offer_declined")),
     )
 
 
@@ -123,6 +130,7 @@ def save_start(memory: StartMemory, home: str | Path | None = None) -> None:
         "models_fingerprint": memory.models_fingerprint,
         "trusted_project": memory.trusted_project,
         "trusted_fingerprint": memory.trusted_fingerprint,
+        "cloud_offer_declined": memory.cloud_offer_declined,
     }
     fd, temporary = tempfile.mkstemp(prefix=".start.json.", dir=directory)
     try:

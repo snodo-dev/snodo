@@ -261,6 +261,40 @@ def _model_key_present(
     return _provider_has_key(provider, providers.get(provider), signed_in), provider
 
 
+def _config_names_cloud_model(
+    config: Any,
+    coder_model: str | None,
+    validator_model: str | None,
+    providers: dict[str, Any],
+) -> bool:
+    """Whether the config names a model served by the snodo-cloud provider."""
+    candidates: list[Any] = [coder_model, validator_model]
+    if isinstance(config, dict):
+        candidates.extend([config.get("model"), config.get("default_model")])
+        llm = config.get("llm")
+        if isinstance(llm, dict):
+            for section in llm.values():
+                if not isinstance(section, dict):
+                    continue
+                candidates.append(section.get("model"))
+                models = section.get("models")
+                if isinstance(models, list):
+                    for item in models:
+                        if isinstance(item, str):
+                            candidates.append(item)
+                        elif isinstance(item, dict):
+                            candidates.append(item.get("model"))
+    for candidate in candidates:
+        if not isinstance(candidate, str) or not candidate.strip():
+            continue
+        model = candidate.strip()
+        if _model_provider(model, providers) == "snodo-cloud":
+            return True
+        if model.startswith("snodo-cloud/"):
+            return True
+    return False
+
+
 def _oauth_label(signed_in: bool, config: Any, providers: list[str]) -> str:
     if signed_in:
         return "Signed in to snodo cloud."
@@ -284,18 +318,24 @@ def _model_access_step(
     memory: StartMemory,
     signed_in: bool,
 ) -> Step:
-    providers = _providers_available(manager, config, signed_in)
     cloud_key = _cloud_api_key(config)
     coder_model, validator_model = _config_models(config, manager)
     try:
         all_providers = manager.get_providers()
     except Exception:
         all_providers = {}
+    cloud_model_named = _config_names_cloud_model(
+        config, coder_model, validator_model, all_providers
+    )
+    cloud_sign_in = signed_in and cloud_model_named
+    providers = _providers_available(manager, config, cloud_sign_in)
+    if signed_in and not cloud_model_named:
+        providers = [name for name in providers if name != "snodo-cloud"]
     keyless_fact = _keyless_model_access_fact(coder_model, validator_model, all_providers)
     answered = _models_answered(memory, home)
-    done = signed_in or cloud_key or bool(providers) or bool(keyless_fact) or answered
+    done = cloud_sign_in or cloud_key or bool(providers) or bool(keyless_fact) or answered
     if done:
-        if signed_in or cloud_key:
+        if cloud_sign_in or cloud_key:
             fact = _oauth_label(signed_in, config, providers)
         elif keyless_fact:
             fact = keyless_fact

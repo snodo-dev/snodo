@@ -8,13 +8,23 @@ the local server from ``snodo.web.app``.  Nothing in this module runs a task.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from snodo.start import agent_step, memory
+from snodo.start import agent_step, memory, models_step
 
 __all__ = [
+    "CLOUD_APP_URL",
+    "CLOUD_CONNECT_QUESTION",
+    "CLOUD_DATA_LINE",
+    "CLOUD_DISABLE_LINE",
+    "CLOUD_NEW_RUNS_LINE",
+    "CLOUD_OFFER_LINE",
+    "CLOUD_ON_LINE",
+    "CLOUD_OPTIONAL_LINE",
+    "CLOUD_SIGN_IN_LINE",
     "NOW_LABEL",
     "NOW_PAGE",
     "PROTOCOL_LABEL",
@@ -22,6 +32,7 @@ __all__ = [
     "SECOND_TASK_SENTENCE",
     "handle_watch",
     "handle_your_agent",
+    "offer_snodo_cloud",
     "running_tasks",
     "show_agent_text",
     "show_instructions",
@@ -35,6 +46,27 @@ NOW_PAGE = "#/now"
 PROTOCOL_PAGE = "#/protocol"
 NOW_LABEL = "the work, as it happens"
 PROTOCOL_LABEL = "the house rules: each check, and what it does to a task"
+
+CLOUD_APP_URL = "https://app.snodo.dev/"
+CLOUD_OFFER_LINE = (
+    "Optional: create a free account and follow your runs from snodo cloud, "
+    f"and much more: {CLOUD_APP_URL}"
+)
+CLOUD_DATA_LINE = (
+    "When connected, records of your tasks and checks are sent, and your code "
+    "is not sent except where an answer quotes it."
+)
+CLOUD_CONNECT_QUESTION = "Connect this computer now? [y/N]: "
+CLOUD_SIGN_IN_LINE = (
+    "Sign in with GitHub or Google. The first time, this creates your free account."
+)
+CLOUD_NEW_RUNS_LINE = f"Your new runs appear at {CLOUD_APP_URL}."
+CLOUD_DISABLE_LINE = "Turn it off with: `snodo config set cloud.sync_enabled false`"
+CLOUD_ON_LINE = f"snodo cloud is on: new runs appear at {CLOUD_APP_URL}"
+CLOUD_OPTIONAL_LINE = "snodo cloud is optional: `snodo cloud login`"
+CLOUD_SIGNED_IN_LINE = "Signed in to snodo cloud."
+CLOUD_CANCELLED_LINE = "Sign-in was cancelled."
+CLOUD_FAILED_LINE = "Sign-in did not complete."
 
 #: Statuses that mean a recorded job or task is no longer running.
 _TERMINAL_STATUSES = {
@@ -56,6 +88,11 @@ def find_agents(project: str | Path) -> list[Any]:
 def connect_agents(project: str | Path, names: list[str]) -> Any:
     """Connect the named agents to *project*, using the existing installer."""
     return agent_step.connect_agents(project, names)
+
+
+def sign_in(*args: Any, **kwargs: Any) -> Any:
+    """Sign in through the models step, resolving the implementation here."""
+    return models_step.sign_in(*args, **kwargs)
 
 
 def agent_text(project: str | Path) -> Any:
@@ -306,6 +343,85 @@ def _show_ssh_tunnel(screen: Any, address: str) -> bool:
     return True
 
 
+def _cloud_sync_is_on() -> bool:
+    """Read whether cloud sync is already enabled, without contacting anything."""
+    try:
+        from snodo.config import ConfigManager
+
+        config = ConfigManager().load()
+    except Exception:
+        return False
+    cloud = config.get("cloud") if isinstance(config, dict) else None
+    return isinstance(cloud, dict) and cloud.get("sync_enabled") is True
+
+
+def _remember_cloud_declined() -> None:
+    try:
+        current = memory.load_start()
+        memory.save_start(replace(current, cloud_offer_declined=True))
+    except Exception:
+        return
+
+
+def _show_sign_in_line(screen: Any, line: str) -> None:
+    """Show only interactive sign-in lines, never a status with an account."""
+    text = str(line or "")
+    lowered = text.strip().lower()
+    if not lowered:
+        return
+    if (
+        "signed in" in lowered
+        or lowered.startswith("cloud sign-in")
+        or lowered.startswith("reason:")
+        or lowered.startswith("oauth is now")
+        or lowered.startswith("audit sync enabled")
+    ):
+        return
+    safe = models_step._sign_in_line(text)
+    _print(screen, safe)
+
+
+def _sign_in_result_line(result: Any) -> str:
+    if result is True or bool(getattr(result, "ok", False)):
+        return CLOUD_SIGNED_IN_LINE
+    if bool(getattr(result, "signed_in", False)):
+        return CLOUD_SIGNED_IN_LINE
+    if bool(getattr(result, "cancelled", False)):
+        return CLOUD_CANCELLED_LINE
+    return CLOUD_FAILED_LINE
+
+
+def offer_snodo_cloud(screen: Any) -> None:
+    """Offer snodo cloud once, remember a no, and never stop the guide."""
+    if _cloud_sync_is_on():
+        _print(screen, CLOUD_ON_LINE)
+        return
+    current = memory.load_start()
+    if current.cloud_offer_declined:
+        _print(screen, CLOUD_OPTIONAL_LINE)
+        return
+    _print(screen, CLOUD_OFFER_LINE)
+    _print(screen, CLOUD_DATA_LINE)
+    answer = _ask(screen, CLOUD_CONNECT_QUESTION).strip().lower()
+    if answer not in ("y", "yes"):
+        _remember_cloud_declined()
+        return
+    _print(screen, CLOUD_SIGN_IN_LINE)
+    try:
+        result = sign_in(on_line=lambda line: _show_sign_in_line(screen, line))
+    except KeyboardInterrupt:
+        _print(screen, CLOUD_CANCELLED_LINE)
+        return
+    except Exception:
+        _print(screen, CLOUD_FAILED_LINE)
+        return
+    line = _sign_in_result_line(result)
+    _print(screen, line)
+    if line == CLOUD_SIGNED_IN_LINE:
+        _print(screen, CLOUD_NEW_RUNS_LINE)
+        _print(screen, CLOUD_DISABLE_LINE)
+
+
 def handle_watch(
     screen: Any,
     step: Any = None,
@@ -324,6 +440,7 @@ def handle_watch(
         _print(screen, f"The dashboard could not be started: {error}")
         return
 
+    offer_snodo_cloud(screen)
     _print(screen, f"The dashboard opens for this project alone: {folder}")
     _print(screen, f"Open it again with: snodo dashboard --web --projects {folder}")
     _print(screen, "It runs until Ctrl-C.")
