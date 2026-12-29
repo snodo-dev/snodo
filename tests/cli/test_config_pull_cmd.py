@@ -476,3 +476,246 @@ def test_config_changed_during_question_refuses_write(config_home, monkeypatch, 
     assert main(["config", "pull"]) == 1
     assert path.read_text(encoding="utf-8") == changed
     assert "changed on disk" in _output(capsys)
+
+
+def test_missing_program_is_named_before_question(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    _write(path, {"model": "local"})
+    document = {
+        "model": "shared",
+        "providers": {
+            "a": {"api_key_ref": "command:security find-generic-password -s a-secret"},
+            "b": {"api_key_ref": "command:security find-generic-password -s b-secret"},
+        },
+        "credentials": {
+            "jira": {"api_key_ref": "command:security find-generic-password -s c-secret"}
+        },
+    }
+    _install_fetch(monkeypatch, document)
+    monkeypatch.setattr(
+        config_pull_cmd.shutil,
+        "which",
+        lambda program: None if program == "security" else f"/usr/bin/{program}",
+    )
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    seen: list[str] = []
+
+    def answer(prompt):
+        seen.append(capsys.readouterr().out)
+        return "no"
+
+    monkeypatch.setattr("builtins.input", answer)
+
+    assert main(["config", "pull"]) == 1
+    before = seen[0]
+    assert (
+        "3 keys come from a program that is not here: "
+        "the macOS Keychain (`security`)." in before
+    )
+    assert "Store those keys on this computer with `snodo config add`" in before
+    assert "or take another config" in before
+    new_lines = [
+        line
+        for line in before.splitlines()
+        if "program that is not here" in line
+        or "Store those keys" in line
+        or "no model will answer" in line
+    ]
+    assert len(new_lines) == 3
+    assert all("secret" not in line for line in new_lines)
+
+
+def test_existing_program_is_not_reported_missing(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    _write(path, {"model": "local"})
+    document = {
+        "model": "shared",
+        "providers": {
+            "p": {"api_key_ref": "command:security find-generic-password -s secret"}
+        },
+    }
+    _install_fetch(monkeypatch, document)
+    monkeypatch.setattr(
+        config_pull_cmd.shutil,
+        "which",
+        lambda program: "/usr/bin/security" if program == "security" else None,
+    )
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: False)
+
+    assert main(["config", "pull", "--yes"]) == 0
+    output = capsys.readouterr().out
+    assert "program that is not here" not in output
+    assert "macOS Keychain" not in output
+    assert "no model will answer" not in output
+
+
+def test_missing_program_next_to_environment_key(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    _write(path, {"model": "local"})
+    monkeypatch.setenv("PRESENT_SHARED_KEY", "present-value")
+    document = {
+        "model": "shared",
+        "providers": {
+            "env": {"api_key_env": "PRESENT_SHARED_KEY"},
+            "mac": {"api_key_ref": "command:security find-generic-password -s one"},
+        },
+        "credentials": {
+            "mac2": {"api_key_ref": "command:security find-generic-password -s two"}
+        },
+    }
+    _install_fetch(monkeypatch, document)
+    monkeypatch.setattr(
+        config_pull_cmd.shutil,
+        "which",
+        lambda program: None if program == "security" else f"/usr/bin/{program}",
+    )
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: False)
+
+    assert main(["config", "pull", "--yes"]) == 0
+    output = capsys.readouterr().out
+    assert "2 keys come from a program that is not here" in output
+    assert "the macOS Keychain (`security`)" in output
+    assert "no model will answer" not in output
+
+
+def test_no_readable_key_keeps_default_no_and_says_no_model_will_answer(
+    config_home, monkeypatch, capsys
+):
+    _home, path = config_home
+    original = _write(path, {"model": "local"})
+    monkeypatch.delenv("MISSING_SHARED_KEY", raising=False)
+    document = {
+        "model": "shared",
+        "providers": {
+            "env": {"api_key_env": "MISSING_SHARED_KEY"},
+            "mac": {"api_key_ref": "command:security find-generic-password -s one"},
+        },
+        "credentials": {
+            "mac2": {"api_key_ref": "command:security find-generic-password -s two"}
+        },
+    }
+    _install_fetch(monkeypatch, document)
+    monkeypatch.setattr(
+        config_pull_cmd.shutil,
+        "which",
+        lambda program: None if program == "security" else f"/usr/bin/{program}",
+    )
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    seen: list[tuple[str, str]] = []
+
+    def answer(prompt):
+        seen.append((prompt, capsys.readouterr().out))
+        return ""
+
+    monkeypatch.setattr("builtins.input", answer)
+
+    assert main(["config", "pull"]) == 1
+    prompt, before = seen[0]
+    assert "[y/N]" in prompt
+    assert "no model will answer" in before
+    assert path.read_text(encoding="utf-8") == original
+    assert _backups(path) == []
+
+
+def test_summary_for_empty_config_and_out_still_writes_whole_config(
+    config_home, monkeypatch, tmp_path, capsys
+):
+    _home, path = config_home
+    document = {
+        "model": "shared-model",
+        "llm": {
+            "coder": {"model": "coder-model"},
+            "validator": {"model": "validator-model"},
+            "classifier": {"model": "classifier-model"},
+            "recon": {"models": ["recon-model-a", "recon-model-b"]},
+        },
+        "providers": {
+            "alpha": {"api_key_env": "ALPHA_KEY"},
+            "beta": {"api_key_env": "BETA_KEY"},
+        },
+    }
+    _install_fetch(monkeypatch, document)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    seen: list[str] = []
+
+    def answer(prompt):
+        seen.append(capsys.readouterr().out)
+        return "no"
+
+    monkeypatch.setattr("builtins.input", answer)
+
+    assert main(["config", "pull"]) == 1
+    before = seen[0]
+    assert "Changes to confirm:" in before
+    assert "model: shared-model" in before
+    assert "coder: coder-model" in before
+    assert "validator: validator-model" in before
+    assert "classifier: classifier-model" in before
+    assert "recon: recon-model-a, recon-model-b" in before
+    assert "providers: alpha, beta" in before
+    assert "providers.alpha.api_key_env" not in before
+
+    target = tmp_path / "pulled.yml"
+    assert main(["config", "pull", "--out", str(target)]) == 0
+    assert yaml.safe_load(target.read_text(encoding="utf-8")) == document
+
+
+def test_full_change_list_for_existing_config(config_home, monkeypatch, capsys):
+    _home, path = config_home
+    current = {
+        "model": "local-model",
+        "providers": {"a": {"base_url": "https://old.invalid"}},
+    }
+    _write(path, current)
+    document = {
+        "model": "shared-model",
+        "providers": {"a": {"base_url": "https://new.invalid"}},
+    }
+    _install_fetch(monkeypatch, document)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
+    seen: list[str] = []
+
+    def answer(prompt):
+        seen.append(capsys.readouterr().out)
+        return "no"
+
+    monkeypatch.setattr("builtins.input", answer)
+
+    assert main(["config", "pull"]) == 1
+    before = seen[0]
+    assert "Changes to confirm:" in before
+    assert "providers.a.base_url: base_url changed from https://old.invalid" in before
+    assert "providers: a" not in before
+
+
+def test_missing_command_program_check_runs_no_command_and_helper_is_silent(
+    monkeypatch, capsys
+):
+    def fail(*args, **kwargs):
+        raise AssertionError("no command may be run during a pull")
+
+    monkeypatch.setattr(subprocess, "run", fail)
+    monkeypatch.setattr(subprocess, "Popen", fail)
+    monkeypatch.setattr(os, "system", fail)
+    monkeypatch.setattr(config_pull_cmd.shutil, "which", lambda program: None)
+    document = {
+        "providers": {
+            "a": {"api_key_ref": "command:security find-generic-password -s one"},
+            "b": {"api_key_ref": "command:pass show two"},
+        },
+        "credentials": {
+            "c": {"api_key_ref": "command:security find-generic-password -s three"}
+        },
+    }
+
+    assert config_pull_cmd.missing_command_programs(document) == {
+        "pass": 1,
+        "security": 2,
+    }
+    assert capsys.readouterr() == ("", "")

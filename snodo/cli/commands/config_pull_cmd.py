@@ -6,7 +6,11 @@ FILE: snodo/cli/commands/config_pull_cmd.py
 from __future__ import annotations
 
 import os
+import re
+import shlex
+import shutil
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +18,7 @@ import typer
 import yaml
 
 from snodo import cloud_urls, config_store
+from snodo import config_pull as _config_pull
 from snodo.cloud_urls import resolve_cloud_urls
 from snodo.config_pull import (
     build_config,
@@ -53,6 +58,8 @@ _ORIGINAL_EXTERNAL_FUNCS = {
         "fetch_shared_config",
     ),
 }
+_ENV_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+_KEY_FILE_REF_RE = re.compile(r"@keys/([A-Za-z0-9][A-Za-z0-9_.-]*)\.key\Z")
 
 
 def _store(name: str):
@@ -94,6 +101,248 @@ def _print_findings(findings: list[dict[str, str]]) -> None:
             f"{finding['path']} ({finding['section']}): "
             f"{finding['message']} Hint: {finding['hint']}"
         )
+
+
+def _printable_text(value: Any) -> str:
+    """Escape anything a terminal could interpret as a control character."""
+    text = str(value)
+    pieces: list[str] = []
+    for char in text:
+        if char.isprintable():
+            pieces.append(char)
+        else:
+            pieces.append(char.encode("unicode_escape", errors="backslashreplace").decode("ascii"))
+    return "".join(pieces)
+
+
+def _key_entries(config: Any) -> list[Mapping[str, Any]]:
+    if not isinstance(config, Mapping):
+        return []
+    entries: list[Mapping[str, Any]] = []
+    for section_name in ("providers", "credentials"):
+        section = config.get(section_name)
+        if not isinstance(section, Mapping):
+            continue
+        for name in sorted(section, key=str):
+            entry = section.get(name)
+            if isinstance(entry, Mapping):
+                entries.append(entry)
+    return entries
+
+
+def _active_key_source(entry: Any) -> tuple[str, str] | None:
+    """Return the active key source kind and target, without revealing a key."""
+    if not isinstance(entry, Mapping):
+        return None
+    api_key = entry.get("api_key")
+    if isinstance(api_key, str) and api_key:
+        return "literal", api_key
+    api_key_ref = entry.get("api_key_ref")
+    if isinstance(api_key_ref, str) and api_key_ref:
+        raw = api_key_ref.strip()
+        scheme, separator, target = raw.partition(":")
+        target = target.strip()
+        if not separator:
+            return "invalid", raw
+        if scheme == "env" and _ENV_NAME_RE.fullmatch(target):
+            return "env", target
+        if scheme == "command" and target:
+            return "command", target
+        return "invalid", raw
+    api_key_env = entry.get("api_key_env")
+    if isinstance(api_key_env, str) and api_key_env:
+        if _ENV_NAME_RE.fullmatch(api_key_env):
+            return "env", api_key_env
+        return "invalid", api_key_env
+    return None
+
+
+def _command_program(target: str) -> str | None:
+    """Return only the program named by a command reference, never its arguments."""
+    try:
+        parts = shlex.split(target)
+    except ValueError:
+        return None
+    if not parts:
+        return None
+    program = parts[0].strip()
+    return program or None
+
+
+def missing_command_programs(config: Any) -> dict[str, int]:
+    """Return missing command programs mapped to how many keys use each.
+
+    A program is checked for existence with :func:`shutil.which`; no command
+    from the shared config is run and nothing is printed.
+    """
+    missing: dict[str, int] = {}
+    for entry in _key_entries(config):
+        source = _active_key_source(entry)
+        if source is None or source[0] != "command":
+            continue
+        program = _command_program(source[1])
+        if program is not None and shutil.which(program) is not None:
+            continue
+        label = program if program is not None else "[invalid]"
+        missing[label] = missing.get(label, 0) + 1
+    return dict(sorted(missing.items()))
+
+
+def _key_source_readable(entry: Any) -> bool | None:
+    """Whether a key source can be read here; None when the entry has no key."""
+    source = _active_key_source(entry)
+    if source is None:
+        return None
+    kind, value = source
+    if kind == "literal":
+        if value.startswith("@keys/"):
+            match = _KEY_FILE_REF_RE.fullmatch(value)
+            if match is None:
+                return False
+            try:
+                return _config_pull.provider_file(match.group(1)).exists()
+            except (OSError, ValueError):
+                return True
+        return bool(value.strip())
+    if kind == "env":
+        return bool(os.environ.get(value))
+    if kind == "command":
+        program = _command_program(value)
+        return program is not None and shutil.which(program) is not None
+    return False
+
+
+def _no_readable_key(config: Any) -> bool:
+    total = 0
+    readable = 0
+    for entry in _key_entries(config):
+        state = _key_source_readable(entry)
+        if state is None:
+            continue
+        total += 1
+        if state:
+            readable += 1
+    return total > 0 and readable == 0
+
+
+def _program_label(program: str) -> str:
+    if program == "security":
+        return "the macOS Keychain (`security`)"
+    return f"`{_printable_text(program)}`"
+
+
+def _missing_program_lines(missing: dict[str, int]) -> list[str]:
+    if not missing:
+        return []
+    count = sum(missing.values())
+    subject = "key comes" if count == 1 else "keys come"
+    labels = [_program_label(program) for program in missing]
+    if len(labels) == 1:
+        line = f"{count} {subject} from a program that is not here: {labels[0]}."
+    else:
+        line = (
+            f"{count} {subject} from programs that are not here: "
+            + ", ".join(labels)
+            + "."
+        )
+    return [
+        line,
+        "Store those keys on this computer with `snodo config add`, "
+        "or take another config.",
+    ]
+
+
+def _names_model(current: Mapping[str, Any]) -> bool:
+    for key in ("model", "default_model"):
+        value = current.get(key)
+        if isinstance(value, str) and value.strip():
+            return True
+    llm = current.get("llm")
+    if isinstance(llm, Mapping):
+        for role in ("coder", "validator", "validator_llm", "classifier"):
+            section = llm.get(role)
+            if isinstance(section, Mapping):
+                value = section.get("model")
+                if isinstance(value, str) and value.strip():
+                    return True
+        recon = llm.get("recon")
+        if isinstance(recon, Mapping) and recon.get("models"):
+            return True
+    return False
+
+
+def _is_unconfigured(current_file: Any, current: Mapping[str, Any]) -> bool:
+    if not current_file.text.strip():
+        return True
+    providers = current.get("providers")
+    if isinstance(providers, Mapping) and providers:
+        return False
+    return not _names_model(current)
+
+
+def _section_model(section: Any) -> str | None:
+    if not isinstance(section, Mapping):
+        return None
+    value = section.get("model")
+    if isinstance(value, str) and value.strip():
+        return _printable_text(value.strip())
+    return None
+
+
+def _recon_model(llm: Mapping[str, Any], default: str) -> str:
+    recon = llm.get("recon")
+    if isinstance(recon, Mapping):
+        models = recon.get("models")
+        if isinstance(models, list):
+            names: list[str] = []
+            for entry in models:
+                if isinstance(entry, str) and entry.strip():
+                    names.append(_printable_text(entry.strip()))
+                elif isinstance(entry, Mapping):
+                    model = entry.get("model")
+                    if isinstance(model, str) and model.strip():
+                        names.append(_printable_text(model.strip()))
+            if names:
+                return ", ".join(names)
+    return default
+
+
+def _summary_lines(config: Any) -> list[str]:
+    source = config if isinstance(config, Mapping) else {}
+    default = "(not set)"
+    for key in ("default_model", "model"):
+        value = source.get(key)
+        if isinstance(value, str) and value.strip():
+            default = _printable_text(value.strip())
+            break
+    llm_value = source.get("llm")
+    llm: Mapping[str, Any] = llm_value if isinstance(llm_value, Mapping) else {}
+    coder = _section_model(llm.get("coder")) or default
+    validator = (
+        _section_model(llm.get("validator"))
+        or _section_model(llm.get("validator_llm"))
+        or default
+    )
+    classifier = _section_model(llm.get("classifier")) or default
+    recon = _recon_model(llm, default)
+    providers_value = source.get("providers")
+    providers: Mapping[str, Any] = (
+        providers_value if isinstance(providers_value, Mapping) else {}
+    )
+    names = ", ".join(
+        _printable_text(str(name)) for name in sorted(providers, key=str)
+    )
+    if not names:
+        names = "(none)"
+    return [
+        "Changes to confirm:",
+        f"  model: {default}",
+        f"  coder: {coder}",
+        f"  validator: {validator}",
+        f"  classifier: {classifier}",
+        f"  recon: {recon}",
+        f"  providers: {names}",
+    ]
 
 
 def _literal_key_names(current: dict[str, Any]) -> list[tuple[str, str]]:
@@ -259,11 +508,22 @@ def config_pull_command(
     if dropped:
         print(_dropped_line(dropped))
     changes = changes_to_confirm(new_config, current)
+    unconfigured = _is_unconfigured(current_file, current)
+    if changes and not unconfigured:
+        print("Changes to confirm:")
+        for change in changes:
+            print(f"  {change['path']}: {change['text']}")
+    elif unconfigured:
+        for line in _summary_lines(new_config):
+            print(line)
+    for line in _missing_program_lines(missing_command_programs(new_config)):
+        print(line)
+    if _no_readable_key(new_config):
+        print(
+            "No key in the shared config can be read on this computer, "
+            "so no model will answer."
+        )
     if changes or dropped:
-        if changes:
-            print("Changes to confirm:")
-            for change in changes:
-                print(f"  {change['path']}: {change['text']}")
         if not yes:
             if not (sys.stdin.isatty() and sys.stdout.isatty()):
                 print(

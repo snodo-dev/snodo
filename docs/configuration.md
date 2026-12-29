@@ -70,8 +70,18 @@ no backup, and refuses to overwrite an existing file. A pull never reads,
 moves or changes key files or the keychain, and it never runs a `command:`
 reference; it lists missing key files and environment variables by name. When a
 provider or credential takes its key from a `command:` reference, the pull
-names those providers and credentials, says those keys were not checked, and
-points to `snodo models --check` instead of saying that nothing is missing.
+checks whether the named program exists on this computer without running the
+command, and names how many keys use a missing program before it asks; for
+`security` it names the macOS Keychain (`security`). It also says to store
+those keys on this computer with `snodo config add` or take another config. If
+no key in the shared config can be read on this computer, the default answer
+stays No and the pull says that no model will answer. When there is no config
+on this computer yet, or the current config names no provider and no model, the
+changes are summarised as the model for each role and the provider names on
+one line; `--out` still writes the whole config. An existing config keeps the
+full list of changes. After a pull, the pull names providers and credentials
+whose command keys were not checked and points to `snodo models --check`
+instead of saying that nothing is missing.
 
 ## Reference configurations
 
