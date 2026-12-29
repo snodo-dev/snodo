@@ -1941,3 +1941,115 @@ def test_call_agent_bounds_tool_message(oversized, tmp_path, monkeypatch):
         assert "[TRUNCATED:" in tool_message["content"]
     else:
         assert tool_message["content"] == tool_result
+
+
+class TestReconResultsCarryLane:
+    def test_same_label_agents_finishing_in_reverse_keep_their_lanes(
+        self, project_with_snodo, monkeypatch
+    ):
+        from threading import Event
+        from snodo.recon import ReconResult
+
+        monkeypatch.setattr(recon_module, "_threads", [])
+        mgr = ReconManager(project_with_snodo)
+        fast_saved = Event()
+
+        def fake_chain(project_root, models, query, paths, agent_label, max_turns=6, max_tokens=1500):
+            if len(models) == 1:
+                assert fast_saved.wait(timeout=2)
+                return ReconResult(agent=agent_label, model=models[0], result="slow lane")
+            return ReconResult(agent=agent_label, model=models[0], result="fast lane")
+
+        monkeypatch.setattr(recon_module, "call_agent_chain", fake_chain)
+        save_results = mgr._save_results
+
+        def track_saved(directory, results):
+            save_results(directory, results)
+            if results and results[0].lane == 1:
+                fast_saved.set()
+
+        monkeypatch.setattr(mgr, "_save_results", track_saved)
+        recon_id = mgr._generate_id()
+        directory = mgr.recons_dir / recon_id
+        directory.mkdir()
+        mgr._save_state(directory, {
+            "recon_id": recon_id, "query": "q", "paths": ["./"],
+            "agents": [["same"], ["same", "alt"]], "status": "running",
+            "created_at": 0, "completed_at": None,
+        })
+
+        mgr._run_recon_impl(recon_id, "q", ["./"], [["same"], ["same", "alt"]])
+
+        results = mgr.get_results(recon_id)["results"]
+        assert [(item["agent"], item["lane"]) for item in results] == [
+            ("same", 1), ("same", 0),
+        ]
+
+    def test_failed_agent_and_error_result_carry_their_lanes(
+        self, project_with_snodo, monkeypatch
+    ):
+        from snodo.recon import ReconResult
+
+        monkeypatch.setattr(recon_module, "_threads", [])
+        mgr = ReconManager(project_with_snodo)
+
+        def fake_chain(project_root, models, query, paths, agent_label, max_turns=6, max_tokens=1500):
+            if models[0] == "broken":
+                raise RuntimeError("provider failed")
+            if models[0] == "sad":
+                return ReconResult(agent=agent_label, model=models[0], result="", error="no answer")
+            return ReconResult(agent=agent_label, model=models[0], result="ok")
+
+        monkeypatch.setattr(recon_module, "call_agent_chain", fake_chain)
+        recon_id = mgr.submit("q", ["./"], agents=[["ok"], ["broken"], ["sad"]])
+        mgr.shutdown()
+
+        results = mgr.get_results(recon_id)["results"]
+        by_agent = {item["agent"]: item for item in results}
+        assert by_agent["broken"]["lane"] == 1
+        assert by_agent["broken"]["error"] == "provider failed"
+        assert by_agent["sad"]["lane"] == 2
+        assert by_agent["sad"]["error"] == "no answer"
+
+    def test_timed_out_agent_carries_its_lane(self, project_with_snodo, monkeypatch):
+        from threading import Event
+        from snodo.recon import ReconResult
+
+        monkeypatch.setattr(recon_module, "_threads", [])
+        mgr = ReconManager(project_with_snodo)
+        release = Event()
+
+        def fake_chain(project_root, models, query, paths, agent_label, max_turns=6, max_tokens=1500):
+            release.wait(timeout=5)
+            return ReconResult(agent=agent_label, model=models[0], result="late")
+
+        monkeypatch.setattr(recon_module, "call_agent_chain", fake_chain)
+        recon_id = mgr._generate_id()
+        directory = mgr.recons_dir / recon_id
+        directory.mkdir()
+        mgr._save_state(directory, {
+            "recon_id": recon_id, "query": "q", "paths": ["./"],
+            "agents": [["slow"]], "status": "running",
+            "created_at": 0, "completed_at": None,
+        })
+        try:
+            mgr._run_recon_impl(
+                recon_id, "q", ["./"], [["slow"]], deadline_seconds=0.05,
+            )
+            results = mgr.get_results(recon_id)["results"]
+            assert results[0]["lane"] == 0
+            assert results[0]["trace"]["ended"] == "deadline_exceeded"
+        finally:
+            release.set()
+
+    def test_older_result_without_lane_is_read_with_no_lane(self, recon_mgr):
+        results = [{
+            "agent": "default", "model": "m1", "result": "answer", "error": None,
+        }]
+        recon_id, _ = _record_recon(recon_mgr, "complete", results)
+
+        out = recon_mgr.get_results(recon_id)
+
+        assert out["results"] == results
+        assert "lane" not in out["results"][0]
+        assert ReconResult.model_validate(results[0]).lane is None
