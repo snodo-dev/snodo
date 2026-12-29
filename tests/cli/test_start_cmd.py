@@ -7,6 +7,7 @@ terminal flow itself: questions, marks, continuation, and every exit path.
 from __future__ import annotations
 
 import json
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -81,6 +82,39 @@ def passed_outcome(*, headline: str = "Done on the first try") -> Outcome:
             command="snodo task show task_demo --diff --max-diff-lines 0",
         ),
     )
+
+
+def failed_outcome(reason: str = "HEAD did not move") -> Outcome:
+    return Outcome(
+        ended=True,
+        headline=f"Not done: {reason}",
+        tries=(TryOutcome(number=1, checks=()),),
+        merged=False,
+        reason=reason,
+    )
+
+
+def failed_progress(*, try_number: int = 1) -> Progress:
+    return Progress(
+        job_id="j_2",
+        task_id="task_two",
+        try_number=try_number,
+        stages=(),
+        try_count=try_number,
+        ended=True,
+    )
+
+
+def make_git_repo(path: Path) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    subprocess.run(
+        ["git", "init", "-b", "main"],
+        cwd=path,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return path
 
 
 class Flow:
@@ -897,3 +931,248 @@ def test_narrow_terminal_and_no_color(flow, monkeypatch, capsys):
 
     assert "\x1b[" not in out
     assert max(len(line) for line in out.splitlines()) <= 36
+
+
+def test_merged_first_task_then_failed_second_names_the_failure(flow, capsys):
+    flow.prepare_ready_through_models()
+    flow.preselect_project("dotgap")
+    flow.house_rules_done = True
+    flow.progress_queue.extend([passed_progress(ended=True), failed_progress()])
+    flow.outcome_queue.extend([passed_outcome(), failed_outcome()])
+    flow.inputs = ["", "", "n"]
+    starter = get_starter("dotgap")
+
+    assert start_cmd.start_command() == 0
+    out = capsys.readouterr().out
+
+    assert "Not done: HEAD did not move" in out
+    assert "snodo start --again" in out
+    tail = out[out.rindex("Not done: HEAD did not move") :]
+    assert "merged" not in tail
+    assert "every check passed at once" not in tail
+    assert flow.words_started == [str(starter.first_task), str(starter.second_task)]
+    outcome_jobs = [call[2] for call in flow.calls if call[0] == "outcome"]
+    assert outcome_jobs == ["j_1", "j_2"]
+
+
+def test_merged_second_task_shows_the_second_outcome(flow, capsys):
+    flow.prepare_ready_through_models()
+    flow.preselect_project("dotgap")
+    flow.house_rules_done = True
+    second = Outcome(
+        ended=True,
+        headline="Done on try number 2",
+        tries=(TryOutcome(number=1, checks=()),),
+        merged=True,
+        merged_into="main",
+        diff=Diff(patch="diff", stat="hello.py | 1 +", command="snodo task show task_two --diff"),
+    )
+    flow.progress_queue.extend([passed_progress(ended=True), failed_progress()])
+    flow.outcome_queue.extend([passed_outcome(), second])
+    flow.inputs = ["", ""]
+
+    assert start_cmd.start_command() == 0
+    out = capsys.readouterr().out
+
+    assert "Done on try number 2" in out
+    assert "snodo task show task_two --diff" in out
+    assert "snodo task show task_demo" not in out
+    outcome_jobs = [call[2] for call in flow.calls if call[0] == "outcome"]
+    assert outcome_jobs == ["j_1", "j_2"]
+
+
+def test_failed_first_task_tried_again_runs_the_same_task(flow, capsys):
+    flow.prepare_ready_through_models()
+    flow.preselect_project("dotgap")
+    flow.house_rules_done = True
+    flow.progress_queue.extend([failed_progress(), passed_progress(ended=True)])
+    flow.outcome_queue.extend([failed_outcome(), passed_outcome()])
+    flow.inputs = ["", "y"]
+    starter = get_starter("dotgap")
+
+    assert start_cmd.start_command() == 0
+    out = capsys.readouterr().out
+
+    assert "Not done: HEAD did not move" in out
+    assert "Done on the first try" in out
+    assert "Try again? [Y/n]: " in flow.prompts
+    assert flow.words_started == [str(starter.first_task), str(starter.first_task)]
+    outcome_jobs = [call[2] for call in flow.calls if call[0] == "outcome"]
+    assert outcome_jobs == ["j_1", "j_2"]
+
+
+def test_failed_first_task_no_ends_guide_and_names_again(flow, capsys):
+    flow.prepare_ready_through_models()
+    flow.preselect_project("dotgap")
+    flow.house_rules_done = True
+    flow.progress_queue.append(failed_progress())
+    flow.outcome_queue.append(failed_outcome())
+    flow.inputs = ["", "n"]
+
+    assert start_cmd.start_command() == 0
+    out = capsys.readouterr().out
+
+    assert "Try again? [Y/n]: " in flow.prompts
+    assert "snodo start --again" in out
+    assert "Next step:" not in out
+    assert flow.words_started == [str(get_starter("dotgap").first_task)]
+
+
+def test_no_see_the_change_when_outcome_has_no_command(flow, capsys):
+    flow.prepare_ready_through_models()
+    flow.preselect_project("dotgap")
+    flow.house_rules_done = True
+    outcome = Outcome(
+        ended=True,
+        headline="Done on the first try",
+        tries=(TryOutcome(number=1, checks=()),),
+        merged=True,
+        merged_into="main",
+        diff=None,
+    )
+    flow.progress_queue.append(passed_progress(ended=True))
+    flow.outcome_queue.append(outcome)
+    flow.inputs = ["", "n"]
+
+    assert start_cmd.start_command() == 0
+    out = capsys.readouterr().out
+
+    assert "See the change" not in out
+    assert "Browse the run" in out
+
+
+def test_no_see_the_change_when_diff_command_is_empty(flow, capsys):
+    flow.prepare_ready_through_models()
+    flow.preselect_project("dotgap")
+    flow.house_rules_done = True
+    outcome = replace(
+        passed_outcome(),
+        diff=Diff(patch="diff", stat="hello.py | 1 +", command=""),
+    )
+    flow.progress_queue.append(passed_progress(ended=True))
+    flow.outcome_queue.append(outcome)
+    flow.inputs = ["", "n"]
+
+    assert start_cmd.start_command() == 0
+    out = capsys.readouterr().out
+
+    assert "See the change" not in out
+
+
+def _remember_existing_project(flow, remembered: Path) -> None:
+    flow.prepare_ready_through_models()
+    flow.project_path = remembered
+    flow.preselect_project("dotgap")
+    flow.house_rules_done = True
+    flow.first_task_done = True
+    flow.what_happened_done = True
+    current = load_start()
+    save_start(
+        replace(
+            current,
+            job="j_old",
+            models_checked_at=123.0,
+            models_fingerprint="abc123",
+        )
+    )
+
+
+def test_another_repository_can_be_chosen_as_the_project(flow, monkeypatch, capsys):
+    remembered = make_git_repo(flow.work / "remembered")
+    _remember_existing_project(flow, remembered)
+    other = make_git_repo(flow.work / "other")
+    monkeypatch.chdir(other)
+    flow.inputs = [""]
+
+    assert start_cmd.start_command() == 0
+    out = capsys.readouterr().out
+    after = load_start()
+
+    assert "Choose [1]: " in flow.prompts
+    assert "this git repository" in out
+    assert "remembered project" in out
+    assert after.project == str(other.resolve())
+    assert after.starter is None
+    assert after.job is None
+    assert after.models_checked_at == 123.0
+    assert after.models_fingerprint == "abc123"
+    assert not (remembered / ".snodo").exists()
+
+
+def test_remembered_project_can_be_kept_instead(flow, monkeypatch, capsys):
+    remembered = make_git_repo(flow.work / "remembered")
+    _remember_existing_project(flow, remembered)
+    other = make_git_repo(flow.work / "other")
+    monkeypatch.chdir(other)
+    flow.inputs = ["2"]
+
+    assert start_cmd.start_command() == 0
+    capsys.readouterr()
+    after = load_start()
+
+    assert "Choose [1]: " in flow.prompts
+    assert after.project == str(remembered.resolve())
+    assert after.starter == "dotgap"
+    assert after.job == "j_old"
+    assert after.models_checked_at == 123.0
+    assert after.models_fingerprint == "abc123"
+    assert not (remembered / ".snodo").exists()
+
+
+def test_subfolder_of_remembered_project_asks_nothing(flow, monkeypatch, capsys):
+    remembered = make_git_repo(flow.work / "remembered")
+    subfolder = remembered / "src"
+    subfolder.mkdir()
+    _remember_existing_project(flow, remembered)
+    monkeypatch.chdir(subfolder)
+    flow.inputs = []
+
+    assert start_cmd.start_command() == 0
+    capsys.readouterr()
+    after = load_start()
+
+    assert flow.prompts == []
+    assert after.project == str(remembered.resolve())
+    assert after.starter == "dotgap"
+    assert after.job == "j_old"
+
+
+def test_json_in_another_repository_asks_nothing_and_changes_nothing(
+    flow, monkeypatch, capsys,
+):
+    remembered = make_git_repo(flow.work / "remembered")
+    _remember_existing_project(flow, remembered)
+    other = make_git_repo(flow.work / "other")
+    monkeypatch.chdir(other)
+    before = load_start()
+    flow.inputs = []
+
+    assert start_cmd.start_command(json_output=True) == 0
+    out = capsys.readouterr().out
+    payload = json.loads(out)
+
+    assert flow.prompts == []
+    assert load_start() == before
+    assert payload["schema"] == "snodo.start.v1"
+    assert str(remembered) in out
+    assert not (remembered / ".snodo").exists()
+
+
+def test_no_terminal_in_another_repository_asks_nothing_and_changes_nothing(
+    flow, monkeypatch, capsys,
+):
+    remembered = make_git_repo(flow.work / "remembered")
+    _remember_existing_project(flow, remembered)
+    other = make_git_repo(flow.work / "other")
+    monkeypatch.chdir(other)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    monkeypatch.setattr("sys.stdout.isatty", lambda: False)
+    monkeypatch.setattr(start_cmd, "_is_interactive", lambda: False)
+    before = load_start()
+    flow.inputs = []
+
+    assert start_cmd.start_command() == 0
+    capsys.readouterr()
+
+    assert flow.prompts == []
+    assert load_start() == before

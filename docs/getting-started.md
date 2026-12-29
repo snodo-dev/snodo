@@ -61,4 +61,8 @@ snodo start
 
 In the Project step, choose "A project of mine". Snodo checks the folder: git is installed, git knows your name and email, the folder is a git repository, it has a first commit, and it is on a branch. Then answer the house rules question and give the first task.
 
+If Snodo already remembers a different project and you run `snodo start` inside another git repository, it asks which of the two to use before showing the steps. The default is the repository you are in. Choosing it replaces the remembered project, starter and job; the other project's files and jobs are left alone. Inside a folder of the remembered project, or outside any git repository, nothing is asked. Without a terminal, or with `snodo start --json`, nothing is asked or changed and the output is about the remembered project.
+
+When the last task did not end with a merge, the last step asks whether to try again. Yes runs the same task again, you can type another task instead, and No ends the guide and names `snodo start --again` as the way to choose another project or task.
+
 For the longer hand-driven path, see the [first-run quickstart](runbook.md#quickstart) in the [runbook](runbook.md). For settings, see the [configuration reference](configuration.md).

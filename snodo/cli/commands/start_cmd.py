@@ -9,6 +9,7 @@ and ``first_run`` starts and reads the first task.
 from __future__ import annotations
 
 import getpass
+import json
 import os
 import re
 import shutil
@@ -42,16 +43,8 @@ def register(app: typer.Typer) -> None:
 
     @app.command()
     def start(
-        again: bool = typer.Option(
-            False,
-            "--again",
-            help="Forget the chosen project and the first task, and keep everything else",
-        ),
-        json_output: bool = typer.Option(
-            False,
-            "--json",
-            help="Print the steps as JSON and ask nothing",
-        ),
+        again: bool = typer.Option(False, "--again", help="Forget the chosen project and the first task, and keep everything else"),
+        json_output: bool = typer.Option(False, "--json", help="Print the steps as JSON and ask nothing"),
     ):
         """Walk through the six getting-started steps, one question at a time."""
         code = start_command(again=again, json_output=json_output)
@@ -59,21 +52,13 @@ def register(app: typer.Typer) -> None:
             raise typer.Exit(code=code)
 
 
-def start_command(
-    args: Any = None,
-    *,
-    again: bool | None = None,
-    json_output: bool | None = None,
-    json: bool | None = None,
-) -> int:
+def start_command(args: Any = None, *, again: bool | None = None, json_output: bool | None = None, json: bool | None = None) -> int:
     """Run the getting-started flow and return its exit code."""
     if args is not None and not isinstance(args, bool):
         if again is None:
             again = bool(getattr(args, "again", False))
         if json_output is None:
-            json_output = bool(
-                getattr(args, "json", getattr(args, "json_output", False))
-            )
+            json_output = bool(getattr(args, "json", getattr(args, "json_output", False)))
     elif isinstance(args, bool) and again is None:
         again = args
     if json is not None and json_output is None:
@@ -158,22 +143,13 @@ def _wrap_line(line: str, width: int) -> list[str]:
     subsequent = indent + "  "
     if len(subsequent) >= width - 4:
         subsequent = indent
-    wrapper = textwrap.TextWrapper(
-        width=max(width, len(subsequent) + 4),
-        initial_indent=indent,
-        subsequent_indent=subsequent,
-        break_long_words=True,
-        break_on_hyphens=False,
-    )
+    wrapper = textwrap.TextWrapper(width=max(width, len(subsequent) + 4), initial_indent=indent, subsequent_indent=subsequent, break_long_words=True, break_on_hyphens=False)
     return wrapper.wrap(body) or [line]
 
 
 def _color_line(line: str) -> str:
     colors = {"✓": "\033[32m", "!": "\033[33m", "›": "\033[36m"}
-    return _MARK_RE.sub(
-        lambda match: f"{match.group(1)}{colors[match.group(2)]}{match.group(2)}\033[0m",
-        line,
-    )
+    return _MARK_RE.sub(lambda match: f"{match.group(1)}{colors[match.group(2)]}{match.group(2)}\033[0m", line)
 
 
 class _Screen:
@@ -216,14 +192,7 @@ def _read_secret(prompt: str) -> str:
 
 
 def _step_fields(step: Any) -> tuple[str, str, bool, str, tuple[str, ...], tuple[str, ...]]:
-    return (
-        str(getattr(step, "id", "")),
-        str(getattr(step, "title", "")),
-        bool(getattr(step, "done", False)),
-        str(getattr(step, "fact", "") or ""),
-        tuple(getattr(step, "missing", ()) or ()),
-        tuple(getattr(step, "commands", ()) or ()),
-    )
+    return (str(getattr(step, "id", "")), str(getattr(step, "title", "")), bool(getattr(step, "done", False)), str(getattr(step, "fact", "") or ""), tuple(getattr(step, "missing", ()) or ()), tuple(getattr(step, "commands", ()) or ()))
 
 
 def _done_line(step: Any) -> str:
@@ -249,25 +218,10 @@ def _steps_payload(steps: list[Any]) -> dict[str, Any]:
     next_id = None
     for step in steps:
         step_id, title, done, fact, missing, commands = _step_fields(step)
-        rows.append(
-            {
-                "id": step_id,
-                "title": title,
-                "done": done,
-                "fact": fact,
-                "missing": list(missing),
-                "commands": list(commands),
-            }
-        )
+        rows.append({"id": step_id, "title": title, "done": done, "fact": fact, "missing": list(missing), "commands": list(commands)})
         if not done and next_id is None:
             next_id = step_id
-    return {
-        "schema": schema_name("start"),
-        "ok": True,
-        "complete": next_id is None,
-        "steps": rows,
-        "next_step": next_id,
-    }
+    return {"schema": schema_name("start"), "ok": True, "complete": next_id is None, "steps": rows, "next_step": next_id}
 
 
 def _render_overview(screen: _Screen, steps: list[Any]) -> int:
@@ -306,9 +260,58 @@ def _find_step(steps: list[Any], step_id: str) -> Any | None:
 # ---------------------------------------------------------------------------
 
 
+def _parent_or_same(path: Path, root: Path) -> bool:
+    try:
+        resolved_path = path.resolve()
+        resolved_root = root.resolve()
+    except (OSError, RuntimeError):
+        resolved_path, resolved_root = path, root
+    return resolved_path == resolved_root or resolved_root in resolved_path.parents
+
+
+def _ask_repository_choice(screen: _Screen) -> bool:
+    current = memory.load_start()
+    remembered_raw = getattr(current, "project", None)
+    if not remembered_raw:
+        return False
+    repo = _current_git_repo()
+    if repo is None:
+        return False
+    remembered = Path(str(remembered_raw)).expanduser()
+    try:
+        repo_resolved = repo.resolve()
+        remembered_resolved = remembered.resolve()
+    except (OSError, RuntimeError):
+        repo_resolved, remembered_resolved = repo, remembered
+    try:
+        cwd = Path.cwd()
+    except OSError:
+        cwd = remembered
+    if repo_resolved == remembered_resolved or _parent_or_same(cwd, remembered_resolved):
+        return False
+    screen.print("  You are in a git repository that is not the remembered project.")
+    screen.print(_choice_line(1, repo_resolved.name or "this repository", f"this git repository ({_display_path(repo_resolved)})"))
+    screen.print(_choice_line(2, remembered_resolved.name or "remembered project", f"the project you chose ({_display_path(remembered_resolved)})"))
+    while True:
+        answer = _ask("Choose [1]: ").strip()
+        if not answer:
+            index = 1
+            break
+        if answer.isdigit() and 1 <= int(answer) <= 2:
+            index = int(answer)
+            break
+        screen.print("Choose 1-2.")
+    if index == 2:
+        return False
+    memory.save_start(replace(current, project=str(repo_resolved), starter=None, job=None))
+    return True
+
+
 def _run_interactive(screen: _Screen, steps: list[Any]) -> int:
     screen.print(INTRO)
     screen.print()
+    if _ask_repository_choice(screen):
+        steps = steps_module.read_steps()
     current_steps = list(steps)
     completed_now: set[str] = set()
     context: dict[str, Any] = {}
@@ -326,10 +329,7 @@ def _run_interactive(screen: _Screen, steps: list[Any]) -> int:
                 screen.print()
                 screen.print(CARRY_ON)
                 return 1
-            show_detail = bool(
-                completed_now
-                or getattr(memory.load_start(), "job", None)
-            )
+            show_detail = bool(completed_now or getattr(memory.load_start(), "job", None))
             if show_detail:
                 screen.print(f"› {title}  step {index} of 6")
                 _handle_what_happened(screen, context)
@@ -373,9 +373,7 @@ def _run_interactive(screen: _Screen, steps: list[Any]) -> int:
 def _handle_model_access(screen: _Screen, step: Any, context: dict[str, Any]) -> None:
     while True:
         screen.print("  1. Use my own API key")
-        screen.print(
-            "  2. Sign in to snodo cloud, to get a prefilled setup and a free allowance"
-        )
+        screen.print("  2. Sign in to snodo cloud, to get a prefilled setup and a free allowance")
         answer = _ask("Choose [1]: ").strip()
         if answer in ("", "1"):
             outcome = _own_key_flow(screen)
@@ -460,23 +458,10 @@ def _matching_model_choices(choices: list[Any], query: str) -> list[Any]:
     wanted = query.strip().lower()
     if not wanted:
         return []
-    return [
-        choice for choice in choices
-        if any(
-            wanted in str(getattr(choice, field, "") or "").lower()
-            for field in ("model", "id", "name")
-        )
-    ]
+    return [choice for choice in choices if any(wanted in str(getattr(choice, field, "") or "").lower() for field in ("model", "id", "name"))]
 
 
-def _choose_model(
-    screen: _Screen,
-    choices: tuple[Any, ...],
-    *,
-    question: str,
-    default: str | None = None,
-    typed_ok: bool = False,
-) -> str:
+def _choose_model(screen: _Screen, choices: tuple[Any, ...], *, question: str, default: str | None = None, typed_ok: bool = False) -> str:
     ordered = sorted(choices, key=_choice_sort_key)
     visible = list(ordered)
     while True:
@@ -512,23 +497,15 @@ def _choose_model(
         if matched:
             visible = matched
             continue
-        screen.print(
-            f"No model contains {answer}. "
-            "Type a number, a full name, or part of a name."
-        )
+        screen.print(f"No model contains {answer}. Type a number, a full name, or part of a name.")
 
 
 def _choose_role_models(screen: _Screen, choices: tuple[Any, ...]) -> tuple[str, str] | None:
     screen.print(f"  {MODEL_BOTH_NOTE}")
-    coder = _choose_model(
-        screen, choices, question="Model that writes the code", typed_ok=True,
-    )
+    coder = _choose_model(screen, choices, question="Model that writes the code", typed_ok=True)
     if not coder:
         return None
-    validator = _choose_model(
-        screen, choices, question="Model that checks the work",
-        default=coder, typed_ok=True,
-    )
+    validator = _choose_model(screen, choices, question="Model that checks the work", default=coder, typed_ok=True)
     return coder, validator
 
 
@@ -563,9 +540,7 @@ def _own_key_flow(screen: _Screen) -> str | bool:
         return False
     coder, validator = chosen
     try:
-        applied = models_step.use_own_key(
-            provider, key, coder_model=coder, validator_model=validator,
-        )
+        applied = models_step.use_own_key(provider, key, coder_model=coder, validator_model=validator)
     except Exception as error:
         screen.print(f"The chosen models could not be saved: {_hide_key(error, key)}")
         return False
@@ -636,10 +611,7 @@ def _sign_in_flow(screen: _Screen) -> str | bool:
         applied_message = str(getattr(applied, "message", "") or "")
         if applied_message:
             screen.print(applied_message)
-        if (
-            getattr(applied, "max_tool_turns_set", False)
-            and TURN_LIMIT_LINE not in applied_message
-        ):
+        if getattr(applied, "max_tool_turns_set", False) and TURN_LIMIT_LINE not in applied_message:
             screen.print(TURN_LIMIT_LINE)
         return True
     if getattr(preview, "message", ""):
@@ -699,7 +671,7 @@ def _handle_models(screen: _Screen, step: Any, context: dict[str, Any]) -> None:
         else:
             detail = sentence or "did not answer"
             if role_name and detail.startswith(f"{role_name} "):
-                detail = label + detail[len(role_name):]
+                detail = label + detail[len(role_name) :]
             screen.print(f"! {label}   {model}")
             screen.print(f"    {detail}")
     if not roles and getattr(result, "ok", True):
@@ -773,9 +745,7 @@ def _handle_project(screen: _Screen, step: Any, context: dict[str, Any]) -> None
             summary = str(getattr(value, "summary", "") or getattr(value, "description", ""))
             screen.print(_choice_line(number, str(value.id), summary))
         else:
-            screen.print(
-                _choice_line(number, "A project of mine", "any git repository on this computer")
-            )
+            screen.print(_choice_line(number, "A project of mine", "any git repository on this computer"))
 
     while True:
         answer = _ask("Choose [1]: ").strip()
@@ -797,9 +767,7 @@ def _handle_project(screen: _Screen, step: Any, context: dict[str, Any]) -> None
             folder = _ask(prompt).strip() or default_folder
             choice = project_step.choose_starter(str(value.id), folder)
             created_path = getattr(choice, "path", folder)
-            screen.print(
-                f"✓ created {_display_path(created_path)}, with a first commit"
-            )
+            screen.print(f"✓ created {_display_path(created_path)}, with a first commit")
         else:
             default_folder = str(Path.cwd())
             prompt = f"Folder [{_display_path(default_folder)}]: "
@@ -886,6 +854,30 @@ def _job_exists(project: Any, job_id: str | None) -> bool:
         return False
 
 
+def _job_task_words(project: Any, job_id: Any) -> str:
+    if not project or not job_id:
+        return ""
+    try:
+        path = Path(str(project)).expanduser() / ".snodo" / "jobs" / str(job_id) / "task.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError):
+        return ""
+    description = data.get("description") if isinstance(data, dict) else None
+    return description.strip() if isinstance(description, str) else ""
+
+
+def _same_task_words(current: Any, project: Any, job_id: Any, context: dict[str, Any]) -> str:
+    words = str(context.get("task_words") or _job_task_words(project, job_id)).strip()
+    if not words:
+        starter_id = getattr(current, "starter", None)
+        if starter_id:
+            try:
+                words = str(starters.get_starter(str(starter_id)).first_task).strip()
+            except Exception:
+                words = ""
+    return words
+
+
 def _task_words_for(screen: _Screen, current: Any) -> str | None:
     words = ""
     starter_id = getattr(current, "starter", None)
@@ -926,6 +918,7 @@ def _handle_first_task(screen: _Screen, step: Any, context: dict[str, Any]) -> N
     if job_id and ("still running" in fact or _job_exists(project, job_id)):
         screen.print(f"  First task job {job_id} is still running.")
         context["job_id"] = job_id
+        context["task_words"] = _same_task_words(current, project, job_id, context)
         outcome = _wait_for_task(screen, project, str(job_id), context)
         if outcome is not None:
             context["outcome"] = outcome
@@ -937,12 +930,7 @@ def _handle_first_task(screen: _Screen, step: Any, context: dict[str, Any]) -> N
     _start_and_wait(screen, project, words, context)
 
 
-def _start_and_wait(
-    screen: _Screen,
-    project: Any,
-    words: str,
-    context: dict[str, Any],
-) -> Any | None:
+def _start_and_wait(screen: _Screen, project: Any, words: str, context: dict[str, Any]) -> Any | None:
     try:
         started = first_run.start_first_task(str(project), words)
     except KeyboardInterrupt:
@@ -958,14 +946,15 @@ def _start_and_wait(
         reason = getattr(started, "reason", "") or "The first task could not be started."
         screen.print(f"  {reason}")
         return None
-    job_id = getattr(started, "job_id", None) or getattr(
-        memory.load_start(), "job", None
-    )
+    job_id = getattr(started, "job_id", None) or getattr(memory.load_start(), "job", None)
     if not job_id:
         screen.print("  The first task was started, but its job id was not saved.")
         return None
     job_id = str(job_id)
     context["job_id"] = job_id
+    context["task_words"] = words
+    context.pop("outcome", None)
+    context.pop("outcome_job_id", None)
     screen.print(f"  Started job {job_id}")
     outcome = _wait_for_task(screen, project, job_id, context)
     if outcome is not None:
@@ -973,15 +962,9 @@ def _start_and_wait(
     return outcome
 
 
-def _show_sent_back(
-    screen: _Screen,
-    project: Any,
-    job_id: str,
-    context: dict[str, Any],
-    try_number: int,
-) -> None:
+def _show_sent_back(screen: _Screen, project: Any, job_id: str, context: dict[str, Any], try_number: int) -> None:
     outcome = context.get("outcome")
-    if outcome is None or not getattr(outcome, "tries", None):
+    if outcome is None or context.get("outcome_job_id") != str(job_id) or not getattr(outcome, "tries", None):
         outcome = _read_outcome(screen, project, job_id, context)
     rows = tuple(getattr(outcome, "tries", ()) or ()) if outcome is not None else ()
     row = next((item for item in rows if getattr(item, "number", None) == try_number), None)
@@ -996,30 +979,23 @@ def _show_sent_back(
             screen.print(f"! {name} said no")
 
 
-def _read_outcome(
-    screen: _Screen,
-    project: Any,
-    job_id: str,
-    context: dict[str, Any],
-) -> Any | None:
+def _read_outcome(screen: _Screen, project: Any, job_id: str, context: dict[str, Any]) -> Any | None:
+    job_key = str(job_id)
     cached = context.get("outcome")
-    if cached is not None and getattr(cached, "ended", False):
+    same_job = context.get("outcome_job_id") == job_key
+    if cached is not None and same_job and getattr(cached, "ended", False):
         return cached
     try:
         outcome = first_run.first_run_outcome(str(project), job_id)
     except Exception:
-        return cached
+        return cached if same_job else None
     if outcome is not None:
         context["outcome"] = outcome
+        context["outcome_job_id"] = job_key
     return outcome
 
 
-def _wait_for_task(
-    screen: _Screen,
-    project: Any,
-    job_id: str,
-    context: dict[str, Any],
-) -> Any | None:
+def _wait_for_task(screen: _Screen, project: Any, job_id: str, context: dict[str, Any]) -> Any | None:
     shown_finished: set[str] = set()
     shown_try = 0
     try:
@@ -1029,11 +1005,7 @@ def _wait_for_task(
             if try_number > shown_try:
                 if shown_try >= 1:
                     _show_sent_back(screen, project, job_id, context, shown_try)
-                    label = (
-                        "Second try"
-                        if try_number == 2
-                        else str(getattr(progress, "try_label", f"Try {try_number}"))
-                    )
+                    label = "Second try" if try_number == 2 else str(getattr(progress, "try_label", f"Try {try_number}"))
                     screen.print(label)
                 shown_try = try_number
                 shown_finished = set()
@@ -1055,10 +1027,7 @@ def _wait_for_task(
         screen.print()
         screen.print("The task is still running.")
         screen.print("  Look again: snodo start")
-        screen.print(
-            f"  Or watch the log: cd {_display_path(project)} && "
-            f"snodo logs {job_id} --watch"
-        )
+        screen.print(f"  Or watch the log: cd {_display_path(project)} && snodo logs {job_id} --watch")
         context["interrupted"] = True
         return None
     except Exception as error:
@@ -1108,14 +1077,10 @@ def _render_what_happened_detail(screen: _Screen, outcome: Any) -> None:
         if reason and reason not in headline:
             screen.print(f"  ! {reason}")
         elif not had_checks:
-            screen.print("  ! The work was not merged.")
+            screen.print("  ! The work was not delivered.")
 
 
-def _maybe_offer_second_task(
-    screen: _Screen,
-    context: dict[str, Any],
-    outcome: Any,
-) -> Any:
+def _maybe_offer_second_task(screen: _Screen, context: dict[str, Any], outcome: Any) -> Any:
     if context.get("offered_second"):
         return outcome
     if not getattr(outcome, "merged", False):
@@ -1136,17 +1101,13 @@ def _maybe_offer_second_task(
     second = getattr(starter, "second_task", None)
     if not second:
         return outcome
-    decision = getattr(second, "against_decision", None) or getattr(
-        starter, "second_task_against_decision", None
-    )
+    decision = getattr(second, "against_decision", None) or getattr(starter, "second_task_against_decision", None)
     context["offered_second"] = True
     screen.print()
     screen.print("  Every check passed at once. Try a second task:")
     screen.print(f"    {second}")
     if decision:
-        screen.print(
-            f"  A check may say no, because this task goes against {decision}."
-        )
+        screen.print(f"  A check may say no, because this task goes against {decision}.")
     answer = _ask("Run this task? [Y/n]: ").strip().lower()
     if answer not in ("", "y", "yes"):
         return outcome
@@ -1154,11 +1115,22 @@ def _maybe_offer_second_task(
     if not project:
         return outcome
     second_outcome = _start_and_wait(screen, project, str(second), context)
-    if second_outcome is not None:
-        screen.print()
-        _render_what_happened_detail(screen, second_outcome)
-        return second_outcome
-    return outcome
+    return second_outcome if second_outcome is not None else outcome
+
+
+def _ask_retry(screen: _Screen, context: dict[str, Any], current: Any, project: Any, job_id: Any) -> str | None:
+    words = _same_task_words(current, project, job_id, context)
+    screen.print("  Try again, or type another task.")
+    answer = _ask("Try again? [Y/n]: ").strip()
+    lower = answer.lower()
+    if lower in ("n", "no"):
+        return None
+    if lower in ("", "y", "yes"):
+        if not words:
+            screen.print("  What should the task do?")
+            return _ask("Task: ").strip() or None
+        return words
+    return answer
 
 
 def _handle_what_happened(screen: _Screen, context: dict[str, Any]) -> None:
@@ -1173,16 +1145,36 @@ def _handle_what_happened(screen: _Screen, context: dict[str, Any]) -> None:
         screen.print("  The first task outcome could not be read.")
         return
     _render_what_happened_detail(screen, outcome)
-    outcome = _maybe_offer_second_task(screen, context, outcome)
+    offered = _maybe_offer_second_task(screen, context, outcome)
     if context.get("interrupted"):
         return
+    if offered is not outcome and offered is not None:
+        screen.print()
+        _render_what_happened_detail(screen, offered)
+        outcome = offered
+
+    while _is_interactive() and not getattr(outcome, "merged", False):
+        current = memory.load_start()
+        project = getattr(current, "project", None) or project
+        job_id = context.get("job_id") or getattr(current, "job", None) or job_id
+        words = _ask_retry(screen, context, current, project, job_id)
+        if words is None:
+            screen.print("  To choose another project or task: snodo start --again")
+            return
+        new_outcome = _start_and_wait(screen, project, words, context)
+        if context.get("interrupted"):
+            return
+        if new_outcome is None:
+            break
+        screen.print()
+        _render_what_happened_detail(screen, new_outcome)
+        outcome = new_outcome
 
     screen.print("Next step:")
     diff = getattr(outcome, "diff", None)
     see_change = str(getattr(diff, "command", "") or "") if diff is not None else ""
-    if not see_change:
-        see_change = str(getattr(outcome, "next_command", "") or "snodo start")
-    screen.print(f"  {'See the change':<19}{see_change}")
+    if see_change:
+        screen.print(f"  {'See the change':<19}{see_change}")
     screen.print(f"  {'Browse the run':<19}snodo dashboard --web")
     screen.print(f"  {'Use your own code':<19}cd into it, then snodo start")
 
