@@ -290,7 +290,12 @@ still sends nothing: if no plan has begun and there is no task, job or running
 recon record, the snapshot is not built. A snapshot with only a running recon
 is sent under a lease advertising interface 6 or later, with `recons` filled
 and `plans`, `tasks` and `jobs` empty; under an older lease, or one advertising
-no interface version, it is not posted and no push error is recorded. Once
+no interface version, it is not posted and no push error is recorded, and
+when other work is running such a lease receives the snapshot without
+`recons`. When a project has no active session, a recon event still pushes
+under the project-level id `project:<project_id>` that audit sync uses:
+`session_id` holds that id, a session is never created for a recon, and the
+snapshot carries the project's own `project_id` and `scope`. Once
 every task and job has settled and no recon is running, the terminal push is
 the run's last word and the floor stops. When the last recon ends and nothing
 else runs, no closing snapshot is sent: `recon_completed` is the record of its

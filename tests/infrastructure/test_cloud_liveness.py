@@ -14,6 +14,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -1824,3 +1825,131 @@ class TestQueueAttributionScan:
             "plan_name": "delta", "trigger": "queue", "queue": "late",
         }) + "\n")
         assert cloud_liveness._queue_by_running_plan(audit) == {"delta": "late"}
+
+
+# ------------------------------------------------------------------ #
+# Recons in a project with no active session
+# ------------------------------------------------------------------ #
+
+
+class TestReconWithoutSession:
+    @staticmethod
+    def _running_recon(root: Path, recon_id: str = "rec_live") -> None:
+        _write(root / ".snodo" / "recons" / recon_id / "state.json", {
+            "recon_id": recon_id, "query": "question",
+            "agents": [["model-a"]], "status": "running",
+            "created_at": 1787000000.0, "pid": os.getpid(),
+        })
+
+    def test_recon_started_without_session_pushes_under_project_key(self, tmp_path):
+        from snodo.infrastructure.audit import AuditLog
+        from snodo.infrastructure.cloud_lease import CloudLease
+        from snodo.infrastructure.cloud_sync import CloudSyncState
+
+        root = tmp_path / "recon-no-session"
+        home = tmp_path / "home"
+        _write(root / ".snodo" / "project.json",
+               {"project.id": "local:test123", "scope": "local"})
+        self._running_recon(root)
+        lease = CloudLease("ls_v6_no_session", "tok", time.time() + 3600,
+                           interface_version=6)
+        posts = _Posts()
+        log = AuditLog(str(root / ".snodo" / "audit.log"),
+                       project_id="local:test123")
+        with patch("snodo.infrastructure.cloud_lease.get_admission_lease",
+                   return_value=lease), \
+                patch("snodo.infrastructure.cloud_sync.resolve_home",
+                      lambda: home), \
+                patch.object(cloud_liveness, "resolve_home", lambda: home), \
+                patch.object(cloud_liveness, "_schedule_floor", _no_floor), \
+                patch.object(cloud_liveness, "push_pending_events",
+                             lambda *_a, **_k: None), \
+                patch("httpx.post", posts):
+            cloud_liveness.install()
+            log.append_event("recon_started", {
+                "recon_id": "rec_live", "session_id": "",
+            })
+            cloud_liveness.wait_for_pushes()
+
+        assert len(posts.calls) == 1
+        _, body = posts.calls[0]
+        assert body["session_id"] == CloudSyncState.project_cursor_id("local:test123")
+        assert body["project_id"] == "local:test123"
+        assert body["scope"] == "local"
+        assert [recon["id"] for recon in body["recons"]] == ["rec_live"]
+        assert body["run_started_at"] == datetime.fromtimestamp(
+            1787000000.0, timezone.utc,
+        ).isoformat()
+
+    def test_dispatch_without_session_starts_no_push(self, tmp_path):
+        from snodo.infrastructure.audit import AuditLog
+
+        root = tmp_path / "dispatch-no-session"
+        home = tmp_path / "home"
+        _write(root / ".snodo" / "project.json",
+               {"project.id": "local:test123", "scope": "local"})
+        self._running_recon(root)
+        posts = _Posts()
+        log = AuditLog(str(root / ".snodo" / "audit.log"),
+                       project_id="local:test123")
+        with patch.object(cloud_liveness, "resolve_home", lambda: home), \
+                patch.object(cloud_liveness, "push_pending_events",
+                             lambda *_a, **_k: None), \
+                patch("httpx.post", posts):
+            cloud_liveness.install()
+            log.append_event("dispatch", {"task_ref": "t1", "session_id": ""})
+            cloud_liveness.wait_for_pushes()
+
+        assert posts.calls == []
+
+    def test_running_recon_with_active_session_keeps_session_id(self, project):
+        from snodo.infrastructure.audit import AuditLog
+        from snodo.infrastructure.cloud_lease import CloudLease
+
+        root, home = project
+        self._running_recon(root, "rec_session")
+        lease = CloudLease("ls_v6_session", "tok", time.time() + 3600,
+                           interface_version=6)
+        posts = _Posts()
+        log = AuditLog(str(root / ".snodo" / "audit.log"),
+                       project_id="local:test123")
+        with patch("snodo.infrastructure.cloud_lease.get_admission_lease",
+                   return_value=lease), \
+                patch("snodo.infrastructure.cloud_sync.resolve_home",
+                      lambda: home), \
+                patch.object(cloud_liveness, "_schedule_floor", _no_floor), \
+                patch.object(cloud_liveness, "push_pending_events",
+                             lambda *_a, **_k: None), \
+                patch("httpx.post", posts):
+            cloud_liveness.install()
+            log.append_event("recon_started", {
+                "recon_id": "rec_session", "session_id": "",
+            })
+            cloud_liveness.wait_for_pushes()
+
+        assert len(posts.calls) == 1
+        _, body = posts.calls[0]
+        assert body["session_id"] == "sess_test_1"
+        assert [recon["id"] for recon in body["recons"]] == ["rec_session"]
+
+    def test_unknown_project_id_starts_no_push_and_raises_nothing(self, tmp_path):
+        root = tmp_path / "no-project-id"
+        (root / ".snodo").mkdir(parents=True)
+        self._running_recon(root)
+        audit = SimpleNamespace(
+            log_path=root / ".snodo" / "audit.log", events=[],
+        )
+        event = SimpleNamespace(
+            event_type="recon_started",
+            data={"recon_id": "rec_live", "session_id": ""},
+        )
+        posts = _Posts()
+        with patch.object(cloud_liveness, "resolve_home", lambda: tmp_path / "home"), \
+                patch.object(cloud_liveness, "request_liveness_push") as push, \
+                patch("httpx.post", posts):
+            cloud_liveness.install()
+            cloud_liveness._on_audit_event(event, audit)
+            cloud_liveness.wait_for_pushes()
+
+        push.assert_not_called()
+        assert posts.calls == []

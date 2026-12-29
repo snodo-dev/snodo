@@ -61,6 +61,12 @@ from urllib.parse import quote
 
 from snodo.infrastructure.cloud_sync import CloudSyncState, _should_sync, push_pending_events
 from snodo.infrastructure.liveness_calls import collect_calls
+from snodo.infrastructure.liveness_recons import (
+    LivenessRecon,
+    collect_recons as _collect_recons,
+    event_session_id,
+    snapshot_identity,
+)
 from snodo.infrastructure.liveness_join import (
     annotate_plans, known_plan_task_ids, plan_waves, project_row, snapshot_body,
     wire_for_lease,
@@ -74,7 +80,6 @@ from snodo.infrastructure.cloud_backoff import (
 )
 from snodo.infrastructure.paths import resolve_home
 from snodo.infrastructure.process_identity import process_identity_matches
-from snodo.project import scope_for_project_id
 
 _logger = logging.getLogger(__name__)
 
@@ -110,15 +115,6 @@ class LivenessJob(TypedDict):
     id: str
     status: LivenessStatus
     started_at: NotRequired[str | None]
-
-
-class LivenessRecon(TypedDict):
-    """The local identity and progress facts for one running recon."""
-
-    id: str
-    query: str
-    agent_count: int
-    started_at: str | None
 
 
 class LivenessTask(TypedDict):
@@ -783,13 +779,14 @@ def build_liveness_snapshot(
     if not has_existing_liveness and not recons:
         return None
 
-    project_id = ""
-    run_started_at = None
-    if isinstance(session, dict):
-        project_id = str(session.get("project_id") or "")
-        run_started_at = session.get("created_at")
+    project_id, scope = snapshot_identity(session_id, session, str(root))
+    run_started_at = session.get("created_at") if isinstance(session, dict) else None
     if run_started_at is None:
-        starts = [r["started_at"] for r in task_rows + job_rows if r.get("started_at")]
+        starts = [
+            r["started_at"]
+            for r in task_rows + job_rows + recons
+            if r.get("started_at")
+        ]
         run_started_at = min(starts) if starts else None
     run_started_at = _as_iso(run_started_at)
 
@@ -808,7 +805,7 @@ def build_liveness_snapshot(
     plans = annotate_plans(_prioritize_plan_nodes(plans))
     snapshot: LocalLivenessSnapshot = snapshot_body(
         session_id=session_id, project_id=project_id,
-        scope=scope_for_project_id(project_id) if project_id else "",
+        scope=scope,
         display_name=Path(project_root).name if project_root else "",
         run_started_at=run_started_at, plans=plans, tasks=live_tasks,
         jobs=live_jobs, recons=recons,
@@ -863,38 +860,6 @@ def _queue_by_running_plan(audit_path: Path) -> dict[str, str]:
                         queues.pop(str(plan), None)
         _queue_cache[audit_path] = (identity, offset, queues)
         return dict(queues)
-
-
-def _collect_recons(recons_dir: Path, now: float) -> list[LivenessRecon]:
-    """Read running recons locally; terminal and stale records are omitted.
-
-    A recon stores the owning process pid when it starts, so a dead process is
-    dropped immediately. Older records without a pid use the same inactivity
-    window as stale jobs, preventing abandoned state from staying live forever.
-    """
-    if not recons_dir.is_dir():
-        return []
-    recons = []
-    for entry in sorted(recons_dir.iterdir()):
-        if not entry.is_dir():
-            continue
-        state = _read_json(entry / "state.json")
-        if state is None or state.get("status") != "running":
-            continue
-        pid = state.get("pid") if isinstance(state.get("pid"), int) else None
-        if pid is not None and _pid_alive(pid) is False:
-            continue
-        activity = _mtime_or_none(entry / "state.json")
-        if pid is None and (activity is None or now - activity >= _STALE_AFTER_SECONDS):
-            continue
-        agents = state.get("agents")
-        recons.append({
-            "id": str(state.get("recon_id") or entry.name),
-            "query": str(state.get("query") or "")[:200],
-            "agent_count": len(agents) if isinstance(agents, list) else 0,
-            "started_at": _as_iso(state.get("created_at")),
-        })
-    return recons
 
 
 def _read_json(path: Path) -> Optional[dict]:
@@ -1381,6 +1346,9 @@ def _on_audit_event(event: Any, audit_log: Any) -> None:
             return
         if not session_id:
             session_id = _active_session_id(project_root)
+        session_id = event_session_id(
+            event_type, event, project_root, str(session_id or ""),
+        )
         if not session_id:
             return
         from snodo.infrastructure.cloud_delivery import cloud_delivery_skip_reason
