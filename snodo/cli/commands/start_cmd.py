@@ -32,6 +32,9 @@ DEFAULT_WIDTH = 80
 MODEL_PAGE_SIZE = 10
 MODEL_BOTH_NOTE = "One model for both works; a second model for the checks finds more."
 TURN_LIMIT_LINE = "Coder turn limit set to 30."
+SHARED_ROLES_LINE = (
+    "The model that checks the work also sorts the work and looks around the code."
+)
 
 _MARK_RE = re.compile(r"(?m)^(\s*)([✓!›])")
 
@@ -567,6 +570,7 @@ def _own_key_flow(screen: _Screen) -> str | bool:
     applied_message = str(applied.message or "")
     if turn_set and not (announced_turn or TURN_LIMIT_LINE in applied_message):
         screen.print(TURN_LIMIT_LINE)
+    screen.print(SHARED_ROLES_LINE)
     return True
 
 

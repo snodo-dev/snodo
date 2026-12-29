@@ -441,6 +441,10 @@ def test_full_run_from_nothing_to_handover(flow, capsys):
     assert "writes the code" in out
     assert "checks the work" in out
     assert "Coder turn limit set to 30." in out
+    assert (
+        "The model that checks the work also sorts the work and looks around the code."
+        in out
+    )
     assert "Project  step 3 of 6" in out
     assert f"1. {starter.id}" in out
     assert "A project of mine" in out
