@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- A plan that has delivered nothing no longer shows as "in main". Fixes #2462.
+- A plan whose last attempt has ended no longer shows as running because an earlier attempt never wrote its end. Fixes #2463, #2464.
 - The starter tool dotgap reads values over several lines and never prints a piece of one; the starter tool mdtrail no longer reports good links to code lines, HTML anchors, other schemes and paths from the project's top as dead. Fixes #2450, #2452.
 - Six links between the documents that did not work on GitHub are fixed. Fixes #2451, #2453.
 - A validator no longer repeats a call when a free allowance is used up, goes on with the next configured model if there is one, and otherwise shows the provider's message with the renewal time. Fixes #2448, #2449.
