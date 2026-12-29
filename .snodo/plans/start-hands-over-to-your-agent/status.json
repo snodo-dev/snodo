@@ -19,10 +19,10 @@
       "spec_hash": "07aa6272814b6e32"
     },
     "2.1_the_last_two_steps": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "0404ed8bf0a53550"
+      "spec_hash": "e7eba79c0ddfa2b4"
     },
     "3.1_docs_for_the_handover": {
       "status": "pending",
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/start-hands-over-to-your-agent/integration",
-    "base_sha": "54427cc3797b4cc488651bb79e80a52590100e11",
+    "base_sha": "8f9a84030eb8991ca36d3364dfa2cd1bfc3d10f7",
     "base_branch": "main"
   }
 }
