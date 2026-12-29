@@ -29,6 +29,7 @@ from snodo.cli.commands.task_record import (  # noqa: F401
     _record_task_completion,
 )
 from snodo.cli.commands.run_preflight import preflight_provider_credential as _preflight_provider_credential
+from snodo.cli.commands.failed_start import fail_worktree_start, fail_graph_start
 from snodo.cli.commands.run_merge import (
     _merge_on_success,
     _deliver_on_success,
@@ -905,10 +906,7 @@ def _execute_task(args, protocol: Protocol, task: Task, model: str) -> int:
     memory_mgr, checkpointer, thread_config = _setup_memory(project_root, protocol, mode)
 
     # Set up git worktree — shared helper used by BOTH CLI inline and background
-    from snodo.infrastructure.worktree import (
-        remove_worktree,
-        teardown_task_worktree, report_setup_failure,
-    )
+    from snodo.infrastructure.worktree import teardown_task_worktree
     existing_wt = os.environ.get("SNODO_WORKTREE_PATH")
     no_isolation = bool(getattr(args, "no_isolation", False))
 
@@ -934,11 +932,11 @@ def _execute_task(args, protocol: Protocol, task: Task, model: str) -> int:
         # real working tree because isolation was unavailable. This is the
         # state every greenfield repo starts in (no commits → unborn HEAD),
         # and it requires a human decision, not a warning.
-        report_setup_failure(task.id, worktree_failure or RuntimeError("unknown setup failure"), audit_log, bool(existing_wt))
-        audit_log = getattr(args, "audit_log", None)
-        if checkpointer:
-            _close_checkpointer(checkpointer)
-        return 1
+        return fail_worktree_start(
+            args, task, project_root, audit_log, session_manager, session_id, job_id,
+            worktree_failure or RuntimeError("unknown setup failure"),
+            existing_wt, checkpointer,
+        )
 
     worktree_degraded = False
     if worktree_path_val:
@@ -976,21 +974,20 @@ def _execute_task(args, protocol: Protocol, task: Task, model: str) -> int:
         print("  WARNING: No task branch will be created. Files change current working tree.")
         worktree_degraded = True
 
+    graph_failure = {}
     graph_and_issuer = _build_graph(
         args, protocol, project_root, model, checkpointer,
         audit_log=audit_log, session_manager=session_manager,
         session_id=session_id, job_id=job_id,
         worktree_path=worktree_path_val,
-        worktree_degraded=worktree_degraded,
+        worktree_degraded=worktree_degraded, failure=graph_failure,
     )
     if graph_and_issuer is None:
-        if worktree_path_val and not getattr(args, "retain_worktree", False):
-            remove_worktree(project_root, workspace_id)
-        elif worktree_path_val:
-            _print_worktree_retained(project_root, task, worktree_path_val)
-        if checkpointer:
-            _close_checkpointer(checkpointer)
-        return 1
+        return fail_graph_start(
+            args, task, project_root, workspace_id, worktree_path_val,
+            graph_failure.get("reason"), audit_log, session_manager,
+            session_id, job_id, checkpointer,
+        )
     compiled_graph, token_issuer = graph_and_issuer
 
     root_task_dict = {
@@ -1277,7 +1274,7 @@ def _close_token_issuer(token_issuer) -> None:
 def _build_graph(args, protocol: Protocol, project_root: str, model: str,
                  checkpointer=None, audit_log=None, session_manager=None,
                  session_id=None, job_id=None, worktree_path=None,
-                 worktree_degraded=False):
+                 worktree_degraded=False, failure=None):
     """Build and compile the protocol execution graph.
 
     The token issuer is constructed here and returned so the caller — the
@@ -1344,6 +1341,8 @@ def _build_graph(args, protocol: Protocol, project_root: str, model: str,
     except Exception as e:
         _close_token_issuer(token_issuer)
         print(f"Error: Failed to build graph: {e}", file=sys.stderr)
+        if isinstance(failure, dict):
+            failure["reason"] = f"Failed to build graph: {e}"
         if getattr(args, "verbose", False):
             import traceback
             traceback.print_exc()
