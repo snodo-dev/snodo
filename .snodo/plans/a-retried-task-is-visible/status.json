@@ -13,7 +13,7 @@
       "spec_hash": "92e4a9e58c1c749e"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e631300d70cdd030"
@@ -21,7 +21,7 @@
   },
   "integration": {
     "branch": "plan/a-retried-task-is-visible/integration",
-    "base_sha": "4d2312238d580ff4af571a82465767cbf4deb381",
+    "base_sha": "0d1006f546d2d86c93a2f3be164c7852a3731b48",
     "base_branch": "main"
   }
 }
