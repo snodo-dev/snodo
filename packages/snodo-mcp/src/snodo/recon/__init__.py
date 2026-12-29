@@ -53,6 +53,7 @@ class ReconAttempt(BaseModel):
 
 class ReconResult(BaseModel):
     agent: str
+    lane: Optional[int] = None
     model: str
     result: str
     error: Optional[str] = None
@@ -1090,7 +1091,7 @@ class ReconManager:
                 parameters = inspect.signature(call_agent_chain).parameters
                 chain_kwargs = {"observer": observe} if "observer" in parameters else {}
                 future = executor.submit(call_agent_chain, *chain_args, **chain_kwargs)
-                futures[future] = agent_label
+                futures[future] = (lane_position, agent_label)
 
             pending = set(futures)
             deadlines = {future: time.monotonic() + deadline_seconds for future in futures}
@@ -1098,9 +1099,9 @@ class ReconManager:
                 expired = [future for future in pending if time.monotonic() >= deadlines[future]]
                 for future in expired:
                     future.cancel()
-                    agent_label = futures[future]
+                    lane_position, agent_label = futures[future]
                     results.append(ReconResult(
-                        agent=agent_label, model="", result="",
+                        agent=agent_label, lane=lane_position, model="", result="",
                         error=f"Agent deadline exceeded ({deadline_seconds} seconds).",
                         trace={"ended": "deadline_exceeded", "deadline_seconds": deadline_seconds},
                     ))
@@ -1113,17 +1114,19 @@ class ReconManager:
                     time.sleep(min(0.05, max(0.001, min(deadlines[f] for f in pending) - time.monotonic())))
                     continue
                 for future in done:
+                    lane_position, agent_label = futures[future]
                     try:
                         result = future.result()
                     except Exception as e:
-                        agent_label = futures[future]
                         result = ReconResult(
                             agent=agent_label,
+                            lane=lane_position,
                             model="",
                             result="",
                             error=str(e),
                             trace={"ended": "error"},
                         )
+                    result.lane = lane_position
                     results.append(result)
                     self._save_results(recon_dir, results)
                     pending.remove(future)
