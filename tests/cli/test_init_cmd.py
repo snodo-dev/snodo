@@ -361,8 +361,8 @@ def _seed_keys(key_dir: Path, state: str):
     return priv_path, pub_path, priv_pem, pub_pem
 
 
-def test_init_command_generates_new_signing_keypair(git_project_dir, init_key_home, monkeypatch, capsys):
-    """With no keys present, init creates and reports a new pair."""
+def test_init_command_generates_signing_keys(git_project_dir, init_key_home, monkeypatch, capsys):
+    """init_command generates and reports a new RS256 signing keypair."""
     monkeypatch.chdir(git_project_dir)
 
     res = init_command(_init_args())
