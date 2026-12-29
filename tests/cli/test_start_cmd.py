@@ -761,7 +761,6 @@ def test_again_forgets_project_and_first_task_only(flow, capsys):
         StartMemory(
             project=str(flow.work / "chosen"),
             starter="dotgap",
-            job="j_old",
             models_checked_at=123.0,
             models_fingerprint="abc123",
         )
@@ -773,7 +772,6 @@ def test_again_forgets_project_and_first_task_only(flow, capsys):
 
     assert after.project is None
     assert after.starter is None
-    assert after.job is None
     assert after.models_checked_at == 123.0
     assert after.models_fingerprint == "abc123"
 
@@ -847,7 +845,6 @@ def _remember_existing_project(flow, remembered: Path) -> None:
     save_start(
         replace(
             current,
-            job="j_old",
             models_checked_at=123.0,
             models_fingerprint="abc123",
         )
@@ -870,7 +867,6 @@ def test_another_repository_can_be_chosen_as_the_project(flow, monkeypatch, caps
     assert "remembered project" in out
     assert after.project == str(other.resolve())
     assert after.starter is None
-    assert after.job is None
     assert after.models_checked_at == 123.0
     assert after.models_fingerprint == "abc123"
     assert not (remembered / ".snodo").exists()
@@ -890,7 +886,6 @@ def test_remembered_project_can_be_kept_instead(flow, monkeypatch, capsys):
     assert "Choose [1]: " in flow.prompts
     assert after.project == str(remembered.resolve())
     assert after.starter == "dotgap"
-    assert after.job == "j_old"
     assert after.models_checked_at == 123.0
     assert after.models_fingerprint == "abc123"
     assert not (remembered / ".snodo").exists()
@@ -911,7 +906,6 @@ def test_subfolder_of_remembered_project_asks_nothing(flow, monkeypatch, capsys)
     assert flow.prompts == []
     assert after.project == str(remembered.resolve())
     assert after.starter == "dotgap"
-    assert after.job == "j_old"
 
 
 def test_json_in_another_repository_asks_nothing_and_changes_nothing(

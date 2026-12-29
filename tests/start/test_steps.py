@@ -5,6 +5,7 @@ import time
 import pytest
 import yaml
 
+from snodo.start import steps as start_steps
 from snodo.start.memory import (
     StartMemory,
     config_fingerprint,
@@ -340,7 +341,6 @@ def test_no_secret_appears_in_result_or_start_json(env):
     memory = StartMemory(
         project=str(repo),
         starter="dotgap",
-        job="j_abc123",
         models_checked_at=time.time(),
         models_fingerprint=config_fingerprint(),
     )
@@ -358,7 +358,6 @@ def test_memory_round_trip_and_atomic_write_leaves_no_temporary(env):
     memory = StartMemory(
         project="/tmp/my-project",
         starter="mdtrail",
-        job="j_abc123",
         models_checked_at=123.5,
         models_fingerprint="abc123",
     )
@@ -575,7 +574,58 @@ def test_existing_start_json_with_old_field_names_is_read(env):
     assert load_start() == StartMemory(
         project="/tmp/project",
         starter="dotgap",
-        job="j_abc123",
         models_checked_at=123.5,
         models_fingerprint="abc123",
     )
+
+
+def test_start_json_with_a_job_is_read_and_job_is_dropped_on_write(env):
+    env.mkdir(parents=True)
+    start_path().write_text(
+        json.dumps(
+            {
+                "project": "/tmp/project",
+                "starter": "dotgap",
+                "job": "j_abc123",
+                "job_id": "j_def456",
+                "models_checked_at": 123.5,
+                "models_fingerprint": "abc123",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    loaded = load_start()
+
+    assert loaded == StartMemory(
+        project="/tmp/project",
+        starter="dotgap",
+        models_checked_at=123.5,
+        models_fingerprint="abc123",
+    )
+    save_start(loaded)
+    saved = json.loads(start_path().read_text(encoding="utf-8"))
+    assert "job" not in saved
+    assert "job_id" not in saved
+    assert saved["project"] == "/tmp/project"
+
+
+def test_start_keeps_trust_answer_starter_and_model_check(env):
+    memory = StartMemory(
+        project="/tmp/project",
+        starter="mdtrail",
+        models_checked_at=123.5,
+        models_fingerprint="abc123",
+        trusted_project="/tmp/project",
+        trusted_fingerprint="def456",
+    )
+    save_start(memory)
+
+    assert load_start() == memory
+
+
+def test_trust_answer_for_another_project_does_not_count(env):
+    memory = StartMemory(trusted_project=str(env / "other"))
+
+    assert start_steps._trust_remembered_for(memory, env) is False
+

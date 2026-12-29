@@ -241,7 +241,7 @@ def _render_overview(screen: _Screen, steps: list[Any]) -> int:
 
 def _forget_project_and_task() -> None:
     current = memory.load_start()
-    memory.save_start(replace(current, project=None, starter=None, job=None))
+    memory.save_start(replace(current, project=None, starter=None))
 
 
 def _find_step(steps: list[Any], step_id: str) -> Any | None:
@@ -299,7 +299,7 @@ def _ask_repository_choice(screen: _Screen) -> bool:
         screen.print("Choose 1-2.")
     if index == 2:
         return False
-    memory.save_start(replace(current, project=str(repo_resolved), starter=None, job=None))
+    memory.save_start(replace(current, project=str(repo_resolved), starter=None))
     return True
 
 

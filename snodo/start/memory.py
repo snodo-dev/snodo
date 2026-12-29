@@ -1,11 +1,12 @@
 """Small local memory for the getting-started flow.
 
 The only local state the flow keeps is ``start.json`` in the snodo home. It
-holds the chosen project, the starter it came from, the job of the first task,
-the remembered trust answer and protocol fingerprint of a project that brings
-its own house rules, and when the configured models last answered together with
-a fingerprint of the config they were checked with. It never holds a key,
-token, name, email or protocol text.
+holds the chosen project, the starter it came from, the remembered trust
+answer and protocol fingerprint of a project that brings its own house rules,
+and when the configured models last answered together with a fingerprint of
+the config they were checked with. An older file may still have a job field;
+it is ignored and dropped on the next write. It never holds a key, token, name,
+email or protocol text.
 """
 
 from __future__ import annotations
@@ -40,7 +41,6 @@ class StartMemory:
 
     project: str | None = None
     starter: str | None = None
-    job: str | None = None
     models_checked_at: float | str | None = None
     models_fingerprint: str | None = None
     trusted_project: str | None = None
@@ -78,7 +78,6 @@ def _memory_from_data(data: Any) -> StartMemory:
     return StartMemory(
         project=_text_or_none(data.get("project", data.get("project_path"))),
         starter=_text_or_none(data.get("starter", data.get("starter_id"))),
-        job=_text_or_none(data.get("job", data.get("job_id"))),
         models_checked_at=_time_or_none(data.get("models_checked_at")),
         models_fingerprint=_text_or_none(
             data.get(
@@ -120,7 +119,6 @@ def save_start(memory: StartMemory, home: str | Path | None = None) -> None:
     payload = {
         "project": memory.project,
         "starter": memory.starter,
-        "job": memory.job,
         "models_checked_at": memory.models_checked_at,
         "models_fingerprint": memory.models_fingerprint,
         "trusted_project": memory.trusted_project,
