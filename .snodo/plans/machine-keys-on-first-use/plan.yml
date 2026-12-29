@@ -1,0 +1,22 @@
+intent: 'snodo runs on a cloned project on a machine where snodo init never ran: the
+  machine''s own signing keys are created on first use, and an existing key file is
+  never overwritten.'
+intent_ref: int_61e481
+name: machine-keys-on-first-use
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_never_overwrite_a_key
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_commands_create_missing_keys
+  - 2.2_init_says_what_it_kept
+  - 2.3_record_the_decision
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog

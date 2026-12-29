@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "1.1_never_overwrite_a_key": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "cb0181702c098ce3"
+    },
+    "2.1_commands_create_missing_keys": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "9618a8e578f81121"
+    },
+    "2.2_init_says_what_it_kept": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "849edeb7f11669d3"
+    },
+    "2.3_record_the_decision": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1f17e76d14d8b8f9"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7eb31d9768313a1f"
+    }
+  },
+  "integration": {
+    "branch": "plan/machine-keys-on-first-use/integration",
+    "base_sha": "45ddffacbd01251aac64c2186dfc7b602efd0430",
+    "base_branch": "main"
+  }
+}
