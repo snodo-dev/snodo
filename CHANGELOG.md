@@ -9,6 +9,9 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- A task that cannot start is recorded as errored with its reason, locally and in the cloud. Fixes #2432, #2433.
+- The cloud no longer shows a background job as running after it has ended. Fixes #2430.
+- `snodo authorize` and `snodo task` work in a cloned project where `snodo init` never ran. Fixes #2431.
 - `snodo run`, `snodo plan run`, `snodo queue run` and `snodo serve` create the machine's signing keys when they are missing, so a cloned project runs on a machine where `snodo init` never ran. Fixes #2418, #2420, #2421.
 - `snodo init` keeps an existing signing key file, also when only the public key is there, and reports truthfully what happened to the signing keys. Fixes #2417, #2419.
 - With cloud sync on and a cloud that supports it, a running recon shows what each agent is doing: its model, its number of turns and the last tool it used. Fixes #2422, #2424, #2426, #2429.
