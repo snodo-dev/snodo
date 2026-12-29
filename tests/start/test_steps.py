@@ -5,6 +5,7 @@ import time
 import pytest
 import yaml
 
+from snodo.start import steps as start_steps
 from snodo.start.memory import (
     StartMemory,
     config_fingerprint,
@@ -607,3 +608,24 @@ def test_start_json_with_a_job_is_read_and_job_is_dropped_on_write(env):
     assert "job" not in saved
     assert "job_id" not in saved
     assert saved["project"] == "/tmp/project"
+
+
+def test_start_keeps_trust_answer_starter_and_model_check(env):
+    memory = StartMemory(
+        project="/tmp/project",
+        starter="mdtrail",
+        models_checked_at=123.5,
+        models_fingerprint="abc123",
+        trusted_project="/tmp/project",
+        trusted_fingerprint="def456",
+    )
+    save_start(memory)
+
+    assert load_start() == memory
+
+
+def test_trust_answer_for_another_project_does_not_count(env):
+    memory = StartMemory(trusted_project=str(env / "other"))
+
+    assert start_steps._trust_remembered_for(memory, env) is False
+
