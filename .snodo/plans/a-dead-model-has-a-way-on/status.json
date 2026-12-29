@@ -1,0 +1,46 @@
+{
+  "tasks": {
+    "1.1_config_set_never_breaks_the_file": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c8f4fd78ed8d47a2"
+    },
+    "1.2_only_needed_models_stop_the_guide": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3d86d106c5d37f8d"
+    },
+    "2.1_choose_another_model_right_there": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "093f91b846ec3838"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a9d5e5421f5f7a30"
+    },
+    "1.4_a_check_that_has_the_tool_is_not_refused": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f9f3cb4c87ca1e93"
+    },
+    "1.5_a_refused_key_asks_for_another_key": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ea70621206a34722"
+    },
+    "1.3_models_provider_list": "completed"
+  },
+  "integration": {
+    "branch": "plan/a-dead-model-has-a-way-on/integration",
+    "base_sha": "5c0087babed5be8ca4cea92334f41fbf2e4ad7db",
+    "base_branch": "main"
+  }
+}

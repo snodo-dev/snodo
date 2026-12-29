@@ -1,0 +1,24 @@
+intent: When a model does not answer or the config has a mistake, snodo start says
+  what is wrong and helps the person past it. Changing a setting never damages the
+  config file.
+name: a-dead-model-has-a-way-on
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_config_set_never_breaks_the_file
+  - 1.2_only_needed_models_stop_the_guide
+  - 1.3_models_provider_list
+  - 1.4_a_check_that_has_the_tool_is_not_refused
+  - 1.5_a_refused_key_asks_for_another_key
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_choose_another_model_right_there
+  - 2.2_the_benchmark_names_its_own_prompt
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
