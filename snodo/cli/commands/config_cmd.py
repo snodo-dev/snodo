@@ -3,6 +3,7 @@
 FILE: snodo/cli/commands/config_cmd.py
 """
 
+import getpass
 import sys
 import shlex
 import json
@@ -287,9 +288,22 @@ def _config_show(mgr: ConfigManager) -> int:
     return 0
 
 
+def _prompt_for_key(name: str) -> str | None:
+    """Ask for a key at a terminal without showing it; None on cancel or empty."""
+    if not sys.stdin.isatty():
+        return None
+    try:
+        key = getpass.getpass(f"API key for {name}: ")
+    except (EOFError, KeyboardInterrupt, OSError):
+        return None
+    return key or None
+
+
 def _config_add(mgr: ConfigManager, provider: str, key: str = None, ref: str = None) -> int:
     """Add an API key or credential reference."""
     try:
+        if key is None and not ref:
+            key = _prompt_for_key(provider)
         if bool(key) == bool(ref):
             raise ConfigError("Provide exactly one API key or --ref credential reference")
         if ref:
@@ -320,6 +334,8 @@ def _config_add(mgr: ConfigManager, provider: str, key: str = None, ref: str = N
 def _credential_add(mgr: ConfigManager, name: str, key: str = None, ref: str = None, user: str = None) -> int:
     """Store a named integration credential without exposing its values."""
     try:
+        if key is None and not ref:
+            key = _prompt_for_key(name)
         if bool(key) == bool(ref):
             raise ConfigError("Provide exactly one API key or --ref credential reference")
         if ref:
