@@ -9,6 +9,7 @@ def test_outside_git_suggests_entering_repository(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     text = home_view.render_home_view()
     assert "cd into a git repository" in text
+    assert "snodo start" in text
     assert "\x1b[" not in text
 
 
@@ -17,7 +18,18 @@ def test_git_without_snodo_suggests_init(tmp_path, monkeypatch):
 
     Repo.init(tmp_path)
     monkeypatch.chdir(tmp_path)
-    assert "snodo init" in home_view.render_home_view()
+    text = home_view.render_home_view()
+    assert "snodo init" in text
+    assert "snodo start" in text
+
+
+def test_git_repository_next_step_is_snodo_start(tmp_path, monkeypatch):
+    from git import Repo
+
+    Repo.init(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    text = home_view.render_home_view()
+    assert "Next step:\n  snodo start" in text
 
 
 def test_ready_project_and_blocking_finding_choose_next_step(tmp_path, monkeypatch):
