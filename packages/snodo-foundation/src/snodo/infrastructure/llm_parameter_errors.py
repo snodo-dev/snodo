@@ -14,7 +14,8 @@ _PARAMETER_REJECTION_PATTERNS = (
     r"\b([A-Za-z_][A-Za-z0-9_.-]*)\b\s+is\s+not\s+supported",
 )
 _REQUESTED_VALUE_RE = re.compile(
-    r"\bset\s+([A-Za-z_][A-Za-z0-9_.-]*)\s+to\s+(['\"])(.*?)\2",
+    r"\bset\s+(?P<name_quote>[`'\"]?)(?P<name>[A-Za-z_][A-Za-z0-9_.-]*)(?P=name_quote)"
+    r"\s+to\s+(?P<value_quote>[`'\"])(?P<value>.*?)(?P=value_quote)",
     re.IGNORECASE,
 )
 _ALLOWED_REQUESTED_VALUES = {"reasoning_effort": {"none"}}
@@ -73,7 +74,7 @@ def remove_rejected_parameter(
         return None
     value_match = _REQUESTED_VALUE_RE.search(str(error))
     if value_match:
-        parameter, value = value_match.group(1), value_match.group(3)
+        parameter, value = value_match.group("name"), value_match.group("value")
         if (
             parameter in _ALLOWED_REQUESTED_VALUES
             and value in _ALLOWED_REQUESTED_VALUES[parameter]

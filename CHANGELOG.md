@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- Runs with tools on OpenAI models that refuse the default reasoning effort are retried with reasoning off again, after OpenAI changed the wording of that error.
+
 ## [0.41.3] — 2026-12-28
 
 - `snodo config set` and `snodo config get` accept `model_selection` settings, creating the section when it is missing and validating candidate values before writing. Fixes #2409, #2413.

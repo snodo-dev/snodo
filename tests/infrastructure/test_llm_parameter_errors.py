@@ -21,6 +21,9 @@ def rejection(message: str) -> Exception:
     [
         "BadRequestError: OpenAIException - Function tools with reasoning_effort are not supported for gpt-6-sol in /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort to 'none'.",
         'set reasoning_effort to "none"',
+        "On this model, function tools conflict with the default 'reasoning_effort' in Chat Completions. "
+        "To disable reasoning in Chat, set 'reasoning_effort' to 'none'.",
+        'set "reasoning_effort" to "none"',
     ],
 )
 def test_requested_allowlisted_value_is_set_and_remembered(message):
