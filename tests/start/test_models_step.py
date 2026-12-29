@@ -10,7 +10,6 @@ import pytest
 import yaml
 
 from snodo.config import ConfigManager
-from snodo.infrastructure.cloud_config_client import CloudConfigError, SharedConfig
 from snodo.infrastructure.model_discovery import ModelInfo
 from snodo.start import models_step
 from snodo.start.memory import config_fingerprint, load_start
@@ -18,7 +17,6 @@ from snodo.start.models_step import (
     OFFERED_PROVIDERS,
     check_models,
     provider_choices,
-    pull_starter_config,
     sign_in,
     use_own_key,
 )
@@ -54,29 +52,6 @@ def write_config(home, data):
 
 def read_config(home):
     return yaml.safe_load((home / "config.yml").read_text(encoding="utf-8"))
-
-
-def install_cloud_fetch(monkeypatch, document, *, credential=("oauth-token", True)):
-    from snodo.cli.commands import config_pull_cmd
-
-    calls = []
-
-    def fetch(address, token, name=None):
-        calls.append((address, token, name))
-        if isinstance(document, Exception):
-            raise document
-        return SharedConfig(
-            name=name or "default",
-            is_default=name is None,
-            updated_at="",
-            document=document,
-        )
-
-    monkeypatch.setattr(config_pull_cmd, "fetch_shared_config", fetch)
-    monkeypatch.setattr(
-        config_pull_cmd, "resolve_cloud_credential", lambda config: credential,
-    )
-    return calls
 
 
 def test_sign_in_works_and_prints_nothing(env, monkeypatch, capsys):
@@ -159,146 +134,6 @@ def test_sign_in_streams_lines_while_it_waits_and_never_streams_a_token(
     assert "Compare code ABCD-EFGH" in seen
     assert all("super-secret-token-value" not in line for line in seen)
     assert "super-secret-token-value" not in repr(result)
-    assert capsys.readouterr() == ("", "")
-
-
-def test_pull_starter_needs_agreement_then_writes_with_backup(env, monkeypatch, capsys):
-    document = {
-        "model": "shared-model",
-        "providers": {"openai": {"api_key_env": "OPENAI_API_KEY"}},
-    }
-    write_config(env, {"model": "local-model"})
-    calls = install_cloud_fetch(monkeypatch, document)
-
-    preview = pull_starter_config()
-
-    assert preview.ok is True
-    assert preview.needs_agreement is True
-    assert preview.written is False
-    assert preview.unchanged is False
-    assert preview.no_starter is False
-    paths = [change.path for change in preview.changes]
-    assert "model" in paths
-    assert "providers.openai.api_key_env" in paths
-    assert any("env:OPENAI_API_KEY" in change.text for change in preview.changes)
-    assert read_config(env) == {"model": "local-model"}
-    assert calls == [("https://app.snodo.dev/v1/config", "oauth-token", "starter")]
-    assert capsys.readouterr() == ("", "")
-
-    applied = pull_starter_config(agreed=True)
-
-    assert applied.ok is True
-    assert applied.written is True
-    assert applied.needs_agreement is False
-    assert applied.backup is not None
-    assert applied.backup.startswith("config.yml.before-pull-")
-    assert (env / applied.backup).is_file()
-    assert read_config(env)["model"] == "shared-model"
-    assert read_config(env)["providers"]["openai"]["api_key_env"] == "OPENAI_API_KEY"
-    assert any(change.path == "model" for change in applied.changes)
-    assert capsys.readouterr() == ("", "")
-
-
-def test_pull_starter_when_cloud_has_none_names_own_key_way(env, monkeypatch, capsys):
-    write_config(env, {"model": "local-model"})
-    install_cloud_fetch(
-        monkeypatch,
-        CloudConfigError("Shared config 'starter' was not found"),
-    )
-
-    preview = pull_starter_config()
-
-    assert preview.ok is False
-    assert preview.no_starter is True
-    assert preview.written is False
-    assert preview.message == (
-        "The snodo cloud has no shared config named 'starter' yet; "
-        "you can use your own API key instead."
-    )
-    assert "own API key" in preview.message
-    assert read_config(env) == {"model": "local-model"}
-    assert capsys.readouterr() == ("", "")
-
-    applied = pull_starter_config(agreed=True)
-
-    assert applied.ok is False
-    assert applied.no_starter is True
-    assert applied.written is False
-    assert "own API key" in applied.message
-    assert capsys.readouterr() == ("", "")
-
-
-def test_pull_starter_unchanged_writes_nothing(env, monkeypatch, capsys):
-    document = {"model": "same", "providers": {"p": {"api_key_env": "SOME_KEY"}}}
-    write_config(env, {**document, "cloud": {"api_key": "local-cloud-key"}})
-    install_cloud_fetch(monkeypatch, document)
-
-    result = pull_starter_config()
-
-    assert result.ok is True
-    assert result.unchanged is True
-    assert result.written is False
-    assert result.needs_agreement is False
-    assert result.changes == ()
-    assert read_config(env)["cloud"]["api_key"] == "local-cloud-key"
-    assert not list(env.glob("config.yml.before-pull-*"))
-    assert capsys.readouterr() == ("", "")
-
-
-def test_pull_starter_sets_turn_limit_when_missing(env, monkeypatch):
-    document = {
-        "model": "shared-model",
-        "providers": {"openai": {"api_key_env": "OPENAI_API_KEY"}},
-    }
-    write_config(env, {"model": "local-model"})
-    install_cloud_fetch(monkeypatch, document)
-
-    applied = pull_starter_config(agreed=True)
-
-    assert applied.ok is True
-    assert applied.written is True
-    assert applied.max_tool_turns_set is True
-    assert "30" in applied.message
-    assert read_config(env)["llm"]["coder"]["max_tool_turns"] == 30
-
-
-def test_pull_starter_keeps_a_starter_turn_limit(env, monkeypatch):
-    document = {
-        "model": "shared-model",
-        "providers": {"openai": {"api_key_env": "OPENAI_API_KEY"}},
-        "llm": {"coder": {"max_tool_turns": 12}},
-    }
-    write_config(env, {"model": "local-model"})
-    install_cloud_fetch(monkeypatch, document)
-
-    applied = pull_starter_config(agreed=True)
-
-    assert applied.ok is True
-    assert applied.max_tool_turns_set is False
-    assert "30" not in applied.message
-    assert read_config(env)["llm"]["coder"]["max_tool_turns"] == 12
-
-
-def test_pull_without_sign_in_does_not_fetch(env, monkeypatch, capsys):
-    from snodo.cli.commands import config_pull_cmd
-
-    write_config(env, {"model": "local-model"})
-    monkeypatch.setattr(
-        config_pull_cmd,
-        "resolve_cloud_credential",
-        lambda config: ("cloud-api-key", False),
-    )
-    monkeypatch.setattr(
-        config_pull_cmd,
-        "fetch_shared_config",
-        lambda *args, **kwargs: pytest.fail("unexpected cloud fetch"),
-    )
-
-    result = pull_starter_config()
-
-    assert result.ok is False
-    assert result.needs_sign_in is True
-    assert "own API key" in result.message
     assert capsys.readouterr() == ("", "")
 
 
@@ -755,14 +590,6 @@ def test_no_key_in_pull_or_check_results(env, monkeypatch, tmp_path):
             "providers": {"openai": {"api_key": secret}},
         },
     )
-    install_cloud_fetch(
-        monkeypatch,
-        {
-            "model": "shared",
-            "providers": {"openai": {"api_key_env": "OPENAI_API_KEY"}},
-        },
-    )
-    pulled = pull_starter_config()
 
     def canary(model, role="validator", completion_fn=None):
         raise RuntimeError(f"failed with {secret}")
@@ -772,11 +599,10 @@ def test_no_key_in_pull_or_check_results(env, monkeypatch, tmp_path):
         canary_call=canary,
     )
 
-    for result in (pulled, checked):
-        text = repr(result)
-        assert secret not in text
-    assert any("a key written in the file" in change.text for change in pulled.changes)
+    text = repr(checked)
+    assert secret not in text
     assert "[redacted]" in checked.roles[0].reason
+
 
 def test_check_models_outside_a_project_prints_no_missing_protocol_error(
     env, monkeypatch, tmp_path, capsys,

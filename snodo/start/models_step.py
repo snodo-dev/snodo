@@ -1,11 +1,10 @@
 """Glue for the getting-started Models step.
 
 This module connects the screens of the getting-started flow to the functions
-that already exist for signing in, pulling the cloud's ``starter`` config,
-storing an own key, listing a provider's models and checking the configured
-models. Every function returns plain data for a screen to show; none prints or
-asks a question. A key is never put in a result, and the own-key way never
-contacts snodo cloud.
+that already exist for signing in, storing an own key, listing a provider's
+models and checking the configured models. Every function returns plain data
+for a screen to show; none prints or asks a question. A key is never put in a
+result, and the own-key way never contacts snodo cloud.
 """
 
 from __future__ import annotations
@@ -20,34 +19,21 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from snodo.config import ConfigManager
-from snodo.config_pull import (
-    build_config,
-    changes_to_confirm,
-    dropped_names,
-    missing_keys,
-)
-from snodo.config_validation import validate_config_text
-from snodo.config_store import read_config_file
 from snodo.infrastructure.model_discovery import discover_models
 from snodo.paths import resolve_home
 from snodo.start.memory import config_fingerprint, load_start, save_start
 
 __all__ = [
     "CheckResult",
-    "ConfigChange",
     "ModelChoice",
     "OFFERED_PROVIDERS",
     "OwnKeyResult",
-    "PullResult",
     "RoleCheck",
     "SignInResult",
     "check_models",
     "ensure_coder_turn_limit",
     "provider_choices",
-    "pull_starter_config",
     "sign_in",
     "use_own_key",
 ]
@@ -55,15 +41,6 @@ __all__ = [
 #: Provider names offered by name, in alphabetical order. No provider is
 #: recommended; any other configured provider is accepted as well.
 OFFERED_PROVIDERS = ("anthropic", "deepseek", "google", "openai", "openrouter")
-_STARTER_CONFIG = "starter"
-_NO_STARTER = (
-    "The snodo cloud has no shared config named 'starter' yet; "
-    "you can use your own API key instead."
-)
-_NEEDS_SIGN_IN = (
-    "Sign in to snodo cloud first to pull the starter config; "
-    "you can use your own API key instead."
-)
 _CODER_TURN_LIMIT = 30
 _TURN_LIMIT_SENTENCE = f"Coder turn limit set to {_CODER_TURN_LIMIT}."
 _ROLE_LABELS = {
@@ -82,33 +59,6 @@ class SignInResult:
     signed_in: bool
     cancelled: bool
     message: str
-
-
-@dataclass(frozen=True)
-class ConfigChange:
-    """One config change safe to show on a screen."""
-
-    path: str
-    text: str
-    kind: str = ""
-
-
-@dataclass(frozen=True)
-class PullResult:
-    """The outcome of pulling the cloud config named ``starter``."""
-
-    ok: bool
-    written: bool
-    unchanged: bool
-    needs_agreement: bool
-    no_starter: bool
-    needs_sign_in: bool
-    message: str
-    changes: tuple[ConfigChange, ...] = ()
-    dropped: tuple[ConfigChange, ...] = ()
-    missing: tuple[str, ...] = ()
-    backup: str | None = None
-    max_tool_turns_set: bool = False
 
 
 @dataclass(frozen=True)
@@ -138,6 +88,7 @@ class OwnKeyResult:
     message: str = ""
     max_tool_turns_set: bool = False
     recon_model: str | None = None
+    listed_models: tuple[ModelChoice, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -168,14 +119,6 @@ class CheckResult:
 
 def _home(home: str | Path | None) -> Path:
     return resolve_home() if home is None else Path(home).expanduser()
-
-
-def _capture(call: Callable[[], int]) -> tuple[int, str, str]:
-    out = io.StringIO()
-    err = io.StringIO()
-    with redirect_stdout(out), redirect_stderr(err):
-        code = call()
-    return code, out.getvalue(), err.getvalue()
 
 
 def _redact(text: Any, *secrets: str) -> str:
@@ -337,278 +280,6 @@ def provider_choices(home: str | Path | None = None) -> tuple[str, ...]:
     except Exception:
         return tuple(sorted(names))
     return tuple(sorted(names))
-
-
-def _change_record(item: Mapping[str, Any]) -> ConfigChange:
-    return ConfigChange(
-        path=str(item.get("path", "")),
-        text=str(item.get("text", "")),
-        kind=str(item.get("kind", "")),
-    )
-
-
-def _safe_value(value: Any) -> str:
-    if value is None:
-        return "(not set)"
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, (int, float)):
-        return str(value)
-    if isinstance(value, str):
-        return _single_line(value, 120) if value else "(empty)"
-    if isinstance(value, (list, tuple)):
-        return ", ".join(_safe_value(item) for item in value)
-    if isinstance(value, Mapping):
-        return f"<{len(value)} settings>"
-    return "<invalid value>"
-
-
-def _diff_settings(
-    new: Any,
-    current: Any,
-    prefix: str = "",
-) -> list[ConfigChange]:
-    """List differences outside providers, credentials and notifications."""
-    if not isinstance(new, Mapping):
-        new = {}
-    if not isinstance(current, Mapping):
-        current = {}
-    changes: list[ConfigChange] = []
-    keys = sorted(set(new) | set(current), key=str)
-    for key in keys:
-        if not prefix and key in ("providers", "credentials", "notifications"):
-            continue
-        path = f"{prefix}.{key}" if prefix else str(key)
-        old_value = current.get(key)
-        new_value = new.get(key)
-        if old_value == new_value:
-            continue
-        if isinstance(old_value, Mapping) or isinstance(new_value, Mapping):
-            changes.extend(_diff_settings(new_value, old_value, path))
-            continue
-        if path.lower().endswith(("api_key", "token", "secret", "password")):
-            old_text = "***" if old_value else "(not set)"
-            new_text = "***" if new_value else "(not set)"
-        else:
-            old_text = _safe_value(old_value)
-            new_text = _safe_value(new_value)
-        if old_value is None:
-            text = f"{key}: {new_text}"
-        elif new_value is None:
-            text = f"{key} removed (was {old_text})"
-        else:
-            text = f"{key} changed from {old_text} to {new_text}"
-        changes.append(ConfigChange(path=path, text=text, kind="setting"))
-    return changes
-
-
-def _all_changes(new: Mapping[str, Any], current: Mapping[str, Any]) -> tuple[ConfigChange, ...]:
-    changes = [_change_record(item) for item in changes_to_confirm(new, current)]
-    seen = {item.path for item in changes}
-    for item in _diff_settings(new, current):
-        if item.path not in seen:
-            changes.append(item)
-            seen.add(item.path)
-    return tuple(changes)
-
-
-def _dropped_changes(new: Mapping[str, Any], current: Mapping[str, Any]) -> tuple[ConfigChange, ...]:
-    dropped = dropped_names(new, current)
-    result: list[ConfigChange] = []
-    for section in ("providers", "credentials"):
-        for name in dropped.get(section, []):
-            result.append(
-                ConfigChange(
-                    path=f"{section}.{name}",
-                    text=f"{section} removed",
-                    kind=section,
-                )
-            )
-    return tuple(result)
-
-
-def _current_mapping() -> dict[str, Any]:
-    current_file = read_config_file()
-    try:
-        loaded = yaml.safe_load(current_file.text)
-    except yaml.YAMLError:
-        return {}
-    if loaded is None:
-        return {}
-    if not isinstance(loaded, dict):
-        return {}
-    return loaded
-
-
-def _preview_starter() -> PullResult:
-    from snodo.cli.commands import config_pull_cmd
-    from snodo.infrastructure.cloud_config_client import CloudConfigError
-
-    try:
-        current = _current_mapping()
-    except Exception:
-        return PullResult(
-            False, False, False, False, False, False,
-            "The config file could not be read.",
-        )
-    url = config_pull_cmd.resolve_cloud_urls(current)["config"]["url"]
-    if not url:
-        return PullResult(
-            False, False, False, False, False, False,
-            "This cloud deployment has no shared config address.",
-        )
-    try:
-        credential, is_oauth = config_pull_cmd.resolve_cloud_credential(current)
-    except Exception:
-        credential, is_oauth = None, True
-    if not is_oauth or not isinstance(credential, str) or not credential.strip():
-        return PullResult(
-            False, False, False, False, False, True, _NEEDS_SIGN_IN,
-        )
-    try:
-        shared = config_pull_cmd.fetch_shared_config(
-            url, credential, name=_STARTER_CONFIG,
-        )
-    except CloudConfigError as error:
-        reason = _redact(str(error)).lower()
-        if "not found" in reason or "404" in reason:
-            return PullResult(
-                False, False, False, False, True, False, _NO_STARTER,
-            )
-        return PullResult(
-            False, False, False, False, False, False,
-            "The cloud config 'starter' could not be fetched.",
-        )
-    except Exception:
-        return PullResult(
-            False, False, False, False, False, False,
-            "The cloud config 'starter' could not be fetched.",
-        )
-    document = shared if isinstance(shared, dict) else shared.document
-    new_config = build_config(document, current)
-    text = yaml.safe_dump(new_config, default_flow_style=False, sort_keys=False)
-    if validate_config_text(text):
-        return PullResult(
-            False, False, False, False, False, False,
-            "The cloud config 'starter' is not valid.",
-        )
-    if new_config == current:
-        return PullResult(
-            True, False, True, False, False, False,
-            "Your config already matches the cloud config 'starter'.",
-        )
-    return PullResult(
-        True,
-        False,
-        False,
-        True,
-        False,
-        False,
-        "The cloud config 'starter' would change your config; "
-        "your agreement is needed before it replaces the file.",
-        changes=_all_changes(new_config, current),
-        dropped=_dropped_changes(new_config, current),
-        missing=tuple(missing_keys(new_config)),
-    )
-
-
-def _parse_backup(output: str) -> str | None:
-    for line in output.splitlines():
-        if line.startswith("Backup: "):
-            value = line.removeprefix("Backup: ").strip()
-            if value:
-                return value
-    return None
-
-
-def pull_starter_config(*, agreed: bool = False) -> PullResult:
-    """Pull the cloud config named ``starter``; replace only when agreed.
-
-    Without :func:`agreed` this only fetches and compares. With ``agreed`` it
-    calls the existing config pull command, which keeps a backup and applies
-    the same validation and write path as ``snodo config pull``.
-    """
-    if not agreed:
-        return _preview_starter()
-
-    from snodo.cli.commands import config_pull_cmd
-
-    try:
-        current = _current_mapping()
-    except Exception:
-        current = {}
-    try:
-        code, out, err = _capture(
-            lambda: config_pull_cmd.config_pull_command(
-                named_config=_STARTER_CONFIG, yes=True,
-            )
-        )
-    except Exception:
-        return PullResult(
-            False, False, False, False, False, False,
-            "The cloud config 'starter' could not be applied.",
-        )
-    output = f"{out}\n{err}"
-    lower = output.lower()
-    if code == 0:
-        turn_limit_set = False
-        try:
-            turn_limit_set = _ensure_coder_turn_limit(ConfigManager(config_dir=_home(None)))
-        except Exception:
-            turn_limit_set = False
-        try:
-            new_config = _current_mapping()
-        except Exception:
-            new_config = {}
-        note = f"\n{_TURN_LIMIT_SENTENCE}" if turn_limit_set else ""
-        if "unchanged" in lower:
-            return PullResult(
-                True,
-                turn_limit_set,
-                True,
-                False,
-                False,
-                False,
-                "Your config already matches the cloud config 'starter'." + note,
-                changes=_all_changes(new_config, current) if turn_limit_set else (),
-                max_tool_turns_set=turn_limit_set,
-            )
-        return PullResult(
-            True,
-            True,
-            False,
-            False,
-            False,
-            False,
-            "Your config now uses the cloud config 'starter'." + note,
-            changes=_all_changes(new_config, current),
-            dropped=_dropped_changes(new_config, current),
-            missing=tuple(missing_keys(new_config)),
-            backup=_parse_backup(output),
-            max_tool_turns_set=turn_limit_set,
-        )
-    if "not found" in lower or "no default shared config" in lower:
-        return PullResult(
-            False, False, False, False, True, False, _NO_STARTER,
-        )
-    if "not signed in" in lower or "cannot pull" in lower or "snodo cloud login" in lower:
-        return PullResult(
-            False, False, False, False, False, True, _NEEDS_SIGN_IN,
-        )
-    if "not valid" in lower or "hint:" in lower:
-        return PullResult(
-            False, False, False, False, False, False,
-            "The cloud config 'starter' is not valid.",
-        )
-    if "no shared config address" in lower:
-        return PullResult(
-            False, False, False, False, False, False,
-            "This cloud deployment has no shared config address.",
-        )
-    return PullResult(
-        False, False, False, False, False, False,
-        "The cloud config 'starter' could not be applied.",
-    )
 
 
 def _supports_tools(model: str) -> bool:
@@ -796,13 +467,15 @@ def use_own_key(
             message=_redact(str(error), key) or "The chosen models could not be saved.",
         )
     models: list[ModelChoice] = []
+    listed: list[ModelChoice] = []
     base_message = "The key was stored."
     try:
         providers = manager.get_providers()
         pc = providers.get(provider_name)
         if pc is not None:
             found = discover_models({provider_name: pc}, force_refresh=True)
-            models = [_choice_from_info(info, provider_name) for info in found]
+            listed = [_choice_from_info(info, provider_name) for info in found]
+            models = list(listed)
     except Exception as error:
         detail = _redact(str(error), key)
         base_message = "The key was stored, but the provider's models could not be listed."
@@ -827,6 +500,7 @@ def use_own_key(
         message=message,
         max_tool_turns_set=turn_limit_set,
         recon_model=recon,
+        listed_models=tuple(listed),
     )
 
 

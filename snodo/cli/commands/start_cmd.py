@@ -21,20 +21,14 @@ from typing import Any
 
 import typer
 
-from snodo.cli.commands import start_handover
+from snodo.cli.commands import start_handover, start_model_access
 from snodo.cli.json_output import emit_json, schema_name
-from snodo.start import memory, models_step, project_step, starters
+from snodo.start import free_models, memory, models_step, project_step, starters
 from snodo.start import steps as steps_module
 
 INTRO = "snodo runs on this computer. You do not need snodo cloud to use it."
 CARRY_ON = "When the above is fixed, `snodo start` carries on from there."
 DEFAULT_WIDTH = 80
-MODEL_PAGE_SIZE = 10
-MODEL_BOTH_NOTE = "One model for both works; a second model for the checks finds more."
-TURN_LIMIT_LINE = "Coder turn limit set to 30."
-SHARED_ROLES_LINE = (
-    "The model that checks the work also sorts the work and looks around the code."
-)
 
 _MARK_RE = re.compile(r"(?m)^(\s*)([✓!›])")
 
@@ -344,6 +338,7 @@ def _run_interactive(screen: _Screen, steps: list[Any]) -> int:
             else:
                 screen.print(f"› {title}  step {index} of 6")
             start_handover.handle_watch(screen, step, context)
+            screen.print(free_models.CLOUD_POINTER)
             if context.get("interrupted"):
                 return int(context.get("exit_code", 130))
             return 0
@@ -380,281 +375,9 @@ def _run_interactive(screen: _Screen, steps: list[Any]) -> int:
 
 
 def _handle_model_access(screen: _Screen, step: Any, context: dict[str, Any]) -> None:
-    while True:
-        screen.print("  1. Use my own API key")
-        screen.print("  2. Sign in to snodo cloud, to get a prefilled setup and a free allowance")
-        answer = _ask("Choose [1]: ").strip()
-        if answer in ("", "1"):
-            outcome = _own_key_flow(screen)
-            if outcome == "back":
-                screen.print()
-                continue
-            return
-        if answer == "2":
-            outcome = _sign_in_flow(screen)
-            if outcome == "back":
-                screen.print()
-                continue
-            return
-        screen.print("Choose 1 or 2.")
-
-
-def _choose_provider(screen: _Screen) -> str:
-    try:
-        names = list(models_step.provider_choices())
-    except Exception:
-        names = []
-    if not names:
-        names = list(models_step.OFFERED_PROVIDERS)
-    if not names:
-        return ""
-    screen.print("  Providers:")
-    for number, name in enumerate(names, start=1):
-        screen.print(f"    {number}. {name}")
-    while True:
-        answer = _ask("Provider [1]: ").strip()
-        if not answer:
-            return names[0]
-        if answer in names:
-            return answer
-        if answer.isdigit():
-            index = int(answer)
-            if 1 <= index <= len(names):
-                return names[index - 1]
-        screen.print(f"Choose 1-{len(names)}.")
-
-
-def _hide_key(text: Any, key: str) -> str:
-    value = str(text or "")
-    return value.replace(key, "[redacted]") if key else value
-
-
-def _choice_name(choice: Any) -> str:
-    return str(choice.model or choice.id or "")
-
-
-def _choice_field_values(choice: Any) -> tuple[str, str, str]:
-    return (
-        str(choice.model or "").lower(),
-        str(choice.id or "").lower(),
-        str(choice.name or "").lower(),
+    start_model_access.handle_model_access(
+        screen, ask=_ask, read_secret=_read_secret,
     )
-
-
-def _choice_sort_key(choice: Any) -> tuple[bool, str]:
-    return (not bool(choice.tools), _choice_name(choice).lower())
-
-
-def _choice_marks(choice: Any) -> str:
-    marks = [] if choice.tools else ["no tools"]
-    if choice.free:
-        marks.append("free")
-    return f"  ({', '.join(marks)})" if marks else ""
-
-
-def _show_model_choices(screen: _Screen, choices: list[Any]) -> None:
-    for number, choice in enumerate(choices[:MODEL_PAGE_SIZE], start=1):
-        screen.print(f"    {number}. {_choice_name(choice)}{_choice_marks(choice)}")
-    remaining = len(choices) - MODEL_PAGE_SIZE
-    if remaining > 0:
-        screen.print(f"    ... and {remaining} more; type part of a name to narrow the list.")
-
-
-def _exact_model_choice(choices: list[Any], answer: str) -> Any | None:
-    wanted = answer.strip().lower()
-    if not wanted:
-        return None
-    for index in range(3):
-        for choice in choices:
-            if _choice_field_values(choice)[index] == wanted:
-                return choice
-    return None
-
-
-def _matching_model_choices(choices: list[Any], query: str) -> list[Any]:
-    wanted = query.strip().lower()
-    if not wanted:
-        return []
-    return [choice for choice in choices if any(wanted in value for value in _choice_field_values(choice))]
-
-
-def _choose_model(screen: _Screen, choices: tuple[Any, ...], *, question: str, default: str | None = None, typed_ok: bool = False) -> str:
-    ordered = sorted(choices, key=_choice_sort_key)
-    visible = list(ordered)
-    while True:
-        if visible:
-            _show_model_choices(screen, visible)
-        elif typed_ok:
-            screen.print("  Type a model name for this provider.")
-        if default:
-            answer = _ask(f"{question} [{default}]: ").strip()
-            if not answer:
-                return default
-        else:
-            answer = _ask(f"{question}: ").strip()
-            if not answer:
-                screen.print("Type a number or a model name.")
-                continue
-        if ordered and answer.isdigit():
-            index = int(answer)
-            shown = visible[:MODEL_PAGE_SIZE]
-            if 1 <= index <= len(shown):
-                return _choice_name(shown[index - 1])
-            screen.print(f"Choose 1-{len(shown)}.")
-            continue
-        if not ordered:
-            if typed_ok:
-                return answer
-            screen.print("No model list is available; type a model name.")
-            continue
-        exact = _exact_model_choice(ordered, answer)
-        if exact is not None:
-            return _choice_name(exact)
-        matched = _matching_model_choices(ordered, answer)
-        if matched:
-            visible = matched
-            continue
-        screen.print(f"No model contains {answer}. Type a number, a full name, or part of a name.")
-
-
-def _choose_role_models(screen: _Screen, choices: tuple[Any, ...]) -> tuple[str, str] | None:
-    screen.print(f"  {MODEL_BOTH_NOTE}")
-    coder = _choose_model(screen, choices, question="Model that writes the code", typed_ok=True)
-    if not coder:
-        return None
-    validator = _choose_model(screen, choices, question="Model that checks the work", default=coder, typed_ok=True)
-    return coder, validator
-
-
-def _own_key_flow(screen: _Screen) -> str | bool:
-    provider = _choose_provider(screen)
-    if not provider:
-        screen.print("No provider is available to choose from.")
-        return False
-    key = _read_secret(f"API key for {provider}: ")
-    if not key.strip():
-        return "back"
-    key = key.strip()
-    try:
-        result = models_step.use_own_key(provider, key)
-    except Exception as error:
-        screen.print(f"The key could not be stored: {_hide_key(error, key)}")
-        return False
-    if not result.ok:
-        message = result.message or "The key could not be stored."
-        screen.print(_hide_key(message, key))
-        return False
-
-    turn_set = bool(result.max_tool_turns_set)
-    announced_turn = TURN_LIMIT_LINE in str(result.message or "")
-    choices = tuple(result.models or ())
-    if not choices:
-        message = str(result.message or "")
-        if message:
-            screen.print(_hide_key(message, key))
-    chosen = _choose_role_models(screen, choices)
-    if chosen is None:
-        return False
-    coder, validator = chosen
-    try:
-        applied = models_step.use_own_key(provider, key, coder_model=coder, validator_model=validator)
-    except Exception as error:
-        screen.print(f"The chosen models could not be saved: {_hide_key(error, key)}")
-        return False
-    if not applied.ok:
-        message = applied.message
-        if message:
-            screen.print(_hide_key(message, key))
-        return False
-    turn_set = turn_set or bool(applied.max_tool_turns_set)
-    applied_message = str(applied.message or "")
-    if turn_set and not (announced_turn or TURN_LIMIT_LINE in applied_message):
-        screen.print(TURN_LIMIT_LINE)
-    screen.print(SHARED_ROLES_LINE)
-    return True
-
-
-def _sign_in_flow(screen: _Screen) -> str | bool:
-    def show_line(line: str) -> None:
-        text = str(line or "").rstrip("\r\n")
-        if text.strip():
-            screen.print(text)
-
-    try:
-        result = models_step.sign_in(on_line=show_line)
-    except Exception as error:
-        screen.print(f"Sign-in did not complete: {error}")
-        return False
-    message = result.message
-    if message:
-        screen.print(message)
-    if not result.ok:
-        if result.cancelled:
-            return "back"
-        return False
-
-    try:
-        preview = models_step.pull_starter_config()
-    except Exception as error:
-        screen.print(f"The cloud config 'starter' could not be fetched: {error}")
-        return True
-    if preview.no_starter:
-        screen.print(preview.message)
-        return True
-    if not preview.ok:
-        if preview.message:
-            screen.print(preview.message)
-        return True
-    if preview.unchanged:
-        if preview.message:
-            screen.print(preview.message)
-        try:
-            turn_set = bool(models_step.ensure_coder_turn_limit())
-        except Exception:
-            turn_set = False
-        if turn_set:
-            screen.print(TURN_LIMIT_LINE)
-        return True
-    if preview.needs_agreement:
-        _render_config_changes(screen, preview)
-        answer = _ask("Use the cloud config 'starter'? [y/N]: ").strip().lower()
-        if answer not in ("y", "yes"):
-            screen.print("Your config was left as it is.")
-            return True
-        try:
-            applied = models_step.pull_starter_config(agreed=True)
-        except Exception as error:
-            screen.print(f"The cloud config 'starter' could not be applied: {error}")
-            return True
-        applied_message = str(applied.message or "")
-        if applied_message:
-            screen.print(applied_message)
-        if applied.max_tool_turns_set and TURN_LIMIT_LINE not in applied_message:
-            screen.print(TURN_LIMIT_LINE)
-        return True
-    if preview.message:
-        screen.print(preview.message)
-    return True
-
-
-def _render_config_changes(screen: _Screen, preview: Any) -> None:
-    changes = tuple(preview.changes or ())
-    dropped = tuple(preview.dropped or ())
-    if changes:
-        screen.print("  The cloud config 'starter' would change:")
-        for change in changes:
-            text = change.text or change.path
-            if text:
-                screen.print(f"    {text}")
-    if dropped:
-        screen.print("  It would drop:")
-        for change in dropped:
-            text = change.text or change.path
-            if text:
-                screen.print(f"    {text}")
-    missing = tuple(preview.missing or ())
-    if missing:
-        screen.print("  It still needs keys: " + ", ".join(str(item) for item in missing))
 
 
 # ---------------------------------------------------------------------------

@@ -33,11 +33,10 @@ work.
    read that way is kept in one small local file, `start.json` in the snodo
    home. It holds the chosen project and when the models last answered. The
    file holds no secret and is never sent anywhere.
-3. **snodo works without snodo cloud.** A person can use their own API key, and
-   every step then works the same. Signing in does two things only: it lets
-   snodo pull a prefilled config, named `starter`, and it gives a free allowance
-   of model use, when the cloud offers one. The flow says this where it offers
-   the sign-in.
+3. **Every step works without an account at snodo.** A person can use free
+   models from a provider, with their own key, or their own API key, and every
+   step then works the same. snodo cloud is offered once, as an optional step
+   near the end, to follow runs there.
 4. **Starter projects ship inside snodo.** They are small open source tools.
    Creating one copies it into a new folder, makes it a git repository and
    makes the first commit. Nothing is downloaded.
@@ -75,7 +74,7 @@ People follow the list in the terminal, hand the work to their own agent, and
 see it in the dashboard. Most of what a step needs is checked against the real
 files, config and records. Only `start.json` adds local data, and it is small,
 secret-free and never sent. Existing commands, protocols, jobs and audit events
-keep their meaning. Signing in to snodo cloud, starter projects and the
+keep their meaning. Free models from a provider, starter projects and the
 trusted-repository question work as recorded above.
 
 ## Alternatives

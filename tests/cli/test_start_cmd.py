@@ -21,9 +21,7 @@ from snodo.start.models_step import (
     CheckResult,
     ModelChoice,
     OwnKeyResult,
-    PullResult,
     RoleCheck,
-    SignInResult,
 )
 from snodo.start.steps import STEP_TITLES, Step
 from snodo.start.starters import get_starter
@@ -71,9 +69,6 @@ class Flow:
         self.house_rules_sentence = "House rules are in place."
         self.set_up_test_commands: list[str | None] = []
         self.models_check_ok = True
-        self.sign_in_ok = True
-        self.no_starter = False
-        self.require_agreement = False
         self.turn_limit_set = True
         self.model_choices = (
             ModelChoice(
@@ -102,7 +97,6 @@ class Flow:
         self.secret_prompts: list[str] = []
         self.calls: list[tuple] = []
         self.trust_answers: list[bool] = []
-        self.pull_calls: list[bool] = []
 
         monkeypatch.setattr("sys.stdin.isatty", lambda: True)
         monkeypatch.setattr("sys.stdout.isatty", lambda: True)
@@ -113,8 +107,6 @@ class Flow:
         monkeypatch.setattr(models_step, "provider_choices", lambda home=None: ("anthropic", "openai"))
         monkeypatch.setattr(models_step, "use_own_key", self.use_own_key)
         monkeypatch.setattr(models_step, "check_models", self.check_models)
-        monkeypatch.setattr(models_step, "sign_in", self.sign_in)
-        monkeypatch.setattr(models_step, "pull_starter_config", self.pull_starter_config)
         monkeypatch.setattr(project_step, "choose_starter", self.choose_starter)
         monkeypatch.setattr(project_step, "choose_own_project", self.choose_own_project)
         monkeypatch.setattr(project_step, "describe_house_rules", self.describe_house_rules)
@@ -290,60 +282,6 @@ class Flow:
             ),
         )
 
-    def sign_in(self, on_line=None, *, no_browser: bool = False):
-        self.calls.append(("sign_in",))
-        if self.sign_in_ok:
-            self.model_access_done = True
-            return SignInResult(True, True, False, "Signed in to snodo cloud.")
-        return SignInResult(False, False, True, "Sign-in was cancelled.")
-
-    def pull_starter_config(self, *, agreed: bool = False):
-        self.pull_calls.append(agreed)
-        self.calls.append(("pull", agreed))
-        if self.no_starter:
-            return PullResult(
-                False,
-                False,
-                False,
-                False,
-                True,
-                False,
-                "The snodo cloud has no shared config named 'starter' yet; "
-                "you can use your own API key instead.",
-            )
-        if not agreed and self.require_agreement:
-            return PullResult(
-                True,
-                False,
-                False,
-                True,
-                False,
-                False,
-                "The cloud config 'starter' would change your config; "
-                "your agreement is needed before it replaces the file.",
-                changes=(SimpleNamespace(path="model", text="model: shared", kind="setting"),),
-            )
-        if agreed:
-            return PullResult(
-                True,
-                True,
-                False,
-                False,
-                False,
-                False,
-                "Your config now uses the cloud config 'starter'.",
-                max_tool_turns_set=self.turn_limit_set,
-            )
-        return PullResult(
-            True,
-            False,
-            True,
-            False,
-            False,
-            False,
-            "Your config already matches the cloud config 'starter'.",
-        )
-
     def choose_starter(self, starter_id, folder, *, home=None):
         self.calls.append(("choose_starter", starter_id, str(folder)))
         path = Path(folder).expanduser().resolve()
@@ -426,15 +364,15 @@ def test_full_run_from_nothing_to_handover(flow, capsys):
             start_command="claude",
         )
     ]
-    flow.inputs = ["", "", "sk-test-key", "1", "", "1", "", "y", ""]
+    flow.inputs = ["2", "", "sk-test-key", "1", "", "1", "", "y", ""]
 
     assert start_cmd.start_command() == 0
     out = capsys.readouterr().out
 
     assert "snodo runs on this computer. You do not need snodo cloud to use it." in out
     assert "Model access  step 1 of 6" in out
-    assert "1. Use my own API key" in out
-    assert "2. Sign in to snodo cloud, to get a prefilled setup and a free allowance" in out
+    assert "1. Free models, with your own free key from NVIDIA or OpenRouter" in out
+    assert "2. My own API key for another provider" in out
     assert "Provider [1]: " in flow.prompts
     assert flow.secret_prompts and "anthropic" in flow.secret_prompts[0]
     assert "sk-test-key" not in out
@@ -474,26 +412,9 @@ def test_full_run_from_nothing_to_handover(flow, capsys):
     assert [project.path for project in flow.serve_calls[0]["projects"]] == [flow.project_path]
 
 
-def test_full_run_with_sign_in_reaches_handover(flow, capsys):
-    flow.require_agreement = True
-    flow.inputs = ["2", "y", "1", "", "y"]
-
-    assert start_cmd.start_command() == 0
-    out = capsys.readouterr().out
-
-    assert "Signed in to snodo cloud." in out
-    assert "model: shared" in out
-    assert "Use the cloud config 'starter'? [y/N]: " in flow.prompts
-    assert "Your config now uses the cloud config 'starter'." in out
-    assert "Your agent  step 5 of 6" in out
-    assert "Watch it work  step 6 of 6" in out
-    assert flow.pull_calls == [False, True]
-    assert flow.serve_calls
-
-
 def run_own_key_choice(flow, answers, capsys):
     flow.project_ready_after_choose = False
-    flow.inputs = ["", "", "sk-test-key", *answers, "3", ""]
+    flow.inputs = ["2", "", "sk-test-key", *answers, "3", ""]
     assert start_cmd.start_command() == 1
     out = capsys.readouterr().out
     own_calls = [call for call in flow.calls if call[0] == "own_key"]
@@ -599,38 +520,13 @@ def test_own_key_never_shows_the_key_in_an_error(flow, monkeypatch, capsys):
         raise RuntimeError(f"could not save key {key}")
 
     monkeypatch.setattr(models_step, "use_own_key", failing_use_own_key)
-    flow.inputs = ["", "", secret]
+    flow.inputs = ["2", "", secret]
 
     assert start_cmd.start_command() == 1
     out = capsys.readouterr().out
 
     assert secret not in out
     assert "[redacted]" in out
-
-
-def test_sign_in_address_reaches_the_screen_before_sign_in_ends(
-    flow, monkeypatch, capsys,
-):
-    seen_during_sign_in = []
-
-    def streaming_sign_in(*, on_line=None, no_browser=False):
-        flow.calls.append(("sign_in",))
-        assert on_line is not None
-        on_line("Open https://sign-in.example.test/start and compare ABCD")
-        seen_during_sign_in.append(capsys.readouterr().out)
-        flow.model_access_done = True
-        return SignInResult(True, True, False, "Signed in to snodo cloud.")
-
-    flow.no_starter = True
-    flow.project_ready_after_choose = False
-    monkeypatch.setattr(models_step, "sign_in", streaming_sign_in)
-    flow.inputs = ["2", "3", ""]
-
-    assert start_cmd.start_command() == 1
-    capsys.readouterr()
-
-    assert "https://sign-in.example.test/start" in seen_during_sign_in[0]
-    assert "ABCD" in seen_during_sign_in[0]
 
 
 def test_models_step_shows_recon_in_plain_words(flow, monkeypatch, capsys):
@@ -657,22 +553,6 @@ def test_models_step_shows_recon_in_plain_words(flow, monkeypatch, capsys):
 
     assert "looks around the code" in out
     assert "recon" not in out
-
-
-def test_no_starter_config_names_own_key_way(flow, capsys):
-    flow.no_starter = True
-    flow.models_check_ok = False
-    flow.inputs = ["2"]
-
-    assert start_cmd.start_command() == 1
-    out = capsys.readouterr().out
-
-    assert "no shared config named 'starter' yet" in out
-    assert "own API key" in out
-    assert "The models have not answered a check yet." in out
-    assert "snodo models --check" in out
-    assert "`snodo start` carries on from there." in out
-    assert flow.trust_answers == []
 
 
 def test_missing_git_name_and_second_start_carries_on(flow, capsys):
