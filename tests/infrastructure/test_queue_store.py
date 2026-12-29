@@ -3,6 +3,8 @@
 import json
 import os
 import re
+import shutil
+import subprocess
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -170,3 +172,116 @@ def test_cross_queue_move_defaults_to_back_and_positions_validate(tmp_path):
     assert store.list_queues() == {"default": ["a", "c"], "other": ["b"]}
     with pytest.raises(QueueError, match="Position plan is not in queue"):
         store.move("a", queue="other", before="absent")
+
+
+def _git(path: Path, *args: str) -> str:
+    return subprocess.check_output(["git", "-C", str(path), *args], text=True).strip()
+
+
+def _git_repository(path: Path) -> Path:
+    _git(path, "init", "-b", "main")
+    _git(path, "config", "user.email", "test@example.com")
+    _git(path, "config", "user.name", "Test")
+    (path / "file").write_text("base")
+    _git(path, "add", "file")
+    _git(path, "commit", "-m", "base")
+    return path
+
+
+def _branch_with_commit(repo: Path, branch: str) -> None:
+    _git(repo, "checkout", "-b", branch)
+    (repo / "file").write_text(f"work on {branch}")
+    _git(repo, "commit", "-am", f"work on {branch}")
+    _git(repo, "checkout", "main")
+
+
+def _completed_plan_with_integration(
+    root: Path, name: str, branch: str | None, base_branch: str | None = "main"
+) -> None:
+    plan_dir = _plan(
+        root, name, ["1.1_task"], {"1.1_task": {"status": "completed"}}
+    )
+    status_path = plan_dir / "status.json"
+    status = json.loads(status_path.read_text())
+    integration = {}
+    if branch:
+        integration["branch"] = branch
+    if base_branch is not None:
+        integration["base_branch"] = base_branch
+    status["integration"] = integration
+    status_path.write_text(json.dumps(status))
+
+
+def test_completed_plan_stays_when_integration_branch_is_undelivered(tmp_path):
+    repo = _git_repository(tmp_path)
+    _branch_with_commit(repo, "plan/pending/integration")
+    _completed_plan_with_integration(repo, "pending", "plan/pending/integration")
+    store = QueueStore(repo)
+    store.add("pending")
+    assert store.list_queues()["default"] == ["pending"]
+
+
+def test_undelivered_completed_plan_stays_first_in_queue(tmp_path):
+    repo = _git_repository(tmp_path)
+    _branch_with_commit(repo, "plan/first/integration")
+    _completed_plan_with_integration(repo, "first", "plan/first/integration")
+    _plan(repo, "second", ["1.1_next"])
+    store = QueueStore(repo)
+    store.add("first")
+    store.add("second")
+    assert store.list_queues()["default"] == ["first", "second"]
+
+
+def test_completed_plan_is_removed_when_branch_is_in_base_branch(tmp_path):
+    repo = _git_repository(tmp_path)
+    _branch_with_commit(repo, "plan/merged/integration")
+    _git(repo, "branch", "side")
+    _git(repo, "merge", "--no-ff", "plan/merged/integration", "-m", "merge")
+    _git(repo, "checkout", "side")
+    _completed_plan_with_integration(repo, "merged", "plan/merged/integration")
+    store = QueueStore(repo)
+    store.add("merged")
+    assert store.list_queues()["default"] == []
+
+
+def test_completed_plan_is_removed_when_origin_matches_branch(tmp_path):
+    repo = _git_repository(tmp_path)
+    _branch_with_commit(repo, "plan/pushed/integration")
+    tip = _git(repo, "rev-parse", "plan/pushed/integration")
+    _git(repo, "update-ref", "refs/remotes/origin/plan/pushed/integration", tip)
+    _completed_plan_with_integration(repo, "pushed", "plan/pushed/integration")
+    store = QueueStore(repo)
+    store.add("pushed")
+    assert store.list_queues()["default"] == []
+
+
+def test_completed_plan_without_recorded_base_uses_current_commit(tmp_path):
+    repo = _git_repository(tmp_path)
+    _branch_with_commit(repo, "plan/merged/integration")
+    _git(repo, "merge", "--no-ff", "plan/merged/integration", "-m", "merge")
+    _completed_plan_with_integration(
+        repo, "merged", "plan/merged/integration", base_branch=None
+    )
+    store = QueueStore(repo)
+    store.add("merged")
+    assert store.list_queues()["default"] == []
+
+
+def test_completed_plan_without_or_missing_branch_is_removed(tmp_path):
+    repo = _git_repository(tmp_path)
+    _completed_plan_with_integration(repo, "no-branch", None)
+    _completed_plan_with_integration(repo, "gone", "plan/gone/integration")
+    store = QueueStore(repo)
+    store.add("no-branch")
+    store.add("gone")
+    assert store.list_queues()["default"] == []
+
+
+def test_completed_plan_is_removed_when_git_cannot_be_read(tmp_path):
+    repo = _git_repository(tmp_path)
+    _branch_with_commit(repo, "plan/pending/integration")
+    _completed_plan_with_integration(repo, "pending", "plan/pending/integration")
+    store = QueueStore(repo)
+    store.add("pending")
+    shutil.rmtree(repo / ".git")
+    assert store.list_queues()["default"] == []

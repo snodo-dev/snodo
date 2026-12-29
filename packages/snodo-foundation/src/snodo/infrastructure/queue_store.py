@@ -207,12 +207,23 @@ class QueueStore:
         data["queues"]["default"].extend(name for _, name in sorted(candidates))
 
     def _prune_completed(self, data: dict) -> bool:
+        completed = {
+            plan
+            for plans in data["queues"].values()
+            for plan in plans
+            if (self.snodo_dir / "plans" / plan).is_dir()
+            and self._is_complete(self.snodo_dir / "plans" / plan)
+        }
+        if completed:
+            from snodo.infrastructure.plan_branch_delivery import plans_with_undelivered_work
+            undelivered = plans_with_undelivered_work(self.project_root, completed)
+        else:
+            undelivered = set()
         changed = False
         for plans in data["queues"].values():
             remaining = []
             for plan in plans:
-                plan_dir = self.snodo_dir / "plans" / plan
-                if plan_dir.is_dir() and self._is_complete(plan_dir):
+                if plan in completed and plan not in undelivered:
                     changed = True
                 else:
                     remaining.append(plan)
