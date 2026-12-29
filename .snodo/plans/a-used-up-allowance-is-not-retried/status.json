@@ -7,7 +7,7 @@
       "spec_hash": "0cac739491dfeae3"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "10bbc2e022e03b8c"
@@ -15,7 +15,7 @@
   },
   "integration": {
     "branch": "plan/a-used-up-allowance-is-not-retried/integration",
-    "base_sha": "eca71f1ad67199fb015596d13b1a318450a2a8d0",
+    "base_sha": "d3fb36781e48e23dca85dc8762ce4c09b800260a",
     "base_branch": "main"
   }
 }
