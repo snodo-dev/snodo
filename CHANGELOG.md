@@ -22,8 +22,13 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - The starter tool dotgap reads values over several lines and never prints a piece of one; the starter tool mdtrail no longer reports good links to code lines, HTML anchors, other schemes and paths from the project's top as dead. Fixes #2450, #2452.
 - Six links between the documents that did not work on GitHub are fixed. Fixes #2451, #2453.
 - A validator no longer repeats a call when a free allowance is used up, goes on with the next configured model if there is one, and otherwise shows the provider's message with the renewal time. Fixes #2448, #2449.
-- `snodo start` leads a new person from nothing to a first real task that was checked and merged, with their own API key or with a sign-in to snodo cloud, and carries on where it stopped; snodo cloud is not needed. Fixes #2435, #2437, #2438, #2440, #2441, #2442, #2443, #2445, #2446, #2447.
-- The `snodo start` guide also works with a local model that needs no key, with a coder that signs in by itself and in a cloned project, and lets the person choose the models. Fixes #2454, #2455, #2456, #2457, #2458, #2459, #2460, #2461.
+- `snodo start` takes a new person from nothing to a project that is ready, connects their agent, says what to tell it, and opens the dashboard with the work and the house rules. It works with their own key, with a local model that needs no key and with a coder that signs in by itself, and in a cloned project, and carries on where it stopped; no account at snodo is needed. Fixes #2435, #2437, #2438, #2440, #2441, #2442, #2443, #2445, #2446, #2447, #2454, #2455, #2456, #2457, #2458, #2459, #2460, #2461, #2468, #2475, #2476, #2477, #2478, #2479, #2480, #2481, #2492, #2493, #2496.
+- `snodo start` offers free models from NVIDIA or OpenRouter with the person's own free key, or any other own API key, lets the person choose the models, and offers snodo cloud once near the end as an optional step. Fixes #2491, #2494, #2495.
+- A check's message no longer quotes a criterion because of an unrelated number, such as an exit code. Fixes #2467.
+- `snodo install` and the `snodo start` guide leave an agent's config alone when it cannot be read, name it, and connect the other agents, instead of one broken config stopping them all. Fixes #2497.
+- `snodo cloud login` uses a pasted code by itself on a machine without a browser. Fixes #2488.
+- `snodo config add` asks for an API key without showing it when no key is given on the command line. Fixes #2490.
+- `snodo config pull` says before the question which keys cannot be read on this computer, and keeps a key the person has added. Fixes #2487, #2489.
 - Two small open source tools ship as starter projects: `dotgap` and `mdtrail`, and a starter project can be created from them. Fixes #2434, #2436, #2439.
 - `snodo init` says at once when git has no name or the project has no first commit. Fixes #2444.
 - A task that cannot start is recorded as errored with its reason, locally and in the cloud. Fixes #2432, #2433.
