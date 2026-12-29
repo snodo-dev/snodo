@@ -135,6 +135,138 @@ gate_acquire_slot() {
   done
 }
 
+# --- old gate copies ---------------------------------------------------------
+#
+# Each worktree gates in its own checkout under GATE_ROOT ($GATE_ROOT/$GATE_NAME).
+# The checkout and its .venv are only a copy: the next run for the same worktree
+# makes it again. Nothing removed them before, so every ticket left a copy behind
+# until the disk filled. A gate marks its own copy in .git when it starts, then
+# reaps marked siblings that are old enough to be abandoned. Failures here are
+# swallowed: housekeeping must never stop or fail the gate.
+
+GATE_MARK_NAME="gate-last-used"
+GATE_COPY_OLD_SECONDS=$((24 * 60 * 60))
+GATE_COPY_IDLE_SECONDS=$((2 * 60 * 60))
+GATE_MIN_FREE_KIB=$((10 * 1024 * 1024))
+
+gate_progress() {
+  { printf '%s\n' "$*" >&3; } 2>/dev/null || true
+}
+
+gate_read_mark() {
+  local folder="$1" marker="$1/.git/$GATE_MARK_NAME" stamp
+  [ -f "$marker" ] && [ ! -L "$marker" ] || return 1
+  stamp=$(cat "$marker" 2>/dev/null) || return 1
+  case "$stamp" in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+  printf '%s\n' "$stamp"
+}
+
+gate_free_kib() {
+  local dir="$1" out
+  out=$(df -Pk "$dir" 2>/dev/null | awk '$4 ~ /^[0-9]+$/ { print $4; exit }') || return 1
+  case "$out" in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+  printf '%s\n' "$out"
+}
+
+gate_free_label() {
+  local kib="$1"
+  if ! [[ "$kib" =~ ^[0-9]+$ ]]; then
+    printf 'unknown space'
+  elif [ "$kib" -ge 1048576 ]; then
+    printf '%s.%s GB' "$((kib / 1048576))" "$(((kib % 1048576) * 10 / 1048576))"
+  else
+    printf '%s MB' "$((kib / 1024))"
+  fi
+}
+
+# Remove old marked copies next to the current one. Runs only when the gate is
+# in its own copy directly under GATE_ROOT (not in a local checkout), and always
+# returns 0 so a cleanup failure cannot stop the checks.
+gate_clean_copies() {
+  local root="${GATE_ROOT:-}"
+  [ -n "$root" ] || return 0
+  [ -d "$root" ] || return 0
+  local root_abs own_abs now
+  root_abs=$(cd "$root" 2>/dev/null && pwd -P) || return 0
+  own_abs=$(pwd -P) || return 0
+  [ "$own_abs" != "$root_abs" ] || return 0
+  [ "$(dirname "$own_abs")" = "$root_abs" ] || return 0
+  [ -d "$own_abs/.git" ] || return 0
+  now=$(date +%s 2>/dev/null) || return 0
+  case "$now" in
+    ''|*[!0-9]*) return 0 ;;
+  esac
+
+  # Mark this copy as in use. Its own folder is never a removal candidate.
+  { printf '%s\n' "$now" > "$own_abs/.git/$GATE_MARK_NAME"; } 2>/dev/null || true
+
+  local -a paths=() marks=()
+  local entry base stamp
+  for entry in "$root_abs"/*; do
+    [ -e "$entry" ] || continue
+    [ -L "$entry" ] && continue
+    [ -d "$entry" ] || continue
+    base=${entry##*/}
+    case "$base" in .*) continue ;; esac
+    [ "$entry" = "$own_abs" ] && continue
+    stamp=$(gate_read_mark "$entry") || continue
+    paths+=("$entry")
+    marks+=("$stamp")
+  done
+
+  # Oldest first: smaller timestamp means last used longer ago.
+  local count=${#paths[@]} i j tmp
+  for ((i = 0; i < count; i++)); do
+    for ((j = i + 1; j < count; j++)); do
+      if [ "${marks[$j]}" -lt "${marks[$i]}" ]; then
+        tmp="${marks[$i]}"; marks[$i]="${marks[$j]}"; marks[$j]="$tmp"
+        tmp="${paths[$i]}"; paths[$i]="${paths[$j]}"; paths[$j]="$tmp"
+      fi
+    done
+  done
+
+  local removed=0
+  local -a remaining_paths=() remaining_marks=()
+  for ((i = 0; i < count; i++)); do
+    if [ "$((now - ${marks[$i]}))" -gt "$GATE_COPY_OLD_SECONDS" ]; then
+      if rm -rf -- "${paths[$i]}" 2>/dev/null; then
+        removed=$((removed + 1))
+        continue
+      fi
+    fi
+    remaining_paths+=("${paths[$i]}")
+    remaining_marks+=("${marks[$i]}")
+  done
+
+  local free_kib=""
+  free_kib=$(gate_free_kib "$root_abs") || free_kib=""
+  if [ -n "$free_kib" ] && [ "$free_kib" -lt "$GATE_MIN_FREE_KIB" ]; then
+    local remaining_count=${#remaining_paths[@]}
+    for ((i = 0; i < remaining_count; i++)); do
+      if [ "$((now - ${remaining_marks[$i]}))" -le "$GATE_COPY_IDLE_SECONDS" ]; then
+        break
+      fi
+      if rm -rf -- "${remaining_paths[$i]}" 2>/dev/null; then
+        removed=$((removed + 1))
+      fi
+      free_kib=$(gate_free_kib "$root_abs") || free_kib=""
+      if [ -z "$free_kib" ] || [ "$free_kib" -ge "$GATE_MIN_FREE_KIB" ]; then
+        break
+      fi
+    done
+  fi
+
+  if [ "$removed" -gt 0 ]; then
+    free_kib=$(gate_free_kib "$root_abs") || free_kib=""
+    gate_progress "Gate: removed $removed old gate folders; $(gate_free_label "$free_kib") free."
+  fi
+  return 0
+}
+
 # Print every descendant of *parent*, deepest first.
 gate_descendants() {
   local parent="$1" child
@@ -186,6 +318,7 @@ gate_supervise() {
   exec 3>&2
   printf 'Gate: acquiring a slot.\n' >&3
   gate_acquire_slot || return $?
+  gate_clean_copies || true
   # Every tool must see a pipe rather than the terminal, or its output
   # changes -- that is what the `| cat` below is for. The connection's own
   # output post-processing must be back on: `ssh -tt` copies the operator's
