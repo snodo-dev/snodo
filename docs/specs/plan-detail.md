@@ -79,10 +79,13 @@ still marked running keeps a null end in every later detail.
 
 `delivery` is computed from
 `snodo.infrastructure.plan_branch_delivery`. It is `in_main` when the plan's
-integration branch ref is contained in the repository's current HEAD,
-`no_branch` when the ref does not exist, and `not_in_main` otherwise. It is
-evaluated whenever a detail is built, so a stored row changes only when
-another detail is emitted after the merge.
+integration branch ref is contained in the repository's current HEAD and the
+plan's `status.json` either lists no tasks or lists at least one task whose
+status is `completed`. It is `not_in_main` when the ref is not contained in
+HEAD, or when it is contained in HEAD while `status.json` lists tasks and none
+is `completed`. It is `no_branch` when the ref does not exist. It is evaluated
+whenever a detail is built, so a stored row changes only when another detail is
+emitted after the merge.
 
 ## Excluded content and redaction
 

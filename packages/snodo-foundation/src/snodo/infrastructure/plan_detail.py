@@ -116,7 +116,9 @@ def _build_plan_detail(project_path: str | Path, plan_name: str, now_reader=None
     if integration["branch"]:
         try:
             with open_repo(str(project)) as repo:
-                delivery = _status_for_branch(integration["branch"], _existing_refs(repo), _merged_refs(repo))
+                delivery = _status_for_branch(
+                    integration["branch"], _existing_refs(repo), _merged_refs(repo), raw_tasks,
+                )
         except Exception:
             delivery = NO_BRANCH
 

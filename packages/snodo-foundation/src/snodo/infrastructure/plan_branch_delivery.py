@@ -29,7 +29,27 @@ def _merged_refs(repo) -> set[str]:
     return set(output.splitlines()) if output else set()
 
 
-def _status_for_branch(branch: object, refs: set[str], merged: set[str]) -> str:
+def _entry_status(entry: object):
+    if isinstance(entry, dict):
+        return entry.get("status")
+    return entry
+
+
+def _has_tasks_without_completed(tasks: object) -> bool:
+    if isinstance(tasks, dict):
+        entries = list(tasks.values())
+    elif isinstance(tasks, list):
+        entries = tasks
+    else:
+        return False
+    if not entries:
+        return False
+    return not any(_entry_status(entry) == "completed" for entry in entries)
+
+
+def _status_for_branch(
+    branch: object, refs: set[str], merged: set[str], tasks: object = None,
+) -> str:
     if not isinstance(branch, str) or not branch:
         return NO_BRANCH
     local_ref = f"refs/heads/{branch}"
@@ -40,21 +60,38 @@ def _status_for_branch(branch: object, refs: set[str], merged: set[str]) -> str:
         branch_ref = remote_ref
     else:
         return NO_BRANCH
-    return IN_MAIN if branch_ref in merged else NOT_IN_MAIN
+    if branch_ref not in merged:
+        return NOT_IN_MAIN
+    if _has_tasks_without_completed(tasks):
+        return NOT_IN_MAIN
+    return IN_MAIN
+
+
+def _plan_status(plans_path: Path, plan_name: str) -> dict:
+    try:
+        with (plans_path / plan_name / "status.json").open(encoding="utf-8") as status_file:
+            data = json.load(status_file)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _branch_from_status(status: dict):
+    integration = status.get("integration")
+    return integration.get("branch") if isinstance(integration, dict) else None
 
 
 def _plan_branch(plans_path: Path, plan_name: str):
-    try:
-        with (plans_path / plan_name / "status.json").open(encoding="utf-8") as status_file:
-            return json.load(status_file).get("integration", {}).get("branch")
-    except Exception:
-        return None
+    return _branch_from_status(_plan_status(plans_path, plan_name))
 
 
 def _plan_delivery(repo, plans_path: Path, plan_name: str) -> str:
     """Determine whether a plan's integration tip is contained in HEAD."""
     try:
-        return _status_for_branch(_plan_branch(plans_path, plan_name), _existing_refs(repo), _merged_refs(repo))
+        status = _plan_status(plans_path, plan_name)
+        return _status_for_branch(
+            _branch_from_status(status), _existing_refs(repo), _merged_refs(repo), status.get("tasks"),
+        )
     except Exception:
         return NO_BRANCH
 
@@ -75,12 +112,15 @@ def plans_delivery(project_path) -> Dict[str, str]:
         plan_names = sorted(path.name for path in plans_path.iterdir() if path.is_dir())
     except OSError:
         return {}
+    statuses = {name: _plan_status(plans_path, name) for name in plan_names}
     try:
         with open_repo(str(project_path)) as repo:
             refs = _existing_refs(repo)
             merged = _merged_refs(repo)
             return {
-                name: _status_for_branch(_plan_branch(plans_path, name), refs, merged)
+                name: _status_for_branch(
+                    _branch_from_status(statuses[name]), refs, merged, statuses[name].get("tasks"),
+                )
                 for name in plan_names
             }
     except Exception:

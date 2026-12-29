@@ -30,7 +30,7 @@ def test_complete_plan(tmp_path):
                     "commit", "--allow-empty", "-qm", "initial"], check=True)
     subprocess.run(["git", "-C", str(tmp_path), "branch", "integration"], check=True)
     (directory / "status.json").write_text(json.dumps({
-        "tasks": {"a": "done", "b": {"status": "running"}},
+        "tasks": {"a": "completed", "b": {"status": "running"}},
         "integration": {"branch": "integration", "base_branch": "main", "base_sha": "abc"},
     }))
     assert build_plan_detail(tmp_path, "example") == {
@@ -41,7 +41,7 @@ def test_complete_plan(tmp_path):
         "integration": {"branch": "integration", "base_branch": "main", "base_sha": "abc"},
         "waves": [{"id": 1, "depends_on": [], "tasks": ["a", "b"]},
                   {"id": 2, "depends_on": [1], "tasks": ["c"]}],
-        "tasks": {"a": {"status": "done", "wave": 1, "runs": []}, "b": {"status": "running", "wave": 1, "runs": []},
+        "tasks": {"a": {"status": "completed", "wave": 1, "runs": []}, "b": {"status": "running", "wave": 1, "runs": []},
                   "c": {"status": "pending", "wave": 2, "runs": []}},
     }
 
