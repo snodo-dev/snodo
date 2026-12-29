@@ -31,13 +31,13 @@
       "spec_hash": "001f8fe62c79b36e"
     },
     "3.1_answers_while_it_runs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e4d885b3721b0725"
     },
     "3.2_answers_when_it_ends": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "4cf20d8dfe0e8541"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/recon-progress-and-answers/integration",
-    "base_sha": "5fb3db8cf9d3af43f655f04b7cb5a2b3ba84f5a1",
+    "base_sha": "9cabb71af77c6df2385795ebeae451446802bef0",
     "base_branch": "main"
   }
 }
