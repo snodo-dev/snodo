@@ -34,6 +34,7 @@ from snodo.validators.context import ValidatorContext
 from snodo.validators.verdict_cache import compute_verdict_question, question_key
 from snodo.validators.verdict_reuse import reused_result
 from snodo.validators.read_set import OBSERVABLE_TOOLS, replay_read_set
+from snodo.validators.plugin_tool_support import is_declared_tool
 from snodo.validators import reasoning_effort
 from snodo.validators.attempt_retry import (
     LLM_JUDGE_TYPES, configure_validator_fallback, retry_once,
@@ -973,15 +974,36 @@ def run_validators(
                 if result is not None:
                     v_obj = next((v for v in validators if v.validator_id == vid), None)
                     missing_access = getattr(result, "tool_access_missing", None)
-                    if (
+                    tool_access_enabled = (
                         v_obj is not None
                         and getattr(v_obj, "check_tool_access", False)
                         and isinstance(missing_access, dict)
+                    )
+                    capability = (
+                        missing_access.get("capability")
+                        if tool_access_enabled else None
+                    )
+                    declared_capability = bool(
+                        capability
+                        and is_declared_tool(capability, getattr(v_obj, "tools", None))
+                    )
+                    if declared_capability and missing_access.get("criterion"):
+                        logger.warning(
+                            "Validator %s reported missing capability '%s', but it "
+                            "is one of its declared tools (%s); report ignored, "
+                            "verdict kept as '%s'.",
+                            v_obj.validator_id,
+                            capability,
+                            ", ".join(v_obj.tools or []) or "(none)",
+                            result.severity,
+                        )
+                    if (
+                        tool_access_enabled
                         and missing_access.get("criterion")
-                        and missing_access.get("capability")
+                        and capability
+                        and not declared_capability
                     ):
                         criterion = missing_access["criterion"]
-                        capability = missing_access["capability"]
                         result = ValidatorResult(
                             validator_id=result.validator_id,
                             severity="blocker",
@@ -999,8 +1021,8 @@ def run_validators(
                             model=getattr(result, "model", None),
                         )
                     tool_access_refusal = (
-                        isinstance(missing_access, dict)
-                        and getattr(v_obj, "check_tool_access", False)
+                        tool_access_enabled
+                        and not declared_capability
                         and result.severity == "blocker"
                     )
                     is_recovery = (getattr(task, "depth", 0) > 0 or bool(getattr(task, "prior_failures", None)))
