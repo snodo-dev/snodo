@@ -15,11 +15,11 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from snodo.start.memory import StartMemory, load_start, save_start
+from snodo.start.memory import load_start, save_start
 from snodo.start.run_diff import Diff, _read_diff, _strip_known_root
 
 __all__ = [
@@ -798,13 +798,7 @@ def start_first_task(
     except (OSError, RuntimeError):
         remembered_project = str(project_path)
     save_start(
-        StartMemory(
-            project=remembered_project,
-            starter=memory.starter,
-            job=job_id,
-            models_checked_at=memory.models_checked_at,
-            models_fingerprint=memory.models_fingerprint,
-        ),
+        replace(memory, project=remembered_project, job=job_id),
         _home(home),
     )
     return StartResult(started=True, job_id=job_id)

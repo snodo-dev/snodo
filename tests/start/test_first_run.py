@@ -11,7 +11,8 @@ from snodo.start.first_run import (
     first_run_progress,
     start_first_task,
 )
-from snodo.start.memory import StartMemory, load_start, save_start
+from snodo.start.memory import StartMemory, load_start, protocol_fingerprint, save_start
+from snodo.start.steps import read_steps
 
 
 @pytest.fixture
@@ -565,6 +566,96 @@ def test_refused_second_start_and_memory_is_kept(env, tmp_path, monkeypatch):
     assert second.job_id == "j_newjob123456"
     assert "still running" in second.reason
     assert len(calls) == 1
+
+
+def test_start_keeps_trust_answer_starter_and_model_check(env, tmp_path, monkeypatch):
+    repo = make_project(tmp_path)
+    trusted = str(repo.resolve())
+    save_start(
+        StartMemory(
+            project=trusted,
+            starter="dotgap",
+            job=None,
+            models_checked_at=123.5,
+            models_fingerprint="abc123",
+            trusted_project=trusted,
+            trusted_fingerprint="trust-fingerprint",
+        )
+    )
+    monkeypatch.setattr(
+        "snodo.jobs.JobManager.submit",
+        lambda self, task_args: "j_newjob123456",
+    )
+
+    result = start_first_task(repo, "Add the first feature")
+
+    assert result.started is True
+    memory = load_start()
+    assert memory.project == trusted
+    assert memory.job == "j_newjob123456"
+    assert memory.starter == "dotgap"
+    assert memory.models_checked_at == 123.5
+    assert memory.models_fingerprint == "abc123"
+    assert memory.trusted_project == trusted
+    assert memory.trusted_fingerprint == "trust-fingerprint"
+
+
+def test_house_rules_of_cloned_project_stays_done_after_first_start(env, tmp_path, monkeypatch):
+    repo = make_repo(tmp_path / "cloned")
+    snodo_dir = repo / ".snodo"
+    snodo_dir.mkdir()
+    (snodo_dir / "protocol.yml").write_text(
+        "protocol_id: solo\ninitial_mode: producer\n", encoding="utf-8"
+    )
+    assert not (snodo_dir / "state.json").exists()
+    save_start(
+        StartMemory(
+            project=str(repo.resolve()),
+            trusted_project=str(repo.resolve()),
+            trusted_fingerprint=protocol_fingerprint(repo),
+        )
+    )
+    monkeypatch.setattr(
+        "snodo.jobs.JobManager.submit",
+        lambda self, task_args: "j_newjob123456",
+    )
+
+    result = start_first_task(repo, "Add the first feature")
+
+    assert result.started is True
+    rules = next(item for item in read_steps() if item.id == "house_rules")
+    assert rules.done is True
+
+
+def test_trust_answer_for_another_project_does_not_count(env, tmp_path, monkeypatch):
+    first = make_project(tmp_path / "first")
+    second = make_project(tmp_path / "second")
+    for name in ("protocol.yml", "state.json"):
+        (second / ".snodo" / name).unlink()
+    (second / ".snodo" / "protocol.yml").write_text(
+        "protocol_id: solo\ninitial_mode: producer\n", encoding="utf-8"
+    )
+    trusted = str(first.resolve())
+    save_start(
+        StartMemory(
+            project=trusted,
+            trusted_project=trusted,
+            trusted_fingerprint=protocol_fingerprint(first),
+        )
+    )
+    monkeypatch.setattr(
+        "snodo.jobs.JobManager.submit",
+        lambda self, task_args: "j_newjob123456",
+    )
+
+    result = start_first_task(second, "Add the first feature")
+
+    assert result.started is True
+    memory = load_start()
+    assert memory.project == str(second.resolve())
+    assert memory.trusted_project == trusted
+    rules = next(item for item in read_steps() if item.id == "house_rules")
+    assert rules.done is False
 
 
 def test_start_refuses_folder_that_is_not_a_project(env, tmp_path):
