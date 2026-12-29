@@ -1,0 +1,15 @@
+intent: When a run cannot start, its reason is recorded and reaches the cloud, and
+  its job is shown as ended.
+name: a-failed-start-says-why
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_record_why_a_start_failed
+  - 1.2_a_finished_job_reports_its_end
+  - 1.3_authorize_in_a_cloned_project
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog

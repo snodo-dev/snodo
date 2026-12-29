@@ -1,0 +1,33 @@
+{
+  "tasks": {
+    "1.1_record_why_a_start_failed": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a1883d472b724c5f"
+    },
+    "1.2_a_finished_job_reports_its_end": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ff78bdaa5526cf44"
+    },
+    "1.3_authorize_in_a_cloned_project": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2152abf0094d62bb"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "96d76711a7bc5bcd"
+    }
+  },
+  "integration": {
+    "branch": "plan/a-failed-start-says-why/integration",
+    "base_sha": "c2290db0d0f6ab92b5057b10187350c042f8332e",
+    "base_branch": "main"
+  }
+}
