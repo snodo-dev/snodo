@@ -7,19 +7,19 @@
       "spec_hash": "cb0181702c098ce3"
     },
     "2.1_commands_create_missing_keys": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "9618a8e578f81121"
     },
     "2.2_init_says_what_it_kept": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "849edeb7f11669d3"
     },
     "2.3_record_the_decision": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1f17e76d14d8b8f9"
@@ -33,7 +33,7 @@
   },
   "integration": {
     "branch": "plan/machine-keys-on-first-use/integration",
-    "base_sha": "45ddffacbd01251aac64c2186dfc7b602efd0430",
+    "base_sha": "4df5a7b6cac240f73ad91683f56a86842b3c60b3",
     "base_branch": "main"
   }
 }
