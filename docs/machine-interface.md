@@ -382,7 +382,7 @@ always an array and may be empty.
 | `history` | object \| null | delivery and gate history summaries |
 | `notes` | array | explanations of unavailable data or omitted details |
 
-### `snodo logs <id> --json`
+### `snodo logs <id>`: JSON
 
 Schema: `snodo.logs.v1`
 
