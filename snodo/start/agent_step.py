@@ -66,41 +66,6 @@ class Agent:
     config_path: Path
     start_command: str | None = None
 
-    @property
-    def connected(self) -> bool:
-        """Whether this agent already has an entry for this project."""
-        return self.has_entry
-
-    @property
-    def connected_before(self) -> bool:
-        """Alias for :attr:`connected`."""
-        return self.has_entry
-
-    @property
-    def entry_for_project(self) -> bool:
-        """Alias for :attr:`has_entry`."""
-        return self.has_entry
-
-    @property
-    def has_project_entry(self) -> bool:
-        """Alias for :attr:`has_entry`."""
-        return self.has_entry
-
-    @property
-    def is_connected(self) -> bool:
-        """Alias for :attr:`connected`."""
-        return self.has_entry
-
-    @property
-    def path(self) -> str:
-        """The agent's config path as plain text."""
-        return str(self.config_path)
-
-    @property
-    def command(self) -> str | None:
-        """The terminal command that starts this agent, when available."""
-        return self.start_command
-
 
 @dataclass(frozen=True)
 class AgentConnection:
@@ -114,53 +79,9 @@ class AgentConnection:
     start_command: str | None = None
 
     @property
-    def already_connected(self) -> bool:
-        """Whether the agent already had this project's entry before."""
-        return self.connected_before
-
-    @property
-    def was_connected(self) -> bool:
-        """Alias for :attr:`connected_before`."""
-        return self.connected_before
-
-    @property
-    def existing(self) -> bool:
-        """Alias for :attr:`connected_before`."""
-        return self.connected_before
-
-    @property
-    def skipped(self) -> bool:
-        """Whether the config could not be read and was left alone."""
-        return self.left_alone
-
-    @property
     def needs_restart(self) -> bool:
         """Whether the agent must be started again to see the entry."""
         return self.connected or self.connected_before
-
-    @property
-    def restart(self) -> bool:
-        """Alias for :attr:`needs_restart`."""
-        return self.needs_restart
-
-    @property
-    def path(self) -> str:
-        """The agent's config path as plain text."""
-        return str(self.config_path)
-
-    @property
-    def status(self) -> str:
-        """A short machine word for what happened to this agent."""
-        if self.connected:
-            return "connected"
-        if self.connected_before:
-            return "connected_before"
-        return "left_alone"
-
-    @property
-    def command(self) -> str | None:
-        """The terminal command that starts this agent, when available."""
-        return self.start_command
 
 
 @dataclass(frozen=True)
@@ -169,36 +90,6 @@ class ConnectResult:
 
     agents: tuple[AgentConnection, ...] = ()
     restart: tuple[str, ...] = ()
-
-    @property
-    def connections(self) -> tuple[AgentConnection, ...]:
-        """Alias for :attr:`agents`."""
-        return self.agents
-
-    @property
-    def results(self) -> tuple[AgentConnection, ...]:
-        """Alias for :attr:`agents`."""
-        return self.agents
-
-    @property
-    def restart_names(self) -> tuple[str, ...]:
-        """The agents that have to be started again."""
-        return self.restart
-
-    @property
-    def restart_agents(self) -> tuple[str, ...]:
-        """Alias for :attr:`restart`."""
-        return self.restart
-
-    @property
-    def to_restart(self) -> tuple[str, ...]:
-        """Alias for :attr:`restart`."""
-        return self.restart
-
-    @property
-    def left_alone(self) -> tuple[AgentConnection, ...]:
-        """The agents whose config could not be read."""
-        return tuple(agent for agent in self.agents if agent.left_alone)
 
     def __iter__(self) -> Iterator[AgentConnection]:
         return iter(self.agents)
@@ -233,16 +124,6 @@ class AgentText(str):
         return str(self)
 
     @property
-    def words(self) -> str:
-        """Alias for :attr:`text`."""
-        return str(self)
-
-    @property
-    def prompt(self) -> str:
-        """Alias for :attr:`text`."""
-        return str(self)
-
-    @property
     def task(self) -> str:
         """The task words inside this text."""
         return self._task
@@ -250,11 +131,6 @@ class AgentText(str):
     @property
     def against_decision(self) -> str | None:
         """The written decision the second task goes against, if any."""
-        return self._against_decision
-
-    @property
-    def decision(self) -> str | None:
-        """Alias for :attr:`against_decision`."""
         return self._against_decision
 
     @property
@@ -348,39 +224,6 @@ def _project_info(
     )
 
 
-# The installer functions stay reachable through this module so callers and
-# tests can replace them, while the default always uses the installer's list.
-client_targets = installer.client_targets
-install_clients = installer.install_clients
-mutate_clients = installer.mutate_clients
-_ORIGINAL_CLIENT_TARGETS = installer.client_targets
-_ORIGINAL_INSTALL_CLIENTS = installer.install_clients
-_ORIGINAL_MUTATE_CLIENTS = installer.mutate_clients
-
-
-def _found_targets() -> list[installer.ClientTarget]:
-    if client_targets is not _ORIGINAL_CLIENT_TARGETS:
-        return client_targets()
-    return installer.client_targets()
-
-
-def _install_found(
-    protocol: Protocol,
-    protocol_path: str,
-    project_name: str,
-    targets: list[installer.ClientTarget],
-):
-    if install_clients is not _ORIGINAL_INSTALL_CLIENTS:
-        return install_clients(protocol, protocol_path, project_name, targets)
-    return installer.install_clients(protocol, protocol_path, project_name, targets)
-
-
-def _list_found(targets: list[installer.ClientTarget]):
-    if mutate_clients is not _ORIGINAL_MUTATE_CLIENTS:
-        return mutate_clients("list", targets=targets)
-    return installer.mutate_clients("list", targets=targets)
-
-
 def _audit_global(event_type: str, data: dict[str, Any]) -> None:
     from snodo.cli.commands.install_cmd import _audit_global as record
 
@@ -406,7 +249,7 @@ def _project_has_entry(
     info: _ProjectInfo,
 ) -> bool:
     try:
-        listed = _list_found([target])
+        listed = installer.mutate_clients("list", targets=[target])
     except Exception:
         listed = []
     entries = listed[0][1] if listed else []
@@ -450,7 +293,7 @@ def find_agents(
         protocol_path=protocol_path,
         project_name=project_name,
     )
-    found = targets if targets is not None else _found_targets()
+    found = targets if targets is not None else installer.client_targets()
     agents: list[Agent] = []
     for target in found:
         agents.append(
@@ -522,7 +365,7 @@ def connect_agents(
         project_name=project_name,
         strict=True,
     )
-    found = targets if targets is not None else _found_targets()
+    found = targets if targets is not None else installer.client_targets()
     wanted = None if names is None else {str(name) for name in names}
     selected = [
         target
@@ -532,7 +375,7 @@ def connect_agents(
     if not selected:
         return ConnectResult()
 
-    results = _install_found(
+    results = installer.install_clients(
         info.protocol,
         str(info.protocol_path),
         info.project_name,
@@ -611,14 +454,6 @@ def _build_text(
     second: bool = False,
 ) -> AgentText:
     lines = [_GUIDE_HEADER, "", task]
-    if against_decision:
-        lines.extend(
-            [
-                "",
-                "This task goes against a written decision of the project: "
-                f"{against_decision}",
-            ]
-        )
     return AgentText(
         "\n".join(lines),
         task=task,
@@ -676,26 +511,3 @@ def second_agent_text(
         home=home,
         second=True,
     )
-
-
-# Common names callers may use for the same plain-data operations.
-list_agents = find_agents
-detect_agents = find_agents
-found_agents = find_agents
-words_for_agent = agent_text
-words_to_say = agent_text
-agent_words = agent_text
-second_words_for_agent = second_agent_text
-second_task_text = second_agent_text
-tell_agent = agent_text
-agent_instruction = agent_text
-instruction_for_agent = agent_text
-agent_prompt = agent_text
-start_command_for = start_command
-agent_start_command = start_command
-FoundAgent = Agent
-AgentInfo = Agent
-AgentResult = AgentConnection
-ConnectAgentsResult = ConnectResult
-ConnectionResult = ConnectResult
-AgentTextResult = AgentText

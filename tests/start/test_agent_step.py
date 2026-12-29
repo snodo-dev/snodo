@@ -107,7 +107,6 @@ def test_two_agents_one_connected_before_and_other_entries_stay_unchanged(
     found = {agent.name: agent for agent in find_agents(project)}
     assert set(found) == {"Claude Code", "Cursor"}
     assert found["Claude Code"].has_entry is True
-    assert found["Claude Code"].connected is True
     assert found["Cursor"].has_entry is False
     assert found["Cursor"].config_path == cursor_config
 
@@ -187,7 +186,8 @@ def test_texts_for_a_starter_project_and_an_own_project(env, tmp_path, capsys):
     assert str(dotgap.second_task) in second
     assert dotgap.second_task.against_decision in second
     assert second.against_decision == dotgap.second_task.against_decision
-    assert second.decision == "docs/decisions/001-values-never-printed.md"
+    assert second.against_decision == "docs/decisions/001-values-never-printed.md"
+    assert str(second).count("001-values-never-printed.md") == 1
     assert "goes against" in second.lower()
 
     own_project = make_project(tmp_path, "my-own-project")
@@ -235,3 +235,23 @@ def test_start_command_with_and_without_program_on_path(
     assert start_command(agent_name) is None
     found_without = {agent.name: agent for agent in find_agents(project)}
     assert found_without["Claude Code"].start_command is None
+
+
+def test_a_broken_codex_config_is_left_alone_and_the_others_are_connected(env):
+    user_home, _snodo_home = env
+    project = make_project(user_home)
+    codex = user_home / ".codex"
+    codex.mkdir()
+    broken = b"broken = ["
+    (codex / "config.toml").write_bytes(broken)
+    (user_home / ".cursor").mkdir()
+
+    names = [agent.name for agent in find_agents(project)]
+    result = connect_agents(project, names)
+
+    by_name = {item.name: item for item in result.agents}
+    assert by_name["Cursor"].connected is True
+    left = next(item for item in result.agents if item.config_path == codex / "config.toml")
+    assert left.left_alone is True
+    assert left.name not in result.restart
+    assert (codex / "config.toml").read_bytes() == broken
