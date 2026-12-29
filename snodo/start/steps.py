@@ -32,11 +32,9 @@ from snodo.start.project_checks import check_folder
 __all__ = [
     "STEP_TITLES",
     "Step",
-    "get_next_step",
     "get_steps",
     "next_step",
     "read_steps",
-    "where_am_i",
 ]
 
 STEP_TITLES = (
@@ -150,6 +148,81 @@ def _provider_has_key(provider: str, pc: Any, signed_in: bool) -> bool:
     return provider == "snodo-cloud" and signed_in
 
 
+def _provider_is_local_without_key(provider: str, pc: Any) -> bool:
+    """Whether this provider points at its own server and sets no key."""
+    if provider == "snodo-cloud" or pc is None:
+        return False
+    if str(getattr(pc, "auth", "") or "").strip():
+        return False
+    if not str(getattr(pc, "base_url", "") or "").strip():
+        return False
+    return not any(
+        str(getattr(pc, field, "") or "").strip()
+        for field in ("api_key", "api_key_env", "api_key_ref")
+    )
+
+
+def _subprocess_coder_model(model: str) -> bool:
+    """Whether snodo runs *model* through a coder that has its own login."""
+    if "/" not in model:
+        return False
+    try:
+        from snodo.cli.commands.models_check import _subprocess_coder_for_model
+
+        return _subprocess_coder_for_model(model) is not None
+    except Exception:
+        return False
+
+
+def _model_provider(model: str, providers: dict[str, Any]) -> str | None:
+    try:
+        provider = ConfigManager.provider_for_model(model)
+    except Exception:
+        provider = None
+    if not provider and "/" in model:
+        candidate = model.split("/", 1)[0]
+        if candidate in providers:
+            provider = candidate
+    return provider
+
+
+def _model_keyless_kind(model: str, providers: dict[str, Any]) -> str | None:
+    """Return how *model* gets access without a key, or None when it needs one."""
+    if "/" in model:
+        prefix = model.split("/", 1)[0]
+        if prefix in providers and _provider_is_local_without_key(
+            prefix, providers.get(prefix)
+        ):
+            return "local"
+    if _subprocess_coder_model(model):
+        return "login"
+    provider = _model_provider(model, providers)
+    if provider and _provider_is_local_without_key(provider, providers.get(provider)):
+        return "local"
+    return None
+
+
+def _keyless_model_access_fact(
+    coder_model: str | None,
+    validator_model: str | None,
+    providers: dict[str, Any],
+) -> str:
+    found: list[tuple[str, str]] = []
+    for role, model in (("coder", coder_model), ("validator", validator_model)):
+        if not model:
+            continue
+        kind = _model_keyless_kind(model, providers)
+        if kind:
+            found.append((role, kind))
+    if not found:
+        return ""
+    if any(role == "coder" and kind == "login" for role, kind in found):
+        return "Your coder signs in by itself."
+    if any(kind == "local" for _, kind in found):
+        return "A model on your own server is set up."
+    return f"Your {found[0][0]} signs in by itself."
+
+
 def _providers_available(manager: ConfigManager, config: Any, signed_in: bool) -> list[str]:
     try:
         providers = manager.get_providers()
@@ -172,14 +245,7 @@ def _model_key_present(
     signed_in: bool,
     providers: dict[str, Any],
 ) -> tuple[bool, str | None]:
-    try:
-        provider = ConfigManager.provider_for_model(model)
-    except Exception:
-        provider = None
-    if not provider and "/" in model:
-        candidate = model.split("/", 1)[0]
-        if candidate in providers:
-            provider = candidate
+    provider = _model_provider(model, providers)
     if not provider:
         return False, None
     if provider == "snodo-cloud":
@@ -204,12 +270,38 @@ def _oauth_label(signed_in: bool, config: Any, providers: list[str]) -> str:
     return ""
 
 
-def _model_access_step(config: Any, manager: ConfigManager, home: Path | None, signed_in: bool) -> Step:
+def _models_answered(memory: StartMemory, home: Path | None) -> bool:
+    if not memory.models_checked_at or not memory.models_fingerprint:
+        return False
+    return memory.models_fingerprint == config_fingerprint(home)
+
+
+def _model_access_step(
+    config: Any,
+    manager: ConfigManager,
+    home: Path | None,
+    memory: StartMemory,
+    signed_in: bool,
+) -> Step:
     providers = _providers_available(manager, config, signed_in)
     cloud_key = _cloud_api_key(config)
-    done = signed_in or cloud_key or bool(providers)
-    fact = _oauth_label(signed_in, config, providers) if done else ""
+    coder_model, validator_model = _config_models(config, manager)
+    try:
+        all_providers = manager.get_providers()
+    except Exception:
+        all_providers = {}
+    keyless_fact = _keyless_model_access_fact(coder_model, validator_model, all_providers)
+    answered = _models_answered(memory, home)
+    done = signed_in or cloud_key or bool(providers) or bool(keyless_fact) or answered
     if done:
+        if signed_in or cloud_key:
+            fact = _oauth_label(signed_in, config, providers)
+        elif keyless_fact:
+            fact = keyless_fact
+        elif providers:
+            fact = _oauth_label(False, config, providers)
+        else:
+            fact = "The models have answered a check."
         return Step("model_access", "Model access", True, fact)
     return Step(
         "model_access",
@@ -296,14 +388,19 @@ def _models_step(
         required.append(("coder", coder_model))
     if validator_model:
         required.append(("validator", validator_model))
+    models_answered = _models_answered(memory, home)
     seen_models: set[str] = set()
     key_problem = False
     for role, model in required:
         if model in seen_models:
             continue
         seen_models.add(model)
+        if models_answered:
+            continue
         present, provider = _model_key_present(model, manager, signed_in, providers)
         if present:
+            continue
+        if _model_keyless_kind(model, providers):
             continue
         key_problem = True
         label = provider or model
@@ -324,15 +421,10 @@ def _models_step(
         else:
             commands.append("snodo models --check")
 
-    fingerprint_matches = bool(
-        memory.models_checked_at
-        and memory.models_fingerprint
-        and memory.models_fingerprint == config_fingerprint(home)
-    )
     if not memory.models_checked_at:
         missing.append("The models have not answered a check yet.")
         commands.append("snodo models --check")
-    elif not fingerprint_matches:
+    elif not models_answered:
         missing.append("The config changed since the models last answered.")
         commands.append("snodo models --check")
 
@@ -608,7 +700,7 @@ def read_steps(home: str | Path | None = None) -> list[Step]:
     oauth = _oauth_state(home)
     signed_in = _signed_in_cloud(oauth)
     steps = [
-        _model_access_step(config, manager, directory, signed_in),
+        _model_access_step(config, manager, directory, memory, signed_in),
         _models_step(config, manager, directory, memory, signed_in),
         _project_step(memory),
         _house_rules_step(memory),
@@ -618,8 +710,8 @@ def read_steps(home: str | Path | None = None) -> list[Step]:
     return steps
 
 
+# Kept for callers that still use the former name.
 get_steps = read_steps
-where_am_i = read_steps
 
 
 def next_step(
@@ -629,6 +721,3 @@ def next_step(
     """Return the first step that is not done, or None when all are done."""
     current = read_steps(home) if steps is None else steps
     return next((step for step in current if not step.done), None)
-
-
-get_next_step = next_step

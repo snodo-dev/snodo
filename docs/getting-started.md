@@ -1,6 +1,6 @@
 # Getting started
 
-No account is needed. Snodo runs on your computer with your own API key.
+No account is needed. Snodo runs on your computer with your own API key, with a model on your own computer or server that needs no key, or with a coder such as Claude Code, Codex or OpenCode that uses its own login.
 
 ## Install and start
 
@@ -22,11 +22,11 @@ It walks through six steps, one question at a time. You can stop at any step and
 
 ## You do not need snodo cloud
 
-Snodo runs on your computer with your own API key. Signing in to snodo cloud is a choice. Signing in brings a prefilled setup and a free allowance of model use, when the cloud offers one. Nothing else in the flow depends on it.
+Snodo runs on your computer with your own API key, with a model on your own computer or server that needs no key, or with a coder that signs in with its own login. Signing in to snodo cloud is a choice. Signing in brings a prefilled setup and a free allowance of model use, when the cloud offers one. Nothing else in the flow depends on it.
 
 ## The six steps
 
-1. **Model access.** Choose your own API key, or sign in to snodo cloud. If you use your own key, choose the provider and enter the key.
+1. **Model access.** Choose your own API key, use a model on your own computer or server, use a coder with its own login, or sign in to snodo cloud. If you use your own key, choose the provider and enter the key.
 2. **Models.** Snodo checks that the configured models answer: the one that writes code and the one that checks the work. It shows one line for each role.
 3. **Project.** Choose the git repository you are in, one of the starter projects, or a folder of your own. A starter is copied into a new folder, made a git repository, and given a first commit. Nothing is downloaded.
 4. **House rules.** Snodo shows what is checked before code, after code, and when the checks agree. It asks whether you trust the repository. If you answer yes, it writes `.snodo/protocol.yml` and commits it. If you say no, nothing is written.
