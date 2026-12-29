@@ -1416,10 +1416,10 @@ class TestProviders:
             with pytest.raises(ValidationError, match="chatgpt-oauth"):
                 schema(auth="not-oauth")
 
-    def test_default_catalog_has_six_providers(self):
-        """DEFAULT_PROVIDER_CATALOG has anthropic, openai, openrouter, google, cloudflare, deepseek."""
+    def test_default_catalog_has_seven_providers(self):
+        """DEFAULT_PROVIDER_CATALOG has anthropic, openai, openrouter, google, cloudflare, deepseek, nvidia."""
         from snodo.infrastructure.config import DEFAULT_PROVIDER_CATALOG
-        assert set(DEFAULT_PROVIDER_CATALOG.keys()) == {"anthropic", "openai", "openrouter", "google", "cloudflare", "deepseek"}
+        assert set(DEFAULT_PROVIDER_CATALOG.keys()) == {"anthropic", "openai", "openrouter", "google", "cloudflare", "deepseek", "nvidia"}
         assert DEFAULT_PROVIDER_CATALOG["openrouter"].models_endpoint == "https://openrouter.ai/api/v1/models"
         assert DEFAULT_PROVIDER_CATALOG["google"].api_key_env == "GEMINI_API_KEY"
         assert DEFAULT_PROVIDER_CATALOG["cloudflare"].api_key_env == "CLOUDFLARE_API_KEY"
@@ -1428,6 +1428,10 @@ class TestProviders:
         assert DEFAULT_PROVIDER_CATALOG["openai"].probe_model == "gpt-4o-mini"
         assert DEFAULT_PROVIDER_CATALOG["google"].probe_model == "gemini/gemini-2.0-flash"
         assert DEFAULT_PROVIDER_CATALOG["deepseek"].probe_model == "deepseek/deepseek-chat"
+        assert DEFAULT_PROVIDER_CATALOG["nvidia"].api_key_env == "NVIDIA_API_KEY"
+        assert DEFAULT_PROVIDER_CATALOG["nvidia"].base_url == "https://integrate.api.nvidia.com/v1"
+        assert DEFAULT_PROVIDER_CATALOG["nvidia"].models_endpoint == "https://integrate.api.nvidia.com/v1/models"
+        assert DEFAULT_PROVIDER_CATALOG["nvidia"].litellm_provider == "openai"
 
     def test_provider_for_model_resolves(self, mgr):
         """_provider_for_model maps model prefixes to provider names."""

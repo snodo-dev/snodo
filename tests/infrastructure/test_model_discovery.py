@@ -336,7 +336,7 @@ class TestDiscoverModels:
         """ProviderConfig is importable from infrastructure.config."""
         from snodo.infrastructure.config import DEFAULT_PROVIDER_CATALOG, ProviderConfig
         assert ProviderConfig is not None
-        assert len(DEFAULT_PROVIDER_CATALOG) == 6
+        assert len(DEFAULT_PROVIDER_CATALOG) == 7
 
 
 def test_oauth_provider_without_endpoint_lists_litellm_models_without_network(monkeypatch, temp_cache_dir):
@@ -451,3 +451,21 @@ def test_openai_compatible_provider_without_key_still_sends_request(monkeypatch)
 
     assert results == []
     mock_get.assert_called_once()
+
+
+def test_nvidia_with_only_key_discovers_from_default_endpoint(tmp_path, monkeypatch, temp_cache_dir):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    manager = ConfigManager(config_dir=tmp_path)
+    manager.save({"providers": {"nvidia": {"api_key": "nvapi-test"}}})
+
+    response = MagicMock()
+    response.json.return_value = {"data": [{"id": "meta/llama-3.1-8b-instruct"}]}
+    response.raise_for_status.return_value = None
+
+    providers = {"nvidia": manager.get_providers()["nvidia"]}
+    with patch("httpx.get", return_value=response) as mock_get:
+        results = discover_models(providers, force_refresh=True)
+
+    assert mock_get.call_args.args[0] == "https://integrate.api.nvidia.com/v1/models"
+    assert mock_get.call_args.kwargs["headers"]["Authorization"] == "Bearer nvapi-test"
+    assert [model.full_string for model in results] == ["nvidia/meta/llama-3.1-8b-instruct"]
