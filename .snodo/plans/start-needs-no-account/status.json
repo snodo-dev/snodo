@@ -14,11 +14,12 @@
     "2.2_the_dashboard_from_another_computer": "completed",
     "3.1_free_models_without_an_account": "completed",
     "4.1_snodo_cloud_is_an_optional_step": "completed",
-    "5.1_docs": "completed"
+    "5.1_docs": "completed",
+    "6.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/start-needs-no-account/integration",
-    "base_sha": "c82dbcb7a951458dbfd07ccb166f1f2a1267d55f",
+    "base_sha": "73312cb3a3c09472a3ff4fc33fd4b6ba09e6c9e3",
     "base_branch": "main"
   }
 }
