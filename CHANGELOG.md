@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- A recon shows on the cloud while it runs, also when it runs alone and when the project has no active session. Fixes #2414, #2415, #2416.
 - Runs with tools on OpenAI models that refuse the default reasoning effort are retried with reasoning off again, after OpenAI changed the wording of that error.
 
 ## [0.41.3] — 2026-12-28
