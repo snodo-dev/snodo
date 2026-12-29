@@ -15,6 +15,7 @@ from typing import Any, Callable, Optional
 # snodo.infrastructure.usage_tracker; the name stays importable from here for
 # the judge loop (Fixes #381 moved it, nothing else).
 from snodo.infrastructure.usage_tracker import usage_tokens_of as _usage_tokens  # noqa: F401 - re-export for the judge loop
+from snodo.infrastructure.free_allowance import is_free_allowance_error
 from snodo.infrastructure.llm_parameter_errors import (
     apply_remembered_parameters,  # noqa: F401 - re-export for validator loop
     is_provider_request_rejection as _is_shared_provider_rejection,
@@ -45,6 +46,11 @@ def _is_transient_error(e: Exception) -> bool:
     is a client error — retrying it is not honest; any 5xx, 429, connection or
     timeout is transient.
     """
+    # A used-up free allowance is a structured 429 that will not recover
+    # within the retry window; it must not be retried as transient.
+    if is_free_allowance_error(e):
+        return False
+
     # Network-level builtins: genuinely transient.
     if isinstance(e, (ConnectionError, TimeoutError)):
         return True

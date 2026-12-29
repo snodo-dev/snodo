@@ -68,6 +68,10 @@ from snodo.validators import read_set as validator_read_set
 from snodo.validators.llm_tool_definitions import build_tool_definitions
 from snodo.validators.llm_response_parsing import try_extract_json, try_json_parse
 from snodo.infrastructure.config import DEFAULT_MODEL
+from snodo.infrastructure.free_allowance import (
+    as_free_allowance_error,
+    is_free_allowance_error,
+)
 from snodo.coders.litellm import ReadMemoryTracker, _normalize_path_arg, format_repeat_read_response
 from snodo.validators.llm_provider_errors import (
     call_with_unforced_tool_fallback,
@@ -325,12 +329,16 @@ class LLMValidator(ValidatorBase):
         # take the validator down — fall back to an unstructured call and parse
         # the verdict from the content (Fixes #84).
         structured_rejected = False
+        structured_error: Optional[Exception] = None
         if self._completion_fn is not None and supports_response_schema(self.model):
             try:
                 res = self._call_llm_structured(prompt)
                 return enrich_result_with_criteria(self._finalize_result(res), getattr(self.validator_spec, "criteria", []))
             except Exception as e:
-                structured_rejected = _is_provider_rejection(e)
+                if is_free_allowance_error(e):
+                    structured_error = e
+                else:
+                    structured_rejected = _is_provider_rejection(e)
 
         if self._completion_fn is None:
             res = ValidatorResult(
@@ -339,6 +347,8 @@ class LLMValidator(ValidatorBase):
             )
             return enrich_result_with_criteria(self._finalize_result(res), getattr(self.validator_spec, "criteria", []))
         try:
+            if structured_error is not None:
+                raise structured_error
             response_text = self._call_llm(prompt)
             res = self._parse_response(response_text)
             # If the provider rejected structured output AND the unstructured
@@ -1120,8 +1130,12 @@ class LLMValidator(ValidatorBase):
                     raise empty_error
                 return response
             except Exception as error:
-                if (not (_is_transient_error(error) or isinstance(error, EmptyReplyError))
+                allowance_error = as_free_allowance_error(error)
+                if (not (_is_transient_error(error) or isinstance(error, EmptyReplyError)
+                         or is_free_allowance_error(error))
                         or index == len(candidates) - 1):
+                    if allowance_error is not error:
+                        raise allowance_error from error
                     raise
                 next_model = candidates[index + 1][0]
                 callback = getattr(self, "_on_model_switch", None)

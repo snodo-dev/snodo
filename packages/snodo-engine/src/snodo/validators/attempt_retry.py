@@ -16,7 +16,7 @@ _TRANSIENT_TYPES = {
 }
 _NON_TRANSIENT_TYPES = {
     "BadRequestError", "AuthenticationError", "PermissionDeniedError",
-    "NotFoundError", "UnprocessableEntityError",
+    "NotFoundError", "UnprocessableEntityError", "FreeAllowanceError",
 }
 
 
