@@ -20,19 +20,10 @@ __all__ = [
     "PROTOCOL_PAGE",
     "SECOND_TASK_SENTENCE",
     "handle_watch",
-    "handle_watch_it_work",
     "handle_your_agent",
-    "running_jobs",
     "running_tasks",
-    "run_watch",
-    "run_your_agent",
-    "show_agent_instructions",
     "show_agent_text",
     "show_instructions",
-    "watch",
-    "watch_step",
-    "your_agent",
-    "your_agent_step",
 ]
 
 SECOND_TASK_SENTENCE = (
@@ -131,18 +122,11 @@ def _agent_name(agent: Any) -> str:
 
 
 def _has_entry(agent: Any) -> bool:
-    return bool(
-        getattr(agent, "has_entry", False)
-        or getattr(agent, "connected", False)
-        or getattr(agent, "is_connected", False)
-        or getattr(agent, "has_project_entry", False)
-    )
+    return bool(getattr(agent, "has_entry", False))
 
 
 def _start_command(agent: Any) -> str | None:
     command = getattr(agent, "start_command", None)
-    if not command:
-        command = getattr(agent, "command", None)
     return str(command) if command else None
 
 
@@ -176,6 +160,7 @@ def _show_texts(screen: Any, project: str | Path) -> None:
     second = second_agent_text(project)
     if second:
         _print(screen, SECOND_TASK_SENTENCE)
+        _print(screen)
         _print_verbatim(screen, str(second))
         _print(screen)
 
@@ -256,7 +241,9 @@ def handle_your_agent(
                 elif getattr(item, "connected_before", False):
                     status = "already connected"
                 else:
-                    status = "left alone"
+                    path = getattr(item, "config_path", "")
+                    _print(screen, f"  ! {name}   left alone, its config could not be read: {path}")
+                    continue
                 restart = "   start again" if getattr(item, "needs_restart", False) else ""
                 _print(screen, f"  \u2713 {name}   {status}{restart}")
             restart_names = tuple(getattr(result, "restart", ()) or ())
@@ -350,24 +337,3 @@ def handle_watch(
     if interrupted:
         context["interrupted"] = True
         context["exit_code"] = 130
-
-
-# Common names for the two step handlers and their helpers.
-your_agent = handle_your_agent
-your_agent_step = handle_your_agent
-handle_your_agent_step = handle_your_agent
-handle_agent = handle_your_agent
-run_your_agent = handle_your_agent
-watch = handle_watch
-watch_step = handle_watch
-handle_watch_step = handle_watch
-run_watch = handle_watch
-watch_it_work = handle_watch
-handle_watch_it_work = handle_watch
-show_agent = show_agent_text
-show_agent_instructions = show_instructions
-say_to_agent = _show_texts
-open_agent = _show_open_agent
-running_jobs = running_tasks
-any_running_tasks = running_tasks
-has_running_tasks = running_tasks

@@ -132,7 +132,10 @@ def _read_target(target: ClientTarget):
     if not text.strip():
         return tomlkit.document() if target.format == "toml" else {}
     if target.format == "toml":
-        return tomlkit.parse(text)
+        try:
+            return tomlkit.parse(text)
+        except tomlkit.exceptions.TOMLKitError as exc:
+            raise InvalidClientConfig(f"Cannot parse {target.config_path}: {exc}") from exc
     try:
         return json.loads(text)
     except json.JSONDecodeError as exc:

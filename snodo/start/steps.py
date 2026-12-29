@@ -563,25 +563,9 @@ def _your_agent_step(memory: StartMemory) -> Step:
         agents = list(agent_step.find_agents(path) or [])
     except Exception:
         agents = []
-    connected = [
-        agent
-        for agent in agents
-        if bool(
-            getattr(agent, "has_entry", False)
-            or getattr(agent, "connected", False)
-            or getattr(agent, "is_connected", False)
-            or getattr(agent, "has_project_entry", False)
-        )
-    ]
-    if connected:
-        names = ", ".join(
-            str(getattr(agent, "name", "") or "") for agent in connected
-        ).strip(", ")
-        fact = (
-            f"{names} has an entry for this project."
-            if names
-            else "An agent has an entry for this project."
-        )
+    names = [str(agent.name) for agent in agents if getattr(agent, "has_entry", False)]
+    if names:
+        fact = "Connected: " + ", ".join(names)
         return Step("your_agent", "Your agent", True, fact)
     if not agents:
         return Step(
