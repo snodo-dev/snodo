@@ -9,6 +9,9 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `snodo run`, `snodo plan run`, `snodo queue run` and `snodo serve` create the machine's signing keys when they are missing, so a cloned project runs on a machine where `snodo init` never ran. Fixes #2418, #2420, #2421.
+- `snodo init` keeps an existing signing key file, also when only the public key is there, and reports truthfully what happened to the signing keys. Fixes #2417, #2419.
+
 ## [0.41.4] — 2026-12-28
 
 - A recon shows on the cloud while it runs, also when it runs alone and when the project has no active session. Fixes #2414, #2415, #2416.
