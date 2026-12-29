@@ -1,0 +1,27 @@
+{
+  "tasks": {
+    "1.1_recon_only_live_push": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c2d1e16e2654babd"
+    },
+    "2.1_recon_live_without_session": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "04ea53b8549bdcd9"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "043dc2353012e562"
+    }
+  },
+  "integration": {
+    "branch": "plan/recons-show-live/integration",
+    "base_sha": "47aa26501c5b4cc02180e577d8758846291926d6",
+    "base_branch": "main"
+  }
+}

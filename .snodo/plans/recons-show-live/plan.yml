@@ -1,0 +1,19 @@
+intent: A recon shows on the cloud while it runs, even when nothing else is running
+  and the project has no active session.
+intent_ref: int_306c1c
+name: recons-show-live
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_recon_only_live_push
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_recon_live_without_session
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
