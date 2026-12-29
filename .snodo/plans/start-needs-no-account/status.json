@@ -13,11 +13,12 @@
     "2.1_an_own_key_covers_every_role": "completed",
     "2.2_the_dashboard_from_another_computer": "completed",
     "3.1_free_models_without_an_account": "completed",
-    "4.1_snodo_cloud_is_an_optional_step": "completed"
+    "4.1_snodo_cloud_is_an_optional_step": "completed",
+    "5.1_docs": "completed"
   },
   "integration": {
     "branch": "plan/start-needs-no-account/integration",
-    "base_sha": "fbe79e0f4688e191c51692387039dcad2d627f20",
+    "base_sha": "c82dbcb7a951458dbfd07ccb166f1f2a1267d55f",
     "base_branch": "main"
   }
 }
