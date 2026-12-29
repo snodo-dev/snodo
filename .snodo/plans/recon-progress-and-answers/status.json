@@ -25,7 +25,7 @@
       "spec_hash": "c1ceadadbc182fd1"
     },
     "2.1_agents_in_the_snapshot": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "001f8fe62c79b36e"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/recon-progress-and-answers/integration",
-    "base_sha": "97d3dbf0f8a23a872afc13af9d90ec9ede8efe2c",
+    "base_sha": "5fb3db8cf9d3af43f655f04b7cb5a2b3ba84f5a1",
     "base_branch": "main"
   }
 }
