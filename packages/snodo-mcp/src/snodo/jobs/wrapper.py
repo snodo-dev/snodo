@@ -305,7 +305,24 @@ def _run_job(job_dir: str, argv: list[str]) -> int:
     updated_state = _update_state(job_dir, write_final)
     if terminal_written:
         _record_job_finished(updated_state, job_id, task_data, task_id)
+        _note_final_state(str(Path(job_dir).parent.parent.parent))
     return exit_code
+
+
+def _note_final_state(project_root: str) -> None:
+    """Report the terminal job state to cloud liveness; never disturb the job.
+
+    This runs after the final state is on disk so the forced snapshot carries
+    the settled job rather than a stale ``running`` record. With cloud sync
+    off ``note_transition`` makes no network call, and its bounded exit wait
+    is the only possible delay.
+    """
+    try:
+        from snodo.infrastructure import cloud_liveness
+
+        cloud_liveness.note_transition(project_root, force=True)
+    except Exception as exc:  # noqa: BLE001 — liveness never changes job state or exit code
+        _logger.debug("Liveness note after final job state skipped: %s", exc)
 
 
 if __name__ == "__main__":

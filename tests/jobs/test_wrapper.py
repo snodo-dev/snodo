@@ -767,3 +767,81 @@ class TestWrapperTelemetry:
             assert called == [True]
         finally:
             telemetry.shutdown_telemetry()
+
+
+# === Final-state Liveness Tests ===
+
+class TestWrapperFinalLiveness:
+    def _job_path(self, tmp_path, initial_state=None):
+        project_root = tmp_path / "project"
+        job_path = project_root / ".snodo" / "jobs" / "j_final"
+        job_path.mkdir(parents=True)
+        if initial_state is None:
+            initial_state = {"status": "queued", "pid": None}
+        _save_state(str(job_path), initial_state)
+        return project_root, str(job_path)
+
+    def _run(self, job_dir, returncode):
+        with patch("snodo.jobs.wrapper.subprocess.run") as mock_run:
+            mock_run.return_value.returncode = returncode
+            with patch.object(sys, "argv", ["wrapper", job_dir, "run", "task"]):
+                with pytest.raises(SystemExit) as exc_info:
+                    main()
+        return exc_info.value.code
+
+    @pytest.mark.parametrize(
+        ("returncode", "status"),
+        [(0, "completed"), (1, "failed"), (2, "unmerged")],
+    )
+    def test_reports_after_final_write_with_project_root(
+        self, tmp_path, returncode, status
+    ):
+        project_root, job_dir = self._job_path(tmp_path)
+        seen = []
+
+        def note_transition(root, *, force=False, **_kwargs):
+            seen.append({
+                "root": root,
+                "force": force,
+                "status": _load_state(job_dir)["status"],
+            })
+
+        with patch(
+            "snodo.infrastructure.cloud_liveness.note_transition",
+            side_effect=note_transition,
+        ):
+            code = self._run(job_dir, returncode)
+
+        assert code == returncode
+        assert _load_state(job_dir)["status"] == status
+        assert seen == [{
+            "root": str(project_root),
+            "force": True,
+            "status": status,
+        }]
+
+    def test_no_report_when_job_already_ended(self, tmp_path):
+        _project_root, job_dir = self._job_path(
+            tmp_path, {"status": "cancelled", "pid": None, "exit_code": None}
+        )
+        with patch(
+            "snodo.infrastructure.cloud_liveness.note_transition"
+        ) as note_transition:
+            code = self._run(job_dir, 0)
+
+        assert code == 0
+        assert _load_state(job_dir)["status"] == "cancelled"
+        note_transition.assert_not_called()
+
+    def test_failing_report_leaves_state_and_exit_code_unchanged(self, tmp_path):
+        _project_root, job_dir = self._job_path(tmp_path)
+        with patch(
+            "snodo.infrastructure.cloud_liveness.note_transition",
+            side_effect=RuntimeError("liveness unavailable"),
+        ):
+            code = self._run(job_dir, 1)
+
+        assert code == 1
+        state = _load_state(job_dir)
+        assert state["status"] == "failed"
+        assert state["exit_code"] == 1
