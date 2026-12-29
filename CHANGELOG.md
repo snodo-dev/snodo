@@ -9,6 +9,10 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- When a plan's delivery is refused because the combined-work check failed, snodo now prints the command it ran, how it ended and the last lines of output, and says when the check did not reach a verdict. Fixes #2484, #2486.
+- A completed plan whose integration branch still holds undelivered work stays in its queue until the work is delivered. Fixes #2482.
+- Paths named in the spec of a completed task are no longer checked for existence, so a plan can go on after a finished task removed or renamed a file. Fixes #2485.
+- A hint about reduced comments or removed tests no longer overrules a reviewer who said pass, and deleted files no longer trigger a comment-loss hint. Fixes #2483.
 - The gate host removes old copies of the project that are no longer in use, so its disk no longer fills up. Fixes #2470.
 - The one-line installer and `snodo --upgrade` now install the newest released snodo from PyPI even when the previous snodo came from a folder or a git address, say when a source install is replaced, never report an update when the version has not changed, and exit with an error when installation fails. Fixes #2474.
 - A task that is tried again shows as running at once, and a run reports to the cloud when it starts and not only when the coder has finished. Fixes #2471, #2472, #2473.
