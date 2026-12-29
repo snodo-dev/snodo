@@ -55,6 +55,14 @@ the cause of an operational failure before retrying, or fix a `blocker` forward.
 For a blocked plan, keep the work in that plan, replace the task spec only when
 the spec is wrong, and rerun the affected wave until all waves are delivered.
 
+### Signing keys
+
+The RS256 signing keys in `~/.ssh/NO-AGENT/` belong to this machine's user
+account. A project cloned on another machine needs no `snodo init`: the first
+`snodo run`, `snodo plan run`, `snodo queue run` or `snodo serve` creates the
+keys there. Approvals do not move between machines, so an approval signed
+elsewhere is asked again. Each machine keeps its own audit log.
+
 ### API keys
 
 Store keys in `~/.snodo/config.yml` (permissions 0600, file created on first `snodo config add`):
