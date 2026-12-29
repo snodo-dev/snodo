@@ -19,7 +19,7 @@
       "spec_hash": "2152abf0094d62bb"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "96d76711a7bc5bcd"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/a-failed-start-says-why/integration",
-    "base_sha": "c2290db0d0f6ab92b5057b10187350c042f8332e",
+    "base_sha": "b9ab740135a913e706b8f37c7481681cae7a373b",
     "base_branch": "main"
   }
 }
