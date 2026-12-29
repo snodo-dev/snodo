@@ -11,11 +11,12 @@
     "1.4_config_add_asks_for_the_key": "completed",
     "1.5_nvidia_is_a_known_provider": "completed",
     "2.1_an_own_key_covers_every_role": "completed",
-    "2.2_the_dashboard_from_another_computer": "completed"
+    "2.2_the_dashboard_from_another_computer": "completed",
+    "3.1_free_models_without_an_account": "completed"
   },
   "integration": {
     "branch": "plan/start-needs-no-account/integration",
-    "base_sha": "4ed821b1eb57038304a152e58b212a5c38fd55db",
+    "base_sha": "22bcafc000786f0c5e955517f0be0280720fcbbf",
     "base_branch": "main"
   }
 }
