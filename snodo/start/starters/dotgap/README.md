@@ -39,6 +39,12 @@ only in .env: DEBUG (.env:3)
 The command exits with `0` when there are no gaps, `1` when there is a gap,
 and `2` when a file cannot be read.
 
+A quoted value may run over several lines until its closing quote, and the
+lines inside it are never read as variables. A line with `=` whose name does
+not look like a variable name is reported by line number only with the words
+"not a variable name", and a quoted value that never closes is reported with
+its name and starting line without reading anything after that line.
+
 ## Usage
 
 ```sh
