@@ -22,19 +22,26 @@ coder and the next attempt passed. [See the examples and counts](docs/what-the-g
 
 ## Install and first run
 
-Follow the canonical [per-language first-run quickstart](docs/runbook.md#quickstart)
-for Python, Node/TypeScript, Go, or Rust. It includes the starter files needed
-for the initial commit, the Git identity prerequisite, and each stack's
-detected test command and governed hello-world mock task.
-Install or update Snodo with:
+Run `snodo start` for the guided first run. You do not need an account or
+snodo cloud: snodo runs on your computer with your own API key, and signing in
+to snodo cloud is a choice. See [Getting started](docs/getting-started.md) for
+the six steps, the starter projects, and what leaves the computer.
+
+Install or update Snodo first:
 
 ```sh
 curl -fsSL https://snodo.dev/install | bash
 ```
 
-The installer sets up uv if needed. Alternatives are `uv tool install snodo`
-and `pip install snodo`. To try the published package without installing it,
-run `uvx snodo --version`. Python 3.12+ is required.
+Then type `snodo start`. The installer sets up uv if needed. Alternatives are
+`uv tool install snodo` and `pip install snodo`. To try the published package
+without installing it, run `uvx snodo --version`. Python 3.12+ is required.
+
+For the longer hand-driven path, follow the canonical
+[per-language first-run quickstart](docs/runbook.md#quickstart) for Python,
+Node/TypeScript, Go, or Rust. It includes the starter files needed for the
+initial commit, the Git identity prerequisite, and each stack's detected test
+command and governed hello-world mock task.
 
 Before spending anything on an existing repository, run `snodo ready`. Without
 an LLM, it checks whether the artefacts the protocol expects — decision records,

@@ -25,9 +25,14 @@ Two human-in-control roles — **producer** (code generation) and **reviewer** (
 
 ## Get started
 
-Use the canonical [first-run quickstart in the runbook](runbook.md#quickstart).
-It creates and commits a starter file before initializing Snodo, then runs a
-deterministic hello-world task through the governed task loop.
+Start with [Getting started](getting-started.md): install Snodo and run
+`snodo start` for a first run in six steps. No account or snodo cloud is
+needed.
+
+For the longer hand-driven path, use the canonical
+[first-run quickstart in the runbook](runbook.md#quickstart). It creates and
+commits a starter file before initializing Snodo, then runs a deterministic
+hello-world task through the governed task loop.
 
 [Runbook →](runbook.md) — install, configure, CLI usage, MCP serving, and
 troubleshooting. [Command reference →](command-reference.md) lists the current

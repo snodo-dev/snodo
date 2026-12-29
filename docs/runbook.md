@@ -4,6 +4,9 @@
 
 Requires Python 3.12 or later.
 
+For the guided first run in the terminal, run `snodo start`; see
+[Getting started](getting-started.md).
+
 Install or update Snodo in one step:
 
 ```sh

@@ -33,6 +33,7 @@ theme:
 
 nav:
   - Home: index.md
+  - Getting started: getting-started.md
   - Use Snodo:
       - Quickstart: runbook.md
       - What is new: whats-new.md
