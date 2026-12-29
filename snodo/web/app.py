@@ -268,13 +268,27 @@ def _offer_browser(url: str, stdin: TextIO, stdout: TextIO, opener: Callable[[st
     threading.Thread(target=wait_and_open, daemon=True).start()
 
 
-def serve(projects: Iterable[Project], port: int | None = None) -> None:
-    """Run the dashboard on loopback on the first free port from 44331 upward by default."""
+def serve(
+    projects: Iterable[Project],
+    port: int | None = None,
+    on_ready: Callable[[str], None] | None = None,
+    page: str | None = None,
+) -> None:
+    """Run the dashboard on loopback on the first free port from 44331 upward by default.
+
+    ``on_ready`` receives the dashboard address once the port is bound, before the
+    server runs; when given, it replaces the default first line. ``page`` is appended
+    to the address opened in the browser, such as ``#/now``.
+    """
     sock = _bind_socket(port)
     selected_port = sock.getsockname()[1]
     url = f"http://127.0.0.1:{selected_port}"
-    print(f"Serving Snodo dashboard at {url}")
-    _offer_browser(url, sys.stdin, sys.stdout, webbrowser.open)
+    if on_ready is None:
+        print(f"Serving Snodo dashboard at {url}")
+    else:
+        on_ready(url)
+    browser_url = url + (page or "")
+    _offer_browser(browser_url, sys.stdin, sys.stdout, webbrowser.open)
     config = uvicorn.Config(
         create_app(projects),
         host="127.0.0.1",
