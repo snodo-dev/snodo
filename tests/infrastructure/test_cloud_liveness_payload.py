@@ -139,6 +139,16 @@ def test_snapshot_lists_running_recons_and_drops_finished_or_dead_processes(tmp_
         "query": "What owns the request lifecycle?",
         "agent_count": 2,
         "started_at": datetime.fromtimestamp(now, UTC).isoformat(),
+        "agents": [
+            {
+                "lane": 0, "model": "model-a", "turns": 0,
+                "last_event": None, "last_tool": None, "last_activity_at": None,
+            },
+            {
+                "lane": 1, "model": "model-c", "turns": 0,
+                "last_event": None, "last_tool": None, "last_activity_at": None,
+            },
+        ],
     }]
 
 

@@ -10,11 +10,13 @@ from typing import Any
 from snodo.infrastructure.cloud_interface import (
     CLOUD_INTERFACE_V6,
     CLOUD_INTERFACE_V12,
+    CLOUD_INTERFACE_V14,
 )
 
 _logger = logging.getLogger(__name__)
 
 JOIN_MIN_INTERFACE = CLOUD_INTERFACE_V12
+RECON_AGENTS_MIN_INTERFACE = CLOUD_INTERFACE_V14
 
 
 def plan_waves(plan_path: Path) -> list | None:
@@ -165,15 +167,23 @@ def wire_for_lease(snapshot: dict, interface_version: int | None) -> dict:
 
     Leases below v6 lose local recons and plan queues; leases below v12 also
     lose the join keys (``plan_name``, task and nested-job ``task_ref``, and
-    ``calls``). Top-level job rows keep their existing ``task_ref``.
+    ``calls``); leases below v14 lose per-agent recon progress. Top-level job
+    rows keep their existing ``task_ref``.
     """
     version = interface_version or 0
     join_visible = version >= JOIN_MIN_INTERFACE
+    agents_visible = version >= RECON_AGENTS_MIN_INTERFACE
     queue_visible = version >= CLOUD_INTERFACE_V6
     body: dict[str, Any] = {}
     for key, value in snapshot.items():
-        if key == "recons" and not queue_visible:
-            continue
+        if key == "recons":
+            if not queue_visible:
+                continue
+            if not agents_visible:
+                value = [
+                    {k: v for k, v in recon.items() if k != "agents"}
+                    for recon in value
+                ]
         if key == "calls" and not join_visible:
             continue
         if key == "plans":

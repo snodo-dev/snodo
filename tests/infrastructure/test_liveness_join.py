@@ -268,3 +268,48 @@ def test_wire_for_lease_returns_a_new_object_and_never_mutates_the_input():
     assert "plan_name" in snapshot["plans"][0]
     assert "task_ref" in snapshot["plans"][0]["waves"][0]["tasks"][0]
     assert "calls" in snapshot
+
+def test_interface_14_sends_recon_agents():
+    snapshot = _snapshot()
+    snapshot["recons"][0]["agents"] = [
+        {
+            "lane": 0,
+            "model": "model-a",
+            "turns": 2,
+            "last_event": "tool_turn",
+            "last_tool": "read_file",
+            "last_activity_at": "2026-12-29T00:00:02+00:00",
+        },
+    ]
+
+    body = wire_for_lease(snapshot, 14)
+
+    assert body == snapshot
+    assert body["recons"][0]["agents"] == snapshot["recons"][0]["agents"]
+
+
+def test_older_interfaces_match_todays_body_without_recon_agents():
+    snapshot = _snapshot()
+    snapshot["recons"][0]["agents"] = [
+        {
+            "lane": 0,
+            "model": "model-a",
+            "turns": 0,
+            "last_event": None,
+            "last_tool": None,
+            "last_activity_at": None,
+        },
+    ]
+    old_snapshot = deepcopy(snapshot)
+    old_snapshot["recons"][0].pop("agents")
+    before = deepcopy(snapshot)
+
+    for version in (None, 6, 12, 13):
+        body = wire_for_lease(snapshot, version)
+        assert body == wire_for_lease(old_snapshot, version)
+        if version is not None:
+            assert "agents" not in body["recons"][0]
+        assert snapshot == before
+
+    assert "recons" not in wire_for_lease(snapshot, None)
+    assert "agents" in snapshot["recons"][0]

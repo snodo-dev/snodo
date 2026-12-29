@@ -10,6 +10,10 @@ from pathlib import Path
 from typing import Any, Optional, TypedDict
 
 from snodo.infrastructure.cloud_sync import CloudSyncState
+from snodo.infrastructure.recon_progress import (
+    ReconAgentProgress,
+    read_recon_progress,
+)
 from snodo.project import scope_for_project_id
 
 _logger = logging.getLogger(__name__)
@@ -25,6 +29,12 @@ class LivenessRecon(TypedDict):
     query: str
     agent_count: int
     started_at: str | None
+
+
+class LivenessReconWithAgents(LivenessRecon):
+    """A running recon carrying bounded per-agent progress."""
+
+    agents: list[ReconAgentProgress]
 
 
 def _read_json(path: Path) -> Optional[dict]:
@@ -67,7 +77,7 @@ def _pid_alive(pid: Any) -> Optional[bool]:
     return True
 
 
-def collect_recons(recons_dir: Path, now: float) -> list[LivenessRecon]:
+def collect_recons(recons_dir: Path, now: float) -> list[LivenessReconWithAgents]:
     """Read running recons locally; terminal and stale records are omitted.
 
     A recon stores the owning process pid when it starts, so a dead process is
@@ -95,6 +105,7 @@ def collect_recons(recons_dir: Path, now: float) -> list[LivenessRecon]:
             "query": str(state.get("query") or "")[:200],
             "agent_count": len(agents) if isinstance(agents, list) else 0,
             "started_at": _as_iso(state.get("created_at")),
+            "agents": read_recon_progress(entry),
         })
     return recons
 

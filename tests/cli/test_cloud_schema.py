@@ -14,7 +14,7 @@ def test_cloud_schema_validates_real_snapshot_and_event_batch():
 
     assert result.exit_code == 0
     publication = json.loads(result.stdout)
-    assert publication["interface_version"] == 13
+    assert publication["interface_version"] == 14
 
     payloads = publication["payloads"]
     batch = {
@@ -301,9 +301,7 @@ def test_cloud_schema_lists_versions_5_to_12_and_current_ingest_is_v11():
     assert current_ingest == by_version["11"]["cloud_ingest"]
     assert current_ingest == by_version["12"]["cloud_ingest"]
     assert current_ingest == TypeAdapter(AuditIngestBatchV11).json_schema()
-    current_liveness = publication["payloads"]["cloud_liveness"]
-    assert current_liveness == by_version["12"]["cloud_liveness"]
-    assert current_liveness == TypeAdapter(LivenessSnapshotV12).json_schema()
+    assert by_version["12"]["cloud_liveness"] == TypeAdapter(LivenessSnapshotV12).json_schema()
 
     expected_models = {
         "5": AuditIngestBatch,
@@ -328,26 +326,93 @@ def test_cloud_schema_lists_versions_5_to_12_and_current_ingest_is_v11():
         assert by_version[version]["cloud_liveness"] == v6_liveness
 
 
-def test_cloud_schema_lists_versions_5_to_13_and_current_ingest_is_v11():
+def test_cloud_schema_lists_versions_5_to_14_and_publishes_agent_progress():
     from pydantic import TypeAdapter
 
-    from snodo.infrastructure.cloud_sync import AuditIngestBatchV11
+    from snodo.infrastructure.cloud_liveness import LivenessSnapshot, LivenessSnapshotV6
+    from snodo.infrastructure.cloud_sync import (
+        AuditIngestBatch,
+        AuditIngestBatchV6,
+        AuditIngestBatchV7,
+        AuditIngestBatchV8,
+        AuditIngestBatchV9,
+        AuditIngestBatchV10,
+        AuditIngestBatchV11,
+    )
     from snodo.infrastructure.liveness_shapes_v12 import LivenessSnapshotV12
+    from snodo.infrastructure.liveness_shapes_v14 import LivenessSnapshotV14
 
     publication = json.loads(CliRunner().invoke(app, ["schema", "--json"]).stdout)
+    assert publication["interface_version"] == 14
     by_version = publication["payloads_by_version"]
-    assert {"5", "6", "7", "8", "9", "10", "11", "12", "13"} <= set(by_version)
-    assert {"12", "13"} <= set(by_version)
+    assert {"5", "6", "7", "8", "9", "10", "11", "12", "13", "14"} <= set(by_version)
     current_ingest = publication["payloads"]["cloud_ingest"]
     assert current_ingest == by_version["11"]["cloud_ingest"]
     assert current_ingest == by_version["13"]["cloud_ingest"]
+    assert current_ingest == by_version["14"]["cloud_ingest"]
     assert current_ingest == TypeAdapter(AuditIngestBatchV11).json_schema()
     current_liveness = publication["payloads"]["cloud_liveness"]
-    assert current_liveness == by_version["12"]["cloud_liveness"]
-    assert current_liveness == by_version["13"]["cloud_liveness"]
-    assert current_liveness == TypeAdapter(LivenessSnapshotV12).json_schema()
-    assert by_version["13"]["cloud_ingest"] == TypeAdapter(AuditIngestBatchV11).json_schema()
-    assert by_version["13"]["cloud_liveness"] == TypeAdapter(LivenessSnapshotV12).json_schema()
+    assert current_liveness == by_version["14"]["cloud_liveness"]
+    assert current_liveness == TypeAdapter(LivenessSnapshotV14).json_schema()
+    assert by_version["14"]["cloud_ingest"] == TypeAdapter(AuditIngestBatchV11).json_schema()
+    assert by_version["14"]["cloud_liveness"] == TypeAdapter(LivenessSnapshotV14).json_schema()
+
+    # Versions 5 to 13 keep exactly their published schemas.
+    assert by_version["5"]["cloud_liveness"] == TypeAdapter(LivenessSnapshot).json_schema()
+    assert by_version["5"]["cloud_ingest"] == TypeAdapter(AuditIngestBatch).json_schema()
+    v6_liveness = TypeAdapter(LivenessSnapshotV6).json_schema()
+    for version in ("6", "7", "8", "9", "10", "11"):
+        assert by_version[version]["cloud_liveness"] == v6_liveness
+    v12_liveness = TypeAdapter(LivenessSnapshotV12).json_schema()
+    assert by_version["12"]["cloud_liveness"] == v12_liveness
+    assert by_version["13"]["cloud_liveness"] == v12_liveness
+    v6_ingest = TypeAdapter(AuditIngestBatchV6).json_schema()
+    v7_ingest = TypeAdapter(AuditIngestBatchV7).json_schema()
+    v8_ingest = TypeAdapter(AuditIngestBatchV8).json_schema()
+    v9_ingest = TypeAdapter(AuditIngestBatchV9).json_schema()
+    v10_ingest = TypeAdapter(AuditIngestBatchV10).json_schema()
+    for version, model in {
+        "6": v6_ingest, "7": v7_ingest, "8": v8_ingest,
+        "9": v9_ingest, "10": v10_ingest,
+        "11": current_ingest, "12": current_ingest, "13": current_ingest,
+    }.items():
+        assert by_version[version]["cloud_ingest"] == model
+    assert "LivenessAgent" not in by_version["13"]["cloud_liveness"]["$defs"]
+
+    schema = by_version["14"]["cloud_liveness"]
+    agent = schema["$defs"]["LivenessAgent"]
+    assert set(agent["properties"]) == {
+        "lane", "model", "turns", "last_event", "last_tool",
+        "last_activity_at", "answer_hash",
+    }
+    assert "answer_hash" not in agent["required"]
+    assert "agents" in schema["$defs"]["LivenessReconV14"]["properties"]
+    snapshot = {
+        "session_id": "sess_agents",
+        "project_id": "local:project",
+        "scope": "local",
+        "display_name": "project",
+        "run_started_at": None,
+        "plans": [],
+        "tasks": [],
+        "jobs": [],
+        "recons": [{
+            "id": "rec_live", "query": "q", "agent_count": 1,
+            "started_at": None,
+            "agents": [{
+                "lane": 0, "model": "m", "turns": 1,
+                "last_event": "tool_turn", "last_tool": "read_file",
+                "last_activity_at": "2026-12-29T00:00:00+00:00",
+            }],
+        }],
+        "task_status_counts": {},
+        "job_status_counts": {},
+        "last_event": None,
+        "last_activity_at": None,
+        "snapshot_at": "2026-12-29T00:00:01+00:00",
+    }
+    validate(snapshot, schema)
+    validate(snapshot, TypeAdapter(LivenessSnapshotV14).json_schema())
 
 
 def test_v10_ingest_schema_declares_plan_graph_top_level_and_nested_shapes():
