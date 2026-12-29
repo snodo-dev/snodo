@@ -325,7 +325,8 @@ def _run_interactive_onboarding(project_dir: Path) -> None:
 
     print("\nNext steps:")
     print('  1. Try a mock run: snodo run --mock "describe a small task"')
-    print('  2. Start your first real run: snodo run "describe your task"')
+    print("  2. Start a guided first task: snodo start")
+    print('  3. Start your first real run: snodo run "describe your task"')
 
 
 def _pick_mode(args, modes: list, default_mode: str) -> str:
@@ -613,6 +614,11 @@ def init_command(args) -> int:
     if not _confirm_consent(args):
         return 1
 
+    # Read the project checks before setup writes .gitignore (which may add the
+    # first commit); the output is shown after setup, before the next steps.
+    from snodo.start.project_checks import check_folder
+    project_checks = check_folder(Path.cwd())
+
     template = _configure_test_command(args, template, Path.cwd())
     template = _configure_delivery(args, template)
     template = _record_template_provenance(template, template_name)
@@ -755,10 +761,19 @@ def init_command(args) -> int:
         pass  # docker-py not installed — skip check silently
 
     print("\nSnodo initialized successfully!")
+    failed_checks = [check for check in project_checks if not check.ok]
+    if failed_checks:
+        print("\nBefore your first run:")
+        for check in failed_checks:
+            print(f"  {check.sentence}")
+            for command in check.commands:
+                print(f"    {command}")
+
     print("\nNext steps:")
     print("  1. Configure provider credentials (e.g. set OPENAI_API_KEY or run 'snodo config add <provider> <key>')")
     print("  2. Edit .snodo/protocol.yml to customize your protocol")
-    print("  3. Run: snodo run \"your task description\"")
+    print("  3. Start a guided first task: snodo start")
+    print("  4. Run: snodo run \"your task description\"")
 
     if (
         _is_existing_codebase(Path.cwd())
