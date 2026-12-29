@@ -64,6 +64,68 @@ _REPORT_FILENAME = "coder-report.json"
 _REPORT_STOP_REASONS = "|".join(sorted(STOP_REASONS))
 
 
+#: Maximum child processes named in the silence-stop line. Any others are
+#: counted after the list so the line stays one readable line.
+_MAX_NAMED_CHILD_PROCESSES = 5
+
+
+def _format_elapsed_seconds(seconds: float) -> str:
+    """Format a duration compactly for the silence-stop line."""
+    seconds = max(0.0, seconds)
+    if seconds < 60:
+        return f"{seconds:.1f}s"
+    whole = int(seconds)
+    minutes, secs = divmod(whole, 60)
+    if minutes < 60:
+        return f"{minutes}m {secs}s"
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}h {minutes}m {secs}s"
+
+
+def _summarize_running_descendants(processes: dict[int, Any]) -> str:
+    """Name the live child processes with only program name and run time.
+
+    Never reads a command line, argument, working directory or environment:
+    any of them can hold secrets.  A process that disappears or refuses
+    inspection is skipped; only an unexpected failure propagates so the caller
+    can still stop the coder and say the list could not be read.
+    """
+    import psutil
+
+    entries: list[tuple[float, str]] = []
+    now = time.time()
+    for process in processes.values():
+        try:
+            if not process.is_running() or process.status() == psutil.STATUS_ZOMBIE:
+                continue
+            name = process.name() or "unknown"
+            elapsed = max(0.0, now - process.create_time())
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
+        entries.append((elapsed, str(name)))
+    entries.sort(key=lambda entry: entry[0], reverse=True)
+    shown = entries[:_MAX_NAMED_CHILD_PROCESSES]
+    if not shown:
+        return "No child processes were running (none)."
+    rendered = ", ".join(
+        f"{name} (running {_format_elapsed_seconds(elapsed)})"
+        for elapsed, name in shown
+    )
+    remaining = len(entries) - len(shown)
+    if remaining > 0:
+        rendered += f" and {remaining} more"
+    return f"Running child processes: {rendered}."
+
+
+def _format_silence_stop_notice(quiet_for: float, summary: str) -> str:
+    """Build the one line written before a silence stop ends any process."""
+    return (
+        f"[snodo] Coder silent for {_format_elapsed_seconds(quiet_for)}; "
+        f"stopping it now. {summary} "
+        "Messages after this line may be caused by the stop."
+    )
+
+
 def _terminate_descendants(processes: dict[int, Any]) -> None:
     """Best-effort TERM/KILL of processes observed below the coder."""
     try:
@@ -473,6 +535,26 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
                     silence_halted.set()
                     with output_lock:
                         silence_limit_applied = limit
+                    summary = "Running child processes: could not be read."
+                    try:
+                        with descendant_lock:
+                            tracked = dict(descendants)
+                        summary = _summarize_running_descendants(tracked)
+                    except Exception:
+                        _logger.debug(
+                            "%s: could not read child processes before silence stop",
+                            self.binary, exc_info=True,
+                        )
+                    try:
+                        notice = _format_silence_stop_notice(quiet_for, summary)
+                        out_chunks.append(notice + "\n")
+                        if emit is not None:
+                            self._emit_coder_line(emit, notice)
+                    except Exception:
+                        _logger.debug(
+                            "%s: could not write silence stop notice",
+                            self.binary, exc_info=True,
+                        )
                     try:
                         _cleanup_descendants()
                         os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
