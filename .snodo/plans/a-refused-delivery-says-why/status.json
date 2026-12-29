@@ -13,7 +13,7 @@
       "spec_hash": "4a0b5d72afb6a1b3"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b7504b2ee87027f7"
@@ -33,7 +33,7 @@
   },
   "integration": {
     "branch": "plan/a-refused-delivery-says-why/integration",
-    "base_sha": "702e4d19228b25ee670efbf7bf8d5aa3988f30d4",
+    "base_sha": "13f18b51c286ffec57551a6430137d547ec5809c",
     "base_branch": "main"
   }
 }
