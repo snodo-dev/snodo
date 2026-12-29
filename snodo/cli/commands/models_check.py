@@ -4,6 +4,7 @@ import json
 import logging
 import re
 import tempfile
+from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
 _logger = logging.getLogger(__name__)
@@ -203,21 +204,71 @@ def _subprocess_coder_for_model(model: str) -> Optional[str]:
     return None
 
 
-def check_configured_models(
+@dataclass(frozen=True)
+class ModelCheckResult:
+    """One configured model's check outcome.
+
+    ``answered`` is True for yes, False for no, and None when the check is not
+    checkable.
+    """
+
+    role: str
+    model: str
+    answered: Optional[bool]
+    reason: str
+
+    @property
+    def name(self) -> str:
+        return self.model
+
+
+@dataclass(frozen=True)
+class JevModelCheckResult(ModelCheckResult):
+    """The Jev model selector's check outcome."""
+
+    activities: tuple[str, ...] = ()
+
+
+def _redact_key_material(reason: Any, model: Optional[str] = None) -> str:
+    """Remove credential-shaped text and the model's configured key from a reason."""
+    from snodo.mcp.transport import _SECRET_VALUE_RES
+
+    text = str(reason or "")
+    for pattern in _SECRET_VALUE_RES:
+        text = pattern.sub("[redacted]", text)
+    text = re.sub(
+        r"(?i)((?:authorization|cf-access-client-(?:id|secret)|api[_-]?key|"
+        r"client[_-]?(?:id|secret)|tunnel[_-]?token)\s*[:=]\s*)([^,\s]+)",
+        r"\1[redacted]",
+        text,
+    )
+    if model:
+        try:
+            from snodo.config import ConfigManager
+
+            key = ConfigManager().get_key_for_model(model)
+        except Exception:
+            key = None
+        if isinstance(key, str) and key:
+            text = text.replace(key, "[redacted]")
+    return text
+
+
+def collect_model_check_results(
     configured_models: Callable[[], list[tuple[str, str]]],
     canary_call: Callable[..., None],
-) -> int:
-    """Check provider models and classify subprocess models honestly."""
+) -> list[ModelCheckResult]:
+    """Run configured model checks and return their outcomes without printing."""
     from snodo.coders.availability import check_coder_available
 
-    results = []
+    results: list[ModelCheckResult] = []
     for role, model in configured_models():
         coder_name = _subprocess_coder_for_model(model)
         if coder_name is not None:
             missing = check_coder_available(coder_name)
             if missing:
                 binary, remediation = missing
-                results.append((
+                results.append(ModelCheckResult(
                     role, model, False,
                     f"{coder_name} binary {binary!r} is unavailable: {remediation}",
                 ))
@@ -241,9 +292,10 @@ def check_configured_models(
                         hint = _check_opencode_cli_model(model)
                         if hint:
                             reason = f"{reason}; {hint}" if reason else hint
-                    results.append((role, model, healthy, reason))
+                        reason = _redact_key_material(reason, model)
+                    results.append(ModelCheckResult(role, model, healthy, reason or ""))
                     continue
-                results.append((
+                results.append(ModelCheckResult(
                     role, model, None,
                     f"{coder_name} uses a subprocess; provider canary not applicable",
                 ))
@@ -260,13 +312,13 @@ def check_configured_models(
                 f"{provider} --authenticate` again."
             )
             if chatgpt_sign_in_state() is None:
-                results.append((role, model, False, reauth_message))
+                results.append(ModelCheckResult(role, model, False, reauth_message))
                 continue
         try:
             canary_detail = canary_call(model, role=role)
         except Exception as error:
-            reason = str(error)
-            results.append((role, model, False, reason))
+            reason = _redact_key_material(error, model)
+            results.append(ModelCheckResult(role, model, False, reason))
         else:
             from snodo.config import ConfigManager
             resolved = ConfigManager.resolve_litellm_model(model)
@@ -274,47 +326,82 @@ def check_configured_models(
             if canary_detail:
                 details.append(canary_detail)
             detail = "; ".join(details)
-            results.append((role, model, True, detail))
+            results.append(ModelCheckResult(role, model, True, detail))
 
     jev_result = _check_jev_selection()
+    if jev_result is not None:
+        healthy, activities, reason = jev_result
+        results.append(JevModelCheckResult(
+            "jev", "Jev model selector", healthy, reason or "",
+            tuple(activities or ()),
+        ))
+    return results
 
-    if not results and (jev_result is None or (jev_result[0] is None and "not enabled" in (jev_result[2] or ""))):
+
+def _print_model_check_result(result: ModelCheckResult) -> None:
+    if result.answered:
+        suffix = f" — {result.reason}" if result.reason else ""
+        print(f"  OK       {result.model} ({result.role}){suffix}")
+    elif result.answered is None:
+        print(f"  NOT CHECKABLE {result.model} ({result.role}): {result.reason}")
+    else:
+        print(f"  FAILED   {result.model} ({result.role}): {result.reason}")
+
+
+def _print_jev_check_result(result: JevModelCheckResult) -> None:
+    label = ", ".join(result.activities) if result.activities else "no activities"
+    candidate_details = []
+    for activity in ("validators", "coder", "recon"):
+        if activity not in result.activities:
+            continue
+        candidates, without_notes = _jev_activity_candidates(activity)
+        if activity == "coder":
+            candidate_label = ", ".join(candidates) if candidates else "none"
+            selection_status = (
+                "will run" if len(candidates) >= 2
+                else "will be skipped (fewer than two distinct candidates)"
+            )
+            candidate_details.append(
+                f"coder candidates: {candidate_label}; coder selection {selection_status}"
+            )
+        if without_notes:
+            candidate_details.append(
+                f"{activity} candidates without notes: {', '.join(without_notes)}"
+            )
+    coder_detail = f"; {'; '.join(candidate_details)}" if candidate_details else ""
+    if result.answered:
+        answered = f" — {result.reason}" if result.reason else ""
+        print(f"  OK       Jev model selector ({label}){answered}{coder_detail}")
+    elif result.answered is None:
+        print(f"  NOT CHECKABLE Jev model selector ({label}): {result.reason}{coder_detail}")
+    else:
+        print(f"  FAILED   Jev model selector ({label}): {result.reason}{coder_detail}")
+
+
+def check_configured_models(
+    configured_models: Callable[[], list[tuple[str, str]]],
+    canary_call: Callable[..., None],
+) -> int:
+    """Check provider models and classify subprocess models honestly."""
+    results = collect_model_check_results(configured_models, canary_call)
+    model_results = [result for result in results if not isinstance(result, JevModelCheckResult)]
+    jev_result = next(
+        (result for result in results if isinstance(result, JevModelCheckResult)), None,
+    )
+    if not model_results and (
+        jev_result is None
+        or (jev_result.answered is None and "not enabled" in (jev_result.reason or ""))
+    ):
         print("No models configured.")
         return 0
 
     print("Configured model check:")
-    for role, model, healthy, reason in results:
-        if healthy:
-            suffix = f" — {reason}" if reason else ""
-            print(f"  OK       {model} ({role}){suffix}")
-        elif healthy is None:
-            print(f"  NOT CHECKABLE {model} ({role}): {reason}")
+    for result in results:
+        if isinstance(result, JevModelCheckResult):
+            _print_jev_check_result(result)
         else:
-            print(f"  FAILED   {model} ({role}): {reason}")
-    if jev_result is not None:
-        healthy, activities, reason = jev_result
-        label = ", ".join(activities) if activities else "no activities"
-        candidate_details = []
-        for activity in ("validators", "coder", "recon"):
-            if activity not in activities:
-                continue
-            candidates, without_notes = _jev_activity_candidates(activity)
-            if activity == "coder":
-                candidate_label = ", ".join(candidates) if candidates else "none"
-                selection_status = "will run" if len(candidates) >= 2 else "will be skipped (fewer than two distinct candidates)"
-                candidate_details.append(f"coder candidates: {candidate_label}; coder selection {selection_status}")
-            if without_notes:
-                candidate_details.append(f"{activity} candidates without notes: {', '.join(without_notes)}")
-        coder_detail = f"; {'; '.join(candidate_details)}" if candidate_details else ""
-        if healthy:
-            answered = f" — {reason}" if reason else ""
-            print(f"  OK       Jev model selector ({label}){answered}{coder_detail}")
-        elif healthy is None:
-            print(f"  NOT CHECKABLE Jev model selector ({label}): {reason}{coder_detail}")
-        else:
-            print(f"  FAILED   Jev model selector ({label}): {reason}{coder_detail}")
-    failed_models = any(healthy is False for _, _, healthy, _ in results)
-    return 1 if failed_models or (jev_result is not None and jev_result[0] is False) else 0
+            _print_model_check_result(result)
+    return 1 if any(result.answered is False for result in results) else 0
 
 
 def _jev_activity_candidates(activity: str):
@@ -345,7 +432,7 @@ def _check_jev_selection():
     root = resolve_project_root()
     selection, invalid_reason = resolve_model_selection(Path(root or Path.cwd()))
     if invalid_reason:
-        return None, [], f"model_selection in user config is invalid: {invalid_reason}"
+        return None, [], _redact_key_material(f"model_selection in user config is invalid: {invalid_reason}")
     if not selection or selection.selector != "jev":
         return None, [], "Jev is not enabled; set model_selection in your user config to enable it"
     activities = list(selection.applied_to or [])
@@ -365,11 +452,13 @@ def _check_jev_selection():
             **options,
         )
     except Exception:
-        return False, activities, "Jev chooser call failed; check the configured endpoint and credentials"
+        return False, activities, _redact_key_material(
+            "Jev chooser call failed; check the configured endpoint and credentials", selection_model,
+        )
     if choice.decided_by == "jev":
         answered = (
             f"answered by {selection.model}"
             if getattr(selection, "model", None) else None
         )
         return True, activities, answered
-    return False, activities, _single_line_reason(choice.reason)
+    return False, activities, _redact_key_material(_single_line_reason(choice.reason), selection_model)
