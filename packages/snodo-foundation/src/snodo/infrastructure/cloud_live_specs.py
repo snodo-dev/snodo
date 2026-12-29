@@ -8,13 +8,18 @@ import logging
 import os
 import re
 import threading
-import time
 from contextvars import ContextVar
 from pathlib import Path
-from urllib.parse import quote
 
 import httpx
 
+from snodo.infrastructure.cloud_live_answers import (
+    load_uploaded_hashes,
+    save_uploaded_hash,
+    schedule_live_upload,
+    upload_live_content,
+    wait_for_threads,
+)
 from snodo.infrastructure.paths import resolve_home
 
 _logger = logging.getLogger(__name__)
@@ -22,6 +27,7 @@ MAX_SPEC_CHARACTERS = 20_000
 _lock = threading.Lock()
 _in_flight: set[str] = set()
 _retry_at: dict[str, float] = {}
+_threads: list[threading.Thread] = []
 _CACHE_LIMIT = 5000
 _suppression_lock = threading.Lock()
 _suppression_scanned: dict[tuple[str, str], dict[str, tuple[int, int, int, int]]] = {}
@@ -44,19 +50,20 @@ def spec_hash(spec: str) -> str | None:
 def schedule_upload(spec: str, base_url: str, api_key: str) -> str | None:
     """Return its hash and upload off-thread unless it is already accepted."""
     digest = spec_hash(spec)
-    if digest is None or is_uploaded(digest):
-        return digest
-    with _lock:
-        if time.monotonic() < _retry_at.get(digest, 0.0):
-            return digest
-        if digest in _in_flight:
-            return digest
-        _in_flight.add(digest)
-    thread = threading.Thread(
-        target=_upload, args=(digest, spec, base_url, api_key), daemon=True,
+    if digest is None:
+        return None
+    return schedule_live_upload(
+        digest=digest,
+        text=spec,
+        base_url=base_url,
+        api_key=api_key,
+        is_uploaded=is_uploaded,
+        upload=_upload,
+        lock=_lock,
+        in_flight=_in_flight,
+        retry_at=_retry_at,
+        threads=_threads,
     )
-    thread.start()
-    return digest
 
 
 def prepare_snapshot(snapshot: dict, root: str, base_url: str, api_key: str) -> dict:
@@ -225,28 +232,7 @@ def _cache_path() -> Path:
 
 
 def _load_uploaded_hashes() -> frozenset[str]:
-    path = _cache_path()
-    key = str(path)
-    try:
-        stat = os.stat(path)
-    except OSError:
-        with _uploaded_cache_lock:
-            _uploaded_cache.pop(key, None)
-        return frozenset()
-    stamp = (stat.st_mtime_ns, stat.st_size)
-    with _uploaded_cache_lock:
-        cached = _uploaded_cache.get(key)
-        if cached is not None and cached[0] == stamp:
-            return cached[1]
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        hashes = data.get("hashes", [])
-        result = frozenset(item for item in hashes if isinstance(item, str))
-    except (OSError, ValueError, AttributeError, TypeError):
-        result = frozenset()
-    with _uploaded_cache_lock:
-        _uploaded_cache[key] = (stamp, result)
-    return result
+    return load_uploaded_hashes(_cache_path(), _uploaded_cache, _uploaded_cache_lock)
 
 
 def is_uploaded(digest: str) -> bool:
@@ -257,41 +243,26 @@ def is_uploaded(digest: str) -> bool:
 
 
 def _mark_uploaded(digest: str) -> None:
-    path = _cache_path()
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        hashes = data.get("hashes", [])
-    except (OSError, ValueError, AttributeError):
-        hashes = []
-    path.parent.mkdir(parents=True, exist_ok=True)
-    hashes = [item for item in hashes if item != digest] + [digest]
-    path.write_text(json.dumps({"hashes": hashes[-_CACHE_LIMIT:]}), encoding="utf-8")
-    with _uploaded_cache_lock:
-        _uploaded_cache.pop(str(path), None)
+    save_uploaded_hash(_cache_path(), digest, _uploaded_cache, _uploaded_cache_lock)
 
 
 def _upload(digest: str, spec: str, base_url: str, api_key: str) -> None:
-    url = f"{base_url.rstrip('/')}/v1/live/specs/{quote(digest, safe='')}"
-    try:
-        response = httpx.put(
-            url, content=spec.encode("utf-8"),
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "text/plain; charset=utf-8"},
-            timeout=10.0,
-        )
-        if 200 <= response.status_code < 300 or response.status_code == 409:
-            _mark_uploaded(digest)
-        elif response.status_code == 429:
-            delay = 1.0
-            try:
-                delay = max(0.0, float(response.json().get("retry_after", delay)))
-            except (ValueError, TypeError, AttributeError):
-                pass
-            with _lock:
-                _retry_at[digest] = time.monotonic() + delay
-        else:
-            _logger.warning("Live spec upload failed: %s -> HTTP %s", url, response.status_code)
-    except Exception as exc:  # best effort; next snapshot retries
-        _logger.warning("Live spec upload failed: %s -> %s", url, exc)
-    finally:
-        with _lock:
-            _in_flight.discard(digest)
+    upload_live_content(
+        digest=digest,
+        text=spec,
+        base_url=base_url,
+        api_key=api_key,
+        path="/v1/live/specs",
+        label="Live spec",
+        logger=_logger,
+        mark_uploaded=_mark_uploaded,
+        retry_at=_retry_at,
+        lock=_lock,
+        in_flight=_in_flight,
+        upload=httpx.put,
+    )
+
+
+def wait_for_uploads(timeout: float = 3.0) -> None:
+    """Wait at most *timeout* seconds for in-flight spec uploads."""
+    wait_for_threads(_threads, _lock, timeout)
