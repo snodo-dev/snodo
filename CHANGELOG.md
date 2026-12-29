@@ -9,6 +9,9 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `snodo start` leads a new person from nothing to a first real task that was checked and merged, with their own API key or with a sign-in to snodo cloud, and carries on where it stopped; snodo cloud is not needed. Fixes #2435, #2437, #2438, #2440, #2441, #2442, #2443, #2445, #2446, #2447.
+- Two small open source tools ship as starter projects: `dotgap` and `mdtrail`, and a starter project can be created from them. Fixes #2434, #2436, #2439.
+- `snodo init` says at once when git has no name or the project has no first commit. Fixes #2444.
 - A task that cannot start is recorded as errored with its reason, locally and in the cloud. Fixes #2432, #2433.
 - The cloud no longer shows a background job as running after it has ended. Fixes #2430.
 - `snodo authorize` and `snodo task` work in a cloned project where `snodo init` never ran. Fixes #2431.
