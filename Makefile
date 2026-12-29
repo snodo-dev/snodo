@@ -292,7 +292,9 @@ GATE_PATH  = export PATH=$(GATE_HOME)/.local/bin:$$PATH
 # Environment the remote wrapper reads: where uv lives, where the shared flock
 # slots live (GATE_ROOT, shared by every worktree on the host), and the two
 # bounds. The recipe below has already cd'd into this worktree's GATE_DIR.
-GATE_ENV   = GATE_HOME=$(GATE_HOME) GATE_ROOT=$(GATE_ROOT) GATE_JOBS=$(GATE_JOBS) GATE_SLOTS=$(GATE_SLOTS)
+# uv links packages into a .venv only within one disk, so its cache lives next to
+# the copies it fills.
+GATE_ENV   = GATE_HOME=$(GATE_HOME) GATE_ROOT=$(GATE_ROOT) GATE_JOBS=$(GATE_JOBS) GATE_SLOTS=$(GATE_SLOTS) UV_CACHE_DIR=$(GATE_ROOT)/.uv-cache
 # -q keeps ssh's own "Connection closed" notice out of a run; the remote
 # wrapper supplies the terminal (`-tt`) the hangup needs.
 GATE_SSH   = ssh -q -tt $(GATE_HOST)
