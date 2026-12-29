@@ -66,6 +66,10 @@ class Flow:
         self.project_commands: tuple[str, ...] = ()
         self.project_ready_after_choose = True
         self.project_path = self.work / "project"
+        self.house_rules_test_command: str | None = "python -m unittest"
+        self.house_rules_test_command_editable = False
+        self.house_rules_sentence = "House rules are in place."
+        self.set_up_test_commands: list[str | None] = []
         self.models_check_ok = True
         self.sign_in_ok = True
         self.no_starter = False
@@ -363,23 +367,26 @@ class Flow:
         self.project_done = self.project_ready_after_choose
         return SimpleNamespace(kind="own", path=str(path), starter=None, checks=())
 
-    def describe_house_rules(self, project, **_kwargs):
+    def describe_house_rules(self, project, **kwargs):
         self.calls.append(("describe_house_rules", str(project)))
+        command = kwargs.get("test_command") or self.house_rules_test_command
         return SimpleNamespace(
             before_code=("security", "architecture", "meta-spec"),
             after_code=("quality", "acceptance"),
-            test_command="python -m unittest",
+            test_command=command,
+            test_command_editable=self.house_rules_test_command_editable,
             when_all_agree="When the checks all agree, merge into main on this computer.",
             trust_warning="Only continue if this repository is yours or you trust its contents.",
         )
 
-    def set_up_house_rules(self, project, *, trusted=False, **_kwargs):
+    def set_up_house_rules(self, project, *, trusted=False, **kwargs):
         self.calls.append(("set_up_house_rules", str(project), bool(trusted)))
         self.trust_answers.append(bool(trusted))
+        self.set_up_test_commands.append(kwargs.get("test_command"))
         if trusted:
             self.house_rules_done = True
             return SimpleNamespace(
-                sentence="House rules are in place.",
+                sentence=self.house_rules_sentence,
                 set_up=True,
                 kept_existing=False,
                 done=True,
@@ -946,3 +953,112 @@ def test_no_terminal_in_another_repository_asks_nothing_and_changes_nothing(
 
     assert flow.prompts == []
     assert load_start() == before
+
+def test_house_rules_asks_for_test_command_and_uses_the_answer(flow, capsys):
+    flow.prepare_ready_through_models()
+    flow.preselect_project(None)
+    flow.house_rules_test_command = None
+    flow.house_rules_test_command_editable = True
+    flow.inputs = ["pytest -q", "y"]
+
+    assert start_cmd.start_command() == 0
+    out = capsys.readouterr().out
+
+    assert "Which command runs your tests? Enter for none." in flow.prompts
+    assert "tests (pytest -q)" in out
+    assert flow.trust_answers == [True]
+    assert flow.set_up_test_commands == ["pytest -q"]
+    assert "no tests will run" not in out.lower()
+
+
+def test_house_rules_enter_for_none_explains_no_tests_will_run(flow, capsys):
+    flow.prepare_ready_through_models()
+    flow.preselect_project(None)
+    flow.house_rules_test_command = None
+    flow.house_rules_test_command_editable = True
+    flow.inputs = ["", "y"]
+
+    assert start_cmd.start_command() == 0
+    out = capsys.readouterr().out
+
+    assert "Which command runs your tests? Enter for none." in flow.prompts
+    assert "tests (None)" not in out
+    assert "After the code" in out
+    assert "tests, acceptance" in " ".join(out.split())
+    assert "No tests will run until `test_command` is set in .snodo/protocol.yml." in out
+    assert flow.trust_answers == [True]
+    assert flow.set_up_test_commands == [None]
+
+
+def test_house_rules_found_test_command_is_shown_and_nothing_is_asked(flow, capsys):
+    flow.prepare_ready_through_models()
+    flow.preselect_project(None)
+    flow.house_rules_test_command = "pytest"
+    flow.house_rules_test_command_editable = True
+    flow.inputs = ["y"]
+
+    assert start_cmd.start_command() == 0
+    out = capsys.readouterr().out
+
+    assert "Which command runs your tests? Enter for none." not in flow.prompts
+    assert "tests (pytest)" in out
+    assert flow.set_up_test_commands == [None]
+
+
+def test_starter_project_never_asks_for_a_test_command(flow, capsys):
+    flow.prepare_ready_through_models()
+    flow.preselect_project("dotgap")
+    flow.house_rules_test_command = "python3 -m unittest"
+    flow.house_rules_test_command_editable = False
+    flow.inputs = ["y"]
+
+    assert start_cmd.start_command() == 0
+    out = capsys.readouterr().out
+
+    assert "Which command runs your tests? Enter for none." not in flow.prompts
+    assert "tests (python3 -m unittest)" in out
+    assert flow.set_up_test_commands == [None]
+
+
+def test_house_rules_no_to_trust_after_test_command_writes_nothing(flow, capsys):
+    flow.prepare_ready_through_models()
+    flow.preselect_project(None)
+    flow.house_rules_test_command = None
+    flow.house_rules_test_command_editable = True
+    flow.inputs = ["pytest -q", "n"]
+
+    assert start_cmd.start_command() == 1
+    out = capsys.readouterr().out
+
+    assert "Which command runs your tests? Enter for none." in flow.prompts
+    assert flow.trust_answers == [False]
+    assert flow.house_rules_done is False
+    assert "Nothing was written" in out
+    assert not (flow.project_path / ".snodo").exists()
+
+
+def test_paths_inside_home_are_shown_with_tilde(flow, capsys):
+    flow.project_path = flow.user_home / "dotgap"
+    flow.prepare_ready_through_models()
+    flow.preselect_project(None)
+    flow.house_rules_sentence = (
+        f"House rules are in place at {flow.project_path / '.snodo' / 'protocol.yml'}."
+    )
+    flow.your_agent_done = True
+    flow.watch_done = True
+    flow.inputs = ["y"]
+
+    assert start_cmd.start_command() == 0
+    first_out = capsys.readouterr().out
+
+    assert "✓ Project   ~/dotgap" in first_out
+    assert "House rules are in place at ~/dotgap/.snodo/protocol.yml." in first_out
+    assert str(flow.user_home) not in first_out
+
+    flow.inputs = []
+    assert start_cmd.start_command() == 0
+    second_out = capsys.readouterr().out
+
+    assert "✓ Project   ~/dotgap" in second_out
+    assert "✓ House rules   ~/dotgap/.snodo/protocol.yml" in second_out
+    assert str(flow.user_home) not in second_out

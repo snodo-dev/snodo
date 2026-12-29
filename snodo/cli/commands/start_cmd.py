@@ -192,6 +192,7 @@ def _step_fields(step: Any) -> tuple[str, str, bool, str, tuple[str, ...], tuple
 
 def _done_line(step: Any) -> str:
     _id, title, _done, fact, _missing, _commands = _step_fields(step)
+    fact = _display_text(fact)
     return f"✓ {title}   {fact}" if fact.strip() else f"✓ {title}"
 
 
@@ -710,6 +711,21 @@ def _display_path(value: Any) -> str:
         return str(value)
 
 
+def _display_text(text: Any) -> str:
+    value = str(text or "")
+    if not value:
+        return value
+    try:
+        home = Path.home()
+        homes = {str(home), str(home.resolve())}
+    except Exception:
+        return value
+    for prefix in sorted((item for item in homes if item and item != os.sep), key=len, reverse=True):
+        pattern = re.compile(r"(?<![\w/.-])" + re.escape(prefix) + r"(?=/|$|[\s.,;:!?)\]}\"'])")
+        value = pattern.sub("~", value)
+    return value
+
+
 def _current_git_repo() -> Path | None:
     try:
         from git import InvalidGitRepositoryError, NoSuchPathError, Repo
@@ -831,6 +847,17 @@ def _handle_house_rules(screen: _Screen, step: Any, context: dict[str, Any]) -> 
     except Exception as error:
         screen.print(str(error))
         return
+    test_command: str | None = None
+    if bool(getattr(rules, "test_command_editable", False)) and not getattr(rules, "test_command", None):
+        answer = _ask("Which command runs your tests? Enter for none.").strip()
+        test_command = answer or None
+        try:
+            rules = project_step.describe_house_rules(project, test_command=test_command)
+        except Exception as error:
+            screen.print(str(error))
+            return
+        if test_command is None:
+            screen.print("No tests will run until `test_command` is set in .snodo/protocol.yml.")
 
     screen.print(f"  {'Before any code':<18}{_format_before(rules)}")
     screen.print(f"  {'After the code':<19}{_format_after(rules)}")
@@ -841,11 +868,14 @@ def _handle_house_rules(screen: _Screen, step: Any, context: dict[str, Any]) -> 
     answer = _ask("Continue? [y/N]: ").strip().lower()
     trusted = answer in ("y", "yes")
     try:
-        result = project_step.set_up_house_rules(project, trusted=trusted)
+        if test_command:
+            result = project_step.set_up_house_rules(project, trusted=trusted, test_command=test_command)
+        else:
+            result = project_step.set_up_house_rules(project, trusted=trusted)
     except Exception as error:
         screen.print(str(error))
         return
-    sentence = str(result.sentence or "")
+    sentence = _display_text(str(result.sentence or ""))
     if sentence:
         screen.print(sentence)
     if not trusted and not sentence:
