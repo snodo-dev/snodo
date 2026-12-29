@@ -61,13 +61,13 @@
       "spec_hash": "1536dcce4a66ff1c"
     },
     "4.1_the_start_command": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "3bf8cfb2477e212c"
     },
     "4.2_init_warns_early": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "7e94b6ec31d8d196"
@@ -87,7 +87,7 @@
   },
   "integration": {
     "branch": "plan/snodo-start-in-the-terminal/integration",
-    "base_sha": "e0fb46597d6dd1a3791b6dbe3240217afc187e42",
+    "base_sha": "9e3f0adce9ee73f09977c525d2169a797e1ef2cf",
     "base_branch": "main"
   }
 }
