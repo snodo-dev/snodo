@@ -53,7 +53,11 @@ pull uses the cloud sign-in (`snodo cloud login`), not a cloud API key.
 The pull replaces the whole config file, so local edits and comments live only
 in the backup. The local `cloud` section and `integrations_file` are kept
 because they belong to this computer and its sign-in; `integrations.yml` is not
-touched. Before replacing the file, Snodo saves the old bytes as
+touched. A key that is stored on this computer for a provider is kept by a
+pull when the pulled config has the same provider name and the same `base_url`,
+and the pulled provider has no other key source that works here. A different
+`base_url` never keeps the key, because it would then be sent to another
+server. Before replacing the file, Snodo saves the old bytes as
 `~/.snodo/config.yml.before-pull-<UTC time>`. This kept backup is never pruned
 by Snodo. An invalid pulled config or a failed backup leaves `config.yml`
 unchanged.

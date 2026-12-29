@@ -22,7 +22,7 @@ coder and the next attempt passed. [See the examples and counts](docs/what-the-g
 
 ## Install and first run
 
-`snodo start` walks through six steps — Model access, Models, Project, House rules, Your agent, and Watch it work — and prepares your project for your own agent. It connects the agents on your computer after asking, shows the words to say to your agent, and starts the local dashboard where you watch the work and read the house rules; the agent dispatches the task, not the guide. You do not need an account or snodo cloud: snodo runs on your computer with your own API key, and signing in to snodo cloud is a choice. See [Getting started](docs/getting-started.md) for the six steps, the starter projects, and what leaves the computer.
+`snodo start` walks through six steps — Model access, Models, Project, House rules, Your agent, and Watch it work — and prepares your project for your own agent. It connects the agents on your computer after asking, shows the words to say to your agent, and starts the local dashboard where you watch the work and read the house rules; the agent dispatches the task, not the guide. No account is needed: snodo runs on your computer with your own API key, free models work with your own free key from NVIDIA or OpenRouter, and signing in to snodo cloud is a choice. See [Getting started](docs/getting-started.md) for the six steps, the starter projects, and what leaves the computer.
 
 Install or update Snodo first:
 
