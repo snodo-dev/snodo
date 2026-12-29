@@ -71,11 +71,15 @@ are read oldest first and the active log last. A plan whose events are older
 than those archives reads as having no events.
 
 `end` is also null whenever any task in the plan's `status.json` is
-`in_progress` or `running`, or any task run record has status `in_progress`
-or `running` with no `completed_at`. The builder does not read the plan
-job's exit code or its job state file. A failed plan whose tasks are all
-terminal therefore still gets an end, and a job that was killed with a task
-still marked running keeps a null end in every later detail.
+`in_progress` or `running`, or the latest run of any task has status
+`in_progress` or `running` with no `completed_at`. Only the latest run of a
+task can make the plan count as running: an attempt that a later attempt
+replaced cannot be running. The run records are kept as recorded, so a
+cut-off attempt still has no `completed_at` in the detail and no end time is
+invented for it. The builder does not read the plan job's exit code or its
+job state file. A failed plan whose latest runs have all ended therefore
+still gets an end, and a job that was killed with a task still marked running
+keeps a null end in every later detail.
 
 `delivery` is computed from
 `snodo.infrastructure.plan_branch_delivery`. It is `in_main` when the plan's

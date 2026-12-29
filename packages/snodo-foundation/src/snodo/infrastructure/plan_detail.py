@@ -226,8 +226,10 @@ def _run_details(project, plan_name, intent_ref, tasks):
     times += [run["completed_at"] for task in tasks.values() for run in task["runs"]
               if run.get("completed_at") is not None]
     running = any(task["status"] in {"in_progress", "running"} for task in tasks.values())
-    running |= any(run.get("status") in {"in_progress", "running"} and run.get("completed_at") is None
-                   for task in tasks.values() for run in task["runs"])
+    running |= any(task["runs"]
+                   and task["runs"][-1].get("status") in {"in_progress", "running"}
+                   and task["runs"][-1].get("completed_at") is None
+                   for task in tasks.values())
     end = max(times, default=None) if not running else None
     if start is not None and end is not None:
         try:
