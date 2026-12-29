@@ -18,7 +18,6 @@ import hashlib
 import json
 import logging
 import random
-import re
 import threading
 import time
 import sys
@@ -38,6 +37,11 @@ from snodo.validators.read_set import OBSERVABLE_TOOLS, replay_read_set
 from snodo.validators import reasoning_effort
 from snodo.validators.attempt_retry import (
     LLM_JUDGE_TYPES, configure_validator_fallback, retry_once,
+)
+from snodo.validators.criteria_citation import (
+    _is_command_only_check,
+    enrich_result_with_criteria,
+    extract_cited_indices as extract_cited_indices,
 )
 
 _configure_validator_fallback = configure_validator_fallback
@@ -67,35 +71,6 @@ def resolve_validators(
     return mode, validators
 
 
-
-
-def extract_cited_indices(justification: str, total_criteria: int) -> List[int]:
-    """Find 1-based criteria indices cited in justification text.
-
-    Supports patterns like 'criterion 3', 'criteria 1 and 2', 'criterion #3',
-    'rule 2', 'item 1'.
-    """
-    if not justification or total_criteria <= 0:
-        return []
-
-    cited = set()
-    pattern = r'\b(?:criterion|criteria|rule|item)s?\s*(?:#?\s*\d+\s*(?:,?\s*(?:and|or)?\s*#?\s*\d+)*)'
-    matches = re.findall(pattern, justification, re.IGNORECASE)
-    for m in matches:
-        nums = [int(n) for n in re.findall(r'\d+', m)]
-        for n in nums:
-            if 1 <= n <= total_criteria:
-                cited.add(n)
-
-    if not cited:
-        nums = [int(n) for n in re.findall(r'\b(?:criterion|criteria|rule|item)?\s*#?\s*(\d+)\b', justification, re.IGNORECASE)]
-        for n in nums:
-            if 1 <= n <= total_criteria:
-                cited.add(n)
-
-    return sorted(list(cited))
-
-
 def _context_model(context: Any) -> Optional[str]:
     """The effective model bound to *context*, or None when unknown."""
     model = getattr(context, "model", None)
@@ -118,57 +93,6 @@ def _with_model(result: Any, model: Optional[str]) -> Any:
         return result
     return result
 
-
-def enrich_result_with_criteria(
-    result: ValidatorResult, criteria: Optional[List[str]]
-) -> ValidatorResult:
-    """Enrich ValidatorResult with legible cited criteria text."""
-    if not result or not criteria:
-        return result
-    if getattr(result, "error", False):
-        # An operational error is not a verdict and cites no criterion; the
-        # numeric fallback in extract_cited_indices would otherwise turn
-        # "after 2 turns" into a fabricated criterion citation.
-        return result
-
-    total_criteria = len(criteria)
-    cited_indices = extract_cited_indices(result.justification, total_criteria)
-    if not cited_indices:
-        return result
-
-    cited_list: List[str] = []
-    justification = result.justification
-
-    for idx in cited_indices:
-        criterion_text = criteria[idx - 1].strip()
-        cited_list.append(f"[Criterion {idx}] {criterion_text}")
-
-        excerpt = criterion_text[:100] + "..." if len(criterion_text) > 100 else criterion_text
-        if excerpt[:30] not in justification:
-            # Match 'criterion 3', 'criteria 3', or standalone '3' in list
-            pattern = rf'(\b(?:criterion|criteria|rule|item)\s*#?\s*{idx}\b|\b{idx}\b)'
-            justification = re.sub(
-                pattern,
-                rf"\1 ('{excerpt}')",
-                justification,
-                flags=re.IGNORECASE,
-                count=1,
-            )
-
-    return ValidatorResult(
-        validator_id=result.validator_id,
-        severity=result.severity,
-        justification=justification,
-        error=result.error,
-        cited_criteria=cited_list,
-        examined=getattr(result, "examined", None),
-        skipped=getattr(result, "skipped", False),
-        reused=getattr(result, "reused", False),
-        cache_provenance=getattr(result, "cache_provenance", None),
-        cacheable=getattr(result, "cacheable", True),
-        read_set=getattr(result, "read_set", None),
-        model=getattr(result, "model", None),
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -481,7 +405,11 @@ def _evaluate_validator_once(
                 error=True,
                 model=_context_model(context),
             )
-        return enrich_result_with_criteria(result, v.criteria)
+        return enrich_result_with_criteria(
+            result,
+            v.criteria,
+            allow_number_fallback=not _is_command_only_check(v, cls),
+        )
 
     if context.completion_fn and v.criteria:
         from snodo.validators.llm_validator import LLMValidator

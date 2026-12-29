@@ -108,3 +108,102 @@ def test_enrich_result_uncited_has_no_overhead():
 
     assert enriched.cited_criteria is None
     assert enriched.justification == "All automated tests passed successfully"
+
+
+def test_extract_ignores_unrelated_numbers():
+    """Bare numbers that do not start a list entry cite no criterion."""
+    criteria = ["Rule 1", "Rule 2", "Rule 3", "Rule 4", "Rule 5"]
+    texts = [
+        "Tests failed (exit 1). Output: 60 passed (3 skipped)",
+        "60 passed (3 skipped)",
+        "see line (4)",
+        "4 of 5 files",
+    ]
+    for text in texts:
+        assert extract_cited_indices(text, len(criteria)) == []
+        res = ValidatorResult(
+            validator_id="testing",
+            severity="blocker",
+            justification=text,
+        )
+        enriched = enrich_result_with_criteria(res, criteria)
+        assert enriched.cited_criteria is None
+        assert enriched.justification == text
+
+
+def test_extract_list_entries_on_own_lines():
+    """Numbered list entries at the start of a line still cite criteria."""
+    criteria = ["First criterion text", "Second criterion text"]
+    text = "1. First issue\n2) Second issue"
+    assert extract_cited_indices(text, len(criteria)) == [1, 2]
+
+    res = ValidatorResult(
+        validator_id="review",
+        severity="blocker",
+        justification=text,
+    )
+    enriched = enrich_result_with_criteria(res, criteria)
+    assert enriched.cited_criteria == [
+        "[Criterion 1] First criterion text",
+        "[Criterion 2] Second criterion text",
+    ]
+    assert "First criterion text" in enriched.justification
+    assert "Second criterion text" in enriched.justification
+
+
+def test_extract_list_entries_after_sentence_end():
+    """A list entry after a sentence end counts; parentheses do not."""
+    criteria = ["First criterion text", "Second criterion text"]
+    text = "Tests failed. 1. First issue"
+    assert extract_cited_indices(text, len(criteria)) == [1]
+    assert extract_cited_indices("Tests failed (exit 1). Output: failed", 1) == []
+
+
+def test_enrich_annotates_recognised_criterion_not_first_equal_number():
+    """Criterion text is inserted at the cited occurrence, not an earlier number."""
+    criteria = ["First criterion text", "Second criterion text"]
+    res = ValidatorResult(
+        validator_id="review",
+        severity="blocker",
+        justification="Tests failed (exit 2). Violates criterion 2: broken",
+    )
+
+    enriched = enrich_result_with_criteria(res, criteria)
+
+    assert enriched.cited_criteria == ["[Criterion 2] Second criterion text"]
+    assert "exit 2 ('" not in enriched.justification
+    assert "criterion 2 ('Second criterion text')" in enriched.justification
+
+
+def test_command_only_check_skips_number_fallback():
+    """A command-only check does not turn command output list numbers into criteria."""
+    from snodo.compiler.models import Validator
+    from snodo.validators.runner import _evaluate_validator_once
+
+    criteria = ["First criterion text", "Second criterion text"]
+    text = "1. first command output line\n2. second command output line"
+
+    class _CommandCheck:
+        def __init__(self, validator_spec):
+            self.validator_spec = validator_spec
+
+        def evaluate(self, context):
+            return ValidatorResult(
+                validator_id="q1",
+                severity="blocker",
+                justification=text,
+            )
+
+    class _Registry:
+        def lookup(self, validator_type):
+            return _CommandCheck
+
+    validator = Validator(
+        validator_id="q1",
+        validator_type="quality",
+        criteria=criteria,
+    )
+    result = _evaluate_validator_once(validator, None, _Registry())
+
+    assert result.cited_criteria is None
+    assert result.justification == text
