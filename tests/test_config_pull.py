@@ -881,3 +881,190 @@ def test_provider_plain_address_is_shown_unchanged():
                 "text": f"{field}: {address}",
             }
         ]
+
+
+def test_build_config_keeps_stored_literal_key_when_env_is_unset(monkeypatch):
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    document = {
+        "providers": {
+            "nvidia": {
+                "base_url": "https://integrate.api.nvidia.com/v1",
+                "api_key_ref": "env:NVIDIA_API_KEY",
+            }
+        }
+    }
+    current = {
+        "providers": {
+            "nvidia": {
+                "base_url": "https://integrate.api.nvidia.com/v1",
+                "api_key": "nvapi-local-secret",
+                "api_key_ref": "env:NVIDIA_API_KEY",
+            }
+        }
+    }
+    before_document = copy.deepcopy(document)
+    before_current = copy.deepcopy(current)
+
+    result = build_config(document, current)
+
+    assert result["providers"]["nvidia"]["api_key"] == "nvapi-local-secret"
+    assert result["providers"]["nvidia"]["api_key_ref"] == "env:NVIDIA_API_KEY"
+    assert document == before_document
+    assert current == before_current
+    assert missing_keys(result) == []
+    assert changes_to_confirm(result, current) == []
+    assert "nvapi-local-secret" not in _all_texts(changes_to_confirm(result, current))
+    assert build_config(document, result) == result
+
+
+def test_build_config_keeps_stored_key_in_key_file(monkeypatch, tmp_path):
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    key_path = tmp_path / "nvidia.key"
+    key_path.write_text("encrypted", encoding="utf-8")
+    monkeypatch.setattr(config_pull, "provider_file", lambda name: tmp_path / f"{name}.key")
+    document = {
+        "providers": {
+            "nvidia": {
+                "base_url": "https://integrate.api.nvidia.com/v1",
+                "api_key_env": "NVIDIA_API_KEY",
+            }
+        }
+    }
+    current = {
+        "providers": {
+            "nvidia": {
+                "base_url": "https://integrate.api.nvidia.com/v1",
+                "api_key": "@keys/nvidia.key",
+            }
+        }
+    }
+
+    result = build_config(document, current)
+
+    assert result["providers"]["nvidia"]["api_key"] == "@keys/nvidia.key"
+    assert missing_keys(result) == []
+
+
+def test_build_config_does_not_keep_key_for_another_base_url(monkeypatch):
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    document = {
+        "providers": {
+            "nvidia": {
+                "base_url": "https://other.example/v1",
+                "api_key_ref": "env:NVIDIA_API_KEY",
+            }
+        }
+    }
+    current = {
+        "providers": {
+            "nvidia": {
+                "base_url": "https://integrate.api.nvidia.com/v1",
+                "api_key": "nvapi-local-secret",
+            }
+        }
+    }
+
+    result = build_config(document, current)
+
+    assert "api_key" not in result["providers"]["nvidia"]
+    assert result["providers"]["nvidia"]["base_url"] == "https://other.example/v1"
+    assert missing_keys(result) == ["NVIDIA_API_KEY"]
+
+
+def test_build_config_does_not_keep_key_for_command_source(monkeypatch):
+    document = {
+        "providers": {
+            "nvidia": {
+                "base_url": "https://integrate.api.nvidia.com/v1",
+                "api_key_ref": "command:pass show nvidia",
+            }
+        }
+    }
+    current = {
+        "providers": {
+            "nvidia": {
+                "base_url": "https://integrate.api.nvidia.com/v1",
+                "api_key": "nvapi-local-secret",
+            }
+        }
+    }
+
+    result = build_config(document, current)
+
+    assert "api_key" not in result["providers"]["nvidia"]
+    assert result["providers"]["nvidia"]["api_key_ref"] == "command:pass show nvidia"
+
+
+def test_build_config_does_not_keep_key_when_env_is_set(monkeypatch):
+    monkeypatch.setenv("NVIDIA_API_KEY", "env-value")
+    document = {
+        "providers": {
+            "nvidia": {
+                "base_url": "https://integrate.api.nvidia.com/v1",
+                "api_key_ref": "env:NVIDIA_API_KEY",
+            }
+        }
+    }
+    current = {
+        "providers": {
+            "nvidia": {
+                "base_url": "https://integrate.api.nvidia.com/v1",
+                "api_key": "nvapi-local-secret",
+            }
+        }
+    }
+
+    result = build_config(document, current)
+
+    assert "api_key" not in result["providers"]["nvidia"]
+
+
+def test_build_config_keeps_key_when_pulled_provider_names_no_key_source():
+    document = {
+        "providers": {
+            "nvidia": {"base_url": "https://integrate.api.nvidia.com/v1"},
+        }
+    }
+    current = {
+        "providers": {
+            "nvidia": {
+                "base_url": "https://integrate.api.nvidia.com/v1",
+                "api_key": "nvapi-local-secret",
+            }
+        }
+    }
+
+    result = build_config(document, current)
+
+    assert result["providers"]["nvidia"]["api_key"] == "nvapi-local-secret"
+    assert build_config(document, result) == result
+
+
+def test_missing_keys_ignores_variable_when_provider_has_stored_key(monkeypatch):
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    monkeypatch.delenv("OTHER_PROVIDER_KEY", raising=False)
+    without_key = {
+        "providers": {
+            "nvidia": {
+                "base_url": "https://integrate.api.nvidia.com/v1",
+                "api_key_ref": "env:NVIDIA_API_KEY",
+            },
+            "other": {"api_key_env": "OTHER_PROVIDER_KEY"},
+        }
+    }
+    with_key = {
+        "providers": {
+            "nvidia": {
+                "base_url": "https://integrate.api.nvidia.com/v1",
+                "api_key": "nvapi-local-secret",
+                "api_key_ref": "env:NVIDIA_API_KEY",
+            },
+            "other": {
+                "api_key": "other-local-secret",
+                "api_key_env": "OTHER_PROVIDER_KEY",
+            },
+        }
+    }
+
+    assert missing_keys(without_key) == ["NVIDIA_API_KEY", "OTHER_PROVIDER_KEY"]
+    assert missing_keys(with_key) == []

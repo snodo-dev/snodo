@@ -285,11 +285,68 @@ def _header_change_text(old_headers: Any, new_headers: Any) -> str:
     )
 
 
+def _has_stored_key(entry: Any) -> bool:
+    if not isinstance(entry, Mapping):
+        return False
+    api_key = entry.get("api_key")
+    return isinstance(api_key, str) and bool(api_key)
+
+
+def _accepts_stored_key(entry: Any) -> bool:
+    """Whether a pulled provider may keep the locally stored key."""
+    if not isinstance(entry, Mapping) or _present(entry.get("auth")):
+        return False
+    if _present(entry.get("api_key")):
+        return False
+    api_key_ref = entry.get("api_key_ref")
+    if _present(api_key_ref):
+        if not isinstance(api_key_ref, str):
+            return False
+        parsed = _parse_reference(api_key_ref)
+        if parsed is None or parsed[0] != "env":
+            return False
+        return not os.environ.get(parsed[1])
+    api_key_env = entry.get("api_key_env")
+    if _present(api_key_env):
+        if not isinstance(api_key_env, str) or not _ENV_NAME_RE.fullmatch(api_key_env):
+            return False
+        return not os.environ.get(api_key_env)
+    return True
+
+
+def _keep_stored_provider_keys(result: dict[str, Any], local: Mapping) -> None:
+    pulled = result.get("providers")
+    if not isinstance(pulled, dict):
+        return
+    local_providers = _section(local, "providers")
+    for name, pulled_entry in list(pulled.items()):
+        if not isinstance(pulled_entry, Mapping):
+            continue
+        local_entry = local_providers.get(name)
+        if not isinstance(local_entry, Mapping) or not _has_stored_key(local_entry):
+            continue
+        pulled_base_url = _field(pulled_entry, "base_url", "")
+        local_base_url = _field(local_entry, "base_url", "")
+        if not isinstance(pulled_base_url, str) or not pulled_base_url:
+            continue
+        if not _same(pulled_base_url, local_base_url):
+            continue
+        if not _accepts_stored_key(pulled_entry):
+            continue
+        built = dict(pulled_entry)
+        built["api_key"] = local_entry["api_key"]
+        pulled[name] = built
+
+
 def build_config(document: Any, current: Any) -> dict[str, Any]:
     """Return the pulled document with local cloud and integrations_file kept.
 
-    Neither input is modified. A missing local setting is absent from the
-    result even when the document supplies one.
+    A locally stored provider key is kept when the pulled provider has the same
+    name and base_url, holds no key, and takes its key from an unset
+    environment variable or no key source. A provider without a base_url does
+    not qualify, since the key could go to a different server. Neither input is modified. A
+    missing local setting is absent from the result even when the document
+    supplies one.
     """
     source = dict(document) if isinstance(document, Mapping) else {}
     result = deepcopy(source)
@@ -299,6 +356,7 @@ def build_config(document: Any, current: Any) -> dict[str, Any]:
             result[local_key] = deepcopy(local[local_key])
         else:
             result.pop(local_key, None)
+    _keep_stored_provider_keys(result, local)
     return result
 
 
@@ -532,6 +590,8 @@ def _missing_from_key_entry(entry: Any, missing: set[str]) -> None:
                 exists = True
             if not exists:
                 missing.add(_printable(name))
+    if _has_stored_key(entry):
+        return
 
     api_key_env = entry.get("api_key_env")
     if isinstance(api_key_env, str) and _ENV_NAME_RE.fullmatch(api_key_env):
