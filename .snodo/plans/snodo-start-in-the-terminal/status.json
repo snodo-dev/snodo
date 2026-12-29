@@ -73,7 +73,7 @@
       "spec_hash": "7e94b6ec31d8d196"
     },
     "5.1_docs_for_a_first_run": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "72b6c4daea294771"
@@ -87,7 +87,7 @@
   },
   "integration": {
     "branch": "plan/snodo-start-in-the-terminal/integration",
-    "base_sha": "9e3f0adce9ee73f09977c525d2169a797e1ef2cf",
+    "base_sha": "03809d8d7f7948bc601ce9a05c95367a19b5dcbb",
     "base_branch": "main"
   }
 }
