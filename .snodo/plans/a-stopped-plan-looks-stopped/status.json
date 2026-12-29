@@ -7,7 +7,7 @@
       "spec_hash": "11dd017ca6352ddc"
     },
     "2.1_only_the_last_attempt_can_be_running": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "95c45088d2d58ab5"
@@ -21,7 +21,7 @@
   },
   "integration": {
     "branch": "plan/a-stopped-plan-looks-stopped/integration",
-    "base_sha": "ae917ef9fdf91071b21b521e60a0be40ff735cb0",
+    "base_sha": "2997243aefdfa013a65bc8d24959db0a10298d95",
     "base_branch": "main"
   }
 }
