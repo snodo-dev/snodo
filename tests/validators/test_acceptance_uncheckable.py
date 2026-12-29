@@ -88,6 +88,7 @@ def test_gate_pass_and_tree_met_criteria_pass_acceptance():
 def test_post_validate_contradiction_detection():
     """_post_validate overrides contradictory acceptance pass when quality fails."""
     audit_events = []
+
     def mock_audit(op, data):
         audit_events.append((op, data))
 
@@ -110,35 +111,89 @@ def test_post_validate_contradiction_detection():
 
     results = [quality_res, acceptance_res]
 
-    # Execute contradiction detection logic from GraphBuilder._post_validate
-    # Simulate post-validation result processing
-    quality_failing = [
-        r for r in results
-        if getattr(r, "error", False) or r.severity in ("warn", "blocker")
-    ]
-    acceptance_passing = [
-        r for r in results
-        if r.validator_id == "acceptance" and r.severity == "pass"
-    ]
-    if quality_failing and acceptance_passing:
-        q_res = quality_failing[0]
-        for a_res in acceptance_passing:
-            a_just = a_res.justification or ""
-            builder._audit("validator_contradiction_detected", {
-                "op": "validator_contradiction_detected",
-                "task_ref": loop_state.task.id,
-                "execution_validator": q_res.validator_id,
-                "execution_justification": q_res.justification,
-                "acceptance_justification": a_just,
-            })
-            if any(kw in a_just.lower() for kw in ("check", "test", "npm", "pytest", "build", "passes", "met")):
-                a_res.severity = "warn"
-                a_res.justification = (
-                    f"[CONTRADICTION DETECTED: execution validator '{q_res.validator_id}' failed "
-                    f"({q_res.justification}). Acceptance claim superseded.] {a_just}"
-                )
+    GraphBuilder._detect_validator_contradictions(builder, loop_state, results)
 
-    assert acceptance_res.severity == "warn"
+    assert acceptance_res.severity == "blocker"
     assert "CONTRADICTION DETECTED" in acceptance_res.justification
+    assert "execution validator 'quality' failed" in acceptance_res.justification
     assert len(audit_events) == 1
     assert audit_events[0][0] == "validator_contradiction_detected"
+
+
+def test_coverage_finding_does_not_contradict_passing_acceptance():
+    """A passing quality check and a coverage hint leave an acceptance pass alone."""
+    audit_events = []
+
+    def mock_audit(op, data):
+        audit_events.append((op, data))
+
+    builder = MagicMock(spec=GraphBuilder)
+    builder._audit = mock_audit
+
+    task = Task(id="t1", spec="test task")
+    loop_state = LoopState(task=task, current_mode="build")
+
+    coverage_res = ValidatorResult(
+        validator_id="coverage_accountability",
+        severity="warn",
+        justification="Explanatory comments/docstrings were substantially reduced in `a.py` (20 lines to 0).",
+    )
+    quality_res = ValidatorResult(
+        validator_id="quality",
+        severity="pass",
+        justification="make check passed (exit 0)",
+    )
+    acceptance_res = ValidatorResult(
+        validator_id="acceptance",
+        severity="pass",
+        justification="Criterion 1 'tests pass' is MET based on execution evidence.",
+    )
+
+    results = [coverage_res, quality_res, acceptance_res]
+
+    GraphBuilder._detect_validator_contradictions(builder, loop_state, results)
+
+    assert acceptance_res.severity == "pass"
+    assert "CONTRADICTION DETECTED" not in acceptance_res.justification
+    assert coverage_res.severity == "warn"
+    assert not audit_events
+
+
+def test_failing_quality_is_named_over_coverage_finding():
+    """A real quality failure contradicts acceptance and is named in the text."""
+    audit_events = []
+
+    def mock_audit(op, data):
+        audit_events.append((op, data))
+
+    builder = MagicMock(spec=GraphBuilder)
+    builder._audit = mock_audit
+
+    task = Task(id="t1", spec="test task")
+    loop_state = LoopState(task=task, current_mode="build")
+
+    coverage_res = ValidatorResult(
+        validator_id="coverage_accountability",
+        severity="warn",
+        justification="Explanatory comments/docstrings were substantially reduced in `a.py` (20 lines to 0).",
+    )
+    quality_res = ValidatorResult(
+        validator_id="quality",
+        severity="warn",
+        justification="make check failed (exit 2)",
+    )
+    acceptance_res = ValidatorResult(
+        validator_id="acceptance",
+        severity="pass",
+        justification="Criterion 1 'tests pass' is MET based on execution evidence.",
+    )
+
+    results = [coverage_res, quality_res, acceptance_res]
+
+    GraphBuilder._detect_validator_contradictions(builder, loop_state, results)
+
+    assert acceptance_res.severity == "blocker"
+    assert "execution validator 'quality' failed" in acceptance_res.justification
+    assert "coverage_accountability" not in acceptance_res.justification
+    assert len(audit_events) == 1
+    assert audit_events[0][1]["execution_validator"] == "quality"

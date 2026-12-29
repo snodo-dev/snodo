@@ -115,3 +115,17 @@ def test_code_rewrite_preserving_docstring_and_comments_has_no_finding(tmp_path)
     repo.index.commit("rewrite implementation")
     findings = coverage_findings(base_ref=base.hexsha, head_ref="HEAD", task_spec="Change helper implementation", working_directory=str(tmp_path))
     assert not findings
+
+
+def test_deleted_file_with_many_comments_has_no_comment_loss_finding(tmp_path):
+    prose = "".join(f"# Contract explanation line {i}\n" for i in range(24))
+    repo, path, base = _repo(tmp_path, prose + "def test_gone():\n    pass\n")
+    path.unlink()
+    repo.index.remove(["test_contract.py"])
+    repo.index.commit("delete module")
+    findings = coverage_findings(
+        base_ref=base.hexsha, head_ref="HEAD",
+        task_spec="Remove the unused module", working_directory=str(tmp_path),
+    )
+    assert not any("explanatory" in f.justification.lower() for f in findings)
+    assert any("test_gone" in f.justification for f in findings)

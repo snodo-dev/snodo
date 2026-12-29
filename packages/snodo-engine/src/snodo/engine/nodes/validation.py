@@ -818,17 +818,51 @@ class ValidationNodeMixin:
         return loop_state.base_ref
 
     def _detect_validator_contradictions(
-        self, loop_state: LoopState, results: List[ValidatorResult]
+        self, loop_state: LoopState, results: List[ValidatorResult],
+        validators: Any = None,
     ) -> None:
         """Flag a read-only acceptance pass that contradicts a failing gate.
 
         A quality/test-runner failure and an acceptance judge claiming the work
-        passes cannot both stand; the mechanical failure wins.
+        passes cannot both stand; the mechanical failure wins.  Only a check
+        that ran something can contradict an acceptance pass: a quality
+        validator result, or a result carrying an operational error.  The
+        non-blocking coverage_accountability findings run nothing and never
+        qualify.
         """
-        quality_failing = [
-            r for r in results
-            if getattr(r, "error", False) or r.severity in ("warn", "blocker")
-        ]
+        quality_ids = {
+            getattr(v, "validator_id", None)
+            for v in (validators or [])
+            if getattr(v, "validator_type", None) == "quality"
+        }
+
+        def _is_failing_execution(result: Any) -> bool:
+            validator_id = getattr(result, "validator_id", None)
+            if validator_id == "coverage_accountability":
+                return False
+            if getattr(result, "error", False):
+                return True
+            if getattr(result, "severity", None) not in ("warn", "blocker"):
+                return False
+            if getattr(result, "validator_type", None) == "quality":
+                return True
+            if validator_id in quality_ids:
+                return True
+            protocol = getattr(self, "protocol", None)
+            get_validator = getattr(protocol, "get_validator", None)
+            if callable(get_validator):
+                try:
+                    spec = get_validator(validator_id)
+                except Exception:
+                    spec = None
+                validator_type = getattr(spec, "validator_type", None)
+                if isinstance(validator_type, str):
+                    return validator_type == "quality"
+            # Without validator specs (for example a unit test passing results
+            # alone), the conventional id still names the quality gate.
+            return validator_id == "quality"
+
+        quality_failing = [r for r in results if _is_failing_execution(r)]
         acceptance_passing = [
             r for r in results
             if r.validator_id == "acceptance" and r.severity == "pass"
@@ -902,7 +936,7 @@ class ValidationNodeMixin:
         results.extend(blocker_results)
 
         # Detect contradictions between execution validators (quality) and read-only judges (acceptance)
-        self._detect_validator_contradictions(loop_state, results)
+        self._detect_validator_contradictions(loop_state, results, post_validators)
 
         # Evaluate policy on post-execute results
         is_recovery = (loop_state.task.depth > 0 or bool(loop_state.task.prior_failures))
