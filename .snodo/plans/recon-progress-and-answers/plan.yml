@@ -1,0 +1,28 @@
+intent: The cloud can show what each agent of a running recon is doing and each agent's
+  full answer as soon as it is there.
+intent_ref: int_306c1c
+name: recon-progress-and-answers
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_record_the_contract
+  - 1.2_upload_an_answer_by_hash
+  - 1.3_results_know_their_lane
+  - 1.4_read_recon_progress
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_agents_in_the_snapshot
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_answers_while_it_runs
+  - 3.2_answers_when_it_ends
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog

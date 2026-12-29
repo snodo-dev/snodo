@@ -1,0 +1,57 @@
+{
+  "tasks": {
+    "1.1_record_the_contract": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2b80290e04b272ba"
+    },
+    "1.2_upload_an_answer_by_hash": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "15762fdb1ea8849d"
+    },
+    "1.3_results_know_their_lane": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a6813944c94d7fa8"
+    },
+    "1.4_read_recon_progress": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c1ceadadbc182fd1"
+    },
+    "2.1_agents_in_the_snapshot": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "001f8fe62c79b36e"
+    },
+    "3.1_answers_while_it_runs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e4d885b3721b0725"
+    },
+    "3.2_answers_when_it_ends": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4cf20d8dfe0e8541"
+    },
+    "4.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "485bdf6fa1255608"
+    }
+  },
+  "integration": {
+    "branch": "plan/recon-progress-and-answers/integration",
+    "base_sha": "97d3dbf0f8a23a872afc13af9d90ec9ede8efe2c",
+    "base_branch": "main"
+  }
+}
