@@ -1,0 +1,39 @@
+{
+  "tasks": {
+    "1.1_the_refusal_shows_the_failed_check": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4bc3f7000bcd195a"
+    },
+    "1.2_an_undelivered_plan_stays_in_its_queue": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4a0b5d72afb6a1b3"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b7504b2ee87027f7"
+    },
+    "1.3_a_hint_does_not_overrule_the_reviewer": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "eef9deebb8c7b7a1"
+    },
+    "1.4_finished_tickets_are_not_checked_again": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "32f9d302fe3679ca"
+    }
+  },
+  "integration": {
+    "branch": "plan/a-refused-delivery-says-why/integration",
+    "base_sha": "702e4d19228b25ee670efbf7bf8d5aa3988f30d4",
+    "base_branch": "main"
+  }
+}

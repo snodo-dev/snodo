@@ -1,0 +1,18 @@
+intent: 'When snodo refuses to deliver a finished plan because the check of the combined
+  work did not pass, it says what failed: the command, how it ended, and the last
+  lines of its output.'
+intent_ref: int_2bace1
+name: a-refused-delivery-says-why
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_the_refusal_shows_the_failed_check
+  - 1.2_an_undelivered_plan_stays_in_its_queue
+  - 1.3_a_hint_does_not_overrule_the_reviewer
+  - 1.4_finished_tickets_are_not_checked_again
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog
