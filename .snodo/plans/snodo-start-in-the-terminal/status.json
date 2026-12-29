@@ -1,0 +1,93 @@
+{
+  "tasks": {
+    "1.1_starter_dotgap": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "03e4844cf8c200ec"
+    },
+    "1.2_starter_mdtrail": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "add31847fcb2d777"
+    },
+    "1.3_record_the_decision": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a607183da9734ba0"
+    },
+    "1.4_model_check_returns_results": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "dfe8ac82aa17705e"
+    },
+    "1.5_can_this_folder_run": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fce6a510dede55d2"
+    },
+    "2.1_create_a_starter_project": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5453e67cc99e3864"
+    },
+    "2.2_where_am_i": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b60fa44a996e6ed6"
+    },
+    "3.1_get_models": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "39db5c4a68051155"
+    },
+    "3.2_set_up_the_project": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "66ca35b367578294"
+    },
+    "3.3_the_first_run": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1536dcce4a66ff1c"
+    },
+    "4.1_the_start_command": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3bf8cfb2477e212c"
+    },
+    "4.2_init_warns_early": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "7e94b6ec31d8d196"
+    },
+    "5.1_docs_for_a_first_run": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "72b6c4daea294771"
+    },
+    "6.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1d5c854b71f18235"
+    }
+  },
+  "integration": {
+    "branch": "plan/snodo-start-in-the-terminal/integration",
+    "base_sha": "11e26144f7034a71d380e60c703c2aa9d7d2313e",
+    "base_branch": "main"
+  }
+}

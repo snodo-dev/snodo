@@ -1,0 +1,41 @@
+intent: A new person runs `snodo start` and is guided from nothing to a first real,
+  checked and merged task, with or without snodo cloud.
+name: snodo-start-in-the-terminal
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_starter_dotgap
+  - 1.2_starter_mdtrail
+  - 1.3_record_the_decision
+  - 1.4_model_check_returns_results
+  - 1.5_can_this_folder_run
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_create_a_starter_project
+  - 2.2_where_am_i
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_get_models
+  - 3.2_set_up_the_project
+  - 3.3_the_first_run
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_the_start_command
+  - 4.2_init_warns_early
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_docs_for_a_first_run
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_changelog
