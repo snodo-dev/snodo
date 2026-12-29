@@ -9,6 +9,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- The gate host removes old copies of the project that are no longer in use, so its disk no longer fills up. Fixes #2470.
 - The one-line installer and `snodo --upgrade` now install the newest released snodo from PyPI even when the previous snodo came from a folder or a git address, say when a source install is replaced, never report an update when the version has not changed, and exit with an error when installation fails. Fixes #2474.
 - A task that is tried again shows as running at once, and a run reports to the cloud when it starts and not only when the coder has finished. Fixes #2471, #2472, #2473.
 - When snodo stops a coder because it has been silent too long, it first lists the programs that were running and for how long. Fixes #2465, #2466.

@@ -1,0 +1,15 @@
+{
+  "tasks": {
+    "1.1_the_gate_cleans_up_after_itself": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "92f255bfefa4e65d"
+    }
+  },
+  "integration": {
+    "branch": "plan/old-gate-copies-are-removed/integration",
+    "base_sha": "01687d765284e929f394079a40a2419427be3828",
+    "base_branch": "main"
+  }
+}

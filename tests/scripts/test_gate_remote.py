@@ -870,3 +870,193 @@ def test_gate_task_passes_task_base_to_selector_and_keeps_changelog_base(tmp_pat
         call.startswith("run python scripts/enforce_changelog.py --mode gate|changelog-base|")
         for call in calls
     ), calls
+
+
+# --- old gate copies are cleaned up -----------------------------------------
+# Each worktree leaves a full checkout and .venv under GATE_ROOT; a gate marks
+# its own copy in .git and reaps marked siblings that are no longer in use.
+
+_GATE_MARK = Path(".git") / "gate-last-used"
+_GIB_KIB = 1024 * 1024
+
+
+def _gate_copy(root: Path, name: str, age: int | None = None) -> Path:
+    folder = root / name
+    (folder / ".git").mkdir(parents=True, exist_ok=True)
+    if age is not None:
+        (folder / _GATE_MARK).write_text(
+            str(int(time.time()) - age), encoding="utf-8"
+        )
+    return folder
+
+
+def _clean(root: Path, own: Path, *, extra_env: dict[str, str] | None = None):
+    env = dict(os.environ, GATE_ROOT=str(root))
+    if extra_env:
+        env.update(extra_env)
+    return subprocess.run(
+        ["bash", "-c", f'exec 3>&2; source "{GATE_REMOTE}"; gate_clean_copies'],
+        cwd=own,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+
+
+def _fake_df(bin_dir: Path, free_kib: int) -> None:
+    df = bin_dir / "df"
+    df.write_text(
+        "#!/usr/bin/env bash\n"
+        "printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\\n'\n"
+        f"printf 'fake 100 0 {free_kib} 0%% /fake\\n'\n",
+        encoding="utf-8",
+    )
+    df.chmod(0o755)
+
+
+def test_clean_copies_removes_old_marked_and_keeps_the_rest(tmp_path: Path):
+    root = tmp_path / "gates"
+    root.mkdir()
+    old = _gate_copy(root, "old", 25 * 3600)
+    young = _gate_copy(root, "young", 3600)
+    unmarked = _gate_copy(root, "unmarked")
+    hidden = _gate_copy(root, ".hidden", 25 * 3600)
+    outside = tmp_path / "outside"
+    (outside / ".git").mkdir(parents=True)
+    (outside / _GATE_MARK).write_text(str(int(time.time()) - 25 * 3600))
+    link = root / "link"
+    link.symlink_to(outside, target_is_directory=True)
+    own = _gate_copy(root, "own", 25 * 3600)
+
+    progress = tmp_path / "progress"
+    env = dict(os.environ, GATE_ROOT=str(root))
+    proc = subprocess.run(
+        [
+            "bash",
+            "-c",
+            f'exec 3>"{progress}"; source "{GATE_REMOTE}"; gate_clean_copies',
+        ],
+        cwd=own,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+
+    assert proc.returncode == 0, proc.stderr
+    assert not old.exists(), "a marked copy older than 24 hours must be removed"
+    assert young.exists(), "a marked copy younger than 2 hours is in use"
+    assert unmarked.exists(), "a folder without the mark must stay"
+    assert hidden.exists(), "a hidden folder must stay"
+    assert link.is_symlink() and outside.exists(), "a symbolic link must stay"
+    assert own.exists(), "the run's own copy must stay"
+    assert int((own / _GATE_MARK).read_text().strip()) >= int(time.time()) - 60
+    line = progress.read_text(encoding="utf-8")
+    assert line.count("\n") == 1, line
+    assert "removed 1 old gate folders" in line and "free" in line
+
+
+def test_clean_copies_low_space_removes_oldest_until_two_hour_boundary(
+    tmp_path: Path,
+):
+    root = tmp_path / "gates"
+    root.mkdir()
+    g5 = _gate_copy(root, "g5", 5 * 3600)
+    g4 = _gate_copy(root, "g4", 4 * 3600)
+    g3 = _gate_copy(root, "g3", 3 * 3600)
+    g1 = _gate_copy(root, "g1", 3600)
+    own = _gate_copy(root, "own")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    _fake_df(bin_dir, 1000)
+    rm_log = tmp_path / "rm.log"
+    rm = bin_dir / "rm"
+    rm.write_text(
+        "#!/usr/bin/env bash\n"
+        'printf "%s\\n" "$*" >> "$RM_LOG"\n'
+        'exec /bin/rm "$@"\n',
+        encoding="utf-8",
+    )
+    rm.chmod(0o755)
+
+    proc = _clean(
+        root,
+        own,
+        extra_env={
+            "PATH": f"{bin_dir}:{os.environ['PATH']}",
+            "RM_LOG": str(rm_log),
+        },
+    )
+
+    assert proc.returncode == 0, proc.stderr
+    assert not g5.exists() and not g4.exists() and not g3.exists()
+    assert g1.exists(), "a copy last used 1 hour ago must stay even when space is low"
+    assert own.exists()
+    order = [line for line in rm_log.read_text().splitlines() if "g5" in line or "g4" in line or "g3" in line]
+    assert [next(n for n in ("g5", "g4", "g3") if n in line) for line in order] == [
+        "g5",
+        "g4",
+        "g3",
+    ]
+    assert "removed 3 old gate folders" in proc.stderr
+
+
+def test_clean_copies_empty_gate_root_and_local_checkout_remove_nothing(
+    tmp_path: Path,
+):
+    parent = tmp_path / "parent"
+    own = _gate_copy(parent, "own")
+    old = _gate_copy(parent, "old", 25 * 3600)
+    proc = _clean(Path(""), own)
+    assert proc.returncode == 0
+    assert old.exists(), "an empty GATE_ROOT must remove nothing"
+
+    gates = tmp_path / "gates"
+    gates.mkdir()
+    remote_old = _gate_copy(gates, "remote-old", 25 * 3600)
+    proc = _clean(gates, own)
+    assert proc.returncode == 0
+    assert remote_old.exists(), "a local checkout gate must remove nothing"
+
+
+def test_clean_copies_failure_does_not_fail_the_gate(tmp_path: Path):
+    root = tmp_path / "gates"
+    root.mkdir()
+    locked = _gate_copy(root, "locked", 25 * 3600)
+    removable = _gate_copy(root, "removable", 25 * 3600)
+    own = _gate_copy(root, "own")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    rm = bin_dir / "rm"
+    rm.write_text(
+        "#!/usr/bin/env bash\n"
+        'case "$*" in *locked*) exit 1 ;; esac\n'
+        'exec /bin/rm "$@"\n',
+        encoding="utf-8",
+    )
+    rm.chmod(0o755)
+    env = dict(
+        os.environ,
+        GATE_ROOT=str(root),
+        GATE_SLOTS="2",
+        PATH=f"{bin_dir}:{os.environ['PATH']}",
+    )
+    proc = subprocess.run(
+        [
+            "bash",
+            "-c",
+            f'source "{GATE_REMOTE}"; gate_supervise bash -c "echo GATE_RAN"',
+        ],
+        cwd=own,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+
+    assert proc.returncode == 0, proc.stderr
+    assert "GATE_RAN" in proc.stdout
+    assert locked.exists(), "a folder that cannot be removed stays"
+    assert not removable.exists()
+    assert "removed 1 old gate folders" in proc.stderr
