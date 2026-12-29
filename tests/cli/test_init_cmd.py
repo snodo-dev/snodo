@@ -376,6 +376,21 @@ def test_init_command_generates_signing_keys(git_project_dir, init_key_home, mon
     assert (init_key_home / "snodo.pub.pem").exists()
 
 
+def test_init_command_generates_new_signing_keypair(git_project_dir, init_key_home, monkeypatch, capsys):
+    """With no keys present, init creates and reports a new pair."""
+    monkeypatch.chdir(git_project_dir)
+
+    res = init_command(_init_args())
+
+    assert res == 0
+    out = capsys.readouterr().out
+    assert "RS256 keypair generated:" in out
+    assert f"  Private: {init_key_home / 'snodo.pem'}" in out
+    assert f"  Public:  {init_key_home / 'snodo.pub.pem'}" in out
+    assert (init_key_home / "snodo.pem").exists()
+    assert (init_key_home / "snodo.pub.pem").exists()
+
+
 def test_init_command_reports_existing_signing_keypair(git_project_dir, init_key_home, monkeypatch, capsys):
     """With both key files present, init reports the existing pair."""
     from snodo.infrastructure.signing_keys import generate_keypair
