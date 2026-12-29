@@ -1,0 +1,22 @@
+intent: A first run works with a local model without a key, a coder with its own login,
+  a Mac that has only python3, and a task typed as one sentence.
+intent_ref: int_ed48f2
+name: a-first-run-for-every-setup
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_models_that_need_no_key
+  - 1.2_starters_that_run_everywhere
+  - 1.3_the_person_chooses_the_models
+- id: 2
+  tasks:
+  - 2.1_a_cloned_project_can_start
+  - 2.2_the_last_step_shows_the_right_task
+  - 2.3_a_merged_change_can_be_seen
+- id: 3
+  tasks:
+  - 3.1_one_name_for_each_thing
+- id: 4
+  tasks:
+  - 4.1_changelog

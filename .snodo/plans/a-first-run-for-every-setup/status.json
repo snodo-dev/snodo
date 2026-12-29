@@ -1,0 +1,57 @@
+{
+  "tasks": {
+    "1.1_models_that_need_no_key": {
+      "status": "blocked",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e671baa1260b1f12"
+    },
+    "1.2_starters_that_run_everywhere": {
+      "status": "blocked",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "004f9a52c5d38f32"
+    },
+    "2.1_a_cloned_project_can_start": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "51e270fee3285eb2"
+    },
+    "1.3_the_person_chooses_the_models": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "db05157077f589a8"
+    },
+    "3.1_one_name_for_each_thing": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "fadaa7b7df01164c"
+    },
+    "4.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "88e47ccbb8542681"
+    },
+    "2.2_the_last_step_shows_the_right_task": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ffb0896a9a369504"
+    },
+    "2.3_a_merged_change_can_be_seen": {
+      "status": "blocked",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "d1d8df525cca2b93"
+    }
+  },
+  "integration": {
+    "branch": "plan/a-first-run-for-every-setup/integration",
+    "base_sha": "ae986055810ca76964c6e3614a116289ac4a3486",
+    "base_branch": "main"
+  }
+}
