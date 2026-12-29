@@ -1,16 +1,16 @@
 {
   "tasks": {
     "1.1_models_that_need_no_key": {
-      "status": "blocked",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e671baa1260b1f12"
     },
     "1.2_starters_that_run_everywhere": {
-      "status": "blocked",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "004f9a52c5d38f32"
+      "spec_hash": "5e30922db8e5a458"
     },
     "2.1_a_cloned_project_can_start": {
       "status": "completed",
@@ -43,15 +43,15 @@
       "spec_hash": "ffb0896a9a369504"
     },
     "2.3_a_merged_change_can_be_seen": {
-      "status": "blocked",
+      "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "d1d8df525cca2b93"
+      "spec_hash": "fea38cd37a6ce578"
     }
   },
   "integration": {
     "branch": "plan/a-first-run-for-every-setup/integration",
-    "base_sha": "9bc6bd4c5d7a7ea837145ff96b0c5b89448f00fb",
+    "base_sha": "570f1935b9a45465e209500d1bce44c25ac8c15c",
     "base_branch": "main"
   }
 }
