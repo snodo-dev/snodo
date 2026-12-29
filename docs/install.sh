@@ -3,6 +3,7 @@ set -eu
 
 has_snodo=false
 old_version=none
+snodo_source=released
 if command -v snodo >/dev/null 2>&1; then
     has_snodo=true
     old_version=$(snodo --version 2>/dev/null || printf 'unknown')
@@ -27,12 +28,44 @@ printf 'Snodo: %s\n' "$old_version"
 printf 'uv: %s (%s)\n' "$uv_version" "$uv_path"
 
 if [ "$has_snodo" = true ]; then
-    uv tool upgrade snodo
+    tool_list=$(uv tool list --show-version-specifiers 2>/dev/null || true)
+    while IFS= read -r line; do
+        case "$line" in
+            snodo\ *)
+                case "$line" in
+                    *"[required: "*"git+"*) snodo_source=git ;;
+                    *"[required: "*"file://"*) snodo_source=folder ;;
+                    *"[required: "*"://"*) snodo_source=address ;;
+                    *"[required: "*"/"*) snodo_source=folder ;;
+                esac
+                break
+                ;;
+        esac
+    done <<EOF
+$tool_list
+EOF
+    if [ "$snodo_source" = released ]; then
+        if ! uv tool upgrade snodo; then
+            printf '%s\n' 'Could not update snodo.' >&2
+            exit 1
+        fi
+    else
+        if ! uv tool install --force snodo; then
+            printf '%s\n' 'Could not install the released version of snodo.' >&2
+            exit 1
+        fi
+    fi
 else
-    uv tool install snodo
+    if ! uv tool install snodo; then
+        printf '%s\n' 'Could not install snodo.' >&2
+        exit 1
+    fi
 fi
 
-new_version=$(snodo --version)
+if ! new_version=$(snodo --version); then
+    printf '%s\n' 'snodo was installed but could not be run.' >&2
+    exit 1
+fi
 
 if [ -t 1 ] && [ "${NO_COLOR+x}" != x ]; then
     grey=$(printf '\033[38;2;220;227;230m')
@@ -55,8 +88,19 @@ WORDMARK
 fi
 
 if [ "$has_snodo" = true ]; then
-    printf 'Updated %s → %s\n' "$old_version" "$new_version"
-    printf '%s\n' 'A running snodo serve picks up this version the next time your agent reconnects.'
+    if [ "$snodo_source" = git ]; then
+        printf 'snodo %s from a git address is replaced by the released version from PyPI.\n' "$old_version"
+    elif [ "$snodo_source" = folder ]; then
+        printf 'snodo %s from a folder is replaced by the released version from PyPI.\n' "$old_version"
+    elif [ "$snodo_source" = address ]; then
+        printf 'snodo %s from a direct address is replaced by the released version from PyPI.\n' "$old_version"
+    fi
+    if [ "$old_version" = "$new_version" ]; then
+        printf 'snodo %s is the newest version already.\n' "$new_version"
+    else
+        printf 'Updated %s → %s\n' "$old_version" "$new_version"
+        printf '%s\n' 'A running snodo serve picks up this version the next time your agent reconnects.'
+    fi
 else
     printf 'Installed %s\n' "$new_version"
 fi
