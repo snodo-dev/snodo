@@ -21,7 +21,12 @@ from snodo.config import ConfigError, ConfigManager
 from snodo.config_pull import missing_keys
 from snodo.config_validation import validate_config
 from snodo.paths import resolve_home
-from snodo.start.memory import StartMemory, config_fingerprint, load_start
+from snodo.start.memory import (
+    StartMemory,
+    config_fingerprint,
+    load_start,
+    protocol_fingerprint,
+)
 from snodo.start.project_checks import check_folder
 
 __all__ = [
@@ -397,6 +402,20 @@ def _set_up_locally(path: Path) -> bool:
     return (snodo_dir / "state.json").is_file() or (snodo_dir / "project.json").is_file()
 
 
+def _trust_remembered_for(memory: StartMemory, path: Path) -> bool:
+    if not memory.trusted_project or not memory.trusted_fingerprint:
+        return False
+    try:
+        remembered = Path(memory.trusted_project).expanduser().resolve()
+        current = path.resolve()
+    except (OSError, RuntimeError):
+        remembered = Path(memory.trusted_project).expanduser()
+        current = path
+    if remembered != current:
+        return False
+    return memory.trusted_fingerprint == protocol_fingerprint(path)
+
+
 def _house_rules_step(memory: StartMemory) -> Step:
     if not memory.project:
         return Step(
@@ -411,16 +430,19 @@ def _house_rules_step(memory: StartMemory) -> Step:
     protocol = path / ".snodo" / "protocol.yml"
     readable = _readable_protocol(protocol)
     set_up = _set_up_locally(path)
+    trusted = readable and _trust_remembered_for(memory, path)
+    if readable and (set_up or trusted):
+        return Step("house_rules", "House rules", True, str(protocol))
     missing: list[str] = []
     commands: list[str] = []
     if not readable:
         missing.append("The project has no readable .snodo/protocol.yml.")
         commands.append("snodo init")
-    if not set_up:
-        missing.append("House rules have not been set up on this computer yet.")
-        commands.append("snodo init")
-    if not missing:
-        return Step("house_rules", "House rules", True, str(protocol))
+    elif not set_up and not trusted:
+        missing.append(
+            "This project brings its own house rules, and the trust question is still open."
+        )
+        commands.append("snodo start")
     return Step(
         "house_rules",
         "House rules",

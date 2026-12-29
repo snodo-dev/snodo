@@ -1,3 +1,4 @@
+import hashlib
 import os
 import subprocess
 import sys
@@ -9,6 +10,7 @@ import yaml
 from snodo.cli.commands.init_cmd import CONSENT_WARNING
 from snodo.protocol_validation import validate_protocol
 from snodo.start.memory import load_start
+from snodo.start.steps import get_steps
 from snodo.start.project_step import (
     HouseRulesResult,
     ProjectChoice,
@@ -290,3 +292,140 @@ def test_describe_without_a_detected_test_command(env, tmp_path):
     assert rules.test_command_editable is True
     assert rules.before_code
     assert rules.after_code
+
+
+def _clone_snapshot(path):
+    return {
+        str(item.relative_to(path)): item.read_bytes()
+        for item in path.rglob("*")
+        if item.is_file() and ".git" not in item.parts
+    }
+
+
+def _house_rules_step(steps):
+    return next(item for item in steps if item.id == "house_rules")
+
+
+def test_clone_can_answer_the_trust_question_once(env, tmp_path):
+    configure_identity()
+    source = make_repo(
+        tmp_path / "source",
+        files={".snodo/protocol.yml": "protocol_id: solo\nname: Solo\n"},
+    )
+    clone = tmp_path / "clone"
+    run_git(tmp_path, "clone", str(source), str(clone))
+    choice = choose_own_project(clone, home=env)
+    protocol_file = clone / ".snodo" / "protocol.yml"
+    protocol_text = protocol_file.read_text(encoding="utf-8")
+
+    before = _house_rules_step(get_steps())
+    assert before.done is False
+    assert any(
+        "own house rules" in sentence and "trust question" in sentence
+        for sentence in before.missing
+    )
+    assert before.commands == ("snodo start",)
+
+    declined = set_up_house_rules(choice, trusted=False, home=env)
+    assert declined.kept_existing is True
+    assert declined.written_files == ()
+    assert "remembered" in declined.sentence.lower()
+    memory = load_start(env)
+    assert memory.trusted_project is None
+    assert memory.trusted_fingerprint is None
+    assert _house_rules_step(get_steps()).done is False
+
+    snapshot = _clone_snapshot(clone)
+    head_before = run_git(clone, "rev-parse", "HEAD").stdout
+
+    accepted = set_up_house_rules(choice, trusted=True, home=env)
+
+    assert accepted.set_up is False
+    assert accepted.kept_existing is True
+    assert accepted.committed is False
+    assert accepted.commit is None
+    assert accepted.written_files == ()
+    assert "kept" in accepted.sentence
+    assert _clone_snapshot(clone) == snapshot
+    assert run_git(clone, "status", "--porcelain").stdout == ""
+    assert run_git(clone, "rev-parse", "HEAD").stdout == head_before
+    memory = load_start(env)
+    assert memory.trusted_project == str(clone.resolve())
+    assert memory.trusted_fingerprint == hashlib.sha256(
+        protocol_text.encode("utf-8")
+    ).hexdigest()
+    assert protocol_text not in (env / "start.json").read_text(encoding="utf-8")
+    after = _house_rules_step(get_steps())
+    assert after.done is True
+    assert after.fact == str(protocol_file)
+
+    protocol_file.write_text(protocol_text + "# changed later\n", encoding="utf-8")
+    changed = _house_rules_step(get_steps())
+    assert changed.done is False
+    assert any(
+        "own house rules" in sentence and "trust question" in sentence
+        for sentence in changed.missing
+    )
+    assert changed.commands == ("snodo start",)
+
+    accepted_again = set_up_house_rules(choice, trusted=True, home=env)
+    assert accepted_again.kept_existing is True
+    assert _house_rules_step(get_steps()).done is True
+
+
+def test_clone_no_answer_clears_a_plain_no(env, tmp_path):
+    configure_identity()
+    source = make_repo(
+        tmp_path / "source-no",
+        files={".snodo/protocol.yml": "protocol_id: solo\n"},
+    )
+    clone = tmp_path / "clone-no"
+    run_git(tmp_path, "clone", str(source), str(clone))
+    choice = choose_own_project(clone, home=env)
+
+    accepted = set_up_house_rules(choice, trusted=True, home=env)
+    assert accepted.kept_existing is True
+    assert _house_rules_step(get_steps()).done is True
+    head_before = run_git(clone, "rev-parse", "HEAD").stdout
+
+    declined = set_up_house_rules(choice, trusted=False, home=env)
+
+    assert "remembered" in declined.sentence.lower()
+    memory = load_start(env)
+    assert memory.trusted_project is None
+    assert memory.trusted_fingerprint is None
+    assert _house_rules_step(get_steps()).done is False
+    assert run_git(clone, "rev-parse", "HEAD").stdout == head_before
+    assert run_git(clone, "status", "--porcelain").stdout == ""
+
+
+def test_gitignore_with_person_changes_is_left_alone(env, tmp_path):
+    configure_identity()
+    repo = make_repo(
+        tmp_path / "dirty-gitignore",
+        files={
+            ".gitignore": "*.log\n",
+            "pyproject.toml": "[project]\nname='x'\n",
+        },
+    )
+    gitignore = repo / ".gitignore"
+    gitignore.write_text("*.log\nmy-notes.txt\n", encoding="utf-8")
+    head_before = run_git(repo, "rev-parse", "HEAD").stdout.strip()
+    choice = choose_own_project(repo, home=env)
+
+    result = set_up_house_rules(choice, trusted=True, home=env)
+
+    assert result.set_up is True
+    assert ".gitignore" in result.left_alone
+    assert ".gitignore" not in result.written_files
+    assert "my-notes.txt" in gitignore.read_text(encoding="utf-8")
+    assert "my-notes.txt" not in run_git(repo, "show", "HEAD:.gitignore").stdout
+    changed = set(
+        run_git(repo, "diff", "--name-only", head_before, "HEAD").stdout.splitlines()
+    )
+    assert changed == {".snodo/protocol.yml"}
+    latest_files = set(
+        run_git(repo, "show", "--pretty=format:", "--name-only", "HEAD").stdout.splitlines()
+    )
+    assert latest_files == {".snodo/protocol.yml"}
+    assert run_git(repo, "status", "--porcelain", "--", ".gitignore").stdout.strip()

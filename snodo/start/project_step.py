@@ -20,7 +20,7 @@ import yaml
 
 from snodo.cli.commands import PROTOCOL_TEMPLATES
 from snodo.cli.commands.init_cmd import CONSENT_WARNING, _detect_test_command
-from snodo.start.memory import StartMemory, load_start, save_start
+from snodo.start.memory import StartMemory, load_start, protocol_fingerprint, save_start
 from snodo.start.project_checks import ProjectCheck, check_folder
 from snodo.start.starters import create_starter, read_starter_protocol
 
@@ -29,19 +29,11 @@ __all__ = [
     "HouseRulesResult",
     "ProjectChoice",
     "ProjectStepError",
-    "apply_house_rules",
-    "choose_folder",
-    "choose_own",
     "choose_own_project",
     "choose_project",
     "choose_starter",
-    "choose_starter_project",
     "describe_house_rules",
-    "house_rules_for",
-    "plan_house_rules",
-    "preview_house_rules",
     "set_up_house_rules",
-    "setup_house_rules",
 ]
 
 #: Seconds one git command may run while setting up house rules.
@@ -66,21 +58,6 @@ class ProjectChoice:
     path: str
     starter: str | None
     checks: tuple[ProjectCheck, ...] = ()
-
-    @property
-    def project_path(self) -> str:
-        """Alias for :attr:`path`."""
-        return self.path
-
-    @property
-    def folder(self) -> str:
-        """Alias for :attr:`path`."""
-        return self.path
-
-    @property
-    def starter_id(self) -> str | None:
-        """Alias for :attr:`starter`."""
-        return self.starter
 
     @property
     def is_starter(self) -> bool:
@@ -113,26 +90,6 @@ class HouseRules:
     when_all_agree: str
     trust_warning: str = CONSENT_WARNING
 
-    @property
-    def before(self) -> tuple[str, ...]:
-        """Alias for :attr:`before_code`."""
-        return self.before_code
-
-    @property
-    def after(self) -> tuple[str, ...]:
-        """Alias for :attr:`after_code`."""
-        return self.after_code
-
-    @property
-    def trust_question(self) -> str:
-        """Alias for :attr:`trust_warning`."""
-        return self.trust_warning
-
-    @property
-    def editable_test_command(self) -> bool:
-        """Alias for :attr:`test_command_editable`."""
-        return self.test_command_editable
-
 
 @dataclass(frozen=True)
 class HouseRulesResult:
@@ -151,39 +108,9 @@ class HouseRulesResult:
     sentence: str
 
     @property
-    def project_path(self) -> str:
-        """Alias for :attr:`project`."""
-        return self.project
-
-    @property
     def done(self) -> bool:
         """Whether the house rules are now in place."""
         return self.set_up or self.kept_existing
-
-    @property
-    def kept(self) -> bool:
-        """Alias for :attr:`kept_existing`."""
-        return self.kept_existing
-
-    @property
-    def commit_hash(self) -> str | None:
-        """Alias for :attr:`commit`."""
-        return self.commit
-
-    @property
-    def uncommitted(self) -> tuple[str, ...]:
-        """Alias for :attr:`left_alone`."""
-        return self.left_alone
-
-    @property
-    def message(self) -> str:
-        """Alias for :attr:`sentence`."""
-        return self.sentence
-
-    @property
-    def files(self) -> tuple[str, ...]:
-        """Alias for :attr:`written_files`."""
-        return self.written_files
 
 
 def _remember_choice(
@@ -246,11 +173,6 @@ def choose_project(
     return choose_own_project(folder, home=home)
 
 
-choose_folder = choose_own_project
-choose_own = choose_own_project
-choose_starter_project = choose_starter
-
-
 def _clean_command(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
@@ -265,6 +187,15 @@ def _own_test_command(path: Path, test_command: str | None) -> str | None:
     if chosen is not None:
         return chosen
     return _clean_command(_detect_test_command(path))
+
+
+def _readable_protocol(protocol_file: Path) -> bool:
+    try:
+        text = protocol_file.read_text(encoding="utf-8")
+        data = yaml.safe_load(text)
+    except (OSError, UnicodeError, yaml.YAMLError, ValueError):
+        return False
+    return isinstance(data, dict)
 
 
 def _protocol_data(text: str) -> dict[str, Any]:
@@ -410,6 +341,30 @@ def _rules_for(
     )
 
 
+def _trust_belongs_to(memory: StartMemory, path: Path) -> bool:
+    if not memory.trusted_project:
+        return False
+    try:
+        remembered = Path(memory.trusted_project).expanduser().resolve()
+        current = path.resolve()
+    except (OSError, RuntimeError):
+        remembered = Path(memory.trusted_project).expanduser()
+        current = path
+    return remembered == current
+
+
+def _clear_trust(path: Path, home: str | Path | None) -> None:
+    memory = load_start(home)
+    if memory.trusted_project is None and memory.trusted_fingerprint is None:
+        return
+    if not _trust_belongs_to(memory, path):
+        return
+    save_start(
+        replace(memory, trusted_project=None, trusted_fingerprint=None),
+        home,
+    )
+
+
 def _remembered_starter(path: Path, home: str | Path | None) -> tuple[bool, str | None]:
     memory = load_start(home)
     if not memory.project:
@@ -454,9 +409,34 @@ def describe_house_rules(
     return _rules_for(kind, path, starter, test_command)
 
 
-preview_house_rules = describe_house_rules
-house_rules_for = describe_house_rules
-plan_house_rules = describe_house_rules
+def _gitignore_has_uncommitted_changes(folder: Path) -> bool:
+    result = _git(
+        folder,
+        "status",
+        "--porcelain",
+        "--untracked-files=all",
+        "--",
+        ".gitignore",
+        check=False,
+    )
+    return bool(result is not None and result.returncode == 0 and result.stdout.strip())
+
+
+def _head(folder: Path) -> str | None:
+    result = _git(folder, "rev-parse", "--verify", "HEAD", check=False)
+    if result is None or result.returncode != 0:
+        return None
+    return result.stdout.strip() or None
+
+
+def _undo_init_gitignore_commit(folder: Path, head_before: str | None) -> None:
+    if head_before is None:
+        return
+    head_after = _head(folder)
+    if head_after is None or head_after == head_before:
+        return
+    _git(folder, "reset", "--soft", head_before)
+    _git(folder, "reset", head_before, "--", ".gitignore")
 
 
 def _git_env() -> dict[str, str]:
@@ -560,19 +540,36 @@ def set_up_house_rules(
     project: ProjectChoice | str | Path,
     *,
     trusted: bool = False,
-    yes: bool | None = None,
     test_command: str | None = None,
     starter_id: str | None = None,
     home: str | Path | None = None,
 ) -> HouseRulesResult:
     """Put house rules in place after the trust question was answered yes."""
     kind, path, starter = _resolve_choice(project, starter_id, home)
-    if yes is not None:
-        trusted = bool(trusted or yes)
     rules = _rules_for(kind, path, starter, test_command)
     protocol_file = path / ".snodo" / "protocol.yml"
 
     if protocol_file.exists():
+        readable = _readable_protocol(protocol_file)
+        if trusted and readable:
+            memory = load_start(home)
+            save_start(
+                replace(
+                    memory,
+                    trusted_project=str(path),
+                    trusted_fingerprint=protocol_fingerprint(path),
+                ),
+                home,
+            )
+            sentence = "This project already has a protocol, so it was kept as it is."
+        elif not trusted:
+            _clear_trust(path, home)
+            sentence = (
+                "This project already has a protocol, so it was kept as it is. "
+                "Nothing was remembered: the trust question was answered no."
+            )
+        else:
+            sentence = "This project already has a protocol, so it was kept as it is."
         return HouseRulesResult(
             project=str(path),
             protocol_path=str(protocol_file),
@@ -584,10 +581,11 @@ def set_up_house_rules(
             commit=None,
             left_alone=_changed_paths(path),
             rules=rules,
-            sentence="This project already has a protocol, so it was kept as it is.",
+            sentence=sentence,
         )
 
     if not trusted:
+        _clear_trust(path, home)
         return HouseRulesResult(
             project=str(path),
             protocol_path=str(protocol_file),
@@ -601,16 +599,22 @@ def set_up_house_rules(
             rules=rules,
             sentence=(
                 "Nothing was written: house rules are set up only after the "
-                "trust question is answered yes."
+                "trust question is answered yes, so nothing was remembered."
             ),
         )
 
+    gitignore_dirty = _gitignore_has_uncommitted_changes(path)
+    head_before = _head(path) if gitignore_dirty else None
     chosen_command = None if kind == "starter" else _own_test_command(path, test_command)
     _run_init(path, chosen_command)
+    if gitignore_dirty:
+        _undo_init_gitignore_commit(path, head_before)
     if kind == "starter":
         protocol_file.write_text(read_starter_protocol(), encoding="utf-8")
 
-    candidates = [".snodo/protocol.yml", ".gitignore"]
+    candidates = [".snodo/protocol.yml"]
+    if not gitignore_dirty:
+        candidates.append(".gitignore")
     to_commit = [relative for relative in candidates if _needs_commit(path, relative)]
     commit = _commit_files(path, to_commit) if to_commit else None
 
@@ -627,7 +631,3 @@ def set_up_house_rules(
         rules=rules,
         sentence=f"House rules are in place at {protocol_file}.",
     )
-
-
-apply_house_rules = set_up_house_rules
-setup_house_rules = set_up_house_rules

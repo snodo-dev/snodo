@@ -2,8 +2,10 @@
 
 The only local state the flow keeps is ``start.json`` in the snodo home. It
 holds the chosen project, the starter it came from, the job of the first task,
-and when the configured models last answered together with a fingerprint of the
-config they were checked with. It never holds a key, token, name or email.
+the remembered trust answer and protocol fingerprint of a project that brings
+its own house rules, and when the configured models last answered together with
+a fingerprint of the config they were checked with. It never holds a key,
+token, name, email or protocol text.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ __all__ = [
     "fingerprint_config",
     "get_start",
     "load_start",
+    "protocol_fingerprint",
     "read_start",
     "save_start",
     "start_path",
@@ -38,13 +41,15 @@ START_FILE = "start.json"
 
 @dataclass(frozen=True)
 class StartMemory:
-    """The four facts remembered for the getting-started flow."""
+    """The facts remembered for the getting-started flow."""
 
     project: str | None = None
     starter: str | None = None
     job: str | None = None
     models_checked_at: float | str | None = None
     models_fingerprint: str | None = None
+    trusted_project: str | None = None
+    trusted_fingerprint: str | None = None
 
     @property
     def project_path(self) -> str | None:
@@ -65,6 +70,11 @@ class StartMemory:
     def models_config_fingerprint(self) -> str | None:
         """Alias for the config fingerprint used at the last model check."""
         return self.models_fingerprint
+
+    @property
+    def trusted_protocol_fingerprint(self) -> str | None:
+        """The protocol fingerprint remembered with the trust answer."""
+        return self.trusted_fingerprint
 
 
 StartState = StartMemory
@@ -112,6 +122,16 @@ def _memory_from_data(data: Any) -> StartMemory:
                 ),
             )
         ),
+        trusted_project=_text_or_none(data.get("trusted_project")),
+        trusted_fingerprint=_text_or_none(
+            data.get(
+                "trusted_fingerprint",
+                data.get(
+                    "trusted_protocol_fingerprint",
+                    data.get("protocol_fingerprint"),
+                ),
+            )
+        ),
     )
 
 
@@ -140,6 +160,8 @@ def save_start(memory: StartMemory, home: str | Path | None = None) -> None:
         "job": memory.job,
         "models_checked_at": memory.models_checked_at,
         "models_fingerprint": memory.models_fingerprint,
+        "trusted_project": memory.trusted_project,
+        "trusted_fingerprint": memory.trusted_fingerprint,
     }
     fd, temporary = tempfile.mkstemp(prefix=".start.json.", dir=directory)
     try:
@@ -173,3 +195,18 @@ def config_fingerprint(home: str | Path | None = None) -> str:
 
 
 fingerprint_config = config_fingerprint
+
+
+def protocol_fingerprint(project: str | Path) -> str:
+    """Return a secret-free fingerprint of the project's protocol file as it is now.
+
+    The raw bytes are hashed and never stored or returned. A missing protocol
+    file hashes as empty bytes.
+    """
+
+    path = Path(project).expanduser() / ".snodo" / "protocol.yml"
+    try:
+        data = path.read_bytes()
+    except OSError:
+        data = b""
+    return hashlib.sha256(data).hexdigest()

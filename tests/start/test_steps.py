@@ -224,7 +224,22 @@ def test_protocol_is_not_enough_without_local_setup(env):
     rules = step(get_steps(), "house_rules")
 
     assert rules.done is False
-    assert any("this computer" in sentence for sentence in rules.missing)
+    assert any(
+        "own house rules" in sentence and "trust question" in sentence
+        for sentence in rules.missing
+    )
+    assert rules.commands == ("snodo start",)
+
+
+def test_local_setup_is_still_enough_without_a_trust_answer(env):
+    repo = make_repo(env.parent / "set-up-here")
+    write_house_rules(repo)
+    save_start(StartMemory(project=str(repo)))
+
+    rules = step(get_steps(), "house_rules")
+
+    assert rules.done is True
+    assert rules.fact == str(repo / ".snodo" / "protocol.yml")
 
 
 def test_running_first_task_then_ended(env):
