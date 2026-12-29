@@ -1,0 +1,39 @@
+intent: 'snodo start works without any account: free models with the person''s own
+  free key, or any own API key. snodo cloud is an optional step near the end.'
+intent_ref: int_c8f4f5
+name: start-needs-no-account
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_sign_in_finds_out_about_the_browser
+  - 1.2_a_pulled_config_fits_this_computer
+  - 1.3_an_own_key_survives_a_pull
+  - 1.4_config_add_asks_for_the_key
+  - 1.5_nvidia_is_a_known_provider
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_an_own_key_covers_every_role
+  - 2.2_the_dashboard_from_another_computer
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_free_models_without_an_account
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_snodo_cloud_is_an_optional_step
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_docs
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_changelog
