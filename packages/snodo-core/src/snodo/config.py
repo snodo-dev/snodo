@@ -108,6 +108,12 @@ DEFAULT_PROVIDER_CATALOG: Dict[str, ProviderConfig] = {
         models_endpoint="https://api.deepseek.com/models",
         probe_model="deepseek/deepseek-chat",
     ),
+    "nvidia": ProviderConfig(
+        api_key_env="NVIDIA_API_KEY",
+        base_url="https://integrate.api.nvidia.com/v1",
+        models_endpoint="https://integrate.api.nvidia.com/v1/models",
+        litellm_provider="openai",
+    ),
 }
 
 

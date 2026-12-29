@@ -56,3 +56,44 @@ def test_remove_builtin_credentials_keeps_noncredential_catalog_defaults(tmp_pat
     provider = manager.get_providers()["openai"]
     assert provider.api_key == provider.api_key_env == provider.api_key_ref == ""
     assert provider.models_endpoint == DEFAULT_PROVIDER_CATALOG["openai"].models_endpoint
+
+
+def test_nvidia_is_known_from_key_alone(tmp_path, monkeypatch):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    manager = manager_with_config(
+        tmp_path,
+        "providers:\n  nvidia:\n    api_key: nvapi-test\n",
+    )
+
+    provider = manager.get_providers()["nvidia"]
+    assert provider.api_key_env == "NVIDIA_API_KEY"
+    assert provider.base_url == "https://integrate.api.nvidia.com/v1"
+    assert provider.models_endpoint == "https://integrate.api.nvidia.com/v1/models"
+    assert provider.litellm_provider == "openai"
+
+    model = "nvidia/meta/llama-3.1-8b-instruct"
+    assert ConfigManager.resolve_api_base(model) == "https://integrate.api.nvidia.com/v1"
+    assert ConfigManager.resolve_litellm_provider(model) == "openai"
+    assert ConfigManager.resolve_litellm_model(model) == "openai/meta/llama-3.1-8b-instruct"
+    assert manager.get_key_for_model(model) == "nvapi-test"
+
+
+def test_nvidia_key_comes_from_environment_variable(tmp_path, monkeypatch):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    monkeypatch.setenv("NVIDIA_API_KEY", "nvapi-from-env")
+    manager = manager_with_config(tmp_path, "providers:\n  nvidia: {}\n")
+
+    assert manager.get_key("nvidia") == "nvapi-from-env"
+
+
+def test_nvidia_written_base_url_wins(tmp_path, monkeypatch):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    manager = manager_with_config(
+        tmp_path,
+        'providers:\n  nvidia:\n    api_key: nvapi-test\n    base_url: "https://example.test/v1"\n',
+    )
+
+    provider = manager.get_providers()["nvidia"]
+    assert provider.base_url == "https://example.test/v1"
+    assert provider.models_endpoint == "https://integrate.api.nvidia.com/v1/models"
+    assert ConfigManager.resolve_api_base("nvidia/meta/llama-3.1-8b-instruct") == "https://example.test/v1"
