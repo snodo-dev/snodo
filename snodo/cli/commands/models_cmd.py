@@ -14,8 +14,10 @@ from typing import Any, Dict, Optional, Tuple
 import typer
 from snodo.infrastructure.paths import resolve_home, resolve_project_root
 from snodo.cli.commands.models_providers import (
+    _configured_models,
     _configured_provider_names,
     _list_providers,
+    models_provider_list_command,
 )
 from snodo.cli.commands.models_support import (
     _run_benchmark_call,
@@ -44,6 +46,11 @@ def register(app: typer.Typer) -> None:
     def models(
         provider: Optional[str] = typer.Option(
             None, "--provider", "-p", help="Provider to list models for"
+        ),
+        provider_list: bool = typer.Option(
+            False,
+            "--provider-list",
+            help="List configured providers, where each key comes from, and its roles",
         ),
         flush: bool = typer.Option(False, "--flush", help="Ignore cache and refetch"),
         stats: bool = typer.Option(
@@ -219,6 +226,7 @@ def register(app: typer.Typer) -> None:
             return models_shadow_report_command(activity, json_output=json)
         args = SimpleNamespace(
             provider=provider,
+            provider_list=provider_list,
             flush=flush,
             stats=stats,
             provenance=provenance,
@@ -304,6 +312,9 @@ def models_command(args) -> int:
     if getattr(args, "validator", None) and not getattr(args, "benchmark_run", False):
         print("Error: --validator requires --benchmark-run", file=sys.stderr)
         return 1
+
+    if getattr(args, "provider_list", False):
+        return models_provider_list_command(args)
 
     if getattr(args, "authenticate", False):
         from snodo.cli.commands.models_authenticate import models_authenticate_command
@@ -916,44 +927,6 @@ def _emit_models_stats_json(args, model_stats, coder_stats, total_jobs, root) ->
             "coders": coder_stats or {},
         }
     )
-
-
-def _configured_models() -> list[tuple[str, str]]:
-    """Return the distinct models named by the project's LLM role config."""
-    from snodo.config import ConfigManager
-
-    config = ConfigManager().load()
-    llm = config.get("llm", {})
-    if not isinstance(llm, dict):
-        llm = {}
-    default_model = config.get("model") or ConfigManager().get_model()
-
-    configured: list[tuple[str, str]] = []
-    role_models = [
-        ("coder", llm.get("coder", {})),
-        ("validator", llm.get("validator") or llm.get("validator_llm") or {}),
-        ("classifier", llm.get("classifier", {})),
-    ]
-    for role, section in role_models:
-        model = section.get("model") if isinstance(section, dict) else None
-        configured.append((role, model or default_model))
-    recon = llm.get("recon", {})
-    from snodo.infrastructure.config import ReconConfig
-
-    recon_models = ReconConfig.model_validate(
-        recon if isinstance(recon, dict) else {}
-    ).model_names()
-    if recon_models:
-        configured.extend(("recon", model) for model in recon_models if model)
-    else:
-        configured.append(("recon", default_model))
-
-    seen = set()
-    return [
-        (role, model)
-        for role, model in configured
-        if model and not ((role, model) in seen or seen.add((role, model)))
-    ]
 
 
 def _run_canary_call(
