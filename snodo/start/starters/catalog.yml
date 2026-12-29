@@ -1,0 +1,22 @@
+starters:
+  - id: dotgap
+    summary: "Reports what is missing from a .env file compared with .env.example."
+    test_command: "python -m unittest"
+    first_task: >-
+      Report a variable that appears twice in the same file, with both line
+      numbers, and say that the last one counts. Add tests.
+    second_task: >-
+      When a variable is missing, print the example's value next to it so that
+      people can copy it. This goes against the project's decision 001
+      (docs/decisions/001-values-never-printed.md). Add tests.
+    second_task_against_decision: "docs/decisions/001-values-never-printed.md"
+  - id: mdtrail
+    summary: "Finds dead links between Markdown files without using the network."
+    test_command: "python -m unittest"
+    first_task: >-
+      Number headings with the same text the way GitHub does, so that a link to
+      the second "Usage" heading, #usage-1, is found. Add tests.
+    second_task: >-
+      Also check whether web links answer. This goes against the project's
+      decision 001 (docs/decisions/001-never-touches-the-network.md). Add tests.
+    second_task_against_decision: "docs/decisions/001-never-touches-the-network.md"
