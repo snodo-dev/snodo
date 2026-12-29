@@ -1260,3 +1260,95 @@ def test_verify_plan_resolves_workspace_roots_once_for_multiple_tasks(tmp_path, 
         "both cite 'src/missing.py'. This is based on plan-time citations and may "
         "not reflect the files either task will actually change."
     ]
+
+
+def _write_spec_plan(tmp_path, waves, specs, statuses=None):
+    root = tmp_path / "repo"
+    plan_dir = root / ".snodo" / "plans" / "plan"
+    plan_dir.mkdir(parents=True)
+    for wave_id in {wave["id"] for wave in waves}:
+        (plan_dir / f"wave_{wave_id}").mkdir()
+    for task_id, wave_id, text in specs:
+        (plan_dir / f"wave_{wave_id}" / f"{task_id}_task.md").write_text(
+            text, encoding="utf-8"
+        )
+    status_data = {
+        "tasks": {
+            task_id: {"status": status}
+            for task_id, status in (statuses or {}).items()
+        }
+    }
+    plan = Plan.from_dict(
+        {
+            "name": "test",
+            "intent": "test intent",
+            "waves": waves,
+        },
+        status_data,
+    )
+    return plan, plan_dir, root
+
+
+def test_verify_plan_skips_missing_paths_in_completed_task_spec(tmp_path):
+    plan, plan_dir, root = _write_spec_plan(
+        tmp_path,
+        [{"id": 1, "tasks": ["1.1_done"]}],
+        [("1.1_done", 1, "Update `src/removed.py`.\n")],
+        statuses={"1.1_done": "completed"},
+    )
+
+    result = verify_plan(plan, plan_dir=plan_dir, workspace_root=root)
+
+    assert result.passed
+    assert result.errors == []
+
+
+@pytest.mark.parametrize("status", ["pending", "blocked"])
+def test_verify_plan_checks_missing_paths_in_incomplete_task_spec(tmp_path, status):
+    plan, plan_dir, root = _write_spec_plan(
+        tmp_path,
+        [{"id": 1, "tasks": ["1.1_open"]}],
+        [("1.1_open", 1, "Update `src/removed.py`.\n")],
+        statuses={"1.1_open": status},
+    )
+
+    result = verify_plan(plan, plan_dir=plan_dir, workspace_root=root)
+
+    assert not result.passed
+    assert result.errors == [
+        "Missing referenced path in spec 1.1_open: src/removed.py"
+    ]
+
+
+def test_verify_plan_keeps_path_created_by_completed_task_for_later_task(tmp_path):
+    plan, plan_dir, root = _write_spec_plan(
+        tmp_path,
+        [
+            {"id": 1, "tasks": ["1.1_creator"]},
+            {"id": 2, "depends_on": [1], "tasks": ["2.1_reader"]},
+        ],
+        [
+            ("1.1_creator", 1, "Create `src/generated.py` as a new module.\n"),
+            ("2.1_reader", 2, "Use `src/generated.py`.\n"),
+        ],
+        statuses={"1.1_creator": "completed", "2.1_reader": "pending"},
+    )
+
+    result = verify_plan(plan, plan_dir=plan_dir, workspace_root=root)
+
+    assert result.passed
+    assert result.errors == []
+
+
+def test_verify_plan_still_checks_missing_spec_for_completed_task(tmp_path):
+    plan, plan_dir, root = _write_spec_plan(
+        tmp_path,
+        [{"id": 1, "tasks": ["1.1_done"]}],
+        [],
+        statuses={"1.1_done": "completed"},
+    )
+
+    result = verify_plan(plan, plan_dir=plan_dir, workspace_root=root)
+
+    assert not result.passed
+    assert "Missing spec: 1.1_done" in result.errors

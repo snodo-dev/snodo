@@ -629,21 +629,23 @@ def verify_plan(
                 for path in _spec_overlap_paths(spec):
                     cited_by_path.setdefault(path, []).append(task_id)
                 created_by_task = set(planned_spec_paths(spec))
-                if resolved_workspace_roots is None:
-                    resolved_workspace_roots = workspace_roots(str(root))
-                missing_paths = check_spec_paths_exist(
-                    str(root), spec, resolved_roots=resolved_workspace_roots
-                )
-                for path in missing_paths:
-                    if path not in earlier_created and path not in created_by_task:
-                        creator_position = creators.get(path)
-                        current_position = ordered_tasks.index(task_id)
-                        if creator_position is not None and creator_position > current_position:
-                            errors.append(
-                                f"Referenced path in spec {task_id} is created by a later task: {path}"
-                            )
-                        else:
-                            errors.append(f"Missing referenced path in spec {task_id}: {path}")
+                task = plan.tasks.get(task_id)
+                if task is None or task.status != "completed":
+                    if resolved_workspace_roots is None:
+                        resolved_workspace_roots = workspace_roots(str(root))
+                    missing_paths = check_spec_paths_exist(
+                        str(root), spec, resolved_roots=resolved_workspace_roots
+                    )
+                    for path in missing_paths:
+                        if path not in earlier_created and path not in created_by_task:
+                            creator_position = creators.get(path)
+                            current_position = ordered_tasks.index(task_id)
+                            if creator_position is not None and creator_position > current_position:
+                                errors.append(
+                                    f"Referenced path in spec {task_id} is created by a later task: {path}"
+                                )
+                            else:
+                                errors.append(f"Missing referenced path in spec {task_id}: {path}")
                 earlier_created.update(created_by_task)
 
             for path, task_ids in cited_by_path.items():

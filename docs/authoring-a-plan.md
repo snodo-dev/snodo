@@ -428,7 +428,9 @@ structural errors that refuse execution, along with plan-time checks from
   task. The verifier recognizes creation language (`new file`, `new … module`,
   `create`, `created`, `will create`, or `add … file`) on the same line as the
   path or an immediately adjacent line. Otherwise, correct the path or arrange
-  for an earlier wave to create it.
+  for an earlier wave to create it. Paths in the spec of a completed task are
+  not checked for existence, because that task may have removed or renamed the
+  files it once named.
 - **`Possible same-wave file overlap`** is a warning, not a refusal. It means
   two same-wave specs cite the same path; citations are only a proxy for files
   either task will actually change. Review whether the tasks could conflict. If
