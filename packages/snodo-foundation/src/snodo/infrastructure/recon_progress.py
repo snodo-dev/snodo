@@ -167,6 +167,3 @@ def read_recon_progress(recon_dir: str | Path) -> list[ReconAgentProgress]:
             entry["last_tool"] = _last_tool_name(event["detail"])
 
     return [entries[lane] for lane in sorted(entries)]
-
-
-recon_progress = read_recon_progress

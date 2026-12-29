@@ -92,10 +92,6 @@ def _upload_target() -> tuple[str, str]:
         api_key, _oauth = safe_cloud_sync_credential(config)
     except Exception:
         api_key = None
-    if not api_key and isinstance(config, dict):
-        cloud = config.get("cloud")
-        if isinstance(cloud, dict) and isinstance(cloud.get("api_key"), str):
-            api_key = cloud["api_key"].strip()
     return base_url or "", api_key or ""
 
 

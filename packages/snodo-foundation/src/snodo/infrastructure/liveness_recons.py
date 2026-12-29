@@ -202,11 +202,6 @@ def prepare_snapshot(
     return result
 
 
-prepare_answers = prepare_snapshot
-prepare_recon_answers = prepare_snapshot
-add_recon_answer_hashes = prepare_snapshot
-
-
 def project_identity(project_root: str) -> tuple[str, str]:
     """Return the established project identity and scope, or empty when absent.
 
