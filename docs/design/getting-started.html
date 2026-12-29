@@ -1,0 +1,946 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Getting started: approved design, 2026-12-29</title>
+<style>
+body{margin:0;padding:32px;background:#1a2226;color:#dde8ea;font-family:'Hanken Grotesk',Arial,sans-serif}
+h1.board,h2.board{margin:40px 0 12px;font-weight:600}
+section{max-width:1280px;border:1px solid #33434b}
+a{color:#2dd4bf}
+</style>
+</head>
+<body>
+<!-- Static copy of the approved mockup. Copy, layout and spacing are the reference; the model names in brackets and the run results are examples. -->
+<h1 class="board">On the web: snodo dashboard --web</h1>
+<h2 class="board">1 Model access</h2>
+<section>
+<div style="box-sizing: border-box; background: #060a0b; color: #dde8ea; font-family: 'Hanken Grotesk', Arial, sans-serif; font-size: 15px; line-height: 1.55">
+  <header style="border-bottom: 1px solid rgba(255,255,255,.08)">
+    <div style="max-width: 1160px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <span style="font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -.4px">snod<span style="color: #2dd4bf">o</span></span>
+      <span style="padding: 2px 7px; border: 1px solid rgba(255,255,255,.14); border-radius: 2px; color: #8aa5b2; font: 500 11px 'JetBrains Mono', monospace">local</span>
+      <a href="#" style="margin-left: auto; padding: 10px 0; font-size: 14px">Skip to the dashboard</a>
+    </div>
+  </header>
+
+  <div style="max-width: 1160px; margin: 0 auto; padding: 44px 24px 56px; display: flex; flex-wrap: wrap; gap: 56px">
+    <nav aria-label="Getting started steps" style="flex: 1 1 230px; max-width: 280px">
+      <h1 style="margin: 0 0 22px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 24px; line-height: 1.2; letter-spacing: -.5px">Getting started</h1>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        
+          <button type="button" aria-current="step" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: rgba(45,212,191,.1); color: #2dd4bf; font-weight: 600">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #2dd4bf">1</span>
+            <span>Model access</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">2</span>
+            <span>Models</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">3</span>
+            <span>Project</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">4</span>
+            <span>House rules</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">5</span>
+            <span>First task</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">6</span>
+            <span>What happened</span>
+          </button>
+        
+      </div>
+      <p style="margin: 28px 12px 0; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.08); color: #8aa5b2; font-size: 14px">Prefer the terminal? Pick up from the same step with <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #dde8ea">snodo start</span></p>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; max-width: 760px">
+
+      
+        <h2 style="margin: 0 0 12px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 34px; line-height: 1.15; letter-spacing: -.8px">Try snodo on a real task</h2>
+        <p style="margin: 0 0 30px; max-width: 60ch; color: #a9bfc8; font-size: 17px; text-wrap: pretty">An agent writes the code, and separate checks decide whether it goes in. You'll run one small task from start to finish and see what each check said.</p>
+        <p style="margin: 0 0 22px; padding: 16px 20px; border: 1px solid rgba(45,212,191,.3); border-radius: 8px; background: rgba(45,212,191,.06); max-width: 100%; box-sizing: border-box"><span style="font-weight: 600">You don't need snodo cloud to use snodo.</span> It runs on this computer with any model you have a key for. Signing in is there if you'd like a prefilled setup and a free allowance to try it with.</p>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px">
+          <div style="display: flex; flex-direction: column; padding: 24px; border: 1px solid rgba(255,255,255,.09); border-radius: 8px; background: #0b1215"><h3 style="margin: 0 0 6px; font-size: 18px; font-weight: 600">Use your own API key</h3><p style="margin: 0 0 20px; color: #a9bfc8">OpenRouter, OpenAI, Google and others. The key stays on this computer.</p><button type="button" style="min-height: 46px; padding: 0 20px; border-radius: 4px; font: 600 15px 'Hanken Grotesk', Arial, sans-serif; cursor: pointer; border: 1px solid #2dd4bf; background: transparent; color: #7ce9da; margin-top: auto; align-self: flex-start">Set up my key</button></div>
+          <div style="display: flex; flex-direction: column; padding: 24px; border: 1px solid rgba(255,255,255,.09); border-radius: 8px; background: #0b1215"><h3 style="margin: 0 0 6px; font-size: 18px; font-weight: 600">Sign in to snodo cloud</h3><p style="margin: 0 0 20px; color: #a9bfc8">Brings a prefilled setup and a free allowance of model use. No key to set up.</p><button type="button" style="min-height: 46px; padding: 0 20px; border-radius: 4px; font: 600 15px 'Hanken Grotesk', Arial, sans-serif; cursor: pointer; border: 1px solid #2dd4bf; background: transparent; color: #7ce9da; margin-top: auto; align-self: flex-start">Sign in</button></div>
+        </div>
+        <p style="margin: 20px 0 0; max-width: 64ch; color: #8aa5b2; font-size: 14px">When a task runs, the files the models need to read are sent to the model provider you chose.</p>
+      
+
+      
+
+      
+
+      
+
+      
+
+      
+
+      
+
+      
+
+    </main>
+  </div>
+</div>
+</section>
+<h2 class="board">2 Models</h2>
+<section>
+<div style="box-sizing: border-box; background: #060a0b; color: #dde8ea; font-family: 'Hanken Grotesk', Arial, sans-serif; font-size: 15px; line-height: 1.55">
+  <header style="border-bottom: 1px solid rgba(255,255,255,.08)">
+    <div style="max-width: 1160px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <span style="font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -.4px">snod<span style="color: #2dd4bf">o</span></span>
+      <span style="padding: 2px 7px; border: 1px solid rgba(255,255,255,.14); border-radius: 2px; color: #8aa5b2; font: 500 11px 'JetBrains Mono', monospace">local</span>
+      <a href="#" style="margin-left: auto; padding: 10px 0; font-size: 14px">Skip to the dashboard</a>
+    </div>
+  </header>
+
+  <div style="max-width: 1160px; margin: 0 auto; padding: 44px 24px 56px; display: flex; flex-wrap: wrap; gap: 56px">
+    <nav aria-label="Getting started steps" style="flex: 1 1 230px; max-width: 280px">
+      <h1 style="margin: 0 0 22px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 24px; line-height: 1.2; letter-spacing: -.5px">Getting started</h1>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Model access</span>
+          </button>
+        
+          <button type="button" aria-current="step" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: rgba(45,212,191,.1); color: #2dd4bf; font-weight: 600">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #2dd4bf">2</span>
+            <span>Models</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">3</span>
+            <span>Project</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">4</span>
+            <span>House rules</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">5</span>
+            <span>First task</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">6</span>
+            <span>What happened</span>
+          </button>
+        
+      </div>
+      <p style="margin: 28px 12px 0; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.08); color: #8aa5b2; font-size: 14px">Prefer the terminal? Pick up from the same step with <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #dde8ea">snodo start</span></p>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; max-width: 760px">
+
+      
+
+      
+        <h2 style="margin: 0 0 12px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 34px; line-height: 1.15; letter-spacing: -.8px">Your models are ready</h2>
+        <p style="margin: 0 0 30px; max-width: 60ch; color: #a9bfc8; font-size: 17px; text-wrap: pretty">We asked each model a short question. Both answered.</p>
+        <div style="border: 1px solid rgba(255,255,255,.09); border-radius: 8px; background: #0b1215">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; padding: 18px 24px; border-bottom: 1px solid rgba(255,255,255,.07)">
+            <span style="flex: 1 1 180px; font-weight: 600">Writes the code</span>
+            <span style="flex: 2 1 220px; font: 400 14px 'JetBrains Mono', monospace; color: #a9bfc8">[CODER MODEL]</span>
+            <span style="color: #4ade80">✓ answered</span>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; padding: 18px 24px">
+            <span style="flex: 1 1 180px; font-weight: 600">Checks the work</span>
+            <span style="flex: 2 1 220px; font: 400 14px 'JetBrains Mono', monospace; color: #a9bfc8">[CHECKER MODEL]</span>
+            <span style="color: #4ade80">✓ answered</span>
+          </div>
+        </div>
+        <p style="margin: 20px 0 26px; color: #8aa5b2; font-size: 14px; max-width: 64ch">Signed in and already had a config? A backup of it sits next to the new one.</p>
+        <button type="button" style="min-height: 46px; padding: 0 20px; border: 0; border-radius: 4px; background: #2dd4bf; color: #04110f; font: 600 15px 'Hanken Grotesk', Arial, sans-serif; cursor: pointer">Choose a project</button>
+      
+
+      
+
+      
+
+      
+
+      
+
+      
+
+      
+
+    </main>
+  </div>
+</div>
+</section>
+<h2 class="board">3 Project</h2>
+<section>
+<div style="box-sizing: border-box; background: #060a0b; color: #dde8ea; font-family: 'Hanken Grotesk', Arial, sans-serif; font-size: 15px; line-height: 1.55">
+  <header style="border-bottom: 1px solid rgba(255,255,255,.08)">
+    <div style="max-width: 1160px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <span style="font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -.4px">snod<span style="color: #2dd4bf">o</span></span>
+      <span style="padding: 2px 7px; border: 1px solid rgba(255,255,255,.14); border-radius: 2px; color: #8aa5b2; font: 500 11px 'JetBrains Mono', monospace">local</span>
+      <a href="#" style="margin-left: auto; padding: 10px 0; font-size: 14px">Skip to the dashboard</a>
+    </div>
+  </header>
+
+  <div style="max-width: 1160px; margin: 0 auto; padding: 44px 24px 56px; display: flex; flex-wrap: wrap; gap: 56px">
+    <nav aria-label="Getting started steps" style="flex: 1 1 230px; max-width: 280px">
+      <h1 style="margin: 0 0 22px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 24px; line-height: 1.2; letter-spacing: -.5px">Getting started</h1>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Model access</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Models</span>
+          </button>
+        
+          <button type="button" aria-current="step" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: rgba(45,212,191,.1); color: #2dd4bf; font-weight: 600">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #2dd4bf">3</span>
+            <span>Project</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">4</span>
+            <span>House rules</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">5</span>
+            <span>First task</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">6</span>
+            <span>What happened</span>
+          </button>
+        
+      </div>
+      <p style="margin: 28px 12px 0; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.08); color: #8aa5b2; font-size: 14px">Prefer the terminal? Pick up from the same step with <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #dde8ea">snodo start</span></p>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; max-width: 760px">
+
+      
+
+      
+
+      
+        <h2 style="margin: 0 0 12px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 34px; line-height: 1.15; letter-spacing: -.8px">Pick a project</h2>
+        <p style="margin: 0 0 26px; max-width: 60ch; color: #a9bfc8; font-size: 17px; text-wrap: pretty">Two small open source tools to start with, yours to keep and improve. Or bring your own code.</p>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 14px">
+          <button type="button" aria-pressed="true" style="display: flex; flex-direction: column; gap: 6px; padding: 20px; border: 1px solid #2dd4bf; border-radius: 8px; background: rgba(45,212,191,.07); color: #dde8ea; font: inherit; text-align: left; cursor: pointer"><span style="font-weight: 600; font-size: 17px">mdtrail</span><span style="color: #a9bfc8">Finds dead links in your docs, without a network.</span></button>
+          <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 6px; padding: 20px; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: #0b1215; color: #dde8ea; font: inherit; text-align: left; cursor: pointer"><span style="font-weight: 600; font-size: 17px">dotgap</span><span style="color: #a9bfc8">Finds what is missing in your .env file, and never prints a value.</span></button>
+          <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 6px; padding: 20px; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: #0b1215; color: #dde8ea; font: inherit; text-align: left; cursor: pointer"><span style="font-weight: 600; font-size: 17px">A project of mine</span><span style="color: #a9bfc8">Any git repository on this computer. You describe the task.</span></button>
+          
+        </div>
+        <label style="display: block; margin: 24px 0 0">
+          <span style="display: block; margin-bottom: 8px; font-weight: 600">Folder</span>
+          <input type="text" value="~/mdtrail" readonly="" style="width: 100%; box-sizing: border-box; min-height: 46px; padding: 0 14px; border: 1px solid rgba(255,255,255,.16); border-radius: 4px; background: #0b1518; color: #dde8ea; font: 400 14px 'JetBrains Mono', monospace">
+        </label>
+        <div style="margin: 22px 0 26px; display: flex; flex-direction: column; gap: 8px">
+          
+            <div style="display: flex; gap: 12px"><span style="flex: 0 0 16px; color: #4ade80">✓</span><span>Git is installed</span></div>
+          
+            <div style="display: flex; gap: 12px"><span style="flex: 0 0 16px; color: #4ade80">✓</span><span>Git knows your name and email</span></div>
+          
+            <div style="display: flex; gap: 12px"><span style="flex: 0 0 16px; color: #4ade80">✓</span><span>We make the first commit for you</span></div>
+          
+        </div>
+        
+        
+          <button type="button" style="min-height: 46px; padding: 0 20px; border: 0; border-radius: 4px; background: #2dd4bf; color: #04110f; font: 600 15px 'Hanken Grotesk', Arial, sans-serif; cursor: pointer">Create mdtrail</button>
+        
+      
+
+      
+
+      
+
+      
+
+      
+
+      
+
+    </main>
+  </div>
+</div>
+</section>
+<h2 class="board">3 Project, something missing</h2>
+<section>
+<div style="box-sizing: border-box; background: #060a0b; color: #dde8ea; font-family: 'Hanken Grotesk', Arial, sans-serif; font-size: 15px; line-height: 1.55">
+  <header style="border-bottom: 1px solid rgba(255,255,255,.08)">
+    <div style="max-width: 1160px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <span style="font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -.4px">snod<span style="color: #2dd4bf">o</span></span>
+      <span style="padding: 2px 7px; border: 1px solid rgba(255,255,255,.14); border-radius: 2px; color: #8aa5b2; font: 500 11px 'JetBrains Mono', monospace">local</span>
+      <a href="#" style="margin-left: auto; padding: 10px 0; font-size: 14px">Skip to the dashboard</a>
+    </div>
+  </header>
+
+  <div style="max-width: 1160px; margin: 0 auto; padding: 44px 24px 56px; display: flex; flex-wrap: wrap; gap: 56px">
+    <nav aria-label="Getting started steps" style="flex: 1 1 230px; max-width: 280px">
+      <h1 style="margin: 0 0 22px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 24px; line-height: 1.2; letter-spacing: -.5px">Getting started</h1>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Model access</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Models</span>
+          </button>
+        
+          <button type="button" aria-current="step" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: rgba(45,212,191,.1); color: #2dd4bf; font-weight: 600">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #2dd4bf">3</span>
+            <span>Project</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">4</span>
+            <span>House rules</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">5</span>
+            <span>First task</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">6</span>
+            <span>What happened</span>
+          </button>
+        
+      </div>
+      <p style="margin: 28px 12px 0; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.08); color: #8aa5b2; font-size: 14px">Prefer the terminal? Pick up from the same step with <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #dde8ea">snodo start</span></p>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; max-width: 760px">
+
+      
+
+      
+
+      
+        <h2 style="margin: 0 0 12px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 34px; line-height: 1.15; letter-spacing: -.8px">Pick a project</h2>
+        <p style="margin: 0 0 26px; max-width: 60ch; color: #a9bfc8; font-size: 17px; text-wrap: pretty">Two small open source tools to start with, yours to keep and improve. Or bring your own code.</p>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 14px">
+          <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 6px; padding: 20px; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: #0b1215; color: #dde8ea; font: inherit; text-align: left; cursor: pointer"><span style="font-weight: 600; font-size: 17px">mdtrail</span><span style="color: #a9bfc8">Finds dead links in your docs, without a network.</span></button>
+          <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 6px; padding: 20px; border: 1px solid rgba(255,255,255,.12); border-radius: 8px; background: #0b1215; color: #dde8ea; font: inherit; text-align: left; cursor: pointer"><span style="font-weight: 600; font-size: 17px">dotgap</span><span style="color: #a9bfc8">Finds what is missing in your .env file, and never prints a value.</span></button>
+          <button type="button" aria-pressed="true" style="display: flex; flex-direction: column; gap: 6px; padding: 20px; border: 1px solid #2dd4bf; border-radius: 8px; background: rgba(45,212,191,.07); color: #dde8ea; font: inherit; text-align: left; cursor: pointer"><span style="font-weight: 600; font-size: 17px">A project of mine</span><span style="color: #a9bfc8">Any git repository on this computer. You describe the task.</span></button>
+          
+        </div>
+        <label style="display: block; margin: 24px 0 0">
+          <span style="display: block; margin-bottom: 8px; font-weight: 600">Folder</span>
+          <input type="text" value="~/code/my-app" readonly="" style="width: 100%; box-sizing: border-box; min-height: 46px; padding: 0 14px; border: 1px solid rgba(255,255,255,.16); border-radius: 4px; background: #0b1518; color: #dde8ea; font: 400 14px 'JetBrains Mono', monospace">
+        </label>
+        <div style="margin: 22px 0 26px; display: flex; flex-direction: column; gap: 8px">
+          
+            <div style="display: flex; gap: 12px"><span style="flex: 0 0 16px; color: #4ade80">✓</span><span>Git is installed</span></div>
+          
+            <div style="display: flex; gap: 12px"><span style="flex: 0 0 16px; color: #4ade80">✓</span><span>Git knows your name and email</span></div>
+          
+            <div style="display: flex; gap: 12px"><span style="flex: 0 0 16px; color: #e0a83a">!</span><span>This folder has no commit yet</span></div>
+          
+        </div>
+        
+          <div style="margin: 0 0 26px; padding: 18px 20px; border: 1px solid rgba(224,168,58,.34); border-radius: 8px; background: rgba(224,168,58,.07)">
+            <p style="margin: 0 0 10px">snodo works on a copy of your last commit, so the project needs one first. Run this in the folder, then check again.</p>
+            <pre style="margin: 0 0 14px; white-space: pre-wrap; font: 400 14px/1.6 'JetBrains Mono', monospace; color: #f0cf8c">git add .
+git commit -m "First commit"</pre>
+            <button type="button" style="min-height: 44px; padding: 0 16px; border: 1px solid rgba(255,255,255,.18); border-radius: 4px; background: transparent; color: #dde8ea; font: 500 14px 'Hanken Grotesk', Arial, sans-serif; cursor: pointer">Check again</button>
+          </div>
+        
+        
+      
+
+      
+
+      
+
+      
+
+      
+
+      
+
+    </main>
+  </div>
+</div>
+</section>
+<h2 class="board">4 House rules</h2>
+<section>
+<div style="box-sizing: border-box; background: #060a0b; color: #dde8ea; font-family: 'Hanken Grotesk', Arial, sans-serif; font-size: 15px; line-height: 1.55">
+  <header style="border-bottom: 1px solid rgba(255,255,255,.08)">
+    <div style="max-width: 1160px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <span style="font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -.4px">snod<span style="color: #2dd4bf">o</span></span>
+      <span style="padding: 2px 7px; border: 1px solid rgba(255,255,255,.14); border-radius: 2px; color: #8aa5b2; font: 500 11px 'JetBrains Mono', monospace">local</span>
+      <a href="#" style="margin-left: auto; padding: 10px 0; font-size: 14px">Skip to the dashboard</a>
+    </div>
+  </header>
+
+  <div style="max-width: 1160px; margin: 0 auto; padding: 44px 24px 56px; display: flex; flex-wrap: wrap; gap: 56px">
+    <nav aria-label="Getting started steps" style="flex: 1 1 230px; max-width: 280px">
+      <h1 style="margin: 0 0 22px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 24px; line-height: 1.2; letter-spacing: -.5px">Getting started</h1>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Model access</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Models</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Project</span>
+          </button>
+        
+          <button type="button" aria-current="step" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: rgba(45,212,191,.1); color: #2dd4bf; font-weight: 600">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #2dd4bf">4</span>
+            <span>House rules</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">5</span>
+            <span>First task</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">6</span>
+            <span>What happened</span>
+          </button>
+        
+      </div>
+      <p style="margin: 28px 12px 0; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.08); color: #8aa5b2; font-size: 14px">Prefer the terminal? Pick up from the same step with <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #dde8ea">snodo start</span></p>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; max-width: 760px">
+
+      
+
+      
+
+      
+
+      
+        <h2 style="margin: 0 0 12px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 34px; line-height: 1.15; letter-spacing: -.8px">These are the house rules</h2>
+        <p style="margin: 0 0 26px; max-width: 60ch; color: #a9bfc8; font-size: 17px; text-wrap: pretty">They live in one file in the project, so you can change them whenever you like.</p>
+        <div style="border: 1px solid rgba(255,255,255,.09); border-radius: 8px; background: #0b1215">
+          <div style="display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 18px 24px; border-bottom: 1px solid rgba(255,255,255,.07)"><span style="flex: 0 0 170px; font-weight: 600">Before any code</span><span style="flex: 1 1 280px; color: #a9bfc8">Is the task clear, safe, and in line with how the project is built?</span></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 18px 24px; border-bottom: 1px solid rgba(255,255,255,.07)"><span style="flex: 0 0 170px; font-weight: 600">After the code</span><span style="flex: 1 1 280px; color: #a9bfc8">Do the tests pass, and does it do what the task asked?<br><span style="font: 400 14px 'JetBrains Mono', monospace; color: #dde8ea">python -m unittest</span></span></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 18px 24px"><span style="flex: 0 0 170px; font-weight: 600">When all agree</span><span style="flex: 1 1 280px; color: #a9bfc8">The work is merged into <span style="font: 400 14px 'JetBrains Mono', monospace; color: #dde8ea">main</span> on this computer. Nothing is pushed.</span></div>
+        </div>
+        <label style="display: flex; gap: 14px; margin: 24px 0 26px; padding: 18px 20px; border: 1px solid rgba(224,168,58,.34); border-radius: 8px; background: rgba(224,168,58,.07); cursor: pointer">
+          <input type="checkbox" style="flex: 0 0 20px; width: 20px; height: 20px; margin: 2px 0 0; accent-color: #2dd4bf">
+          <span><span style="font-weight: 600">I trust this project.</span> snodo runs AI agents that execute code in it, including its test and build commands.</span>
+        </label>
+        <button type="button" disabled="" style="min-height: 46px; padding: 0 20px; border: 0; border-radius: 4px; background: #16343a; color: #9fb8c0; font: 600 15px 'Hanken Grotesk', Arial, sans-serif; cursor: pointer">Set up the project</button>
+      
+
+      
+
+      
+
+      
+
+      
+
+    </main>
+  </div>
+</div>
+</section>
+<h2 class="board">5 First task</h2>
+<section>
+<div style="box-sizing: border-box; background: #060a0b; color: #dde8ea; font-family: 'Hanken Grotesk', Arial, sans-serif; font-size: 15px; line-height: 1.55">
+  <header style="border-bottom: 1px solid rgba(255,255,255,.08)">
+    <div style="max-width: 1160px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <span style="font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -.4px">snod<span style="color: #2dd4bf">o</span></span>
+      <span style="padding: 2px 7px; border: 1px solid rgba(255,255,255,.14); border-radius: 2px; color: #8aa5b2; font: 500 11px 'JetBrains Mono', monospace">local</span>
+      <a href="#" style="margin-left: auto; padding: 10px 0; font-size: 14px">Skip to the dashboard</a>
+    </div>
+  </header>
+
+  <div style="max-width: 1160px; margin: 0 auto; padding: 44px 24px 56px; display: flex; flex-wrap: wrap; gap: 56px">
+    <nav aria-label="Getting started steps" style="flex: 1 1 230px; max-width: 280px">
+      <h1 style="margin: 0 0 22px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 24px; line-height: 1.2; letter-spacing: -.5px">Getting started</h1>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Model access</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Models</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Project</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>House rules</span>
+          </button>
+        
+          <button type="button" aria-current="step" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: rgba(45,212,191,.1); color: #2dd4bf; font-weight: 600">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #2dd4bf">5</span>
+            <span>First task</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">6</span>
+            <span>What happened</span>
+          </button>
+        
+      </div>
+      <p style="margin: 28px 12px 0; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.08); color: #8aa5b2; font-size: 14px">Prefer the terminal? Pick up from the same step with <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #dde8ea">snodo start</span></p>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; max-width: 760px">
+
+      
+
+      
+
+      
+
+      
+
+      
+        <h2 style="margin: 0 0 12px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 34px; line-height: 1.15; letter-spacing: -.8px">Your first task</h2>
+        <p style="margin: 0 0 26px; max-width: 60ch; color: #a9bfc8; font-size: 17px; text-wrap: pretty">This one is ready to go. Change the words if you want to ask for something else.</p>
+        <label style="display: block">
+          <span style="display: block; margin-bottom: 8px; font-weight: 600">What should change?</span>
+          <textarea rows="5" style="width: 100%; box-sizing: border-box; padding: 16px; border: 1px solid rgba(255,255,255,.16); border-radius: 4px; background: #0b1518; color: #dde8ea; font: 400 16px/1.55 'Hanken Grotesk', Arial, sans-serif; resize: vertical">Number headings with the same text the way GitHub does, so that a link to the second "Usage" heading, #usage-1, is found. Add tests for it.</textarea>
+        </label>
+        <div style="margin-top: 24px"><button type="button" style="min-height: 46px; padding: 0 20px; border: 0; border-radius: 4px; background: #2dd4bf; color: #04110f; font: 600 15px 'Hanken Grotesk', Arial, sans-serif; cursor: pointer">Run the task</button></div>
+      
+
+      
+
+      
+
+      
+
+    </main>
+  </div>
+</div>
+</section>
+<h2 class="board">5 While it runs</h2>
+<section>
+<div style="box-sizing: border-box; background: #060a0b; color: #dde8ea; font-family: 'Hanken Grotesk', Arial, sans-serif; font-size: 15px; line-height: 1.55">
+  <header style="border-bottom: 1px solid rgba(255,255,255,.08)">
+    <div style="max-width: 1160px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <span style="font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -.4px">snod<span style="color: #2dd4bf">o</span></span>
+      <span style="padding: 2px 7px; border: 1px solid rgba(255,255,255,.14); border-radius: 2px; color: #8aa5b2; font: 500 11px 'JetBrains Mono', monospace">local</span>
+      <a href="#" style="margin-left: auto; padding: 10px 0; font-size: 14px">Skip to the dashboard</a>
+    </div>
+  </header>
+
+  <div style="max-width: 1160px; margin: 0 auto; padding: 44px 24px 56px; display: flex; flex-wrap: wrap; gap: 56px">
+    <nav aria-label="Getting started steps" style="flex: 1 1 230px; max-width: 280px">
+      <h1 style="margin: 0 0 22px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 24px; line-height: 1.2; letter-spacing: -.5px">Getting started</h1>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Model access</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Models</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Project</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>House rules</span>
+          </button>
+        
+          <button type="button" aria-current="step" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: rgba(45,212,191,.1); color: #2dd4bf; font-weight: 600">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #2dd4bf">5</span>
+            <span>First task</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #8aa5b2; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #8aa5b2">6</span>
+            <span>What happened</span>
+          </button>
+        
+      </div>
+      <p style="margin: 28px 12px 0; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.08); color: #8aa5b2; font-size: 14px">Prefer the terminal? Pick up from the same step with <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #dde8ea">snodo start</span></p>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; max-width: 760px">
+
+      
+
+      
+
+      
+
+      
+
+      
+
+      
+        <h2 style="margin: 0 0 12px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 34px; line-height: 1.15; letter-spacing: -.8px">Working on it</h2>
+        <p style="margin: 0 0 26px; max-width: 60ch; color: #a9bfc8; font-size: 17px; text-wrap: pretty">You can leave this page; the run carries on.</p>
+        <div aria-live="polite" style="border: 1px solid rgba(255,255,255,.09); border-radius: 8px; background: #0b1215">
+          
+            <div style="display: flex; gap: 16px; padding: 17px 24px; border-top: 0; color: #dde8ea">
+              <span style="flex: 0 0 18px; font-family: 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">Checks before coding</span><span style="display: block; color: #a9bfc8">Clear, safe, and fits the project</span></span>
+            </div>
+          
+            <div style="display: flex; gap: 16px; padding: 17px 24px; border-top: 1px solid rgba(255,255,255,.07); color: #dde8ea">
+              <span style="flex: 0 0 18px; font-family: 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">Writing the code</span><span style="display: block; color: #a9bfc8">Changed mdtrail.py and test_mdtrail.py</span></span>
+            </div>
+          
+            <div style="display: flex; gap: 16px; padding: 17px 24px; border-top: 1px solid rgba(255,255,255,.07); color: #dde8ea">
+              <span style="flex: 0 0 18px; font-family: 'JetBrains Mono', monospace; color: #38bdf8">›</span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">Running the tests</span><span style="display: block; color: #7ac9f5">python -m unittest</span></span>
+            </div>
+          
+            <div style="display: flex; gap: 16px; padding: 17px 24px; border-top: 1px solid rgba(255,255,255,.07); color: #8aa5b2">
+              <span style="flex: 0 0 18px; font-family: 'JetBrains Mono', monospace; color: #8aa5b2">·</span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">Checking it against the task</span><span style="display: block; color: #a9bfc8"></span></span>
+            </div>
+          
+            <div style="display: flex; gap: 16px; padding: 17px 24px; border-top: 1px solid rgba(255,255,255,.07); color: #8aa5b2">
+              <span style="flex: 0 0 18px; font-family: 'JetBrains Mono', monospace; color: #8aa5b2">·</span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">Merging</span><span style="display: block; color: #a9bfc8"></span></span>
+            </div>
+          
+        </div>
+      
+
+      
+
+      
+
+    </main>
+  </div>
+</div>
+</section>
+<h2 class="board">6 A check sent it back once</h2>
+<section>
+<div style="box-sizing: border-box; background: #060a0b; color: #dde8ea; font-family: 'Hanken Grotesk', Arial, sans-serif; font-size: 15px; line-height: 1.55">
+  <header style="border-bottom: 1px solid rgba(255,255,255,.08)">
+    <div style="max-width: 1160px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <span style="font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -.4px">snod<span style="color: #2dd4bf">o</span></span>
+      <span style="padding: 2px 7px; border: 1px solid rgba(255,255,255,.14); border-radius: 2px; color: #8aa5b2; font: 500 11px 'JetBrains Mono', monospace">local</span>
+      <a href="#" style="margin-left: auto; padding: 10px 0; font-size: 14px">Skip to the dashboard</a>
+    </div>
+  </header>
+
+  <div style="max-width: 1160px; margin: 0 auto; padding: 44px 24px 56px; display: flex; flex-wrap: wrap; gap: 56px">
+    <nav aria-label="Getting started steps" style="flex: 1 1 230px; max-width: 280px">
+      <h1 style="margin: 0 0 22px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 24px; line-height: 1.2; letter-spacing: -.5px">Getting started</h1>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Model access</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Models</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Project</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>House rules</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>First task</span>
+          </button>
+        
+          <button type="button" aria-current="step" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: rgba(45,212,191,.1); color: #2dd4bf; font-weight: 600">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #2dd4bf">6</span>
+            <span>What happened</span>
+          </button>
+        
+      </div>
+      <p style="margin: 28px 12px 0; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.08); color: #8aa5b2; font-size: 14px">Prefer the terminal? Pick up from the same step with <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #dde8ea">snodo start</span></p>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; max-width: 760px">
+
+      
+
+      
+
+      
+
+      
+
+      
+
+      
+
+      
+        <h2 style="margin: 0 0 12px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 34px; line-height: 1.15; letter-spacing: -.8px">Done, on the second try</h2>
+        <p style="margin: 0 0 26px; max-width: 60ch; color: #a9bfc8; font-size: 17px; text-wrap: pretty">The first version passed its tests and still missed part of the task. A check caught it, and the agent fixed it.</p>
+        <div style="border: 1px solid rgba(255,255,255,.09); border-radius: 8px; background: #0b1215">
+          <div style="display: flex; gap: 16px; padding: 20px 24px; border-bottom: 1px solid rgba(255,255,255,.07)">
+            <span style="flex: 0 0 18px; color: #ff8a7f; font-family: 'JetBrains Mono', monospace">✕</span>
+            <span><span style="display: block; font-weight: 600">First try, sent back by acceptance</span><span style="display: block; margin-top: 4px; color: #a9bfc8">“The second heading works. A third heading with the same text also gets #usage-1, so a link to #usage-2 is still reported as dead.”</span></span>
+          </div>
+          <div style="display: flex; gap: 16px; padding: 20px 24px">
+            <span style="flex: 0 0 18px; color: #4ade80; font-family: 'JetBrains Mono', monospace">✓</span>
+            <span><span style="display: block; font-weight: 600">Second try, merged into main</span><span style="display: block; margin-top: 4px; color: #a9bfc8">All five checks agreed.</span></span>
+          </div>
+        </div>
+        <pre style="margin: 18px 0 26px; padding: 18px 20px; overflow-x: auto; border: 1px solid rgba(255,255,255,.09); border-radius: 8px; background: #0b1518; font: 400 13px/1.7 'JetBrains Mono', monospace; font-variant-ligatures: none; color: #a9bfc8"><span style="color: #dde8ea">mdtrail.py
+</span><span style="color: #ff9a90">-        anchors.add(slug(text))
+</span><span style="color: #6fe3a0">+        base = slug(text)
++        anchors.add(f"{base}-{seen[base]}" if seen[base] else base)
++        seen[base] += 1</span></pre>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px">
+          <button type="button" style="min-height: 46px; padding: 0 20px; border: 0; border-radius: 4px; background: #2dd4bf; color: #04110f; font: 600 15px 'Hanken Grotesk', Arial, sans-serif; cursor: pointer">Use it on my own project</button>
+          <button type="button" style="min-height: 46px; padding: 0 20px; border: 1px solid rgba(255,255,255,.18); border-radius: 4px; background: transparent; color: #dde8ea; font: 500 15px 'Hanken Grotesk', Arial, sans-serif; cursor: pointer">See the full run in the dashboard</button>
+        </div>
+      
+
+      
+
+    </main>
+  </div>
+</div>
+</section>
+<h2 class="board">6 Every check passed at once</h2>
+<section>
+<div style="box-sizing: border-box; background: #060a0b; color: #dde8ea; font-family: 'Hanken Grotesk', Arial, sans-serif; font-size: 15px; line-height: 1.55">
+  <header style="border-bottom: 1px solid rgba(255,255,255,.08)">
+    <div style="max-width: 1160px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+      <span style="font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 18px; letter-spacing: -.4px">snod<span style="color: #2dd4bf">o</span></span>
+      <span style="padding: 2px 7px; border: 1px solid rgba(255,255,255,.14); border-radius: 2px; color: #8aa5b2; font: 500 11px 'JetBrains Mono', monospace">local</span>
+      <a href="#" style="margin-left: auto; padding: 10px 0; font-size: 14px">Skip to the dashboard</a>
+    </div>
+  </header>
+
+  <div style="max-width: 1160px; margin: 0 auto; padding: 44px 24px 56px; display: flex; flex-wrap: wrap; gap: 56px">
+    <nav aria-label="Getting started steps" style="flex: 1 1 230px; max-width: 280px">
+      <h1 style="margin: 0 0 22px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 24px; line-height: 1.2; letter-spacing: -.5px">Getting started</h1>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Model access</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Models</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>Project</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>House rules</span>
+          </button>
+        
+          <button type="button" aria-current="false" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: transparent; color: #dde8ea; font-weight: 400">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #4ade80">✓</span>
+            <span>First task</span>
+          </button>
+        
+          <button type="button" aria-current="step" style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 4px; text-align: left; font: inherit; cursor: pointer; background: rgba(45,212,191,.1); color: #2dd4bf; font-weight: 600">
+            <span style="flex: 0 0 22px; font: 500 14px 'JetBrains Mono', monospace; color: #2dd4bf">6</span>
+            <span>What happened</span>
+          </button>
+        
+      </div>
+      <p style="margin: 28px 12px 0; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.08); color: #8aa5b2; font-size: 14px">Prefer the terminal? Pick up from the same step with <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #dde8ea">snodo start</span></p>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; max-width: 760px">
+
+      
+
+      
+
+      
+
+      
+
+      
+
+      
+
+      
+
+      
+        <h2 style="margin: 0 0 12px; font-family: Archivo, Arial, sans-serif; font-weight: 700; font-size: 34px; line-height: 1.15; letter-spacing: -.8px">Done, on the first try</h2>
+        <p style="margin: 0 0 26px; max-width: 60ch; color: #a9bfc8; font-size: 17px; text-wrap: pretty">All five checks agreed, so the work is in <span style="font: 400 15px 'JetBrains Mono', monospace; color: #dde8ea">main</span>.</p>
+        <div style="border: 1px solid rgba(255,255,255,.09); border-radius: 8px; background: #0b1215">
+          
+            <div style="display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 14px 24px; border-top: 0"><span style="flex: 0 0 18px; color: #4ade80; font-family: 'JetBrains Mono', monospace">✓</span><span style="flex: 0 0 120px; font-weight: 600">Security</span><span style="flex: 1 1 260px; color: #a9bfc8">Nothing risky in the change.</span></div>
+          
+            <div style="display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 14px 24px; border-top: 1px solid rgba(255,255,255,.07)"><span style="flex: 0 0 18px; color: #4ade80; font-family: 'JetBrains Mono', monospace">✓</span><span style="flex: 0 0 120px; font-weight: 600">Architecture</span><span style="flex: 1 1 260px; color: #a9bfc8">Anchors are still made in one place.</span></div>
+          
+            <div style="display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 14px 24px; border-top: 1px solid rgba(255,255,255,.07)"><span style="flex: 0 0 18px; color: #4ade80; font-family: 'JetBrains Mono', monospace">✓</span><span style="flex: 0 0 120px; font-weight: 600">Task</span><span style="flex: 1 1 260px; color: #a9bfc8">Clear enough to build and to check.</span></div>
+          
+            <div style="display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 14px 24px; border-top: 1px solid rgba(255,255,255,.07)"><span style="flex: 0 0 18px; color: #4ade80; font-family: 'JetBrains Mono', monospace">✓</span><span style="flex: 0 0 120px; font-weight: 600">Quality</span><span style="flex: 1 1 260px; color: #a9bfc8">All tests passed, including the new ones.</span></div>
+          
+            <div style="display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 14px 24px; border-top: 1px solid rgba(255,255,255,.07)"><span style="flex: 0 0 18px; color: #4ade80; font-family: 'JetBrains Mono', monospace">✓</span><span style="flex: 0 0 120px; font-weight: 600">Acceptance</span><span style="flex: 1 1 260px; color: #a9bfc8">Second and third headings get their own anchors.</span></div>
+          
+        </div>
+        <div style="margin: 20px 0 26px; padding: 20px 24px; border: 1px solid rgba(45,212,191,.3); border-radius: 8px; background: rgba(45,212,191,.06)">
+          <h3 style="margin: 0 0 6px; font-size: 17px; font-weight: 600">Want to see a check push back?</h3>
+          <p style="margin: 0 0 16px; color: #a9bfc8; max-width: 58ch">mdtrail never touches the network, and says why in its decision notes. Ask it to check web links too, and see what happens.</p>
+          <button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid rgba(45,212,191,.5); border-radius: 4px; background: transparent; color: #7ce9da; font: 500 15px 'Hanken Grotesk', Arial, sans-serif; cursor: pointer">Try that task</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px">
+          <button type="button" style="min-height: 46px; padding: 0 20px; border: 0; border-radius: 4px; background: #2dd4bf; color: #04110f; font: 600 15px 'Hanken Grotesk', Arial, sans-serif; cursor: pointer">Use it on my own project</button>
+          <button type="button" style="min-height: 46px; padding: 0 20px; border: 1px solid rgba(255,255,255,.18); border-radius: 4px; background: transparent; color: #dde8ea; font: 500 15px 'Hanken Grotesk', Arial, sans-serif; cursor: pointer">See the full run in the dashboard</button>
+        </div>
+      
+
+    </main>
+  </div>
+</div>
+</section>
+<h1 class="board">In the terminal: snodo start</h1>
+<section style="display:inline-block;margin:0 16px 16px 0">
+<div style="width: 900px; height: 960px; box-sizing: border-box; padding: 40px 44px; background: #0b1215; color: #c9d8dd">
+<pre style="margin: 0; white-space: pre-wrap; font: 400 16px/1.6 'JetBrains Mono', ui-monospace, monospace; font-variant-ligatures: none"><span style="color: #8aa5b2">~ $ </span><span style="color: #ffffff; font-weight: 500">snodo start</span>
+
+snodo runs on this computer. You do not need snodo cloud to use it.
+
+<span style="color: #2dd4bf; font-weight: 500">Model access</span><span style="color: #8aa5b2">  step 1 of 6</span>
+  1. Use my own API key
+  2. Sign in to snodo cloud, for a prefilled setup and a free allowance
+Choose [1]: <span style="color: #ffffff">2</span>
+<span style="color: #8aa5b2">  Opening your browser…</span>
+<span style="color: #4ade80">✓</span> signed in, setup pulled
+
+<span style="color: #2dd4bf; font-weight: 500">Models</span><span style="color: #8aa5b2">  step 2 of 6</span>
+<span style="color: #4ade80">✓</span> writes the code   [CODER MODEL]     answered
+<span style="color: #4ade80">✓</span> checks the work   [CHECKER MODEL]   answered
+
+<span style="color: #2dd4bf; font-weight: 500">Project</span><span style="color: #8aa5b2">  step 3 of 6</span>
+  1. mdtrail            finds dead links in your docs, offline
+  2. dotgap             finds what is missing in your .env file
+  3. A project of mine  any git repository on this computer
+Choose [1]: <span style="color: #ffffff">1</span>
+<span style="color: #4ade80">✓</span> created ~/mdtrail, with a first commit
+
+<span style="color: #2dd4bf; font-weight: 500">House rules</span><span style="color: #8aa5b2">  step 4 of 6</span>
+  Before any code   security, architecture, task clarity
+  After the code    tests (<span style="color: #ffffff">python -m unittest</span>), acceptance
+  When all agree    merge into main on this computer
+
+<span style="color: #e9b955">╭─ Trusted repository ───────────────────────────────────────╮</span>
+<span style="color: #e9b955">│</span>  snodo runs AI agents that execute code in this project,   <span style="color: #e9b955">│</span>
+<span style="color: #e9b955">│</span>  including its test and build commands. Only continue if   <span style="color: #e9b955">│</span>
+<span style="color: #e9b955">│</span>  the project is yours or you trust what is in it.          <span style="color: #e9b955">│</span>
+<span style="color: #e9b955">╰────────────────────────────────────────────────────────────╯</span>
+Continue? [y/N] <span style="color: #ffffff">y</span>
+<span style="color: #4ade80">✓</span> rules written to .snodo/protocol.yml</pre>
+</div>
+</section>
+<section style="display:inline-block;margin:0 16px 16px 0">
+<div style="width: 900px; height: 800px; box-sizing: border-box; padding: 40px 44px; background: #0b1215; color: #c9d8dd">
+<pre style="margin: 0; white-space: pre-wrap; font: 400 16px/1.6 'JetBrains Mono', ui-monospace, monospace; font-variant-ligatures: none"><span style="color: #8aa5b2">~/code/my-app $ </span><span style="color: #ffffff; font-weight: 500">snodo start</span>
+
+<span style="color: #4ade80">✓</span> Model access
+<span style="color: #4ade80">✓</span> Models
+<span style="color: #2dd4bf; font-weight: 500">› Project</span><span style="color: #8aa5b2">  step 3 of 6</span>
+
+<span style="color: #4ade80">✓</span> git is installed
+<span style="color: #e9b955">!</span> git does not know your name yet
+
+  Run these two, with your own details:
+
+<span style="color: #ffffff">  git config --global user.name "Ada Example"</span>
+<span style="color: #ffffff">  git config --global user.email "ada@example.com"</span>
+
+Then run <span style="color: #ffffff">snodo start</span> again. It carries on from here.
+
+
+<span style="color: #8aa5b2">~/code/my-app $ </span><span style="color: #ffffff; font-weight: 500">snodo start</span>
+
+<span style="color: #4ade80">✓</span> Model access
+<span style="color: #4ade80">✓</span> Models
+<span style="color: #4ade80">✓</span> Project       ~/code/my-app
+<span style="color: #2dd4bf; font-weight: 500">› House rules</span><span style="color: #8aa5b2">   step 4 of 6</span>
+
+  Tests found: <span style="color: #ffffff">npm test</span>
+  Use this command? [Y/n] </pre>
+</div>
+</section>
+<section style="display:inline-block;margin:0 16px 16px 0">
+<div style="width: 900px; height: 800px; box-sizing: border-box; padding: 40px 44px; background: #0b1215; color: #c9d8dd">
+<pre style="margin: 0; white-space: pre-wrap; font: 400 16px/1.6 'JetBrains Mono', ui-monospace, monospace; font-variant-ligatures: none"><span style="color: #2dd4bf; font-weight: 500">First task</span><span style="color: #8aa5b2">  step 5 of 6</span>
+  Number headings with the same text the way GitHub does,
+  so that a link to the second "Usage", #usage-1, is found.
+Run this task? [Y/n] <span style="color: #ffffff">y</span>
+
+<span style="color: #4ade80">✓</span> checks before coding   clear, safe, fits the project
+<span style="color: #4ade80">✓</span> code written           mdtrail.py, test_mdtrail.py
+<span style="color: #4ade80">✓</span> tests                  all passed
+<span style="color: #ff8a7f">✕</span> acceptance             sent back
+<span style="color: #8aa5b2">    A third heading with the same text also gets #usage-1,</span>
+<span style="color: #8aa5b2">    so a link to #usage-2 is still reported as dead.</span>
+
+<span style="color: #8aa5b2">  Second try</span>
+<span style="color: #4ade80">✓</span> code written           mdtrail.py, test_mdtrail.py
+<span style="color: #4ade80">✓</span> tests                  all passed
+<span style="color: #4ade80">✓</span> acceptance             does what was asked
+<span style="color: #4ade80">✓</span> merged into main
+
+<span style="color: #2dd4bf; font-weight: 500">What happened</span><span style="color: #8aa5b2">  step 6 of 6</span>
+  The first version passed its tests and still missed part of
+  the task. A check caught it, and the agent fixed it.
+
+Next step:
+  See the change      <span style="color: #ffffff">git -C ~/mdtrail show</span>
+  Browse the run      <span style="color: #ffffff">snodo dashboard --web</span>
+  Use your own code   <span style="color: #ffffff">cd</span> into it, then <span style="color: #ffffff">snodo start</span></pre>
+</div>
+</section>
+</body>
+</html>
