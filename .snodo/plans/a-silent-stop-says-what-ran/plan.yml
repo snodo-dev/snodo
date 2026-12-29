@@ -1,0 +1,15 @@
+intent: When snodo stops a coder for silence, the message names the programs that
+  were running at that moment, and output caused by the stop itself is not shown as
+  the reason.
+intent_ref: int_58698a
+name: a-silent-stop-says-what-ran
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_name_what_was_running
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog

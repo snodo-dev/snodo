@@ -1,0 +1,21 @@
+{
+  "tasks": {
+    "1.1_name_what_was_running": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ac09ef37ea8d4d09"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "319554b30ea0ef34"
+    }
+  },
+  "integration": {
+    "branch": "plan/a-silent-stop-says-what-ran/integration",
+    "base_sha": "1d8bbe0e516abf603d8bed88e56be47aeccda783",
+    "base_branch": "main"
+  }
+}
