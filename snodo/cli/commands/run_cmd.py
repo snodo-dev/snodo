@@ -1013,6 +1013,11 @@ def _execute_task(args, protocol: Protocol, task: Task, model: str) -> int:
     # Liveness is reference-counted because queue plans and MCP-triggered runs
     # can overlap in this process. Each run releases only its own arm.
     cloud_liveness.install()
+    # A single run writes no plan status before its first check, so report the
+    # start here; without a first message the floor timer never arms. This uses
+    # the existing rules (sync gate, mock exclusion, throttle) and never raises.
+    if not getattr(args, "mock", False) and getattr(args, "coder", None) != "mock":
+        cloud_liveness.note_transition(project_root, session_id=session_id)
     task_started_at = time.monotonic()
     try:
         from snodo.engine.closure import run_to_closure

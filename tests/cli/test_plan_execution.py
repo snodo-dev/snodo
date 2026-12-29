@@ -1287,6 +1287,95 @@ def test_blocked_task_at_max_retries_not_reexecuted(plan_project_env, capsys):
     assert status["tasks"]["task_1_1"]["status"] == "blocked"
 
 
+@pytest.mark.parametrize(
+    ("retry_exit", "expected_status"),
+    [(0, "completed"), (1, "blocked")],
+    ids=["retry-completed", "retry-blocked"],
+)
+def test_blocked_task_retry_is_in_progress_while_running(
+    plan_project_env, retry_exit, expected_status
+):
+    """A retried blocked task is marked in_progress before it runs."""
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_mock_plan(planner, f"retry_status_{expected_status}")
+    planner.update_status(plan_name, "task_1_1", "blocked")
+
+    session_mgr = _setup_session_with_failure(plan_project_env, "task_1_1")
+    args = _make_plan_args(plan_name, session_manager=session_mgr)
+    seen_during_retry = []
+
+    def mock_retry_task(a, task_id, project_root, session_manager):
+        seen_during_retry.append(
+            planner.get_status(plan_name)["tasks"][task_id]["status"]
+        )
+        return retry_exit
+
+    with patch("snodo.cli.commands.run_cmd._retry_task", side_effect=mock_retry_task):
+        with patch("snodo.cli.commands.run_cmd._execute_task", return_value=0):
+            result = _run_plan(args)
+
+    assert result == (0 if retry_exit == 0 else 1)
+    assert seen_during_retry == ["in_progress"]
+    assert planner.get_status(plan_name)["tasks"]["task_1_1"]["status"] == expected_status
+
+
+@pytest.mark.parametrize(
+    "error",
+    [RuntimeError("retry failed"), KeyboardInterrupt()],
+    ids=["exception", "ctrl-c"],
+)
+def test_blocked_task_retry_interruption_matches_fresh_status(plan_project_env, error):
+    """A retried task that raises or is interrupted keeps the fresh-task status."""
+    from snodo.cli.commands.plan_run import _execute_wave_task
+
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_mock_plan(planner, "retry_interrupted")
+    planner.update_status(plan_name, "task_1_1", "blocked")
+
+    session_mgr = _setup_session_with_failure(plan_project_env, "task_1_1")
+    args = _make_plan_args(plan_name, session_manager=session_mgr)
+    protocol = SimpleNamespace(initial_mode="producer", execution=SimpleNamespace(max_retries=3))
+    seen_during_retry = []
+
+    def mock_retry_task(a, task_id, project_root, session_manager):
+        seen_during_retry.append(
+            planner.get_status(plan_name)["tasks"][task_id]["status"]
+        )
+        raise error
+
+    with patch("snodo.cli.commands.run_cmd._retry_task", side_effect=mock_retry_task):
+        with pytest.raises(type(error)):
+            _execute_wave_task(planner, args, protocol, None, "1", "task_1_1")
+
+    assert seen_during_retry == ["in_progress"]
+    # A fresh task keeps the in_progress write when execution raises or is
+    # interrupted; the retry path leaves the same status.
+    assert planner.get_status(plan_name)["tasks"]["task_1_1"]["status"] == "in_progress"
+
+
+def test_blocked_task_at_retry_limit_keeps_status_unchanged(plan_project_env):
+    """Reaching max_retries leaves the blocked status untouched."""
+    planner = PlannerMCP(plan_project_env)
+    plan_name, _, _ = _create_mock_plan(planner, "retry_limit_unchanged")
+    planner.update_status(plan_name, "task_1_1", "blocked")
+
+    session_mgr = _setup_session_with_failure(plan_project_env, "task_1_1", attempt=3)
+    args = _make_plan_args(plan_name, session_manager=session_mgr)
+    retried = []
+
+    def mock_retry_task(a, task_id, project_root, session_manager):
+        retried.append(task_id)
+        return 0
+
+    with patch("snodo.cli.commands.run_cmd._retry_task", side_effect=mock_retry_task):
+        with patch("snodo.cli.commands.run_cmd._execute_task", return_value=0):
+            result = _run_plan(args)
+
+    assert result == 1
+    assert retried == []
+    assert planner.get_status(plan_name)["tasks"]["task_1_1"]["status"] == "blocked"
+
+
 def test_finished_queue_plan_suppresses_header_but_direct_run_keeps_it(
     plan_project_env, capsys
 ):

@@ -42,6 +42,11 @@ def run_upgrade(
     if latest_version.is_prerelease or latest_version <= installed_version:
         print(f"snodo {installed} is already up to date.")
         return 0
+    if installed_version.local is not None:
+        print(
+            f"snodo {installed} runs from a source checkout; "
+            "upgrading replaces it with the released version from PyPI."
+        )
     if sys.platform == "win32":
         print("The installer needs a Unix shell.", file=sys.stderr)
         return 1

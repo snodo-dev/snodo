@@ -1,0 +1,15 @@
+intent: A task that is tried again shows as running, locally and in the cloud, from
+  the moment it starts.
+intent_ref: int_128fb4
+name: a-retried-task-is-visible
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_a_retry_is_in_progress
+  - 1.2_a_run_reports_when_it_starts
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog
