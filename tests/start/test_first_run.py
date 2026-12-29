@@ -296,7 +296,7 @@ def test_run_that_passed_at_once(env, tmp_path, capsys):
     assert outcome.ended is True
     assert outcome.merged is True
     assert outcome.merged_into == "main"
-    assert outcome.branch == "main"
+    assert outcome.merged_into == "main"
     assert outcome.headline == "Done on the first try"
     assert outcome.tries == (outcome.tries[0],)
     assert outcome.tries[0].checks == ()
@@ -543,7 +543,7 @@ def test_refused_second_start_and_memory_is_kept(env, tmp_path, monkeypatch):
 
     second = start_first_task(repo, "Try a different task")
     assert second.started is False
-    assert second.refused is True
+    assert second.started is False
     assert second.job_id == "j_newjob123456"
     assert "still running" in second.reason
     assert len(calls) == 1

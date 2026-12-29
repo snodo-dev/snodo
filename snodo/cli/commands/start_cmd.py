@@ -52,20 +52,8 @@ def register(app: typer.Typer) -> None:
             raise typer.Exit(code=code)
 
 
-def start_command(args: Any = None, *, again: bool | None = None, json_output: bool | None = None, json: bool | None = None) -> int:
+def start_command(*, again: bool = False, json_output: bool = False) -> int:
     """Run the getting-started flow and return its exit code."""
-    if args is not None and not isinstance(args, bool):
-        if again is None:
-            again = bool(getattr(args, "again", False))
-        if json_output is None:
-            json_output = bool(getattr(args, "json", getattr(args, "json_output", False)))
-    elif isinstance(args, bool) and again is None:
-        again = args
-    if json is not None and json_output is None:
-        json_output = bool(json)
-    again = bool(again)
-    json_output = bool(json_output)
-
     if again:
         _forget_project_and_task()
 
@@ -192,7 +180,7 @@ def _read_secret(prompt: str) -> str:
 
 
 def _step_fields(step: Any) -> tuple[str, str, bool, str, tuple[str, ...], tuple[str, ...]]:
-    return (str(getattr(step, "id", "")), str(getattr(step, "title", "")), bool(getattr(step, "done", False)), str(getattr(step, "fact", "") or ""), tuple(getattr(step, "missing", ()) or ()), tuple(getattr(step, "commands", ()) or ()))
+    return (str(step.id), str(step.title), bool(step.done), str(step.fact or ""), tuple(step.missing or ()), tuple(step.commands or ()))
 
 
 def _done_line(step: Any) -> str:
@@ -250,7 +238,7 @@ def _forget_project_and_task() -> None:
 
 def _find_step(steps: list[Any], step_id: str) -> Any | None:
     for step in steps:
-        if getattr(step, "id", "") == step_id:
+        if step.id == step_id:
             return step
     return None
 
@@ -271,7 +259,7 @@ def _parent_or_same(path: Path, root: Path) -> bool:
 
 def _ask_repository_choice(screen: _Screen) -> bool:
     current = memory.load_start()
-    remembered_raw = getattr(current, "project", None)
+    remembered_raw = current.project
     if not remembered_raw:
         return False
     repo = _current_git_repo()
@@ -329,7 +317,7 @@ def _run_interactive(screen: _Screen, steps: list[Any]) -> int:
                 screen.print()
                 screen.print(CARRY_ON)
                 return 1
-            show_detail = bool(completed_now or getattr(memory.load_start(), "job", None))
+            show_detail = bool(completed_now or memory.load_start().job)
             if show_detail:
                 screen.print(f"› {title}  step {index} of 6")
                 _handle_what_happened(screen, context)
@@ -339,7 +327,7 @@ def _run_interactive(screen: _Screen, steps: list[Any]) -> int:
                 return 130
             continue
 
-        if bool(getattr(step, "done", False)):
+        if bool(step.done):
             if step_id not in completed_now:
                 screen.print(_done_line(step))
             continue
@@ -354,7 +342,7 @@ def _run_interactive(screen: _Screen, steps: list[Any]) -> int:
 
         current_steps = steps_module.read_steps()
         refreshed = _find_step(current_steps, step_id)
-        if refreshed is not None and bool(getattr(refreshed, "done", False)):
+        if refreshed is not None and bool(refreshed.done):
             completed_now.add(step_id)
             continue
         _render_missing(screen, refreshed if refreshed is not None else step)
@@ -396,7 +384,7 @@ def _choose_provider(screen: _Screen) -> str:
     except Exception:
         names = []
     if not names:
-        names = list(getattr(models_step, "OFFERED_PROVIDERS", ()))
+        names = list(models_step.OFFERED_PROVIDERS)
     if not names:
         return ""
     screen.print("  Providers:")
@@ -421,16 +409,24 @@ def _hide_key(text: Any, key: str) -> str:
 
 
 def _choice_name(choice: Any) -> str:
-    return str(getattr(choice, "model", "") or getattr(choice, "id", "") or "")
+    return str(choice.model or choice.id or "")
+
+
+def _choice_field_values(choice: Any) -> tuple[str, str, str]:
+    return (
+        str(choice.model or "").lower(),
+        str(choice.id or "").lower(),
+        str(choice.name or "").lower(),
+    )
 
 
 def _choice_sort_key(choice: Any) -> tuple[bool, str]:
-    return (not bool(getattr(choice, "tools", False)), _choice_name(choice).lower())
+    return (not bool(choice.tools), _choice_name(choice).lower())
 
 
 def _choice_marks(choice: Any) -> str:
-    marks = [] if getattr(choice, "tools", False) else ["no tools"]
-    if getattr(choice, "free", False):
+    marks = [] if choice.tools else ["no tools"]
+    if choice.free:
         marks.append("free")
     return f"  ({', '.join(marks)})" if marks else ""
 
@@ -447,9 +443,9 @@ def _exact_model_choice(choices: list[Any], answer: str) -> Any | None:
     wanted = answer.strip().lower()
     if not wanted:
         return None
-    for field in ("model", "id", "name"):
+    for index in range(3):
         for choice in choices:
-            if str(getattr(choice, field, "") or "").lower() == wanted:
+            if _choice_field_values(choice)[index] == wanted:
                 return choice
     return None
 
@@ -458,7 +454,7 @@ def _matching_model_choices(choices: list[Any], query: str) -> list[Any]:
     wanted = query.strip().lower()
     if not wanted:
         return []
-    return [choice for choice in choices if any(wanted in str(getattr(choice, field, "") or "").lower() for field in ("model", "id", "name"))]
+    return [choice for choice in choices if any(wanted in value for value in _choice_field_values(choice))]
 
 
 def _choose_model(screen: _Screen, choices: tuple[Any, ...], *, question: str, default: str | None = None, typed_ok: bool = False) -> str:
@@ -523,16 +519,16 @@ def _own_key_flow(screen: _Screen) -> str | bool:
     except Exception as error:
         screen.print(f"The key could not be stored: {_hide_key(error, key)}")
         return False
-    if not getattr(result, "ok", False):
-        message = getattr(result, "message", "") or "The key could not be stored."
+    if not result.ok:
+        message = result.message or "The key could not be stored."
         screen.print(_hide_key(message, key))
         return False
 
-    turn_set = bool(getattr(result, "max_tool_turns_set", False))
-    announced_turn = TURN_LIMIT_LINE in str(getattr(result, "message", "") or "")
-    choices = tuple(getattr(result, "models", ()) or ())
+    turn_set = bool(result.max_tool_turns_set)
+    announced_turn = TURN_LIMIT_LINE in str(result.message or "")
+    choices = tuple(result.models or ())
     if not choices:
-        message = str(getattr(result, "message", "") or "")
+        message = str(result.message or "")
         if message:
             screen.print(_hide_key(message, key))
     chosen = _choose_role_models(screen, choices)
@@ -544,13 +540,13 @@ def _own_key_flow(screen: _Screen) -> str | bool:
     except Exception as error:
         screen.print(f"The chosen models could not be saved: {_hide_key(error, key)}")
         return False
-    if not getattr(applied, "ok", True):
-        message = getattr(applied, "message", "")
+    if not applied.ok:
+        message = applied.message
         if message:
             screen.print(_hide_key(message, key))
         return False
-    turn_set = turn_set or bool(getattr(applied, "max_tool_turns_set", False))
-    applied_message = str(getattr(applied, "message", "") or "")
+    turn_set = turn_set or bool(applied.max_tool_turns_set)
+    applied_message = str(applied.message or "")
     if turn_set and not (announced_turn or TURN_LIMIT_LINE in applied_message):
         screen.print(TURN_LIMIT_LINE)
     return True
@@ -567,11 +563,11 @@ def _sign_in_flow(screen: _Screen) -> str | bool:
     except Exception as error:
         screen.print(f"Sign-in did not complete: {error}")
         return False
-    message = getattr(result, "message", "")
+    message = result.message
     if message:
         screen.print(message)
-    if not getattr(result, "ok", False):
-        if getattr(result, "cancelled", False):
+    if not result.ok:
+        if result.cancelled:
             return "back"
         return False
 
@@ -580,15 +576,15 @@ def _sign_in_flow(screen: _Screen) -> str | bool:
     except Exception as error:
         screen.print(f"The cloud config 'starter' could not be fetched: {error}")
         return True
-    if getattr(preview, "no_starter", False):
-        screen.print(getattr(preview, "message", ""))
+    if preview.no_starter:
+        screen.print(preview.message)
         return True
-    if not getattr(preview, "ok", False):
-        if getattr(preview, "message", ""):
+    if not preview.ok:
+        if preview.message:
             screen.print(preview.message)
         return True
-    if getattr(preview, "unchanged", False):
-        if getattr(preview, "message", ""):
+    if preview.unchanged:
+        if preview.message:
             screen.print(preview.message)
         try:
             turn_set = bool(models_step.ensure_coder_turn_limit())
@@ -597,7 +593,7 @@ def _sign_in_flow(screen: _Screen) -> str | bool:
         if turn_set:
             screen.print(TURN_LIMIT_LINE)
         return True
-    if getattr(preview, "needs_agreement", False):
+    if preview.needs_agreement:
         _render_config_changes(screen, preview)
         answer = _ask("Use the cloud config 'starter'? [y/N]: ").strip().lower()
         if answer not in ("y", "yes"):
@@ -608,33 +604,33 @@ def _sign_in_flow(screen: _Screen) -> str | bool:
         except Exception as error:
             screen.print(f"The cloud config 'starter' could not be applied: {error}")
             return True
-        applied_message = str(getattr(applied, "message", "") or "")
+        applied_message = str(applied.message or "")
         if applied_message:
             screen.print(applied_message)
-        if getattr(applied, "max_tool_turns_set", False) and TURN_LIMIT_LINE not in applied_message:
+        if applied.max_tool_turns_set and TURN_LIMIT_LINE not in applied_message:
             screen.print(TURN_LIMIT_LINE)
         return True
-    if getattr(preview, "message", ""):
+    if preview.message:
         screen.print(preview.message)
     return True
 
 
 def _render_config_changes(screen: _Screen, preview: Any) -> None:
-    changes = tuple(getattr(preview, "changes", ()) or ())
-    dropped = tuple(getattr(preview, "dropped", ()) or ())
+    changes = tuple(preview.changes or ())
+    dropped = tuple(preview.dropped or ())
     if changes:
         screen.print("  The cloud config 'starter' would change:")
         for change in changes:
-            text = getattr(change, "text", "") or getattr(change, "path", "")
+            text = change.text or change.path
             if text:
                 screen.print(f"    {text}")
     if dropped:
         screen.print("  It would drop:")
         for change in dropped:
-            text = getattr(change, "text", "") or getattr(change, "path", "")
+            text = change.text or change.path
             if text:
                 screen.print(f"    {text}")
-    missing = tuple(getattr(preview, "missing", ()) or ())
+    missing = tuple(preview.missing or ())
     if missing:
         screen.print("  It still needs keys: " + ", ".join(str(item) for item in missing))
 
@@ -659,13 +655,13 @@ def _handle_models(screen: _Screen, step: Any, context: dict[str, Any]) -> None:
     except Exception as error:
         screen.print(f"The model check could not run: {error}")
         return
-    roles = tuple(getattr(result, "roles", ()) or ())
+    roles = tuple(result.roles or ())
     for role in roles:
-        role_name = str(getattr(role, "role", "") or "")
+        role_name = str(role.role or "")
         label = _role_label(role_name)
-        model = str(getattr(role, "model", "") or "")
-        answered = getattr(role, "answered", None)
-        sentence = str(getattr(role, "sentence", "") or "")
+        model = str(role.model or "")
+        answered = role.answered
+        sentence = str(role.sentence or "")
         if answered is True:
             screen.print(f"✓ {label}   {model}   answered")
         else:
@@ -674,7 +670,7 @@ def _handle_models(screen: _Screen, step: Any, context: dict[str, Any]) -> None:
                 detail = label + detail[len(role_name) :]
             screen.print(f"! {label}   {model}")
             screen.print(f"    {detail}")
-    if not roles and getattr(result, "ok", True):
+    if not roles and result.ok:
         screen.print("  No configured models needed checking.")
 
 
@@ -720,7 +716,7 @@ def _choice_line(number: int, label: str, description: str) -> str:
 
 def _handle_project(screen: _Screen, step: Any, context: dict[str, Any]) -> None:
     current = memory.load_start()
-    if getattr(current, "project", None):
+    if current.project:
         return  # Chosen already; the missing checks are shown, not asked again.
 
     options: list[tuple[str, Any]] = []
@@ -742,7 +738,7 @@ def _handle_project(screen: _Screen, step: Any, context: dict[str, Any]) -> None
             description = f"this git repository ({_display_path(value)})"
             screen.print(_choice_line(number, label, description))
         elif kind == "starter":
-            summary = str(getattr(value, "summary", "") or getattr(value, "description", ""))
+            summary = str(value.summary or "")
             screen.print(_choice_line(number, str(value.id), summary))
         else:
             screen.print(_choice_line(number, "A project of mine", "any git repository on this computer"))
@@ -766,7 +762,7 @@ def _handle_project(screen: _Screen, step: Any, context: dict[str, Any]) -> None
             prompt = f"Folder [{_display_path(default_folder)}]: "
             folder = _ask(prompt).strip() or default_folder
             choice = project_step.choose_starter(str(value.id), folder)
-            created_path = getattr(choice, "path", folder)
+            created_path = choice.path
             screen.print(f"✓ created {_display_path(created_path)}, with a first commit")
         else:
             default_folder = str(Path.cwd())
@@ -783,14 +779,14 @@ def _handle_project(screen: _Screen, step: Any, context: dict[str, Any]) -> None
 
 
 def _format_before(rules: Any) -> str:
-    names = tuple(getattr(rules, "before_code", ()) or getattr(rules, "before", ()) or ())
+    names = tuple(rules.before_code or ())
     friendly = {"meta-spec": "task clarity"}
     return ", ".join(friendly.get(str(name), str(name)) for name in names)
 
 
 def _format_after(rules: Any) -> str:
-    names = tuple(getattr(rules, "after_code", ()) or getattr(rules, "after", ()) or ())
-    test_command = getattr(rules, "test_command", None)
+    names = tuple(rules.after_code or ())
+    test_command = rules.test_command
     parts: list[str] = []
     for name in names:
         text = str(name)
@@ -802,7 +798,7 @@ def _format_after(rules: Any) -> str:
 
 
 def _when_all_agree(rules: Any) -> str:
-    text = str(getattr(rules, "when_all_agree", "") or "")
+    text = str(rules.when_all_agree or "")
     if text.startswith("When the checks all agree, "):
         text = text.removeprefix("When the checks all agree, ")
     return text.rstrip(".")
@@ -810,7 +806,7 @@ def _when_all_agree(rules: Any) -> str:
 
 def _handle_house_rules(screen: _Screen, step: Any, context: dict[str, Any]) -> None:
     current = memory.load_start()
-    project = getattr(current, "project", None)
+    project = current.project
     if not project:
         return
     try:
@@ -822,7 +818,7 @@ def _handle_house_rules(screen: _Screen, step: Any, context: dict[str, Any]) -> 
     screen.print(f"  {'Before any code':<18}{_format_before(rules)}")
     screen.print(f"  {'After the code':<19}{_format_after(rules)}")
     screen.print(f"  {'When all agree':<18}{_when_all_agree(rules)}")
-    warning = str(getattr(rules, "trust_warning", "") or "")
+    warning = str(rules.trust_warning or "")
     if warning:
         screen.print(warning)
     answer = _ask("Continue? [y/N]: ").strip().lower()
@@ -832,7 +828,7 @@ def _handle_house_rules(screen: _Screen, step: Any, context: dict[str, Any]) -> 
     except Exception as error:
         screen.print(str(error))
         return
-    sentence = str(getattr(result, "sentence", "") or "")
+    sentence = str(result.sentence or "")
     if sentence:
         screen.print(sentence)
     if not trusted and not sentence:
@@ -869,7 +865,7 @@ def _job_task_words(project: Any, job_id: Any) -> str:
 def _same_task_words(current: Any, project: Any, job_id: Any, context: dict[str, Any]) -> str:
     words = str(context.get("task_words") or _job_task_words(project, job_id)).strip()
     if not words:
-        starter_id = getattr(current, "starter", None)
+        starter_id = current.starter
         if starter_id:
             try:
                 words = str(starters.get_starter(str(starter_id)).first_task).strip()
@@ -880,7 +876,7 @@ def _same_task_words(current: Any, project: Any, job_id: Any, context: dict[str,
 
 def _task_words_for(screen: _Screen, current: Any) -> str | None:
     words = ""
-    starter_id = getattr(current, "starter", None)
+    starter_id = current.starter
     if starter_id:
         try:
             words = str(starters.get_starter(str(starter_id)).first_task)
@@ -910,11 +906,11 @@ def _task_words_for(screen: _Screen, current: Any) -> str | None:
 
 def _handle_first_task(screen: _Screen, step: Any, context: dict[str, Any]) -> None:
     current = memory.load_start()
-    project = getattr(current, "project", None)
+    project = current.project
     if not project:
         return
-    fact = str(getattr(step, "fact", "") or "")
-    job_id = getattr(current, "job", None)
+    fact = str(step.fact or "")
+    job_id = current.job
     if job_id and ("still running" in fact or _job_exists(project, job_id)):
         screen.print(f"  First task job {job_id} is still running.")
         context["job_id"] = job_id
@@ -941,12 +937,11 @@ def _start_and_wait(screen: _Screen, project: Any, words: str, context: dict[str
     except Exception as error:
         screen.print(f"The first task could not be started: {error}")
         return None
-    ok = bool(getattr(started, "started", getattr(started, "ok", False)))
-    if not ok:
-        reason = getattr(started, "reason", "") or "The first task could not be started."
+    if not started.started:
+        reason = started.reason or "The first task could not be started."
         screen.print(f"  {reason}")
         return None
-    job_id = getattr(started, "job_id", None) or getattr(memory.load_start(), "job", None)
+    job_id = started.job_id or memory.load_start().job
     if not job_id:
         screen.print("  The first task was started, but its job id was not saved.")
         return None
@@ -964,15 +959,15 @@ def _start_and_wait(screen: _Screen, project: Any, words: str, context: dict[str
 
 def _show_sent_back(screen: _Screen, project: Any, job_id: str, context: dict[str, Any], try_number: int) -> None:
     outcome = context.get("outcome")
-    if outcome is None or context.get("outcome_job_id") != str(job_id) or not getattr(outcome, "tries", None):
+    if outcome is None or context.get("outcome_job_id") != str(job_id) or not outcome.tries:
         outcome = _read_outcome(screen, project, job_id, context)
-    rows = tuple(getattr(outcome, "tries", ()) or ()) if outcome is not None else ()
-    row = next((item for item in rows if getattr(item, "number", None) == try_number), None)
+    rows = tuple(outcome.tries or ()) if outcome is not None else ()
+    row = next((item for item in rows if item.number == try_number), None)
     if row is None:
         return
-    for check in tuple(getattr(row, "checks", ()) or ()):
-        name = str(getattr(check, "name", "") or "check")
-        said = str(getattr(check, "said", "") or "")
+    for check in tuple(row.checks or ()):
+        name = str(check.name or "check")
+        said = str(check.said or "")
         if said:
             screen.print(f"! {name}: {said}")
         else:
@@ -983,7 +978,7 @@ def _read_outcome(screen: _Screen, project: Any, job_id: str, context: dict[str,
     job_key = str(job_id)
     cached = context.get("outcome")
     same_job = context.get("outcome_job_id") == job_key
-    if cached is not None and same_job and getattr(cached, "ended", False):
+    if cached is not None and same_job and cached.ended:
         return cached
     try:
         outcome = first_run.first_run_outcome(str(project), job_id)
@@ -1001,26 +996,26 @@ def _wait_for_task(screen: _Screen, project: Any, job_id: str, context: dict[str
     try:
         while True:
             progress = first_run.first_run_progress(str(project), job_id)
-            try_number = int(getattr(progress, "try_number", 1) or 1)
+            try_number = int(progress.try_number or 1)
             if try_number > shown_try:
                 if shown_try >= 1:
                     _show_sent_back(screen, project, job_id, context, shown_try)
-                    label = "Second try" if try_number == 2 else str(getattr(progress, "try_label", f"Try {try_number}"))
+                    label = "Second try" if try_number == 2 else str(progress.try_label)
                     screen.print(label)
                 shown_try = try_number
                 shown_finished = set()
-            for stage in tuple(getattr(progress, "stages", ()) or ()):
-                stage_id = str(getattr(stage, "id", "") or "")
-                state = getattr(stage, "state", getattr(stage, "status", ""))
+            for stage in tuple(progress.stages or ()):
+                stage_id = str(stage.id or "")
+                state = stage.state
                 if state not in (first_run.FINISHED, "finished"):
                     continue
                 if stage_id in shown_finished:
                     continue
                 shown_finished.add(stage_id)
-                title = str(getattr(stage, "title", "") or "")
-                fact = str(getattr(stage, "fact", "") or "")
+                title = str(stage.title or "")
+                fact = str(stage.fact or "")
                 screen.print(f"✓ {title}" + (f"   {fact}" if fact else ""))
-            if getattr(progress, "ended", False):
+            if progress.ended:
                 break
             time.sleep(POLL_SECONDS)
     except KeyboardInterrupt:
@@ -1043,16 +1038,16 @@ def _wait_for_task(screen: _Screen, project: Any, job_id: str, context: dict[str
 
 
 def _print_checks(screen: _Screen, outcome: Any) -> bool:
-    rows = tuple(getattr(outcome, "tries", ()) or ())
+    rows = tuple(outcome.tries or ())
     had_checks = False
     for row in rows:
-        checks = tuple(getattr(row, "checks", ()) or ())
+        checks = tuple(row.checks or ())
         if not checks:
             continue
         had_checks = True
         for check in checks:
-            name = str(getattr(check, "name", "") or "check")
-            said = str(getattr(check, "said", "") or "")
+            name = str(check.name or "check")
+            said = str(check.said or "")
             if said:
                 screen.print(f"  ! {name}: {said}")
             else:
@@ -1061,11 +1056,11 @@ def _print_checks(screen: _Screen, outcome: Any) -> bool:
 
 
 def _render_what_happened_detail(screen: _Screen, outcome: Any) -> None:
-    headline = str(getattr(outcome, "headline", "") or "The first task has ended.")
+    headline = str(outcome.headline or "The first task has ended.")
     screen.print(f"  {headline}")
     had_checks = _print_checks(screen, outcome)
-    if getattr(outcome, "merged", False):
-        target = getattr(outcome, "merged_into", None)
+    if outcome.merged:
+        target = outcome.merged_into
         if target:
             screen.print(f"  ✓ merged into {target}")
         else:
@@ -1073,7 +1068,7 @@ def _render_what_happened_detail(screen: _Screen, outcome: Any) -> None:
         if not had_checks:
             screen.print("  ✓ every check passed at once")
     else:
-        reason = str(getattr(outcome, "reason", "") or "")
+        reason = str(outcome.reason or "")
         if reason and reason not in headline:
             screen.print(f"  ! {reason}")
         elif not had_checks:
@@ -1083,25 +1078,25 @@ def _render_what_happened_detail(screen: _Screen, outcome: Any) -> None:
 def _maybe_offer_second_task(screen: _Screen, context: dict[str, Any], outcome: Any) -> Any:
     if context.get("offered_second"):
         return outcome
-    if not getattr(outcome, "merged", False):
+    if not outcome.merged:
         return outcome
-    rows = tuple(getattr(outcome, "tries", ()) or ())
+    rows = tuple(outcome.tries or ())
     if len(rows) > 1:
         return outcome
-    if any(tuple(getattr(row, "checks", ()) or ()) for row in rows):
+    if any(tuple(row.checks or ()) for row in rows):
         return outcome
     current = memory.load_start()
-    starter_id = getattr(current, "starter", None)
+    starter_id = current.starter
     if not starter_id:
         return outcome
     try:
         starter = starters.get_starter(str(starter_id))
     except Exception:
         return outcome
-    second = getattr(starter, "second_task", None)
+    second = starter.second_task
     if not second:
         return outcome
-    decision = getattr(second, "against_decision", None) or getattr(starter, "second_task_against_decision", None)
+    decision = second.against_decision or starter.second_task_decision
     context["offered_second"] = True
     screen.print()
     screen.print("  Every check passed at once. Try a second task:")
@@ -1111,7 +1106,7 @@ def _maybe_offer_second_task(screen: _Screen, context: dict[str, Any], outcome: 
     answer = _ask("Run this task? [Y/n]: ").strip().lower()
     if answer not in ("", "y", "yes"):
         return outcome
-    project = getattr(current, "project", None)
+    project = current.project
     if not project:
         return outcome
     second_outcome = _start_and_wait(screen, project, str(second), context)
@@ -1135,8 +1130,8 @@ def _ask_retry(screen: _Screen, context: dict[str, Any], current: Any, project: 
 
 def _handle_what_happened(screen: _Screen, context: dict[str, Any]) -> None:
     current = memory.load_start()
-    project = getattr(current, "project", None)
-    job_id = context.get("job_id") or getattr(current, "job", None)
+    project = current.project
+    job_id = context.get("job_id") or current.job
     if not project or not job_id:
         screen.print("  There is no first task outcome yet.")
         return
@@ -1153,10 +1148,10 @@ def _handle_what_happened(screen: _Screen, context: dict[str, Any]) -> None:
         _render_what_happened_detail(screen, offered)
         outcome = offered
 
-    while _is_interactive() and not getattr(outcome, "merged", False):
+    while _is_interactive() and not outcome.merged:
         current = memory.load_start()
-        project = getattr(current, "project", None) or project
-        job_id = context.get("job_id") or getattr(current, "job", None) or job_id
+        project = current.project or project
+        job_id = context.get("job_id") or current.job or job_id
         words = _ask_retry(screen, context, current, project, job_id)
         if words is None:
             screen.print("  To choose another project or task: snodo start --again")
@@ -1171,8 +1166,8 @@ def _handle_what_happened(screen: _Screen, context: dict[str, Any]) -> None:
         outcome = new_outcome
 
     screen.print("Next step:")
-    diff = getattr(outcome, "diff", None)
-    see_change = str(getattr(diff, "command", "") or "") if diff is not None else ""
+    diff = outcome.diff
+    see_change = str(diff.command or "") if diff is not None else ""
     if see_change:
         screen.print(f"  {'See the change':<19}{see_change}")
     screen.print(f"  {'Browse the run':<19}snodo dashboard --web")

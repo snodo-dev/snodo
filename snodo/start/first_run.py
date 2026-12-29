@@ -34,11 +34,6 @@ __all__ = [
     "TryOutcome",
     "first_run_outcome",
     "first_run_progress",
-    "outcome",
-    "progress",
-    "read_outcome",
-    "read_progress",
-    "start",
     "start_first_task",
 ]
 
@@ -69,14 +64,6 @@ class StartResult:
     job_id: str | None = None
     reason: str = ""
 
-    @property
-    def ok(self) -> bool:
-        return self.started
-
-    @property
-    def refused(self) -> bool:
-        return not self.started
-
 
 @dataclass(frozen=True)
 class Stage:
@@ -86,11 +73,6 @@ class Stage:
     title: str
     state: str
     fact: str = ""
-
-    @property
-    def status(self) -> str:
-        """Alias for the screen word shown in :attr:`state`."""
-        return self.state
 
     @property
     def done(self) -> bool:
@@ -107,10 +89,6 @@ class Progress:
     stages: tuple[Stage, ...]
     try_count: int = 1
     ended: bool = False
-
-    @property
-    def current_try(self) -> int:
-        return self.try_number
 
     @property
     def try_label(self) -> str:
@@ -170,16 +148,6 @@ class Outcome:
     diff: Diff | None = None
     next_command: str | None = None
     reason: str | None = None
-
-    @property
-    def branch(self) -> str | None:
-        """The branch the work was merged into, when it was merged."""
-        return self.merged_into
-
-    @property
-    def next_step(self) -> str | None:
-        """Alias for the command to type next."""
-        return self.next_command
 
 
 @dataclass(frozen=True)
@@ -1186,11 +1154,3 @@ def first_run_outcome(
         next_command=next_command,
         reason=reason,
     )
-
-
-# Short aliases used by the start command and screens.
-start = start_first_task
-progress = first_run_progress
-read_progress = first_run_progress
-outcome = first_run_outcome
-read_outcome = first_run_outcome
