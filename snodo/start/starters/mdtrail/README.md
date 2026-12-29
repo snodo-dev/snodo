@@ -1,19 +1,31 @@
 # mdtrail
 
 `mdtrail` finds dead links between the Markdown files of a project without
-using the network. It checks every relative file link and every `#heading`
-link, ignores links in code, and skips web and mail links.
+using the network. It checks relative file links and `#fragment` links,
+ignores links in code, and skips links it cannot check locally.
 
 ## What it does
 
-- Walks the files and folders you give it and reads every `.md` file.
+- Walks the files and folders you give it and reads every `.md` file. It skips
+  folders whose name starts with a dot and `node_modules`, unless you name
+  that folder on the command line.
+- Checks relative file links and links starting with one `/`, which are looked
+  up from the folder where you started `mdtrail` (the top of the project in
+  normal use).
 - Turns headings into GitHub-style anchors: lower case, spaces to hyphens,
-  punctuation removed.
+  punctuation removed. HTML `id="..."` and `name="..."` attributes in the file
+  also count as anchors, outside code.
+- Checks a `#fragment` against those anchors in Markdown files. For a link to
+  any other existing file, the `#` part is ignored.
 - Reports each dead link on one line with its file, line number and target.
 - Ignores links inside fenced code blocks and inline code.
-- Skips `http://`, `https://` and `mailto:` links and prints how many it saw.
+- Skips and counts `http://`, `https://`, `mailto:`, any other scheme such as
+  `tel:` or `vscode:`, and links starting with `//`.
 - Exits with `0` when all links work, `1` when a link is dead, and `2` when
-  a given path does not exist.
+  a given path does not exist or a Markdown file is not valid UTF-8. A file
+  that is not UTF-8 is named on standard error and the other files are still
+  checked.
+- Links written as `[text][name]` are not checked yet.
 
 ## Example
 
@@ -48,6 +60,8 @@ python mdtrail.py docs README.md
 ```
 
 Point it at any files or folders. Folders are searched for Markdown files.
+Folders named on the command line are searched even if they start with a dot
+or are called `node_modules`.
 
 ## Run the tests
 
