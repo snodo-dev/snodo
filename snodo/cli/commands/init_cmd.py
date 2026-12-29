@@ -720,10 +720,17 @@ def init_command(args) -> int:
         priv_path, pub_path = generate_keypair(force=force_keygen)
         if keys_existed:
             print("Using existing RS256 keypair:")
-        else:
+            print(f"  Private: {priv_path}")
+            print(f"  Public:  {pub_path}")
+        elif Path(priv_path).exists():
             print("RS256 keypair generated:")
-        print(f"  Private: {priv_path}")
-        print(f"  Public:  {pub_path}")
+            print(f"  Private: {priv_path}")
+            print(f"  Public:  {pub_path}")
+        else:
+            print(
+                f"Keeping existing public key {pub_path}: this machine can check "
+                "approvals but cannot sign them."
+            )
     except Exception as e:
         print(f"Warning: Could not generate signing keys: {e}", file=sys.stderr)
 
