@@ -4,7 +4,10 @@ import sys
 
 from snodo.infrastructure.plan_delivery_judgement import completed_wave_delivery_message
 
-from snodo.cli.commands.run_merge import _deliver_plan_integration
+from snodo.cli.commands.run_merge import (
+    _deliver_plan_integration,
+    _print_failed_check_details,
+)
 from snodo.core.interfaces import Task
 from snodo.infrastructure.worktree import _base_ref, _name_component, worktree_dir
 from snodo.tools.git import is_commit_sha, open_repo
@@ -130,12 +133,17 @@ def verify_queue_merge_head(project_root, working_directory, task_ref, protocol,
             file=sys.stderr,
         )
         return True
-    QualityValidator(quality, working_directory=str(working_directory)).evaluate(
-        ValidatorContext(
-            task=task, protocol=protocol, audit_log=audit_log,
-            working_directory=str(working_directory), task_id=task_ref,
-        )
+    validator = QualityValidator(quality, working_directory=str(working_directory))
+    context = ValidatorContext(
+        task=task, protocol=protocol, audit_log=audit_log,
+        working_directory=str(working_directory), task_id=task_ref,
     )
+    check_command = None
+    try:
+        check_command = validator._resolve_test_command(context)
+    except Exception:
+        check_command = None
+    check_result = validator.evaluate(context)
     history = audit_log.get_history("verification_executed") if audit_log else []
     passing = [event for event in _matching_task_verifications(
         history, task_ref, target_commit, _quality_validator_ids(protocol),
@@ -153,6 +161,10 @@ def verify_queue_merge_head(project_root, working_directory, task_ref, protocol,
             "branch": branch, "target_commit": target_commit,
             "reason": reason, "session_id": None,
         })
+    _print_failed_check_details(
+        check_result, command=check_command, audit_log=audit_log,
+        task_ref=task_ref,
+    )
     return False
 
 
