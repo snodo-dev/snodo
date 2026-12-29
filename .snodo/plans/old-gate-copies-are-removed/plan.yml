@@ -1,0 +1,8 @@
+intent: The machine that runs the tests does not fill up with old copies of the project.
+intent_ref: int_a40012
+name: old-gate-copies-are-removed
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_the_gate_cleans_up_after_itself
