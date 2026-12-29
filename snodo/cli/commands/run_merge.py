@@ -5,6 +5,7 @@ FILE: snodo/cli/commands/run_merge.py
 
 import logging
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -118,6 +119,127 @@ def _verified_commit_matches_merge_target(stored_commit: str, target_commit: str
     if not stored_commit or not target_commit:
         return False
     return stored_commit == target_commit or target_commit.startswith(stored_commit)
+
+
+_CHECK_OUTPUT_RE = re.compile(r"\bOutput:\s*(.*)$", re.DOTALL)
+_CHECK_TIMEOUT_RE = re.compile(r"timed out after ([0-9]+(?:\.[0-9]+)?)s", re.IGNORECASE)
+_CHECK_EXIT_RE = re.compile(r"\(exit (\d+)\)|exit code[:\s]+(\d+)", re.IGNORECASE)
+_CHECK_COMMAND_RES = (
+    re.compile(r"Test command (?:not found|is not executable|timed out after [0-9.]+s): '([^']+)'"),
+    re.compile(r"\bCommand: '([^']+)'"),
+)
+
+
+def _check_result_passed(result: Any) -> bool:
+    """Whether a combined-work validator result counts as a passing check."""
+    return result is None or getattr(result, "severity", None) == "pass"
+
+
+def _check_command_from_result(justification: str, command: Optional[str]) -> str:
+    if command:
+        return command
+    for pattern in _CHECK_COMMAND_RES:
+        match = pattern.search(justification)
+        if match:
+            return match.group(1)
+    return ""
+
+
+def _audit_event_command(audit_log: Any, task_ref: Optional[str]) -> str:
+    """Return the command recorded by the latest matching verification event."""
+    if audit_log is None or not hasattr(audit_log, "get_history"):
+        return ""
+    try:
+        history = audit_log.get_history("verification_executed")
+    except Exception:
+        return ""
+    for event in reversed(history):
+        data = getattr(event, "data", {}) or {}
+        if task_ref and data.get("task_ref") != task_ref:
+            continue
+        command = data.get("command")
+        if command:
+            return str(command)
+    return ""
+
+
+def _print_failed_check_details(
+    result: Any,
+    command: Optional[str] = None,
+    audit_log: Any = None,
+    task_ref: Optional[str] = None,
+) -> None:
+    """Print what a failed combined-work check ran, how it ended, and its output tail.
+
+    Only the evidence the validator already kept in its justification is
+    printed; this adds no state, event, or verdict of its own.
+    """
+    if _check_result_passed(result):
+        return
+    justification = str(getattr(result, "justification", "") or "").strip()
+    output_match = _CHECK_OUTPUT_RE.search(justification)
+    if output_match:
+        reason = justification[:output_match.start()].strip()
+        output_tail = output_match.group(1).strip()
+    else:
+        reason = justification
+        output_tail = ""
+    lowered_reason = reason.lower()
+    timeout_match = _CHECK_TIMEOUT_RE.search(reason)
+    command_not_found = (
+        "command not found" in lowered_reason
+        or ("not found" in lowered_reason and "command" in lowered_reason)
+    )
+    not_executable = "not executable" in lowered_reason
+    infrastructure = "infrastructure fault" in lowered_reason
+    no_verdict = bool(getattr(result, "error", False)) or any((
+        timeout_match, command_not_found, not_executable, infrastructure,
+    ))
+    resolved_command = _check_command_from_result(justification, command)
+    if not resolved_command:
+        resolved_command = _audit_event_command(audit_log, task_ref)
+    exit_match = _CHECK_EXIT_RE.search(reason)
+    exit_code = None
+    if exit_match:
+        exit_code = exit_match.group(1) or exit_match.group(2)
+    if no_verdict:
+        print(
+            "  Combined-work check did not reach a verdict; this is not a test failure.",
+            file=sys.stderr,
+        )
+    else:
+        print("  Combined-work check failed.", file=sys.stderr)
+    if resolved_command:
+        print(f"  Command: {resolved_command}", file=sys.stderr)
+    if no_verdict:
+        if timeout_match:
+            seconds = timeout_match.group(1)
+            print(
+                f"  Outcome: time limit reached (command timed out after {seconds}s).",
+                file=sys.stderr,
+            )
+        elif command_not_found:
+            print(
+                f"  Outcome: command not found (exit code {exit_code or '127'}).",
+                file=sys.stderr,
+            )
+        elif not_executable:
+            print(
+                f"  Outcome: command not executable (exit code {exit_code or '126'}).",
+                file=sys.stderr,
+            )
+        elif infrastructure:
+            outcome = f"exit code {exit_code}" if exit_code else "no test verdict"
+            print(f"  Outcome: infrastructure fault ({outcome}).", file=sys.stderr)
+        elif exit_code:
+            print(f"  Outcome: exit code {exit_code}.", file=sys.stderr)
+    elif exit_code:
+        print(f"  Outcome: command exited with exit code {exit_code}.", file=sys.stderr)
+    if reason:
+        print(f"  Reason: {reason}", file=sys.stderr)
+    if output_tail:
+        print("  Output (last lines kept by the check):", file=sys.stderr)
+        print(output_tail, file=sys.stderr)
 
 
 def _quality_validator_ids(protocol: Optional[Protocol]) -> set[str]:
@@ -579,6 +701,8 @@ def _deliver_plan_integration(
     """Deliver a completed plan branch using the task delivery machinery."""
     delivery = protocol.delivery_for(mode)
     task = Task(id=plan_name, spec=f"{plan_name}\n\n{intent}")
+    check_result = None
+    check_command = None
     if delivery in {"push_branch", "change_request", "local_merge"}:
         # Task validators ran against each task commit. The integration branch
         # has its own (merge) commit and combined tree, so verify that exact
@@ -597,10 +721,15 @@ def _deliver_plan_integration(
         )
         if quality is not None:
             validator = QualityValidator(quality, working_directory=str(integration_path))
-            validator.evaluate(ValidatorContext(
+            context = ValidatorContext(
                 task=task, protocol=protocol, audit_log=audit_log,
                 working_directory=str(integration_path), task_id=plan_name,
-            ))
+            )
+            try:
+                check_command = validator._resolve_test_command(context)
+            except Exception as exc:
+                _logger.debug("Could not resolve combined-work check command: %s", exc)
+            check_result = validator.evaluate(context)
             # Always let the delivery gate make the final decision. A failed
             # integration-head run records its verification_executed event;
             # the gate then refuses it using the ordinary
@@ -621,6 +750,10 @@ def _deliver_plan_integration(
         plan_delivery_name=plan_name,
     )
     if result:
+        _print_failed_check_details(
+            check_result, command=check_command, audit_log=audit_log,
+            task_ref=plan_name,
+        )
         return 2
     if delivery == "local_merge":
         _commit_plan_record(project_root, plan_name)

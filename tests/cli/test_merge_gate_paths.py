@@ -1012,3 +1012,171 @@ def test_unpinned_change_request_targets_default_base_branch(tmp_path, monkeypat
 
     assert (result, preserve, value) == (0, False, (branch, "cr-2"))
     assert calls == [(branch, "main")]
+
+
+def _plan_check_protocol(command, *, timeout=None):
+    from snodo.compiler.models import Validator
+
+    tooling = {"test_command": command}
+    if timeout is not None:
+        tooling["timeout"] = timeout
+    quality = Validator(
+        validator_id="qa-gate", validator_type="quality", tooling=tooling,
+    )
+    return SimpleNamespace(
+        delivery_for=lambda _mode: "local_merge",
+        execution=SimpleNamespace(delivery_remote="origin"),
+        metadata={}, validators=[quality],
+    )
+
+
+@pytest.mark.parametrize(
+    ("command", "timeout", "expected"),
+    [
+        (
+            "echo plan-combined-output-line; exit 7",
+            None,
+            ["plan-combined-output-line", "exit code 7", "exit 7"],
+        ),
+        (
+            "echo before-timeout-line; sleep 5",
+            0.3,
+            ["before-timeout-line", "time limit reached", "0.3s"],
+        ),
+        (
+            "snodo-missing-test-command-xyz",
+            None,
+            ["snodo-missing-test-command-xyz", "command not found"],
+        ),
+    ],
+    ids=["failing", "timeout", "not-found"],
+)
+def test_plan_delivery_refusal_prints_failed_combined_check(
+    tmp_path, capsys, command, timeout, expected,
+):
+    from snodo.cli.commands.run_merge import _deliver_plan_integration
+    from snodo.infrastructure.audit import AuditLog
+
+    project, base = _repository(tmp_path)
+    branch = "plan/check-detail/integration"
+    integration, _commit = _branch(project, base, branch, "combined.txt")
+    audit = AuditLog(str(tmp_path / "audit.log"))
+    protocol = _plan_check_protocol(command, timeout=timeout)
+
+    result = _deliver_plan_integration(
+        str(project), branch, "check-detail", "intent", protocol, "producer", audit,
+        integration_path=integration,
+    )
+
+    assert result == 2
+    error = capsys.readouterr().err
+    refusal = "Refused merge for plan/check-detail/integration:"
+    assert refusal in error
+    assert error.index(refusal) < error.index("Combined-work check")
+    assert command in error
+    for text in expected:
+        assert text in error
+    if timeout is not None or "missing" in command:
+        assert "not reach a verdict" in error
+        assert "not a test failure" in error
+        assert "Tests failed" not in error
+        assert "failing test" not in error
+    assert audit.get_history("unverified_merge_blocked")
+
+
+def test_plan_delivery_passing_combined_check_prints_no_failure_detail(
+    tmp_path, capsys,
+):
+    from snodo.cli.commands.run_merge import _deliver_plan_integration
+    from snodo.infrastructure.audit import AuditLog
+
+    project, base = _repository(tmp_path)
+    branch = "plan/check-pass/integration"
+    integration, _commit = _branch(project, base, branch, "combined.txt")
+    audit = AuditLog(str(tmp_path / "audit.log"))
+    protocol = _plan_check_protocol("echo passing-plan-output")
+
+    result = _deliver_plan_integration(
+        str(project), branch, "check-pass", "intent", protocol, "producer", audit,
+        integration_path=integration,
+    )
+
+    assert result == 0
+    captured = capsys.readouterr()
+    assert "Combined-work check" not in captured.err
+    assert "Output (last lines kept by the check)" not in captured.err
+    assert "✓ Merged plan/check-pass/integration" in captured.out
+
+
+@pytest.mark.parametrize(
+    ("command", "timeout", "expected"),
+    [
+        (
+            "echo queue-combined-output-line; exit 9",
+            None,
+            ["queue-combined-output-line", "exit code 9", "exit 9"],
+        ),
+        (
+            "echo queue-timeout-line; sleep 5",
+            0.3,
+            ["queue-timeout-line", "time limit reached", "0.3s"],
+        ),
+        (
+            "snodo-missing-queue-command-xyz",
+            None,
+            ["snodo-missing-queue-command-xyz", "command not found"],
+        ),
+    ],
+    ids=["failing", "timeout", "not-found"],
+)
+def test_queue_merge_refusal_prints_failed_combined_check(
+    tmp_path, capsys, command, timeout, expected,
+):
+    from snodo.cli.commands.plan_delivery import verify_queue_merge_head
+    from snodo.infrastructure.audit import AuditLog
+
+    project, base = _repository(tmp_path)
+    branch = "queue/default/integration"
+    integration, _commit = _branch(project, base, branch, "queued.txt")
+    audit = AuditLog(str(tmp_path / "audit.log"))
+    protocol = _plan_check_protocol(command, timeout=timeout)
+
+    assert not verify_queue_merge_head(
+        str(project), integration, "queue:default", protocol, audit, branch,
+    )
+
+    error = capsys.readouterr().err
+    refusal = f"Refused queue merge for {branch}:"
+    assert refusal in error
+    assert error.index(refusal) < error.index("Combined-work check")
+    assert command in error
+    for text in expected:
+        assert text in error
+    if timeout is not None or "missing" in command:
+        assert "not reach a verdict" in error
+        assert "not a test failure" in error
+        assert "Tests failed" not in error
+        assert "failing test" not in error
+    assert audit.get_history("unverified_merge_blocked")
+
+
+def test_queue_merge_passing_combined_check_prints_no_failure_detail(
+    tmp_path, capsys,
+):
+    from snodo.cli.commands.plan_delivery import verify_queue_merge_head
+    from snodo.infrastructure.audit import AuditLog
+
+    project, base = _repository(tmp_path)
+    branch = "queue/pass/integration"
+    integration, _commit = _branch(project, base, branch, "queued.txt")
+    audit = AuditLog(str(tmp_path / "audit.log"))
+    protocol = _plan_check_protocol("echo passing-queue-output")
+
+    assert verify_queue_merge_head(
+        str(project), integration, "queue:pass", protocol, audit, branch,
+    )
+
+    error = capsys.readouterr().err
+    assert "Combined-work check" not in error
+    assert "Output (last lines kept by the check)" not in error
+    assert not audit.get_history("unverified_merge_blocked")
