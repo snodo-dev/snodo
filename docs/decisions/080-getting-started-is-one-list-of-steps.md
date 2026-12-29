@@ -2,31 +2,37 @@
 
 ## Status
 
-Accepted (2026-12-29). Fixes #2435. Builds on
+Accepted (2026-12-29), amended 2026-12-29. Fixes #2435. Builds on
 [ADR 014](014-trusted-repository-threat-model.md),
 [ADR 062](062-dashboard-writes-the-protocol-file.md) and
 [ADR 069](069-dashboard-edits-the-user-config.md); changes none of them.
+
+Amended before release: the guide does not run tasks itself. A person works with
+their own agent, such as Claude Code or Codex, which talks to snodo over MCP and
+dispatches the work, and the person watches the work in the dashboard.
 
 ## Context
 
 Today a new person follows a list in [docs/runbook.md](../runbook.md). Several
 checks only fail later, in the middle of a run. Operators approved mockups for a
-flow with six steps, in the terminal with `snodo start` and in the local
-dashboard. This record states what that flow promises before it is built.
+flow with six steps in the terminal with `snodo start`. This record states what
+that flow promises before it is built. The flow prepares the project and hands
+the work to the person's own agent; the dashboard is where the person sees the
+work.
 
 ## Decision
 
 1. **There is one list of six steps.** The steps are Model access, Models,
-   Project, House rules, First task, What happened. The terminal and the
-   dashboard show the same list. A person can stop in one and go on in the
-   other.
+   Project, House rules, Your agent, Watch it work. The list is shown in the
+   terminal, in `snodo start`. The dashboard is where the work is seen; it does
+   not repeat the list.
 2. **Whether a step is done is read from what is really there.** A step is done
    when the real thing is there: a sign-in or a key, a valid config, a git
-   project with a first commit, a protocol, a run and its outcome. Only what
-   cannot be read that way is kept in one small local file, `start.json` in the
-   snodo home. It holds the chosen project, the job of the first task, and when
-   the models last answered. The file holds no secret and is never sent
-   anywhere.
+   project with a first commit, a protocol, an entry for this project in an
+   agent's own config, and a job or a task in the project. Only what cannot be
+   read that way is kept in one small local file, `start.json` in the snodo
+   home. It holds the chosen project and when the models last answered. The
+   file holds no secret and is never sent anywhere.
 3. **snodo works without snodo cloud.** A person can use their own API key, and
    every step then works the same. Signing in does two things only: it lets
    snodo pull a prefilled config, named `starter`, and it gives a free allowance
@@ -39,13 +45,22 @@ dashboard. This record states what that flow promises before it is built.
    [ADR 014](014-trusted-repository-threat-model.md) is asked there for a
    starter project and for a person's own project. It is never answered in
    advance.
-6. **The first task is a real run.** It goes through the normal job path with
-   the project's own protocol. Nothing about it is staged. When every check
-   passes at once, the flow says so and offers a second task that goes against
-   one of the project's written decisions.
-7. **Dashboard actions are local writes with the same protection.** They are
-   loopback only, same origin, with the page token, like the other dashboard
-   writes ([ADR 062](062-dashboard-writes-the-protocol-file.md),
+6. **Your agent is connected, and the guide runs no task.** This step finds the
+   agents installed on the computer and connects them with the existing
+   installer, only after the person says yes. It then gives the words to say to
+   the agent: read the snodo guide, then dispatch a task. The guide itself runs
+   no task. A starter project has two tasks to suggest: a normal one, and one
+   that goes against one of the project's written decisions, so that a person
+   can see a check say no. A task dispatched through the agent is a real run
+   through the normal job path with the project's own protocol; nothing about
+   it is staged.
+7. **The dashboard is where the work is seen, and its actions are local writes
+   with the same protection.** The Watch it work step starts the local dashboard
+   for this project and names two places in it: the work, and the house rules on
+   the Protocol page. The dashboard does not repeat the list of steps; that list
+   is shown in the terminal. Dashboard actions are loopback only, same origin,
+   with the page token, like the other dashboard writes
+   ([ADR 062](062-dashboard-writes-the-protocol-file.md),
    [ADR 069](069-dashboard-edits-the-user-config.md)). A key is never typed
    into the dashboard; the page shows the command for the terminal.
 8. **The words of the steps belong to this flow only.** Done or not done and
@@ -56,11 +71,12 @@ This decision adds no state, status value, severity, halt type or audit event.
 
 ## Consequences
 
-People can leave the terminal and continue in the dashboard, or the other way
-round. Most of what a step needs is checked against the real files, config and
-records. Only `start.json` adds local data, and it is small, secret-free and
-never sent. Existing commands, protocols, jobs and audit events keep their
-meaning.
+People follow the list in the terminal, hand the work to their own agent, and
+see it in the dashboard. Most of what a step needs is checked against the real
+files, config and records. Only `start.json` adds local data, and it is small,
+secret-free and never sent. Existing commands, protocols, jobs and audit events
+keep their meaning. Signing in to snodo cloud, starter projects and the
+trusted-repository question work as recorded above.
 
 ## Alternatives
 
@@ -69,4 +85,6 @@ what can already be read and drift from the real files. Requiring snodo cloud
 was declined because a person with their own API key must be able to finish
 every step. An automatic answer to the trusted-repository question was declined
 because [ADR 014](014-trusted-repository-threat-model.md) makes that question a
-consent step.
+consent step. A task that the guide runs by itself was declined because snodo is
+used with a person's own agent, which dispatches the work over MCP while the
+person watches it in the dashboard.
