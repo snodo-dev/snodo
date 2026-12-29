@@ -25,7 +25,7 @@
       "spec_hash": "e7eba79c0ddfa2b4"
     },
     "3.1_docs_for_the_handover": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a74c646627431f0a"
@@ -34,7 +34,7 @@
       "status": "pending",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "bb87605af88cb386"
+      "spec_hash": "ebfac16d48a3358d"
     },
     "4.1_changelog": {
       "status": "pending",
@@ -43,7 +43,7 @@
       "spec_hash": "1538a972c1263313"
     },
     "3.3_house_rules_know_the_tests": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "c38e77fa3c7c1957"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/start-hands-over-to-your-agent/integration",
-    "base_sha": "8f9a84030eb8991ca36d3364dfa2cd1bfc3d10f7",
+    "base_sha": "6da9498f3bb6f17c0644094bddbf4b63dfd2df6f",
     "base_branch": "main"
   }
 }
