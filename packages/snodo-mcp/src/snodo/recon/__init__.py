@@ -1022,7 +1022,8 @@ class ReconManager:
         completed_at = state["completed_at"]
         created_at = state["created_at"]
         audit_log = _audit_log_for_project(self.project_root)
-        audit_log.append_event("recon_completed", {
+        session_id = _active_session_id(self.project_root)
+        event_data = {
             "recon_id": state["recon_id"],
             "status": state["status"],
             "succeeded_agents": succeeded,
@@ -1050,15 +1051,17 @@ class ReconManager:
                 if isinstance(result, dict)
                 for item in (result.get("usage") or []) if isinstance(item, dict)
             ],
-        })
+        }
+        from snodo.recon.cloud_answers import add_answers
+
+        add_answers(event_data, results, self.project_root, session_id, audit_log)
+        audit_log.append_event("recon_completed", event_data)
         # Recon completion is already recorded locally. Cloud delivery is an
         # independent best-effort side effect, shared by CLI and MCP callers.
         try:
             from snodo.infrastructure.cloud_sync import sync_if_enabled
 
-            sync_if_enabled(
-                _active_session_id(self.project_root), self.project_root, audit_log,
-            )
+            sync_if_enabled(session_id, self.project_root, audit_log)
         except Exception:  # noqa: BLE001 — cloud sync must never fail a recon
             _logger.debug("Could not start cloud sync after recon completion", exc_info=True)
 
@@ -1203,10 +1206,13 @@ class ReconManager:
         return recon_id
 
     def shutdown(self, timeout: float = 5.0) -> None:
-        """Wait for all background recon threads to complete (test helper)."""
+        """Wait for background recon threads and a bounded answer-upload wait."""
         for thread in _threads:
             thread.join(timeout=timeout)
         _threads.clear()
+        from snodo.recon.cloud_answers import wait_for_uploads
+
+        wait_for_uploads()
 
     def get_status(self, recon_id: str) -> dict:
         """Get the current status of a recon.

@@ -652,7 +652,7 @@ def test_recon_started_and_completed_events_cover_terminal_outcomes(
     assert [event.event_type for event in events] == ["recon_started", "recon_completed"]
     completed = events[-1].data
     from snodo.infrastructure.audit import _LOCAL_EVENT_DATA_KEYS
-    assert set(completed) == set(_LOCAL_EVENT_DATA_KEYS["recon_completed"])
+    assert set(completed) == set(_LOCAL_EVENT_DATA_KEYS["recon_completed"]) - {"answers"}
     assert completed["recon_id"] == recon_id
     assert completed["status"] == status
     assert completed["succeeded_agents"] == succeeded
