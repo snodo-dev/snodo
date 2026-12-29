@@ -445,8 +445,9 @@ Log streaming is out of scope.
 Every long-lived process reports liveness: `snodo run`, the MCP server and
 `snodo queue run`. Recon entries are included in the full snapshot while their
 process is running (id, question excerpt, agent count and start time); a recon
-whose process is gone is treated as stale and omitted. These entries describe
-currently running work, not recon history.
+whose process is gone is treated as stale and omitted. At interface 14 and
+later each recon item also carries per-agent progress in `agents` (see below).
+These entries describe currently running work, not recon history.
 
 ### Interface v12 — liveness join keys
 
@@ -500,6 +501,37 @@ content is built and redacted by the payload builder; this contract transports
 the list only. The ingest batch stays at interface 11 and the liveness shape
 at interface 12.
 
+### Interface v14 — recon progress and answers
+
+Under a lease advertising v14 or later, each item of `recons` in the live
+snapshot carries `agents`, one entry per agent: `lane` (integer), `model`,
+`turns` (tool turns so far), `last_event` (a kind already recorded in the
+recon's event log: `start`, `tool_turn`, `failover`, `finish`, `failure`),
+`last_tool` (the tool's name only), `last_activity_at`, and `answer_hash` once
+that agent has answered.
+
+Each agent's full answer is uploaded once by content hash to
+`PUT /v1/live/answers/{sha256}`, with the same credentials and rules as task
+specs under interface v9 ([ADR 056](../decisions/056-full-task-spec-by-hash.md)).
+The hash is the SHA-256 digest of the uploaded answer. An answer is at most
+64,000 characters, including the truncation marker. The hash may arrive before
+the body.
+
+Under the same lease, `recon_completed` carries `answers`, one entry per agent
+with `lane`, `model` and `answer_hash`, which is null when the agent failed.
+`summary` stays as it is.
+
+None of this is written or sent under a lease below v14. Nothing is held back
+under an older lease; such a recon keeps its summary only and its
+`recon_completed` event is sent as before. The snapshot still omits tool
+arguments, file paths and error texts of a running recon; `last_tool` carries
+the tool's name only. A full answer can quote code. `cloud.sync_enabled`
+remains the single switch, and the full question is not sent again because
+`recon_started` already carries it. The ingest batch stays at interface 11.
+This adds no state, status value, severity, halt type or audit event type. The
+decision is recorded in
+[ADR 079](../decisions/079-recon-progress-and-answers-at-interface-14.md).
+
 ## What is in `data`
 
 Everything the event carries, verbatim. That is the whole audit payload, so it
@@ -552,6 +584,14 @@ validator output: the cloud can identify which planned task is waiting for
 The event and plan fields remain behind the v6 lease gate; a v5 sender holds
 the event and its chain suffix unchanged.
 
+At interface 14, `recon_completed` also carries `answers`, one entry per agent
+with `lane`, `model` and `answer_hash` (null when the agent failed). Each full
+answer is at most 64,000 characters, including the truncation marker, and is
+uploaded once by content hash to `PUT /v1/live/answers/{sha256}`. The full
+question is not sent again because `recon_started` already carries it. An
+older lease receives the event with its summary only and no part of this data
+is held back.
+
 These two v6 event definitions are intentionally explicit: `task_unmerged` has
 the six declared keys above, and `disagreement_escalated` has the five declared
 keys above. Their data models allow extra fields for forward-compatible
@@ -562,7 +602,7 @@ ingestion, but those extra fields are not part of the pinned Snodo contract.
 | `project_announced` | project_id, scope, display_name |
 | `readiness_checked` | project_id, scope, display_name, protocol_id, score, total_checks, passed_checks, repository_findings_count, workstation_findings_count, findings |
 | `recon_started` | recon_id, query, paths, agent_count, agent_models, session_id, created_at |
-| `recon_completed` | recon_id, existing final status, succeeded_agents, failed_agents, duration, completed_at, answer summary (about 2,000 characters maximum), usage |
+| `recon_completed` | recon_id, existing final status, succeeded_agents, failed_agents, duration, completed_at, answer summary (about 2,000 characters maximum), answers (interface 14: lane, model, answer_hash, null on failure), usage |
 | `dispatch` | task_ref, mode, token_id, artifacts_count, plan_name, plan_wave (when applicable), job_id |
 | `work_already_present` | task_ref, base_ref, artifacts_count, files, job_id |
 | `governance_check` | task_ref, mode, constraints_checked, job_id |
@@ -816,7 +856,9 @@ to argue against this list.
   `token_consumed` events instead.
 - Job `stdout.log` and `stderr.log` — unbounded, unredacted toolchain output.
 - File contents and diffs. snodo transmits what happened, never the code it
-  happened to.
+  happened to. The one exception is a recon agent's answer: it can quote code,
+  because agents quote it, and leaves the machine under the content-hash
+  contract of interface 14.
 - The RS256 signing key, which lives outside the project tree entirely.
 
 ## Where the code is
