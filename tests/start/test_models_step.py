@@ -382,8 +382,117 @@ def test_own_key_stores_key_and_chosen_models_with_models_returned(env, monkeypa
         },
         "validator": {"model": "openrouter/vendor/a-free:free"},
         "classifier": {"model": "openrouter/vendor/a-free:free"},
+        "recon": {"models": ["openrouter/vendor/a-free:free"]},
     }
     assert secret not in repr(result)
+    assert capsys.readouterr() == ("", "")
+
+
+def test_own_key_fills_classifier_and_recon_from_validator(env, monkeypatch):
+    secret = "sk-nvidia-secret-1234567890"
+    monkeypatch.setattr(
+        models_step, "discover_models",
+        lambda providers, force_refresh=False: [],
+    )
+
+    result = use_own_key(
+        "nvidia",
+        secret,
+        coder_model="nvidia/model-a",
+        validator_model="nvidia/model-b",
+    )
+
+    assert result.ok is True
+    assert result.classifier_model == "nvidia/model-b"
+    assert result.recon_model == "nvidia/model-b"
+    config = read_config(env)
+    assert config["llm"]["coder"]["model"] == "nvidia/model-a"
+    assert config["llm"]["validator"]["model"] == "nvidia/model-b"
+    assert config["llm"]["classifier"]["model"] == "nvidia/model-b"
+    assert config["llm"]["recon"]["models"] == ["nvidia/model-b"]
+    assert all(
+        model.startswith("nvidia/")
+        for model in (
+            config["llm"]["coder"]["model"],
+            config["llm"]["validator"]["model"],
+            config["llm"]["classifier"]["model"],
+            *config["llm"]["recon"]["models"],
+        )
+    )
+    assert secret not in repr(result)
+
+
+def test_own_key_keeps_existing_classifier_and_recon(env, monkeypatch):
+    secret = "sk-existing-secret-1234567890"
+    monkeypatch.setattr(
+        models_step, "discover_models",
+        lambda providers, force_refresh=False: [],
+    )
+    write_config(
+        env,
+        {
+            "providers": {"openai": {}},
+            "llm": {
+                "classifier": {"model": "openai/old-classifier"},
+                "recon": {"models": ["openai/old-recon"]},
+            },
+        },
+    )
+
+    result = use_own_key(
+        "openai",
+        secret,
+        coder_model="openai/model-a",
+        validator_model="openai/model-b",
+    )
+
+    assert result.ok is True
+    assert result.classifier_model is None
+    assert result.recon_model is None
+    config = read_config(env)
+    assert config["llm"]["coder"]["model"] == "openai/model-a"
+    assert config["llm"]["validator"]["model"] == "openai/model-b"
+    assert config["llm"]["classifier"]["model"] == "openai/old-classifier"
+    assert config["llm"]["recon"]["models"] == ["openai/old-recon"]
+    assert secret not in repr(result)
+
+
+def test_check_models_after_own_key_never_asks_the_default_model(
+    env, monkeypatch, tmp_path, capsys,
+):
+    _isolate_check(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        models_step, "discover_models",
+        lambda providers, force_refresh=False: [],
+    )
+    result = use_own_key(
+        "openai",
+        "sk-check-secret-1234567890",
+        coder_model="openai/model-a",
+        validator_model="openai/model-a",
+    )
+    assert result.ok is True
+    from snodo.cli.commands.models_cmd import _configured_models
+    from snodo.config import DEFAULT_MODEL
+
+    roles = _configured_models()
+    assert {role for role, _model in roles} == {
+        "coder", "validator", "classifier", "recon",
+    }
+    assert all(model == "openai/model-a" for _role, model in roles)
+
+    asked = []
+
+    def canary(model, role="validator", completion_fn=None):
+        asked.append(model)
+        return None
+
+    checked = check_models(canary_call=canary)
+
+    assert checked.ok is True
+    assert asked
+    assert all(model != DEFAULT_MODEL for model in asked)
+    assert all(model == "openai/model-a" for model in asked)
     assert capsys.readouterr() == ("", "")
 
 

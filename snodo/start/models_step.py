@@ -137,6 +137,7 @@ class OwnKeyResult:
     classifier_model: str | None = None
     message: str = ""
     max_tool_turns_set: bool = False
+    recon_model: str | None = None
 
 
 @dataclass(frozen=True)
@@ -683,25 +684,64 @@ def ensure_coder_turn_limit(home: str | Path | None = None) -> bool:
     return _ensure_coder_turn_limit(ConfigManager(config_dir=directory))
 
 
+def _clean_model(value: str | None) -> str | None:
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def _role_already_named(manager: ConfigManager, role: str) -> bool:
+    config = manager.load()
+    llm = config.get("llm") if isinstance(config, Mapping) else None
+    if not isinstance(llm, Mapping):
+        return False
+    if role == "recon":
+        section = llm.get("recon")
+        if not isinstance(section, Mapping):
+            return False
+        models = section.get("models")
+        return isinstance(models, list) and any(
+            (isinstance(item, str) and item.strip())
+            or (isinstance(item, Mapping) and item.get("model"))
+            for item in models
+        )
+    section = llm.get(role)
+    if not isinstance(section, Mapping):
+        return False
+    value = section.get("model")
+    return isinstance(value, str) and bool(value.strip())
+
+
 def _write_role_models(
     manager: ConfigManager,
     coder_model: str | None,
     validator_model: str | None,
     classifier_model: str | None,
-) -> tuple[str | None, str | None, str | None]:
-    chosen: list[str | None] = []
-    for role, value in (
-        ("coder", coder_model),
-        ("validator", validator_model),
-        ("classifier", classifier_model),
-    ):
-        if isinstance(value, str) and value.strip():
-            cleaned = value.strip()
-            manager.set_value(("llm", role, "model"), cleaned)
-            chosen.append(cleaned)
-        else:
-            chosen.append(None)
-    return chosen[0], chosen[1], chosen[2]
+) -> tuple[str | None, str | None, str | None, str | None]:
+    coder = _clean_model(coder_model)
+    validator = _clean_model(validator_model)
+    if coder is not None:
+        manager.set_value(("llm", "coder", "model"), coder)
+    if validator is not None:
+        manager.set_value(("llm", "validator", "model"), validator)
+
+    classifier = None
+    if not _role_already_named(manager, "classifier"):
+        classifier = _clean_model(classifier_model) or validator
+        if classifier is not None:
+            manager.set_value(("llm", "classifier", "model"), classifier)
+
+    recon = None
+    if not _role_already_named(manager, "recon") and validator is not None:
+        manager.set_value(("llm", "recon", "models"), [validator])
+        recon = validator
+
+    return (
+        coder or None,
+        validator or None,
+        classifier,
+        recon,
+    )
 
 
 def use_own_key(
@@ -743,7 +783,7 @@ def use_own_key(
         )
     turn_limit_set = False
     try:
-        coder, validator, classifier = _write_role_models(
+        coder, validator, classifier, recon = _write_role_models(
             manager, coder_model, validator_model, classifier_model,
         )
         turn_limit_set = _ensure_coder_turn_limit(manager)
@@ -786,6 +826,7 @@ def use_own_key(
         classifier_model=classifier,
         message=message,
         max_tool_turns_set=turn_limit_set,
+        recon_model=recon,
     )
 
 
