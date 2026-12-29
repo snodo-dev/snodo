@@ -244,7 +244,8 @@ value is empty or a placeholder; otherwise init tries detection from project
 marker files and may prompt on an interactive terminal. `--project-id`
 overrides detected/configured identity and caches it with override scope.
 `--mode` selects the starting mode rather than prompting. `--force-keygen`
-regenerates the RS256 signing keypair; `--force` permits overwriting an existing
+regenerates the RS256 signing keypair; without it existing key files are kept.
+`--force` permits overwriting an existing
 `.snodo/` directory or initializing within a Snodo project. `--yes` and
 `--no-input` acknowledge the trusted-repository warning without prompting,
 including in non-interactive use.
