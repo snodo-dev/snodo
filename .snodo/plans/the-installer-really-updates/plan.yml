@@ -1,0 +1,8 @@
+intent: The one-line installer always ends with the newest released snodo, wherever
+  the snodo that was there before came from.
+name: the-installer-really-updates
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_update_from_any_source

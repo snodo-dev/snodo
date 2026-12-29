@@ -1,0 +1,15 @@
+{
+  "tasks": {
+    "1.1_update_from_any_source": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "69c1cbd971733890"
+    }
+  },
+  "integration": {
+    "branch": "plan/the-installer-really-updates/integration",
+    "base_sha": "a7909746b8aa28bd2fd30081e405b6c69f1e0e99",
+    "base_branch": "main"
+  }
+}
