@@ -14,18 +14,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from snodo.cli.commands import start_cmd
-from snodo.start import first_run, models_step, project_step, steps as steps_module
-from snodo.start.first_run import (
-    FINISHED,
-    Check,
-    Diff,
-    Outcome,
-    Progress,
-    Stage,
-    StartResult,
-    TryOutcome,
-)
+from snodo.cli.commands import start_cmd, start_handover
+from snodo.start import models_step, project_step, steps as steps_module
 from snodo.start.memory import StartMemory, load_start, save_start
 from snodo.start.models_step import (
     CheckResult,
@@ -37,72 +27,6 @@ from snodo.start.models_step import (
 )
 from snodo.start.steps import STEP_TITLES, Step
 from snodo.start.starters import get_starter
-
-STAGE_TITLES = (
-    ("checks", "Checks before coding"),
-    ("code", "Writing the code"),
-    ("tests", "Running the tests"),
-    ("acceptance", "Checking it against the task"),
-    ("merge", "Merging"),
-)
-
-
-def passed_progress(*, try_number: int = 1, ended: bool = True) -> Progress:
-    facts = {
-        "checks": "checks passed",
-        "code": "changed hello.py",
-        "tests": "tests passed (python -m unittest)",
-        "acceptance": "the task was met",
-        "merge": "merged into main",
-    }
-    stages = tuple(
-        Stage(stage_id, title, FINISHED, facts[stage_id])
-        for stage_id, title in STAGE_TITLES
-    )
-    return Progress(
-        job_id="j_1",
-        task_id="task_demo",
-        try_number=try_number,
-        stages=stages,
-        try_count=try_number,
-        ended=ended,
-    )
-
-
-def passed_outcome(*, headline: str = "Done on the first try") -> Outcome:
-    return Outcome(
-        ended=True,
-        headline=headline,
-        tries=(TryOutcome(number=1, checks=()),),
-        merged=True,
-        merged_into="main",
-        diff=Diff(
-            patch="diff --git a/hello.py b/hello.py",
-            stat=" hello.py | 1 +",
-            command="snodo task show task_demo --diff --max-diff-lines 0",
-        ),
-    )
-
-
-def failed_outcome(reason: str = "HEAD did not move") -> Outcome:
-    return Outcome(
-        ended=True,
-        headline=f"Not done: {reason}",
-        tries=(TryOutcome(number=1, checks=()),),
-        merged=False,
-        reason=reason,
-    )
-
-
-def failed_progress(*, try_number: int = 1) -> Progress:
-    return Progress(
-        job_id="j_2",
-        task_id="task_two",
-        try_number=try_number,
-        stages=(),
-        try_count=try_number,
-        ended=True,
-    )
 
 
 def make_git_repo(path: Path) -> Path:
@@ -136,9 +60,8 @@ class Flow:
         self.models_done = False
         self.project_done = False
         self.house_rules_done = False
-        self.first_task_done = False
-        self.what_happened_done = False
-        self.job_running = False
+        self.your_agent_done = False
+        self.watch_done = False
         self.project_missing: tuple[str, ...] = ()
         self.project_commands: tuple[str, ...] = ()
         self.project_ready_after_choose = True
@@ -165,23 +88,23 @@ class Flow:
             ),
         )
         self.models_message = "The key was stored."
+        self.found_agents: list = []
+        self.connect_calls: list = []
+        self.serve_calls: list = []
+        self.dashboard_address = "http://127.0.0.1:44331"
 
         self.inputs: list[str] = []
         self.prompts: list[str] = []
         self.secret_prompts: list[str] = []
         self.calls: list[tuple] = []
-        self.words_started: list[str] = []
         self.trust_answers: list[bool] = []
         self.pull_calls: list[bool] = []
-        self.progress_queue: list = []
-        self.outcome_queue: list = []
 
         monkeypatch.setattr("sys.stdin.isatty", lambda: True)
         monkeypatch.setattr("sys.stdout.isatty", lambda: True)
         monkeypatch.setattr(start_cmd, "_is_interactive", lambda: True)
         monkeypatch.setattr("builtins.input", self._input)
         monkeypatch.setattr(start_cmd, "_read_secret", self._secret)
-        monkeypatch.setattr(start_cmd.time, "sleep", lambda _seconds: None)
         monkeypatch.setattr(steps_module, "read_steps", self.read_steps)
         monkeypatch.setattr(models_step, "provider_choices", lambda home=None: ("anthropic", "openai"))
         monkeypatch.setattr(models_step, "use_own_key", self.use_own_key)
@@ -192,9 +115,10 @@ class Flow:
         monkeypatch.setattr(project_step, "choose_own_project", self.choose_own_project)
         monkeypatch.setattr(project_step, "describe_house_rules", self.describe_house_rules)
         monkeypatch.setattr(project_step, "set_up_house_rules", self.set_up_house_rules)
-        monkeypatch.setattr(first_run, "start_first_task", self.start_first_task)
-        monkeypatch.setattr(first_run, "first_run_progress", self.first_run_progress)
-        monkeypatch.setattr(first_run, "first_run_outcome", self.first_run_outcome)
+        monkeypatch.setattr(start_handover, "find_agents", self.find_agents)
+        monkeypatch.setattr(start_handover, "connect_agents", self.connect_agents)
+        monkeypatch.setattr(start_handover, "resolve_explicit_projects", self.resolve_projects)
+        monkeypatch.setattr(start_handover, "serve", self.serve)
 
     def _input(self, prompt: str = "") -> str:
         self.prompts.append(prompt)
@@ -207,6 +131,44 @@ class Flow:
         if not self.inputs:
             raise AssertionError(f"unexpected secret question: {prompt!r}")
         return self.inputs.pop(0)
+
+    def find_agents(self, project):
+        self.calls.append(("find_agents", str(project)))
+        return list(self.found_agents)
+
+    def connect_agents(self, project, names):
+        self.connect_calls.append((str(project), list(names)))
+        result_agents = []
+        restart = []
+        for agent in self.found_agents:
+            if agent.name not in names:
+                continue
+            agent.has_entry = True
+            result_agents.append(
+                SimpleNamespace(
+                    name=agent.name,
+                    config_path=agent.config_path,
+                    connected=True,
+                    connected_before=False,
+                    left_alone=False,
+                    start_command=getattr(agent, "start_command", None),
+                    needs_restart=True,
+                )
+            )
+            restart.append(agent.name)
+        self.your_agent_done = bool(result_agents)
+        return SimpleNamespace(agents=tuple(result_agents), restart=tuple(restart))
+
+    def resolve_projects(self, folders):
+        self.calls.append(("resolve_projects", [str(item) for item in folders]))
+        return [SimpleNamespace(name=Path(item).name, path=Path(item)) for item in folders]
+
+    def serve(self, projects, on_ready=None, page=None):
+        self.serve_calls.append(
+            {"projects": list(projects), "page": page, "on_ready": on_ready}
+        )
+        if on_ready is not None:
+            on_ready(self.dashboard_address)
 
     def prepare_ready_through_models(self) -> None:
         self.model_access_done = True
@@ -260,22 +222,15 @@ class Flow:
                     "The project has no readable .snodo/protocol.yml.",
                 )
                 commands = () if done else ("snodo init",)
-            elif step_id == "first_task":
-                done = self.first_task_done
-                if done:
-                    fact = f"{current.job} has ended."
-                    missing = ()
-                elif current.job and self.job_running:
-                    fact = f"{current.job} is still running."
-                    missing = ("The first task has not ended yet.",)
-                else:
-                    fact = ""
-                    missing = ("The first task has not been started yet.",)
+            elif step_id == "your_agent":
+                done = self.your_agent_done
+                fact = "Claude Code has an entry for this project." if done else ""
+                missing = () if done else ("No agent has an entry for this project yet.",)
                 commands = () if done else ("snodo start",)
             else:
-                done = self.what_happened_done
-                fact = "The outcome of the first task is ready." if done else ""
-                missing = () if done else ("There is no first task outcome yet.",)
+                done = self.watch_done
+                fact = "The project has a job or a task." if done else ""
+                missing = () if done else ("No job or task has been run in this project yet.",)
                 commands = () if done else ("snodo start",)
             result.append(Step(step_id, title, done, fact, tuple(missing), tuple(commands)))
         return result
@@ -439,38 +394,6 @@ class Flow:
             done=False,
         )
 
-    def start_first_task(self, project, task, home=None):
-        self.calls.append(("start", str(project), task))
-        self.words_started.append(task)
-        job_id = f"j_{len(self.words_started)}"
-        current = load_start()
-        save_start(replace(current, job=job_id))
-        self.job_running = True
-        self.first_task_done = False
-        self.what_happened_done = False
-        return StartResult(True, job_id)
-
-    def first_run_progress(self, project, job_id=None, home=None):
-        self.calls.append(("progress", str(project), job_id))
-        if not self.progress_queue:
-            raise AssertionError("no faked progress was queued")
-        item = self.progress_queue.pop(0)
-        if isinstance(item, BaseException):
-            raise item
-        if callable(item):
-            item = item(job_id)
-        if getattr(item, "ended", False):
-            self.job_running = False
-            self.first_task_done = True
-            self.what_happened_done = True
-        return item
-
-    def first_run_outcome(self, project, job_id=None, home=None, max_diff_lines=80):
-        self.calls.append(("outcome", str(project), job_id))
-        if not self.outcome_queue:
-            raise AssertionError("no faked outcome was queued")
-        return self.outcome_queue.pop(0)
-
 
 @pytest.fixture
 def flow(tmp_path, monkeypatch):
@@ -486,11 +409,17 @@ def test_register_adds_start_command():
     assert "start" in names
 
 
-def test_full_first_run_with_own_key_and_starter(flow, capsys):
+def test_full_run_from_nothing_to_handover(flow, capsys):
     starter = get_starter("dotgap")
-    flow.progress_queue.append(passed_progress(ended=True))
-    flow.outcome_queue.append(passed_outcome())
-    flow.inputs = ["", "", "sk-test-key", "1", "", "1", "", "y", "", "n"]
+    flow.found_agents = [
+        SimpleNamespace(
+            name="Claude Code",
+            has_entry=False,
+            config_path=flow.user_home / ".claude.json",
+            start_command="claude",
+        )
+    ]
+    flow.inputs = ["", "", "sk-test-key", "1", "", "1", "", "y", ""]
 
     assert start_cmd.start_command() == 0
     out = capsys.readouterr().out
@@ -516,27 +445,27 @@ def test_full_first_run_with_own_key_and_starter(flow, capsys):
     assert "tests (python -m unittest), acceptance" in out
     assert "When all agree" in out
     assert "merge into main on this computer" in out
-    assert "First task  step 5 of 6" in out
+    assert "Your agent  step 5 of 6" in out
+    assert "Connect these agents? [Y/n]: " in flow.prompts
+    assert "Claude Code" in out
+    assert "Start again: Claude Code" in out
+    assert "cd " in out and "claude" in out
     assert str(starter.first_task) in " ".join(out.split())
-    assert "Run this task? [Y/n]: " in flow.prompts
-    assert "Checks before coding" in out and "checks passed" in out
-    assert "What happened  step 6 of 6" in out
-    assert "Done on the first try" in out
-    assert "Next step:" in out
-    assert "See the change" in out
-    assert "snodo task show task_demo --diff --max-diff-lines 0" in out
-    assert "Browse the run" in out and "snodo dashboard --web" in out
-    assert "Use your own code" in out and "cd into it, then snodo start" in out
-    assert flow.words_started == [str(starter.first_task)]
+    assert "Watch it work  step 6 of 6" in out
+    assert "#/now" in out and "the work, as it happens" in out
+    assert "#/protocol" in out and "the house rules: each check, and what it does to a task" in out
+    assert flow.connect_calls == [
+        (str(flow.project_path), ["Claude Code"])
+    ]
     assert flow.trust_answers == [True]
     assert ("own_key", "anthropic", "sk-test-key", {"coder_model": "anthropic/claude", "validator_model": "anthropic/claude"}) in flow.calls
+    assert flow.serve_calls and flow.serve_calls[0]["page"] == "#/now"
+    assert [project.path for project in flow.serve_calls[0]["projects"]] == [flow.project_path]
 
 
-def test_full_first_run_with_sign_in(flow, capsys):
+def test_full_run_with_sign_in_reaches_handover(flow, capsys):
     flow.require_agreement = True
-    flow.progress_queue.append(passed_progress(ended=True))
-    flow.outcome_queue.append(passed_outcome())
-    flow.inputs = ["2", "y", "1", "", "y", "", "n"]
+    flow.inputs = ["2", "y", "1", "", "y"]
 
     assert start_cmd.start_command() == 0
     out = capsys.readouterr().out
@@ -545,8 +474,10 @@ def test_full_first_run_with_sign_in(flow, capsys):
     assert "model: shared" in out
     assert "Use the cloud config 'starter'? [y/N]: " in flow.prompts
     assert "Your config now uses the cloud config 'starter'." in out
-    assert "Done on the first try" in out
+    assert "Your agent  step 5 of 6" in out
+    assert "Watch it work  step 6 of 6" in out
     assert flow.pull_calls == [False, True]
+    assert flow.serve_calls
 
 
 def run_own_key_choice(flow, answers, capsys):
@@ -751,9 +682,7 @@ def test_missing_git_name_and_second_start_carries_on(flow, capsys):
     flow.project_missing = ()
     flow.project_commands = ()
     flow.project_done = True
-    flow.progress_queue.append(passed_progress(ended=True))
-    flow.outcome_queue.append(passed_outcome())
-    flow.inputs = ["y", "Add a test", ""]
+    flow.inputs = ["y"]
 
     assert start_cmd.start_command() == 0
     second_out = capsys.readouterr().out
@@ -780,77 +709,44 @@ def test_no_to_trust_question_writes_nothing(flow, capsys):
     assert not (flow.project_path / ".snodo").exists()
 
 
-def test_task_sent_back_once_shows_check_words_and_second_try(flow, capsys):
+def test_no_agent_found_still_reaches_watch(flow, capsys):
     flow.prepare_ready_through_models()
     flow.preselect_project("dotgap")
     flow.house_rules_done = True
-    flow.progress_queue.extend(
-        [
-            passed_progress(try_number=1, ended=False),
-            passed_progress(try_number=2, ended=True),
-        ]
-    )
-    sent_back = Outcome(
-        ended=True,
-        headline="Done on try number 2",
-        tries=(
-            TryOutcome(
-                number=1,
-                checks=(Check("acceptance", "The task misses the requested change."),),
-            ),
-            TryOutcome(number=2, checks=()),
-        ),
-        merged=True,
-        merged_into="main",
-        diff=Diff(patch="diff", stat="hello.py | 1 +", command="snodo task show task_demo --diff"),
-    )
-    flow.outcome_queue.append(sent_back)
-    flow.inputs = [""]
+    flow.found_agents = []
 
     assert start_cmd.start_command() == 0
     out = capsys.readouterr().out
 
-    assert "acceptance: The task misses the requested change." in out
-    assert "Second try" in out
-    assert out.index("acceptance: The task misses the requested change.") < out.index("Second try")
-    assert "Done on try number 2" in out
-    assert flow.words_started == [str(get_starter("dotgap").first_task)]
+    assert "No agent was found on this computer." in out
+    assert "`snodo install` connects one later." in out
+    assert "Watch it work  step 6 of 6" in out
+    assert flow.connect_calls == []
+    assert flow.serve_calls
 
 
-def test_first_try_passes_and_offers_second_task(flow, capsys):
+def test_no_to_connecting_still_reaches_watch(flow, capsys):
     flow.prepare_ready_through_models()
     flow.preselect_project("dotgap")
     flow.house_rules_done = True
-    flow.progress_queue.append(passed_progress(ended=True))
-    flow.outcome_queue.append(passed_outcome())
-    flow.inputs = ["", "n"]
-    starter = get_starter("dotgap")
+    flow.found_agents = [
+        SimpleNamespace(
+            name="Claude Code",
+            has_entry=False,
+            config_path=flow.user_home / ".claude.json",
+            start_command="claude",
+        )
+    ]
+    flow.inputs = ["n"]
 
     assert start_cmd.start_command() == 0
     out = capsys.readouterr().out
 
-    flattened = " ".join(out.split())
-    assert str(starter.second_task) in flattened
-    assert "A check may say no" in flattened
-    assert starter.second_task_against_decision in flattened
-    assert flow.words_started == [str(starter.first_task)]
-
-
-def test_ctrl_c_leaves_job_running_and_says_how_to_look_again(flow, capsys):
-    flow.prepare_ready_through_models()
-    flow.preselect_project("dotgap")
-    flow.house_rules_done = True
-    flow.progress_queue.append(KeyboardInterrupt())
-    flow.inputs = [""]
-
-    assert start_cmd.start_command() == 130
-    out = capsys.readouterr().out
-
-    assert "The task is still running." in out
-    assert "Look again: snodo start" in out
-    assert "snodo logs j_1 --watch" in out
-    assert load_start().job == "j_1"
-    assert flow.words_started == [str(get_starter("dotgap").first_task)]
+    assert "No agent was connected." in out
+    assert "`snodo install` connects one later." in out
+    assert "Watch it work  step 6 of 6" in out
+    assert flow.connect_calls == []
+    assert flow.serve_calls
 
 
 def test_again_forgets_project_and_first_task_only(flow, capsys):
@@ -933,139 +829,13 @@ def test_narrow_terminal_and_no_color(flow, monkeypatch, capsys):
     assert max(len(line) for line in out.splitlines()) <= 36
 
 
-def test_merged_first_task_then_failed_second_names_the_failure(flow, capsys):
-    flow.prepare_ready_through_models()
-    flow.preselect_project("dotgap")
-    flow.house_rules_done = True
-    flow.progress_queue.extend([passed_progress(ended=True), failed_progress()])
-    flow.outcome_queue.extend([passed_outcome(), failed_outcome()])
-    flow.inputs = ["", "", "n"]
-    starter = get_starter("dotgap")
-
-    assert start_cmd.start_command() == 0
-    out = capsys.readouterr().out
-
-    assert "Not done: HEAD did not move" in out
-    assert "snodo start --again" in out
-    tail = out[out.rindex("Not done: HEAD did not move") :]
-    assert "merged" not in tail
-    assert "every check passed at once" not in tail
-    assert flow.words_started == [str(starter.first_task), str(starter.second_task)]
-    outcome_jobs = [call[2] for call in flow.calls if call[0] == "outcome"]
-    assert outcome_jobs == ["j_1", "j_2"]
-
-
-def test_merged_second_task_shows_the_second_outcome(flow, capsys):
-    flow.prepare_ready_through_models()
-    flow.preselect_project("dotgap")
-    flow.house_rules_done = True
-    second = Outcome(
-        ended=True,
-        headline="Done on try number 2",
-        tries=(TryOutcome(number=1, checks=()),),
-        merged=True,
-        merged_into="main",
-        diff=Diff(patch="diff", stat="hello.py | 1 +", command="snodo task show task_two --diff"),
-    )
-    flow.progress_queue.extend([passed_progress(ended=True), failed_progress()])
-    flow.outcome_queue.extend([passed_outcome(), second])
-    flow.inputs = ["", ""]
-
-    assert start_cmd.start_command() == 0
-    out = capsys.readouterr().out
-
-    assert "Done on try number 2" in out
-    assert "snodo task show task_two --diff" in out
-    assert "snodo task show task_demo" not in out
-    outcome_jobs = [call[2] for call in flow.calls if call[0] == "outcome"]
-    assert outcome_jobs == ["j_1", "j_2"]
-
-
-def test_failed_first_task_tried_again_runs_the_same_task(flow, capsys):
-    flow.prepare_ready_through_models()
-    flow.preselect_project("dotgap")
-    flow.house_rules_done = True
-    flow.progress_queue.extend([failed_progress(), passed_progress(ended=True)])
-    flow.outcome_queue.extend([failed_outcome(), passed_outcome()])
-    flow.inputs = ["", "y"]
-    starter = get_starter("dotgap")
-
-    assert start_cmd.start_command() == 0
-    out = capsys.readouterr().out
-
-    assert "Not done: HEAD did not move" in out
-    assert "Done on the first try" in out
-    assert "Try again? [Y/n]: " in flow.prompts
-    assert flow.words_started == [str(starter.first_task), str(starter.first_task)]
-    outcome_jobs = [call[2] for call in flow.calls if call[0] == "outcome"]
-    assert outcome_jobs == ["j_1", "j_2"]
-
-
-def test_failed_first_task_no_ends_guide_and_names_again(flow, capsys):
-    flow.prepare_ready_through_models()
-    flow.preselect_project("dotgap")
-    flow.house_rules_done = True
-    flow.progress_queue.append(failed_progress())
-    flow.outcome_queue.append(failed_outcome())
-    flow.inputs = ["", "n"]
-
-    assert start_cmd.start_command() == 0
-    out = capsys.readouterr().out
-
-    assert "Try again? [Y/n]: " in flow.prompts
-    assert "snodo start --again" in out
-    assert "Next step:" not in out
-    assert flow.words_started == [str(get_starter("dotgap").first_task)]
-
-
-def test_no_see_the_change_when_outcome_has_no_command(flow, capsys):
-    flow.prepare_ready_through_models()
-    flow.preselect_project("dotgap")
-    flow.house_rules_done = True
-    outcome = Outcome(
-        ended=True,
-        headline="Done on the first try",
-        tries=(TryOutcome(number=1, checks=()),),
-        merged=True,
-        merged_into="main",
-        diff=None,
-    )
-    flow.progress_queue.append(passed_progress(ended=True))
-    flow.outcome_queue.append(outcome)
-    flow.inputs = ["", "n"]
-
-    assert start_cmd.start_command() == 0
-    out = capsys.readouterr().out
-
-    assert "See the change" not in out
-    assert "Browse the run" in out
-
-
-def test_no_see_the_change_when_diff_command_is_empty(flow, capsys):
-    flow.prepare_ready_through_models()
-    flow.preselect_project("dotgap")
-    flow.house_rules_done = True
-    outcome = replace(
-        passed_outcome(),
-        diff=Diff(patch="diff", stat="hello.py | 1 +", command=""),
-    )
-    flow.progress_queue.append(passed_progress(ended=True))
-    flow.outcome_queue.append(outcome)
-    flow.inputs = ["", "n"]
-
-    assert start_cmd.start_command() == 0
-    out = capsys.readouterr().out
-
-    assert "See the change" not in out
-
-
 def _remember_existing_project(flow, remembered: Path) -> None:
     flow.prepare_ready_through_models()
     flow.project_path = remembered
     flow.preselect_project("dotgap")
     flow.house_rules_done = True
-    flow.first_task_done = True
-    flow.what_happened_done = True
+    flow.your_agent_done = True
+    flow.watch_done = True
     current = load_start()
     save_start(
         replace(

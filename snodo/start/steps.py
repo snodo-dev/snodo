@@ -1,9 +1,10 @@
 """Read which getting-started steps are done and what is missing next.
 
 Everything here is read from what is really on disk: sign-in state, the user
-config and its keys, the chosen project, its protocol, the first job's state
-and the small ``start.json`` memory. Reading makes no model call, no network
-call and never refreshes a sign-in. No key, token, name or email is returned.
+config and its keys, the chosen project, its protocol, the agents' configs,
+the project's jobs and tasks, and the small ``start.json`` memory. Reading
+makes no model call, no network call and never refreshes a sign-in. No key,
+token, name or email is returned.
 """
 
 from __future__ import annotations
@@ -42,8 +43,8 @@ STEP_TITLES = (
     ("models", "Models"),
     ("project", "Project"),
     ("house_rules", "House rules"),
-    ("first_task", "First task"),
-    ("what_happened", "What happened"),
+    ("your_agent", "Your agent"),
+    ("watch", "Watch it work"),
 )
 
 
@@ -545,146 +546,107 @@ def _house_rules_step(memory: StartMemory) -> Step:
     )
 
 
-def _safe_job_id(job_id: str) -> bool:
-    return bool(job_id) and "/" not in job_id and "\\" not in job_id and job_id not in (".", "..")
-
-
-def _read_json(path: Path) -> dict[str, Any] | None:
+def _your_agent_step(memory: StartMemory) -> Step:
+    if not memory.project:
+        return Step(
+            "your_agent",
+            "Your agent",
+            False,
+            "",
+            ("Choose a project first.",),
+            ("snodo start",),
+        )
+    path = _folder(memory.project)
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
+        from snodo.start import agent_step
 
-
-def _terminal_statuses() -> set[str]:
-    try:
-        from snodo.jobs import TERMINAL_STATUSES
-
-        return set(TERMINAL_STATUSES)
+        agents = list(agent_step.find_agents(path) or [])
     except Exception:
-        return {"completed", "failed", "cancelled", "unmerged"}
-
-
-def _job_state(memory: StartMemory) -> tuple[Path, dict[str, Any] | None]:
-    if not memory.project or not memory.job or not _safe_job_id(memory.job):
-        return Path(), None
-    path = _folder(memory.project) / ".snodo" / "jobs" / memory.job / "state.json"
-    return path, _read_json(path)
-
-
-def _job_ended(state: dict[str, Any] | None) -> bool:
-    if not isinstance(state, dict):
-        return False
-    status = state.get("status")
-    if status in _terminal_statuses():
-        return True
-    return (
-        state.get("completed_at") is not None
-        and status not in ("queued", "running", None)
+        agents = []
+    connected = [
+        agent
+        for agent in agents
+        if bool(
+            getattr(agent, "has_entry", False)
+            or getattr(agent, "connected", False)
+            or getattr(agent, "is_connected", False)
+            or getattr(agent, "has_project_entry", False)
+        )
+    ]
+    if connected:
+        names = ", ".join(
+            str(getattr(agent, "name", "") or "") for agent in connected
+        ).strip(", ")
+        fact = (
+            f"{names} has an entry for this project."
+            if names
+            else "An agent has an entry for this project."
+        )
+        return Step("your_agent", "Your agent", True, fact)
+    if not agents:
+        return Step(
+            "your_agent",
+            "Your agent",
+            False,
+            "",
+            ("No agent was found on this computer.",),
+            ("snodo install",),
+        )
+    return Step(
+        "your_agent",
+        "Your agent",
+        False,
+        "",
+        ("No agent has an entry for this project yet.",),
+        ("snodo start",),
     )
 
 
-def _first_task_step(memory: StartMemory) -> Step:
+def _has_job_or_task(path: Path) -> bool:
+    for folder in ("jobs", "tasks"):
+        directory = path / ".snodo" / folder
+        try:
+            if directory.is_dir() and any(directory.iterdir()):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _watch_step(memory: StartMemory) -> Step:
     if not memory.project:
         return Step(
-            "first_task",
-            "First task",
+            "watch",
+            "Watch it work",
             False,
             "",
             ("Choose a project first.",),
             ("snodo start",),
         )
-    if not memory.job:
+    path = _folder(memory.project)
+    if not path.exists() or not path.is_dir():
         return Step(
-            "first_task",
-            "First task",
+            "watch",
+            "Watch it work",
             False,
-            "",
-            ("The first task has not been started yet.",),
+            str(path),
+            ("The project folder does not exist.",),
             ("snodo start",),
         )
-    if not _safe_job_id(memory.job):
+    if _has_job_or_task(path):
         return Step(
-            "first_task",
-            "First task",
-            False,
-            "",
-            ("The first task's job id is not valid.",),
-            ("snodo start",),
-        )
-    state_path, state = _job_state(memory)
-    if state is None:
-        return Step(
-            "first_task",
-            "First task",
-            False,
-            memory.job,
-            ("The remembered first task job was not found in this project.",),
-            ("snodo start",),
-        )
-    if not _job_ended(state):
-        return Step(
-            "first_task",
-            "First task",
-            False,
-            f"{memory.job} is still running.",
-            ("The first task has not ended yet.",),
-        )
-    return Step("first_task", "First task", True, f"{memory.job} has ended.")
-
-
-def _what_happened_step(memory: StartMemory) -> Step:
-    if not memory.project:
-        return Step(
-            "what_happened",
-            "What happened",
-            False,
-            "",
-            ("Choose a project first.",),
-            ("snodo start",),
-        )
-    if not memory.job:
-        return Step(
-            "what_happened",
-            "What happened",
-            False,
-            "",
-            ("There is no first task outcome yet.",),
-            ("snodo start",),
-        )
-    if not _safe_job_id(memory.job):
-        return Step(
-            "what_happened",
-            "What happened",
-            False,
-            "",
-            ("The first task's job id is not valid.",),
-            ("snodo start",),
-        )
-    state_path, state = _job_state(memory)
-    if state is None:
-        return Step(
-            "what_happened",
-            "What happened",
-            False,
-            "",
-            ("The first task outcome could not be read.",),
-            ("snodo start",),
-        )
-    if not _job_ended(state):
-        return Step(
-            "what_happened",
-            "What happened",
-            False,
-            "",
-            ("The first task has not ended yet.",),
+            "watch",
+            "Watch it work",
+            True,
+            "The project has a job or a task.",
         )
     return Step(
-        "what_happened",
-        "What happened",
-        True,
-        "The outcome of the first task is ready.",
+        "watch",
+        "Watch it work",
+        False,
+        "",
+        ("No job or task has been run in this project yet.",),
+        ("snodo start",),
     )
 
 
@@ -704,8 +666,8 @@ def read_steps(home: str | Path | None = None) -> list[Step]:
         _models_step(config, manager, directory, memory, signed_in),
         _project_step(memory),
         _house_rules_step(memory),
-        _first_task_step(memory),
-        _what_happened_step(memory),
+        _your_agent_step(memory),
+        _watch_step(memory),
     ]
     return steps
 

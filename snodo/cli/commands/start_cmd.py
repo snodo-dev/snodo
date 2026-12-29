@@ -2,34 +2,33 @@
 
 The command only asks and shows. What is done lives in ``snodo/start``:
 ``steps`` says where the person is, ``models_step`` handles model access and
-the model check, ``project_step`` chooses a project and writes house rules,
-and ``first_run`` starts and reads the first task.
+the model check, and ``project_step`` chooses a project and writes house
+rules. ``start_handover`` handles the last two steps: it connects the
+person's agent, gives the words to say, and opens the dashboard.
 """
 
 from __future__ import annotations
 
 import getpass
-import json
 import os
 import re
 import shutil
 import sys
 import textwrap
-import time
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import typer
 
+from snodo.cli.commands import start_handover
 from snodo.cli.json_output import emit_json, schema_name
-from snodo.start import first_run, memory, models_step, project_step, starters
+from snodo.start import memory, models_step, project_step, starters
 from snodo.start import steps as steps_module
 
 INTRO = "snodo runs on this computer. You do not need snodo cloud to use it."
 CARRY_ON = "When the above is fixed, `snodo start` carries on from there."
 DEFAULT_WIDTH = 80
-POLL_SECONDS = 0.5
 MODEL_PAGE_SIZE = 10
 MODEL_BOTH_NOTE = "One model for both works; a second model for the checks finds more."
 TURN_LIMIT_LINE = "Coder turn limit set to 30."
@@ -154,6 +153,14 @@ class _Screen:
         for physical in str(text).split("\n"):
             for wrapped in _wrap_line(physical, self.width):
                 print(_color_line(wrapped) if self.color else wrapped)
+
+    def print_raw(self, text: str = "") -> None:
+        """Print lines verbatim, without wrapping or a mark in front."""
+        if text == "":
+            print()
+            return
+        for physical in str(text).split("\n"):
+            print(physical)
 
     def prompt(self, prompt: str) -> str:
         return _ask(prompt)
@@ -309,23 +316,33 @@ def _run_interactive(screen: _Screen, steps: list[Any]) -> int:
         if step is None:
             continue
 
-        if step_id == "what_happened":
+        if step_id == "your_agent":
             _id, title, done, _fact, _missing, _commands = _step_fields(step)
-            if not done:
-                screen.print(f"› {title}  step {index} of 6")
-                _render_missing(screen, step)
-                screen.print()
-                screen.print(CARRY_ON)
-                return 1
-            show_detail = bool(completed_now or memory.load_start().job)
-            if show_detail:
-                screen.print(f"› {title}  step {index} of 6")
-                _handle_what_happened(screen, context)
-            else:
-                screen.print(_done_line(step))
+            if done:
+                if step_id not in completed_now:
+                    screen.print(_done_line(step))
+                start_handover.show_agent_text(screen, step, context)
+                continue
+            screen.print(f"› {title}  step {index} of 6")
+            start_handover.handle_your_agent(screen, step, context)
             if context.get("interrupted"):
-                return 130
+                return int(context.get("exit_code", 130))
+            current_steps = steps_module.read_steps()
+            refreshed = _find_step(current_steps, step_id)
+            if refreshed is not None and bool(refreshed.done):
+                completed_now.add(step_id)
             continue
+
+        if step_id == "watch":
+            _id, title, done, _fact, _missing, _commands = _step_fields(step)
+            if done:
+                screen.print(_done_line(step))
+            else:
+                screen.print(f"› {title}  step {index} of 6")
+            start_handover.handle_watch(screen, step, context)
+            if context.get("interrupted"):
+                return int(context.get("exit_code", 130))
+            return 0
 
         if bool(step.done):
             if step_id not in completed_now:
@@ -338,7 +355,7 @@ def _run_interactive(screen: _Screen, steps: list[Any]) -> int:
         if handler is not None:
             handler(screen, step, context)
         if context.get("interrupted"):
-            return 130
+            return int(context.get("exit_code", 130))
 
         current_steps = steps_module.read_steps()
         refreshed = _find_step(current_steps, step_id)
@@ -835,349 +852,9 @@ def _handle_house_rules(screen: _Screen, step: Any, context: dict[str, Any]) -> 
         screen.print("Nothing was written: house rules need a yes to the trust question.")
 
 
-# ---------------------------------------------------------------------------
-# Step 5: First task
-# ---------------------------------------------------------------------------
-
-
-def _job_exists(project: Any, job_id: str | None) -> bool:
-    if not project or not job_id:
-        return False
-    try:
-        job_dir = Path(str(project)).expanduser() / ".snodo" / "jobs" / str(job_id)
-        return job_dir.is_dir()
-    except Exception:
-        return False
-
-
-def _job_task_words(project: Any, job_id: Any) -> str:
-    if not project or not job_id:
-        return ""
-    try:
-        path = Path(str(project)).expanduser() / ".snodo" / "jobs" / str(job_id) / "task.json"
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError, TypeError, ValueError):
-        return ""
-    description = data.get("description") if isinstance(data, dict) else None
-    return description.strip() if isinstance(description, str) else ""
-
-
-def _same_task_words(current: Any, project: Any, job_id: Any, context: dict[str, Any]) -> str:
-    words = str(context.get("task_words") or _job_task_words(project, job_id)).strip()
-    if not words:
-        starter_id = current.starter
-        if starter_id:
-            try:
-                words = str(starters.get_starter(str(starter_id)).first_task).strip()
-            except Exception:
-                words = ""
-    return words
-
-
-def _task_words_for(screen: _Screen, current: Any) -> str | None:
-    words = ""
-    starter_id = current.starter
-    if starter_id:
-        try:
-            words = str(starters.get_starter(str(starter_id)).first_task)
-        except Exception:
-            words = ""
-    if not words:
-        screen.print("  What should the first task do?")
-        words = _ask("Task: ").strip()
-        if not words:
-            return None
-    while True:
-        screen.print(f"  {words}")
-        answer = _ask("Run this task? [Y/n]: ").strip()
-        lower = answer.lower()
-        if lower in ("", "y", "yes"):
-            return words
-        if lower in ("n", "no"):
-            return None
-        if lower in ("e", "edit"):
-            changed = _ask("Task: ").strip()
-            if changed:
-                words = changed
-            continue
-        if answer:
-            words = answer
-
-
-def _handle_first_task(screen: _Screen, step: Any, context: dict[str, Any]) -> None:
-    current = memory.load_start()
-    project = current.project
-    if not project:
-        return
-    fact = str(step.fact or "")
-    job_id = current.job
-    if job_id and ("still running" in fact or _job_exists(project, job_id)):
-        screen.print(f"  First task job {job_id} is still running.")
-        context["job_id"] = job_id
-        context["task_words"] = _same_task_words(current, project, job_id, context)
-        outcome = _wait_for_task(screen, project, str(job_id), context)
-        if outcome is not None:
-            context["outcome"] = outcome
-        return
-
-    words = _task_words_for(screen, current)
-    if not words:
-        return
-    _start_and_wait(screen, project, words, context)
-
-
-def _start_and_wait(screen: _Screen, project: Any, words: str, context: dict[str, Any]) -> Any | None:
-    try:
-        started = first_run.start_first_task(str(project), words)
-    except KeyboardInterrupt:
-        screen.print()
-        screen.print("Cancelled before the task started.")
-        context["interrupted"] = True
-        return None
-    except Exception as error:
-        screen.print(f"The first task could not be started: {error}")
-        return None
-    if not started.started:
-        reason = started.reason or "The first task could not be started."
-        screen.print(f"  {reason}")
-        return None
-    job_id = started.job_id or memory.load_start().job
-    if not job_id:
-        screen.print("  The first task was started, but its job id was not saved.")
-        return None
-    job_id = str(job_id)
-    context["job_id"] = job_id
-    context["task_words"] = words
-    context.pop("outcome", None)
-    context.pop("outcome_job_id", None)
-    screen.print(f"  Started job {job_id}")
-    outcome = _wait_for_task(screen, project, job_id, context)
-    if outcome is not None:
-        context["outcome"] = outcome
-    return outcome
-
-
-def _show_sent_back(screen: _Screen, project: Any, job_id: str, context: dict[str, Any], try_number: int) -> None:
-    outcome = context.get("outcome")
-    if outcome is None or context.get("outcome_job_id") != str(job_id) or not outcome.tries:
-        outcome = _read_outcome(screen, project, job_id, context)
-    rows = tuple(outcome.tries or ()) if outcome is not None else ()
-    row = next((item for item in rows if item.number == try_number), None)
-    if row is None:
-        return
-    for check in tuple(row.checks or ()):
-        name = str(check.name or "check")
-        said = str(check.said or "")
-        if said:
-            screen.print(f"! {name}: {said}")
-        else:
-            screen.print(f"! {name} said no")
-
-
-def _read_outcome(screen: _Screen, project: Any, job_id: str, context: dict[str, Any]) -> Any | None:
-    job_key = str(job_id)
-    cached = context.get("outcome")
-    same_job = context.get("outcome_job_id") == job_key
-    if cached is not None and same_job and cached.ended:
-        return cached
-    try:
-        outcome = first_run.first_run_outcome(str(project), job_id)
-    except Exception:
-        return cached if same_job else None
-    if outcome is not None:
-        context["outcome"] = outcome
-        context["outcome_job_id"] = job_key
-    return outcome
-
-
-def _wait_for_task(screen: _Screen, project: Any, job_id: str, context: dict[str, Any]) -> Any | None:
-    shown_finished: set[str] = set()
-    shown_try = 0
-    try:
-        while True:
-            progress = first_run.first_run_progress(str(project), job_id)
-            try_number = int(progress.try_number or 1)
-            if try_number > shown_try:
-                if shown_try >= 1:
-                    _show_sent_back(screen, project, job_id, context, shown_try)
-                    label = "Second try" if try_number == 2 else str(progress.try_label)
-                    screen.print(label)
-                shown_try = try_number
-                shown_finished = set()
-            for stage in tuple(progress.stages or ()):
-                stage_id = str(stage.id or "")
-                state = stage.state
-                if state not in (first_run.FINISHED, "finished"):
-                    continue
-                if stage_id in shown_finished:
-                    continue
-                shown_finished.add(stage_id)
-                title = str(stage.title or "")
-                fact = str(stage.fact or "")
-                screen.print(f"✓ {title}" + (f"   {fact}" if fact else ""))
-            if progress.ended:
-                break
-            time.sleep(POLL_SECONDS)
-    except KeyboardInterrupt:
-        screen.print()
-        screen.print("The task is still running.")
-        screen.print("  Look again: snodo start")
-        screen.print(f"  Or watch the log: cd {_display_path(project)} && snodo logs {job_id} --watch")
-        context["interrupted"] = True
-        return None
-    except Exception as error:
-        screen.print(f"Could not read the task's progress: {error}")
-        screen.print("  Look again: snodo start")
-        return None
-    return _read_outcome(screen, project, job_id, context)
-
-
-# ---------------------------------------------------------------------------
-# Step 6: What happened
-# ---------------------------------------------------------------------------
-
-
-def _print_checks(screen: _Screen, outcome: Any) -> bool:
-    rows = tuple(outcome.tries or ())
-    had_checks = False
-    for row in rows:
-        checks = tuple(row.checks or ())
-        if not checks:
-            continue
-        had_checks = True
-        for check in checks:
-            name = str(check.name or "check")
-            said = str(check.said or "")
-            if said:
-                screen.print(f"  ! {name}: {said}")
-            else:
-                screen.print(f"  ! {name} said no")
-    return had_checks
-
-
-def _render_what_happened_detail(screen: _Screen, outcome: Any) -> None:
-    headline = str(outcome.headline or "The first task has ended.")
-    screen.print(f"  {headline}")
-    had_checks = _print_checks(screen, outcome)
-    if outcome.merged:
-        target = outcome.merged_into
-        if target:
-            screen.print(f"  ✓ merged into {target}")
-        else:
-            screen.print("  ✓ merged")
-        if not had_checks:
-            screen.print("  ✓ every check passed at once")
-    else:
-        reason = str(outcome.reason or "")
-        if reason and reason not in headline:
-            screen.print(f"  ! {reason}")
-        elif not had_checks:
-            screen.print("  ! The work was not delivered.")
-
-
-def _maybe_offer_second_task(screen: _Screen, context: dict[str, Any], outcome: Any) -> Any:
-    if context.get("offered_second"):
-        return outcome
-    if not outcome.merged:
-        return outcome
-    rows = tuple(outcome.tries or ())
-    if len(rows) > 1:
-        return outcome
-    if any(tuple(row.checks or ()) for row in rows):
-        return outcome
-    current = memory.load_start()
-    starter_id = current.starter
-    if not starter_id:
-        return outcome
-    try:
-        starter = starters.get_starter(str(starter_id))
-    except Exception:
-        return outcome
-    second = starter.second_task
-    if not second:
-        return outcome
-    decision = second.against_decision or starter.second_task_decision
-    context["offered_second"] = True
-    screen.print()
-    screen.print("  Every check passed at once. Try a second task:")
-    screen.print(f"    {second}")
-    if decision:
-        screen.print(f"  A check may say no, because this task goes against {decision}.")
-    answer = _ask("Run this task? [Y/n]: ").strip().lower()
-    if answer not in ("", "y", "yes"):
-        return outcome
-    project = current.project
-    if not project:
-        return outcome
-    second_outcome = _start_and_wait(screen, project, str(second), context)
-    return second_outcome if second_outcome is not None else outcome
-
-
-def _ask_retry(screen: _Screen, context: dict[str, Any], current: Any, project: Any, job_id: Any) -> str | None:
-    words = _same_task_words(current, project, job_id, context)
-    screen.print("  Try again, or type another task.")
-    answer = _ask("Try again? [Y/n]: ").strip()
-    lower = answer.lower()
-    if lower in ("n", "no"):
-        return None
-    if lower in ("", "y", "yes"):
-        if not words:
-            screen.print("  What should the task do?")
-            return _ask("Task: ").strip() or None
-        return words
-    return answer
-
-
-def _handle_what_happened(screen: _Screen, context: dict[str, Any]) -> None:
-    current = memory.load_start()
-    project = current.project
-    job_id = context.get("job_id") or current.job
-    if not project or not job_id:
-        screen.print("  There is no first task outcome yet.")
-        return
-    outcome = _read_outcome(screen, project, str(job_id), context)
-    if outcome is None:
-        screen.print("  The first task outcome could not be read.")
-        return
-    _render_what_happened_detail(screen, outcome)
-    offered = _maybe_offer_second_task(screen, context, outcome)
-    if context.get("interrupted"):
-        return
-    if offered is not outcome and offered is not None:
-        screen.print()
-        _render_what_happened_detail(screen, offered)
-        outcome = offered
-
-    while _is_interactive() and not outcome.merged:
-        current = memory.load_start()
-        project = current.project or project
-        job_id = context.get("job_id") or current.job or job_id
-        words = _ask_retry(screen, context, current, project, job_id)
-        if words is None:
-            screen.print("  To choose another project or task: snodo start --again")
-            return
-        new_outcome = _start_and_wait(screen, project, words, context)
-        if context.get("interrupted"):
-            return
-        if new_outcome is None:
-            break
-        screen.print()
-        _render_what_happened_detail(screen, new_outcome)
-        outcome = new_outcome
-
-    screen.print("Next step:")
-    diff = outcome.diff
-    see_change = str(diff.command or "") if diff is not None else ""
-    if see_change:
-        screen.print(f"  {'See the change':<19}{see_change}")
-    screen.print(f"  {'Browse the run':<19}snodo dashboard --web")
-    screen.print(f"  {'Use your own code':<19}cd into it, then snodo start")
-
-
 _HANDLERS = {
     "model_access": _handle_model_access,
     "models": _handle_models,
     "project": _handle_project,
     "house_rules": _handle_house_rules,
-    "first_task": _handle_first_task,
 }

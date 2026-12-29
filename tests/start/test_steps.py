@@ -143,8 +143,8 @@ def test_empty_computer(env):
         "models",
         "project",
         "house_rules",
-        "first_task",
-        "what_happened",
+        "your_agent",
+        "watch",
     ]
     assert not any(item.done for item in steps)
     assert step(steps, "model_access").missing
@@ -264,34 +264,56 @@ def test_local_setup_is_still_enough_without_a_trust_answer(env):
     assert rules.fact == str(repo / ".snodo" / "protocol.yml")
 
 
-def test_running_first_task_then_ended(env):
+def write_agent_entry(user_home, project):
+    (user_home / ".claude").mkdir(exist_ok=True)
+    data = {
+        "mcpServers": {
+            "snodo-project-producer": {
+                "command": "snodo",
+                "args": [
+                    "serve",
+                    "--protocol",
+                    str(project / ".snodo" / "protocol.yml"),
+                    "--mode",
+                    "producer",
+                ],
+            }
+        }
+    }
+    (user_home / ".claude.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_your_agent_is_done_when_an_agent_has_an_entry(env):
     repo = make_repo(env.parent / "project")
-    write_config(env)
     write_house_rules(repo)
-    save_start(
-        StartMemory(
-            project=str(repo),
-            job="j_abc123",
-            models_checked_at=time.time(),
-            models_fingerprint=config_fingerprint(),
-        )
-    )
-    write_job_state(repo, "j_abc123", {"status": "running", "completed_at": None})
+    save_start(StartMemory(project=str(repo)))
 
-    running = read_steps()
-    assert [item.done for item in running] == [True, True, True, True, False, False]
-    assert next_step(running).id == "first_task"
-    assert any("not ended" in sentence for sentence in step(running, "first_task").missing)
+    before = step(read_steps(), "your_agent")
+    assert before.done is False
+    assert any("agent" in sentence for sentence in before.missing)
 
-    write_job_state(
-        repo,
-        "j_abc123",
-        {"status": "completed", "exit_code": 0, "completed_at": time.time()},
-    )
-    ended = read_steps()
-    assert all(item.done for item in ended)
-    assert next_step(ended) is None
-    assert "j_abc123" in step(ended, "first_task").fact
+    write_agent_entry(env.parent / "user-home", repo)
+    after = step(read_steps(), "your_agent")
+    assert after.done is True
+    assert "Claude Code" in after.fact
+
+
+def test_watch_is_done_when_the_project_has_a_job_or_a_task(env):
+    repo = make_repo(env.parent / "project")
+    write_house_rules(repo)
+    save_start(StartMemory(project=str(repo)))
+
+    assert step(read_steps(), "watch").done is False
+    write_job_state(repo, "j_abc123", {"status": "running"})
+    assert step(read_steps(), "watch").done is True
+
+    other = make_repo(env.parent / "other")
+    write_house_rules(other)
+    task_dir = other / ".snodo" / "tasks" / "task_demo"
+    task_dir.mkdir(parents=True)
+    (task_dir / "state.json").write_text('{"status": "completed"}', encoding="utf-8")
+    save_start(StartMemory(project=str(other)))
+    assert step(read_steps(), "watch").done is True
 
 
 def test_broken_start_json_reads_as_empty(env):
@@ -302,7 +324,8 @@ def test_broken_start_json_reads_as_empty(env):
     steps = read_steps()
     assert step(steps, "project").done is False
     assert step(steps, "models").done is False
-    assert step(steps, "first_task").done is False
+    assert step(steps, "your_agent").done is False
+    assert step(steps, "watch").done is False
 
 
 def test_no_secret_appears_in_result_or_start_json(env):
