@@ -8,9 +8,11 @@ or puts one in a result or an error line.
 
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -35,6 +37,30 @@ SHARED_ROLES_LINE = (
 
 _DEFAULT_PROBE_TIMEOUT = free_models.PROBE_TIMEOUT_SECONDS
 PROBE_TIMEOUT_SECONDS = _DEFAULT_PROBE_TIMEOUT
+
+
+class _CatalogWarningFilter(logging.Filter):
+    """Keep the models.dev catalog fetch warning off the first-step screen."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+        except Exception:
+            message = str(record.msg)
+        return "models.dev" not in message
+
+
+@contextmanager
+def _quiet_catalog_log():
+    """Hide the public catalog fetch warning while the first step is shown."""
+    logger = logging.getLogger("snodo.infrastructure.model_catalog")
+    catalog_filter = _CatalogWarningFilter()
+    logger.addFilter(catalog_filter)
+    try:
+        yield
+    finally:
+        logger.removeFilter(catalog_filter)
+
 
 _PROBE_TOOL = {
     "type": "function",
@@ -368,9 +394,10 @@ def _choose_model(
     question: str,
     default: str | None = None,
     typed_ok: bool = False,
-) -> str:
+) -> str | None:
     ordered = sorted(choices, key=_choice_sort_key)
     visible = list(ordered)
+    empty_answers = 0
     while True:
         if visible:
             _show_model_choices(screen, visible)
@@ -383,6 +410,9 @@ def _choose_model(
         else:
             answer = ask(f"{question}: ").strip()
             if not answer:
+                empty_answers += 1
+                if empty_answers >= 2:
+                    return None
                 screen.print("Type a number or a model name.")
                 continue
         if ordered and answer.isdigit():
@@ -441,7 +471,7 @@ def _choose_role_models(
     coder = _choose_model(
         screen, choices, ask=ask, question="Model that writes the code", typed_ok=True,
     )
-    if not coder:
+    if coder is None:
         return None
     validator = _choose_model(
         screen,
@@ -451,6 +481,8 @@ def _choose_role_models(
         default=coder,
         typed_ok=True,
     )
+    if validator is None:
+        return None
     return coder, validator
 
 
@@ -482,7 +514,7 @@ def own_key_flow(screen: Any, *, ask: Callable[[str], str], read_secret: Callabl
             screen.print(_hide_key(message, key))
     chosen = _choose_role_models(screen, choices, ask=ask)
     if chosen is None:
-        return False
+        return "back"
     coder, validator = chosen
     try:
         applied = models_step.use_own_key(
@@ -544,14 +576,33 @@ def _choose_free_model(
     question: str,
     default: str | None = None,
     show_left_out: bool = True,
-) -> str:
+) -> str | None:
     if show_left_out:
         ordered = _show_offerable_choices(screen, choices)
+        if not ordered and choices:
+            short_names = _short_models(provider, choices)
+            if short_names:
+                ordered = [
+                    models_step.ModelChoice(
+                        id=name,
+                        model=name,
+                        name=name,
+                        provider=provider,
+                        tools=True,
+                    )
+                    for name in short_names
+                ]
+                _show_model_choices(screen, ordered)
+                if default is None:
+                    default = short_names[0]
+            else:
+                screen.print(f"  For example: {_choice_name(choices[0])}")
     else:
         ordered = sorted(choices, key=_choice_sort_key)
         if ordered:
             _show_model_choices(screen, ordered)
     visible = list(ordered)
+    empty_answers = 0
     while True:
         if default:
             answer = ask(f"{question} [{default}]: ").strip()
@@ -560,6 +611,9 @@ def _choose_free_model(
         else:
             answer = ask(f"{question}: ").strip()
             if not answer:
+                empty_answers += 1
+                if empty_answers >= 2:
+                    return None
                 if visible:
                     screen.print("Type a number or a model name.")
                 else:
@@ -643,6 +697,16 @@ def _save_free_model(
     return True
 
 
+def _refusal_sentence(provider: str) -> str:
+    entry = free_models.get_provider(provider)
+    if entry is not None and entry.key_url:
+        return (
+            "The provider refused the key; get another key at "
+            f"{entry.key_url}."
+        )
+    return "The provider refused the key; get another key."
+
+
 def _failure_choice(
     screen: Any,
     provider: str,
@@ -650,10 +714,31 @@ def _failure_choice(
     fastest: str | None,
     *,
     ask: Callable[[str], str],
+    refused: bool = False,
 ) -> tuple[str, Any] | str:
     other = "openrouter" if provider == "nvidia" else "nvidia"
     other_entry = free_models.get_provider(other)
     other_label = other_entry.label if other_entry else other
+    if refused:
+        screen.print("  1. Use another API key")
+        screen.print(f"  2. Use {other_label} instead (the other provider)")
+        while True:
+            answer = ask("Choose [1]: ").strip()
+            lower = answer.lower()
+            if not answer or lower in (
+                "1",
+                "key",
+                "another key",
+                "another api key",
+                "api key",
+            ):
+                return "another_key"
+            if (
+                lower in ("2", "other", "other provider", other, other_label.lower())
+                or (other in lower and "use" in lower)
+            ):
+                return ("switch", other)
+            screen.print("Choose 1-2.")
     while True:
         screen.print("  1. Choose another model")
         screen.print(f"  2. Use {other_label} instead (the other provider)")
@@ -674,6 +759,8 @@ def _failure_choice(
                 ask=ask,
                 question="Model for all roles",
             )
+            if model is None:
+                continue
             return ("model", model)
         if lower in ("1", "model", "another model", "choose another model"):
             model = _choose_free_model(
@@ -683,6 +770,8 @@ def _failure_choice(
                 ask=ask,
                 question="Model for all roles",
             )
+            if model is None:
+                continue
             return ("model", model)
         if (
             lower in ("2", "other", "other provider", other, other_label.lower())
@@ -705,6 +794,7 @@ def _probe_and_choose(
     candidates: list[str],
     *,
     ask: Callable[[str], str],
+    on_refused: Callable[[], None] | None = None,
 ) -> tuple[str, Any] | str:
     attempts: list[ProbeResult] = []
     chosen: ProbeResult | None = None
@@ -722,6 +812,8 @@ def _probe_and_choose(
         screen.print(f"  {model}: {result.reason}")
         if result.refused_key:
             refused = True
+            if on_refused is not None:
+                on_refused()
             break
     if chosen is not None:
         model = _choose_free_model(
@@ -733,14 +825,20 @@ def _probe_and_choose(
             default=chosen.model,
             show_left_out=bool(choices),
         )
+        if model is None:
+            return "back"
         return ("model", model)
 
     timeout = _probe_timeout()
-    screen.print(
-        f"  No model answered within {_seconds_text(timeout)} seconds."
-    )
+    if any(item.timed_out for item in attempts):
+        screen.print(
+            f"  No model answered within {_seconds_text(timeout)} seconds."
+        )
     if refused:
-        screen.print("  The provider refused the key.")
+        screen.print(f"  {_refusal_sentence(provider)}")
+        return _failure_choice(
+            screen, provider, choices, None, ask=ask, refused=True,
+        )
     slow = [
         item for item in attempts
         if item.got_answer and item.seconds is not None
@@ -756,6 +854,46 @@ def _probe_and_choose(
     )
 
 
+_KEY_FIELDS = ("api_key", "api_key_ref", "api_key_env")
+
+
+def _key_snapshot(provider: str) -> dict[str, Any]:
+    """Return the provider's key fields as they were before this step."""
+    try:
+        from snodo.config import ConfigManager
+
+        config = ConfigManager().load()
+    except Exception:
+        return {}
+    providers = config.get("providers") if isinstance(config, dict) else None
+    entry = providers.get(provider) if isinstance(providers, dict) else None
+    if not isinstance(entry, dict):
+        return {}
+    return {
+        field: entry[field] for field in _KEY_FIELDS if field in entry
+    }
+
+
+def _restore_key(provider: str, snapshot: dict[str, Any]) -> None:
+    """Put a provider's key fields back after a refused key is left behind."""
+    try:
+        from snodo.config import ConfigManager
+
+        manager = ConfigManager()
+        manager.remove_key(provider)
+        for field in _KEY_FIELDS:
+            if field in snapshot:
+                manager.set_value(("providers", provider, field), snapshot[field])
+        if "api_key_env" not in snapshot:
+            manager.remove_value(("providers", provider, "api_key_env"))
+        providers = manager.load().get("providers")
+        entry = providers.get(provider) if isinstance(providers, dict) else None
+        if isinstance(entry, dict) and not entry:
+            manager.remove_value(("providers", provider))
+    except Exception:
+        return
+
+
 def free_models_flow(
     screen: Any,
     *,
@@ -763,80 +901,103 @@ def free_models_flow(
     read_secret: Callable[[str], str],
     provider: str | None = None,
 ) -> str | bool:
-    if provider is None:
-        provider = _choose_free_provider(screen, ask)
-    while True:
-        entry = free_models.get_provider(provider)
-        if entry is None:
-            screen.print("No free provider is available to choose from.")
-            return False
-        name = entry.name
-        screen.print(f"  {entry.label}")
-        screen.print(f"  Get a free key at {entry.key_url}")
-        screen.print(f"  {entry.limits}")
-        key = read_secret(f"API key for {name}: ")
-        if not isinstance(key, str) or not key.strip():
-            return "back"
-        key = key.strip()
+    with _quiet_catalog_log():
+        if provider is None:
+            provider = _choose_free_provider(screen, ask)
+        snapshots: dict[str, dict[str, Any]] = {}
+        refused: set[str] = set()
+        working: set[str] = set()
         try:
-            stored = models_step.use_own_key(name, key)
-        except Exception as error:
-            screen.print(f"The key could not be stored: {_hide_key(error, key)}")
-            return False
-        if not stored.ok:
-            message = stored.message or "The key could not be stored."
-            screen.print(_hide_key(message, key))
-            return False
-        initial_turn_set = bool(stored.max_tool_turns_set)
+            while True:
+                entry = free_models.get_provider(provider)
+                if entry is None:
+                    screen.print("No free provider is available to choose from.")
+                    return False
+                name = entry.name
+                screen.print(f"  {entry.label}")
+                screen.print(f"  Get a free key at {entry.key_url}")
+                screen.print(f"  {entry.limits}")
+                key = read_secret(f"API key for {name}: ")
+                if not isinstance(key, str) or not key.strip():
+                    return "back"
+                key = key.strip()
+                if name not in snapshots:
+                    snapshots[name] = _key_snapshot(name)
+                try:
+                    stored = models_step.use_own_key(name, key)
+                except Exception as error:
+                    screen.print(
+                        f"The key could not be stored: {_hide_key(error, key)}"
+                    )
+                    return False
+                if not stored.ok:
+                    message = stored.message or "The key could not be stored."
+                    screen.print(_hide_key(message, key))
+                    return False
+                initial_turn_set = bool(stored.max_tool_turns_set)
 
-        choices = tuple(stored.listed_models or stored.models or ())
-        if not choices:
-            screen.print(f"  The {entry.label} model list could not be read.")
-            if entry.short_list:
-                candidates: list[str] | None = [
-                    free_models.fallback_model(name) or ""
-                ]
-                choices = ()
-            else:
-                model = _choose_free_model(
+                choices = tuple(stored.listed_models or stored.models or ())
+                if not choices:
+                    screen.print(f"  The {entry.label} model list could not be read.")
+                    if entry.short_list:
+                        candidates: list[str] | None = [
+                            free_models.fallback_model(name) or ""
+                        ]
+                        choices = ()
+                    else:
+                        model = _choose_free_model(
+                            screen,
+                            (),
+                            provider=name,
+                            ask=ask,
+                            question="Model for all roles",
+                            show_left_out=False,
+                        )
+                        if model is None:
+                            return "back"
+                        if _save_free_model(
+                            screen, name, key, model,
+                            turn_limit_set=initial_turn_set,
+                        ):
+                            working.add(name)
+                            return True
+                        return False
+                else:
+                    candidates = _short_models(name, choices)
+                    if not candidates:
+                        candidates = []
+
+                outcome = _probe_and_choose(
                     screen,
-                    (),
-                    provider=name,
+                    name,
+                    key,
+                    choices,
+                    list(candidates or ()),
                     ask=ask,
-                    question="Model for all roles",
-                    show_left_out=False,
+                    on_refused=lambda name=name: refused.add(name),
                 )
-                if _save_free_model(
-                    screen, name, key, model,
-                    turn_limit_set=initial_turn_set,
-                ):
-                    return True
+                if isinstance(outcome, tuple):
+                    kind, value = outcome
+                    if kind == "model":
+                        if _save_free_model(
+                            screen, name, key, str(value),
+                            turn_limit_set=initial_turn_set,
+                        ):
+                            working.add(name)
+                            return True
+                        return False
+                    if kind == "switch":
+                        provider = str(value)
+                        continue
+                if outcome == "another_key":
+                    continue
+                if outcome == "back":
+                    return "back"
                 return False
-        else:
-            candidates = _short_models(name, choices)
-            if not candidates:
-                candidates = []
-
-        outcome = _probe_and_choose(
-            screen, name, key, choices, list(candidates or ()), ask=ask,
-        )
-        if isinstance(outcome, tuple):
-            kind, value = outcome
-            if kind == "model":
-                if _save_free_model(
-                    screen, name, key, str(value),
-                    turn_limit_set=initial_turn_set,
-                ):
-                    return True
-                return False
-            if kind == "switch":
-                provider = str(value)
-                continue
-        if outcome == "another_key":
-            continue
-        if outcome == "back":
-            return "back"
-        return False
+        finally:
+            for name in list(refused):
+                if name not in working and name in snapshots:
+                    _restore_key(name, snapshots[name])
 
 
 def handle_model_access(
@@ -846,22 +1007,23 @@ def handle_model_access(
     read_secret: Callable[[str], str],
 ) -> None:
     """Ask how models get access, then run the chosen way to the end."""
-    while True:
-        screen.print(f"  1. {free_models.FREE_MODELS_CHOICE}")
-        screen.print(f"  2. {free_models.OTHER_PROVIDER_CHOICE}")
-        answer = ask("Choose [1]: ").strip()
-        if answer in ("", "1"):
-            outcome = free_models_flow(
-                screen, ask=ask, read_secret=read_secret,
-            )
-            if outcome == "back":
-                screen.print()
-                continue
-            return
-        if answer == "2":
-            outcome = own_key_flow(screen, ask=ask, read_secret=read_secret)
-            if outcome == "back":
-                screen.print()
-                continue
-            return
-        screen.print("Choose 1 or 2.")
+    with _quiet_catalog_log():
+        while True:
+            screen.print(f"  1. {free_models.FREE_MODELS_CHOICE}")
+            screen.print(f"  2. {free_models.OTHER_PROVIDER_CHOICE}")
+            answer = ask("Choose [1]: ").strip()
+            if answer in ("", "1"):
+                outcome = free_models_flow(
+                    screen, ask=ask, read_secret=read_secret,
+                )
+                if outcome == "back":
+                    screen.print()
+                    continue
+                return
+            if answer == "2":
+                outcome = own_key_flow(screen, ask=ask, read_secret=read_secret)
+                if outcome == "back":
+                    screen.print()
+                    continue
+                return
+            screen.print("Choose 1 or 2.")
