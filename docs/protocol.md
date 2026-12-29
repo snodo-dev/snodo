@@ -339,7 +339,7 @@ The recovery depth cap controls how deep the engine recurses when spawning subta
 
 ---
 
-## `Mode` — operational stages
+## `Mode`: operational stages
 
 Each mode defines what tools are available, which validators run, and what happens when work is complete. The engine runs single-mode per invocation; cross-mode handoffs are explicit user actions.
 
