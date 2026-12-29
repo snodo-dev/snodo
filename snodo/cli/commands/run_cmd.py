@@ -335,6 +335,13 @@ def _run_command(args) -> int:
         return _run_fixture(args)
 
     project_root = require_project_root()
+    try:
+        from snodo.infrastructure.signing_keys import ensure_keypair
+        if ensure_keypair():
+            print("New signing keys were created for this machine.", file=sys.stderr)
+    except Exception as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
     # The retry spec flags are only meaningful for a retry, and two of the three
     # ways to say something about a spec cannot be combined. Refuse before any
     # session, worktree or job is created rather than silently dropping intent.

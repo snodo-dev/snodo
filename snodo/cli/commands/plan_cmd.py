@@ -873,6 +873,13 @@ def _plan_run(args) -> int:
     previous_base = os.environ.get(BASE_BRANCH_ENV)
     try:
         project_root = require_project_root()
+        try:
+            from snodo.infrastructure.signing_keys import ensure_keypair
+            if ensure_keypair():
+                print("New signing keys were created for this machine.", file=sys.stderr)
+        except Exception as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
         print(pin_launch_base(project_root, args))
         return _run_plan(args)
     except (GitError, LaunchBaseError) as e:

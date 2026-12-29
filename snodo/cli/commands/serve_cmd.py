@@ -196,6 +196,16 @@ def serve_command(args) -> int:
               "Use 'snodo serve --mcp-uninstall' instead.", file=sys.stderr)
         return _handle_uninstall(args, protocol, protocol_path)
 
+    project_root = Path(_derive_project_root(args.protocol))
+    if (project_root / ".snodo").is_dir():
+        try:
+            from snodo.infrastructure.signing_keys import ensure_keypair
+            if ensure_keypair():
+                print("New signing keys were created for this machine.", file=sys.stderr)
+        except Exception as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+
     if getattr(args, "tunnel", False):
         return _run_tunnel(args, protocol, protocol_path)
 

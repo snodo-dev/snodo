@@ -211,6 +211,13 @@ def _queue_run(
     from snodo.infrastructure.queue_store import QueueError, QueueStore
 
     project_root = Path(require_project_root())
+    try:
+        from snodo.infrastructure.signing_keys import ensure_keypair
+        if ensure_keypair():
+            print("New signing keys were created for this machine.", file=sys.stderr)
+    except Exception as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
     protocol_obj = load_protocol(Path(protocol))
     if not protocol_obj:
         return 1
