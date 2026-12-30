@@ -20,6 +20,76 @@ _logger = logging.getLogger(__name__)
 _TASK_PLAN_KEYS = ("plan_name", "task_plan", "plan")
 _RECORDED_BASE_KEYS = ("base_branch", "base")
 
+_IGNORED_REPORT_LIMIT = 5
+_IGNORED_STATUS_TIMEOUT_SECONDS = 0.75
+_ROUTINE_IGNORED_DIR_NAMES = frozenset({
+    ".venv", "venv", "virtualenv", ".virtualenv", "env", ".env",
+    "node_modules",
+    "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+    ".pytype", ".pyre", ".cache", ".tox", ".nox", ".hypothesis",
+    ".ipynb_checkpoints", ".eggs", "htmlcov", ".nyc_output",
+    ".parcel-cache", ".next", ".nuxt", ".svelte-kit", ".turbo",
+    ".angular", ".dart_tool", ".pub-cache", ".gradle", ".terraform",
+    ".snodo",
+})
+
+
+def _is_routine_ignored_entry(entry):
+    """Return whether an ignored path is an ordinary project/tool folder."""
+    is_directory = entry.endswith("/")
+    parts = [part for part in entry.rstrip("/").split("/") if part]
+    if not parts:
+        return False
+    checked = parts if is_directory else parts[:-1]
+    for part in checked:
+        if part in _ROUTINE_IGNORED_DIR_NAMES or part.endswith(".egg-info"):
+            return True
+    name = parts[-1]
+    if is_directory:
+        return name.endswith(".egg-info")
+    return name in {".DS_Store", "Thumbs.db"}
+
+
+def _ignored_workspace_entries(path):
+    """List ignored files and folders in *path*, or ``[]`` when git cannot tell."""
+    from snodo.tools.git import open_repo
+
+    try:
+        with open_repo(str(path), search_parent_directories=False) as repo:
+            raw = repo.git.status(
+                "--porcelain",
+                "-z",
+                "--ignored=matching",
+                "--untracked-files=normal",
+                kill_after_timeout=_IGNORED_STATUS_TIMEOUT_SECONDS,
+            )
+    except Exception as exc:
+        _logger.debug("Could not list ignored workspace files in %s: %s", path, exc)
+        return []
+    entries = []
+    for record in raw.split("\0"):
+        if not record.startswith("!! "):
+            continue
+        entry = record[3:]
+        if entry and not _is_routine_ignored_entry(entry):
+            entries.append(entry)
+    return sorted(dict.fromkeys(entries))
+
+
+def _print_ignored_workspace_notice(path):
+    entries = _ignored_workspace_entries(path)
+    if not entries:
+        return
+    shown = entries[:_IGNORED_REPORT_LIMIT]
+    remaining = len(entries) - len(shown)
+    listing = ", ".join(shown)
+    if remaining:
+        listing += f" and {remaining} more"
+    print(
+        "  Workspace has git-ignored files or folders from an earlier attempt: "
+        f"{listing}. A fresh workspace has none of them."
+    )
+
 
 def _read_json_dict(path):
     try:
@@ -369,6 +439,7 @@ def setup_attempt(project_root, task_id, spec, *, fresh_start=False, **kwargs):
                     f"  Merged {count} commit{'s' if count != 1 else ''} "
                     f"from {merged_ref} into {branch}"
                 )
+            _print_ignored_workspace_notice(existing)
         path = worktree.setup_for_task(project_root, task_id, spec, **kwargs)
         if task is not None:
             record_origin(
