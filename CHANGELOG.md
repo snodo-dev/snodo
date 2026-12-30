@@ -9,6 +9,11 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The six getting-started steps can be done in the browser too, with `snodo start --web`; a person can change between terminal and browser at any step, and an API key is typed in the terminal only. Fixes #2533, #2534, #2535, #2537, #2538, #2539, #2540, #2541, #2542, #2543, #2544, #2545, #2546, #2547, #2548, #2549, #2550, #2551, #2552, #2553.
+- `snodo dashboard --web` opens on a computer that has no snodo project yet. Fixes #2536.
+
 ### Fixed
 
 - Finished tasks no longer show as running on the Now page of snodo cloud, and old records are corrected by themselves. Fixes #2528, #2529, #2530, #2531, #2532.
