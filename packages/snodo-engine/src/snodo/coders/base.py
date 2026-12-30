@@ -9,6 +9,7 @@ directly (opencode and similar) instead of through WorkspaceMCP.
 
 import json
 import logging
+import os
 import re
 import time
 from abc import ABC, abstractmethod
@@ -223,6 +224,27 @@ class InPlaceCoderAdapter(Coder, ABC):
         """The granted containment boundary (workspace or task worktree) for in-place execution."""
         return self._workspace
 
+    @staticmethod
+    def _context_value(spec: Optional[TaskSpec], key: str) -> str:
+        context = spec.project_context if spec and spec.project_context else {}
+        if not isinstance(context, dict):
+            return ""
+        value = context.get(key, "")
+        return value if isinstance(value, str) else ""
+
+    def _job_id_for(self, spec: Optional[TaskSpec]) -> str:
+        """Resolve the background job id the same way for tracking and usage.
+
+        The task context is the explicit source when present; otherwise
+        SNODO_JOB_ID is the source the subprocess report directory and the
+        usage tracker already use. Neither means there is no background job.
+        """
+        job_id = self._context_value(spec, "job_id")
+        if job_id:
+            return job_id
+        env_job_id = os.environ.get("SNODO_JOB_ID", "")
+        return env_job_id if isinstance(env_job_id, str) else ""
+
     def _inflight_call(self, spec: TaskSpec):
         """Context manager that records this run in the job's in-flight store.
 
@@ -233,22 +255,41 @@ class InPlaceCoderAdapter(Coder, ABC):
         from contextlib import nullcontext
         from snodo.infrastructure.inflight_calls import job_dir_for, track_call
 
+        job_id = ""
         try:
-            context = spec.project_context if spec and spec.project_context else {}
-            job_dir = job_dir_for(context.get("job_id", ""))
+            job_id = self._job_id_for(spec)
+            if not job_id:
+                return nullcontext()
+            job_dir = job_dir_for(job_id)
             if job_dir is None:
+                _logger.debug(
+                    "In-flight coder call not recorded for job %s: job folder not found",
+                    job_id,
+                )
                 return nullcontext()
             snodo_dir = (self._workspace / ".snodo").resolve()
             resolved = job_dir.resolve()
             if resolved == snodo_dir or snodo_dir in resolved.parents:
+                _logger.debug(
+                    "In-flight coder call not recorded for job %s: "
+                    "job folder lies inside workspace .snodo",
+                    job_id,
+                )
                 return nullcontext()
             return track_call(
                 job_dir,
                 "coder",
                 getattr(self, "model", "") or "",
-                context.get("task_id", ""),
+                self._context_value(spec, "task_id"),
             )
-        except Exception:
+        except Exception as exc:
+            if job_id:
+                _logger.debug(
+                    "In-flight coder call not recorded for job %s: %s: %s",
+                    job_id,
+                    type(exc).__name__,
+                    str(exc).replace("\n", " "),
+                )
             return nullcontext()
 
     def implement(self, spec: TaskSpec) -> CodeArtifact:
@@ -275,13 +316,12 @@ class InPlaceCoderAdapter(Coder, ABC):
             if coder_name:
                 try:
                     from snodo.infrastructure.usage_tracker import record_inplace_coder_run
-                    context = spec.project_context if spec and spec.project_context else {}
                     record_inplace_coder_run(
                         coder=coder_name,
                         model=getattr(self, "model", "") or "",
                         duration_ms=duration_ms,
-                        job_id=context.get("job_id", ""),
-                        task_id=context.get("task_id", ""),
+                        job_id=self._job_id_for(spec),
+                        task_id=self._context_value(spec, "task_id"),
                         timed_out=type(exc).__name__ in {"TimeoutExpired", "CoderTimeoutError"},
                         timeout_seconds=getattr(exc, "timeout_seconds", None),
                         outcome="error",
@@ -347,8 +387,8 @@ class InPlaceCoderAdapter(Coder, ABC):
         try:
             if coder_name:
                 from snodo.infrastructure.usage_tracker import record_inplace_coder_run
-                job_id = spec.project_context.get("job_id", "") if spec and spec.project_context else ""
-                task_id = spec.project_context.get("task_id", "") if spec and spec.project_context else ""
+                job_id = self._job_id_for(spec)
+                task_id = self._context_value(spec, "task_id")
                 record_inplace_coder_run(
                     coder=coder_name,
                     model=model_str,
