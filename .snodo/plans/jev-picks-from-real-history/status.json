@@ -19,7 +19,7 @@
       "spec_hash": "4631783bbbfdafcf"
     },
     "3.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "f328f5e7fec003b1"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/jev-picks-from-real-history/integration",
-    "base_sha": "62c639e7e82f200e6f5abb41052fff8c3591a911",
+    "base_sha": "49902cf1163b4172ea890caefa832447ddd138ec",
     "base_branch": "main"
   }
 }
