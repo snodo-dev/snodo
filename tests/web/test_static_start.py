@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -19,6 +20,15 @@ SOURCES = [
     STATIC / "start-agent.js",
     SCRIPT,
 ]
+
+STEP_TITLES = (
+    ("model_access", "Model access"),
+    ("models", "Models"),
+    ("project", "Project"),
+    ("house_rules", "House rules"),
+    ("your_agent", "Your agent"),
+    ("watch", "Watch it work"),
+)
 
 
 NODE_PRELUDE = r"""
@@ -155,6 +165,11 @@ const currentStepTitle = (root) => {
     node.attrs['aria-current'] === 'step');
   return button ? text(find(button, (n) => hasClass(n, 'start-step-label'))) : null;
 };
+const highlightedStepButtons = (root) =>
+  findAll(root, (node) =>
+    node.tagName === 'button' &&
+    hasClass(node, 'start-step') &&
+    (hasClass(node, 'start-step-current') || node.attrs['aria-current'] === 'step'));
 const lastPendingTimer = () => {
   for (let index = timers.length - 1; index >= 0; index -= 1) {
     if (!timers[index].cleared) return timers[index];
@@ -305,34 +320,33 @@ def _node(body: str) -> None:
 
 
 def test_start_view_chooses_each_of_the_six_steps_from_data() -> None:
-    _node(r"""
-let currentData = baseData();
-fetchHandler = async (url) => {
+    expectations = [
+        ("model_access", [], "Get snodo ready"),
+        ("models", ["model_access"], "Checking your models"),
+        ("project", ["model_access", "models"], "Pick a project"),
+        ("house_rules", ["model_access", "models", "project"], "These are the house rules"),
+        ("your_agent", ["model_access", "models", "project", "house_rules"], "Connect the agent you use"),
+        ("watch", ["model_access", "models", "project", "house_rules", "your_agent"], "Watch it work"),
+    ]
+    for step_id, done, sentence in expectations:
+        title = dict(STEP_TITLES)[step_id]
+        _node(f"""
+let currentData = baseData({{ done: {json.dumps(done)}, current: {json.dumps(step_id)} }});
+fetchHandler = async (url) => {{
   if (url === '/api/start') return jsonResponse(currentData);
-  return jsonResponse({ ok: true }, true, 202);
-};
+  return jsonResponse({{ ok: true }}, true, 202);
+}};
 const container = newContainer();
-const expectations = [
-  ['model_access', [], 'Get snodo ready'],
-  ['models', ['model_access'], 'Checking your models'],
-  ['project', ['model_access', 'models'], 'Pick a project'],
-  ['house_rules', ['model_access', 'models', 'project'], 'These are the house rules'],
-  ['your_agent', ['model_access', 'models', 'project', 'house_rules'], 'Connect the agent you use'],
-  ['watch', ['model_access', 'models', 'project', 'house_rules', 'your_agent'], 'Watch it work'],
-];
-for (const [id, done, sentence] of expectations) {
-  currentData = baseData({ done, current: id });
-  await start(container);
-  await flush();
-  assert.equal(currentStepTitle(container), STEP_DEFS.find(([stepId]) => stepId === id)[1], id);
-  assert.ok(text(container).includes(sentence), `${id}: ${text(container)}`);
-  assert.equal(
-    findAll(container, (node) => node.tagName === 'button' && hasClass(node, 'start-step')).length,
-    6,
-  );
-  assert.ok(text(container).includes('snodo start'));
-  assert.ok(text(container).includes('Skip to the dashboard'));
-}
+await start(container);
+await flush();
+assert.equal(currentStepTitle(container), {json.dumps(title)}, {json.dumps(step_id)});
+assert.ok(text(container).includes({json.dumps(sentence)}), `{step_id}: ${{text(container)}}`);
+assert.equal(
+  findAll(container, (node) => node.tagName === 'button' && hasClass(node, 'start-step')).length,
+  6,
+);
+assert.ok(text(container).includes('snodo start'));
+assert.ok(text(container).includes('Skip to the dashboard'));
 """)
     source = SCRIPT.read_text(encoding="utf-8")
     assert "window.snodoViews.start" in source
@@ -366,6 +380,149 @@ assert.ok(text(container).includes('Checking your models'));
 """)
     source = SCRIPT.read_text(encoding="utf-8")
     assert "nextStepAfter" in source
+
+
+def test_models_becomes_done_and_stays_until_choose_a_project() -> None:
+    _node(r"""
+const checkResult = {
+  name: 'check',
+  running: false,
+  lines: [],
+  error: null,
+  result: {
+    ok: true,
+    choices: [],
+    roles: [
+      { role: 'coder', label: 'Writes the code', model: 'nvidia/a', answered: true },
+      { role: 'validator', label: 'Checks the work', model: 'nvidia/a', answered: true },
+    ],
+  },
+};
+let currentData = baseData({
+  done: ['model_access'],
+  current: 'models',
+  work: checkResult,
+});
+fetchHandler = async (url) => {
+  if (url === '/api/start') return jsonResponse(currentData);
+  return jsonResponse({ ok: true }, true, 202);
+};
+const container = newContainer();
+await start(container);
+await flush();
+assert.equal(currentStepTitle(container), 'Models');
+assert.ok(text(container).includes('Your models are ready'));
+
+currentData = baseData({
+  done: ['model_access', 'models'],
+  current: 'project',
+  work: checkResult,
+});
+for (let read = 0; read < 3; read += 1) {
+  await start(container);
+  await flush();
+  assert.equal(currentStepTitle(container), 'Models');
+  assert.ok(text(container).includes('Your models are ready'));
+}
+
+buttonWithText(container, 'Choose a project').click();
+assert.equal(currentStepTitle(container), 'Project');
+assert.ok(text(container).includes('Pick a project'));
+""")
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert "staysWhenDone" in source
+
+
+def test_your_agent_becomes_done_and_stays_until_watch_it_work() -> None:
+    _node(r"""
+let currentData = baseData({
+  done: ['model_access', 'models', 'project', 'house_rules'],
+  current: 'your_agent',
+});
+fetchHandler = async (url) => {
+  if (url === '/api/start') return jsonResponse(currentData);
+  return jsonResponse({ ok: true }, true, 202);
+};
+const container = newContainer();
+await start(container);
+await flush();
+assert.equal(currentStepTitle(container), 'Your agent');
+assert.ok(text(container).includes('Connect the agent you use'));
+
+currentData = baseData({
+  done: ['model_access', 'models', 'project', 'house_rules', 'your_agent'],
+  current: 'watch',
+});
+for (let read = 0; read < 3; read += 1) {
+  await start(container);
+  await flush();
+  assert.equal(currentStepTitle(container), 'Your agent');
+  assert.ok(text(container).includes('Now ask your agent'));
+}
+
+buttonWithText(container, 'Watch it work').click();
+assert.equal(currentStepTitle(container), 'Watch it work');
+assert.ok(text(container).includes('Watch it work'));
+""")
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert "staysWhenDone" in source
+
+
+def test_project_and_house_rules_move_on_by_themselves() -> None:
+    _node(r"""
+let currentData = baseData({
+  done: ['model_access', 'models'],
+  current: 'project',
+});
+fetchHandler = async (url) => {
+  if (url === '/api/start') return jsonResponse(currentData);
+  return jsonResponse({ ok: true }, true, 202);
+};
+const container = newContainer();
+await start(container);
+await flush();
+assert.equal(currentStepTitle(container), 'Project');
+assert.ok(text(container).includes('Pick a project'));
+
+currentData = baseData({
+  done: ['model_access', 'models', 'project'],
+  current: 'house_rules',
+});
+await start(container);
+await flush();
+assert.equal(currentStepTitle(container), 'House rules');
+assert.ok(text(container).includes('These are the house rules'));
+
+currentData = baseData({
+  done: ['model_access', 'models', 'project', 'house_rules'],
+  current: 'your_agent',
+});
+await start(container);
+await flush();
+assert.equal(currentStepTitle(container), 'Your agent');
+assert.ok(text(container).includes('Connect the agent you use'));
+""")
+
+
+def test_opened_done_step_is_the_only_highlighted_one() -> None:
+    _node(r"""
+const currentData = baseData({ done: ['model_access'], current: 'models' });
+fetchHandler = async (url) => {
+  if (url === '/api/start') return jsonResponse(currentData);
+  return jsonResponse({ ok: true }, true, 202);
+};
+const container = newContainer();
+await start(container);
+await flush();
+assert.equal(currentStepTitle(container), 'Models');
+
+stepButton(container, 'Model access').click();
+assert.equal(currentStepTitle(container), 'Model access');
+assert.equal(highlightedStepButtons(container).length, 1);
+assert.ok(hasClass(stepButton(container, 'Model access'), 'start-step-done'));
+assert.equal(hasClass(stepButton(container, 'Models'), 'start-step-current'), false);
+assert.equal(stepButton(container, 'Models').attrs['aria-current'], 'false');
+""")
 
 
 def test_done_step_can_be_opened_again_and_stays_open() -> None:

@@ -205,6 +205,11 @@
     return null;
   }
 
+  function staysWhenDone(id) {
+    const wanted = String(id);
+    return wanted === "models" || wanted === "your_agent";
+  }
+
   function selectStepForData(data, steps, previousData) {
     const ids = steps.map((step) => String(step.id));
     const current = serverCurrent(data, steps);
@@ -219,6 +224,10 @@
     const after = findStep(steps, state.step);
     if (state.pinned) return state.step;
     if (before && after && !before.done && after.done) {
+      if (staysWhenDone(state.step)) {
+        state.following = false;
+        return state.step;
+      }
       const next = nextStepAfter(steps, state.step) || current || state.step;
       state.step = next;
       state.following = true;
@@ -687,36 +696,16 @@
     navButtons.forEach((button, index) => {
       const step = steps[index];
       if (!step) return;
-      if (current && String(step.id) !== String(navCurrent)) {
-        if (String(step.id) === String(current)) {
-          button.className = String(button.className || "")
-            .split(/\s+/)
-            .filter(Boolean)
-            .filter((name) => name !== "start-step-current")
-            .concat("start-step-current")
-            .join(" ");
-          button.setAttribute("aria-current", "step");
-        }
-      } else if (current && String(step.id) === String(current) && String(step.id) === String(navCurrent)) {
-        if (!hasClass(button, "start-step-current")) {
-          button.className = (String(button.className || "") + " start-step-current").trim();
-        }
-        button.setAttribute("aria-current", "step");
-      }
+      const shown = Boolean(current && String(step.id) === String(current));
+      const classes = String(button.className || "")
+        .split(/\s+/)
+        .filter(Boolean)
+        .filter((name) => name !== "start-step-current");
+      if (shown) classes.push("start-step-current");
+      button.className = classes.join(" ");
+      button.setAttribute("aria-current", shown ? "step" : "false");
       rememberFocus(button, `step:${step.id}`);
     });
-    if (current && dataCurrent && String(current) !== String(navCurrent)) {
-      navButtons.forEach((button, index) => {
-        const step = steps[index];
-        if (!step || String(step.id) !== String(dataCurrent)) return;
-        button.className = String(button.className || "")
-          .split(/\s+/)
-          .filter(Boolean)
-          .filter((name) => name !== "start-step-current")
-          .join(" ");
-        button.setAttribute("aria-current", "false");
-      });
-    }
     layout.append(nav);
 
     const main = parts.el("main", undefined, "start-main");
