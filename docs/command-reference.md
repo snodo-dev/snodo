@@ -316,6 +316,13 @@ snodo queue run default --base-branch "$(git rev-parse HEAD)"
 See [choosing the base branch](configuration.md#choosing-the-base-branch) for
 how the base is resolved and what happens with a commit base.
 
+`snodo queue run` warns before the `Base branch:` line when the main checkout
+has uncommitted changes to tracked files, when its branch differs from the
+resolved base, or when the disk that holds the worktrees has less than 10 GB
+free. The warnings do not stop the run. The low-space warning names the free
+space and says that `snodo worktree list` shows old worktrees that can be
+removed; when the free space cannot be read, there is no warning or error.
+
 `snodo recon <query> [paths...]` runs read-only codebase exploration, applying
 the configured `llm.recon.deadline_seconds` per agent (default 300 seconds) on
 the CLI as well as through MCP. At startup it prints a `Per-agent budget:` line

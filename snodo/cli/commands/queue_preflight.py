@@ -3,9 +3,34 @@
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
 
 _FULL_SHA = re.compile(r"[0-9a-fA-F]{40}")
+_LOW_DISK_BYTES = 10 * 1024**3
+
+
+def _disk_space_warning(project_root: Path | str) -> str | None:
+    """Warn when the disk that holds the worktrees has little space left."""
+    try:
+        from snodo.infrastructure.worktree import worktree_dir
+
+        path = worktree_dir(str(project_root))
+        while not path.exists():
+            parent = path.parent
+            if parent == path:
+                return None
+            path = parent
+        free = shutil.disk_usage(path).free
+    except Exception:
+        return None
+    if free >= _LOW_DISK_BYTES:
+        return None
+    free_gb = free / 1024**3
+    return (
+        f"Only {free_gb:.1f} GB free on the disk that holds the worktrees; "
+        "`snodo worktree list` shows old worktrees that can be removed."
+    )
 
 
 def checkout_warnings(project_root: Path | str, base_branch: str | None) -> list[str]:
@@ -13,7 +38,8 @@ def checkout_warnings(project_root: Path | str, base_branch: str | None) -> list
 
     A dirty checkout with changes to tracked files, or a branch other than the
     resolved base, gets a warning; untracked files do not count as dirty.
-    Detached heads and repositories that cannot be inspected stay silent.
+    Detached heads and repositories that cannot be inspected stay silent. A
+    disk that holds the worktrees with less than 10 GB free also gets a warning.
     """
     from snodo.tools.git import open_repo
 
@@ -47,5 +73,8 @@ def checkout_warnings(project_root: Path | str, base_branch: str | None) -> list
             if branch_warning:
                 warnings.append(branch_warning)
     except Exception:
-        return []
+        warnings = []
+    disk_warning = _disk_space_warning(project_root)
+    if disk_warning:
+        warnings.append(disk_warning)
     return warnings
