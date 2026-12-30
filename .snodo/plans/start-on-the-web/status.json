@@ -24,11 +24,12 @@
     "4.2_the_getting_started_page": "completed",
     "4.3_docs_for_the_page": "completed",
     "5.1_start_opens_the_page": "completed",
-    "5.2_one_run_through_the_page": "completed"
+    "5.2_one_run_through_the_page": "completed",
+    "6.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/start-on-the-web/integration",
-    "base_sha": "2715c934f5ae2fb93ce7e79bf93f375c3ffea8db",
+    "base_sha": "5c2cc56ee41bf09ca91dee5428022262994cd7a1",
     "base_branch": "main"
   }
 }
