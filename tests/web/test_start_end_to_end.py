@@ -588,6 +588,83 @@ def _wait_work_done(app, timeout: float = 10.0) -> None:
     raise AssertionError("background work did not finish")
 
 
+VIEW_SECTIONS = {
+    "steps",
+    "current",
+    "access",
+    "models",
+    "starters",
+    "project",
+    "rules",
+    "agents",
+    "texts",
+    "cloud",
+    "page_token",
+    "work",
+    "arrived",
+    "home",
+}
+
+
+def _assert_row_keys(rows: list, expected: set[str], name: str) -> None:
+    assert isinstance(rows, list), name
+    for row in rows:
+        assert isinstance(row, dict), (name, row)
+        assert set(row) == expected, (name, row)
+
+
+def _assert_view_shape(data: dict) -> None:
+    """Hold the real view to the shape its docstring and the scripts rely on.
+
+    Renaming a field built in ``start_view.py`` changes one of these key sets,
+    so the walk fails even where a script would quietly render a fallback.
+    """
+    assert set(data) == VIEW_SECTIONS, sorted(set(data) ^ VIEW_SECTIONS)
+    steps = data["steps"]
+    _assert_row_keys(
+        steps,
+        {"id", "title", "done", "fact", "missing", "commands"},
+        "steps",
+    )
+    assert steps, "the view always lists the six steps"
+    access = data["access"]
+    assert set(access) == {"free", "other", "stored"}
+    _assert_row_keys(access["free"], {"name", "label", "key_url", "limits"}, "access.free")
+    assert all(isinstance(item, str) for item in access["other"])
+    assert all(isinstance(item, str) for item in access["stored"])
+    models = data["models"]
+    assert set(models) == {"roles", "answered_before"}
+    _assert_row_keys(models["roles"], {"role", "label", "model"}, "models.roles")
+    _assert_row_keys(data["starters"], {"id", "summary", "folder"}, "starters")
+    assert data["starters"], "the view always lists the shipped starters"
+    project = data["project"]
+    if project is not None:
+        assert set(project) == {"path", "starter", "checks"}
+        _assert_row_keys(project["checks"], {"sentence", "ok", "commands"}, "project.checks")
+        for check in project["checks"]:
+            assert isinstance(check["ok"], bool)
+            assert all(isinstance(item, str) for item in check["commands"])
+    rules = data["rules"]
+    if rules is not None:
+        assert set(rules) == {
+            "test_command",
+            "test_command_editable",
+            "trust_warning",
+            "set_up",
+        }
+    _assert_row_keys(
+        data["agents"],
+        {"name", "state", "start_command"},
+        "agents",
+    )
+    texts = data["texts"]
+    if texts is not None:
+        assert set(texts) == {"first", "second"}
+    assert set(data["cloud"]) == {"on", "declined"}
+    assert isinstance(data["page_token"], str)
+    assert isinstance(data["home"], str)
+
+
 def _step(data: dict, step_id: str) -> dict:
     return next(item for item in data["steps"] if item["id"] == step_id)
 
@@ -635,6 +712,7 @@ def test_one_run_through_the_getting_started_page(env, monkeypatch, failing):
         try:
             # 1. Model access, starting from an empty home.
             first = client.get("/api/start").json()
+            _assert_view_shape(first)
             assert first["current"] == "model_access"
             assert _step(first, "model_access")["done"] is False
             assert not env["snodo_home"].exists()
@@ -659,6 +737,7 @@ def test_one_run_through_the_getting_started_page(env, monkeypatch, failing):
             assert SECRET not in (use_key[0]["raw"] or "")
 
             after_access = client.get("/api/start").json()
+            _assert_view_shape(after_access)
             assert _step(after_access, "model_access")["done"] is True
             assert _step(after_access, "models")["done"] is True
             assert after_access["work"]["name"] == "use-key"
@@ -704,6 +783,7 @@ def test_one_run_through_the_getting_started_page(env, monkeypatch, failing):
                 assert summary["errors"] == []
 
             after_models = client.get("/api/start").json()
+            _assert_view_shape(after_models)
             assert _step(after_models, "model_access")["done"] is True
             assert _step(after_models, "models")["done"] is True
             assert after_models["current"] == "project"
@@ -729,6 +809,7 @@ def test_one_run_through_the_getting_started_page(env, monkeypatch, failing):
             assert summary["errors"] == []
 
             after_project = client.get("/api/start").json()
+            _assert_view_shape(after_project)
             assert _step(after_project, "project")["done"] is True
             assert after_project["project"]["starter"] == "dotgap"
             assert after_project["project"]["path"] == str((env["home"] / "dotgap").resolve())
@@ -763,6 +844,7 @@ def test_one_run_through_the_getting_started_page(env, monkeypatch, failing):
                 encoding="utf-8",
             )
             after_rules = client.get("/api/start").json()
+            _assert_view_shape(after_rules)
             assert _step(after_rules, "house_rules")["done"] is True
             assert after_rules["rules"]["set_up"] is True
             assert after_rules["current"] == "your_agent"
@@ -785,6 +867,7 @@ def test_one_run_through_the_getting_started_page(env, monkeypatch, failing):
             assert summary["errors"] == []
 
             after_agent = client.get("/api/start").json()
+            _assert_view_shape(after_agent)
             assert _step(after_agent, "your_agent")["done"] is True
             assert after_agent["agents"][0]["state"] == "connected"
             assert after_agent["texts"]["first"]
@@ -808,6 +891,7 @@ def test_one_run_through_the_getting_started_page(env, monkeypatch, failing):
             assert "Follow your runs from anywhere" not in summary["text"]
 
             after_decline = client.get("/api/start").json()
+            _assert_view_shape(after_decline)
             assert after_decline["cloud"] == {"on": False, "declined": True}
             assert _step(after_decline, "watch")["done"] is False
 
@@ -832,6 +916,7 @@ def test_one_run_through_the_getting_started_page(env, monkeypatch, failing):
             )
 
             final = client.get("/api/start").json()
+            _assert_view_shape(final)
             assert _step(final, "watch")["done"] is True
             assert final["arrived"] is not None
             assert final["arrived"]["text"] == "Number headings the way GitHub does. Add tests."
