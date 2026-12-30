@@ -31,6 +31,9 @@ from snodo.infrastructure.plan_detail_emit import emit_plan_cloud_views
 from snodo.cli.commands.plan_integration import (
     PlanIntegrationError, prepare_plan_integration, refresh_plan_integration, restore_plan_base,
 )
+from snodo.cli.commands.plan_wave_check import (
+    WaveCheckBlocked, _evaluate_wave_validators,  # noqa: F401 — re-exported for tests
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -100,83 +103,6 @@ def _run_fixture(args) -> int:
                 os.environ.pop("SNODO_PROJECT_ROOT", None)
             else:
                 os.environ["SNODO_PROJECT_ROOT"] = old_root
-
-
-def _evaluate_wave_validators(protocol, mode_id: str, wave_id, specs: list, mock: bool = False) -> dict:
-    """Evaluate wave-scoped pre-execute validators before task dispatch."""
-    from snodo.core.interfaces import Task
-    from snodo.engine.policy import PolicyAction, PolicyEvaluator
-    from snodo.engine.validators import ValidatorRunner
-    from snodo.infrastructure.config import load_llm_config
-    from snodo.validators.runner import resolve_validator_completion
-
-    mode = protocol.get_mode(mode_id)
-    if mode is None:
-        return {}
-    validators = [
-        protocol.get_validator(vid)
-        for vid in mode.validators
-    ]
-    validators = [
-        v for v in validators
-        if v is not None and v.scope == "wave" and v.evaluation_phase == "pre_execute"
-    ]
-    if not validators:
-        return {}
-
-    if mock:
-        # --mock runs every task validator against the mock completion; the
-        # wave-scoped judge must not be the one call that reaches a real model.
-        from snodo.coders.mock import mock_completion_fn
-        from snodo.infrastructure.config import load_llm_config as _load_llm_config
-        completion_fn, model, validator_config = mock_completion_fn, "mock", _load_llm_config().validator
-    else:
-        completion_fn, model, validator_config = resolve_validator_completion()
-    runner = ValidatorRunner(
-        protocol=protocol,
-        completion_fn=completion_fn,
-        default_model=model,
-        validator_config=validator_config or load_llm_config().validator,
-        audit_log=None,
-        workspace_mcp=None,
-        git_mcp=None,
-        session_manager=None,
-    )
-    wave_task = Task(
-        id=f"wave:{wave_id}",
-        spec="\n\n".join(f"Task {i + 1}: {spec}" for i, spec in enumerate(specs)),
-        wave_id=str(wave_id),
-    )
-    results = runner.run(
-        wave_task,
-        validators,
-        None,
-        current_mode=mode_id,
-        phase="pre_execute",
-        progress_cb=lambda message: print(message, file=sys.stderr, flush=True),
-    )
-    decision = PolicyEvaluator().evaluate(
-        results,
-        protocol.disagreement_policy,
-        "pre_execute",
-        task_ref=wave_task.id,
-    )
-    if decision.action == PolicyAction.HALT:
-        blockers = [
-            result for result in results
-            if result.severity == "blocker" or getattr(result, "error", False)
-        ]
-        details = "\n".join(
-            f"  {result.validator_id}: {result.justification[:300]}"
-            for result in blockers
-        )
-        reason = f"{decision.justification}"
-        if details:
-            reason = f"{reason}\n{details}"
-        raise RuntimeError(
-            f"Wave {wave_id} blocked by wave-scoped validators: {reason}"
-        )
-    return {result.validator_id: result.model_dump() for result in results}
 
 
 def _task_completed(tasks_status: dict, task_id: str) -> bool:
@@ -1009,10 +935,21 @@ def _execute_waves(waves, planner, args, protocol, model,
                 protocol, getattr(args, "mode", None) or protocol.initial_mode,
                 wave_id, wave_specs, mock=bool(getattr(args, "mock", False)),
             )
-        except Exception as e:
+        except WaveCheckBlocked as e:
             for task_id in tasks_to_run:
                 planner.update_status(args.plan, task_id, "blocked")
             print(f"Wave {wave_id}: blocked by wave-scoped validation: {e}", file=sys.stderr)
+            has_failed_or_blocked = True
+            continue
+        except Exception as e:
+            for task_id in tasks_to_run:
+                planner.update_status(args.plan, task_id, "errored")
+            reason = " ".join(str(e).split())
+            print(
+                f"Wave {wave_id}: wave check could not be made: {reason}. "
+                "Running the plan again tries it again.",
+                file=sys.stderr,
+            )
             has_failed_or_blocked = True
             continue
 
