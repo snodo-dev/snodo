@@ -9,6 +9,18 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- In new projects, a failed test now goes back to the coder to be fixed before the task stops. An existing project gets the same by adding `severity_cap: "blocker"` to its quality check in `.snodo/protocol.yml`; the docs explain how, then `snodo protocol validate` and `snodo ready` check it. Fixes #2569, #2572.
+- A release is now installed and tried in a clean environment before it is published, so a broken package stops the release. Fixes #2571.
+
+### Fixed
+
+- When a write is refused because the file was not read first, the coder is told at once. Fixes #2568.
+- A repair round whose coder finds nothing to change now goes on to the checks instead of ending the task as failed. Fixes #2573.
+- When a provider fault stops a wave's check from running, the wave's tasks now show as errored instead of blocked, and the message says the check could not be made and can be tried again. Fixes #2570.
+- A finished plan whose work has been merged now removes its worktrees, keeping any with uncommitted changes or commits on no branch and naming them. Fixes #2574, #2575.
+
 ## [0.43.0] — 2026-12-30
 
 ### Added
