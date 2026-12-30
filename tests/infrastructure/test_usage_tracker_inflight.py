@@ -258,3 +258,43 @@ def test_inflight_call_ends_when_saving_usage_raises(tmp_path, monkeypatch):
     tracker.log_pre_api_call("gpt-test", [], failure_kwargs)
     tracker.log_failure_event(failure_kwargs, RuntimeError("boom"), 1.0, 1.1)
     assert read_calls(job_dir) == []
+
+
+def test_callback_signatures_match_litellm_keyword_names():
+    import inspect
+    from litellm import CustomLogger
+
+    for name in ("log_pre_api_call", "log_success_event", "log_failure_event"):
+        assert list(inspect.signature(getattr(UsageTracker, name)).parameters) == list(
+            inspect.signature(getattr(CustomLogger, name)).parameters
+        )
+
+
+def test_recording_mistake_never_escapes_or_leaves_inflight(tmp_path, monkeypatch):
+    job_id = "j_inflight_record_mistake"
+    job_dir = _setup_job(tmp_path, job_id)
+    monkeypatch.setenv("SNODO_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("SNODO_JOB_ID", job_id)
+
+    def _boom(*_args, **_kwargs):
+        raise RuntimeError("secret prompt")
+
+    monkeypatch.setattr(UsageTracker, "_record", _boom)
+    tracker = UsageTracker()
+
+    success_kwargs = _kwargs(call_id="call-boom-success")
+    tracker.log_pre_api_call("gpt-test", [], success_kwargs)
+    tracker.log_success_event(
+        kwargs=success_kwargs, response_obj=None, start_time=1.0, end_time=1.1
+    )
+    assert read_calls(job_dir) == []
+
+    failure_kwargs = _kwargs(call_id="call-boom-failure", task_id="1.1_task")
+    tracker.log_pre_api_call("gpt-test", [], failure_kwargs)
+    tracker.log_failure_event(
+        kwargs={**failure_kwargs, "exception": RuntimeError("secret")},
+        response_obj=None,
+        start_time=1.0,
+        end_time=1.1,
+    )
+    assert read_calls(job_dir) == []

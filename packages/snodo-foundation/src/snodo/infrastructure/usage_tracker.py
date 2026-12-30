@@ -153,18 +153,47 @@ class UsageTracker(CustomLogger):
         """litellm callback — capture one completion record."""
         try:
             self._record(kwargs, response_obj, start_time, end_time, outcome="success")
+        except Exception as e:
+            _logger.debug(
+                "Failed to record usage for successful call: %s", type(e).__name__
+            )
         finally:
             self._end_inflight(kwargs)
 
-    def log_failure_event(self, kwargs, exception, start_time, end_time):
+    def log_failure_event(self, kwargs, response_obj, start_time, end_time):
         """litellm callback — capture failed completion attempts too."""
-        # Some providers attach a partial response to the exception even
-        # though the completion failed. Preserve any usage it reports; the
-        # requested model and correlation metadata still come from kwargs.
-        response_obj = getattr(exception, "response", None)
         try:
-            self._record(kwargs, response_obj, start_time, end_time, outcome="error",
-                         error_class=type(exception).__name__)
+            # LiteLLM calls this hook with response_obj=None and puts the
+            # raised error in kwargs["exception"]. Direct callers may still
+            # pass the exception as response_obj.
+            exception = kwargs.get("exception") if isinstance(kwargs, dict) else None
+            if exception is None and isinstance(response_obj, BaseException):
+                exception = response_obj
+            # Some providers attach a partial response to the exception even
+            # though the completion failed. Preserve any usage it reports; the
+            # requested model and correlation metadata still come from kwargs.
+            partial_response = getattr(exception, "response", None)
+            if (
+                partial_response is None
+                and response_obj is not None
+                and not isinstance(response_obj, BaseException)
+            ):
+                partial_response = response_obj
+            error_class = (
+                type(exception).__name__ if exception is not None else None
+            )
+            self._record(
+                kwargs,
+                partial_response,
+                start_time,
+                end_time,
+                outcome="error",
+                error_class=error_class,
+            )
+        except Exception as e:
+            _logger.debug(
+                "Failed to record usage for failed call: %s", type(e).__name__
+            )
         finally:
             self._end_inflight(kwargs)
 
