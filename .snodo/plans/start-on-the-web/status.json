@@ -9,11 +9,16 @@
     "1.1_the_decision_allows_the_page": "completed",
     "1.2_dashboard_without_a_project": "completed",
     "1.3_trying_a_model_is_shared": "completed",
-    "1.4_work_in_the_background": "completed"
+    "1.4_work_in_the_background": "completed",
+    "2.1_models_from_a_stored_key": "completed",
+    "2.2_what_the_page_shows": "completed",
+    "2.3_project_and_house_rules_writes": "completed",
+    "2.4_agent_and_cloud_writes": "completed",
+    "2.5_shared_parts_of_the_page": "completed"
   },
   "integration": {
     "branch": "plan/start-on-the-web/integration",
-    "base_sha": "1edbfbbc49c13172e3f353e5d83274cd1ac7ccc0",
+    "base_sha": "fc6d9b14e2c528188ebd39e08c52ba1bb8ab887f",
     "base_branch": "main"
   }
 }
