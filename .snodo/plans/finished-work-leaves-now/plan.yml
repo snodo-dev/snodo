@@ -1,0 +1,21 @@
+intent: Finished tasks stop showing as running, in new records and in the ones that are
+  already there.
+intent_ref: int_6e0a7f
+name: finished-work-leaves-now
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_old_records_are_not_live
+  - 1.2_a_task_record_knows_its_process
+  - 1.3_finished_records_get_their_end
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_records_are_settled_by_themselves
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
