@@ -134,6 +134,7 @@ def test_empty_home_is_empty_and_writes_nothing(env):
         "Looks around the code",
     ]
     assert view["models"]["answered_before"] is False
+    assert view["models"]["chosen"] is False
 
     assert [item["id"] for item in view["starters"]] == ["dotgap", "mdtrail"]
     for item in view["starters"]:
@@ -175,6 +176,30 @@ def test_stored_key_appears_by_provider_name_only(env):
     assert roles["classifier"] == "gpt-4o"
     assert roles["recon"] == "gpt-4o"
     assert secret not in json.dumps(view)
+
+
+def test_models_chosen_tells_whether_the_config_names_a_model(env, tmp_path):
+    _user_home, snodo_home = env
+
+    no_file = snodo_home / "no-file"
+    assert build_start_view(no_file)["models"]["chosen"] is False
+
+    provider_only = snodo_home / "provider-only"
+    write_config(provider_only, {"providers": {"nvidia": {"api_key": "nvapi-x"}}})
+    assert build_start_view(provider_only)["models"]["chosen"] is False
+
+    default_model = snodo_home / "default-model"
+    write_config(default_model, {"model": "openai/gpt-4o"})
+    assert build_start_view(default_model)["models"]["chosen"] is True
+
+    role_model = snodo_home / "role-model"
+    write_config(role_model, {"llm": {"validator": {"model": "openai/gpt-4o"}}})
+    assert build_start_view(role_model)["models"]["chosen"] is True
+
+    broken = snodo_home / "broken"
+    broken.mkdir(parents=True)
+    (broken / "config.yml").write_text("providers: [\n", encoding="utf-8")
+    assert build_start_view(broken)["models"]["chosen"] is True
 
 
 def test_models_answered_before_for_current_config(env):

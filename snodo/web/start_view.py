@@ -29,6 +29,7 @@ The shape of the answer is::
           {"role": str, "label": str, "model": str | None},
           ...  # coder, validator, classifier, recon
         ],
+        "chosen": bool,  # the person's own config names a model
         "answered_before": bool,  # models answered for this exact config
       },
       "starters": [
@@ -56,6 +57,10 @@ The shape of the answer is::
 
 ``rules`` is ``None`` without a chosen project. ``texts`` is ``None`` without
 a chosen project; for a project of one's own ``second`` is ``None``.
+``models.chosen`` is true when the person's own config file names a default
+model or a model for at least one role, read from the file as it is on disk
+without the built-in values. A config file that cannot be read is ``chosen``
+true as well, so the page never replaces something it could not read.
 ``state`` is a word for this page only.
 
 It only reads: no model call, no network call and nothing is written. No key,
@@ -67,6 +72,8 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+
+import yaml
 
 from snodo.config import ConfigManager
 from snodo.paths import resolve_home
@@ -240,17 +247,82 @@ def _section_model(
     return default_model
 
 
+def _section_names_model(section: Any) -> bool:
+    if not isinstance(section, dict):
+        return False
+    value = section.get("model")
+    if isinstance(value, str) and value.strip():
+        return True
+    models = section.get("models")
+    if isinstance(models, list):
+        for item in models:
+            if isinstance(item, str) and item.strip():
+                return True
+            if isinstance(item, dict):
+                value = item.get("model")
+                if isinstance(value, str) and value.strip():
+                    return True
+    return False
+
+
+def _names_model(config: Any) -> bool:
+    if not isinstance(config, dict):
+        return False
+    for key in ("model", "default_model"):
+        value = config.get(key)
+        if isinstance(value, str) and value.strip():
+            return True
+    llm = config.get("llm")
+    if not isinstance(llm, dict):
+        return False
+    for role in _ROLE_ORDER:
+        if _section_names_model(llm.get(role)):
+            return True
+        if role == "validator" and _section_names_model(llm.get("validator_llm")):
+            return True
+    return False
+
+
+def _config_chosen(
+    manager: ConfigManager,
+    config: dict[str, Any] | None,
+) -> bool:
+    if config is None:
+        return True
+    try:
+        path = Path(str(manager.config_path))
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return False
+    except Exception:
+        return True
+    try:
+        data = yaml.safe_load(text)
+    except Exception:
+        return True
+    if data is None:
+        return False
+    if not isinstance(data, dict):
+        return True
+    return _names_model(data)
+
+
 def _models_view(
     home: Path,
     config: dict[str, Any] | None,
     memory: StartMemory,
+    chosen: bool,
 ) -> dict[str, Any]:
     try:
         answered_before = bool(steps_module._models_answered(memory, home))
     except Exception:
         answered_before = False
     if config is None:
-        return {"roles": [], "answered_before": answered_before}
+        return {
+            "roles": [],
+            "chosen": bool(chosen),
+            "answered_before": answered_before,
+        }
     llm = config.get("llm") if isinstance(config, dict) else None
     raw_default = (
         config.get("model") or config.get("default_model")
@@ -275,7 +347,11 @@ def _models_view(
                 "model": model,
             }
         )
-    return {"roles": roles, "answered_before": answered_before}
+    return {
+        "roles": roles,
+        "chosen": bool(chosen),
+        "answered_before": answered_before,
+    }
 
 
 def _starters_view() -> list[dict[str, str]]:
@@ -502,9 +578,10 @@ def build_start_view(home: str | Path | None = None) -> dict[str, Any]:
         memory = StartMemory()
     manager = ConfigManager(config_dir=directory)
     config = _load_config(manager)
+    chosen = _config_chosen(manager, config)
     steps, current = _steps_view(directory)
     access = _access_view(directory, manager, config, _signed_in(directory))
-    models = _models_view(directory, config, memory)
+    models = _models_view(directory, config, memory, chosen)
     starters = _starters_view()
     project, project_path = _project_view(memory)
     rules = _rules_view(

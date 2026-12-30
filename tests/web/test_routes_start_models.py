@@ -344,6 +344,7 @@ def test_check_returns_roles_and_choices(env, monkeypatch) -> None:
             "model": "openai/good",
             "answered": True,
             "sentence": "writes the code (openai/good) answered.",
+            "reason": "",
             "needed": True,
         },
         {
@@ -352,6 +353,7 @@ def test_check_returns_roles_and_choices(env, monkeypatch) -> None:
             "model": "openai/bad",
             "answered": False,
             "sentence": "The key was refused. checks the work (openai/bad) did not answer.",
+            "reason": "The key was refused.",
             "needed": True,
         },
     ]
@@ -366,6 +368,57 @@ def test_check_returns_roles_and_choices(env, monkeypatch) -> None:
             "context_window": 128000,
         }
     ]
+
+
+def test_check_role_reason_is_a_plain_sentence_without_role_or_model(
+    env, monkeypatch
+) -> None:
+    monkeypatch.setattr(routes_start_models, "config_findings", lambda: ())
+    monkeypatch.setattr(
+        routes_start_models,
+        "check_models",
+        lambda *a, **k: CheckResult(
+            ok=False,
+            remembered=False,
+            roles=(
+                RoleCheck(
+                    role="coder",
+                    model="openai/good",
+                    answered=True,
+                    sentence="writes the code (openai/good) answered.",
+                    needed=True,
+                ),
+                RoleCheck(
+                    role="validator",
+                    model="openai/bad",
+                    answered=False,
+                    sentence="The key was refused. checks the work (openai/bad) did not answer.",
+                    reason="the key was refused",
+                    needed=True,
+                ),
+                RoleCheck(
+                    role="classifier",
+                    model="openai/bad",
+                    answered=False,
+                    sentence="sorts the work (openai/bad) did not answer.",
+                    needed=True,
+                ),
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        routes_start_models, "configured_model_choices", lambda *a, **k: ()
+    )
+    client, app = _client()
+
+    response = _post(client, routes_start_models.CHECK_PATH, {"page_token": TOKEN})
+
+    assert response.status_code == 202
+    done = _wait_done(app.state.start_work)
+    roles = {row["role"]: row for row in done["result"]["roles"]}
+    assert roles["coder"]["reason"] == ""
+    assert roles["validator"]["reason"] == "The key was refused."
+    assert roles["classifier"]["reason"] == "It did not answer."
 
 
 def test_choose_saves_another_model_for_a_failed_role_and_checks_it(

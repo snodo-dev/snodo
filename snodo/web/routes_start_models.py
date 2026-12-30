@@ -201,17 +201,119 @@ def _choices_payload() -> list[dict[str, Any]]:
     return [_choice_payload(choice) for choice in choices]
 
 
+def _known_secrets() -> tuple[str, ...]:
+    try:
+        from snodo.config import ConfigManager
+
+        manager = ConfigManager()
+        raw = manager.load()
+        providers = raw.get("providers") if isinstance(raw, dict) else None
+        if not isinstance(providers, dict):
+            return ()
+        found: list[str] = []
+        for name in providers:
+            if not isinstance(name, str) or not name:
+                continue
+            try:
+                key = manager.get_key(name)
+            except Exception:
+                key = None
+            if isinstance(key, str) and key.strip():
+                found.append(key.strip())
+        return tuple(dict.fromkeys(found))
+    except Exception:
+        return ()
+
+
+def _reason_sentence(raw: Any, secrets: tuple[str, ...] = ()) -> str:
+    """Turn one raw failure reason into a plain sentence of its own."""
+    try:
+        text = str(raw or "")
+    except Exception:
+        return ""
+    if not text.strip():
+        return ""
+    if secrets:
+        try:
+            text = models_step._redact(text, *secrets)
+        except Exception:
+            text = str(raw or "")
+    try:
+        plain, _allowance, _renewal = models_step._plain_reason(text)
+    except Exception:
+        try:
+            plain = models_step._redact(text, *secrets)
+        except Exception:
+            plain = text
+    try:
+        sentence = models_step._finish_reason_sentence(
+            models_step._redact(plain, *secrets)
+        )
+    except Exception:
+        sentence = plain
+    sentence = _safe_text(sentence)
+    if not sentence:
+        return ""
+    sentence = sentence[:1].upper() + sentence[1:]
+    if sentence[-1] not in ".!?":
+        sentence += "."
+    return sentence
+
+
+def _reason_from_sentence(item: Any, role: str, model: str) -> str:
+    sentence = _safe_text(_value(item, "sentence", ""))
+    if not sentence:
+        return ""
+    label = str(models_step._ROLE_LABELS.get(role, role) or role)
+    names: list[str] = []
+    for name in (label, _label(role).lower(), role):
+        if name and name not in names:
+            names.append(name)
+    models: list[str] = []
+    for value in (model, _safe_text(model)):
+        if value and value not in models:
+            models.append(value)
+    for name in names:
+        for shown in models:
+            for ending in ("did not answer.", "could not be checked."):
+                suffix = f"{name} ({shown}) {ending}"
+                if sentence.endswith(suffix):
+                    return sentence[: -len(suffix)].strip()
+    return ""
+
+
+def _role_reason(
+    item: Any,
+    role: str,
+    model: str,
+    answered: Any,
+    secrets: tuple[str, ...] = (),
+) -> str:
+    if answered is True:
+        return ""
+    reason = _reason_sentence(_value(item, "reason", ""), secrets)
+    if not reason:
+        reason = _reason_sentence(
+            _reason_from_sentence(item, role, model), secrets
+        )
+    return reason or "It did not answer."
+
+
 def _roles_payload(result: Any) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
+    secrets = _known_secrets()
     for item in list(_value(result, "roles", ()) or ()):
         role = str(_value(item, "role", "") or "")
+        model = str(_value(item, "model", "") or "")
+        answered = _value(item, "answered", None)
         rows.append(
             {
                 "role": role,
                 "label": _label(role),
-                "model": _safe_text(_value(item, "model", "")),
-                "answered": _value(item, "answered", None),
+                "model": _safe_text(model),
+                "answered": answered,
                 "sentence": _safe_text(_value(item, "sentence", "")),
+                "reason": _role_reason(item, role, model, answered, secrets),
                 "needed": bool(_value(item, "needed", False)),
             }
         )
