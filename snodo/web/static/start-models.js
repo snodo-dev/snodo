@@ -638,7 +638,57 @@
       return stringOf((validator || entries[0]).role);
     }
 
-    function choiceOptions(role) {
+    function reasonOf(role) {
+      return isObject(role) ? stringOf(role.reason).trim() : "";
+    }
+
+    function groupFailedRoles(failedRoles) {
+      const groups = [];
+      const byModel = new Map();
+      for (const role of failedRoles) {
+        const model = stringOf(role.model);
+        if (byModel.has(model)) {
+          byModel.get(model).roles.push(role);
+        } else {
+          const group = { model, roles: [role] };
+          byModel.set(model, group);
+          groups.push(group);
+        }
+      }
+      for (const group of groups) {
+        const names = group.roles.map((role) => stringOf(role.role));
+        group.key = names.length === 1 ? names[0] : names.join(",");
+        group.reason = reasonOf(group.roles[0]);
+      }
+      return groups;
+    }
+
+    function groupForRole(role) {
+      const roleName = stringOf(role.role);
+      return {
+        key: roleName,
+        model: role.model,
+        roles: [role],
+        reason: reasonOf(role),
+      };
+    }
+
+    function labelForGroup(group) {
+      const roles = group.roles;
+      const names = roles.map((role) => stringOf(role.role));
+      const everyRole = ["coder", "validator", "classifier", "recon"];
+      if (everyRole.every((name) => names.indexOf(name) !== -1)) {
+        return "Model for everything";
+      }
+      const labels = roles.map((role) =>
+        stringOf(role.label, stringOf(role.role, "model")).toLowerCase(),
+      );
+      if (labels.length <= 1) return `Model that ${labels[0] || "model"}`;
+      const last = labels[labels.length - 1];
+      return `Model that ${labels.slice(0, -1).join(", ")} and ${last}`;
+    }
+
+    function choiceOptions(currentModel) {
       const seen = new Set();
       const all = [];
       for (const item of choices) {
@@ -653,8 +703,8 @@
         seen.add(value);
         all.push({ value, label: value });
       }
-      const current = role && role.model !== undefined && role.model !== null
-        ? stringOf(role.model)
+      const current = currentModel !== undefined && currentModel !== null
+        ? stringOf(currentModel)
         : "";
       const others = current ? all.filter((item) => item.value !== current) : all;
       const options = others.length ? others : all;
@@ -668,50 +718,55 @@
       return options;
     }
 
-    function selectionFor(role, options) {
+    function selectionFor(group, options) {
       const values = options.map((item) => item.value);
       if (!values.length) return "";
-      const roleName = stringOf(role.role);
-      const selected = bucket.selected[roleName];
+      const key = stringOf(group.key);
+      const selected = bucket.selected[key];
       if (selected && values.indexOf(selected) !== -1) return selected;
       const fallback = values[0];
-      bucket.selected[roleName] = fallback;
+      bucket.selected[key] = fallback;
       return fallback;
     }
 
-    function submitChoice(role, model) {
-      const roleName = stringOf(role.role);
+    function submitChoice(group, model) {
+      const roleNames = [];
+      for (const role of group.roles) {
+        const roleName = stringOf(role.role);
+        if (roleName && roleNames.indexOf(roleName) === -1) roleNames.push(roleName);
+      }
       const modelName = stringOf(model);
-      if (!roleName || !modelName) return;
+      if (!roleNames.length || !modelName) return;
+      const key = stringOf(group.key);
       const previousOpen = bucket.openRole;
       bucket.openRole = null;
       localError = "";
-      repaint(`use-model:${roleName}`);
-      runAct(call, CHOOSE_PATH, { model: modelName, roles: [roleName] }, (error) => {
+      repaint(`use-model:${key}`);
+      runAct(call, CHOOSE_PATH, { model: modelName, roles: roleNames }, (error) => {
         if (error) {
           bucket.openRole = previousOpen;
           localError = error;
-          repaint(`model:${roleName}`);
+          repaint(`model:${key}`);
         }
       });
     }
 
-    function renderPick(role, remember, extraSentence) {
+    function renderPick(group, remember, extraSentence) {
+      const key = stringOf(group.key);
       const wrapper = parts.el("div", undefined, "start-pick");
-      wrapper.setAttribute("data-role", stringOf(role.role));
+      wrapper.setAttribute("data-role", key);
       const extra = stringOf(extraSentence).trim();
       if (extra) wrapper.append(parts.line("no answer", extra));
 
       const field = parts.el("label", undefined, "start-field");
-      const labelText = stringOf(role.label, stringOf(role.role, "model"));
       field.append(parts.el(
         "span",
-        `Model that ${labelText.toLowerCase()}`,
+        labelForGroup(group),
         "start-field-label",
       ));
       const select = parts.el("select", undefined, "start-select start-select-mono");
-      const options = choiceOptions(role);
-      const selected = selectionFor(role, options);
+      const options = choiceOptions(group.model);
+      const selected = selectionFor(group, options);
       for (const option of options) {
         const node = parts.el("option", option.label);
         node.value = option.value;
@@ -720,25 +775,26 @@
         select.append(node);
       }
       select.value = selected;
-      const roleName = stringOf(role.role);
       select.addEventListener("change", () => {
-        bucket.selected[roleName] = stringOf(select.value);
-        bucket.focus = `model:${roleName}`;
+        bucket.selected[key] = stringOf(select.value);
+        bucket.focus = `model:${key}`;
       });
-      remember(select, `model:${roleName}`);
+      remember(select, `model:${key}`);
       field.append(select);
       field.append(parts.el(
         "span",
-        "Your config changes only for this role.",
+        group.roles.length > 1
+          ? "Your config changes only for these roles."
+          : "Your config changes only for this role.",
         "start-field-hint",
       ));
       wrapper.append(field);
 
       const useButton = parts.primaryButton("Use this model", () => {
-        const value = stringOf(select.value) || stringOf(bucket.selected[roleName]) || selected;
-        submitChoice(role, value);
+        const value = stringOf(select.value) || stringOf(bucket.selected[key]) || selected;
+        submitChoice(group, value);
       }, { disabled: options.length === 0 });
-      remember(useButton, `use-model:${roleName}`);
+      remember(useButton, `use-model:${key}`);
       wrapper.append(useButton);
       if (!options.length) {
         wrapper.append(parts.el("p", "No other models were found.", "start-note"));
@@ -767,6 +823,7 @@
       const nodes = [];
       const entries = roleEntries();
       const failed = resultRoles.filter((role) => role.answered !== true);
+      const failedGroups = groupFailedRoles(failed);
       const allAnswered = resultRoles.length > 0 && failed.length === 0;
 
       let title = "Checking your models";
@@ -775,12 +832,16 @@
         title = "Your models";
         sentence = "";
       } else if (result) {
-        if (failed.length) {
-          title = "One model didn't answer";
-          const firstSentence = stringOf(failed[0].sentence).trim();
-          sentence = firstSentence
-            ? `${firstSentence} Pick another model${failed.length > 1 ? " for each role" : " for this role"}, and we ask it again.`
-            : "Pick another model for this role, and we ask it again.";
+        if (failedGroups.length) {
+          title = failedGroups.length === 1
+            ? "One model didn't answer"
+            : "Some models didn't answer";
+          const firstReason = stringOf(failedGroups[0].reason).trim();
+          const rolesPhrase = failedGroups[0].roles.length > 1
+            ? "for these roles"
+            : "for this role";
+          const prompt = `Pick another model ${rolesPhrase}, and we ask it again.`;
+          sentence = firstReason ? `${firstReason} ${prompt}` : prompt;
         } else if (resultRoles.length) {
           title = "Your models are ready";
           sentence = "We asked each one a short question, and they answered.";
@@ -898,10 +959,10 @@
           nodes.push(parts.el("p", "No models are configured yet.", "start-note"));
         }
 
-        if (failed.length) {
-          failed.forEach((role, index) => {
-            const extra = index > 0 ? stringOf(role.sentence) : "";
-            nodes.push(renderPick(role, remember, extra));
+        if (failedGroups.length) {
+          failedGroups.forEach((group, index) => {
+            const extra = index > 0 ? stringOf(group.reason).trim() : "";
+            nodes.push(renderPick(group, remember, extra));
           });
         }
 
@@ -941,7 +1002,7 @@
               field.append(select);
               nodes.push(field);
             }
-            nodes.push(renderPick(openEntry, remember, ""));
+            nodes.push(renderPick(groupForRole(openEntry), remember, ""));
           }
         }
 

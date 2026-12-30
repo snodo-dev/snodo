@@ -77,6 +77,12 @@ const findAll = (node, pred) => all(node).filter(pred);
 const byText = (root, tag, label) =>
   find(root, (item) => item.tagName === tag && text(item) === label);
 const buttonByText = (root, label) => byText(root, 'button', label);
+const assertNoBracketedRoleModel = (root) => {
+  const full = text(root);
+  for (const role of ['Writes the code', 'Checks the work', 'Sorts the work', 'Looks around the code']) {
+    assert.ok(!new RegExp(role + ' \\([^)]+\\)').test(full), full);
+  }
+};
 const codeTexts = (root) =>
   findAll(root, (item) => item.tagName === 'code').map((item) => text(item));
 const selects = (root) => findAll(root, (item) => item.tagName === 'select');
@@ -403,7 +409,7 @@ const work = {
     ok: false,
     roles: [
       { role: 'coder', label: 'Writes the code', model: 'nvidia/a', answered: true, sentence: 'It answered.', needed: true },
-      { role: 'validator', label: 'Checks the work', model: 'gone/old-model', answered: false, sentence: 'The server could not be reached.', needed: true },
+      { role: 'validator', label: 'Checks the work', model: 'gone/old-model', answered: false, reason: 'The server could not be reached.', sentence: 'The server could not be reached. Checks the work (gone/old-model) did not answer.', needed: true },
     ],
     choices: choices(),
   },
@@ -420,6 +426,9 @@ assert.ok(full.includes('Checks the work'));
 assert.ok(full.includes('✕ no answer'));
 assert.ok(full.includes('Model that checks the work'));
 assert.ok(full.includes('Your config changes only for this role.'));
+assert.ok(full.includes('The server could not be reached. Pick another model for this role, and we ask it again.'));
+assertNoBracketedRoleModel(root);
+assert.equal(findAll(root, (item) => item.tagName === 'select').length, 1);
 assert.equal(buttonByText(root, 'Use this model').tagName, 'button');
 assert.equal(calls.length, 0);
 
@@ -506,6 +515,7 @@ const work = {
         label: planted,
         model: planted,
         answered: false,
+        reason: planted,
         sentence: planted,
         needed: true,
       },
@@ -924,4 +934,193 @@ assert.ok(text(root).includes('Checking your models'));
 
 const again = start.models.models(afterKey, null, act);
 assert.equal(calls.length, 2);
+""")
+
+
+
+def test_models_four_roles_with_one_model_get_one_choice_and_one_write() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+const work = {
+  name: 'check',
+  running: false,
+  lines: [],
+  result: {
+    ok: false,
+    roles: [
+      {
+        role: 'coder',
+        label: 'Writes the code',
+        model: 'nvidia/a',
+        answered: false,
+        reason: 'The key was refused.',
+        sentence: 'The key was refused. Writes the code (nvidia/a) did not answer.',
+        needed: true,
+      },
+      {
+        role: 'validator',
+        label: 'Checks the work',
+        model: 'nvidia/a',
+        answered: false,
+        reason: 'The key was refused.',
+        sentence: 'The key was refused. Checks the work (nvidia/a) did not answer.',
+        needed: true,
+      },
+      {
+        role: 'classifier',
+        label: 'Sorts the work',
+        model: 'nvidia/a',
+        answered: false,
+        reason: 'The key was refused.',
+        sentence: 'The key was refused. Sorts the work (nvidia/a) did not answer.',
+        needed: true,
+      },
+      {
+        role: 'recon',
+        label: 'Looks around the code',
+        model: 'nvidia/a',
+        answered: false,
+        reason: 'The key was refused.',
+        sentence: 'The key was refused. Looks around the code (nvidia/a) did not answer.',
+        needed: false,
+      },
+    ],
+    choices: choices(),
+  },
+  error: null,
+};
+const root = start.models.models(data, work, act);
+const full = text(root);
+assert.ok(full.includes("One model didn't answer"));
+assert.ok(full.includes('The key was refused. Pick another model for these roles, and we ask it again.'));
+assert.ok(full.includes('Model for everything'));
+assert.ok(full.includes('Your config changes only for these roles.'));
+assert.equal(findAll(root, (item) => (item.className || '').split(/\s+/).includes('start-pick')).length, 1);
+assert.equal(selects(root).length, 1);
+assert.equal(findAll(root, (item) => item.tagName === 'button' && text(item) === 'Use this model').length, 1);
+assertNoBracketedRoleModel(root);
+assert.equal(calls.length, 0);
+
+buttonByText(root, 'Use this model').click();
+assert.deepEqual(calls, [
+  {
+    path: '/api/start/models/choose',
+    body: {
+      model: 'nvidia/lightning',
+      roles: ['coder', 'validator', 'classifier', 'recon'],
+    },
+  },
+]);
+assert.equal(Object.keys(calls[0].body).length, 2);
+""")
+
+
+def test_models_two_roles_with_different_models_get_two_choices_and_reasons() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+const work = {
+  name: 'check',
+  running: false,
+  lines: [],
+  result: {
+    ok: false,
+    roles: [
+      {
+        role: 'coder',
+        label: 'Writes the code',
+        model: 'gone/old-coder',
+        answered: false,
+        reason: 'The key was refused.',
+        sentence: 'The key was refused. Writes the code (gone/old-coder) did not answer.',
+        needed: true,
+      },
+      {
+        role: 'validator',
+        label: 'Checks the work',
+        model: 'gone/old-validator',
+        answered: false,
+        reason: 'The server could not be reached.',
+        sentence: 'The server could not be reached. Checks the work (gone/old-validator) did not answer.',
+        needed: true,
+      },
+    ],
+    choices: choices(),
+  },
+  error: null,
+};
+const root = start.models.models(data, work, act);
+const full = text(root);
+assert.ok(full.includes("Some models didn't answer"));
+assert.ok(full.includes('The key was refused. Pick another model for this role, and we ask it again.'));
+assert.ok(full.includes('The server could not be reached.'));
+assert.equal(findAll(root, (item) => (item.className || '').split(/\s+/).includes('start-pick')).length, 2);
+for (const pick of findAll(root, (item) => (item.className || '').split(/\s+/).includes('start-pick'))) {
+  assert.equal(text(pick).includes('The server could not be reached.'), pick !== findAll(root, (item) => (item.className || '').split(/\s+/).includes('start-pick'))[0]);
+}
+const picks = findAll(root, (item) => (item.className || '').split(/\s+/).includes('start-pick'));
+assert.ok(text(picks[0]).includes('Model that writes the code'));
+assert.ok(text(picks[0]).includes('Your config changes only for this role.'));
+assert.ok(text(picks[1]).includes('The server could not be reached.'));
+assert.ok(text(picks[1]).includes('Model that checks the work'));
+assert.ok(text(picks[1]).includes('Your config changes only for this role.'));
+assert.equal(selects(root).length, 2);
+const buttons = findAll(root, (item) => item.tagName === 'button' && text(item) === 'Use this model');
+assert.equal(buttons.length, 2);
+assertNoBracketedRoleModel(root);
+assert.equal(calls.length, 0);
+
+buttons[0].click();
+assert.deepEqual(calls, [
+  {
+    path: '/api/start/models/choose',
+    body: { model: 'nvidia/a', roles: ['coder'] },
+  },
+]);
+""")
+
+
+def test_models_failure_sentences_never_show_role_and_model_in_brackets() -> None:
+    _node(r"""
+const act = () => {};
+const data = sampleData();
+const work = {
+  name: 'check',
+  running: false,
+  lines: [],
+  result: {
+    ok: false,
+    roles: [
+      {
+        role: 'coder',
+        label: 'Writes the code',
+        model: 'gone/old-model',
+        answered: false,
+        reason: 'The server could not be reached.',
+        sentence: 'The server could not be reached. Writes the code (gone/old-model) did not answer.',
+        needed: true,
+      },
+      {
+        role: 'validator',
+        label: 'Checks the work',
+        model: 'gone/old-model',
+        answered: false,
+        reason: 'The server could not be reached.',
+        sentence: 'The server could not be reached. Checks the work (gone/old-model) did not answer.',
+        needed: true,
+      },
+    ],
+    choices: choices(),
+  },
+  error: null,
+};
+const root = start.models.models(data, work, act);
+assertNoBracketedRoleModel(root);
+const full = text(root);
+assert.ok(full.includes('The server could not be reached. Pick another model for these roles, and we ask it again.'));
+assert.ok(!full.includes('Writes the code (gone/old-model)'));
+assert.ok(!full.includes('Checks the work (gone/old-model)'));
 """)
