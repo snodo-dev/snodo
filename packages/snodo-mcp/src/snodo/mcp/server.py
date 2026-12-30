@@ -917,6 +917,13 @@ class CoreToolHandler:
         original_spec = task_data.get("description", "")
         fresh_start = bool(arguments.get("fresh_start", False))
 
+        if task_data.get("task_plan") and fresh_start:
+            raise MCPError(
+                f"Ticket {task_id} belongs to plan {task_data['task_plan']}, and a "
+                "fresh attempt would not count for the plan; call generate_spec "
+                "with replace=true for this ticket and then run_plan or queue_run."
+            )
+
         if revised_spec and same_spec(revised_spec, original_spec):
             # Handing back the recorded spec changes nothing; do not book it as
             # a replacement (which would report a spec as superseded that was
