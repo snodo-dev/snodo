@@ -660,8 +660,23 @@ def run_validators(
     except Exception:
         candidates = []
     selection_enabled = bool(selection and selection.selector == "jev" and "validators" in selection.applied_to and len(candidates) > 1)
-    eligible = [v for v in validators if not overrides.get(v.validator_id) and not v.model]
-    shadow_enabled = bool(selection_enabled and getattr(selection, "scorer", "off") == "shadow")
+
+    def _selection_needed(v: Validator) -> bool:
+        if overrides.get(v.validator_id) or v.model:
+            return False
+        cls = reg.lookup(v.validator_type)
+        # Protocol adherence is a model-backed judge that legacy registry code
+        # does not subclass LLMValidator; every other non-LLM class is
+        # command-only and has no model to choose.
+        if v.validator_type != "protocol" and _is_command_only_check(v, cls):
+            return False
+        if (v.scope == "wave" and wave_results is not None
+                and wave_results.get(v.validator_id) is not None):
+            return False
+        return True
+
+    eligible = [v for v in validators if _selection_needed(v)]
+    shadow_enabled = bool(selection_enabled and eligible and getattr(selection, "scorer", "off") == "shadow")
     shadow_history = []
     if shadow_enabled:
         try:
@@ -670,7 +685,7 @@ def run_validators(
         except Exception:
             # Shadow comparison is observational and must never affect validation.
             shadow_history = []
-    if selection_enabled:
+    if selection_enabled and eligible:
         notes = _vcfg.model_notes()
         try:
             from snodo.infrastructure.model_catalog import describe
