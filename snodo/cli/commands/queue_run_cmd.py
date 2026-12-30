@@ -435,7 +435,7 @@ def _run_queue_body(store, queue_name, project_root, run_plan, run_args, protoco
                 trigger="queue", queue=queue_name, token_stats=token_stats,
             ))
             if code == 0:
-                store.remove(plan)
+                _remove_finished_plan(store, plan)
                 continue
             task, reason = _failure_detail(project_root, plan)
             if non_blocking:
@@ -470,7 +470,7 @@ def _run_queue_body(store, queue_name, project_root, run_plan, run_args, protoco
         stop_after_batch = False
         for plan, code in outcomes:
             if code == 0:
-                store.remove(plan)
+                _remove_finished_plan(store, plan)
             else:
                 task, reason = _failure_detail(project_root, plan)
                 if non_blocking:
@@ -516,6 +516,22 @@ def _run_queue_body(store, queue_name, project_root, run_plan, run_args, protoco
         else:
             os.environ["SNODO_QUEUE_INTEGRATION_BRANCH"] = previous
     return 1 if failed else 0
+
+
+def _remove_finished_plan(store, plan: str) -> None:
+    """Take a finished plan off its queue, accepting that it is already gone.
+
+    Another command, dashboard or agent may list or remove a completed plan
+    between the plan ending and this call. Only "not queued" is accepted; a
+    queue record that cannot be read or written still raises.
+    """
+    from snodo.infrastructure.queue_store import QueueError
+
+    try:
+        store.remove(plan)
+    except QueueError as exc:
+        if str(exc) != f"Plan is not queued: {plan}":
+            raise
 
 
 def _plan_is_running(project_root: Path, plan: str) -> bool:
