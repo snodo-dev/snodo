@@ -1,0 +1,33 @@
+{
+  "tasks": {
+    "1.1_find_the_main_checkout": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "4774d0d90a543339"
+    },
+    "1.2_ask_only_when_a_model_is_needed": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e12a4ddcf2295727"
+    },
+    "2.1_history_from_the_main_checkout": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "10f6e9a615eba5ac"
+    },
+    "3.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f328f5e7fec003b1"
+    }
+  },
+  "integration": {
+    "branch": "plan/jev-picks-from-real-history/integration",
+    "base_sha": "252f6b10b67796cf9972d91b0740e694b4438ba9",
+    "base_branch": "main"
+  }
+}

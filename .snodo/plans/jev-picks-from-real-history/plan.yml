@@ -1,0 +1,20 @@
+intent: Jev chooses the model of each check from the project's real recent history
+  and load, records each decision, and is asked only when a model is needed.
+intent_ref: int_535f90
+name: jev-picks-from-real-history
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_find_the_main_checkout
+  - 1.2_ask_only_when_a_model_is_needed
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_history_from_the_main_checkout
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_changelog
