@@ -6,11 +6,18 @@
     "2.1_the_models_are_asked_side_by_side": "completed",
     "2.2_the_same_finding_is_shown_once": "completed",
     "3.1_the_report_of_a_review": "completed",
-    "4.1_the_command_snodo_review": "completed"
+    "4.1_the_command_snodo_review": "completed",
+    "5.1_one_comment_on_the_pull_request": "completed",
+    "5.2_the_docs_show_the_way": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "27a7a0c07a340c41"
+    }
   },
   "integration": {
     "branch": "plan/several-models-review-a-change/integration",
-    "base_sha": "502ad3cef586c9b15808f25861e7b2080ce1581d",
+    "base_sha": "afbbec97e1e9ea51d7e24bb40229ba7b51d7b1df",
     "base_branch": "main"
   }
 }

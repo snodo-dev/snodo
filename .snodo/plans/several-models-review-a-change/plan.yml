@@ -1,32 +1,38 @@
-name: several-models-review-a-change
-intent: Several models look at a change on their own, and one report shows what they found and where they agree.
+intent: Several models look at a change on their own, and one report shows what they
+  found and where they agree.
 intent_ref: int_726cec
+name: several-models-review-a-change
 waves:
-- id: 1
-  depends_on: []
+- depends_on: []
+  id: 1
   tasks:
   - 1.1_decision_a_review_advises
   - 1.2_one_way_to_read_a_change
   - 1.3_the_question_and_the_findings
-- id: 2
-  depends_on: [1]
+- depends_on:
+  - 1
+  id: 2
   tasks:
   - 2.1_the_models_are_asked_side_by_side
   - 2.2_the_same_finding_is_shown_once
-- id: 3
-  depends_on: [2]
+- depends_on:
+  - 2
+  id: 3
   tasks:
   - 3.1_the_report_of_a_review
-- id: 4
-  depends_on: [3]
+- depends_on:
+  - 3
+  id: 4
   tasks:
   - 4.1_the_command_snodo_review
-- id: 5
-  depends_on: [4]
+- depends_on:
+  - 4
+  id: 5
   tasks:
   - 5.1_one_comment_on_the_pull_request
   - 5.2_the_docs_show_the_way
-- id: 6
-  depends_on: [5]
+- depends_on:
+  - 5
+  id: 6
   tasks:
   - 6.1_changelog
