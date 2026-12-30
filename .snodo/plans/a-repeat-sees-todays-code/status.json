@@ -1,0 +1,33 @@
+{
+  "tasks": {
+    "1.1_a_repeat_takes_in_the_plan_branch": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "474b636eee427406"
+    },
+    "1.2_say_which_text_a_repeat_uses": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "f5d082092949d758"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "db4d7af41b544a32"
+    },
+    "1.3_the_plan_check_names_edited_texts": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "6bd10a690caa9f26"
+    }
+  },
+  "integration": {
+    "branch": "plan/a-repeat-sees-todays-code/integration",
+    "base_sha": "fb93d2ed1ee85626ab39effdec6efa3587c4c48d",
+    "base_branch": "main"
+  }
+}

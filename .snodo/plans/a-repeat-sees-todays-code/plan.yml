@@ -1,0 +1,15 @@
+intent: A repeated task works on the current code, and snodo says which text of the
+  task it uses.
+name: a-repeat-sees-todays-code
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_a_repeat_takes_in_the_plan_branch
+  - 1.2_say_which_text_a_repeat_uses
+  - 1.3_the_plan_check_names_edited_texts
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog
