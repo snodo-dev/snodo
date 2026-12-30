@@ -203,3 +203,104 @@ def test_sequential_retry_args_enable_fresh_start_only_for_replacement(tmp_path)
     assert retry_args_with_replaced_spec(
         Args(fresh_start=True), planner, "plan", "1.1_task", failure
     ).fresh_start
+
+
+def test_hand_edit_prints_notice_and_replacement_command(tmp_path, capsys):
+    _write_spec(tmp_path, "plan", "1.1_task", "hand edited text")
+    _write_status(tmp_path, "plan", "1.1_task", "old specification")
+
+    spec, reset = resolve_retry_lineage(
+        str(tmp_path), "plan", "1.1_task", {"original_spec": "old specification"}
+    )
+
+    assert not reset
+    assert spec == "old specification"
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 2
+    assert "changed by hand" in lines[0]
+    assert "repeat uses the earlier text" in lines[0]
+    spec_path = tmp_path / ".snodo" / "plans" / "plan" / "wave_1" / "1.1_task_task.md"
+    assert lines[1] == (
+        f"snodo plan add-task plan 1.1_task --spec-file {spec_path} --replace"
+    )
+
+
+def test_unchanged_text_prints_nothing(tmp_path, capsys):
+    _write_spec(tmp_path, "plan", "1.1_task", "same specification")
+    _write_status(tmp_path, "plan", "1.1_task", "same specification")
+
+    spec, reset = resolve_retry_lineage(
+        str(tmp_path), "plan", "1.1_task", {"original_spec": "same specification"}
+    )
+
+    assert not reset
+    assert spec == "same specification"
+    assert capsys.readouterr().out == ""
+
+
+def test_supported_replacement_prints_nothing(tmp_path, capsys):
+    _write_spec(tmp_path, "plan", "1.1_task", "new via replace")
+    _write_status(tmp_path, "plan", "1.1_task", "new via replace")
+
+    spec, reset = resolve_retry_lineage(
+        str(tmp_path), "plan", "1.1_task", {"original_spec": "old specification"}
+    )
+
+    assert reset
+    assert spec == "new via replace"
+    assert capsys.readouterr().out == ""
+
+
+def test_trailing_spaces_and_final_line_break_are_not_a_change(tmp_path, capsys):
+    recorded = "line one\nline two"
+    _write_spec(tmp_path, "plan", "1.1_task", "line one   \nline two\t\n")
+    _write_status(tmp_path, "plan", "1.1_task", recorded)
+
+    spec, reset = resolve_retry_lineage(
+        str(tmp_path), "plan", "1.1_task", {"original_spec": recorded}
+    )
+
+    assert not reset
+    assert spec == recorded
+    assert capsys.readouterr().out == ""
+
+
+def test_missing_spec_file_prints_nothing(tmp_path, capsys):
+    _write_status(tmp_path, "plan", "1.1_task", "old specification")
+
+    spec, reset = resolve_retry_lineage(
+        str(tmp_path), "plan", "1.1_task", {"original_spec": "old specification"}
+    )
+
+    assert not reset
+    assert spec == "old specification"
+    assert capsys.readouterr().out == ""
+
+
+def test_message_command_is_accepted_by_the_parser(tmp_path, capsys):
+    import shlex
+
+    from typer.main import get_command
+    from snodo.cli.commands.plan_cmd import app as plan_app
+
+    _write_spec(tmp_path, "plan", "1.1_task", "hand edited text")
+    _write_status(tmp_path, "plan", "1.1_task", "old specification")
+    resolve_retry_lineage(
+        str(tmp_path), "plan", "1.1_task", {"original_spec": "old specification"}
+    )
+    command = capsys.readouterr().out.splitlines()[1]
+    tokens = shlex.split(command)
+    assert tokens[:3] == ["snodo", "plan", "add-task"]
+
+    plan_group = get_command(plan_app)
+    add_task = plan_group.commands["add-task"]
+    ctx = add_task.make_context("add-task", tokens[3:])
+    try:
+        assert ctx.params["plan"] == "plan"
+        assert ctx.params["task_id"] == "1.1_task"
+        assert ctx.params["spec_file"] == str(
+            tmp_path / ".snodo" / "plans" / "plan" / "wave_1" / "1.1_task_task.md"
+        )
+        assert ctx.params["replace"] is True
+    finally:
+        ctx.close()

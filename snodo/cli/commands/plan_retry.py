@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import shlex
 from pathlib import Path
 
 
@@ -15,14 +16,42 @@ def spec_hash_of(spec: str) -> str:
     return hashlib.sha256(_normalize_spec(spec).encode()).hexdigest()[:16]
 
 
-def current_plan_spec(project_root: str, plan_name: str, task_id: str) -> str:
-    """Read a plan task's current spec, returning empty when it is absent."""
+def _plan_spec_path(project_root: str, plan_name: str, task_id: str) -> Path:
+    """Path of a plan task's spec file."""
     wave_id = task_id.split(".", 1)[0]
-    path = (
+    return (
         Path(project_root) / ".snodo" / "plans" / plan_name
         / f"wave_{wave_id}" / f"{task_id}_task.md"
     )
+
+
+def current_plan_spec(project_root: str, plan_name: str, task_id: str) -> str:
+    """Read a plan task's current spec, returning empty when it is absent."""
+    path = _plan_spec_path(project_root, plan_name, task_id)
     return path.read_text() if path.is_file() else ""
+
+
+def _same_spec_text(left: str, right: str) -> bool:
+    """Compare specs ignoring trailing spaces per line and the final line break."""
+    def comparable(spec: str) -> str:
+        normalized = spec.replace("\r\n", "\n").replace("\r", "\n")
+        return "\n".join(line.rstrip() for line in normalized.splitlines())
+
+    return comparable(left) == comparable(right)
+
+
+def _print_hand_edit_notice(project_root: str, plan_name: str, task_id: str) -> None:
+    """Explain that a hand-edited spec is ignored and how to replace it properly."""
+    spec_path = _plan_spec_path(project_root, plan_name, task_id)
+    print(
+        f"The spec file {spec_path} was changed by hand; "
+        "the repeat uses the earlier text."
+    )
+    print(
+        "snodo plan add-task "
+        f"{shlex.quote(plan_name)} {shlex.quote(task_id)} "
+        f"--spec-file {shlex.quote(str(spec_path))} --replace"
+    )
 
 
 def _recorded_spec_hash(failure: dict) -> str | None:
@@ -84,7 +113,12 @@ def resolve_retry_lineage(project_root: str, plan_name: str, task_id: str, failu
     if recorded_hash is None:
         return recorded_spec, False
     current_hash = _current_spec_hash(project_root, plan_name, task_id)
+    spec_path = _plan_spec_path(project_root, plan_name, task_id)
     if current_hash is None or current_hash == recorded_hash:
+        if spec_path.is_file():
+            disk_spec = current_plan_spec(project_root, plan_name, task_id)
+            if not _same_spec_text(disk_spec, recorded_spec):
+                _print_hand_edit_notice(project_root, plan_name, task_id)
         return recorded_spec, False
     disk_spec = current_plan_spec(project_root, plan_name, task_id)
     if not disk_spec:
