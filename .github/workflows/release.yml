@@ -34,7 +34,8 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: uv run python scripts/check_release_version.py --tag "$RELEASE_TAG"
-      # Keep the checks through the test suite in sync with
+      # The full test suite does not run here: `make release` runs it before it
+      # sets the tag, and CI runs it on every push. Keep the checks in sync with
       # release-dry-run.yml; the dry run omits tag validation.
       - name: Lint (ruff)
         run: uv run ruff check .
@@ -52,9 +53,6 @@ jobs:
         run: uv build --all-packages
       - name: Check PyPI projects exist
         run: uv run python scripts/check_pypi_projects.py --dist dist
-      # The suite is the slowest step, so it runs last: a missing PyPI project fails first.
-      - name: Test suite
-        run: uv run pytest tests/ -q -n auto --timeout=60
       - name: Publish all artifacts
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:

@@ -193,7 +193,8 @@ def test_release_workflow_has_publish_gates():
     workflow = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "release.yml"
     text = workflow.read_text(encoding="utf-8")
 
-    assert "uv run pytest tests/ -q -n auto" in text
+    # `make release` runs the full suite before it sets the tag.
+    assert "pytest tests/" not in text
     assert "uv run ruff check ." in text
     assert "uv run lint-imports" in text
     assert "scripts/check_release_version.py" in text
