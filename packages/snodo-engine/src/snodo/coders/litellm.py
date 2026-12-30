@@ -459,7 +459,7 @@ Return ONLY the JSON array, no other text.
                         if files_list is not None and files_list:
                             refusals = implausible_rewrite_feedback(files_list, workspace, prompt)
                             blind = getattr(workspace, "blind_write_refusals", lambda _: {})(files_list)
-                            if isinstance(blind, dict) and read_tracker.file_ranges:
+                            if isinstance(blind, dict):
                                 refusals.update(blind)
                             accepted_files = [f for f in files_list if not isinstance(f, dict) or f.get("path") not in refusals]
                             for f in accepted_files:
