@@ -68,40 +68,62 @@ class ContextMixin:
         if not workspace_mcp:
             return context
 
-        # Language detection from marker files
-        lang_markers = [
-            ("package.json", "javascript"),
-            ("tsconfig.json", "typescript"),
-            ("pyproject.toml", "python"),
-            ("setup.py", "python"),
-            ("setup.cfg", "python"),
-            ("Cargo.toml", "rust"),
-            ("go.mod", "go"),
-            ("pom.xml", "java"),
-            ("build.gradle", "java"),
-        ]
-        for marker, lang in lang_markers:
-            if workspace_mcp.file_exists(marker):
-                context["language"] = lang
-                break
+        # One git declaration view for all reads in this collection, including
+        # the directory walk, so a large project pays for one git question.
+        with workspace_mcp.declaration_scope():
+            # Language detection from marker files
+            lang_markers = [
+                ("package.json", "javascript"),
+                ("tsconfig.json", "typescript"),
+                ("pyproject.toml", "python"),
+                ("setup.py", "python"),
+                ("setup.cfg", "python"),
+                ("Cargo.toml", "rust"),
+                ("go.mod", "go"),
+                ("pom.xml", "java"),
+                ("build.gradle", "java"),
+            ]
+            for marker, lang in lang_markers:
+                if workspace_mcp.file_exists(marker):
+                    context["language"] = lang
+                    break
 
-        # Directory tree via BFS (depth 3)
-        context["structure"] = self._build_dir_tree(workspace_mcp, max_depth=3)
+            # Directory tree via BFS (depth 3)
+            context["structure"] = self._build_dir_tree(workspace_mcp, max_depth=3)
 
-        # Key config files
-        config_candidates = [
-            "package.json", "tsconfig.json", "pyproject.toml",
-            "setup.py", "setup.cfg", "Cargo.toml", "go.mod",
-        ]
-        for cfg in config_candidates:
-            try:
-                content = workspace_mcp.read_file(cfg)
-                # Truncate large configs to first 2000 chars
-                context["config_files"][cfg] = content[:2000]
-            except FileNotFoundError:
-                pass
+            # Key config files
+            config_candidates = [
+                "package.json", "tsconfig.json", "pyproject.toml",
+                "setup.py", "setup.cfg", "Cargo.toml", "go.mod",
+            ]
+            for cfg in config_candidates:
+                try:
+                    content = workspace_mcp.read_file(cfg)
+                    # Truncate large configs to first 2000 chars
+                    context["config_files"][cfg] = content[:2000]
+                except FileNotFoundError:
+                    pass
 
         return context
+
+    @staticmethod
+    def _entry_is_directory(workspace_mcp: WorkspaceMCP, path: str) -> bool:
+        """Whether an entry is a directory without listing it.
+
+        Prefers the workspace's boundary-checked directory answer.  Falls back
+        to the old probe for a workspace double that does not implement it, so
+        a file is never listed through the real workspace.
+        """
+        checker = getattr(workspace_mcp, "is_directory", None)
+        if callable(checker):
+            answer = checker(path)
+            if isinstance(answer, bool):
+                return answer
+        try:
+            workspace_mcp.list_files(path)
+        except (FileNotFoundError, ValueError):
+            return False
+        return True
 
     @staticmethod
     def _build_dir_tree(
@@ -112,26 +134,28 @@ class ContextMixin:
         # Queue entries: (relative_path, depth)
         queue: List[tuple] = [(".", 0)]
 
-        while queue:
-            current_path, depth = queue.pop(0)
-            try:
-                entries = sorted(workspace_mcp.list_files(current_path))
-            except (FileNotFoundError, ValueError):
-                continue
-
-            for entry in entries:
-                # Skip hidden directories and common noise
-                if entry.startswith(".") or entry in ("node_modules", "__pycache__", ".git"):
-                    continue
-                indent = "  " * depth
-                child_path = entry if current_path == "." else f"{current_path}/{entry}"
-                # Check if it's a directory by trying to list it
+        with workspace_mcp.declaration_scope():
+            while queue:
+                current_path, depth = queue.pop(0)
                 try:
-                    workspace_mcp.list_files(child_path)
-                    lines.append(f"{indent}{entry}/")
-                    if depth < max_depth - 1:
-                        queue.append((child_path, depth + 1))
+                    entries = sorted(workspace_mcp.list_files(current_path))
                 except (FileNotFoundError, ValueError):
-                    lines.append(f"{indent}{entry}")
+                    continue
+
+                for entry in entries:
+                    # Skip hidden directories and common noise
+                    if entry.startswith(".") or entry in ("node_modules", "__pycache__", ".git"):
+                        continue
+                    indent = "  " * depth
+                    child_path = entry if current_path == "." else f"{current_path}/{entry}"
+                    if ContextMixin._entry_is_directory(workspace_mcp, child_path):
+                        lines.append(f"{indent}{entry}/")
+                        if depth < max_depth - 1:
+                            queue.append((child_path, depth + 1))
+                    else:
+                        lines.append(f"{indent}{entry}")
+                    # The kept prefix is complete; no later entry can change it.
+                    if len(lines) >= 200:
+                        return "\n".join(lines)
 
         return "\n".join(lines[:200])  # Cap at 200 lines

@@ -33,6 +33,10 @@ _SNODO_CREDENTIAL_FILES = frozenset({"tunnel.json"})
 # ignore declaration (see ``_refuse_derived_output``).
 _SEARCH_PRUNED_DIRS = frozenset({".git", ".snodo"})
 
+# Distinguishes "no declaration snapshot is held" from a snapshot that is
+# legitimately None because the project has no git repository.
+_NO_SNAPSHOT = object()
+
 # Bounds for summarize_directory: a judge must be able to read the whole
 # response in one turn, so each record stays small and the response says
 # plainly when it stopped early rather than silently returning a prefix.
@@ -194,14 +198,14 @@ class _ReadCoverage:
 def _declaration_scoped(method):
     """Run a read tool inside one git-declaration snapshot.
 
-    ``WorkspaceMCP._declaration_scope`` reads the project's ignore/tracked
+    ``WorkspaceMCP.declaration_scope`` reads the project's ignore/tracked
     declaration once for the duration of the call, so a walk does not shell out
     to git once per path.  Applied to the public read tools; ``validate_path``
     reads fresh when called on its own.
     """
     @functools.wraps(method)
     def wrapper(self, *args, **kwargs):
-        with self._declaration_scope():
+        with self.declaration_scope():
             return method(self, *args, **kwargs)
     return wrapper
 
@@ -380,20 +384,25 @@ class WorkspaceMCP:
         return "." if normalized in ("", ".") else normalized
 
     @contextmanager
-    def _declaration_scope(self):
+    def declaration_scope(self):
         """Read the project's git declaration once for a whole read call.
 
         A tree walk checks the boundary for every directory and file it meets;
         without a scope that would be one git invocation per path.  The scope
         holds the snapshot for the duration of one public read tool only, so it
         cannot go stale between calls: derived output that appears without a
-        commit is refused the next time a read tool runs.
+        commit is refused the next time a read tool runs.  A caller outside this
+        class may hold one view over several public reads with ``with
+        workspace.declaration_scope():``; nested uses share the outer view.
         """
+        if getattr(self._local, "git_paths", _NO_SNAPSHOT) is not _NO_SNAPSHOT:
+            yield
+            return
         self._local.git_paths = self._read_git_paths()
         try:
             yield
         finally:
-            self._local.git_paths = None
+            self._local.git_paths = _NO_SNAPSHOT
 
     def _git_paths(self) -> Optional[Tuple[Set[str], Set[str]]]:
         """Return ``(tracked, ignored)`` repository-relative path sets.
@@ -401,8 +410,8 @@ class WorkspaceMCP:
         Uses this read call's snapshot when one is open; otherwise reads fresh,
         so a direct ``validate_path`` sees the project as it is now.
         """
-        cached = getattr(self._local, "git_paths", None)
-        if cached is not None:
+        cached = getattr(self._local, "git_paths", _NO_SNAPSHOT)
+        if cached is not _NO_SNAPSHOT:
             return cached
         return self._read_git_paths()
 
@@ -715,6 +724,17 @@ class WorkspaceMCP:
             for item in validated_path.iterdir()
             if self._entry_allowed(item)
         ]
+
+    @_declaration_scoped
+    def is_directory(self, path: str) -> bool:
+        """Whether path names an existing directory within the workspace.
+
+        Applies the same boundary every read tool uses, so a refused path
+        raises rather than answering.  Lets a caller tell a directory from a
+        file without trying to list the file.
+        """
+        validated_path = self.validate_path(path)
+        return validated_path.is_dir()
 
     def _entry_allowed(self, entry: Path) -> bool:
         """Whether *entry* is the work under review, so a listing may offer it.
