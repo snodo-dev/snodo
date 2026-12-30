@@ -25,6 +25,10 @@ inputs:
     description: Token used by the GitHub provider to resolve the pull request
     required: false
     default: ${{ github.token }}
+  snodo-version:
+    description: Snodo version to install (defaults to this action's version from pyproject.toml; use latest for the newest release)
+    required: false
+    default: ""
 outputs:
   verdict:
     description: Validation outcome (pass, blocker, escalate, or validator_error)
@@ -35,9 +39,34 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Set up Python for Snodo
+      id: python
+      uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      with:
+        python-version: "3.12"
+        update-environment: false
     - name: Install Snodo
+      id: install
       shell: bash
-      run: python -m pip install --upgrade snodo
+      env:
+        INPUT_SNODO_VERSION: ${{ inputs.snodo-version }}
+        ACTION_PATH: ${{ github.action_path }}
+        SETUP_PYTHON: ${{ steps.python.outputs.python-path }}
+      run: |
+        set -euo pipefail
+        venv="${RUNNER_TEMP}/snodo-action-venv"
+        rm -rf "${venv}"
+        "${SETUP_PYTHON}" -m venv "${venv}"
+        requested="${INPUT_SNODO_VERSION:-}"
+        if [ -z "${requested}" ]; then
+          version="$("${venv}/bin/python" -c 'import pathlib, sys, tomllib; print(tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))["project"]["version"])' "${ACTION_PATH}/pyproject.toml")"
+          spec="snodo==${version}"
+        elif [ "${requested}" = "latest" ]; then
+          spec="snodo"
+        else
+          spec="snodo==${requested}"
+        fi
+        "${venv}/bin/python" -m pip install --upgrade "${spec}"
     - name: Run readiness and protocol validation
       id: validate
       shell: bash
@@ -49,4 +78,9 @@ runs:
         INPUT_KEY_ENV: ${{ inputs.provider-api-key-env }}
         INPUT_PR: ${{ inputs.pr-number }}
         INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
-      run: python "${{ github.action_path }}/scripts/run_validation.py"
+        ACTION_PATH: ${{ github.action_path }}
+        SNODO_VENV_BIN: ${{ runner.temp }}/snodo-action-venv/bin
+      run: |
+        set -euo pipefail
+        export PATH="${SNODO_VENV_BIN}:${PATH}"
+        "${SNODO_VENV_BIN}/python" "${ACTION_PATH}/scripts/run_validation.py"

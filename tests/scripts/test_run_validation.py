@@ -197,3 +197,26 @@ def test_event_without_pull_request_reports_missing_pr(tmp_path):
     assert outputs == {"verdict": "internal_error", "status": "4"}
     assert "pull_request.number" in summary
     assert "pr-number" in summary
+
+def test_model_input_is_passed_to_validate(tmp_path):
+    model = "openrouter/openai/gpt-4o-mini"
+    result, _, outputs, calls = _run(
+        tmp_path,
+        event={"pull_request": {"number": 123}},
+        inputs={"INPUT_MODEL": model},
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "--model" in calls[1]
+    assert calls[1][calls[1].index("--model") + 1] == model
+    assert outputs == {"verdict": "pass", "status": "0"}
+
+
+def test_no_model_option_without_model_input(tmp_path):
+    result, _, _, calls = _run(
+        tmp_path,
+        event={"pull_request": {"number": 123}},
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "--model" not in calls[1]

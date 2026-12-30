@@ -19,8 +19,6 @@ def main() -> int:
 
     if api_key:
         os.environ[key_env] = api_key
-    if model:
-        os.environ["SNODO_MODEL"] = model
     if os.environ.get("INPUT_GITHUB_TOKEN"):
         os.environ["GITHUB_TOKEN"] = os.environ["INPUT_GITHUB_TOKEN"]
 
@@ -48,6 +46,8 @@ def main() -> int:
     command = ["snodo", "validate", "--protocol", protocol, "--pr", pr_number, "--json"]
     if mode:
         command.extend(["--mode", mode])
+    if model:
+        command.extend(["--model", model])
     result = subprocess.run(command, text=True, capture_output=True, check=False)  # noqa: S603
     if result.stdout:
         print(result.stdout, end="")
