@@ -25,7 +25,7 @@
       "spec_hash": "b2baafb23583faf7"
     },
     "2.1_the_fast_reports_go_out": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "df6a91adad8c9ad2"
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/now-shows-what-runs/integration",
-    "base_sha": "010d68b9a5746782a4f1aa43333d54b801289f65",
+    "base_sha": "537fd98874eaf5506fd3330b7a55f27160150896",
     "base_branch": "main"
   }
 }
