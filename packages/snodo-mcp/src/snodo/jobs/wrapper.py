@@ -15,13 +15,18 @@ import logging
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
 from snodo.infrastructure.atomic_json import atomic_write_json
+from snodo.infrastructure import settle_records as _settle_records_module
 from snodo.infrastructure.state import atomic_update_json
 
 _logger = logging.getLogger(__name__)
+
+_settle_finished_records_default = _settle_records_module.settle_finished_records
+settle_finished_records = _settle_finished_records_default
 
 _TERMINAL_STATUSES = {"completed", "failed", "cancelled", "unmerged"}
 _JOB_WRAPPER_ROLE = "job wrapper"
@@ -192,11 +197,40 @@ def main():
     sys.exit(exit_code)
 
 
+def _settle_old_records(project_root: str, settle=None) -> None:
+    """Settle this project's old running task records; never disturb the job."""
+    try:
+        fn = settle or settle_finished_records
+        if (
+            fn is _settle_finished_records_default
+            and _settle_records_module.settle_finished_records
+            is not _settle_finished_records_default
+        ):
+            fn = _settle_records_module.settle_finished_records
+        fn(project_root)
+    except Exception as exc:  # noqa: BLE001 - record cleanup never changes a job
+        _logger.debug("Could not settle finished task records: %s", exc)
+
+
+def settle_records_in_background(project_root: str, settle=None) -> None:
+    """Settle old task records off the caller's start path; never raise."""
+    try:
+        threading.Thread(
+            target=_settle_old_records,
+            args=(project_root, settle),
+            name="snodo-settle-records",
+            daemon=True,
+        ).start()
+    except Exception as exc:  # noqa: BLE001 - record cleanup never stops serve
+        _logger.debug("Could not start task record settlement: %s", exc)
+
+
 def _run_job(job_dir: str, argv: list[str]) -> int:
     """Run the wrapped CLI command and write its terminal job state."""
     # Export job_id + project_root so the engine can write to job state.json
     os.environ["SNODO_JOB_ID"] = Path(job_dir).name
     os.environ["SNODO_PROJECT_ROOT"] = str(Path(job_dir).parent.parent.parent)
+    _settle_old_records(os.environ["SNODO_PROJECT_ROOT"])
 
     # Export worktree_path if the job was set up with one, mark a plan-run job
     # distinctly, and resolve the task identity through the same function that

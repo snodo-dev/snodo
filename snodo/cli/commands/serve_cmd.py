@@ -50,8 +50,12 @@ from snodo.cli.commands.serve_security import (
     derive_project_root as _derive_project_root,
     extract_existing_hostname as _extract_existing_hostname,
 )
+from snodo.infrastructure import settle_records as _settle_records_module
+from snodo.jobs.wrapper import settle_records_in_background
 
 _logger = logging.getLogger(__name__)
+
+settle_finished_records = _settle_records_module.settle_finished_records
 
 #: Where a server with no --port starts looking for a free port. Kept at the
 #: historical fixed default so the first server on a machine still lands on the
@@ -243,6 +247,7 @@ def _run_server(args, protocol) -> int:
     from snodo.mcp.transport import build_fastmcp_server
 
     project_root = _derive_project_root(args.protocol)
+    settle_records_in_background(project_root, settle_finished_records)
     mode_id = args.mode
     transport = args.transport
 
