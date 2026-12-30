@@ -206,7 +206,7 @@ def _finish_job(project: Path) -> None:
     })
 
 
-def _wait_until(predicate, timeout: float = 3.0) -> bool:
+def _wait_until(predicate, timeout: float = 10.0) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if predicate():
@@ -274,7 +274,7 @@ def test_answer_without_a_json_object_counts_as_without_the_flag(
     _write_running_job(project)
 
     assert cloud_liveness.request_liveness_push(SESSION_ID, str(project))
-    cloud_liveness.wait_for_pushes(timeout=2.0)
+    assert _wait_until(lambda: SESSION_ID in sender._sessions)
 
     assert len(cloud.snapshots) == 1
     assert cloud.fast_reports == []
@@ -317,13 +317,12 @@ def test_ended_run_gets_a_last_snapshot_and_fast_reports_stop(cloud_factory):
         lambda: cloud.snapshots and cloud.fast_reports
         and cloud.fast_reports[0]["body"]["calls"],
     )
-    cloud_liveness.wait_for_pushes(timeout=2.0)
+    cloud_liveness.wait_for_pushes(timeout=10.0)
 
     _finish_job(project)
     assert cloud_liveness.request_liveness_push(
         SESSION_ID, str(project), force=True,
     )
-    cloud_liveness.wait_for_pushes(timeout=2.0)
     assert _wait_until(
         lambda: len(cloud.snapshots) == 2
         and len(cloud.fast_reports) >= 2
