@@ -31,10 +31,10 @@
       "spec_hash": "df6a91adad8c9ad2"
     },
     "3.1_the_snapshot_answer_switches_them_on": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "b9d77d39920f5e04"
+      "spec_hash": "f379af961b2d0e7e"
     },
     "4.1_changelog": {
       "status": "pending",
@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/now-shows-what-runs/integration",
-    "base_sha": "537fd98874eaf5506fd3330b7a55f27160150896",
+    "base_sha": "615ec545994c7dc1cd544d43cc2befa2ce8eb817",
     "base_branch": "main"
   }
 }
