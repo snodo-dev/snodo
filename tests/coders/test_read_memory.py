@@ -288,7 +288,7 @@ def test_tool_loop_repeated_search_executes_workspace_once(tmp_path):
         elif n == 5:
             tcs = [_tc("c3", "search_string", {"query": "NEEDLE", "directory": None})]
         else:
-            tcs = [_tc("c4", "submit_files", {"files": [{"path": "main.py", "content": "NEEDLE = 2"}]})]
+            tcs = [_tc("c4", "submit_files", {"files": [{"path": "new_file.py", "content": "NEEDLE = 2"}]})]
         msg = MagicMock()
         msg.content = None
         msg.tool_calls = tcs
