@@ -15,6 +15,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A recon agent that only announces its answer is now asked for it, and counts as failed when none comes. Fixes #2525.
+- A stopped plan now names the waves whose work is already on the base branch. Fixes #2526, #2527.
 - Jev now sees the project's recent results and load when it chooses a model for the checks of a task, where it saw none before. Fixes #2521, #2523.
 - Jev is no longer asked for checks that need no model or already have their result, which saves about a third of the requests. Fixes #2522, #2524.
 - A repeated task now works on the current code, including corrections made since its first try, instead of the old code from its first attempt. Fixes #2519.
