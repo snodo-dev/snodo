@@ -50,6 +50,19 @@ SHARED_FILES = {
     ".snodo/protocol.yml",
 }
 
+# Scripts that are part of the gate itself. A change to one of them can change
+# every gate check, so they keep the whole-suite fallback.
+GATE_SCRIPTS = {
+    "scripts/enforce_file_length.py",
+    "scripts/enforce_docs_coverage.py",
+    "scripts/enforce_vocabularies.py",
+    "scripts/enforce_changelog.py",
+    "scripts/enforce_release_package_docs.py",
+    "scripts/enforce_cloud_schema.py",
+    "scripts/enforce_audit_event_contract.py",
+    "scripts/select_affected_tests.py",
+}
+
 
 def _run_git(*args: str) -> str:
     return subprocess.check_output(  # noqa: S603 - git is the fixed executable
@@ -114,14 +127,15 @@ def select(repo: Path, base: str) -> list[str]:
     # Dependency metadata and standalone test/build tools can affect any test.
     if any(
         name in SHARED_FILES
+        or name in GATE_SCRIPTS
         or (name.startswith("packages/") and name.endswith("/pyproject.toml"))
-        or (name.startswith("scripts/") and name.endswith(".py"))
         for name in changed
     ):
         return ["tests/"]
 
     selected: set[str] = set()
     modules: set[str] = set()
+    changed_scripts: set[str] = set()
     matched_helpers: set[Path] = set()
     for name in changed:
         if name.startswith("tests/golden/snapshots/"):
@@ -171,10 +185,33 @@ def select(repo: Path, base: str) -> list[str]:
         elif name.startswith("tests/") and name.endswith(".py"):
             if (repo / name).is_file():
                 selected.add(name)
+        elif name.startswith("scripts/") and name.endswith(".py"):
+            changed_scripts.add(Path(name).name)
         elif name.endswith(".py"):
             module = module_name(name)
             if module:
                 modules.add(module)
+
+    if changed_scripts:
+        named: set[str] = set()
+        for path in sorted((repo / "tests").rglob("*.py")):
+            if not path.is_file():
+                continue
+            try:
+                source = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                continue
+            for script in changed_scripts:
+                if script not in source:
+                    continue
+                if is_test_module(path):
+                    selected.add(path.relative_to(repo).as_posix())
+                    named.add(script)
+                else:
+                    matched_helpers.add(path)
+        for script in changed_scripts:
+            if script not in named:
+                selected.add("tests/scripts/")
 
     if modules:
         for path in sorted((repo / "tests").rglob("*.py")):

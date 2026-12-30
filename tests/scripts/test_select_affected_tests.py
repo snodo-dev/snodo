@@ -127,8 +127,6 @@ def test_shared_change_selects_entire_suite(tmp_path):
 @pytest.mark.parametrize("changed_path", [
     "packages/snodo-engine/pyproject.toml",
     "packages/snodo-mcp/pyproject.toml",
-    "scripts/check_release_version.py",
-    "scripts/new_check.py",
 ])
 def test_infrastructure_change_selects_entire_suite(tmp_path, changed_path, change):
     files = {
@@ -146,6 +144,130 @@ def test_infrastructure_change_selects_entire_suite(tmp_path, changed_path, chan
     result = _run(repo, base)
     assert result.returncode == 0, result.stderr
     assert result.stdout == "tests/\n"
+
+
+@pytest.mark.parametrize("change", ["add", "modify", "delete"])
+@pytest.mark.parametrize("changed_path", [
+    "scripts/select_affected_tests.py",
+    "scripts/enforce_changelog.py",
+    "scripts/enforce_file_length.py",
+])
+def test_gate_script_change_selects_entire_suite(tmp_path, changed_path, change):
+    files = {
+        "tests/scripts/test_gate_script.py": "x = 1\n",
+        "tests/test_unrelated.py": "x = 1\n",
+    }
+    if change != "add":
+        files[changed_path] = "# before\n"
+    repo, base = _repo(tmp_path, files)
+    if change == "delete":
+        (repo / changed_path).unlink()
+    else:
+        _change(repo, changed_path, "# after\n")
+    _commit(repo, f"{change} gate script")
+    result = _run(repo, base)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "tests/\n"
+
+
+def test_changed_script_selects_tests_that_name_it(tmp_path):
+    script = "scripts/run_validation.py"
+    repo, base = _repo(tmp_path, {
+        script: "x = 1\n",
+        "tests/scripts/test_run_validation.py": (
+            "SCRIPT = ROOT / 'scripts' / 'run_validation.py'\n"
+        ),
+        "tests/scripts/test_unrelated.py": "x = 1\n",
+        "tests/test_other.py": "x = 1\n",
+    })
+    _change(repo, script, "x = 2\n")
+    _commit(repo, "change script")
+    result = _run(repo, base)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["tests/scripts/test_run_validation.py"]
+
+
+def test_changed_script_selects_test_naming_it_in_another_folder(tmp_path):
+    script = "scripts/cloud_payload_schema.py"
+    consumer = "tests/infrastructure/test_plan_graph_end_to_end.py"
+    repo, base = _repo(tmp_path, {
+        script: "x = 1\n",
+        consumer: "assert 'scripts/cloud_payload_schema.py'\n",
+        "tests/scripts/test_other.py": "x = 1\n",
+    })
+    _change(repo, script, "x = 2\n")
+    _commit(repo, "change script named outside scripts tests")
+    result = _run(repo, base)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [consumer]
+
+
+def test_changed_script_with_no_named_test_selects_scripts_tests(tmp_path):
+    script = "scripts/new_check.py"
+    repo, base = _repo(tmp_path, {
+        script: "x = 1\n",
+        "tests/scripts/test_existing.py": "x = 1\n",
+        "tests/test_unrelated.py": "x = 1\n",
+    })
+    _change(repo, script, "x = 2\n")
+    _commit(repo, "change unnamed script")
+    result = _run(repo, base)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "tests/scripts/\n"
+
+
+def test_deleted_script_selects_tests_that_name_it(tmp_path):
+    script = "scripts/removed_script.py"
+    test = "tests/scripts/test_removed_script.py"
+    repo, base = _repo(tmp_path, {
+        script: "x = 1\n",
+        test: "assert 'scripts/removed_script.py'\n",
+        "tests/scripts/test_unrelated.py": "x = 1\n",
+    })
+    (repo / script).unlink()
+    _commit(repo, "delete script")
+    result = _run(repo, base)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [test]
+
+
+def test_renamed_script_selects_tests_for_old_and_new_names(tmp_path):
+    old = "scripts/old_script.py"
+    new = "scripts/new_script.py"
+    repo, base = _repo(tmp_path, {
+        old: "x = 1\n",
+        "tests/scripts/test_old_script.py": "assert 'scripts/old_script.py'\n",
+        "tests/scripts/test_new_script.py": "assert 'scripts/new_script.py'\n",
+    })
+    (repo / old).rename(repo / new)
+    _commit(repo, "rename script")
+    result = _run(repo, base)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [
+        "tests/scripts/test_new_script.py",
+        "tests/scripts/test_old_script.py",
+    ]
+
+
+def test_changed_script_and_module_select_tests_of_both(tmp_path):
+    script = "scripts/run_validation.py"
+    module = "snodo/cli/commands/plan_run.py"
+    repo, base = _repo(tmp_path, {
+        script: "x = 1\n",
+        module: "x = 1\n",
+        "tests/scripts/test_run_validation.py": "assert 'scripts/run_validation.py'\n",
+        "tests/other/test_plan.py": "import snodo.cli.commands.plan_run\n",
+        "tests/test_unrelated.py": "x = 1\n",
+    })
+    _change(repo, script, "x = 2\n")
+    _change(repo, module, "x = 2\n")
+    _commit(repo, "change script and module")
+    result = _run(repo, base)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [
+        "tests/other/test_plan.py",
+        "tests/scripts/test_run_validation.py",
+    ]
 
 
 @pytest.mark.parametrize("changed_path", ["scripts/README.md", "docs/pyproject.toml"])
