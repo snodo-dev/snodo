@@ -9,7 +9,7 @@
     "4.1_the_command_snodo_review": "completed",
     "5.1_one_comment_on_the_pull_request": "completed",
     "5.2_the_docs_show_the_way": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "27a7a0c07a340c41"
@@ -17,7 +17,7 @@
   },
   "integration": {
     "branch": "plan/several-models-review-a-change/integration",
-    "base_sha": "afbbec97e1e9ea51d7e24bb40229ba7b51d7b1df",
+    "base_sha": "11910d47fe30eaec6df9a5b83fd3311fed91af71",
     "base_branch": "main"
   }
 }
