@@ -40,6 +40,10 @@ permissions:
   pull-requests: read
 jobs:
   validate:
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,13 +52,17 @@ jobs:
       - uses: snodo-dev/snodo@main
         with:
           protocol: .snodo/protocol.yml
-          mode: implementation
           model: openai/gpt-4o-mini
           provider-api-key: ${{ secrets.OPENAI_API_KEY }}
           github-token: ${{ github.token }}
 ```
 
-Use the protocol's configured mode and provider as appropriate for your project.
-The PR number is taken from the event by default. Validation outcomes use
-Snodo's machine-interface exit codes: pass `0`, blocker `1`, escalate `2`,
-validator error `3`, internal error `4`.
+The example works as it stands with a project created by
+`snodo init --template solo` and names no mode. Use the protocol's configured
+mode and provider as appropriate for your project. The PR number is taken from
+`pull_request.number` in the event payload by default; an explicit `pr-number`
+input wins. Pull requests from forks do not receive repository secrets from
+GitHub, so this workflow skips them with the same head-repository check as
+`.github/workflows/pr-review.yml` (which also skips drafts and Dependabot PRs).
+Validation outcomes use Snodo's machine-interface exit codes: pass `0`, blocker
+`1`, escalate `2`, validator error `3`, internal error `4`.
