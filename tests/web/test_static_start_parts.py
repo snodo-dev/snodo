@@ -372,7 +372,17 @@ def test_stylesheet_rules_all_start_at_start_page() -> None:
     selectors = _stylesheet_selectors(css)
 
     assert selectors
-    offenders = [selector for selector in selectors if not selector.startswith(".start-page")]
+    # The dashboard shell hides its topbar while the getting-started view is
+    # shown, so those two rules have to name the shell around the page.
+    shell_selectors = {
+        "body:has(#view-start:not([hidden])) .topbar",
+        "body:has(#view-start:not([hidden])) > main",
+    }
+    offenders = [
+        selector
+        for selector in selectors
+        if not selector.startswith(".start-page") and selector not in shell_selectors
+    ]
     assert offenders == []
 
 

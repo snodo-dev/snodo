@@ -98,6 +98,16 @@
   text-decoration: underline;
 }
 
+/* The page has its own header, so the dashboard bar is hidden only while
+   this view is shown. */
+body:has(#view-start:not([hidden])) .topbar {
+  display: none;
+}
+
+body:has(#view-start:not([hidden])) > main {
+  padding-top: 0;
+}
+
 /* Page layout */
 .start-page .start-layout {
   max-width: 1160px;
@@ -114,6 +124,14 @@
   flex: 1 1 230px;
   max-width: 280px;
   min-width: 0;
+}
+
+/* The dashboard shell styles every nav for the topbar. The step list is a
+   column under its title, and stays above the content on a phone. */
+.start-page nav.start-steps-side {
+  display: block;
+  order: 0;
+  overflow: visible;
 }
 
 .start-page .start-steps-title,
@@ -737,6 +755,22 @@
   font: 400 14px var(--mono);
 }
 
+/* House rules sentences are prose; only the names and commands inside them
+   use the code font. */
+.start-page .start-row-text {
+  flex: 2 1 230px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-dim);
+}
+
+.start-page .start-rule-command {
+  display: block;
+  margin-top: 8px;
+  color: var(--text);
+  font: 400 14px/1.6 var(--mono);
+}
+
 .start-page .start-row-mark {
   flex: 0 0 130px;
 }
@@ -960,6 +994,15 @@
   margin: 0;
   padding: 20px 24px;
   border-bottom: 1px solid var(--line-subtle);
+}
+
+/* Space between blocks that follow cards, rows, picks or commands. */
+.start-page .start-choice-grid + .start-field,
+.start-page .start-rows + .start-field,
+.start-page .start-rows + .start-pick,
+.start-page .start-pick + .start-pick,
+.start-page .start-notice-attention .start-command + .start-button {
+  margin-top: 24px;
 }
 
 /* Phone width */

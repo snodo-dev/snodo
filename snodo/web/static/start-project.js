@@ -558,13 +558,13 @@
       beforeRow.append(parts.el(
         "span",
         "Is the task clear, safe, and in line with how the project is built?",
-        "start-row-value",
+        "start-row-text",
       ));
       rows.append(beforeRow);
 
       const afterRow = parts.el("div", undefined, "start-row");
       afterRow.append(parts.el("span", "After the code", "start-row-label"));
-      const afterValue = parts.el("div", undefined, "start-row-value");
+      const afterValue = parts.el("div", undefined, "start-row-text");
       afterValue.append(parts.el("span", "Do the tests pass, and does it do what the task asked?"));
       const testCommand = stringOf(bucket.testCommand);
       let hintNode = null;
@@ -587,7 +587,7 @@
         testField.append(hintNode);
         afterValue.append(testField);
       } else if (testCommand.trim()) {
-        afterValue.append(parts.el("code", testCommand, "start-inline-code"));
+        afterValue.append(parts.el("code", testCommand, "start-rule-command"));
       } else if (rules && Object.keys(rules).length) {
         afterValue.append(parts.el(
           "span",
@@ -600,7 +600,7 @@
 
       const agreeRow = parts.el("div", undefined, "start-row");
       agreeRow.append(parts.el("span", "When all agree", "start-row-label"));
-      const agreeValue = parts.el("span", undefined, "start-row-value");
+      const agreeValue = parts.el("span", undefined, "start-row-text");
       agreeValue.append(document.createTextNode("The work is merged into "));
       agreeValue.append(parts.el("code", "main", "start-inline-code"));
       agreeValue.append(document.createTextNode(" on this computer. Nothing is pushed."));
