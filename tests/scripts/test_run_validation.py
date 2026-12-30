@@ -521,3 +521,19 @@ def test_comment_permission_failure_keeps_summary_and_names_permission(tmp_path)
     assert "Mock review finding." in summary
     assert "pull-requests: write" in summary
     assert "pull-requests: write" in result.stdout
+
+
+def test_comment_without_token_names_permission_and_keeps_review(tmp_path):
+    result, summary, _, _ = _run(
+        tmp_path,
+        event={"pull_request": {"number": 1}},
+        inputs={"INPUT_COMMENT": "true"},
+        mock_env={"GITHUB_REPOSITORY": "acme/repo"},
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "Snodo protocol validation" in summary
+    assert "Snodo review" in summary
+    assert "pull-requests: write" in summary
+    assert "pull-requests: write" in result.stdout
+    assert "::notice::" in result.stdout

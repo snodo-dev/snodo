@@ -26,7 +26,7 @@ inputs:
     description: Pull request number (defaults to the pull_request event number)
     required: false
   github-token:
-    description: Token used to resolve the pull request and write the comment (grant pull-requests read and write)
+    description: "Token used to resolve the pull request, read its author, and write the comment (grant `pull-requests: write`)"
     required: false
     default: ${{ github.token }}
   review:
@@ -34,7 +34,7 @@ inputs:
     required: false
     default: "true"
   comment:
-    description: Post or update the single pull request comment
+    description: "Post or update the single pull request comment (grant `pull-requests: write`)"
     required: false
     default: "true"
   snodo-version:
@@ -94,6 +94,7 @@ runs:
         INPUT_REVIEW: ${{ inputs.review }}
         INPUT_COMMENT: ${{ inputs.comment }}
         GITHUB_REPOSITORY: ${{ github.repository }}
+        GITHUB_API_URL: ${{ github.api_url }}
         ACTION_PATH: ${{ github.action_path }}
         SNODO_VENV_BIN: ${{ runner.temp }}/snodo-action-venv/bin
       run: |

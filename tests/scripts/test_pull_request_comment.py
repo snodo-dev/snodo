@@ -230,6 +230,7 @@ def test_finds_own_comment_across_several_pages(tmp_path):
     assert result.returncode == 0, result.stderr
     assert len(stand_in.comments) == 6
     assert "new report" in stand_in.comments[-1]["body"]
+    assert ("PATCH", "/repos/acme/repo/issues/comments/6") in stand_in.requests
     pages = [path for method, path in stand_in.requests if method == "GET" and "comments" in path]
     assert any("page=1" in path for path in pages)
     assert any("page=2" in path for path in pages)
@@ -273,3 +274,22 @@ def test_no_permission_names_the_permission_in_a_notice(tmp_path):
     assert "::notice::" in result.stdout
     assert TOKEN not in result.stdout + result.stderr
     assert stand_in.comments == []
+
+
+def test_body_that_already_has_the_mark_keeps_a_single_marker(tmp_path):
+    stand_in, server, thread = _with_server()
+    try:
+        result = _run(
+            tmp_path,
+            f"http://127.0.0.1:{server.server_port}",
+            f"{MARKER}\n\npre-marked report\n",
+        )
+    finally:
+        server.shutdown()
+        thread.join()
+    assert result.returncode == 0, result.stderr
+    assert len(stand_in.comments) == 1
+    body = stand_in.comments[0]["body"]
+    assert body.startswith(MARKER)
+    assert body.count(MARKER) == 1
+    assert "pre-marked report" in body

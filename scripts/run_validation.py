@@ -77,8 +77,11 @@ def main() -> int:
         os.environ.get("GITHUB_TOKEN") or os.environ.get("INPUT_GITHUB_TOKEN")
     )
     repository_available = bool(os.environ.get("GITHUB_REPOSITORY", "").strip())
-    if comment_enabled and body.strip() and token_available and repository_available:
-        _maybe_post_comment(pr_number, body)
+    if comment_enabled and body.strip():
+        if token_available and repository_available:
+            _maybe_post_comment(pr_number, body)
+        else:
+            _notify_comment_failure(print_notice=True)
 
     if validate_code is None:
         return 0
@@ -239,13 +242,18 @@ def _maybe_post_comment(pr_number: str, body: str) -> None:
     if stderr:
         print(stderr, end="", file=sys.stderr)
     if result.returncode != 0:
-        notice = (
-            f"Could not write the pull request comment. Grant the workflow "
-            f"`{PERMISSION}` permission (or set the `comment` input to false)."
-        )
-        if "::notice::" not in stdout or PERMISSION not in stdout:
-            print(f"::notice::{notice}")
-        _append_summary_notice(f"> **Notice:** {notice}\n")
+        print_notice = "::notice::" not in stdout or PERMISSION not in stdout
+        _notify_comment_failure(print_notice=print_notice)
+
+
+def _notify_comment_failure(*, print_notice: bool) -> None:
+    notice = (
+        "Could not write the pull request comment. Grant the workflow "
+        f"`{PERMISSION}` permission (or set the `comment` input to false)."
+    )
+    if print_notice:
+        print(f"::notice::{notice}")
+    _append_summary_notice(f"> **Notice:** {notice}\n")
 
 
 def _parse_object(text: str) -> dict:

@@ -70,7 +70,7 @@ jobs:
           )
           executable.chmod(0o755)
 
-          state = {"comments": [], "next": 1}
+          state = {"comments": [], "next": 1, "deny": False}
 
           class Handler(BaseHTTPRequestHandler):
               def log_message(self, *_args):
@@ -89,11 +89,17 @@ jobs:
                   if parsed.path == "/user":
                       self._send(200, {"login": "snodo-bot"})
                   elif parsed.path.endswith("/comments"):
-                      self._send(200, state["comments"])
+                      if state["deny"]:
+                          self._send(403, {"message": "Resource not accessible by integration"})
+                      else:
+                          self._send(200, state["comments"])
                   else:
                       self._send(404, {"message": "Not Found"})
 
               def do_POST(self):
+                  if state["deny"]:
+                      self._send(403, {"message": "Resource not accessible by integration"})
+                      return
                   length = int(self.headers.get("Content-Length", "0"))
                   data = json.loads(self.rfile.read(length).decode("utf-8"))
                   comment = {
@@ -106,6 +112,9 @@ jobs:
                   self._send(201, comment)
 
               def do_PATCH(self):
+                  if state["deny"]:
+                      self._send(403, {"message": "Resource not accessible by integration"})
+                      return
                   length = int(self.headers.get("Content-Length", "0"))
                   data = json.loads(self.rfile.read(length).decode("utf-8"))
                   comment_id = int(urlparse(self.path).path.rsplit("/", 1)[-1])
@@ -163,5 +172,26 @@ jobs:
           assert "Snodo review" in summary
           assert len(state["comments"]) == 1
           assert summary.strip() in state["comments"][0]["body"]
+
+          # A denied comment write still exits 0, keeps the summary, and names
+          # the permission needed to post the comment.
+          calls_path.unlink()
+          Path(env["GITHUB_OUTPUT"]).unlink()
+          Path(env["GITHUB_STEP_SUMMARY"]).unlink()
+          env["INPUT_PROTOCOL"] = ".snodo/protocol.yml"
+          state["deny"] = True
+          third = subprocess.run(
+              [sys.executable, "scripts/run_validation.py"],
+              env=env,
+              check=False,
+              text=True,
+              capture_output=True,
+          )
+          assert third.returncode == 0, third.returncode
+          summary = Path(env["GITHUB_STEP_SUMMARY"]).read_text(encoding="utf-8")
+          assert "Snodo protocol validation" in summary
+          assert "Snodo review" in summary
+          assert "pull-requests: write" in summary
+          assert "pull-requests: write" in third.stdout
           server.shutdown()
           PY

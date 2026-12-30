@@ -194,7 +194,8 @@ def post_or_update_comment(
         raise CommentError("No repository was given (GITHUB_REPOSITORY is empty).")
     if not token:
         raise CommentError("No GitHub token was given.")
-    text = body if body.startswith(marker) else f"{marker}\n\n{body.rstrip()}\n"
+    stripped = body.strip()
+    text = f"{stripped}\n" if stripped.startswith(marker) else f"{marker}\n\n{stripped}\n"
 
     login = _current_login(api, token)
     logins = {login} if login else {"github-actions[bot]"}

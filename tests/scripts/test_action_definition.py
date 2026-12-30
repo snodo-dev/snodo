@@ -142,3 +142,12 @@ def test_outputs_parse_only_validation_verdict_and_status():
     assert outputs["verdict"]["value"] == "${{ steps.validate.outputs.verdict }}"
     assert outputs["status"]["value"] == "${{ steps.validate.outputs.status }}"
 
+
+def test_comment_permission_and_github_api_reach_the_runner():
+    action = _action()
+    validate = next(step for step in _steps(action) if step.get("id") == "validate")
+
+    assert "pull-requests: write" in action["inputs"]["github-token"]["description"]
+    assert "pull-requests: write" in action["inputs"]["comment"]["description"]
+    assert validate["env"]["INPUT_GITHUB_TOKEN"] == "${{ inputs.github-token }}"
+    assert validate["env"]["GITHUB_API_URL"] == "${{ github.api_url }}"
