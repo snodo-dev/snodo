@@ -1,0 +1,555 @@
+"""Node and static tests for the getting-started model panels."""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+
+ROOT = Path(__file__).parents[2]
+STATIC = ROOT / "snodo" / "web" / "static"
+SCRIPT = STATIC / "start-models.js"
+PARTS = STATIC / "start-parts.js"
+
+
+NODE_PRELUDE = r"""
+const assert = require('node:assert/strict');
+
+class E {
+  constructor(tag) {
+    this.tagName = tag;
+    this.children = [];
+    this.className = '';
+    this.textContent = '';
+    this.type = '';
+    this.value = '';
+    this.selected = false;
+    this.href = '';
+    this.disabled = false;
+    this.focused = false;
+    this.listeners = {};
+    this.attrs = {};
+  }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = [...nodes]; }
+  addEventListener(name, fn) { this.listeners[name] = fn; }
+  setAttribute(name, value) { this.attrs[name] = String(value); }
+  getAttribute(name) { return this.attrs[name]; }
+  focus() { this.focused = true; }
+  click() {
+    if (this.disabled) return undefined;
+    return this.listeners.click
+      ? this.listeners.click({ type: 'click', target: this })
+      : undefined;
+  }
+}
+
+const textNode = (text) => {
+  const node = new E('#text');
+  node.textContent = String(text);
+  return node;
+};
+global.document = {
+  createElement: (tag) => new E(tag),
+  createTextNode: (text) => textNode(text),
+  createDocumentFragment: () => new E('#fragment'),
+};
+global.window = { snodoStart: {} };
+const setNavigator = (value) => Object.defineProperty(global, 'navigator', {
+  value,
+  configurable: true,
+  writable: true,
+});
+setNavigator({});
+global.setTimeout = () => 0;
+global.clearTimeout = () => {};
+
+eval(process.argv[1]);
+eval(process.argv[2]);
+
+const start = window.snodoStart;
+const all = (node) => [node, ...((node.children || []).flatMap(all))];
+const text = (node) => node.textContent + (node.children || []).map(text).join('');
+const find = (node, pred) => all(node).find(pred);
+const findAll = (node, pred) => all(node).filter(pred);
+const byText = (root, tag, label) =>
+  find(root, (item) => item.tagName === tag && text(item) === label);
+const buttonByText = (root, label) => byText(root, 'button', label);
+const codeTexts = (root) =>
+  findAll(root, (item) => item.tagName === 'code').map((item) => text(item));
+const selects = (root) => findAll(root, (item) => item.tagName === 'select');
+
+const sampleData = () => ({
+  access: {
+    free: [
+      {
+        name: 'nvidia',
+        label: 'NVIDIA',
+        key_url: 'https://build.nvidia.com',
+        limits: 'NVIDIA offers these models for testing and evaluation, and may record what you send. A starter project is a good first choice.',
+      },
+      {
+        name: 'openrouter',
+        label: 'OpenRouter',
+        key_url: 'https://openrouter.ai/keys',
+        limits: 'OpenRouter limits its free models to a number of requests a day, and a larger task can use that up.',
+      },
+    ],
+    other: ['anthropic', 'deepseek', 'google', 'openai'],
+    stored: [],
+  },
+  models: {
+    roles: [
+      { role: 'coder', label: 'Writes the code', model: 'nvidia/a' },
+      { role: 'validator', label: 'Checks the work', model: 'gone/old-model' },
+      { role: 'classifier', label: 'Sorts the work', model: 'nvidia/a' },
+      { role: 'recon', label: 'Looks around the code', model: 'nvidia/a' },
+    ],
+    answered_before: false,
+  },
+});
+
+const answeredRoles = () => ([
+  { role: 'coder', label: 'Writes the code', model: 'nvidia/a', answered: true, sentence: '', needed: true },
+  { role: 'validator', label: 'Checks the work', model: 'nvidia/a', answered: true, sentence: '', needed: true },
+  { role: 'classifier', label: 'Sorts the work', model: 'nvidia/a', answered: true, sentence: '', needed: true },
+  { role: 'recon', label: 'Looks around the code', model: 'nvidia/a', answered: true, sentence: '', needed: false },
+]);
+
+const choices = () => ([
+  { id: 'nvidia/a', model: 'nvidia/a', name: 'a', provider: 'nvidia', tools: true, free: true, context_window: 128000 },
+  { id: 'nvidia/lightning', model: 'nvidia/lightning', name: 'lightning', provider: 'nvidia', tools: true, free: true, context_window: 128000 },
+]);
+"""
+
+
+def _node(body: str) -> None:
+    node = shutil.which("node")
+    assert node is not None, "Node.js is required to exercise start-models rendering"
+    source = (
+        PARTS.read_text(encoding="utf-8") + "\n" + SCRIPT.read_text(encoding="utf-8")
+    )
+    harness = (
+        NODE_PRELUDE
+        + "\n(async () => {\n"
+        + body
+        + "\n})().catch((error) => { console.error(error); process.exitCode = 1; });\n"
+    )
+    result = subprocess.run(
+        [node, "-e", harness, source],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+
+
+def test_models_source_uses_parts_text_and_only_act_for_requests() -> None:
+    source = SCRIPT.read_text(encoding="utf-8")
+
+    assert "window.snodoStart.models" in source
+    assert "model_access" in source
+    assert "models" in source
+    assert "parts." in source
+    for forbidden in (
+        "innerHTML",
+        "insertAdjacentHTML",
+        "outerHTML",
+        "fetch(",
+        "XMLHttpRequest",
+        "document.write",
+        "api_key",
+        'type = "password"',
+        'type="password"',
+    ):
+        assert forbidden not in source
+    assert not re.search(r"https?://", source, re.IGNORECASE)
+    assert not re.search(r"<input\b", source, re.IGNORECASE)
+
+
+def test_first_screen_shows_free_models_another_provider_and_no_key_field() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+const root = start.models.model_access(data, null, act);
+const full = text(root);
+assert.ok(full.includes('Get snodo ready'));
+assert.ok(full.includes("You don't need snodo cloud to use snodo."));
+assert.ok(full.includes('It runs on this computer, with your own models.'));
+assert.ok(full.includes('Free models'));
+assert.ok(full.includes('With your own free key from NVIDIA or OpenRouter.'));
+assert.ok(full.includes('Another provider'));
+assert.ok(full.includes('OpenAI, Google, DeepSeek and others'));
+assert.equal(buttonByText(root, 'NVIDIA').tagName, 'button');
+assert.equal(buttonByText(root, 'OpenRouter').tagName, 'button');
+assert.equal(buttonByText(root, 'Choose a provider').tagName, 'button');
+assert.ok(full.includes('snodo cloud login'));
+assert.ok(full.includes('snodo config pull'));
+assert.equal(findAll(root, (item) => item.tagName === 'input').length, 0);
+assert.equal(findAll(root, (item) => item.tagName === 'script').length, 0);
+assert.equal(calls.length, 0);
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+const root = start.models.model_access(data, null, act);
+buttonByText(root, 'NVIDIA').click();
+assert.equal(calls.length, 0);
+const chosen = text(root);
+assert.ok(chosen.includes('Add your NVIDIA key'));
+assert.ok(chosen.includes('NVIDIA offers these models for testing and evaluation'));
+assert.ok(chosen.includes('Get a free key from NVIDIA'));
+assert.ok(chosen.includes('Type this in a terminal'));
+assert.ok(chosen.includes('It asks for the key there, so the key never passes through the browser.'));
+const link = find(root, (item) => item.tagName === 'a');
+assert.equal(link.href, 'https://build.nvidia.com');
+assert.equal(link.attrs.href, 'https://build.nvidia.com');
+assert.deepEqual(codeTexts(root), ['snodo config add nvidia']);
+assert.equal(buttonByText(root, 'Copy').attrs['aria-label'], 'Copy the command');
+assert.ok(chosen.includes('Waiting for the key.'));
+assert.ok(chosen.includes('This page notices it by itself.'));
+assert.equal(findAll(root, (item) => item.tagName === 'input').length, 0);
+
+buttonByText(root, 'Check now').click();
+assert.deepEqual(calls, [
+  { path: '/api/start/models/use-key', body: { provider: 'nvidia' } },
+]);
+
+buttonByText(root, 'Choose something else').click();
+assert.ok(text(root).includes('Get snodo ready'));
+assert.equal(buttonByText(root, 'NVIDIA').tagName, 'button');
+assert.equal(buttonByText(root, 'OpenRouter').tagName, 'button');
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const root = start.models.model_access(sampleData(), null, act);
+buttonByText(root, 'Choose a provider').click();
+let full = text(root);
+assert.ok(full.includes('Add your OpenAI key'));
+assert.ok(full.includes('The key stays on this computer.'));
+assert.ok(full.includes('Have your API key ready'));
+assert.deepEqual(codeTexts(root), ['snodo config add openai']);
+const select = find(root, (item) => item.tagName === 'select');
+assert.equal(select.value, 'openai');
+assert.deepEqual(
+  select.children.map((item) => item.value),
+  ['anthropic', 'deepseek', 'google', 'openai'],
+);
+select.value = 'google';
+select.listeners.change();
+full = text(root);
+assert.ok(full.includes('Add your Google key'));
+assert.deepEqual(codeTexts(root), ['snodo config add google']);
+assert.equal(calls.length, 0);
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+const root = start.models.model_access(data, null, act);
+buttonByText(root, 'OpenRouter').click();
+assert.ok(text(root).includes('Add your OpenRouter key'));
+assert.ok(text(root).includes('OpenRouter limits its free models'));
+assert.deepEqual(codeTexts(root), ['snodo config add openrouter']);
+assert.equal(calls.length, 0);
+""")
+
+
+def test_waiting_lines_refused_key_and_tries_that_go_on() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+const first = start.models.model_access(data, null, act);
+buttonByText(first, 'NVIDIA').click();
+
+const runningWork = {
+  name: 'use-key',
+  running: true,
+  lines: ["Trying the provider's models with the stored key.", 'nvidia/a: did not answer'],
+  result: null,
+  error: null,
+};
+const runningRoot = start.models.model_access(data, runningWork, act);
+const runningText = text(runningRoot);
+assert.ok(runningText.includes("Trying the provider's models with the stored key."));
+assert.ok(runningText.includes('nvidia/a: did not answer'));
+assert.equal(buttonByText(runningRoot, 'Check now').disabled, true);
+
+const refusedWork = {
+  name: 'use-key',
+  running: false,
+  lines: [],
+  result: {
+    ok: false,
+    model: null,
+    sentence: 'The provider refused the key; get another key at https://build.nvidia.com.',
+    key_refused: true,
+    tries: [{ model: 'nvidia/a', reason: 'the key was refused' }],
+  },
+  error: null,
+};
+const refusedRoot = start.models.model_access(data, refusedWork, act);
+const refusedText = text(refusedRoot);
+assert.ok(refusedText.includes('The provider refused the key; get another key at https://build.nvidia.com.'));
+assert.ok(refusedText.includes('nvidia/a: the key was refused'));
+const commands = codeTexts(refusedRoot).filter((item) => item === 'snodo config add nvidia');
+assert.equal(commands.length, 2);
+assert.ok(refusedText.includes('Waiting for the key.'));
+assert.equal(buttonByText(refusedRoot, 'Check now').disabled, false);
+
+const triesWork = {
+  name: 'use-key',
+  running: false,
+  lines: [],
+  result: {
+    ok: false,
+    model: null,
+    sentence: 'No model answered.',
+    key_refused: false,
+    tries: [
+      { model: 'nvidia/a', reason: 'timed out' },
+      { model: 'nvidia/b', reason: 'the server could not be reached' },
+    ],
+  },
+  error: null,
+};
+const triesRoot = start.models.model_access(data, triesWork, act);
+const triesText = text(triesRoot);
+assert.ok(triesText.includes('nvidia/a: timed out'));
+assert.ok(triesText.includes('nvidia/b: the server could not be reached'));
+buttonByText(triesRoot, 'Check now').click();
+assert.deepEqual(calls, [
+  { path: '/api/start/models/use-key', body: { provider: 'nvidia' } },
+]);
+""")
+
+
+def test_models_all_roles_answered_and_manual_list_keeps_choice_open_list_and_focus() -> (
+    None
+):
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+const work = {
+  name: 'check',
+  running: false,
+  lines: [],
+  result: { ok: true, roles: answeredRoles(), choices: choices() },
+  error: null,
+};
+const root = start.models.models(data, work, act);
+const full = text(root);
+assert.ok(full.includes('Your models are ready'));
+assert.ok(full.includes('We asked each one a short question, and they answered.'));
+for (const label of ['Writes the code', 'Checks the work', 'Sorts the work', 'Looks around the code']) {
+  assert.ok(full.includes(label));
+}
+assert.equal(findAll(root, (item) => item.tagName === 'div' && (item.className || '').split(/\s+/).includes('start-row')).length, 4);
+assert.equal(findAll(root, (item) => (item.className || '').split(/\s+/).includes('start-row-mark')).filter((item) => text(item) === '✓ answered').length, 4);
+assert.ok(full.includes('One model for everything works. A second model for the checks finds more, and you can add one later.'));
+assert.equal(buttonByText(root, 'Choose a project').tagName, 'button');
+assert.equal(buttonByText(root, 'Use another model').tagName, 'button');
+assert.equal(calls.length, 0);
+
+buttonByText(root, 'Use another model').click();
+assert.equal(calls.length, 0);
+let panelText = text(root);
+assert.ok(panelText.includes('Model that checks the work'));
+assert.ok(panelText.includes('Your config changes only for this role.'));
+const both = selects(root);
+assert.equal(both.length, 2);
+const roleSelect = both[0];
+const modelSelect = both[1];
+assert.equal(roleSelect.value, 'validator');
+assert.deepEqual(modelSelect.children.map((item) => item.value), ['nvidia/lightning']);
+modelSelect.value = 'nvidia/lightning';
+modelSelect.listeners.change();
+modelSelect.focus();
+
+const redrawn = start.models.models(
+  { ...data, models: { ...data.models, answered_before: true } },
+  work,
+  act,
+);
+panelText = text(redrawn);
+assert.ok(panelText.includes('Model that checks the work'));
+const redrawnSelects = selects(redrawn);
+assert.equal(redrawnSelects.length, 2);
+assert.equal(redrawnSelects[1].value, 'nvidia/lightning');
+assert.equal(redrawnSelects[1].focused, true);
+assert.equal(calls.length, 0);
+""")
+
+
+def test_models_one_role_without_answer_and_write_after_another_model_picked() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+const work = {
+  name: 'check',
+  running: false,
+  lines: [],
+  result: {
+    ok: false,
+    roles: [
+      { role: 'coder', label: 'Writes the code', model: 'nvidia/a', answered: true, sentence: 'It answered.', needed: true },
+      { role: 'validator', label: 'Checks the work', model: 'gone/old-model', answered: false, sentence: 'The server could not be reached.', needed: true },
+    ],
+    choices: choices(),
+  },
+  error: null,
+};
+const root = start.models.models(data, work, act);
+const full = text(root);
+assert.ok(full.includes("One model didn't answer"));
+assert.ok(full.includes('The server could not be reached.'));
+assert.ok(full.includes('Pick another model for this role, and we ask it again.'));
+assert.ok(full.includes('Writes the code'));
+assert.ok(full.includes('✓ answered'));
+assert.ok(full.includes('Checks the work'));
+assert.ok(full.includes('✕ no answer'));
+assert.ok(full.includes('Model that checks the work'));
+assert.ok(full.includes('Your config changes only for this role.'));
+assert.equal(buttonByText(root, 'Use this model').tagName, 'button');
+assert.equal(calls.length, 0);
+
+const select = find(root, (item) => item.tagName === 'select');
+assert.deepEqual(select.children.map((item) => item.value), ['nvidia/a', 'nvidia/lightning']);
+select.value = 'nvidia/lightning';
+select.listeners.change();
+buttonByText(root, 'Use this model').click();
+assert.deepEqual(calls, [
+  {
+    path: '/api/start/models/choose',
+    body: { model: 'nvidia/lightning', roles: ['validator'] },
+  },
+]);
+assert.equal(Object.prototype.hasOwnProperty.call(calls[0].body, 'key'), false);
+assert.equal(Object.prototype.hasOwnProperty.call(calls[0].body, 'api_key'), false);
+""")
+
+
+def test_models_starts_the_check_by_itself_once_without_a_result() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+const root = start.models.models(data, null, act);
+assert.deepEqual(calls, [{ path: '/api/start/models/check', body: {} }]);
+assert.ok(text(root).includes('Checking your models.'));
+assert.equal(findAll(root, (item) => item.tagName === 'input').length, 0);
+
+const again = start.models.models(sampleData(), null, act);
+assert.equal(calls.length, 1);
+assert.ok(text(again).includes('Checking your models.'));
+
+const running = start.models.models(sampleData(), {
+  name: 'check',
+  running: true,
+  lines: ['Checking the configured models.'],
+  result: null,
+  error: null,
+}, act);
+assert.equal(calls.length, 1);
+assert.ok(text(running).includes('Checking the configured models.'));
+assert.equal(buttonByText(running, 'Check now'), undefined);
+""")
+
+
+def test_a_planted_script_is_shown_as_text_in_both_panels() -> None:
+    _node(r"""
+const planted = '<script>alert("x")</script>';
+const act = () => {};
+const data = {
+  access: {
+    free: [
+      {
+        name: 'nvidia',
+        label: planted,
+        key_url: planted,
+        limits: planted,
+      },
+    ],
+    other: [planted],
+    stored: [],
+  },
+  models: {
+    roles: [{ role: 'coder', label: planted, model: planted }],
+    answered_before: false,
+  },
+};
+const accessRoot = start.models.model_access(data, null, act);
+buttonByText(accessRoot, planted).click();
+const accessText = text(accessRoot);
+assert.ok(accessText.includes(planted));
+assert.equal(findAll(accessRoot, (item) => item.tagName === 'script').length, 0);
+
+const work = {
+  name: 'check',
+  running: false,
+  lines: [],
+  result: {
+    ok: false,
+    roles: [
+      {
+        role: 'validator',
+        label: planted,
+        model: planted,
+        answered: false,
+        sentence: planted,
+        needed: true,
+      },
+    ],
+    choices: [{ id: planted, model: planted, name: planted, provider: planted }],
+  },
+  error: null,
+};
+const modelsRoot = start.models.models(data, work, act);
+const modelsText = text(modelsRoot);
+assert.ok(modelsText.includes(planted));
+assert.equal(findAll(modelsRoot, (item) => item.tagName === 'script').length, 0);
+assert.equal(findAll(accessRoot, (item) => item.tagName === 'script').length, 0);
+""")
+
+
+def test_redraw_keeps_chosen_provider_and_focus() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+const root = start.models.model_access(data, null, act);
+buttonByText(root, 'NVIDIA').click();
+const check = buttonByText(root, 'Check now');
+check.focus();
+const redrawn = start.models.model_access(
+  { ...data, access: { ...data.access, stored: ['nvidia'] } },
+  null,
+  act,
+);
+assert.ok(text(redrawn).includes('Add your NVIDIA key'));
+assert.deepEqual(codeTexts(redrawn), ['snodo config add nvidia']);
+assert.equal(buttonByText(redrawn, 'Check now').focused, true);
+assert.equal(calls.length, 0);
+""")
+    _node(r"""
+const act = () => {};
+const root = start.models.model_access(sampleData(), null, act);
+buttonByText(root, 'Choose a provider').click();
+const select = find(root, (item) => item.tagName === 'select');
+select.value = 'google';
+select.listeners.change();
+select.focus();
+const redrawn = start.models.model_access(sampleData(), null, act);
+assert.ok(text(redrawn).includes('Add your Google key'));
+assert.deepEqual(codeTexts(redrawn), ['snodo config add google']);
+assert.equal(find(redrawn, (item) => item.tagName === 'select').focused, true);
+""")
