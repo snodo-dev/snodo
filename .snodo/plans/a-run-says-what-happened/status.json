@@ -11,11 +11,12 @@
       "spec_hash": "c96b649cfd7c3c5d"
     },
     "1.6_a_finished_plan_may_have_left_its_queue": "completed",
-    "1.7_a_check_belongs_to_the_models_of_now": "completed"
+    "1.7_a_check_belongs_to_the_models_of_now": "completed",
+    "2.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/a-run-says-what-happened/integration",
-    "base_sha": "0d22d0191c1ef90be135125e2924ba3f41d0e6d6",
+    "base_sha": "b4b6a45ac538505b54072a12c7d0c25500e26d88",
     "base_branch": "main"
   }
 }
