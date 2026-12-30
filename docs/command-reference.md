@@ -6,7 +6,7 @@ on all commands; top-level options are `--version`, `--upgrade`, `--yes`/`-y`,
 `--verbose`/`-v`, `--install-completion`, and `--show-completion`.
 
 The top-level help groups commands into **Daily loop** (init, ready, run, recon,
-status, logs, dashboard), **Work records** (job, task, plan, intent, queue,
+review, status, logs, dashboard), **Work records** (job, task, plan, intent, queue,
 meta, worktree), **Governance** (survey, intake, validate, mode, session, audit,
 authorize), **Setup** (config, models, cloud, serve, install, uninstall, cache,
 protocol, plugins, integration), and **Advanced** (agent). Bare `snodo` shows the project readiness
@@ -280,6 +280,7 @@ default; `--yes`, `--no-input`, and non-interactive init keep that default.
 | `snodo ready` | `--mode`/`-m`, `--protocol`, `--json` |
 | `snodo readiness` | `--mode`/`-m`, `--protocol`, `--json` (deprecated alias for `ready`) |
 | `snodo recon` | `<query> [paths...]`, `--agents`/`-n` |
+| `snodo review` | `--base`, `--head`, `--pr`, repeatable `--model`, `--output`/`--json` |
 | `snodo survey` | `--json`, `--agent` |
 | `snodo intake` | `--validator`, `--json`, `--accept-all`, `--reject-all`, `--no-input`, `--generate-adr` |
 | `snodo authorize` | `[task_id]`, `--yes`/`-y`, `--reject-all` |
@@ -338,6 +339,27 @@ models always override configured recon models. `--model`/`--models` cannot be
 combined with `--agents`/`-n`, and CLI model lists do not support failover
 chains. Without either explicit model option, the configured count and models
 are used as described above. See [CLI recon](decompose-and-recon.md#cli-recon).
+
+`snodo review` asks several models what they think about a change and prints
+one report with each finding and the number of models that found it. By default
+it compares the current branch (HEAD) with the repository's default branch;
+`--base` and `--head` name two refs instead, and `--pr` reads a pull request
+through the code-host provider. Repeat `--model <provider/model>` to choose the
+models, as for `snodo recon`; without it, the first three configured recon
+models are used. While the models work, the terminal shows which of them are
+still busy. The report is printed at the end; `--output FILE` also writes the
+Markdown to a file and `--json` prints the report data with schema
+`snodo.review.v1` (fields are listed in the
+[machine interface](machine-interface.md#snodo-review-json)).
+
+A review needs no `.snodo` folder and leaves the repository as it was: it reads
+the change, sends it to the chosen models, and writes no state, audit event or
+cloud payload. It is advice, not a check: exit code 0 means a review was made
+(at least one model answered), whatever the findings say, and exit code 4 means
+no review was made (no change, no key, not inside a repository, or no model
+answered). The message names the missing variable or the next step. No other
+exit code is used, so a review never looks like a blocking check; only
+`snodo validate` blocks. See [ADR 082](decisions/082-a-review-advises-the-protocol-blocks.md).
 
 ## Jobs, status, and cleanup
 

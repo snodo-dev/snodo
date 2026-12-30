@@ -50,7 +50,7 @@ def _help_ok(snodo_cli, *cmd_args) -> tuple[int, str]:
 #: Top-level commands/groups that must appear in `snodo --help`
 TOP_LEVEL_NAMES = [
     "init", "run", "serve", "dashboard", "authorize",
-    "recon", "models", "install", "uninstall", "meta", "logs",
+    "recon", "review", "models", "install", "uninstall", "meta", "logs",
     "plan", "job", "agent", "config", "session", "mode",
     "cloud", "task", "validate", "tracker", "integration",
 ]
@@ -73,7 +73,7 @@ GROUP_SUBCOMMANDS: dict[str, list[str]] = {
 #: Standalone top-level commands (no sub-app) that get --help directly
 STANDALONE_COMMANDS = [
     "init", "run", "serve", "dashboard", "authorize",
-    "recon", "models", "install", "uninstall", "meta", "logs",
+    "recon", "review", "models", "install", "uninstall", "meta", "logs",
     "validate",
 ]
 

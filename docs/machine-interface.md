@@ -494,6 +494,54 @@ measurement that is unavailable is represented as JSON `null` in these metrics
 fields are omitted when unavailable. Numeric zero is a measured value, not a
 missing-value marker.
 
+### `snodo review --json`
+
+Schema: `snodo.review.v1`. `snodo review` reads a change from git or a pull
+request, asks each chosen model the same review question on its own, joins
+findings that describe the same fault, and reports the result as advice. It is
+read-only, needs no `.snodo` folder, and leaves the repository unchanged. With
+`--json` the report data is one JSON object on stdout; progress stays on
+stderr. `--output FILE` writes the Markdown form of the same report.
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `schema` | string | `snodo.review.v1` |
+| `summary` | string | one-sentence count of findings, models asked and models that failed |
+| `advisory` | bool | always `true`; the report is advice |
+| `blocks` | bool | always `false`; a review never blocks a merge |
+| `advice` | string | the fixed note that says the report advises and does not block |
+| `finding_count` | int | number of joined finding groups |
+| `shown_finding_count` | int | groups included in the Markdown report |
+| `missing_finding_count` | int | groups left out of the Markdown because the report was too long |
+| `missing_findings` | int | same count as `missing_finding_count` |
+| `models` | array of string | models named by the answers and groups, in order |
+| `answered_models` | array of string | models that gave an answer |
+| `failed` | array of object | `{model, reason}` for each model that could not answer |
+| `unreadable` | array of object | `{model, reason}` for each answer whose findings could not be parsed |
+| `groups` | array of object | one entry per fault: `file`, `line` (int or null), `wrong`, `effect`, `models` (array), `model_count`, `of_models`, and `others` (array of `{model, file, line, wrong, effect}`) |
+| `seconds` | number | wall-clock seconds for the longest answer, or the measured total |
+| `model_seconds` | number | sum of the models' answer times |
+| `input_tokens` | int | total input tokens reported by the models |
+| `output_tokens` | int | total output tokens reported by the models |
+| `tokens` | int | total tokens reported by the models |
+| `cost_usd` | number \| null | reported cost, or `null` when no model reported one |
+| `cost_reported` | bool | whether a cost was reported |
+| `omitted_files` | array of string | changed files whose diff was too large to show the models |
+| `diff_truncated` | bool | whether part of the diff was not shown to the models |
+| `truncated` | bool | whether findings were left out of the Markdown report |
+| `report_truncated` | bool | same as `truncated` |
+| `comparison` | object \| null | `{compared, reason}` from the joining call; `null` when no join was attempted |
+
+`snodo review` uses only two exit codes, and neither judges the change:
+
+| Exit code | Situation | Payload |
+|-----------|-----------|---------|
+| 0 | a review was made: at least one model answered, whatever it found | the report data |
+| 4 | no review was made: no change, no API key, not inside a git repository, an unreadable change, or no model answered | `{schema: "snodo.review.v1", ok: false, error}` with the missing variable or next step |
+
+No other exit code is used, so a caller never mistakes a review for a check that
+blocks. Only `snodo validate` returns blocking validation codes.
+
 ## Exit codes
 
 `snodo validate` (and any command that returns a validation outcome) uses exit
@@ -508,7 +556,9 @@ parsing prose:
 | 3 | `validator_error` |
 | 4 | `internal_error` |
 
-No command adds a sixth code. `environment_error` is an engine execution halt
+No command adds a sixth code. `snodo review` uses only code 0 (a review was
+made) and code 4 (no review was made); it never emits the validation
+judgement codes 1–3, because a review advises and does not judge the change. `environment_error` is an engine execution halt
 (ADR 015), not a validation outcome, so it has no code here. `snodo survey` deliberately uses none of the
 judgement codes (1–3): it adjudicates nothing, so a governed repository whose
 protocol has diverged from its code exits **0** like any other successful run
