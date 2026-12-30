@@ -1,0 +1,18 @@
+{
+  "tasks": {
+    "1.1_a_failed_test_goes_back_to_the_coder": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "dc152de493eebe94"
+    },
+    "1.2_a_write_without_reading_is_refused_at_once": "completed",
+    "1.3_a_provider_fault_is_not_a_blocked_wave": "completed",
+    "1.4_a_release_tries_the_built_packages": "completed"
+  },
+  "integration": {
+    "branch": "plan/a-stop-has-a-real-reason/integration",
+    "base_sha": "afc53e73ef6b9bef0655941ebd6b782aa0b47aa5",
+    "base_branch": "main"
+  }
+}
