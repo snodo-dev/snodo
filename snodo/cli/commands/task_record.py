@@ -13,6 +13,7 @@ existing import path keeps working.
 import hashlib
 import logging
 import os
+import socket
 import time
 from pathlib import Path
 from typing import Optional
@@ -53,7 +54,23 @@ def _record_task_start(project_root: str, task_id: str, spec: str) -> None:
             # tell a slow coder from a process that died an hour ago. Record it
             # alongside started_at so liveness is answerable the same way it
             # already is for a background job (jobs/wrapper.py writes its own).
-            state["pid"] = os.getpid()
+            pid = os.getpid()
+            state["pid"] = pid
+            # Pair the pid with the process's own start time and host, as a job
+            # record does, so a reused pid is not taken for this run. Without a
+            # readable start time, keep the historical pid-only record.
+            process_started_at = None
+            try:
+                import psutil
+                process_started_at = psutil.Process(pid).create_time()
+            except Exception:
+                process_started_at = None
+            if process_started_at is not None:
+                state["process_started_at"] = process_started_at
+                state["process_host"] = socket.gethostname()
+            else:
+                state.pop("process_started_at", None)
+                state.pop("process_host", None)
 
         atomic_update_json(task_dir, "state.json", _update)
     except Exception as e:
