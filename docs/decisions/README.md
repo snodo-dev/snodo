@@ -85,3 +85,4 @@ Snodo design decisions extracted from the development audit log and `.snodo/boot
 | [079](079-recon-progress-and-answers-at-interface-14.md) | Recon progress and answers at cloud interface 14 | 2026-12-29 | Fixes #2422; per-agent recon progress and answers at cloud interface 14 (amends ADR 054) |
 | [080](080-getting-started-is-one-list-of-steps.md) | Getting started is one list of steps | 2026-12-29 | Fixes #2435; one six-step getting-started flow shared by the terminal and the local dashboard |
 | [081](081-fast-reports-while-now-is-open.md) | Fast reports while Now is open | 2026-12-29 | Fixes #2506; fast reports at cloud interface 15 (builds on ADR 079) |
+| [082](082-a-review-advises-the-protocol-blocks.md) | A review advises; the protocol blocks | 2026-12-30 | Fixes #2582; `snodo review` gives advice without a protocol while `snodo validate` alone blocks |
