@@ -25,6 +25,9 @@ from snodo.cli.commands.plan_delivery import (
     completed_wave_work_pending, deliver_healthy_plan_wave, filter_plan_waves,
     verify_queue_merge_head as _verify_queue_merge_head,
 )
+from snodo.cli.commands.plan_cleanup import (
+    cleanup_finished_plan_worktrees, ensure_plan_integration_worktree,
+)
 
 from snodo.cli.commands.plan_format import _format_duration, _format_timestamp
 from snodo.infrastructure.plan_detail_emit import emit_plan_cloud_views
@@ -1072,6 +1075,12 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
         except PlanIntegrationError as e:
             print(f"Error: {e}", file=sys.stderr)
             return 1
+        try:
+            ensure_plan_integration_worktree(str(project_root), args.plan, integration_branch)
+        except Exception as e:
+            print(f"Error: {e}", file=sys.stderr)
+            restore_plan_base(previous_base_pin)
+            return 1
 
         from snodo.compiler.verifier import verify_plan
         verification = verify_plan(plan_model, plan_dir=plan_dir, workspace_root=planner.project_root)
@@ -1243,6 +1252,12 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
                     print(line)
         from snodo.cli.commands.plan_delivery import print_blocked_plan_outcome
         final_status = planner.get_status(args.plan)
+        if not failed and integration_branch:
+            cleanup_finished_plan_worktrees(
+                str(project_root), args.plan, plan_data, final_status.get("tasks", {}),
+                integration_branch,
+                (final_status.get("integration") or {}).get("base_branch"),
+            )
         print_blocked_plan_outcome(
             str(project_root), args.plan, plan_data, final_status.get("tasks", {}),
             (final_status.get("integration") or {}).get("branch"),
