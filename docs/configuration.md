@@ -779,7 +779,7 @@ Older `llm.wave.max_tokens` and `llm.wave.temperature` keys are migrated to
 | `cloud.config_api_url` | `https://app.snodo.dev/v1/config` | Shared config API URL, including its path; independent of `api_url`. |
 | `cloud.oauth_metadata_url` | `https://mcp-auth.snodo.dev/.well-known/oauth-authorization-server` | HTTPS OAuth authorization-server metadata URL; HTTP is accepted for loopback addresses. |
 | `cloud.sync_enabled` | `false` | Enable cloud audit sync when an API key or OAuth login is available. |
-| `cloud.liveness_interval_seconds` | `60` | Liveness push cadence/throttle in seconds; non-positive or unreadable values use 60. |
+| `cloud.liveness_interval_seconds` | `60` | Cadence/throttle in seconds for ordinary liveness snapshots; non-positive or unreadable values use 60. Holds for ordinary snapshots only — while somebody has Now open, the cloud can ask for faster reports. |
 | `cloud.liveness_url` / `cloud.liveness_api_url` | Derived from `api_url` | Optional equivalent override for the liveness app base. A trailing `/v1` is removed. |
 | `cloud.lease_url` / `cloud.lease_api_url` | Derived from `api_url` | Optional equivalent override for the session-admission app base. |
 

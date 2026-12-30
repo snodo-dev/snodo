@@ -698,6 +698,11 @@ def _post_snapshot(
 
         if 200 <= response.status_code < 300:
             state.record_liveness_push(session_id)
+            from snodo.infrastructure.liveness_now_sender import deliver_snapshot_answer
+            deliver_snapshot_answer(
+                session_id, project_root, interface_version, response,
+                _snapshot_is_live(snapshot),
+            )
             return True, None, False
 
         reason = f"{url} -> HTTP {response.status_code}: {response.text[:500].strip() or 'No server message'}"

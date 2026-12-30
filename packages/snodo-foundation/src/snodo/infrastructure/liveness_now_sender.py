@@ -389,6 +389,37 @@ def _start_locked(session_id: str, state: _SessionState) -> None:
         raise
 
 
+def deliver_snapshot_answer(
+    session_id: str,
+    project_root: str | None,
+    interface_version: Any,
+    response: Any,
+    running: bool,
+) -> None:
+    """Hand a snapshot's good answer to the sender under interface 15+.
+
+    Under interface 14 or lower, or without a version, the answer body is
+    never read. A non-JSON or non-object answer is handed over as an answer
+    without the flag. Never raises into the run.
+    """
+    try:
+        if (
+            isinstance(interface_version, bool)
+            or not isinstance(interface_version, int)
+            or interface_version < NOW_INTERFACE_VERSION
+        ):
+            return
+        try:
+            answer = response.json()
+        except Exception:  # noqa: BLE001 — non-JSON answers count as misses
+            answer = None
+        handle_snapshot_answer(
+            session_id, project_root or "", answer, running=running,
+        )
+    except Exception as exc:  # noqa: BLE001 — never disturb the run
+        _debug_failure(str(session_id), type(exc).__name__)
+
+
 def handle_snapshot_answer(
     session_id: str,
     project_root: str,
