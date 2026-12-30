@@ -52,7 +52,12 @@ from snodo.web.routes_protocol import (
     write_handler as protocol_handler_write,
 )
 from snodo.web.routes_spec import handler as spec_handler
+from snodo.web.routes_start import (
+    routes as start_routes,
+    write_paths as start_write_paths,
+)
 from snodo.web.routes_stats import handler as stats_handler
+from snodo.web.start_work import StartWork
 
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -60,7 +65,8 @@ _STATIC_DIR = Path(__file__).resolve().parent / "static"
 _CHAT_PREFIX = "/api/chat/"
 _PROTOCOL_WRITE_PATHS = {"/api/protocol/preview", "/api/protocol/save", "/api/protocol/restore"}
 _CONFIG_WRITE_PATHS = {"/api/config/preview", "/api/config/save"}
-_WRITE_PATHS = _PROTOCOL_WRITE_PATHS | _CONFIG_WRITE_PATHS
+_START_WRITE_PATHS = start_write_paths(start_routes)
+_WRITE_PATHS = _PROTOCOL_WRITE_PATHS | _CONFIG_WRITE_PATHS | _START_WRITE_PATHS
 
 
 async def _buffer_body(receive: Callable) -> tuple[bytes, Callable]:
@@ -201,6 +207,7 @@ def create_app(projects: Iterable[Project]) -> Starlette:
         Route("/api/delivery", delivery_handler, methods=["GET", "HEAD"]),
         Route("/api/stats", stats_handler, methods=["GET", "HEAD"]),
         Route("/api/gates", gates_handler, methods=["GET", "HEAD"]),
+        *start_routes,
         *chat_routes(),
         *chat_question_routes(),
         *chat_model_routes(),
@@ -210,6 +217,7 @@ def create_app(projects: Iterable[Project]) -> Starlette:
     app = Starlette(routes=routes, middleware=[Middleware(_RequestGuard)], lifespan=_lifespan)
     app.state.projects = list(projects)
     app.state.page_token = secrets.token_urlsafe(32)
+    app.state.start_work = StartWork()
     setattr(app.state, MANAGER_STATE_ATTRIBUTE, ChatProcessManager())
     return app
 
@@ -347,7 +355,7 @@ def serve(
 
     ``on_ready`` receives the dashboard address once the port is bound, before the
     server runs; when given, it replaces the default first line. ``page`` is appended
-    to the address opened in the browser, such as ``#/now``.
+    to the address opened in the browser, such as ``#/now`` or ``#/start``.
     """
     sock = _bind_socket(port)
     selected_port = sock.getsockname()[1]
