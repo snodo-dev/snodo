@@ -8,11 +8,12 @@
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "659c9782cf2b01e0"
-    }
+    },
+    "3.1_models_that_do_not_answer": "completed"
   },
   "integration": {
     "branch": "plan/the-page-keeps-pace/integration",
-    "base_sha": "4c9d2b2bf8180277ac58e456739920b41a9369aa",
+    "base_sha": "9044159f95d423d443b77470957f5fa066a57585",
     "base_branch": "main"
   }
 }
