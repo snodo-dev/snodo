@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.41.5] — 2026-12-29
+
 - `snodo config set` and `snodo config unset` no longer damage a config that has a section on one line, and leave the file unchanged when an edit would make it unreadable. Fixes #2499.
 - `snodo models --provider-list` shows the configured providers, where each key comes from, and the roles that use them. Fixes #2500.
 - `snodo models --benchmark --workload adr-judge` names the right prompt. Fixes #2504.
