@@ -30,10 +30,16 @@ __all__ = [
     "OFFERED_PROVIDERS",
     "OwnKeyResult",
     "RoleCheck",
+    "RoleUpdate",
     "SignInResult",
     "check_models",
+    "config_findings",
+    "configured_model_choices",
     "ensure_coder_turn_limit",
+    "invalid_config_sentence",
     "provider_choices",
+    "remember_models_check",
+    "set_role_models",
     "sign_in",
     "use_own_key",
 ]
@@ -128,6 +134,17 @@ class CheckResult:
     @property
     def commands(self) -> tuple[str, ...]:
         return tuple(item.command for item in self.roles if item.command)
+
+
+@dataclass(frozen=True)
+class RoleUpdate:
+    """The outcome of writing chosen models for failed roles."""
+
+    ok: bool
+    changes: tuple[tuple[str, str, str], ...]
+    message: str = ""
+    findings: tuple[dict[str, str], ...] = ()
+    config_path: str = ""
 
 
 def _home(home: str | Path | None) -> Path:
@@ -742,17 +759,209 @@ def _forward_check_output(text: str, stream: Any, drop_missing_protocol: bool) -
         stream.write("".join(kept))
 
 
+def config_findings(home: str | Path | None = None) -> tuple[dict[str, str], ...]:
+    """Return the config's validation findings, never raising to the screen."""
+    try:
+        from snodo.config_validation import validate_config
+
+        manager = ConfigManager(config_dir=_home(home))
+        return tuple(validate_config(manager))
+    except Exception:
+        return ()
+
+
+def invalid_config_sentence(findings: Any) -> str:
+    """Make one plain sentence from the first config validation finding."""
+    rows = list(findings or ())
+    first = rows[0] if rows else {}
+    key = (
+        first.get("path")
+        or first.get("key")
+        or first.get("section")
+        or "$"
+    )
+    message = first.get("message") or "Invalid value."
+    hint = first.get("hint") or ""
+    sentence = f"The config is not valid. {key}: {message}"
+    if hint:
+        sentence = f"{sentence} Hint: {hint}"
+    more = len(rows) - 1
+    if more == 1:
+        sentence = f"{sentence} There is 1 more finding."
+    elif more > 1:
+        sentence = f"{sentence} There are {more} more findings."
+    return sentence
+
+
+def configured_model_choices(
+    home: str | Path | None = None,
+) -> tuple[ModelChoice, ...]:
+    """List models of the configured providers for a replacement choice."""
+    directory = _home(home)
+    try:
+        manager = ConfigManager(config_dir=directory)
+        config = manager.load()
+        providers = manager.get_providers()
+        raw = config.get("providers") if isinstance(config, Mapping) else None
+        names = (
+            [name for name in raw if isinstance(name, str) and name in providers]
+            if isinstance(raw, Mapping)
+            else []
+        )
+        configured = {name: providers[name] for name in names}
+        if not configured:
+            return ()
+        found = discover_models(configured, force_refresh=False)
+    except Exception:
+        return ()
+    choices: list[ModelChoice] = []
+    seen: set[str] = set()
+    for info in found:
+        try:
+            provider = str(getattr(info, "provider", "") or "")
+            full = str(
+                getattr(info, "full_string", "")
+                or getattr(info, "model", "")
+                or getattr(info, "id", "")
+            )
+            if not provider and full:
+                provider = ConfigManager.provider_for_model(full) or ""
+            if provider and provider not in configured:
+                continue
+            choice = _choice_from_info(info, provider)
+        except Exception:
+            continue
+        key = choice.model.lower()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        choices.append(choice)
+    return tuple(choices)
+
+
+def _current_role_model(manager: ConfigManager, role: str) -> str:
+    config = manager.load()
+    llm = config.get("llm") if isinstance(config, Mapping) else None
+    section = llm.get(role) if isinstance(llm, Mapping) else None
+    value = section.get("model") if isinstance(section, Mapping) else None
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    default_model = config.get("model") if isinstance(config, Mapping) else None
+    return str(default_model or "")
+
+
+def _restore_config_bytes(path: Path, original: bytes | None) -> None:
+    try:
+        if original is None:
+            if path.exists():
+                path.unlink()
+            return
+        path.write_bytes(original)
+        try:
+            path.chmod(0o600)
+        except OSError:
+            pass
+    except OSError:
+        return
+
+
+def set_role_models(
+    models: Mapping[str, str],
+    *,
+    home: str | Path | None = None,
+) -> RoleUpdate:
+    """Write chosen role models through the same ``ConfigManager.set_value``
+    path used by ``snodo config set``, and only when the config is valid."""
+    directory = _home(home)
+    manager = ConfigManager(config_dir=directory)
+    path = Path(manager.config_path)
+    findings = config_findings(directory)
+    if findings:
+        return RoleUpdate(
+            False,
+            (),
+            invalid_config_sentence(findings),
+            findings,
+            str(path),
+        )
+    wanted: list[tuple[str, str]] = []
+    for role, value in models.items():
+        role_name = str(role or "").strip()
+        if role_name not in _NEEDED_ROLES:
+            return RoleUpdate(
+                False, (), f"Unknown role: {role_name}", (), str(path),
+            )
+        model = _clean_model(value)
+        if model is None:
+            return RoleUpdate(
+                False, (), "The model name is empty.", (), str(path),
+            )
+        wanted.append((role_name, model))
+    if not wanted:
+        return RoleUpdate(True, (), "", (), str(path))
+    try:
+        original = path.read_bytes() if path.exists() else None
+    except OSError as error:
+        message = _redact(str(error)) or "The config could not be read."
+        return RoleUpdate(False, (), message, (), str(path))
+    try:
+        old_models = {
+            role: _current_role_model(manager, role) for role, _model in wanted
+        }
+        for role, model in wanted:
+            manager.set_value(("llm", role, "model"), model)
+        after = config_findings(directory)
+        if after:
+            _restore_config_bytes(path, original)
+            return RoleUpdate(
+                False,
+                (),
+                invalid_config_sentence(after),
+                after,
+                str(path),
+            )
+    except Exception as error:
+        _restore_config_bytes(path, original)
+        message = _redact(str(error)) or "The chosen models could not be saved."
+        return RoleUpdate(False, (), message, (), str(path))
+    changes = tuple(
+        (role, old_models.get(role, ""), model) for role, model in wanted
+    )
+    return RoleUpdate(True, changes, "", (), str(path))
+
+
+def remember_models_check(home: str | Path | None = None) -> bool:
+    """Remember that every needed model answered for the current config."""
+    directory = _home(home)
+    try:
+        memory = load_start(directory)
+        save_start(
+            replace(
+                memory,
+                models_checked_at=time.time(),
+                models_fingerprint=config_fingerprint(directory),
+            ),
+            directory,
+        )
+        return True
+    except Exception:
+        return False
+
+
 def check_models(
     home: str | Path | None = None,
     *,
     configured_models: Callable[[], list[tuple[str, str]]] | None = None,
     canary_call: Callable[..., Any] | None = None,
+    roles: tuple[str, ...] | list[str] | None = None,
 ) -> CheckResult:
     """Run the existing model check, remember a good result and return lines.
 
     The check is the same one ``snodo models --check`` makes. A good result
     (every configured model answered) is saved in ``start.json`` together with
-    the config fingerprint through :mod:`snodo.start.memory`.
+    the config fingerprint through :mod:`snodo.start.memory`. When *roles* is
+    given, only those roles are checked; the caller remembers the result after
+    combining it with the roles that already answered.
     """
     from snodo.cli.commands.models_check import collect_model_check_results
 
@@ -764,6 +973,16 @@ def check_models(
         from snodo.cli.commands.models_cmd import _run_canary_call
 
         canary_call = _run_canary_call
+    if roles is not None:
+        wanted_roles = {str(role) for role in roles}
+        all_configured = configured_models
+
+        def configured_models() -> list[tuple[str, str]]:
+            return [
+                (role, model)
+                for role, model in all_configured()
+                if role in wanted_roles
+            ]
 
     out = io.StringIO()
     err = io.StringIO()
@@ -820,18 +1039,5 @@ def check_models(
     )
     remembered = False
     if good:
-        directory = _home(home)
-        try:
-            memory = load_start(directory)
-            save_start(
-                replace(
-                    memory,
-                    models_checked_at=time.time(),
-                    models_fingerprint=config_fingerprint(directory),
-                ),
-                directory,
-            )
-            remembered = True
-        except Exception:
-            remembered = False
+        remembered = remember_models_check(home)
     return CheckResult(ok=ok, remembered=remembered, roles=tuple(roles))
