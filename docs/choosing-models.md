@@ -282,8 +282,9 @@ starts with one measured sentence for the recent evidence window: calls,
 average seconds, average output tokens, error share, and, once the selected
 validator has at least 10 verdicts, that validator's warn and block shares.
 The note follows the evidence sentence, or the model's models.dev description
-line when no note is set. Coder and recon selection do not show this evidence
-yet.
+line when no note is set.
+The measured numbers cover the whole project, tasks in worktrees included.
+Coder and recon selection do not show this evidence yet.
 
 Selection applies only when the validator has no model pinned on its protocol
 entry and no authorized `set_model` override for that validator. Precedence is:

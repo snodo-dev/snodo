@@ -635,6 +635,13 @@ def run_validators(
     selection = None
     selection_reason = None
     selection_root = context.working_directory
+    # Settings follow the task's working directory; when the workspace is a
+    # task worktree, project evidence and the comparison record live in the
+    # main checkout so worktrees share the project's history.
+    from snodo.infrastructure.main_checkout import main_checkout_root
+    evidence_root = selection_root
+    if workspace_mcp is not None:
+        evidence_root = str(main_checkout_root(Path(selection_root)))
     try:
         from snodo.model_selection_config import resolve_model_selection
         selection, selection_reason = resolve_model_selection(Path(selection_root))
@@ -681,7 +688,7 @@ def run_validators(
     if shadow_enabled:
         try:
             from snodo.infrastructure.validator_model_shadow import read_validator_history
-            shadow_history = read_validator_history(selection_root, candidates)
+            shadow_history = read_validator_history(evidence_root, candidates)
         except Exception:
             # Shadow comparison is observational and must never affect validation.
             shadow_history = []
@@ -702,7 +709,7 @@ def run_validators(
         try:
             from snodo.infrastructure.inflight_load import count_inflight_by_model
             from snodo.infrastructure.model_evidence import add_load_hint
-            load_counts = count_inflight_by_model(selection_root, candidates)
+            load_counts = count_inflight_by_model(evidence_root, candidates)
         except Exception:
             load_counts = add_load_hint = None
 
@@ -715,7 +722,7 @@ def run_validators(
             try:
                 from snodo.infrastructure.model_history import get_recent_model_history
                 recent = get_recent_model_history(
-                    selection_root, evidence_hours, models=candidates,
+                    evidence_root, evidence_hours, models=candidates,
                 )
                 evidence_history = {item.model: item for item in recent}
                 reader = getattr(audit_log, "iter_history", None)
@@ -724,7 +731,7 @@ def run_validators(
                 else:
                     from snodo.infrastructure.audit import iter_audit_history
                     evidence_events = list(iter_audit_history(
-                        Path(selection_root) / ".snodo" / "audit.log",
+                        Path(evidence_root) / ".snodo" / "audit.log",
                     ))
             except Exception as exc:  # noqa: BLE001 — evidence must never halt selection
                 logger.debug("Validator model evidence unavailable: %s", exc)
@@ -842,7 +849,7 @@ def run_validators(
                                     "jev_argmax": sample_info.top_model,
                                 }
                             record_validator_shadow(
-                                selection_root, session_id or task.id, vid,
+                                evidence_root, session_id or task.id, vid,
                                 selection.objective, candidates,
                                 chosen_model if chosen_model in candidates else None,
                                 choice.decided_by,
