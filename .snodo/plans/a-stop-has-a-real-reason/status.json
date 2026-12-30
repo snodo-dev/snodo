@@ -16,11 +16,12 @@
       "spec_hash": "1d3cac886dd771c4"
     },
     "2.2_the_docs_explain_the_way_back": "completed",
-    "2.3_a_finished_plan_leaves_no_worktrees": "completed"
+    "2.3_a_finished_plan_leaves_no_worktrees": "completed",
+    "3.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/a-stop-has-a-real-reason/integration",
-    "base_sha": "f30be06a28b6d79a735b6a30948104dca2f71745",
+    "base_sha": "006120034f9b75584216cf726012258c48c6cb49",
     "base_branch": "main"
   }
 }
