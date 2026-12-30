@@ -155,6 +155,15 @@ class CoderTimeoutError(LLMCallError):
 class ParseError(AdapterError):
     """Failed to parse LLM output."""
 
+    worded_answer_without_files = False
+
+    @classmethod
+    def worded_answer(cls, message: str) -> "ParseError":
+        """A non-empty worded answer without files, not a cut-off/empty run."""
+        error = cls(message)
+        error.worded_answer_without_files = True
+        return error
+
 
 class TurnBudgetExhausted(AdapterError):
     """The coder consumed its full turn budget without submitting files.

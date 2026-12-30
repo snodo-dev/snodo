@@ -576,7 +576,7 @@ Return ONLY the JSON array, no other text.
             if msg.content is not None:
                 _record("completed", turn + 1)
                 return self._try_parse_or_fail(
-                    msg.content, turn, finish_reason,
+                    msg.content, turn, finish_reason, worded_answer=True,
                 )
             break
         else:
@@ -607,6 +607,7 @@ Return ONLY the JSON array, no other text.
 
     def _try_parse_or_fail(
         self, content: str, turns_used: int, finish_reason: Optional[str],
+        *, worded_answer: bool = False,
     ) -> str:
         """Attempt to parse content as file operations; raise diagnostic if not."""
         parsed = self._extract_json(content)
@@ -614,14 +615,18 @@ Return ONLY the JSON array, no other text.
             # Validate it looks like file operations
             if all(isinstance(item, dict) for item in parsed):
                 return content
-        self._raise_tool_loop_failure(content, turns_used, finish_reason)
+        self._raise_tool_loop_failure(
+            content, turns_used, finish_reason, worded_answer,
+        )
 
     def _raise_tool_loop_failure(
         self, content: str, turns_used: int, finish_reason: Optional[str],
+        worded_answer: bool = False,
     ) -> None:
         """Raise a diagnostic ParseError when the tool loop ends without files."""
         preview = content[:200] if content else "(empty)"
-        raise ParseError(
+        build = ParseError.worded_answer if worded_answer and (content or "").strip() else ParseError
+        raise build(
             "Coder completed the tool loop without delivering files via "
             "submit_files. Final response was empty or unparseable. "
             f"Model: {self.model}, turns used: {turns_used + 1}, "

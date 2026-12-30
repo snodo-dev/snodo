@@ -9,10 +9,13 @@ import posixpath
 import time
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Union
-from snodo.core.interfaces import Task, TaskSpec, ExecutionError, NoFileOperationsError
+from snodo.core.interfaces import (
+    CodeArtifact, ExecutionError, NoFileOperationsError, Task, TaskSpec,
+)
 from snodo.coders.base import (
     AdapterError,
     CoderTimeoutError,
+    ParseError,
     SnodoMutationError,
     TurnBudgetExhausted,
 )
@@ -514,7 +517,17 @@ class ExecutorMixin:
         escape_checked = False
 
         try:
-            code_artifact = coder.implement(spec)
+            try:
+                code_artifact = coder.implement(spec)
+            except ParseError as exc:
+                if not exc.worded_answer_without_files:
+                    raise
+                if self._existing_task_branch_work(
+                    git_mcp, getattr(task, "base", None),
+                    refs_before=refs_before, task=task,
+                ) is None:
+                    raise
+                code_artifact = CodeArtifact(files=[])
             self._record_coder_run_facts(coder, code_artifact)
             self._last_execution_writes = [
                 file_op.path

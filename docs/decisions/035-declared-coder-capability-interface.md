@@ -78,6 +78,11 @@ transfer of the responsibility that mechanism carried.
    was produced*. Opting out of the engine's commit mechanism does not waive
    the obligation that the coder produce observable, attributable work. The
    `empty_artifact_warning` audit note is removed.
+   *Amended 2026-12-30 (#2573): a run that produced nothing is still a fault
+   for every coder. When the branch of the task already has committed work of
+   an earlier attempt, a round without a change is judged on that work, for
+   every coder, and the checks run in full. An empty reply, an answer that was
+   cut off and a used-up turn budget stay faults.*
 
 ## Principle
 
