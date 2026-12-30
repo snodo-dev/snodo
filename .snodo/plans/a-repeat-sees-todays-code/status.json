@@ -13,7 +13,7 @@
       "spec_hash": "f5d082092949d758"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "db4d7af41b544a32"
@@ -27,7 +27,7 @@
   },
   "integration": {
     "branch": "plan/a-repeat-sees-todays-code/integration",
-    "base_sha": "fb93d2ed1ee85626ab39effdec6efa3587c4c48d",
+    "base_sha": "e5fb1c6c84562f0ad321edb1922a0a31e6c79a2d",
     "base_branch": "main"
   }
 }
