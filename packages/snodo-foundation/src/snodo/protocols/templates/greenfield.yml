@@ -184,6 +184,9 @@ validators:
   - validator_id: "quality"
     validator_type: "quality"
     evaluation_phase: "post_execute"
+    # Failed tests go back to the coder within the recovery limit, and they
+    # still block when they keep failing.
+    severity_cap: "blocker"
     tooling:
       test_command: "echo 'snodo: no test_command configured; no tests executed'"
       # Examples — the install step is not optional, see scaffold-gate criterion 1:

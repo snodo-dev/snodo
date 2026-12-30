@@ -165,7 +165,7 @@
       "max_tool_turns": null,
       "model": null,
       "scope": "task",
-      "severity_cap": null,
+      "severity_cap": "blocker",
       "tooling": {
         "test_command": "echo 'snodo: no test_command configured; no tests executed'"
       },

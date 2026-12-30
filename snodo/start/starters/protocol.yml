@@ -55,6 +55,9 @@ validators:
 - validator_id: quality
   validator_type: quality
   evaluation_phase: post_execute
+  # Failed tests go back to the coder within the recovery limit, and they
+  # still block when they keep failing.
+  severity_cap: "blocker"
   tooling:
     test_command: python3 -m unittest
   criteria:

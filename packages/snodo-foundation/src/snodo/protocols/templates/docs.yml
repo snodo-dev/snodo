@@ -33,6 +33,9 @@ validators:
   - validator_id: "quality"
     validator_type: "quality"
     evaluation_phase: "post_execute"
+    # Failed tests go back to the coder within the recovery limit, and they
+    # still block when they keep failing.
+    severity_cap: "blocker"
     # Harmless where optional documentation tooling is not installed.
     tooling:
       test_command: "echo 'snodo: no test_command configured; no tests executed'"
