@@ -140,6 +140,7 @@ validators:
       test_command: "make gate-task"
       timeout: 600
 
+    severity_cap: "blocker"
   - validator_id: "meta-spec"
     validator_type: "architecture"
     evaluation_phase: "pre_execute"
