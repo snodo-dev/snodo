@@ -499,6 +499,9 @@ class ExecutorMixin:
         self._prepare_coder(coder, workspace_mcp, task)
         run_project_context = dict(project_context or {})
         run_project_context.setdefault("task_id", task.id)
+        job_id = os.environ.get("SNODO_JOB_ID", "") or self._job_id or ""
+        if job_id:
+            run_project_context.setdefault("job_id", job_id)
         spec = TaskSpec(
             description=task.spec,
             constraints=[],
