@@ -562,7 +562,8 @@
     const useResult = useWork && isObject(useWork.result) ? useWork.result : null;
     const checkResult = checkWork && isObject(checkWork.result) ? checkWork.result : null;
     const useFailed = Boolean(useResult && !useResult.ok);
-    const result = checkResult;
+    const resultMatchesModels = checkResultFitsData(checkResult);
+    const result = resultMatchesModels ? checkResult : null;
     const resultRoles = result && Array.isArray(result.roles)
       ? result.roles.filter(isObject)
       : [];
@@ -570,6 +571,23 @@
       ? result.choices.filter(isObject)
       : [];
     let localError = "";
+
+    function checkResultFitsData(res) {
+      if (!isObject(res)) return true;
+      if (!dataRoles.length) return true;
+      const checked = Array.isArray(res.roles) ? res.roles.filter(isObject) : [];
+      if (!checked.length) return true;
+      const configured = new Map();
+      for (const item of dataRoles) {
+        configured.set(stringOf(item.role), stringOf(item.model));
+      }
+      for (const item of checked) {
+        const role = stringOf(item.role);
+        if (!configured.has(role)) return false;
+        if (configured.get(role) !== stringOf(item.model)) return false;
+      }
+      return true;
+    }
 
     function providerForAutoUseKey() {
       const stored = storedProviders(safeData);
@@ -1055,10 +1073,10 @@
     if (useWork) {
       bucket.autoUseKey = true;
     }
-    if (checkWork) {
-      bucket.autoCheck = true;
-    }
     if (useResult && useResult.ok && !checkWork) {
+      shouldCheck = true;
+    }
+    if (checkWork && !resultMatchesModels && !currentRunning) {
       shouldCheck = true;
     }
     if (!useWork && !currentRunning) {
