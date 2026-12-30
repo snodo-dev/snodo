@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: snodo-dev/snodo@v0.44.0
+      - uses: snodo-dev/snodo@v0.45.0
         with:
           models: openai/gpt-4o-mini,openai/gpt-4.1
           provider-api-key: ${{ secrets.OPENAI_API_KEY }}
