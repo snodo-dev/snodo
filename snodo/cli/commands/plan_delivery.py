@@ -81,6 +81,26 @@ def deliver_healthy_plan_wave(project_root, integration_branch, plan_name,
     return bool(result)
 
 
+def completed_wave_work_pending(project_root, plan_data, tasks_status, integration_branch):
+    """Return whether any completed wave's work is still missing from the base."""
+    from snodo.infrastructure.plan_delivery_judgement import judge_completed_plan_waves
+
+    completed_waves = [
+        str(wave.get("id")) for wave in plan_data.get("waves", [])
+        if wave.get("tasks") and all(
+            (entry.get("status") if isinstance(entry, dict) else entry) == "completed"
+            for task_id in wave.get("tasks", [])
+            for entry in [tasks_status.get(task_id)]
+        )
+    ]
+    if not completed_waves:
+        return False
+    _delivered, undelivered, undetermined = judge_completed_plan_waves(
+        str(project_root), plan_data, completed_waves, integration_branch,
+    )
+    return bool(undelivered or undetermined)
+
+
 def print_blocked_plan_outcome(project_root, plan_name, plan_data, statuses,
                                integration_branch):
     """Print actionable blocked-plan guidance using current Git delivery state."""

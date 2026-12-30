@@ -22,7 +22,8 @@ from snodo.cli.commands import followup, load_protocol
 from snodo.cli.commands.plan_cloud_end import emit_plan_end
 from snodo.cli.commands.plan_delivery import (
     _remote_branch_matches,  # noqa: F401 — re-exported for queue runs and tests
-    deliver_healthy_plan_wave, filter_plan_waves, verify_queue_merge_head as _verify_queue_merge_head,
+    completed_wave_work_pending, deliver_healthy_plan_wave, filter_plan_waves,
+    verify_queue_merge_head as _verify_queue_merge_head,
 )
 
 from snodo.cli.commands.plan_format import _format_duration, _format_timestamp
@@ -949,13 +950,14 @@ def _execute_wave_tasks_concurrent(
 
 def _execute_waves(waves, planner, args, protocol, model,
                    all_waves, interactive, effective_concurrency: int = 1, model_source="default",
-                   on_wave_complete=None, on_wave_start=None) -> bool:
+                   on_wave_complete=None, on_wave_start=None, delivery_pending=None) -> bool:
     """Execute waves in order, respecting dependencies and concurrency limits.
 
     Returns:
         True if any task failed or wave was blocked, False if all succeeded.
     """
     has_failed_or_blocked = False
+    delivery_failed = False
     for wave in waves:
         if on_wave_start is not None:
             try:
@@ -993,7 +995,7 @@ def _execute_waves(waves, planner, args, protocol, model,
                 _task_completed(wave_status, task_id) for task_id in wave.get("tasks", [])
             )
             if wave_complete and on_wave_complete is not None and on_wave_complete():
-                has_failed_or_blocked = True
+                delivery_failed = True
             continue
 
         wave_specs = []
@@ -1053,8 +1055,10 @@ def _execute_waves(waves, planner, args, protocol, model,
                 for entry in [wave_status.get(task_id)]
             )
             if wave_complete and on_wave_complete():
-                has_failed_or_blocked = True
+                delivery_failed = True
 
+    if delivery_failed and (delivery_pending is None or delivery_pending()):
+        has_failed_or_blocked = True
     return has_failed_or_blocked
 
 
@@ -1228,6 +1232,11 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
                     str(project_root), integration_branch, args.plan, plan_data,
                     protocol, active_mode, audit_log,
                 )
+        def wave_delivery_pending():
+            statuses = planner.get_status(args.plan).get("tasks", {})
+            return completed_wave_work_pending(
+                str(project_root), plan_data, statuses, integration_branch,
+            )
         def sync_integration_before_wave():
             refresh_plan_integration(str(project_root), args.plan, plan_dir, integration_branch)
 
@@ -1236,6 +1245,7 @@ def _run_plan(args, fixture_identity: Optional[str] = None) -> int:
             waves, planner, args, protocol, model,
             all_waves, interactive, effective_concurrency=effective_concurrency,
             model_source=model_source, on_wave_complete=deliver_wave, on_wave_start=sync_integration_before_wave,
+            delivery_pending=wave_delivery_pending,
         )
         if previous_integration_branch is None:
             os.environ.pop("SNODO_PLAN_INTEGRATION_BRANCH", None)
