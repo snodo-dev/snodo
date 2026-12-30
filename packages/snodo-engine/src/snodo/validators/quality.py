@@ -52,6 +52,20 @@ _OUTPUT_FAILURE_PATTERNS = (
     # Ruff and similar linters report file:line:column: CODE message.
     re.compile(r"^.*:\d+:\d+:\s+[A-Z][A-Z0-9]+\b.*$"),
 )
+# Error lines get priority over test-name summaries when the tail is shortened.
+# Kept separate from _OUTPUT_FAILURE_PATTERNS so baseline failure comparison
+# (which classifies failures by the patterns above) does not change.
+_OUTPUT_ERROR_PATTERNS = (
+    # Python and JavaScript exception lines: KeyError:, FileNotFoundError:,
+    # AssertionError [ERR_ASSERTION]:, TypeError:, pkg.ValidationError: ...
+    re.compile(
+        r"^\s*(?:Uncaught\s+)?(?:[A-Za-z_$][\w$]*\.)*[A-Z][\w$]*"
+        r"(?:Error|Exception)\b(?:\s*\[[^\]]+\])?(?::|$)"
+    ),
+    # Pytest labels each line of a failing traceback with "E ".
+    re.compile(r"^E\s+\S"),
+    re.compile(r"^.*\berror:.*$", re.IGNORECASE),
+)
 
 # Environment evidence that the gate itself could not run, as opposed to a
 # genuine test or lint failure. Each pattern is a precise phrase (or an exit
@@ -739,12 +753,22 @@ class QualityValidator(ValidatorBase):
         if len(combined) <= _OUTPUT_TAIL_CHARS:
             return combined
         lines = combined.splitlines()
-        failures = []
-        seen = set()
+        error_lines = []
+        failure_lines = []
+        seen_keys = set()
         for line in lines:
-            if line not in seen and any(pattern.match(line) for pattern in _OUTPUT_FAILURE_PATTERNS):
-                failures.append(line)
-                seen.add(line)
+            key = line.strip()
+            if key in seen_keys:
+                continue
+            if any(pattern.match(line) for pattern in _OUTPUT_ERROR_PATTERNS):
+                error_lines.append(line)
+                seen_keys.add(key)
+            elif any(pattern.match(line) for pattern in _OUTPUT_FAILURE_PATTERNS):
+                failure_lines.append(line)
+                seen_keys.add(key)
+        # Error lines come first so failed-test names cannot crowd out the
+        # actual error, and a repeated error line is kept only once.
+        failures = error_lines + failure_lines
         if failures:
             # Reserve room for end-of-output context while retaining complete
             # diagnostic lines whenever possible.
@@ -762,11 +786,12 @@ class QualityValidator(ValidatorBase):
             failure_text = "\n".join(kept_failures)
             remaining = _OUTPUT_TAIL_CHARS - len(failure_text) - 1
             context_lines = []
-            context_seen = set(seen)
+            context_seen = set(seen_keys)
             for line in reversed(lines):
-                if line not in context_seen:
+                key = line.strip()
+                if key not in context_seen:
                     context_lines.append(line)
-                    context_seen.add(line)
+                    context_seen.add(key)
             context = "\n".join(reversed(context_lines))
             if remaining > 0 and context:
                 if len(context) > remaining:
@@ -774,7 +799,8 @@ class QualityValidator(ValidatorBase):
                     context = marker + context[-max(0, remaining - len(marker)):]
                 return f"{failure_text}\n{context}"
             return failure_text
-        return "...\n" + combined[-_OUTPUT_TAIL_CHARS:]
+        marker = "...\n"
+        return marker + combined[-(_OUTPUT_TAIL_CHARS - len(marker)):]
 
     def _extract_summary(self, output: str) -> str:
         """Extract the last meaningful line from command output.
