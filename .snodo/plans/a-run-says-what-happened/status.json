@@ -1,0 +1,21 @@
+{
+  "tasks": {
+    "1.1_a_landed_plan_counts_as_landed": "completed",
+    "1.2_a_fresh_retry_of_a_plan_ticket": "completed",
+    "1.3_left_over_files_are_named": "completed",
+    "1.4_the_error_survives_the_shortening": "completed",
+    "1.5_a_check_without_a_model_names_none": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "c96b649cfd7c3c5d"
+    },
+    "1.6_a_finished_plan_may_have_left_its_queue": "completed",
+    "1.7_a_check_belongs_to_the_models_of_now": "completed"
+  },
+  "integration": {
+    "branch": "plan/a-run-says-what-happened/integration",
+    "base_sha": "0d22d0191c1ef90be135125e2924ba3f41d0e6d6",
+    "base_branch": "main"
+  }
+}
