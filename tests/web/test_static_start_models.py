@@ -109,7 +109,7 @@ const sampleData = () => ({
   models: {
     roles: [
       { role: 'coder', label: 'Writes the code', model: 'nvidia/a' },
-      { role: 'validator', label: 'Checks the work', model: 'gone/old-model' },
+      { role: 'validator', label: 'Checks the work', model: 'nvidia/a' },
       { role: 'classifier', label: 'Sorts the work', model: 'nvidia/a' },
       { role: 'recon', label: 'Looks around the code', model: 'nvidia/a' },
     ],
@@ -401,6 +401,7 @@ def test_models_one_role_without_answer_and_write_after_another_model_picked() -
 const calls = [];
 const act = (path, body) => { calls.push({ path, body }); };
 const data = sampleData();
+data.models.roles[1].model = 'gone/old-model';
 const work = {
   name: 'check',
   running: false,
@@ -493,7 +494,7 @@ const data = {
     stored: [],
   },
   models: {
-    roles: [{ role: 'coder', label: planted, model: planted }],
+    roles: [{ role: 'validator', label: planted, model: planted }],
     answered_before: false,
   },
 };
@@ -1022,6 +1023,8 @@ def test_models_two_roles_with_different_models_get_two_choices_and_reasons() ->
 const calls = [];
 const act = (path, body) => { calls.push({ path, body }); };
 const data = sampleData();
+data.models.roles[0].model = 'gone/old-coder';
+data.models.roles[1].model = 'gone/old-validator';
 const work = {
   name: 'check',
   running: false,
@@ -1087,6 +1090,8 @@ def test_models_failure_sentences_never_show_role_and_model_in_brackets() -> Non
     _node(r"""
 const act = () => {};
 const data = sampleData();
+data.models.roles[0].model = 'gone/old-model';
+data.models.roles[1].model = 'gone/old-model';
 const work = {
   name: 'check',
   running: false,
@@ -1123,4 +1128,87 @@ const full = text(root);
 assert.ok(full.includes('The server could not be reached. Pick another model for these roles, and we ask it again.'));
 assert.ok(!full.includes('Writes the code (gone/old-model)'));
 assert.ok(!full.includes('Checks the work (gone/old-model)'));
+""")
+
+def test_models_check_result_only_shows_for_the_configured_models() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+const work = {
+  name: 'check',
+  running: false,
+  lines: [],
+  result: { ok: true, roles: answeredRoles(), choices: choices() },
+  error: null,
+};
+const root = start.models.models(data, work, act);
+assert.ok(text(root).includes('Your models are ready'));
+assert.equal(calls.length, 0);
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+data.models.roles[1].model = 'nvidia/other';
+const work = {
+  name: 'check',
+  running: false,
+  lines: [],
+  result: { ok: true, roles: answeredRoles(), choices: choices() },
+  error: null,
+};
+const root = start.models.models(data, work, act);
+assert.deepEqual(calls, [{ path: '/api/start/models/check', body: {} }]);
+let full = text(root);
+assert.ok(full.includes('Checking your models'));
+assert.ok(!full.includes('Your models are ready'));
+assert.ok(!full.includes('✓ answered'));
+assert.ok(!full.includes('nvidia/a'));
+
+const again = start.models.models(data, work, act);
+assert.equal(calls.length, 1);
+full = text(again);
+assert.ok(full.includes('Checking your models'));
+assert.ok(!full.includes('Your models are ready'));
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+const work = {
+  name: 'check',
+  running: false,
+  lines: [],
+  result: {
+    ok: true,
+    roles: [
+      { role: 'validator', label: 'Checks the work', model: 'nvidia/a', answered: true, sentence: '', needed: true },
+    ],
+    choices: choices(),
+  },
+  error: null,
+};
+const root = start.models.models(data, work, act);
+const full = text(root);
+assert.ok(full.includes('Your models are ready'));
+assert.ok(full.includes('Checks the work'));
+assert.ok(full.includes('✓ answered'));
+assert.equal(calls.length, 0);
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+data.models.roles = [];
+const work = {
+  name: 'check',
+  running: false,
+  lines: [],
+  result: { ok: true, roles: answeredRoles(), choices: choices() },
+  error: null,
+};
+const root = start.models.models(data, work, act);
+assert.ok(text(root).includes('Your models are ready'));
+assert.equal(calls.length, 0);
 """)
