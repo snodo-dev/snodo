@@ -1,0 +1,49 @@
+intent: The six getting-started steps can be done in the local dashboard too, also
+  before any project exists.
+intent_ref: int_08231b
+name: start-on-the-web
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_the_decision_allows_the_page
+  - 1.2_dashboard_without_a_project
+  - 1.3_trying_a_model_is_shared
+  - 1.4_work_in_the_background
+  - 1.5_a_test_waits_for_the_answer
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_models_from_a_stored_key
+  - 2.2_what_the_page_shows
+  - 2.3_project_and_house_rules_writes
+  - 2.4_agent_and_cloud_writes
+  - 2.5_shared_parts_of_the_page
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_model_writes
+  - 3.2_panels_for_the_models
+  - 3.3_panels_for_the_project
+  - 3.4_panels_for_the_agent
+  - 3.5_the_first_task_arrives
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_the_routes_are_part_of_the_dashboard
+  - 4.2_the_getting_started_page
+  - 4.3_docs_for_the_page
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_start_opens_the_page
+  - 5.2_one_run_through_the_page
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_changelog
