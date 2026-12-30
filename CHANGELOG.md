@@ -12,6 +12,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ### Added
 
 - The description of a pull request can now be read. Fixes #2577, #2580.
+- `snodo review` asks several models on their own about the same change and shows a short report: each finding with its file, line, what is wrong and its effect, and how many models found it, with the same finding from several models shown once. It reads only, needs no protocol or `.snodo` folder, and never blocks; its exit code says whether a review was made. Fixes #2582, #2583, #2584, #2585, #2586, #2587, #2588.
+- The GitHub action now posts one comment on a pull request with the protocol check and the review together, and updates it on later runs; when it cannot write the comment it says why and keeps the text in the run summary. The docs show how to set it up. Fixes #2589, #2590, #2591.
 
 ### Fixed
 
