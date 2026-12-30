@@ -19,7 +19,7 @@
       "spec_hash": "093f91b846ec3838"
     },
     "3.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "a9d5e5421f5f7a30"
@@ -41,7 +41,7 @@
   },
   "integration": {
     "branch": "plan/a-dead-model-has-a-way-on/integration",
-    "base_sha": "a84190eca38aafce8f668c31a5c8a4ec5410f550",
+    "base_sha": "9a8a9254923741e7d3ee215753d8e4b3e88eef51",
     "base_branch": "main"
   }
 }
