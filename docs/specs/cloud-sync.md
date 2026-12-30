@@ -319,8 +319,11 @@ stand still.
 running**, so a burst of transitions coalesces into one write and a quiet
 session is still heard from. The interval is 60 seconds by default and
 configurable with `cloud.liveness_interval_seconds`; lowering it trades
-bandwidth for freshness. The snapshot is built at send time inside the
-worker, so the coalesced write carries the later state. A transition that
+bandwidth for freshness. Fast reports sent while Now is open are the one
+exception, described under
+[Interface v15](#interface-v15-fast-reports-while-now-is-open). The snapshot
+is built at send time inside the worker, so the coalesced write carries the
+later state. A transition that
 ends a run's claim to be live — a terminal audit event or a plan-task status
 of `completed`/`blocked`/`errored`/`unmerged` — bypasses the throttle:
 dropping the sole record of "this stopped" would strand a false "running"
@@ -531,6 +534,82 @@ remains the single switch, and the full question is not sent again because
 This adds no state, status value, severity, halt type or audit event type. The
 decision is recorded in
 [ADR 079](../decisions/079-recon-progress-and-answers-at-interface-14.md).
+
+### Interface v15 — fast reports while Now is open
+
+Under a lease advertising v15 or later, the ordinary liveness snapshot stays as
+it is, and the cloud's answer to it is JSON that may carry `now` (true while
+somebody has Now open for this session) and `every_seconds`. The answer to a
+fast report carries the same `now` flag. When an answer has `now: true`, snodo
+also sends a fast report to the same address as the snapshot and with the same
+lease token. A body with `"report": "now"` at the top level is a fast report; a
+body without `report` is an ordinary snapshot.
+
+A fast report body holds `report`, `session_id`, `snapshot_at`, `calls` and
+`recons`. A call has `id`, `role`, `model`, `task_ref` and `started_at`, at most
+50 calls. A recon has `id`, `started_at` and `agents`, with `lane` and `model`
+for each agent that has not answered yet. Empty lists are sent too: they say
+that nothing runs. The question of a recon, tool names, paths, prompts and
+error texts are not in it. The cloud refuses a body over 16 KB.
+
+Fast reports are sent every 10 seconds by default. `every_seconds` in an answer
+changes the interval, between 10 and 60 seconds; a value outside that range is
+taken as the nearest of the two. The setting
+`cloud.liveness_interval_seconds` holds for ordinary snapshots only.
+
+The answers to both kinds of report carry the flag and are counted together.
+After three answers in a row without `now: true`, the fast reports stop. A fast
+report that fails counts as an answer without the flag. The next answer to a
+snapshot with `now: true` starts them again. A 429 answer to a fast report skips
+that one report and is not counted. A 400 or 404 answer stops the fast reports
+for this session until the process ends, without a message to the person. No
+answer to a fast report changes the ordinary snapshots or refuses the session.
+For one session, one process at a time sends fast reports. They end when nothing
+runs any more. There is no client-side longest time for fast reports; that is
+the cloud's matter, and it stops sending the flag.
+
+`cloud.sync_enabled` stays the single switch. Under a lease of interface 14 or
+lower, nothing of this happens. The ingest batch stays at interface 11, and this
+adds no state, status value, severity, halt type or audit event type. The
+decision is recorded in
+[ADR 081](../decisions/081-fast-reports-while-now-is-open.md).
+
+An example answer to a snapshot:
+
+```json
+{
+  "now": true,
+  "every_seconds": 10
+}
+```
+
+An example fast report body:
+
+```json
+{
+  "report": "now",
+  "session_id": "sess_20261229_example_1a2b",
+  "snapshot_at": "2026-12-29T10:15:30+00:00",
+  "calls": [
+    {
+      "id": "call_7f3a",
+      "role": "coder",
+      "model": "openai/gpt-5",
+      "task_ref": "2.2",
+      "started_at": "2026-12-29T10:15:02+00:00"
+    }
+  ],
+  "recons": [
+    {
+      "id": "recon_4c2d",
+      "started_at": "2026-12-29T10:14:50+00:00",
+      "agents": [
+        {"lane": 0, "model": "openai/gpt-5-mini"}
+      ]
+    }
+  ]
+}
+```
 
 ## What is in `data`
 
