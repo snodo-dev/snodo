@@ -208,6 +208,22 @@ def test_no_protocol_runs_only_the_review(tmp_path):
     assert secret not in summary
 
 
+def test_no_protocol_with_project_but_no_file_still_reviews(tmp_path):
+    result, summary, outputs, calls = _run(
+        tmp_path,
+        event={"pull_request": {"number": 123}},
+        with_project=True,
+        with_protocol=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert [call[0] for call in calls] == ["review"]
+    assert outputs == {"verdict": "", "status": ""}
+    assert "Snodo protocol validation" not in summary
+    assert "Snodo review" in summary
+    assert "Mock review finding." in summary
+
+
 def test_run_without_project_writes_reason_summary_and_outputs(tmp_path):
     secret = "super-secret-provider-key"
     result, summary, outputs, calls = _run(
