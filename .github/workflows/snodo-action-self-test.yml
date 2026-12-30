@@ -23,10 +23,9 @@ jobs:
       - name: Exercise the action runner with mock inputs
         env:
           INPUT_PROTOCOL: .snodo/protocol.yml
-          INPUT_MODE: implementation
-          INPUT_PR: "1"
           INPUT_GITHUB_TOKEN: mock-token
-          GITHUB_EVENT_NUMBER: "1"
+          GITHUB_EVENT_NAME: pull_request
+          GITHUB_EVENT_PATH: ${{ runner.temp }}/event.json
           GITHUB_STEP_SUMMARY: ${{ runner.temp }}/summary.md
           GITHUB_OUTPUT: ${{ runner.temp }}/outputs.txt
           PATH: ${{ env.PATH }}
@@ -41,6 +40,9 @@ jobs:
           # Isolate the action runner from provider/network calls and exercise
           # its status/summary contract using a deterministic mock CLI.
           temp = Path(os.environ["RUNNER_TEMP"])
+          Path(os.environ["GITHUB_EVENT_PATH"]).write_text(
+              json.dumps({"pull_request": {"number": 1}}), encoding="utf-8"
+          )
           mock = temp / "bin"
           mock.mkdir(exist_ok=True)
           executable = mock / "snodo"
