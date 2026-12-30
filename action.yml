@@ -1,5 +1,5 @@
-name: Snodo protocol validation
-description: Run Snodo readiness and protocol validation for a pull request
+name: Snodo review and protocol validation
+description: Review a pull request with several models and validate the repository's Snodo protocol when present
 inputs:
   protocol:
     description: Path to the Snodo protocol file
@@ -9,8 +9,12 @@ inputs:
     description: Protocol mode to validate
     required: false
   model:
-    description: Model identifier used by model-backed validators
+    description: Model identifier used by model-backed validators (and by the review when models is empty)
     required: false
+  models:
+    description: Model identifiers for the review, separated by commas (falls back to model when empty)
+    required: false
+    default: ""
   provider-api-key:
     description: Provider API key (for example an OpenAI or Anthropic key)
     required: false
@@ -22,19 +26,27 @@ inputs:
     description: Pull request number (defaults to the pull_request event number)
     required: false
   github-token:
-    description: Token used by the GitHub provider to resolve the pull request
+    description: "Token used to resolve the pull request, read its author, and write the comment (grant `pull-requests: write`)"
     required: false
     default: ${{ github.token }}
+  review:
+    description: Run the multi-model review and include it in the comment
+    required: false
+    default: "true"
+  comment:
+    description: "Post or update the single pull request comment (grant `pull-requests: write`)"
+    required: false
+    default: "true"
   snodo-version:
     description: Snodo version to install (defaults to this action's version from pyproject.toml; use latest for the newest release)
     required: false
     default: ""
 outputs:
   verdict:
-    description: Validation outcome (pass, blocker, escalate, or validator_error)
+    description: Validation outcome (pass, blocker, escalate, or validator_error), empty without a protocol
     value: ${{ steps.validate.outputs.verdict }}
   status:
-    description: Process exit code from snodo validate
+    description: Process exit code from snodo validate, empty without a protocol
     value: ${{ steps.validate.outputs.status }}
 runs:
   using: composite
@@ -67,17 +79,22 @@ runs:
           spec="snodo==${requested}"
         fi
         "${venv}/bin/python" -m pip install --upgrade "${spec}"
-    - name: Run readiness and protocol validation
+    - name: Run review and protocol validation
       id: validate
       shell: bash
       env:
         INPUT_PROTOCOL: ${{ inputs.protocol }}
         INPUT_MODE: ${{ inputs.mode }}
         INPUT_MODEL: ${{ inputs.model }}
+        INPUT_MODELS: ${{ inputs.models }}
         INPUT_KEY: ${{ inputs.provider-api-key }}
         INPUT_KEY_ENV: ${{ inputs.provider-api-key-env }}
         INPUT_PR: ${{ inputs.pr-number }}
         INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
+        INPUT_REVIEW: ${{ inputs.review }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        GITHUB_API_URL: ${{ github.api_url }}
         ACTION_PATH: ${{ github.action_path }}
         SNODO_VENV_BIN: ${{ runner.temp }}/snodo-action-venv/bin
       run: |
