@@ -321,6 +321,26 @@ assert.ok(full.includes('Is the task clear, safe, and in line with how the proje
 assert.ok(full.includes('After the code'));
 assert.ok(full.includes('Do the tests pass, and does it do what the task asked?'));
 assert.deepEqual(codeTexts(root), ['python3 -m unittest', 'main']);
+for (const sentence of [
+  'Is the task clear, safe, and in line with how the project is built?',
+  'Do the tests pass, and does it do what the task asked?',
+  'The work is merged into main on this computer. Nothing is pushed.',
+]) {
+  const node = find(root, (item) => text(item) === sentence && item.tagName !== 'code');
+  assert.ok(node, sentence);
+  assert.ok(!node.className.split(/\s+/).includes('start-row-value'), sentence);
+}
+const afterValue = find(root, (item) =>
+  item.className.split(/\s+/).includes('start-row-text') &&
+  text(item).includes('Do the tests pass'));
+assert.ok(afterValue);
+const afterSentence = afterValue.children.findIndex((item) =>
+  item.tagName === 'span' && text(item) === 'Do the tests pass, and does it do what the task asked?');
+const afterCommand = afterValue.children.findIndex((item) =>
+  item.tagName === 'code' && text(item) === 'python3 -m unittest');
+assert.ok(afterSentence >= 0);
+assert.ok(afterCommand > afterSentence);
+assert.ok(afterValue.children[afterCommand].className.split(/\s+/).includes('start-rule-command'));
 assert.ok(full.includes('When all agree'));
 assert.ok(full.includes('The work is merged into main on this computer. Nothing is pushed.'));
 assert.ok(full.includes('I trust this project.'));
