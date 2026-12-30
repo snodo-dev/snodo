@@ -6,7 +6,10 @@ import json
 from pathlib import Path
 
 
-def validate_changes(*, task_spec, phase, protocol, mode, json_output, base, head, change_request):
+def validate_changes(
+    *, task_spec, phase, protocol, mode, json_output, base, head, change_request,
+    validator=None, model=None,
+):
     """Resolve changed content, then pass it through the existing validate path."""
     from snodo.cli.commands.validate_cmd import validate_command
     from snodo.infrastructure.paths import resolve_project_root
@@ -43,11 +46,18 @@ def validate_changes(*, task_spec, phase, protocol, mode, json_output, base, hea
     except Exception as exc:  # noqa: BLE001
         return emit_error("validate", str(exc), EXIT_INTERNAL_ERROR)
 
+    change_task_spec = task_spec or (
+        f"Judge the finished change in {base}...{head} before it is merged. "
+        f"No code will be written from this text. "
+        f"A rule about how a task text is written does not apply to this change."
+        f"\n\n{diff}"
+    )
     captured = io.StringIO()
     with contextlib.redirect_stdout(captured):
         result = validate_command(type("Args", (), {
-        "task_spec": task_spec or f"Judge the changes in {base}...{head}:\n\n{diff}",
+        "task_spec": change_task_spec,
         "phase": phase, "protocol": protocol, "mode": mode, "json": json_output,
+        "validator": validator, "model": model,
         })())
     if json_output:
         try:
