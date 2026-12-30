@@ -52,7 +52,8 @@ def test_v9_hash_and_one_upload_per_digest(tmp_path, monkeypatch):
     monkeypatch.setattr(specs, "_upload", upload)
     payload = {"tasks": [{"id": "t1", "status": "pending"}], "plans": []}
     result = specs.prepare_snapshot(payload, str(root), "https://live.test", "secret")
-    _wait(lambda: bool(calls))
+    # The upload counts as done once it is recorded, a moment after the call.
+    _wait(lambda: specs.is_uploaded(result["tasks"][0]["spec_hash"]))
     again = specs.prepare_snapshot(payload, str(root), "https://live.test", "secret")
     assert result["tasks"][0]["spec_hash"] == hashlib.sha256(b"spec text").hexdigest()
     assert again["tasks"][0]["spec_hash"] == result["tasks"][0]["spec_hash"]
