@@ -2,11 +2,12 @@
   "tasks": {
     "1.1_the_action_finds_its_pull_request": "completed",
     "1.2_validate_uses_the_model_for_a_change": "completed",
-    "1.3_the_discussion_carries_the_description": "completed"
+    "1.3_the_discussion_carries_the_description": "completed",
+    "2.1_the_action_uses_the_given_model": "completed"
   },
   "integration": {
     "branch": "plan/the-pull-request-check-works/integration",
-    "base_sha": "2d3cfc6aa7d4eea62fd9ec4982dc784387e69b25",
+    "base_sha": "63c045828539c3f5d172fd5aa7b95972b4700971",
     "base_branch": "main"
   }
 }
