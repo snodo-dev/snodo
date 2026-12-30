@@ -5,11 +5,12 @@
     "1.3_the_question_and_the_findings": "completed",
     "2.1_the_models_are_asked_side_by_side": "completed",
     "2.2_the_same_finding_is_shown_once": "completed",
-    "3.1_the_report_of_a_review": "completed"
+    "3.1_the_report_of_a_review": "completed",
+    "4.1_the_command_snodo_review": "completed"
   },
   "integration": {
     "branch": "plan/several-models-review-a-change/integration",
-    "base_sha": "6473a4cbe53fd633fe4c856ce8f10af296b188bb",
+    "base_sha": "502ad3cef586c9b15808f25861e7b2080ce1581d",
     "base_branch": "main"
   }
 }
