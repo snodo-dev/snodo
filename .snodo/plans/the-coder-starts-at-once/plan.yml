@@ -1,0 +1,14 @@
+intent: The coder starts right after the checks before a task, and the live view shows
+  it while it works.
+name: the-coder-starts-at-once
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_one_look_at_git_for_the_folder_list
+  - 1.2_a_working_coder_is_shown
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog

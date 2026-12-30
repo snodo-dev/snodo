@@ -1,0 +1,27 @@
+{
+  "tasks": {
+    "1.1_one_look_at_git_for_the_folder_list": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ab1ddd1da2f47b62"
+    },
+    "1.2_a_working_coder_is_shown": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e537fb1f538252f4"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b13d1e1e217f199e"
+    }
+  },
+  "integration": {
+    "branch": "plan/the-coder-starts-at-once/integration",
+    "base_sha": "485c1113322d22a7dc3098da749891f239790402",
+    "base_branch": "main"
+  }
+}
