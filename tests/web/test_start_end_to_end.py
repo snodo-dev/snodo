@@ -633,7 +633,7 @@ def _assert_view_shape(data: dict) -> None:
     assert all(isinstance(item, str) for item in access["other"])
     assert all(isinstance(item, str) for item in access["stored"])
     models = data["models"]
-    assert set(models) == {"roles", "answered_before"}
+    assert set(models) == {"roles", "chosen", "answered_before"}
     _assert_row_keys(models["roles"], {"role", "label", "model"}, "models.roles")
     _assert_row_keys(data["starters"], {"id", "summary", "folder"}, "starters")
     assert data["starters"], "the view always lists the shipped starters"
@@ -724,9 +724,26 @@ def test_one_run_through_the_getting_started_page(env, monkeypatch, failing):
             assert "Add your NVIDIA key" in summary["heading"]
             # The key is typed in the terminal, never in the page.
             ConfigManager(config_dir=env["snodo_home"]).add_key("nvidia", SECRET)
-            summary = page.click(tag="button", text="Check now", exact=True)
-            _wait_work_done(application)
+
+            # Fresh data shows Model access done.  The page goes on to Models
+            # and uses the stored key, then checks the saved models, without a
+            # button being pressed.
+            after_key = client.get("/api/start").json()
+            _assert_view_shape(after_key)
+            assert _step(after_key, "model_access")["done"] is True
+            assert after_key["models"]["chosen"] is False
+            assert "nvidia" in after_key["access"]["stored"]
+
+            summary = page.render()
+            for _ in range(5):
+                _wait_work_done(application)
+                summary = page.render()
+                if summary["heading"] in ("Your models are ready", "One model didn't answer"):
+                    break
+            assert summary["heading"] in ("Your models are ready", "One model didn't answer")
+            assert summary["errors"] == []
             assert page.requests[-1]["url"] == "/api/start"
+
             use_key = [
                 item for item in _writes(page)
                 if item["url"] == "/api/start/models/use-key"
@@ -736,28 +753,36 @@ def test_one_run_through_the_getting_started_page(env, monkeypatch, failing):
             assert set(use_key[0]["body"]) == {"provider", "page_token"}
             assert SECRET not in (use_key[0]["raw"] or "")
 
-            after_access = client.get("/api/start").json()
-            _assert_view_shape(after_access)
-            assert _step(after_access, "model_access")["done"] is True
-            assert _step(after_access, "models")["done"] is True
-            assert after_access["work"]["name"] == "use-key"
-            assert after_access["work"]["result"]["ok"] is True
-
-            # 2. Models.  Even if the key check already marked this done, the
-            # step can be opened and its check button runs through the panel.
-            summary = _render_step(page, application, after_access, "Models")
-            # Rendering the Models panel starts the check by itself.
-            _wait_work_done(application)
-            summary = page.render()
-            _wait_work_done(application)
-            assert summary["heading"] in ("Your models are ready", "One model didn't answer")
-            assert summary["errors"] == []
             check_writes = [
                 item for item in _writes(page)
                 if item["url"] == "/api/start/models/check"
             ]
             assert len(check_writes) == 1
             assert set(check_writes[0]["body"]) == {"page_token"}
+
+            after_access = client.get("/api/start").json()
+            _assert_view_shape(after_access)
+            assert _step(after_access, "model_access")["done"] is True
+            assert _step(after_access, "models")["done"] is True
+            assert after_access["work"]["name"] == "check"
+            if not failing:
+                assert after_access["work"]["result"]["ok"] is True
+
+            # 2. Models.  Drawing the panel again does not start a second call.
+            summary = _render_step(page, application, after_access, "Models")
+            _wait_work_done(application)
+            summary = page.render()
+            _wait_work_done(application)
+            assert summary["heading"] in ("Your models are ready", "One model didn't answer")
+            assert summary["errors"] == []
+            assert len([
+                item for item in _writes(page)
+                if item["url"] == "/api/start/models/use-key"
+            ]) == 1
+            assert len([
+                item for item in _writes(page)
+                if item["url"] == "/api/start/models/check"
+            ]) == 1
 
             if failing:
                 assert summary["heading"] == "One model didn't answer"

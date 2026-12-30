@@ -19,9 +19,17 @@
   };
 
   const state = {
-    access: { provider: null, focus: null, lastRoot: null },
+    access: {
+      provider: null,
+      picked: null,
+      pickedKeyMissing: false,
+      focus: null,
+      lastRoot: null,
+    },
     models: {
-      autoStarted: false,
+      autoUseKey: false,
+      autoCheck: false,
+      useKeyProvider: null,
       openRole: null,
       selected: {},
       focus: null,
@@ -50,6 +58,45 @@
     return stringOf(url)
       .replace(/^https?:\/\//i, "")
       .replace(/\/+$/, "");
+  }
+
+  function storedProviders(data) {
+    const safeData = isObject(data) ? data : {};
+    const access = isObject(safeData.access) ? safeData.access : {};
+    if (!Array.isArray(access.stored)) return [];
+    return access.stored.map((item) => stringOf(item)).filter(Boolean);
+  }
+
+  function goToStep(key, hash, options) {
+    if (isObject(options)) {
+      if (typeof options.go === "function") {
+        options.go(key);
+        return;
+      }
+      if (typeof options.navigate === "function") {
+        options.navigate(hash);
+        return;
+      }
+    }
+    try {
+      if (
+        typeof window !== "undefined" &&
+        window.snodoStart &&
+        typeof window.snodoStart.go === "function"
+      ) {
+        window.snodoStart.go(key);
+        return;
+      }
+    } catch (_) {
+      /* moving to another step is the page's job */
+    }
+    try {
+      if (typeof window !== "undefined" && window.location) {
+        window.location.hash = hash;
+      }
+    } catch (_) {
+      /* ignore */
+    }
   }
 
   function childrenOf(node) {
@@ -161,12 +208,12 @@
     }
     if (result && typeof result.then === "function") {
       result.then(
-        (value) => done(errorText(value)),
+        (value) => done(errorText(value), value),
         (error) => done(thrownText(error) || "The action could not be completed."),
       );
       return;
     }
-    done(errorText(result));
+    done(errorText(result), result);
   }
 
   function workLines(linesNode, lines) {
@@ -222,6 +269,14 @@
       return `snodo config add ${name}`;
     }
 
+    function pickProvider(name) {
+      const stored = storedProviders(safeData);
+      bucket.provider = name;
+      bucket.picked = name;
+      bucket.pickedKeyMissing = stored.indexOf(name) === -1;
+      state.models.useKeyProvider = null;
+    }
+
     function repaint(forcedKey) {
       const key = forcedKey !== undefined
         ? forcedKey
@@ -273,7 +328,7 @@
           if (!name) continue;
           const label = stringOf(entry.label, name);
           const button = parts.outlinedButton(label, () => {
-            bucket.provider = name;
+            pickProvider(name);
             bucket.focus = "check-now";
             repaint("check-now");
           });
@@ -294,7 +349,7 @@
         const chooseOther = parts.outlinedButton("Choose a provider", () => {
           if (!other.length) return;
           const preferred = other.indexOf("openai") !== -1 ? "openai" : other[0];
-          bucket.provider = preferred;
+          pickProvider(preferred);
           bucket.focus = "other-select";
           repaint("other-select");
         }, { disabled: other.length === 0 });
@@ -341,7 +396,7 @@
           }
           select.value = providerName;
           select.addEventListener("change", () => {
-            bucket.provider = stringOf(select.value, providerName);
+            pickProvider(stringOf(select.value, providerName));
             bucket.focus = "other-select";
             repaint("other-select");
           });
@@ -450,7 +505,10 @@
             bucket.focus = "check-now";
             localError = "";
             repaint("check-now");
-            runAct(call, USE_KEY_PATH, { provider: providerName }, (error) => {
+            runAct(call, USE_KEY_PATH, { provider: providerName }, (error, answer) => {
+              if (!error && !(isObject(answer) && answer.waiting === true)) {
+                state.models.autoUseKey = true;
+              }
               if (error) {
                 localError = error;
                 repaint("check-now");
@@ -467,6 +525,8 @@
         const chooseElse = parts.plainButton("Choose something else", () => {
           const first = free.length ? `provider:${stringOf(free[0].name)}` : "provider:other";
           bucket.provider = null;
+          bucket.picked = null;
+          bucket.pickedKeyMissing = false;
           localError = "";
           bucket.focus = first;
           repaint(first);
@@ -484,7 +544,7 @@
     return root;
   }
 
-  function modelsPanel(data, work, act) {
+  function modelsPanel(data, work, act, options) {
     const safeData = isObject(data) ? data : {};
     const modelsData = isObject(safeData.models) ? safeData.models : {};
     const dataRoles = Array.isArray(modelsData.roles)
@@ -494,9 +554,15 @@
     const root = parts.el("div", undefined, "start-panel start-panel-models");
     const call = typeof act === "function" ? act : function () {};
     const currentWork = isObject(work) ? work : null;
+    const useWork = currentWork && currentWork.name === "use-key" ? currentWork : null;
     const checkWork = currentWork && currentWork.name === "check" ? currentWork : null;
-    const running = Boolean(checkWork && checkWork.running);
-    const result = checkWork && isObject(checkWork.result) ? checkWork.result : null;
+    const useRunning = Boolean(useWork && useWork.running);
+    const checkRunning = Boolean(checkWork && checkWork.running);
+    const running = useRunning || checkRunning;
+    const useResult = useWork && isObject(useWork.result) ? useWork.result : null;
+    const checkResult = checkWork && isObject(checkWork.result) ? checkWork.result : null;
+    const useFailed = Boolean(useResult && !useResult.ok);
+    const result = checkResult;
     const resultRoles = result && Array.isArray(result.roles)
       ? result.roles.filter(isObject)
       : [];
@@ -504,6 +570,62 @@
       ? result.choices.filter(isObject)
       : [];
     let localError = "";
+
+    function providerForAutoUseKey() {
+      const stored = storedProviders(safeData);
+      const accessState = state.access;
+      const picked = accessState.provider === null || accessState.provider === undefined
+        ? ""
+        : stringOf(accessState.provider);
+      const pickedHasKey = Boolean(picked) && stored.indexOf(picked) !== -1;
+      const appeared = Boolean(
+        picked &&
+        pickedHasKey &&
+        accessState.picked === picked &&
+        accessState.pickedKeyMissing === true,
+      );
+      if (appeared) return picked;
+      if (modelsData.chosen === false) {
+        if (pickedHasKey) return picked;
+        const first = stored.find((name) => name !== "snodo-cloud");
+        return first || null;
+      }
+      return null;
+    }
+
+    function commandFor(name) {
+      return `snodo config add ${name}`;
+    }
+
+    function providerFromResult(res) {
+      if (!isObject(res)) return "";
+      const candidates = [];
+      if (res.model) candidates.push(stringOf(res.model));
+      if (Array.isArray(res.tries)) {
+        for (const entry of res.tries) {
+          if (isObject(entry) && entry.model) candidates.push(stringOf(entry.model));
+        }
+      }
+      for (const value of candidates) {
+        const slash = value.indexOf("/");
+        if (slash > 0) return value.slice(0, slash);
+      }
+      return "";
+    }
+
+    function providerForFailure() {
+      if (bucket.useKeyProvider) return stringOf(bucket.useKeyProvider);
+      const stored = storedProviders(safeData);
+      const accessState = state.access;
+      const picked = accessState.provider === null || accessState.provider === undefined
+        ? ""
+        : stringOf(accessState.provider);
+      if (picked && stored.indexOf(picked) !== -1) return picked;
+      const first = stored.find((name) => name !== "snodo-cloud");
+      if (first) return first;
+      if (picked) return picked;
+      return providerFromResult(useResult);
+    }
 
     function roleEntries() {
       return resultRoles.length ? resultRoles : dataRoles;
@@ -649,7 +771,10 @@
 
       let title = "Checking your models";
       let sentence = "We ask each one a short question before snodo uses it.";
-      if (result) {
+      if (useFailed) {
+        title = "Your models";
+        sentence = "";
+      } else if (result) {
         if (failed.length) {
           title = "One model didn't answer";
           const firstSentence = stringOf(failed[0].sentence).trim();
@@ -668,8 +793,14 @@
 
       if (localError) nodes.push(parts.error(localError));
       if (checkWork && checkWork.error) nodes.push(parts.error(checkWork.error));
+      if (useWork && useWork.error) nodes.push(parts.error(useWork.error));
 
-      if (!result && !(checkWork && checkWork.error)) {
+      if (
+        !result &&
+        !useFailed &&
+        !(checkWork && checkWork.error) &&
+        !(useWork && useWork.error)
+      ) {
         const status = parts.el("div", undefined, "start-status");
         status.setAttribute("role", "status");
         status.append(parts.el("span", undefined, "start-status-dot"));
@@ -686,7 +817,52 @@
       }
 
       if (running) {
-        workLines(nodes, checkWork.lines);
+        const activeWork = useRunning ? useWork : checkWork;
+        workLines(nodes, activeWork && activeWork.lines);
+      }
+
+      if (useFailed) {
+        const providerName = providerForFailure();
+        const refused = useResult.key_refused === true;
+        const notice = parts.el("div", undefined, "start-notice start-notice-attention");
+        notice.append(parts.el(
+          "p",
+          stringOf(
+            useResult.sentence,
+            refused
+              ? "The provider refused the key; get another key."
+              : "No model answered.",
+          ),
+        ));
+        notice.append(parts.command(commandFor(providerName)));
+        nodes.push(notice);
+        triesBlock(nodes, useResult.tries);
+
+        const actions = parts.el("div", undefined, "start-actions");
+        const checkNow = parts.outlinedButton("Check now", () => {
+          localError = "";
+          bucket.useKeyProvider = providerName;
+          repaint("check-now");
+          runAct(call, USE_KEY_PATH, { provider: providerName }, (error) => {
+            if (error) {
+              localError = error;
+              repaint("check-now");
+            }
+          });
+        }, { disabled: useRunning });
+        remember(checkNow, "check-now");
+        actions.append(checkNow);
+        const chooseElse = parts.plainButton("Choose something else", () => {
+          state.access.provider = null;
+          state.access.picked = null;
+          state.access.pickedKeyMissing = false;
+          state.models.useKeyProvider = null;
+          localError = "";
+          goToStep("model_access", "#/start/model_access", options);
+        });
+        remember(chooseElse, "choose-else");
+        actions.append(chooseElse);
+        nodes.push(actions);
       }
 
       if (result) {
@@ -810,14 +986,46 @@
       restoreFocus(focusables, key);
     }
 
-    function startCheckOnce() {
-      if (bucket.autoStarted) return;
-      if (checkWork) {
-        bucket.autoStarted = true;
-        return;
+    const currentRunning = Boolean(currentWork && currentWork.running);
+    let shouldUseKey = false;
+    let shouldCheck = false;
+    let autoProvider = null;
+
+    if (useWork) {
+      bucket.autoUseKey = true;
+    }
+    if (checkWork) {
+      bucket.autoCheck = true;
+    }
+    if (useResult && useResult.ok && !checkWork) {
+      shouldCheck = true;
+    }
+    if (!useWork && !currentRunning) {
+      const candidate = providerForAutoUseKey();
+      if (candidate) {
+        if (!bucket.autoUseKey) {
+          shouldUseKey = true;
+          autoProvider = candidate;
+        }
+      } else if (!bucket.autoCheck && !checkWork) {
+        shouldCheck = true;
       }
-      if (currentWork && currentWork.running) return;
-      bucket.autoStarted = true;
+    }
+
+    repaint();
+
+    if (shouldUseKey && !bucket.autoUseKey) {
+      bucket.autoUseKey = true;
+      bucket.useKeyProvider = autoProvider;
+      runAct(call, USE_KEY_PATH, { provider: autoProvider }, (error) => {
+        if (error) {
+          localError = error;
+          repaint();
+        }
+      });
+    }
+    if (shouldCheck && !bucket.autoCheck) {
+      bucket.autoCheck = true;
       runAct(call, CHECK_PATH, {}, (error) => {
         if (error) {
           localError = error;
@@ -825,9 +1033,6 @@
         }
       });
     }
-
-    repaint();
-    startCheckOnce();
     return root;
   }
 

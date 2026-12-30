@@ -107,6 +107,7 @@ const sampleData = () => ({
       { role: 'classifier', label: 'Sorts the work', model: 'nvidia/a' },
       { role: 'recon', label: 'Looks around the code', model: 'nvidia/a' },
     ],
+    chosen: false,
     answered_before: false,
   },
 });
@@ -552,4 +553,375 @@ const redrawn = start.models.model_access(sampleData(), null, act);
 assert.ok(text(redrawn).includes('Add your Google key'));
 assert.deepEqual(codeTexts(redrawn), ['snodo config add google']);
 assert.equal(find(redrawn, (item) => item.tagName === 'select').focused, true);
+""")
+
+def test_models_uses_a_stored_key_by_itself_and_never_checks_instead() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+data.access.stored = ['nvidia'];
+data.models.chosen = false;
+const root = start.models.models(data, null, act);
+assert.deepEqual(calls, [
+  { path: '/api/start/models/use-key', body: { provider: 'nvidia' } },
+]);
+assert.ok(text(root).includes('Checking your models'));
+assert.equal(buttonByText(root, 'Check now'), undefined);
+assert.equal(findAll(root, (item) => item.tagName === 'input').length, 0);
+
+// A second drawing makes no second automatic call, even with no new work.
+const again = start.models.models(data, null, act);
+assert.equal(calls.length, 1);
+assert.ok(text(again).includes('Checking your models'));
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+data.access.stored = ['openrouter', 'nvidia'];
+data.models.chosen = false;
+start.models.models(data, null, act);
+assert.deepEqual(calls, [
+  { path: '/api/start/models/use-key', body: { provider: 'openrouter' } },
+]);
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+data.access.stored = ['nvidia', 'openrouter'];
+data.models.chosen = false;
+// The provider picked on the first screen wins when it has a key.
+const accessRoot = start.models.model_access(data, null, act);
+buttonByText(accessRoot, 'OpenRouter').click();
+assert.equal(calls.length, 0);
+start.models.models(data, null, act);
+assert.deepEqual(calls, [
+  { path: '/api/start/models/use-key', body: { provider: 'openrouter' } },
+]);
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+data.access.stored = ['snodo-cloud', 'nvidia'];
+data.models.chosen = false;
+start.models.models(data, null, act);
+assert.deepEqual(calls, [
+  { path: '/api/start/models/use-key', body: { provider: 'nvidia' } },
+]);
+""")
+
+
+def test_models_uses_the_picked_provider_when_its_key_appears_even_if_chosen() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const beforeKey = sampleData();
+beforeKey.access.stored = [];
+beforeKey.models.chosen = true;
+const accessRoot = start.models.model_access(beforeKey, null, act);
+buttonByText(accessRoot, 'NVIDIA').click();
+assert.equal(calls.length, 0);
+
+const afterKey = sampleData();
+afterKey.access.stored = ['openrouter', 'nvidia'];
+afterKey.models.chosen = true;
+const root = start.models.models(afterKey, null, act);
+assert.deepEqual(calls, [
+  { path: '/api/start/models/use-key', body: { provider: 'nvidia' } },
+]);
+assert.ok(text(root).includes('Checking your models'));
+
+const again = start.models.models(afterKey, null, act);
+assert.equal(calls.length, 1);
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+data.access.stored = ['nvidia'];
+data.models.chosen = true;
+// No provider was picked in this visit, so a chosen config is only checked.
+start.models.models(data, null, act);
+assert.deepEqual(calls, [
+  { path: '/api/start/models/check', body: {} },
+]);
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+// Picked on the first screen while its key was already there is not an
+// appearance after the pick; a chosen config is only checked.
+const already = sampleData();
+already.access.stored = ['nvidia'];
+already.models.chosen = true;
+const accessRoot = start.models.model_access(already, null, act);
+buttonByText(accessRoot, 'NVIDIA').click();
+start.models.models(already, null, act);
+assert.deepEqual(calls, [
+  { path: '/api/start/models/check', body: {} },
+]);
+""")
+
+
+def test_models_shows_running_use_key_lines_and_failure_with_retry_and_choose() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+data.access.stored = ['nvidia'];
+data.models.chosen = false;
+const runningWork = {
+  name: 'use-key',
+  running: true,
+  lines: ["Trying the provider's models with the stored key.", 'nvidia/a: did not answer'],
+  result: null,
+  error: null,
+};
+const runningRoot = start.models.models(data, runningWork, act);
+const runningText = text(runningRoot);
+assert.ok(runningText.includes('Checking your models'));
+assert.ok(runningText.includes("Trying the provider's models with the stored key."));
+assert.ok(runningText.includes('nvidia/a: did not answer'));
+assert.equal(calls.length, 0);
+assert.equal(find(runningRoot, (item) => item.tagName === 'input'), undefined);
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+data.access.stored = ['nvidia'];
+data.models.chosen = false;
+const refusedWork = {
+  name: 'use-key',
+  running: false,
+  lines: [],
+  result: {
+    ok: false,
+    model: null,
+    sentence: 'The provider refused the key; get another key at its website.',
+    key_refused: true,
+    tries: [{ model: 'nvidia/a', reason: 'the key was refused' }],
+  },
+  error: null,
+};
+const refusedRoot = start.models.models(data, refusedWork, act);
+const refusedText = text(refusedRoot);
+assert.ok(refusedText.includes('The provider refused the key; get another key at its website.'));
+assert.ok(refusedText.includes('nvidia/a: the key was refused'));
+assert.deepEqual(
+  codeTexts(refusedRoot).filter((item) => item === 'snodo config add nvidia'),
+  ['snodo config add nvidia'],
+);
+assert.equal(buttonByText(refusedRoot, 'Copy').attrs['aria-label'], 'Copy the command');
+assert.equal(buttonByText(refusedRoot, 'Check now').tagName, 'button');
+assert.equal(buttonByText(refusedRoot, 'Choose something else').tagName, 'button');
+assert.equal(calls.length, 0);
+
+buttonByText(refusedRoot, 'Check now').click();
+assert.deepEqual(calls, [
+  { path: '/api/start/models/use-key', body: { provider: 'nvidia' } },
+]);
+const redrawn = start.models.models(data, refusedWork, act);
+assert.equal(calls.length, 1);
+assert.ok(text(redrawn).includes('nvidia/a: the key was refused'));
+
+const goSteps = [];
+const rootWithGo = start.models.models(data, refusedWork, act, {
+  go: (step) => { goSteps.push(step); },
+});
+buttonByText(rootWithGo, 'Choose something else').click();
+assert.deepEqual(goSteps, ['model_access']);
+const firstScreen = start.models.model_access(data, null, act);
+assert.ok(text(firstScreen).includes('Get snodo ready'));
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+data.access.stored = ['synthetic'];
+data.models.chosen = false;
+const triesWork = {
+  name: 'use-key',
+  running: false,
+  lines: [],
+  result: {
+    ok: false,
+    model: null,
+    sentence: 'No model answered.',
+    key_refused: false,
+    tries: [
+      { model: 'synthetic/a', reason: 'timed out' },
+      { model: 'synthetic/b', reason: 'the server could not be reached' },
+    ],
+  },
+  error: null,
+};
+const root = start.models.models(data, triesWork, act);
+const full = text(root);
+assert.ok(full.includes('No model answered.'));
+assert.ok(full.includes('synthetic/a: timed out'));
+assert.ok(full.includes('synthetic/b: the server could not be reached'));
+assert.ok(codeTexts(root).includes('snodo config add synthetic'));
+assert.equal(buttonByText(root, 'Copy').attrs['aria-label'], 'Copy the command');
+buttonByText(root, 'Check now').click();
+assert.deepEqual(calls, [
+  { path: '/api/start/models/use-key', body: { provider: 'synthetic' } },
+]);
+""")
+
+
+def test_models_saved_model_starts_the_check_once_and_shows_ready() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+data.access.stored = ['nvidia'];
+data.models.chosen = true;
+const savedWork = {
+  name: 'use-key',
+  running: false,
+  lines: ["Trying the provider's models with the stored key."],
+  result: {
+    ok: true,
+    model: 'nvidia/a',
+    sentence: 'nvidia/a answered and was saved for every role.',
+    key_refused: false,
+    tries: [{ model: 'nvidia/a', reason: '' }],
+  },
+  error: null,
+};
+const root = start.models.models(data, savedWork, act);
+assert.deepEqual(calls, [
+  { path: '/api/start/models/check', body: {} },
+]);
+assert.ok(text(root).includes('Checking your models'));
+assert.equal(buttonByText(root, 'Check now'), undefined);
+
+const again = start.models.models(data, savedWork, act);
+assert.equal(calls.length, 1);
+assert.ok(text(again).includes('Checking your models'));
+
+const checkedWork = {
+  name: 'check',
+  running: false,
+  lines: [],
+  result: { ok: true, roles: answeredRoles(), choices: choices() },
+  error: null,
+};
+const ready = start.models.models(data, checkedWork, act);
+assert.equal(calls.length, 1);
+assert.ok(text(ready).includes('Your models are ready'));
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+data.access.stored = ['nvidia'];
+data.models.chosen = false;
+// A model saved by an automatic call also gets exactly one automatic check.
+const savedWork = {
+  name: 'use-key',
+  running: false,
+  lines: [],
+  result: {
+    ok: true,
+    model: 'nvidia/a',
+    sentence: 'nvidia/a answered and was saved for every role.',
+    key_refused: false,
+    tries: [],
+  },
+  error: null,
+};
+start.models.models(data, savedWork, act);
+start.models.models(data, savedWork, act);
+assert.deepEqual(calls, [
+  { path: '/api/start/models/check', body: {} },
+]);
+""")
+
+
+def test_models_other_cases_check_and_snodo_cloud_alone_checks() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+data.access.stored = ['snodo-cloud'];
+data.models.chosen = false;
+const root = start.models.models(data, null, act);
+assert.deepEqual(calls, [
+  { path: '/api/start/models/check', body: {} },
+]);
+assert.ok(text(root).includes('Checking your models'));
+const again = start.models.models(data, null, act);
+assert.equal(calls.length, 1);
+""")
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+data.access.stored = [];
+data.models.chosen = false;
+start.models.models(data, null, act);
+assert.deepEqual(calls, [
+  { path: '/api/start/models/check', body: {} },
+]);
+""")
+
+
+
+def test_check_now_on_the_first_screen_does_not_start_use_key_again() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => { calls.push({ path, body }); };
+const data = sampleData();
+const accessRoot = start.models.model_access(data, null, act);
+buttonByText(accessRoot, 'NVIDIA').click();
+buttonByText(accessRoot, 'Check now').click();
+assert.deepEqual(calls, [
+  { path: '/api/start/models/use-key', body: { provider: 'nvidia' } },
+]);
+
+const afterKey = sampleData();
+afterKey.access.stored = ['nvidia'];
+const root = start.models.models(afterKey, null, act);
+assert.equal(calls.filter((item) => item.path === '/api/start/models/use-key').length, 1);
+assert.ok(text(root).includes('Checking your models'));
+
+const again = start.models.models(afterKey, null, act);
+assert.equal(calls.filter((item) => item.path === '/api/start/models/use-key').length, 1);
+""")
+
+
+def test_check_now_waiting_for_the_key_still_uses_it_once_it_appears() -> None:
+    _node(r"""
+const calls = [];
+const act = (path, body) => {
+  calls.push({ path, body });
+  return Promise.resolve({ waiting: true });
+};
+const data = sampleData();
+const accessRoot = start.models.model_access(data, null, act);
+buttonByText(accessRoot, 'NVIDIA').click();
+buttonByText(accessRoot, 'Check now').click();
+for (let round = 0; round < 4; round += 1) {
+  await Promise.resolve();
+}
+assert.deepEqual(calls, [
+  { path: '/api/start/models/use-key', body: { provider: 'nvidia' } },
+]);
+
+const afterKey = sampleData();
+afterKey.access.stored = ['nvidia'];
+const root = start.models.models(afterKey, null, act);
+assert.deepEqual(calls, [
+  { path: '/api/start/models/use-key', body: { provider: 'nvidia' } },
+  { path: '/api/start/models/use-key', body: { provider: 'nvidia' } },
+]);
+assert.ok(text(root).includes('Checking your models'));
+
+const again = start.models.models(afterKey, null, act);
+assert.equal(calls.length, 2);
 """)
