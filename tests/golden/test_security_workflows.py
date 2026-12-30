@@ -110,3 +110,29 @@ def test_dependabot_updates_docker_images_weekly_with_cooldown_and_groups():
     assert "minor-and-patch:" in docker_entry
     assert '"minor"' in docker_entry and '"patch"' in docker_entry
     assert "major:" in docker_entry and '"major"' in docker_entry
+
+
+def test_release_workflows_do_not_run_the_full_test_suite():
+    for name in ("release.yml", "release-dry-run.yml"):
+        text = _workflow(name)
+        assert "pytest tests/" not in text
+
+
+def test_release_smokes_built_packages_before_publishing():
+    text = _workflow("release.yml")
+    assert "scripts/smoke_built_packages.sh" in text
+    assert "Build all packages" in text
+    assert "Check PyPI projects exist" in text
+    assert "Publish all artifacts" in text
+    assert text.index("Build all packages") < text.index("scripts/smoke_built_packages.sh")
+    assert text.index("Check PyPI projects exist") < text.index("scripts/smoke_built_packages.sh")
+    assert text.index("scripts/smoke_built_packages.sh") < text.index("Publish all artifacts")
+    assert "RELEASE_TAG: ${{ github.ref_name }}" in text
+    assert '--version "$RELEASE_TAG"' in text
+
+
+def test_release_dry_run_smokes_built_packages():
+    text = _workflow("release-dry-run.yml")
+    assert "scripts/smoke_built_packages.sh" in text
+    assert text.index("Build all packages") < text.index("scripts/smoke_built_packages.sh")
+    assert text.index("scripts/smoke_built_packages.sh") < text.index("Dry run guard npm publish")
