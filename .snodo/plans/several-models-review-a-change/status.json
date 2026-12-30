@@ -2,11 +2,13 @@
   "tasks": {
     "1.1_decision_a_review_advises": "completed",
     "1.2_one_way_to_read_a_change": "completed",
-    "1.3_the_question_and_the_findings": "completed"
+    "1.3_the_question_and_the_findings": "completed",
+    "2.1_the_models_are_asked_side_by_side": "completed",
+    "2.2_the_same_finding_is_shown_once": "completed"
   },
   "integration": {
     "branch": "plan/several-models-review-a-change/integration",
-    "base_sha": "b4601ba76e5b19754eff5710142a9c3d3d6132ae",
+    "base_sha": "2f88f9c74e79681a210ba3b4de4a4dcae6d55f00",
     "base_branch": "main"
   }
 }
