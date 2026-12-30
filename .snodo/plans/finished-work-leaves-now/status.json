@@ -3,11 +3,12 @@
     "1.1_old_records_are_not_live": "completed",
     "1.2_a_task_record_knows_its_process": "completed",
     "1.3_finished_records_get_their_end": "completed",
-    "2.1_records_are_settled_by_themselves": "completed"
+    "2.1_records_are_settled_by_themselves": "completed",
+    "3.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/finished-work-leaves-now/integration",
-    "base_sha": "6c6282c152e651f686667c15dd12daa36a3434c7",
+    "base_sha": "5aa477e7e3fb9233ba766dc14f527e6c226e44a5",
     "base_branch": "main"
   }
 }
