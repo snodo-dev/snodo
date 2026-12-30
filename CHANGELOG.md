@@ -15,6 +15,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Jev now sees the project's recent results and load when it chooses a model for the checks of a task, where it saw none before. Fixes #2521, #2523.
+- Jev is no longer asked for checks that need no model or already have their result, which saves about a third of the requests. Fixes #2522, #2524.
 - A repeated task now works on the current code, including corrections made since its first try, instead of the old code from its first attempt. Fixes #2519.
 - When a task's text was edited by hand after it was tried, snodo now says so on the command line and when checking or running the plan that the earlier text is still used; `snodo plan add-task <plan> <task> --spec-file <path> --replace` makes the edited text count. Fixes #2517, #2518, #2520.
 - A model call that fails, for example with too many requests, now ends in the live view and appears in the usage records as failed. Fixes #2510.
