@@ -790,8 +790,9 @@ def test_one_run_through_the_getting_started_page(env, monkeypatch, failing):
             assert after_models["models"]["answered_before"] is True
             assert summary["heading"] == "Your models are ready"
 
-            # 3. Project: press the real button that creates the chosen starter.
-            summary = _render_step(page, application, after_models, "Project")
+            # 3. Project: the Models panel stays until its button is pressed,
+            # then press the real button that creates the chosen starter.
+            summary = page.click(tag="button", text="Choose a project", exact=True)
             assert summary["heading"] == "Pick a project"
             assert any(
                 button["text"] == "Create dotgap" for button in summary["buttons"]
@@ -865,6 +866,7 @@ def test_one_run_through_the_getting_started_page(env, monkeypatch, failing):
             assert agent_writes[0]["body"]["names"] == ["Cursor"]
             assert set(agent_writes[0]["body"]) == {"names", "page_token"}
             assert summary["errors"] == []
+            assert summary["heading"] == "Now ask your agent"
 
             after_agent = client.get("/api/start").json()
             _assert_view_shape(after_agent)
@@ -877,9 +879,13 @@ def test_one_run_through_the_getting_started_page(env, monkeypatch, failing):
             assert any(name.startswith("snodo-dotgap-") for name in cursor["mcpServers"])
             assert after_agent["current"] == "watch"
 
-            # 6. Watch it work: decline cloud, then a first-task job arrives.
-            summary = _render_step(page, application, after_agent, "Watch it work")
+            # The page stayed on Your agent until its Watch it work button is pressed.
+            summary = page.render()
+            assert summary["heading"] == "Now ask your agent"
+            summary = page.click(tag="button", text="Watch it work", exact=True)
             assert summary["heading"] == "Watch it work"
+
+            # 6. Watch it work: decline cloud, then a first-task job arrives.
             assert "Follow your runs from anywhere" in summary["text"]
             summary = page.click(tag="button", text="No, thanks", exact=True)
             cloud_writes = [
