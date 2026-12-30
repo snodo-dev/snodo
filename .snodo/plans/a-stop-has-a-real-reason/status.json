@@ -10,17 +10,17 @@
     "1.3_a_provider_fault_is_not_a_blocked_wave": "completed",
     "1.4_a_release_tries_the_built_packages": "completed",
     "2.1_a_repair_round_may_find_nothing_to_change": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
-      "spec_hash": "b05b0825c843e95d"
+      "spec_hash": "1d3cac886dd771c4"
     },
     "2.2_the_docs_explain_the_way_back": "completed",
     "2.3_a_finished_plan_leaves_no_worktrees": "completed"
   },
   "integration": {
     "branch": "plan/a-stop-has-a-real-reason/integration",
-    "base_sha": "ae3f82b92141543588433dbd3770d90ee80cfcb3",
+    "base_sha": "f30be06a28b6d79a735b6a30948104dca2f71745",
     "base_branch": "main"
   }
 }
