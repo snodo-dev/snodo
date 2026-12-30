@@ -116,6 +116,7 @@
       <button type="button" data-view="protocol" data-hash="#/protocol">Protocol</button>
       <button type="button" data-view="config" data-hash="#/config">Config</button>
       <button type="button" data-view="chat" data-hash="#/chat" title="Dispatch (experimental)">Dispatch</button>
+      <button type="button" data-view="start" data-hash="#/start">Getting started</button>
     </nav>
     <div class="topbar-right"><span class="project-identity" id="project-identity"></span><span class="host" id="host"></span><time class="updated" id="updated" aria-live="polite"></time>
     <button class="theme-button" id="theme-toggle" type="button" aria-label="Toggle color theme">Theme</button></div>
@@ -132,6 +133,7 @@
     <section class="view" id="protocol-view" aria-label="Protocol" hidden></section>
     <section class="view" id="view-config" aria-label="Config" hidden></section>
     <section class="view" id="view-chat" aria-label="Dispatch" hidden></section>
+    <section class="view" id="view-start" aria-label="Getting started" hidden></section>
   </main>
   <link rel="stylesheet" href="/static/protocol.css">
   <script src="/static/protocol.js"></script>
@@ -145,6 +147,7 @@
       const names = ["now", "delivery", "stats", "gates", "plans", "mail", "protocol", "config"];
       names.push("chat");
       names.push("plan");
+      names.push("start");
       const loaded = new Set(["protocol"]);
       const failed = new Set();
       const rendered = new Set();
@@ -301,8 +304,20 @@
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) refresh(active);
       });
-      if (!location.hash) location.hash = "/now";
-      else navigate();
+      function openFirstPage() {
+        if (location.hash) {
+          navigate();
+          return;
+        }
+        fetch("/api/projects")
+          .then((response) => (response && response.ok === false ? [] : response.json()))
+          .then((projects) => {
+            const empty = Array.isArray(projects) && projects.length === 0;
+            location.hash = empty ? "/start" : "/now";
+          })
+          .catch(() => { location.hash = "/now"; });
+      }
+      openFirstPage();
     })();
   </script>
 </body>
