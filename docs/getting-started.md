@@ -38,10 +38,12 @@ Snodo runs on your computer with your own API key, with a free key from NVIDIA o
 You can also do the six steps in the local dashboard. Run:
 
 ```sh
-snodo dashboard --web
+snodo start --web
 ```
 
-Open the Getting started page at `#/start`. It shows the same six steps and reads the same facts. You can stop in the terminal and go on in the browser, or stop in the browser and go on in the terminal. An API key is typed in the terminal only. See the [web dashboard](web-dashboard.md) for the page.
+It starts the local dashboard and opens the Getting started page at `#/start`, for the project the guide remembers or with no project when there is none yet. You can also run `snodo dashboard --web` and open the Getting started page at `#/start` yourself.
+
+The Getting started page shows the same six steps and reads the same facts. You can stop in the terminal and go on in the browser, or stop in the browser and go on in the terminal. An API key is typed in the terminal only. See the [web dashboard](web-dashboard.md) for the page.
 
 ## Starter projects
 

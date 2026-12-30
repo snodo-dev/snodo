@@ -18,6 +18,7 @@ import textwrap
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import typer
 
@@ -29,6 +30,7 @@ from snodo.start import steps as steps_module
 INTRO = "snodo runs on this computer. You do not need snodo cloud to use it."
 CARRY_ON = "When the above is fixed, `snodo start` carries on from there."
 DEFAULT_WIDTH = 80
+START_PAGE = "#/start"
 
 _MARK_RE = re.compile(r"(?m)^(\s*)([✓!›])")
 
@@ -41,17 +43,25 @@ def register(app: typer.Typer) -> None:
     def start(
         again: bool = typer.Option(False, "--again", help="Forget the chosen project and the first task, and keep everything else"),
         json_output: bool = typer.Option(False, "--json", help="Print the steps as JSON and ask nothing"),
+        web: bool = typer.Option(False, "--web", help="Open the getting-started page in the local dashboard"),
     ):
         """Walk through the six getting-started steps, one question at a time."""
-        code = start_command(again=again, json_output=json_output)
+        code = start_command(again=again, json_output=json_output, web=web)
         if code:
             raise typer.Exit(code=code)
 
 
-def start_command(*, again: bool = False, json_output: bool = False) -> int:
+def start_command(*, again: bool = False, json_output: bool = False, web: bool = False) -> int:
     """Run the getting-started flow and return its exit code."""
+    if web and json_output:
+        print("--web cannot be used with --json.")
+        return 1
+
     if again:
         _forget_project_and_task()
+
+    if web:
+        return _start_web()
 
     if json_output:
         steps = steps_module.read_steps()
@@ -68,6 +78,62 @@ def start_command(*, again: bool = False, json_output: bool = False) -> int:
         screen.print()
         screen.print("Cancelled.")
         return 130
+
+
+
+# ---------------------------------------------------------------------------
+# The getting-started page in the local dashboard
+# ---------------------------------------------------------------------------
+
+
+def _web_projects() -> list[Any]:
+    """Return the remembered project for the dashboard, or none if it is gone."""
+    current = memory.load_start()
+    project = current.project
+    if not project:
+        return []
+    folder = str(Path(str(project)).expanduser())
+    if not Path(folder).is_dir():
+        return []
+    try:
+        return list(start_handover.resolve_explicit_projects([folder]))
+    except Exception:
+        return []
+
+
+def _start_web() -> int:
+    """Start the local dashboard on the getting-started page and return its code."""
+    screen = _Screen()
+    projects = _web_projects()
+    screen.print("The getting-started page opens in the local dashboard.")
+    screen.print("It runs until Ctrl-C.")
+
+    def on_ready(address: str) -> None:
+        from snodo.web.app import DASHBOARD_PORT_START, in_ssh_session, ssh_tunnel_lines
+
+        base = str(address).rstrip("/") + "/"
+        screen.print_raw(f"  {base}{START_PAGE}")
+        if in_ssh_session():
+            port = urlsplit(str(address)).port or DASHBOARD_PORT_START
+            notice, command = ssh_tunnel_lines(port)
+            screen.print_raw(notice)
+            screen.print_raw(command)
+            setattr(on_ready, "handles_remote_hint", True)
+
+    interrupted = False
+    try:
+        start_handover.serve(projects, on_ready=on_ready, page=START_PAGE)
+    except KeyboardInterrupt:
+        interrupted = True
+    except Exception as error:
+        screen.print(f"The dashboard could not be started: {error}")
+        return 1
+
+    if interrupted:
+        screen.print()
+        screen.print("The dashboard stopped.")
+        return 130
+    return 0
 
 
 # ---------------------------------------------------------------------------
