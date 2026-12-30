@@ -244,6 +244,53 @@ def _check_job(
     return _check_payload(result)
 
 
+def _previous_roles(request: Request) -> list[dict[str, Any]]:
+    """Return the role rows of the last model check, when there are any."""
+    work = getattr(request.app.state, "start_work", None)
+    if work is None:
+        return []
+    try:
+        current = work.view()
+    except Exception:
+        return []
+    if not isinstance(current, dict):
+        return []
+    result = current.get("result")
+    if not isinstance(result, dict):
+        return []
+    rows = result.get("roles")
+    if not isinstance(rows, list):
+        return []
+    return [row for row in rows if isinstance(row, dict)]
+
+
+def _remember_combined_roles(
+    previous: list[dict[str, Any]],
+    changed: tuple[str, ...],
+    updated: list[dict[str, Any]],
+) -> None:
+    """Remember a good check after merging the roles that answered before."""
+    if not updated:
+        return
+    changed_names = {str(role) for role in changed}
+    merged = [
+        row for row in previous
+        if str(row.get("role", "")) not in changed_names
+    ]
+    merged.extend(updated)
+    needed = tuple(getattr(models_step, "_NEEDED_ROLES", ()))
+    for role in needed:
+        if not any(
+            str(row.get("role", "")) == role and row.get("answered") is True
+            for row in merged
+        ):
+            return
+    try:
+        models_step.remember_models_check()
+    except Exception:
+        return
+
+
 def _use_key_job(
     provider: str,
     progress: Callable[[str], None],
@@ -348,6 +395,9 @@ async def choose_handler(request: Request) -> JSONResponse:
     if findings:
         return _error(models_step.invalid_config_sentence(findings))
 
+    previous = _previous_roles(request)
+    changed = tuple(roles)
+
     def job(progress: Callable[[str], None]) -> dict[str, Any]:
         progress("Saving the chosen model and checking the roles.")
         update = set_role_models({role: model for role in roles})
@@ -356,7 +406,14 @@ async def choose_handler(request: Request) -> JSONResponse:
                 "The chosen models could not be saved."
             )
             raise ValueError(_safe_text(message))
-        return _check_job(progress, roles=tuple(roles))
+        payload = _check_job(progress, roles=changed)
+        updated = payload.get("roles")
+        _remember_combined_roles(
+            previous,
+            changed,
+            updated if isinstance(updated, list) else [],
+        )
+        return payload
 
     return _launch(request, "check", job)
 
