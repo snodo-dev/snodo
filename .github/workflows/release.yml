@@ -35,7 +35,8 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: uv run python scripts/check_release_version.py --tag "$RELEASE_TAG"
       # The full test suite does not run here: `make release` runs it before it
-      # sets the tag, and CI runs it on every push. Keep the checks in sync with
+      # sets the tag, and CI runs it on every push. The built packages are
+      # smoke-tested before publishing instead. Keep the checks in sync with
       # release-dry-run.yml; the dry run omits tag validation.
       - name: Lint (ruff)
         run: uv run ruff check .
@@ -53,6 +54,10 @@ jobs:
         run: uv build --all-packages
       - name: Check PyPI projects exist
         run: uv run python scripts/check_pypi_projects.py --dist dist
+      - name: Smoke-test built packages
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: bash scripts/smoke_built_packages.sh --dist dist --version "$RELEASE_TAG"
       - name: Publish all artifacts
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:

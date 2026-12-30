@@ -102,11 +102,18 @@ ratchets. It is a broader local check, but it is not the deciding gate.
 
 CI runs the whole suite, including e2e, plus total-coverage and patch-coverage
 checks. Only this gate decides whether the change passes; neither `make gate-task`
-nor `make gate` can substitute for it. The release workflow also runs the full
-release checks through package build on pushes to `main` and on manual dispatch,
-without publishing packages or creating a GitHub Release. Use the **Release dry
-run** check to catch GitHub Actions environment differences before tagging;
-tag/CHANGELOG validation is performed only by the tag-triggered release workflow.
+nor `make gate` can substitute for it.
+
+The full test suite runs in two places: in the regular CI workflow on every push
+and pull request, and on the operator's side as part of `make release` before it
+sets the tag. The tag-triggered release workflow does not repeat the suite; it
+runs the release checks through package build, then installs the built packages
+from `dist` into a clean environment and smoke-tests them before publishing. The
+**Release dry run** workflow runs those same release checks through the
+built-package smoke test on pushes to `main` and on manual dispatch, without
+publishing packages or creating a GitHub Release. Use it to catch GitHub Actions
+environment differences before tagging; tag/CHANGELOG validation is performed
+only by the tag-triggered release workflow.
 
 ### Documentation links
 
