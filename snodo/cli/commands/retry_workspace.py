@@ -123,6 +123,39 @@ def _plan_name_for_task(project_root, task_id, hints=()):
     return None
 
 
+def _recorded_plan_branch(project_root, plan_name):
+    """Return the plan's integration branch name, when the plan has one."""
+    if not plan_name:
+        return None
+    status_path = Path(project_root) / ".snodo" / "plans" / plan_name / "status.json"
+    status = _read_json_dict(status_path)
+    integration = status.get("integration")
+    if isinstance(integration, dict):
+        branch = integration.get("branch")
+        if isinstance(branch, str) and branch:
+            return branch
+    try:
+        from snodo.infrastructure.worktree import _name_component
+
+        return f"plan/{_name_component(plan_name)}/integration"
+    except Exception as exc:
+        _logger.debug("Could not derive plan integration branch: %s", exc)
+        return None
+
+
+def _ref_resolves(project_root, ref):
+    if not ref:
+        return False
+    try:
+        from snodo.tools.git import open_repo
+
+        with open_repo(str(project_root)) as repo:
+            repo.commit(ref)
+        return True
+    except Exception:
+        return False
+
+
 def recorded_base_for_plan(project_root, plan_name=None, task_id=None, hints=()):
     """Return a plan's recorded base unless this process has a launch pin."""
     from snodo.tools.git import BASE_BRANCH_ENV
@@ -136,23 +169,166 @@ def recorded_base_for_plan(project_root, plan_name=None, task_id=None, hints=())
 
 def resolve_retry_base(project_root, *, base=None, plan_name=None, task_id=None, hints=()):
     """Choose the target base, preferring an explicit target or environment pin."""
-    from snodo.tools.git import BASE_BRANCH_ENV, resolve_base_branch
+    from snodo.tools.git import BASE_BRANCH_ENV, is_commit_sha, resolve_base_branch
 
     if base:
         return base
     if os.environ.get(BASE_BRANCH_ENV, ""):
         return resolve_base_branch(project_root)
+    if not plan_name:
+        plan_name = _plan_name_for_task(project_root, task_id, hints)
     recorded = recorded_base_for_plan(
         project_root, plan_name=plan_name, task_id=task_id, hints=hints,
     )
+    if recorded and is_commit_sha(recorded):
+        return recorded
+    integration = _recorded_plan_branch(project_root, plan_name)
+    if integration and _ref_resolves(project_root, integration):
+        return integration
     return recorded or resolve_base_branch(project_root)
+
+
+def _merge_target_for_attempt(project_root, *, plan_name, base, task_id, hints=()):
+    """Return the branch or commit an existing task branch should catch up to.
+
+    A task in a plan catches up to the plan's integration branch. Without a
+    plan it catches up to its base branch. A base pinned to one commit never
+    moves, so there is nothing to merge and ``None`` is returned.
+    """
+    from snodo.tools.git import BASE_BRANCH_ENV, is_commit_sha, resolve_base_branch
+
+    if base:
+        if is_commit_sha(base):
+            return None
+        effective = base
+    elif os.environ.get(BASE_BRANCH_ENV, ""):
+        effective = resolve_base_branch(project_root)
+        if is_commit_sha(effective):
+            return None
+    else:
+        recorded = recorded_base_for_plan(
+            project_root, plan_name=plan_name, task_id=task_id, hints=hints,
+        )
+        if recorded and is_commit_sha(recorded):
+            return None
+        integration = _recorded_plan_branch(project_root, plan_name)
+        if integration and _ref_resolves(project_root, integration):
+            return integration
+        effective = recorded or resolve_base_branch(project_root)
+        if is_commit_sha(effective):
+            return None
+    if plan_name:
+        integration = _recorded_plan_branch(project_root, plan_name)
+        if integration and _ref_resolves(project_root, integration):
+            return integration
+    return effective
+
+
+def _existing_task_workspace(project_root, task_id, spec, plan_name, explicit_path):
+    """Return the checkout an attempt will continue in, or ``None`` for a new one."""
+    if explicit_path:
+        path = Path(explicit_path)
+        return path if path.exists() else None
+    try:
+        wt_path, _branch = worktree._task_identity(project_root, task_id, spec, plan_name)
+    except Exception as exc:
+        _logger.debug("Could not resolve existing task workspace: %s", exc)
+        return None
+    try:
+        if wt_path.exists() and wt_path.resolve() in worktree._project_worktree_paths(project_root):
+            return wt_path
+    except Exception as exc:
+        _logger.debug("Could not inspect existing task workspace %s: %s", wt_path, exc)
+    return None
+
+
+def _commit_uncommitted_attempt_work(repo):
+    """Commit work left uncommitted by an earlier attempt before merging."""
+    if not repo.is_dirty(untracked_files=True):
+        return False
+    repo.git.add("-A")
+    if not repo.git.diff("--cached", "--name-only").strip():
+        return False
+    message = "WIP: preserve uncommitted work from earlier attempt"
+    try:
+        repo.index.commit(message)
+    except Exception:
+        from git import Actor
+
+        actor = Actor("Snodo", "snodo@localhost")
+        repo.index.commit(message, author=actor, committer=actor)
+    return True
+
+
+def _prepare_existing_workspace(project_root, path, merge_target):
+    """Preserve uncommitted work, then merge *merge_target* into the checkout.
+
+    Returns ``(outcome, commit_count, branch, merge_ref)`` where outcome is
+    ``"merged"``, ``"up-to-date"``, ``"conflict"`` or ``"unreadable"``.
+    """
+    from snodo.tools.git import open_repo
+
+    try:
+        with open_repo(str(path), search_parent_directories=False) as repo:
+            branch = repo.active_branch.name
+            _commit_uncommitted_attempt_work(repo)
+            if not merge_target or merge_target.startswith("-"):
+                return "up-to-date", 0, branch, merge_target
+            try:
+                target_commit = repo.commit(merge_target)
+            except Exception as exc:
+                _logger.debug("Merge target %s is not resolvable: %s", merge_target, exc)
+                return "up-to-date", 0, branch, merge_target
+            if repo.is_ancestor(target_commit, repo.head.commit):
+                return "up-to-date", 0, branch, merge_target
+            count = int(repo.git.rev_list("--count", f"HEAD..{merge_target}"))
+            if count <= 0:
+                return "up-to-date", 0, branch, merge_target
+            try:
+                repo.git.merge("--no-edit", merge_target)
+            except Exception:
+                try:
+                    repo.git.merge("--abort")
+                except Exception as abort_exc:
+                    _logger.debug("Could not abort conflicting merge: %s", abort_exc)
+                return "conflict", count, branch, merge_target
+            return "merged", count, branch, merge_target
+    except Exception as exc:
+        _logger.debug("Could not prepare existing task workspace %s: %s", path, exc)
+        return "unreadable", 0, None, merge_target
+
+
+def _start_fresh_after_conflict(project_root, task_id, spec, task, plan_name, kwargs,
+                                old_branch, old_path, merge_ref):
+    """Start from the current base after a conflict, keeping the old branch."""
+    identity = f"{task_id}_fresh_{secrets.token_hex(10)}"
+    kwargs.pop("existing_worktree_path", None)
+    fresh_base = merge_ref or kwargs.get("base")
+    if fresh_base:
+        kwargs["base"] = fresh_base
+    print(
+        f"  Merge conflict from {merge_ref} into {old_branch}; fresh start: "
+        f"workspace {identity}. Earlier work kept on branch {old_branch} at {old_path}."
+    )
+    if task is not None:
+        task.root_spec = task.root_spec or task.spec
+        task.spec += (
+            f"\n\nEarlier attempt work preserved: merging {merge_ref} into branch "
+            f"'{old_branch}' conflicted, so this attempt starts in a new workspace. "
+            f"The earlier attempt's work remains on branch '{old_branch}' at {old_path}. "
+            "Inspect that branch if you need it; do not discard it."
+        )
+    path = worktree.setup_for_task(project_root, identity, spec, **kwargs)
+    if task is not None:
+        record_origin(project_root, task, path, plan_name, kwargs.get("base"))
+    return path
 
 
 def setup_attempt(project_root, task_id, spec, *, fresh_start=False, **kwargs):
     """Use the existing lifecycle, with a new workspace identity for fresh runs."""
     task = kwargs.pop("task", None)
+    plan_name = kwargs.get("plan_name") or getattr(task, "plan_name", None)
     if not kwargs.get("base"):
-        plan_name = kwargs.get("plan_name") or getattr(task, "plan_name", None)
         recorded = recorded_base_for_plan(
             project_root, plan_name=plan_name, task_id=task_id,
             hints=(task,) if task is not None else (),
@@ -161,19 +337,44 @@ def setup_attempt(project_root, task_id, spec, *, fresh_start=False, **kwargs):
             kwargs["base"] = recorded
     if not fresh_start:
         # A fresh attempt can itself halt. Its next continuation must reuse
-        # that checkout, not jump back to the older workspace left beside it.
+        # that checkout, not jump back to the older workspace beside it.
         state = _read_state(project_root, task_id)
         previous = state.get("worktree_path")
         identity = workspace_identity(task_id, previous)
         if (previous and identity != task_id
-                and worktree.worktree_is_owned(project_root, identity, kwargs.get("plan_name"))
+                and worktree.worktree_is_owned(project_root, identity, plan_name)
                 and Path(previous).resolve() == worktree.worktree_path(
-                    project_root, identity, kwargs.get("plan_name")
+                    project_root, identity, plan_name
                 ).resolve()):
             kwargs["existing_worktree_path"] = previous
+        existing = _existing_task_workspace(
+            project_root, task_id, spec, plan_name, kwargs.get("existing_worktree_path"),
+        )
+        merge_target = None
+        if existing is not None:
+            merge_target = _merge_target_for_attempt(
+                project_root, plan_name=plan_name, base=kwargs.get("base"),
+                task_id=task_id, hints=(task,) if task is not None else (),
+            )
+            outcome, count, branch, merged_ref = _prepare_existing_workspace(
+                project_root, existing, merge_target,
+            )
+            if outcome == "conflict":
+                return _start_fresh_after_conflict(
+                    project_root, task_id, spec, task, plan_name, kwargs,
+                    branch or "unknown", existing, merged_ref,
+                )
+            if outcome == "merged":
+                print(
+                    f"  Merged {count} commit{'s' if count != 1 else ''} "
+                    f"from {merged_ref} into {branch}"
+                )
         path = worktree.setup_for_task(project_root, task_id, spec, **kwargs)
         if task is not None:
-            record_origin(project_root, task, path, kwargs.get("plan_name"), kwargs.get("base"))
+            record_origin(
+                project_root, task, path, plan_name,
+                merge_target or kwargs.get("base"),
+            )
         return path
     identity = f"{task_id}_fresh_{secrets.token_hex(6)}"
     kwargs.pop("existing_worktree_path", None)
