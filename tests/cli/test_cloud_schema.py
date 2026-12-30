@@ -2,7 +2,8 @@
 
 import json
 
-from jsonschema import validate
+import pytest
+from jsonschema import ValidationError, validate
 from typer.testing import CliRunner
 
 from snodo.cli.commands.cloud_cmd import app
@@ -14,7 +15,7 @@ def test_cloud_schema_validates_real_snapshot_and_event_batch():
 
     assert result.exit_code == 0
     publication = json.loads(result.stdout)
-    assert publication["interface_version"] == 14
+    assert publication["interface_version"] == 15
 
     payloads = publication["payloads"]
     batch = {
@@ -346,7 +347,7 @@ def test_cloud_schema_lists_versions_5_to_13_and_current_ingest_is_v11():
     assert by_version["13"]["cloud_liveness"] == TypeAdapter(LivenessSnapshotV12).json_schema()
 
 
-def test_cloud_schema_lists_versions_5_to_14_and_publishes_agent_progress():
+def test_cloud_schema_lists_versions_5_to_15_and_publishes_agent_progress():
     from pydantic import TypeAdapter
 
     from snodo.infrastructure.cloud_liveness import LivenessSnapshot, LivenessSnapshotV6
@@ -363,21 +364,23 @@ def test_cloud_schema_lists_versions_5_to_14_and_publishes_agent_progress():
     from snodo.infrastructure.liveness_shapes_v14 import LivenessSnapshotV14
 
     publication = json.loads(CliRunner().invoke(app, ["schema", "--json"]).stdout)
-    assert publication["interface_version"] == 14
+    assert publication["interface_version"] == 15
     by_version = publication["payloads_by_version"]
-    assert {"5", "6", "7", "8", "9", "10", "11", "12", "13", "14"} <= set(by_version)
+    assert {"5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"} <= set(by_version)
     current_ingest = publication["payloads"]["cloud_ingest"]
     assert current_ingest == by_version["11"]["cloud_ingest"]
     assert current_ingest == by_version["13"]["cloud_ingest"]
     assert current_ingest == by_version["14"]["cloud_ingest"]
+    assert current_ingest == by_version["15"]["cloud_ingest"]
     assert current_ingest == TypeAdapter(AuditIngestBatchV11).json_schema()
     current_liveness = publication["payloads"]["cloud_liveness"]
     assert current_liveness == by_version["14"]["cloud_liveness"]
+    assert current_liveness == by_version["15"]["cloud_liveness"]
     assert current_liveness == TypeAdapter(LivenessSnapshotV14).json_schema()
     assert by_version["14"]["cloud_ingest"] == TypeAdapter(AuditIngestBatchV11).json_schema()
     assert by_version["14"]["cloud_liveness"] == TypeAdapter(LivenessSnapshotV14).json_schema()
 
-    # Versions 5 to 13 keep exactly their published schemas.
+    # Versions 5 to 14 keep exactly their published schemas.
     assert by_version["5"]["cloud_liveness"] == TypeAdapter(LivenessSnapshot).json_schema()
     assert by_version["5"]["cloud_ingest"] == TypeAdapter(AuditIngestBatch).json_schema()
     v6_liveness = TypeAdapter(LivenessSnapshotV6).json_schema()
@@ -468,3 +471,83 @@ def test_v10_ingest_schema_declares_plan_graph_top_level_and_nested_shapes():
     assert set(defs["PlanGraphValidator"]["properties"]) == {
         "id", "category", "model", "decided_by", "probability", "outcome",
     }
+
+
+def test_cloud_schema_v15_declares_fast_report_and_answer():
+    from pydantic import TypeAdapter
+
+    from snodo.infrastructure.liveness_shapes_v15 import (
+        LivenessAnswer,
+        LivenessNowReport,
+    )
+
+    publication = json.loads(CliRunner().invoke(app, ["schema", "--json"]).stdout)
+    payloads = publication["payloads"]
+    by_version = publication["payloads_by_version"]
+    v15 = by_version["15"]
+
+    assert set(v15) == {
+        "cloud_ingest", "cloud_liveness",
+        "cloud_liveness_now", "cloud_liveness_answer",
+    }
+    assert v15["cloud_ingest"] == by_version["14"]["cloud_ingest"]
+    assert v15["cloud_liveness"] == by_version["14"]["cloud_liveness"]
+    assert payloads["cloud_liveness_now"] == v15["cloud_liveness_now"]
+    assert payloads["cloud_liveness_answer"] == v15["cloud_liveness_answer"]
+    assert v15["cloud_liveness_now"] == TypeAdapter(LivenessNowReport).json_schema()
+    assert v15["cloud_liveness_answer"] == TypeAdapter(LivenessAnswer).json_schema()
+
+    now_schema = v15["cloud_liveness_now"]
+    assert set(now_schema["properties"]) == {
+        "report", "session_id", "snapshot_at", "calls", "recons",
+    }
+    assert set(now_schema["required"]) == {
+        "report", "session_id", "snapshot_at", "calls", "recons",
+    }
+    assert now_schema["properties"]["report"]["const"] == "now"
+    assert now_schema["$defs"]["LivenessNowCall"]["required"] == [
+        "id", "role", "model", "task_ref", "started_at",
+    ]
+    assert set(now_schema["$defs"]["LivenessNowRecon"]["properties"]) == {
+        "id", "started_at", "agents",
+    }
+    assert set(now_schema["$defs"]["LivenessNowAgent"]["properties"]) == {
+        "lane", "model",
+    }
+
+    answer_schema = v15["cloud_liveness_answer"]
+    assert set(answer_schema["properties"]) == {"now", "every_seconds"}
+    assert "required" not in answer_schema or answer_schema["required"] == []
+
+    report = {
+        "report": "now",
+        "session_id": "sess_now",
+        "snapshot_at": "2026-12-29T00:00:01+00:00",
+        "calls": [
+            {
+                "id": "call_1", "role": "coder", "model": "m",
+                "task_ref": "1.1", "started_at": "2026-12-29T00:00:00+00:00",
+            },
+            {
+                "id": "call_2", "role": "validator:quality", "model": "m2",
+                "task_ref": "1.1", "started_at": "2026-12-29T00:00:00+00:00",
+            },
+        ],
+        "recons": [{
+            "id": "rec_live",
+            "started_at": "2026-12-29T00:00:00+00:00",
+            "agents": [{"lane": 0, "model": "m"}],
+        }],
+    }
+    validate(report, v15["cloud_liveness_now"])
+    validate({**report, "calls": [], "recons": []}, v15["cloud_liveness_now"])
+
+    without_report = {key: value for key, value in report.items() if key != "report"}
+    with pytest.raises(ValidationError):
+        validate(without_report, v15["cloud_liveness_now"])
+    with pytest.raises(ValidationError):
+        validate({**report, "report": "later"}, v15["cloud_liveness_now"])
+
+    validate({}, v15["cloud_liveness_answer"])
+    validate({"now": True, "every_seconds": 20}, v15["cloud_liveness_answer"])
+    validate({"accepted": True, "now": True}, v15["cloud_liveness_answer"])
