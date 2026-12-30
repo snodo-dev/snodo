@@ -19,11 +19,14 @@
     "3.2_panels_for_the_models": "completed",
     "3.3_panels_for_the_project": "completed",
     "3.4_panels_for_the_agent": "completed",
-    "3.5_the_first_task_arrives": "completed"
+    "3.5_the_first_task_arrives": "completed",
+    "4.1_the_routes_are_part_of_the_dashboard": "completed",
+    "4.2_the_getting_started_page": "completed",
+    "4.3_docs_for_the_page": "completed"
   },
   "integration": {
     "branch": "plan/start-on-the-web/integration",
-    "base_sha": "db7af7c2fce1d9c01ab2e23552450e74eb88ea59",
+    "base_sha": "829cc3bfaf0b6da3f27063a48e98fc076338ea93",
     "base_branch": "main"
   }
 }
