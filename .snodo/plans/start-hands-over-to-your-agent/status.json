@@ -36,12 +36,6 @@
       "depth": 0,
       "spec_hash": "ebfac16d48a3358d"
     },
-    "4.1_changelog": {
-      "status": "pending",
-      "parent_task_ref": null,
-      "depth": 0,
-      "spec_hash": "1538a972c1263313"
-    },
     "3.3_house_rules_know_the_tests": {
       "status": "completed",
       "parent_task_ref": null,
@@ -51,7 +45,7 @@
   },
   "integration": {
     "branch": "plan/start-hands-over-to-your-agent/integration",
-    "base_sha": "568cfbefc3aef13d75de670be1d69db9f71ff9f4",
+    "base_sha": "702e4d19228b25ee670efbf7bf8d5aa3988f30d4",
     "base_branch": "main"
   }
 }

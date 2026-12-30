@@ -1,0 +1,30 @@
+intent: The six getting-started steps work in the local dashboard too, also before
+  any project exists.
+intent_ref: int_4f86a8
+name: snodo-start-on-the-web
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_dashboard_without_a_project
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_start_routes
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_task_and_outcome_panels
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_the_getting_started_page
+  - 4.2_docs_for_the_page
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_changelog

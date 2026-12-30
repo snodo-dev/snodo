@@ -22,8 +22,3 @@ waves:
   - 3.1_docs_for_the_handover
   - 3.2_no_code_for_a_task_of_the_guide
   - 3.3_house_rules_know_the_tests
-- depends_on:
-  - 3
-  id: 4
-  tasks:
-  - 4.1_changelog

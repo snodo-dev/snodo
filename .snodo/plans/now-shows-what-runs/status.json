@@ -1,0 +1,52 @@
+{
+  "tasks": {
+    "1.1_record_the_contract": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "ba3660b02e8e96c0"
+    },
+    "1.2_interface_15_is_published": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1cd5e3833367a083"
+    },
+    "1.3_a_small_report_of_what_runs": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "48d05814ccba2576"
+    },
+    "1.4_when_fast_reports_start_and_stop": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b2baafb23583faf7"
+    },
+    "2.1_the_fast_reports_go_out": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "df6a91adad8c9ad2"
+    },
+    "3.1_the_snapshot_answer_switches_them_on": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "b9d77d39920f5e04"
+    },
+    "4.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "a6169e11f119ec27"
+    },
+    "1.5_a_failed_call_is_recorded_and_ends": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "e0160af56741013f"
+    }
+  }
+}

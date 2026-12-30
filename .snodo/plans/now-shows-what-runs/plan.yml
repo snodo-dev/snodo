@@ -1,0 +1,29 @@
+intent: While somebody has Now open in snodo cloud, running agents appear there within
+  about ten seconds, through small extra pushes that the cloud's answers switch on,
+  slow down and switch off.
+intent_ref: int_d13a52
+name: now-shows-what-runs
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_record_the_contract
+  - 1.2_interface_15_is_published
+  - 1.3_a_small_report_of_what_runs
+  - 1.4_when_fast_reports_start_and_stop
+  - 1.5_a_failed_call_is_recorded_and_ends
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_the_fast_reports_go_out
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_the_snapshot_answer_switches_them_on
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog

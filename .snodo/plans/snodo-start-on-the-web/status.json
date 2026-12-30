@@ -1,0 +1,40 @@
+{
+  "tasks": {
+    "1.1_dashboard_without_a_project": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "828ec8c7f8706070"
+    },
+    "2.1_start_routes": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2ff3273d0d1482b8"
+    },
+    "3.1_task_and_outcome_panels": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "745947b90d0c5316"
+    },
+    "4.1_the_getting_started_page": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "838c86490ed27b04"
+    },
+    "4.2_docs_for_the_page": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "5484a79790a73efb"
+    },
+    "5.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "408a659dce8f5683"
+    }
+  }
+}

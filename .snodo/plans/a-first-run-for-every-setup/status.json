@@ -51,7 +51,7 @@
   },
   "integration": {
     "branch": "plan/a-first-run-for-every-setup/integration",
-    "base_sha": "38e7769508fd1cc40c264e9364be644ae542070a",
+    "base_sha": "ae917ef9fdf91071b21b521e60a0be40ff735cb0",
     "base_branch": "main"
   }
 }

@@ -13,7 +13,7 @@
       "spec_hash": "622ac218dfe07566"
     },
     "2.1_a_failed_step_is_marked": {
-      "status": "pending",
+      "status": "errored",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "0bf27a45015eb6ca"
@@ -33,7 +33,7 @@
   },
   "integration": {
     "branch": "plan/a-first-failure-reads-clearly/integration",
-    "base_sha": "908df7beaa4e7741a493f5a3b308bdabbf7779c8",
+    "base_sha": "0d757be13457deecc1d053cd3ce53761f62ed2e3",
     "base_branch": "main"
   }
 }
