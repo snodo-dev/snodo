@@ -1,0 +1,27 @@
+{
+  "tasks": {
+    "1.1_an_announcement_is_no_answer": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "03e5f934e6b91db0"
+    },
+    "1.2_delivered_waves_are_named": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2cf206f9b7dfdeef"
+    },
+    "2.1_changelog": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "36f94149e0a06df2"
+    }
+  },
+  "integration": {
+    "branch": "plan/messages-say-what-is-true/integration",
+    "base_sha": "2accb2ef39fa74cd0892dee417eaf4e55ec5b118",
+    "base_branch": "main"
+  }
+}

@@ -1,0 +1,15 @@
+intent: A recon agent that only announces its answer is asked for the answer, and
+  a stopped plan names the waves whose work is on the base branch.
+intent_ref: int_ade811
+name: messages-say-what-is-true
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_an_announcement_is_no_answer
+  - 1.2_delivered_waves_are_named
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_changelog
