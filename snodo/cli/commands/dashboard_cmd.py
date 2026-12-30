@@ -69,7 +69,7 @@ def register(app: typer.Typer) -> None:
                 if root:
                     save_roots(root)
                 selected_projects = resolve_projects(roots, Path.cwd())
-            if not selected_projects:
+            if not selected_projects and (root or projects is not None):
                 typer.echo(
                     "Error: No Snodo projects found; pass --root or run this command inside a snodo project.",
                     err=True,

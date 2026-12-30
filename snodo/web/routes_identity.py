@@ -35,5 +35,7 @@ def _identity(path: Path) -> dict[str, str]:
 async def handler(request: Any) -> JSONResponse:
     """Return the started project's identity, resolving Git off the event loop."""
     projects = request.app.state.projects
-    path = Path(projects[0].path) if projects else Path.cwd()
+    if not projects:
+        return JSONResponse({"name": "No project", "remote": "local", "project_id": "local"})
+    path = Path(projects[0].path)
     return JSONResponse(await run_in_threadpool(_identity, path))

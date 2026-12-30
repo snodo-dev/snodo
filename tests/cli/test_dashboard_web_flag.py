@@ -52,11 +52,21 @@ def test_web_uses_saved_roots(monkeypatch):
     assert called["roots"] == ["/saved"]
 
 
-def test_web_without_projects_fails_with_guidance(monkeypatch):
+def test_web_without_projects_starts_empty(monkeypatch):
+    called = {}
     monkeypatch.setattr("snodo.web.roots.load_roots", lambda: [])
     monkeypatch.setattr("snodo.web.projects.resolve_projects", lambda roots, cwd: [])
+    monkeypatch.setattr("snodo.web.app.serve", lambda projects, port: called.update(projects=projects))
     result = runner.invoke(make_app(), ["--web"])
-    assert result.exit_code != 0
+    assert result.exit_code == 0, result.output
+    assert called["projects"] == []
+
+
+def test_web_root_without_projects_fails_with_guidance(monkeypatch, tmp_path):
+    monkeypatch.setattr("snodo.web.roots.save_roots", lambda roots: None)
+    monkeypatch.setattr("snodo.web.projects.resolve_projects", lambda roots, cwd: [])
+    result = runner.invoke(make_app(), ["--web", "--root", str(tmp_path)])
+    assert result.exit_code == 1
     assert "pass --root or run this command inside a snodo project" in result.output
 
 
