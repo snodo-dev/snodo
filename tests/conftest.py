@@ -6,6 +6,7 @@ TEST_SECRET: 32+ byte HMAC key to avoid JWT InsecureKeyLengthWarning
 (RFC 7518 Section 3.2 recommends ≥32 bytes for SHA256).
 """
 
+import gc
 import os
 import shutil
 import subprocess
@@ -580,6 +581,10 @@ def _guard_no_leaked_work(request):
         if pid not in before_children
     }
     if leaked_children:
+        # A Repo the test no longer holds ends its git children when it is
+        # collected. Do that here, inside the test that opened it, so the
+        # result does not depend on when the next collection happens to run.
+        gc.collect()
         # Give an already-exiting child a bounded moment to finish; only one
         # still alive after the drain is a leak.
         deadline = time.monotonic() + _LEAK_DRAIN_SECONDS

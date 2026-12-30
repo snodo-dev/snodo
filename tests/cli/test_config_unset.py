@@ -74,7 +74,9 @@ def test_scalar_removed_from_start_middle_and_end_keeps_comments(
         assert comment in path.read_text(encoding="utf-8")
     out = capsys.readouterr().out
     assert key in out
-    assert value not in out
+    # The backup's name holds the time of day, which can contain a short value.
+    lines = [line for line in out.splitlines() if not line.startswith("Backup:")]
+    assert value not in "\n".join(lines)
 
 
 def test_only_child_of_section_becomes_empty_mapping(config_home, capsys):
