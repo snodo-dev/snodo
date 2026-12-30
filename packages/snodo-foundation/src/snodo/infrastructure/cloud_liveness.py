@@ -80,6 +80,9 @@ from snodo.infrastructure.cloud_backoff import (
 )
 from snodo.infrastructure.paths import resolve_home
 from snodo.infrastructure.process_identity import process_identity_matches
+from snodo.infrastructure.run_liveness import (
+    pid_alive as _pid_alive, run_is_stale as _run_liveness_stale,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -263,10 +266,6 @@ _PENDING_TASK_STATUS = "pending"
 _SETTLED_RUN_STATUSES = frozenset({
     "completed", "failed", "cancelled", "unmerged", "blocked",
 })
-
-# Keep this in step with the CLI liveness view. A non-terminal state record is
-# not evidence of a live process by itself.
-_STALE_AFTER_SECONDS = 600.0
 
 # Per-session push bookkeeping: session_id -> {"last_push": float|None,
 # "in_flight": bool, "timer": threading.Timer|None}. Guards the throttle
@@ -778,9 +777,10 @@ def build_liveness_snapshot(
     last_event = _last_audit_event(root / ".snodo" / "audit.log")
     last_activity_at = _last_activity_at(root, last_event)
 
+    jobs_by_id = {row["id"]: row for row in job_rows}
     live_task_rows = [
         row for row in task_rows
-        if not _run_is_stale(row, time.time())
+        if not _run_is_stale(row, time.time(), jobs_by_id)
     ]
     live_job_rows = [
         row for row in job_rows
@@ -806,7 +806,9 @@ def build_liveness_snapshot(
     # at the plan frontier if the structure shows it there, at the top level
     # otherwise — so nothing running can be hidden by the collapsing
     # (Fixes #303).
-    live_tasks, task_counts = _unreported(task_rows, tallied_refs, detailed_refs)
+    live_tasks, task_counts = _unreported(
+        task_rows, tallied_refs, detailed_refs, jobs_by_id,
+    )
     live_jobs, job_counts = _unreported(job_rows, tallied_job_ids, nested_job_ids)
     # Status counts deliberately cover the complete local inventory, including
     # rows represented by counts instead of detail; the bounded arrays carry
@@ -1098,7 +1100,7 @@ def _prioritize_plan_nodes(plans: list) -> list:
 
 
 def _unreported(
-    rows: list, settled_claimed: set, live_claimed: set,
+    rows: list, settled_claimed: set, live_claimed: set, jobs: Optional[dict] = None,
 ) -> tuple[list[LivenessTask | LivenessJob], dict[LivenessStatus, int]]:
     """Split top-level records into live detail and a settled tally.
 
@@ -1115,7 +1117,7 @@ def _unreported(
             if row["id"] not in settled_claimed:
                 counts[row["status"]] += 1
             continue
-        if _run_is_stale(row, time.time()):
+        if _run_is_stale(row, time.time(), jobs):
             continue
         if row["id"] in live_claimed:
             continue
@@ -1160,6 +1162,7 @@ def _collect_runs(
             "_pid": state.get("pid") if isinstance(state.get("pid"), int) else None,
             "_last_activity": _mtime_or_none(entry / "state.json"),
             "_process_identity": (state.get("process_started_at"), state.get("process_host")),
+            "_job_id": None if job_dirs else state.get("job_id"),
         })
         if job_dirs:
             if row["status"] == "running":
@@ -1172,36 +1175,14 @@ def _collect_runs(
     return rows
 
 
-def _pid_alive(pid: Any) -> Optional[bool]:
-    """Best-effort signal-0 probe, matching the dashboard's semantics."""
-    if pid is None:
-        return None
-    try:
-        os.kill(int(pid), 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    except (ValueError, OSError):
-        return None
-    return True
-
-
-def _run_is_stale(row: dict, now: float) -> bool:
-    """Whether a non-terminal run has neither a live pid nor recent activity."""
-    status = row.get("status")
-    if status in _SETTLED_RUN_STATUSES or status == _PENDING_TASK_STATUS:
-        return False
-    activity = row.get("_last_activity")
-    started_at, host = row.get("_process_identity", (None, None))
-    if started_at is not None:
-        matches = process_identity_matches(row.get("_pid"), started_at, host)
-        if matches is True:
-            return False
-        return activity is None or now - activity >= _STALE_AFTER_SECONDS
-    if _pid_alive(row.get("_pid")) is True:
-        return False
-    return activity is None or now - activity >= _STALE_AFTER_SECONDS
+def _run_is_stale(
+    row: dict, now: float, jobs: Optional[dict] = None,
+) -> bool:
+    """Whether a non-terminal run is stale (rule in run_liveness)."""
+    return _run_liveness_stale(
+        row, now, jobs,
+        pid_alive=_pid_alive, identity_matches=process_identity_matches,
+    )
 
 
 def _job_task_ref(job_dir: Path, known: set[str] | None = None) -> str:
