@@ -1,0 +1,18 @@
+name: the-pull-request-check-works
+intent: The existing check of pull requests works as its page says.
+intent_ref: int_726cec
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_the_action_finds_its_pull_request
+  - 1.2_validate_uses_the_model_for_a_change
+  - 1.3_the_discussion_carries_the_description
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_the_action_uses_the_given_model
+- id: 3
+  depends_on: [2]
+  tasks:
+  - 3.1_changelog
