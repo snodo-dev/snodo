@@ -33,6 +33,7 @@ from snodo.compiler.verifier import (
     PlanWellFormednessError as _BasePlanWellFormednessError,
 )
 from snodo.core.interfaces import AuditError
+from snodo.mcp.plan_edited_specs import edited_spec_warnings
 from snodo.mcp.status import TASK_STATUSES
 
 _logger = logging.getLogger(__name__)
@@ -709,7 +710,9 @@ class PlannerMCP:
         result = {
             "valid": result.passed,
             "errors": result.errors,
-            "warnings": result.warnings,
+            "warnings": list(result.warnings) + edited_spec_warnings(
+                plan_dir, status_data,
+            ),
             "wave_count": len(plan.waves),
             "task_count": sum(len(w.tasks) for w in plan.waves),
         }
@@ -750,7 +753,15 @@ class PlannerMCP:
             raise
 
         queues = store.list_queues()
-        plans = queues["default"]
+        plans = queues.get("default", [])
+        if plan_name not in plans:
+            # A fully completed plan is pruned by list_queues; it passed
+            # validation but stays out of the queue.
+            return {
+                "queue": None,
+                "position": None,
+                "already_queued": False,
+            }
         return {
             "queue": "default",
             "position": plans.index(plan_name) + 1,

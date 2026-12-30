@@ -37,6 +37,7 @@ from snodo.mcp.watch_instruction import watch_command_instruction
 import yaml
 
 from snodo.compiler.verifier import verify_plan_dir
+from snodo.mcp.plan_edited_specs import edited_spec_warnings
 from snodo.mcp.planner import PlannerError, plan_history_shape
 from snodo.infrastructure.plan_detail_emit import emit_plan_cloud_views
 
@@ -90,7 +91,7 @@ class PlanToolHandler:
         return {
             "valid": result.passed,
             "errors": list(result.errors),
-            "warnings": list(result.warnings),
+            "warnings": list(result.warnings) + edited_spec_warnings(plan_dir),
         }
 
     def _task_entries(self, plan_name: str) -> Dict[str, Any]:
