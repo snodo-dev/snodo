@@ -13,7 +13,7 @@
       "spec_hash": "2cf206f9b7dfdeef"
     },
     "2.1_changelog": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "36f94149e0a06df2"
@@ -21,7 +21,7 @@
   },
   "integration": {
     "branch": "plan/messages-say-what-is-true/integration",
-    "base_sha": "2accb2ef39fa74cd0892dee417eaf4e55ec5b118",
+    "base_sha": "a597542388f568c44a3e6c8574aaa4fa99f6628f",
     "base_branch": "main"
   }
 }
