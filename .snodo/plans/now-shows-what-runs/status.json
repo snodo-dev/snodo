@@ -1,25 +1,25 @@
 {
   "tasks": {
     "1.1_record_the_contract": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "ba3660b02e8e96c0"
     },
     "1.2_interface_15_is_published": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "1cd5e3833367a083"
     },
     "1.3_a_small_report_of_what_runs": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "48d05814ccba2576"
     },
     "1.4_when_fast_reports_start_and_stop": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b2baafb23583faf7"
@@ -43,10 +43,15 @@
       "spec_hash": "a6169e11f119ec27"
     },
     "1.5_a_failed_call_is_recorded_and_ends": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "e0160af56741013f"
     }
+  },
+  "integration": {
+    "branch": "plan/now-shows-what-runs/integration",
+    "base_sha": "010d68b9a5746782a4f1aa43333d54b801289f65",
+    "base_branch": "main"
   }
 }
