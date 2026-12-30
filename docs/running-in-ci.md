@@ -1,39 +1,161 @@
 # Running Snodo in CI
 
-Snodo can run the project's protocol validators against a pull request or merge
-request without dispatching a coder. `snodo validate --pr <number>` resolves the
-change request through the installed code-host provider and validates its
-three-dot diff. The result is a validation outcome suitable for a pipeline gate.
+The Snodo GitHub Action can review every pull request with several models,
+without a protocol or a `.snodo` folder. When the repository has a protocol,
+the same action also checks its rules for the pull request. A review gives
+advice and never fails the step; only the protocol check can fail it.
 
-## GitHub Actions
+## Review pull requests on GitHub
 
-The repository provides the composite action in
-[`action.yml`](https://github.com/snodo-dev/snodo/blob/main/action.yml), with
-its inputs and [example workflow](https://github.com/snodo-dev/snodo/blob/main/action/README.md#copyable-workflow)
-documented in the action README. It checks readiness, runs
-`snodo validate --pr`, and writes the verdict to the job summary. The action takes the PR number from the
-`pull_request` event unless `pr-number` is supplied explicitly.
+Add your provider key as a repository secret under **Settings → Secrets and
+variables → Actions**. The example uses `OPENAI_API_KEY`; with another provider,
+set `provider-api-key-env` to the environment variable that provider expects.
 
-Pass provider credentials through Actions secrets, never as committed workflow
-text. The example supplies `secrets.OPENAI_API_KEY` to `provider-api-key`; set
-`provider-api-key-env` when the configured model provider expects another
-environment variable. The GitHub provider token is passed as `github-token`
-(default `${{ github.token }}`) and needs `pull-requests: read` permission.
+Copy this workflow to `.github/workflows/snodo-review.yml`:
 
-This action is a validation gate. For the separate advisory workflow that posts
-review recommendations, see [Automated pull request reviews](configuration.md#automated-pull-request-reviews).
+```yaml
+name: Snodo review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: snodo-dev/snodo@v0.44.0
+        with:
+          models: openai/gpt-4o-mini,openai/gpt-4.1
+          provider-api-key: ${{ secrets.OPENAI_API_KEY }}
+          provider-api-key-env: OPENAI_API_KEY
+```
+
+`models` takes one or more models separated by commas. `provider-api-key`
+passes the secret to the action, and `provider-api-key-env` names the
+environment variable where it is placed. The action installs the Snodo version
+that matches the action tag; `snodo-version` can name another version or
+`latest`.
+
+The action posts one comment on the pull request and updates it on later runs.
+When the repository has a protocol, the comment first shows the protocol rules
+and their result. Then it shows the review: each finding with its file, line,
+what is wrong and its effect, and how many models found it. When no model found
+anything, it says so and names how many models looked. The review says that it
+is advice and does not block. The footer shows how long the models took and the
+tokens they used.
+
+A review reads the diff and the files the models open, and sends them to the
+model provider you chose. Nothing is sent to snodo, and no snodo account is
+needed. A review writes no audit event and leaves the repository as it was.
+
+Each push that starts the workflow runs every model in `models` once. The
+comment shows the total tokens used.
+
+Pull requests from forks do not receive repository secrets from GitHub, so they
+get no review. The `if` line on the job skips them:
+`github.event.pull_request.head.repo.full_name == github.repository`.
+
+When the workflow has no `pull-requests: write` permission, the action cannot
+write the comment. The run summary still has the text, and the log names the
+missing permission. Set `review: false` to skip the review, or `comment: false`
+to keep the text in the run summary without posting a comment.
+
+## Check protocol rules next
+
+When `.snodo/protocol.yml` exists in the repository, the same action also runs
+`snodo validate` for the pull request. The rules and their result appear at the
+top of the same comment, above the review, and in the run summary. When the
+repository has no protocol, the rule check is skipped and the action only
+reviews.
+
+Only the protocol check can make the step fail, with the validation exit codes
+below. A review that could not be made does not fail the step; the result says
+why. Without a protocol, the `verdict` and `status` outputs are empty.
+
+`model` is used for the protocol's model-backed validators, and also for the
+review when `models` is empty. Use `protocol` and `mode` to name another
+protocol file or mode. The repository's
+[action README](https://github.com/snodo-dev/snodo/blob/main/action/README.md)
+lists the inputs and examples.
 
 ## GitLab CI
+
+The `snodo review` command makes the same review on your own computer. Run it
+from a checkout to compare your branch with the repository's default branch, or
+pass `--base` and `--head`. With `--output FILE` it writes the Markdown report
+to a file.
 
 `docker/Dockerfile` defines the Snodo image; it installs `snodo` and uses
 `snodo` as its entrypoint. Build and publish that image for your runner, then
 make the GitLab provider plugin available in the same Python environment as
-Snodo (`snodo-provider-gitlab`). For a derived image, install Snodo and then run `snodo plugin install gitlab`
-in the image build so the plugin is added to Snodo’s environment. The plugin resolves the project from the `origin`
-Git remote and reads its token from `GITLAB_TOKEN`.
+Snodo (`snodo-provider-gitlab`). For a derived image, install Snodo and then run
+`snodo plugin install gitlab` in the image build so the plugin is added to
+Snodo’s environment. The plugin resolves the project from the `origin` Git
+remote and reads its token from `GITLAB_TOKEN`.
+
+Configure `GITLAB_TOKEN` as a masked CI/CD variable. It must be able to read the
+project and merge-request data and post notes. Keep model-provider keys in
+masked CI/CD variables too.
 
 For example, after publishing the image (here shown as
-`registry.example.com/team/snodo:ci`), a job can use it as follows:
+`registry.example.com/team/snodo:ci`), a job can review each merge request and
+post the report as a note:
+
+```yaml
+stages:
+  - review
+
+snodo-review:
+  stage: review
+  image:
+    name: registry.example.com/team/snodo:ci
+    entrypoint: [""]
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - snodo review --pr "$CI_MERGE_REQUEST_IID" --model openai/gpt-4o-mini --model openai/gpt-4.1 --output review.md || true
+    - |
+      if [ -s review.md ]; then
+        python - <<'PY'
+      import os, pathlib, urllib.parse, urllib.request
+      body = pathlib.Path("review.md").read_text(encoding="utf-8")
+      url = (
+          f"{os.environ['CI_API_V4_URL']}/projects/{os.environ['CI_PROJECT_ID']}"
+          f"/merge_requests/{os.environ['CI_MERGE_REQUEST_IID']}/notes"
+      )
+      data = urllib.parse.urlencode({"body": body}).encode("utf-8")
+      request = urllib.request.Request(
+          url,
+          data=data,
+          method="POST",
+          headers={"PRIVATE-TOKEN": os.environ["GITLAB_TOKEN"]},
+      )
+      with urllib.request.urlopen(request) as response:
+          response.read()
+      PY
+      fi
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+```
+
+The example uses `entrypoint: [""]` so GitLab Runner can execute its script
+instead of passing it to the image's `snodo` entrypoint. Full-depth checkout
+lets Git resolve the target and source refs required for the diff. The
+`|| true` keeps a review that could not be made from failing the job; the note
+is posted only when a report was written.
+
+### Check protocol rules in GitLab
+
+The same image can validate merge requests against the repository's protocol:
 
 ```yaml
 stages:
@@ -52,17 +174,8 @@ snodo-validate:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 ```
 
-Configure `GITLAB_TOKEN` as a masked CI/CD variable (and protect it according to
-your project's pipeline policy). The token must be able to read the project and
-merge-request data. Keep model-provider keys in masked CI/CD variables too, and
-expose them only to the validation job; the protocol's configured provider
-environment variable is what the validator uses. For self-hosted GitLab, set
-the provider's host configuration as described in the
-  [GitLab provider package](https://github.com/snodo-dev/snodo/tree/main/packages/snodo-provider-gitlab).
-
-The example uses `entrypoint: [""]` so GitLab Runner can execute its script
-instead of passing it to the image's `snodo` entrypoint. Full-depth checkout
-lets Git resolve the target and source refs required for the diff.
+For self-hosted GitLab, set the provider's host configuration as described in
+the [GitLab provider package](https://github.com/snodo-dev/snodo/tree/main/packages/snodo-provider-gitlab).
 
 ## Pipeline exit codes
 

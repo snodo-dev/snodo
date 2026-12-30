@@ -47,6 +47,11 @@ missing by how cheap it is to fix. Task worktrees only see `HEAD`, so "present
 on disk" is not enough. See the [runbook](docs/runbook.md) for readiness, the
 full configuration surface, and the command reference.
 
+Every pull request can also get a review from several models with the Snodo
+GitHub Action, without a protocol. The action posts one comment and, when the
+repository has a protocol, checks its rules too; see
+[Running Snodo in CI](docs/running-in-ci.md).
+
 ## Why add this alongside CI, agent instructions, and code review?
 
 Snodo enforces the protocol's validators and test gate before work merges, inside

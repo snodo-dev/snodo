@@ -2,14 +2,16 @@
 
 ## Automated pull request reviews
 
-GitHub Actions runs an advisory snodo review for eligible pull requests and
-posts the suggested outcome and reviewer-agreement table as a PR comment. The
-four suggested outcomes are **MERGED**, **MINOR REWORK**, **MAJOR REWORK**, and
-**REJECTED**; they are recommendations for human reviewers, not GitHub review
-decisions. The workflow updates its existing comment when rerun.
+This section describes the automated review of the snodo repository itself.
+For a review of pull requests in your own repository, with or without a
+protocol, see [Running Snodo in CI](running-in-ci.md).
 
-For a pipeline gate that runs Snodo's protocol validators on a pull-request or
-merge-request diff, see [Running Snodo in CI](running-in-ci.md).
+GitHub Actions runs an advisory snodo review for eligible pull requests in
+this repository and posts the suggested outcome and reviewer-agreement table as
+a PR comment. The four suggested outcomes are **MERGED**, **MINOR REWORK**,
+**MAJOR REWORK**, and **REJECTED**; they are recommendations for human
+reviewers, not GitHub review decisions. The workflow updates its existing
+comment when rerun.
 
 Add these repository actions secrets under **Settings → Secrets and variables
 → Actions**: `OLLAMA_CLOUD_API_KEY`, `OCGO_API_KEY` (the first OpenCode Go account, provider `ocgo1`), and `OCGO2_API_KEY` (the second account, provider `ocgo2`). An
