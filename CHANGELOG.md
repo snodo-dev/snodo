@@ -9,6 +9,16 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The description of a pull request can now be read. Fixes #2577, #2580.
+
+### Fixed
+
+- The GitHub action finds its pull request by itself and says why it could not check. Fixes #2578.
+- The action uses the model it is given and its own version of snodo. Fixes #2579.
+- `snodo validate` uses `--model` and `--validator` for a finished change. Fixes #2576.
+
 ## [0.44.0] — 2026-12-30
 
 ### Changed
