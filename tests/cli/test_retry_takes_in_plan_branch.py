@@ -99,9 +99,9 @@ def test_repeat_merges_plan_branch_before_coder_starts(project, capsys):
         assert repo.head.commit.hexsha != plan_sha
         assert len(repo.head.commit.parents) == 2
         assert (Path(repeated) / "task.txt").read_text() == "task work\n"
+        state = json.loads((Path(project) / ".snodo" / "tasks" / task.id / "state.json").read_text())
+        assert state["starting_revision"] == repo.head.commit.hexsha
     assert "Merged 2 commits" in out
-    state = json.loads((Path(project) / ".snodo" / "tasks" / task.id / "state.json").read_text())
-    assert state["starting_revision"] == Repo(repeated).head.commit.hexsha
 
 
 def test_repeat_with_nothing_new_creates_no_merge_commit(project, capsys):
@@ -180,7 +180,7 @@ def test_conflict_starts_fresh_and_names_old_branch(project, capsys):
 
 def test_fixed_commit_base_does_not_move(project, capsys):
     with Repo(project) as repo:
-        release = repo.create_head("release", repo.head.commit)
+        repo.create_head("release", repo.head.commit)
         repo.git.checkout("release")
         release_sha = _commit_file(repo, "release.txt", "release\n", "release")
         repo.git.checkout("main")
@@ -202,7 +202,8 @@ def test_fixed_commit_base_does_not_move(project, capsys):
     with Repo(path) as repo:
         assert repo.head.commit.hexsha == release_sha
     assert out == ""
-    assert release.commit.hexsha == release_sha
+    with Repo(project) as repo:
+        assert repo.heads["release"].commit.hexsha == release_sha
 
 
 def test_task_without_plan_merges_base_branch(project, capsys):

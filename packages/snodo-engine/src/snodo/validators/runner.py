@@ -30,7 +30,7 @@ from snodo.core.interfaces import Task, ValidatorResult
 from snodo.infrastructure.config import DEFAULT_MODEL
 from snodo.infrastructure.completion_headers import wrap_completion_fn_with_headers
 from snodo.validators.change import build_change_context
-from snodo.validators.context import ValidatorContext
+from snodo.validators.context import ValidatorBase, ValidatorContext
 from snodo.validators.verdict_cache import compute_verdict_question, question_key
 from snodo.validators.verdict_reuse import reused_result
 from snodo.validators.read_set import OBSERVABLE_TOOLS, replay_read_set
@@ -90,6 +90,29 @@ def _with_model(result: Any, model: Optional[str]) -> Any:
         return result
     try:
         result.model = model
+    except Exception:  # noqa: BLE001 — a test double may refuse assignment
+        return result
+    return result
+
+
+def _is_command_only_validator(v: Any, reg: Any) -> bool:
+    """True when *v* only runs a command and calls no model."""
+    vtype = getattr(v, "validator_type", None)
+    if vtype == "quality":
+        return True
+    cls = reg.lookup(vtype) if reg is not None else None
+    return (
+        vtype != "protocol" and isinstance(cls, type)
+        and issubclass(cls, ValidatorBase) and _is_command_only_check(v, cls)
+    )
+
+
+def _without_model(result: Any) -> Any:
+    """Clear the model on a fresh result of a command-only check."""
+    if result is None or getattr(result, "reused", False):
+        return result
+    try:
+        result.model = None
     except Exception:  # noqa: BLE001 — a test double may refuse assignment
         return result
     return result
@@ -349,7 +372,8 @@ def dispatch_validator(
             key = None
 
     result = _with_model(
-        _evaluate_validator(v, context, reg), _context_model(context)
+        _evaluate_validator(v, context, reg),
+        None if _is_command_only_validator(v, reg) else _context_model(context),
     )
 
     read_set_required = _uses_replayable_workspace_reads(v, context)
@@ -404,7 +428,7 @@ def _evaluate_validator_once(
                 severity="blocker",
                 justification=f"Validator error ({type(e).__name__}): {e}",
                 error=True,
-                model=_context_model(context),
+                model=None if _is_command_only_validator(v, reg) else _context_model(context),
             )
         return enrich_result_with_criteria(
             result,
@@ -430,7 +454,7 @@ def _evaluate_validator_once(
                 severity="blocker",
                 justification=f"LLM validation failed ({type(e).__name__}): {e}",
                 error=True,
-                model=_context_model(context),
+                model=None if _is_command_only_validator(v, reg) else _context_model(context),
             )
         return enrich_result_with_criteria(result, v.criteria)
 
@@ -440,7 +464,7 @@ def _evaluate_validator_once(
             severity="blocker",
             justification=f"LLM unavailable for {v.validator_type} validation",
             error=True,
-            model=_context_model(context),
+            model=None if _is_command_only_validator(v, reg) else _context_model(context),
         )
         return enrich_result_with_criteria(result, v.criteria)
 
@@ -448,7 +472,7 @@ def _evaluate_validator_once(
         validator_id=v.validator_id,
         severity="warn",
         justification=f"No criteria configured for {v.validator_type} — nothing to evaluate",
-        model=_context_model(context),
+        model=None if _is_command_only_validator(v, reg) else _context_model(context),
     )
     return enrich_result_with_criteria(result, v.criteria)
 
@@ -914,13 +938,15 @@ def run_validators(
         # Emitted from inside the worker, not at submit time: with a bounded
         # pool a queued validator has not started yet, and an operator watching
         # "which are still out" must not be told otherwise.
+        command_only = _is_command_only_validator(v, reg)
+        model = None if command_only else _context_model(ctx)
         if progress_sink is not None:
-            model_suffix = f" (model {ctx.model})" if ctx.model else ""
+            model_suffix = f" (model {model})" if model else ""
             progress_sink(f"    {v.validator_id}: started{model_suffix}")
         with started_lock:
             started_at[v.validator_id] = time.monotonic()
         result = dispatch_fn(v, ctx, reg)
-        return _with_model(result, _context_model(ctx))
+        return _without_model(result) if command_only else _with_model(result, model)
 
     # Acceptance must be able to cite independent execution evidence. Run it
     # after the other post-execute validators have produced their results.
@@ -989,7 +1015,7 @@ def run_validators(
                         severity="blocker",
                         justification=f"Validator error ({type(e).__name__}): {e}",
                         error=True,
-                        model=effective_validator_model(v_obj) if v_obj else None,
+                        model=None if (v_obj and _is_command_only_validator(v_obj, reg)) else effective_validator_model(v_obj) if v_obj else None,
                     )
                 if progress_sink is not None:
                     progress_sink(f"    {vid}: finished")
