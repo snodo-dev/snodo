@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
+from typing import Any, Iterable
 
 from snodo.infrastructure.paths import resolve_project_root
 
@@ -111,3 +111,17 @@ def resolve_explicit_projects(
     if not projects:
         raise ProjectResolutionError("No project directories were specified")
     return projects
+
+
+def add_project(app: Any, path: str | Path) -> Project:
+    """Add *path* to a running dashboard app unless it is already present."""
+    resolved = Path(path).expanduser().resolve()
+    for existing in app.state.projects:
+        try:
+            if Path(existing.path).expanduser().resolve() == resolved:
+                return existing
+        except OSError:
+            continue
+    project = Project(resolved.name, resolved)
+    app.state.projects.append(project)
+    return project
