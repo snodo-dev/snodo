@@ -469,12 +469,15 @@ detail view. All new keys are optional, so a body without them remains valid.
   ids declared by a plan's status or plan file are kept unchanged.
 - The top-level `calls` list holds in-flight model calls
   `{id, role, model, task_ref, started_at}`. `role` is `coder`, `classifier` or
-  `validator:<id>`; `started_at` is ISO UTC. Only calls that are running are
-  listed, newest first, at most 50 entries, and all five keys are required on
-  each entry. At interface 12 and later the key is present on every snapshot,
-  as an empty list when nothing is in flight, so the cloud can clear stale
-  entries. Calls are read only from the in-flight store of running jobs and
-  never carry prompts, messages, log text or paths.
+  `validator:<id>`; `started_at` is ISO UTC. `model` is empty when the call
+  runs a command without a model, such as a quality test command; such an
+  entry belongs to no model and does not count as an in-flight call of any
+  model. Only calls that are running are listed, newest first, at most 50
+  entries, and all five keys are required on each entry. At interface 12 and
+  later the key is present on every snapshot, as an empty list when nothing is
+  in flight, so the cloud can clear stale entries. Calls are read only from the
+  in-flight store of running jobs and never carry prompts, messages, log text
+  or paths.
 
 The join identity is the snapshot's `project_id` together with `plan_name` and
 `task_ref`. No project name or basename key is added, and a name is never used
