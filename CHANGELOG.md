@@ -9,6 +9,10 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- `snodo config set` and `snodo config unset` no longer damage a config that has a section on one line, and leave the file unchanged when an edit would make it unreadable. Fixes #2499.
+- `snodo models --provider-list` shows the configured providers, where each key comes from, and the roles that use them. Fixes #2500.
+- `snodo models --benchmark --workload adr-judge` names the right prompt. Fixes #2504.
+- A check is no longer refused for lacking a tool that it has. Fixes #2501.
 - When a plan's delivery is refused because the combined-work check failed, snodo now prints the command it ran, how it ended and the last lines of output, and says when the check did not reach a verdict. Fixes #2484, #2486.
 - A completed plan whose integration branch still holds undelivered work stays in its queue until the work is delivered. Fixes #2482.
 - Paths named in the spec of a completed task are no longer checked for existence, so a plan can go on after a finished task removed or renamed a file. Fixes #2485.
@@ -22,7 +26,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - The starter tool dotgap reads values over several lines and never prints a piece of one; the starter tool mdtrail no longer reports good links to code lines, HTML anchors, other schemes and paths from the project's top as dead. Fixes #2450, #2452.
 - Six links between the documents that did not work on GitHub are fixed. Fixes #2451, #2453.
 - A validator no longer repeats a call when a free allowance is used up, goes on with the next configured model if there is one, and otherwise shows the provider's message with the renewal time. Fixes #2448, #2449.
-- `snodo start` takes a new person from nothing to a project that is ready, connects their agent, says what to tell it, and opens the dashboard with the work and the house rules. It works with their own key, with a local model that needs no key and with a coder that signs in by itself, and in a cloned project, and carries on where it stopped; no account at snodo is needed. Fixes #2435, #2437, #2438, #2440, #2441, #2442, #2443, #2445, #2446, #2447, #2454, #2455, #2456, #2457, #2458, #2459, #2460, #2461, #2468, #2475, #2476, #2477, #2478, #2479, #2480, #2481, #2492, #2493, #2496.
+- `snodo start` takes a new person from nothing to a project that is ready, connects their agent, says what to tell it, and opens the dashboard with the work and the house rules. When a model does not answer, the guide says why and lets the person choose another one, and after a refused key it asks for another key. It works with their own key, with a local model that needs no key and with a coder that signs in by itself, and in a cloned project, and carries on where it stopped; no account at snodo is needed. Fixes #2435, #2437, #2438, #2440, #2441, #2442, #2443, #2445, #2446, #2447, #2454, #2455, #2456, #2457, #2458, #2459, #2460, #2461, #2468, #2475, #2476, #2477, #2478, #2479, #2480, #2481, #2492, #2493, #2496, #2498, #2502, #2503, #2505.
 - `snodo start` offers free models from NVIDIA or OpenRouter with the person's own free key, or any other own API key, lets the person choose the models, and offers snodo cloud once near the end as an optional step. Fixes #2491, #2494, #2495.
 - A check's message no longer quotes a criterion because of an unrelated number, such as an exit code. Fixes #2467.
 - `snodo install` and the `snodo start` guide leave an agent's config alone when it cannot be read, name it, and connect the other agents, instead of one broken config stopping them all. Fixes #2497.
