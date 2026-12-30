@@ -13,7 +13,7 @@
       "spec_hash": "3d86d106c5d37f8d"
     },
     "2.1_choose_another_model_right_there": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "093f91b846ec3838"
@@ -36,11 +36,12 @@
       "depth": 0,
       "spec_hash": "ea70621206a34722"
     },
-    "1.3_models_provider_list": "completed"
+    "1.3_models_provider_list": "completed",
+    "2.2_the_benchmark_names_its_own_prompt": "completed"
   },
   "integration": {
     "branch": "plan/a-dead-model-has-a-way-on/integration",
-    "base_sha": "5c0087babed5be8ca4cea92334f41fbf2e4ad7db",
+    "base_sha": "a84190eca38aafce8f668c31a5c8a4ec5410f550",
     "base_branch": "main"
   }
 }
