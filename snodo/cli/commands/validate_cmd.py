@@ -53,6 +53,7 @@ def register(app: typer.Typer) -> None:
             return validate_changes(
                 task_spec=task_spec, phase=phase, protocol=protocol, mode=mode,
                 json_output=json, base=base, head=head, change_request=pr,
+                validator=validator, model=model,
             )
         args = SimpleNamespace(
             task_spec=task_spec, phase=phase, protocol=protocol, mode=mode, json=json,
