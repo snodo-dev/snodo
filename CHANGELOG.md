@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.42.0] — 2026-12-30
+
 ### Added
 
 - While somebody has Now open in snodo cloud, running agents appear there within about ten seconds. snodo still only pushes: the fast reports hold the running model calls and recons and nothing else, they stop by themselves, and they need a snodo cloud that speaks interface 15. Fixes #2506, #2507, #2508, #2509, #2511, #2512, #2513.
