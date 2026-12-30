@@ -519,7 +519,7 @@ validators:
 | `criteria` | list[string] | no | Prompts for LLM-backed validators; ignored by non-LLM backends |
 | `constraints` | list[Constraint] | no | Additional predicate constraints |
 | `tooling` | dict | no | Backend tooling configuration (e.g. `test_command` for the quality validator) |
-| `severity_cap` | string | no | Maximum severity this validator can emit. `"warn"` caps blocker to warn — useful for experimental validators. A warning lowered from blocker by this cap is advisory under every disagreement policy; `"blocker"` or absent = full power. |
+| `severity_cap` | string | no | Maximum severity this validator can emit, and whether its blockers can go back to the coder: `"warn"` caps a blocker to an advisory warning; `"blocker"` keeps full power and makes a post-execute blocker recoverable; absent keeps full power and ends the task at the first blocker. See [Severity cap and recovery](#severity-cap-and-recovery). |
 | `scope` | `"task"` or `"wave"` | no | Unit judged (default `"task"`); wave scope is valid only for `pre_execute` |
 | `tools` | list[string] | no | Read-only tool allowlist; empty means no tool access |
 | `check_tool_access` | bool | no | When true, refuse rather than pass criteria requiring a capability outside the validator's declared tools (default `false`) |
@@ -572,7 +572,22 @@ Every validator result carries one of three severities, ordered `pass < warn < b
 |----------|---------|-------------------|
 | `pass` | No issues found | Counts toward policy threshold |
 | `warn` | Advisory concern | A genuine warning withholds approval — it does NOT count toward policy threshold. A warning lowered from blocker by `severity_cap: "warn"` is advisory and does not break unanimity; it is logged when the policy proceeds. |
-| `blocker` | Critical issue | Halts execution unconditionally (INV3) — bypasses all policy thresholds |
+| `blocker` | Critical issue | Overrides every policy threshold unconditionally (INV3). Ends the task at once unless the validator sets `severity_cap: "blocker"`, in which case a post-execute blocker can go back to the coder for recovery. |
+
+### Severity cap and recovery
+
+`severity_cap` has three forms. Each decides what happens to a blocker from
+that validator.
+
+| `severity_cap` | A blocker from this validator becomes | What happens after a blocker |
+|----------------|--------------------------------------|------------------------------|
+| `"warn"` | `warn` | It never halts the task. A warning lowered from a blocker by this cap is advisory under every disagreement policy: it is logged and execution proceeds. A `warn` the validator emits directly is a genuine warning and follows the normal policy rules. |
+| `"blocker"` | `blocker` | In post-execute validation, the blocker is recoverable: a recovery subtask goes back to the coder with the failure, up to `max_recovery_depth` attempts (or the mode's override), within the shared fix-attempt and stall limits. If the work still fails after those attempts, the task ends with `recovery_exhausted`. |
+| absent | `blocker` | The task ends at once with no recovery attempt. |
+
+Validator errors are terminal regardless of the cap: they halt as
+`validator_error` and are not sent back for recovery. Pre-execute blockers halt
+without recovery in every case.
 
 ### A judge is made to decide
 

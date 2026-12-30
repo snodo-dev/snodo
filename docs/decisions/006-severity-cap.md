@@ -17,3 +17,20 @@ status: Accepted
 ## Amendment (2026-12-13)
 
 A warning lowered from blocker by `severity_cap: "warn"` is advisory under every disagreement policy. Under unanimous, it does not break unanimity and is recorded in the proceed log; a genuine warning still withholds approval. Majority behavior is unchanged. A cap is intended to make a validator advisory under every policy, not only to prevent it from halting as a blocker. This aligns with the unanimous-policy clarification in ADR 002. The separately maintained `@snodo/guard` implementation does not yet implement this capped-warning path; ADR 002 records that parity follow-up, which remains outside this documentation change. See issue #1732.
+
+## Amendment (2026-12-30)
+
+The original decision treats no cap and `severity_cap: "blocker"` as the same
+"full power", but after a post-execute blocker they differ. In `_is_recoverable`
+in `packages/snodo-engine/src/snodo/engine/loop.py`, a non-error blocker from a
+validator with no `severity_cap` ends the task at once with no recovery attempt.
+A blocker from a validator with `severity_cap: "blocker"` still overrides the
+disagreement policy (INV3), but it is recoverable: it gets recovery attempts
+back to the coder up to `max_recovery_depth` (or the mode's override), within
+the shared fix-attempt and stall limits, before the task ends with
+`recovery_exhausted` if the work keeps failing. A validator capped at `"warn"`
+never produces a blocker: its blocker is lowered to an advisory warning.
+
+Shipped templates now set `severity_cap: "blocker"` on their `quality` check so
+failed tests go back to the coder. Protocols created from older templates do
+not have that line and keep the immediate-stop behavior until it is added.

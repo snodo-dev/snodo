@@ -117,6 +117,38 @@ verdicts, task specification, and verification record. Keep a valid task
 finding as a task to fix; change the protocol when the recurring mismatch is
 the rule, evidence, scope, or gate itself.
 
+### Add recovery to an older quality check
+
+Shipped templates now set `severity_cap: "blocker"` on their `quality` check so
+failed tests go back to the coder within `max_recovery_depth` instead of ending
+the task at once. A protocol created before that change does not have the line.
+Without it, a test failure is a blocker from a validator with no cap, and the
+task stops at once.
+
+To bring an older project in line, add the line to the validator whose
+`validator_type` is `quality` in `.snodo/protocol.yml`:
+
+```yaml
+validators:
+  - validator_id: "quality"
+    validator_type: "quality"
+    evaluation_phase: "post_execute"
+    severity_cap: "blocker"
+    tooling:
+      test_command: "pytest"
+```
+
+Keep your own `validator_id`, `tooling`, and other fields; only the
+`severity_cap: "blocker"` line is new. Then run `snodo protocol validate` and
+`snodo ready`, and check the next task whose tests fail. `snodo protocol diff`
+shows the missing line as a difference from the template.
+
+Leave the line out when a failing test should stop the task at once for a person
+to review, with no automatic repair attempt. Leave it out as well when the test
+command is an external gate that you do not want the coder to keep retrying. Do
+not use `severity_cap: "warn"` on a quality check unless failed tests should be
+advisory and never stop the task.
+
 ## Survey code boundaries and protocol drift
 
 Use the read-only `survey` MCP tool (or `snodo survey --json`) to compare what
