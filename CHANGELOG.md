@@ -9,6 +9,10 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Finished tasks no longer show as running on the Now page of snodo cloud, and old records are corrected by themselves. Fixes #2528, #2529, #2530, #2531, #2532.
+
 ## [0.42.0] — 2026-12-30
 
 ### Added
