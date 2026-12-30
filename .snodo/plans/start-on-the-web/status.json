@@ -22,11 +22,13 @@
     "3.5_the_first_task_arrives": "completed",
     "4.1_the_routes_are_part_of_the_dashboard": "completed",
     "4.2_the_getting_started_page": "completed",
-    "4.3_docs_for_the_page": "completed"
+    "4.3_docs_for_the_page": "completed",
+    "5.1_start_opens_the_page": "completed",
+    "5.2_one_run_through_the_page": "completed"
   },
   "integration": {
     "branch": "plan/start-on-the-web/integration",
-    "base_sha": "829cc3bfaf0b6da3f27063a48e98fc076338ea93",
+    "base_sha": "2715c934f5ae2fb93ce7e79bf93f375c3ffea8db",
     "base_branch": "main"
   }
 }
