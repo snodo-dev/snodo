@@ -47,6 +47,14 @@ Without `--projects`, use `--root` to scan folders and remember those roots for
 later launches. `--projects` also works with the terminal dashboard; it cannot
 be combined with `--json`.
 
+## Getting started page
+
+When the computer has no project yet, `snodo dashboard --web` opens the Getting started page at `#/start` by itself. With a project it opens on Now instead. You can reach the page later with the **Getting started** link at the end of the navigation, or by opening `#/start`.
+
+The page shows the same six steps as `snodo start` and reads the same facts. You can stop in one and go on in the other. It can create a starter project or remember a folder, write the project's house rules and commit them after you answer the trust question yes, save the chosen model names in the user configuration, connect an agent after you say yes, and start the snodo cloud sign-in. It keeps the chosen project and a few other facts in `start.json` in your Snodo folder. It never accepts an API key; the key is typed in the terminal only.
+
+Like the rest of the dashboard, the page answers only on this computer.
+
 The dashboard has nine views:
 
 - **Now** covers activity in the last 24 hours. Its page head shows how old the

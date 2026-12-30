@@ -33,6 +33,16 @@ Snodo runs on your computer with your own API key, with a free key from NVIDIA o
 5. **Your agent.** Snodo finds the agents installed on this computer: Claude Desktop, Claude Code, Codex / ChatGPT desktop, Cursor, Gemini CLI, and GitHub Copilot in VS Code or the CLI. It lists them and asks whether to connect them. It writes this project's entry into an agent's configuration only after you say yes. If you say no, nothing changes, and `snodo install` connects one later. Start each connected agent again so it reads the new entry. Snodo then shows the words to say to your agent: read the snodo guide (call the `guide` tool), then dispatch a task with snodo. A starter has its first task ready. For your own project, replace `<what you want>` with your task.
 6. **Watch it work.** Before the dashboard starts, Snodo offers snodo cloud once, as an optional step: it can create a free account and follow your runs at https://app.snodo.dev/. When connected, records of your tasks and checks are sent, and your code is not sent except where an answer quotes it. Enter means no, and Snodo does not ask again; signing in works with GitHub or Google, and on a machine without a browser it shows a link and asks for a pasted code. Snodo starts the local dashboard for this project alone and shows where to open it. It names two places in the dashboard: the Now page for the work, as it happens, and the Protocol page for the house rules: each check, and what it does to a task. The dashboard runs until Ctrl-C. Your agent's tasks keep running if you stop the dashboard.
 
+## The same steps in the browser
+
+You can also do the six steps in the local dashboard. Run:
+
+```sh
+snodo dashboard --web
+```
+
+Open the Getting started page at `#/start`. It shows the same six steps and reads the same facts. You can stop in the terminal and go on in the browser, or stop in the browser and go on in the terminal. An API key is typed in the terminal only. See the [web dashboard](web-dashboard.md) for the page.
+
 ## Starter projects
 
 Snodo ships with two starter projects. They are small open source tools, and they are yours to keep. Creating one copies it into a new folder and makes its first commit. Nothing is downloaded.
