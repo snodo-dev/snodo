@@ -16,6 +16,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - A model call that fails, for example with too many requests, now ends in the live view and appears in the usage records as failed. Fixes #2510.
+- In a large project the coder now starts right after the checks, where minutes went by before. Fixes #2514.
+- A working coder shows as running in the live view of snodo cloud. Fixes #2515, #2516.
 
 ## [0.41.5] — 2026-12-29
 
