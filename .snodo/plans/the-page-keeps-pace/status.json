@@ -1,0 +1,18 @@
+{
+  "tasks": {
+    "1.1_the_page_knows_what_was_chosen": "completed",
+    "1.2_a_finished_step_stays_until_read": "completed",
+    "1.3_the_page_looks_like_the_design": "completed",
+    "2.1_a_new_key_is_used_by_itself": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "659c9782cf2b01e0"
+    }
+  },
+  "integration": {
+    "branch": "plan/the-page-keeps-pace/integration",
+    "base_sha": "4c9d2b2bf8180277ac58e456739920b41a9369aa",
+    "base_branch": "main"
+  }
+}

@@ -1,0 +1,26 @@
+intent: The getting-started page keeps pace with a new person; it uses the key they
+  just added, shows each result before it moves on, and looks like the approved design.
+intent_ref: int_8b2f83
+name: the-page-keeps-pace
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_the_page_knows_what_was_chosen
+  - 1.2_a_finished_step_stays_until_read
+  - 1.3_the_page_looks_like_the_design
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_a_new_key_is_used_by_itself
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_models_that_do_not_answer
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_changelog
