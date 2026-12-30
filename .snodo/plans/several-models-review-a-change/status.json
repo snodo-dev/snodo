@@ -13,11 +13,12 @@
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "27a7a0c07a340c41"
-    }
+    },
+    "6.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/several-models-review-a-change/integration",
-    "base_sha": "11910d47fe30eaec6df9a5b83fd3311fed91af71",
+    "base_sha": "b51b16de24bae738aa358ad9e1f28fb98f459619",
     "base_branch": "main"
   }
 }
