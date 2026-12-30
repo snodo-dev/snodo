@@ -256,3 +256,28 @@ def test_change_text_says_finished_change_for_ref_range(tmp_path, capsys):
     assert "merged" in spec
     assert "No code will be written" in spec
     assert "task text" in spec
+
+
+def test_missing_commit_error_names_full_history_and_fetch_depth(tmp_path, capsys):
+    base, _ = _project(tmp_path)
+    with patch("snodo.infrastructure.paths.resolve_project_root", return_value=str(tmp_path)):
+        result = validate_changes(
+            task_spec="", phase="pre_execute", protocol=".snodo/protocol.yml",
+            mode=None, json_output=True, base=base, head="missing-commit", change_request=None,
+        )
+    payload = json.loads(capsys.readouterr().out)
+    assert result != 0
+    assert "full history" in payload["error"]
+    assert "fetch-depth: 0" in payload["error"]
+
+
+def test_empty_change_is_an_error_in_validate(tmp_path, capsys):
+    base, _ = _project(tmp_path)
+    with patch("snodo.infrastructure.paths.resolve_project_root", return_value=str(tmp_path)):
+        result = validate_changes(
+            task_spec="", phase="pre_execute", protocol=".snodo/protocol.yml",
+            mode=None, json_output=True, base=base, head=base, change_request=None,
+        )
+    payload = json.loads(capsys.readouterr().out)
+    assert result != 0
+    assert "No changes found between" in payload["error"]

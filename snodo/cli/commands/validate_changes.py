@@ -11,6 +11,7 @@ def validate_changes(
     validator=None, model=None,
 ):
     """Resolve changed content, then pass it through the existing validate path."""
+    from snodo.change_source import read_change
     from snodo.cli.commands.validate_cmd import validate_command
     from snodo.infrastructure.paths import resolve_project_root
     from snodo.cli.json_output import emit_error, EXIT_INTERNAL_ERROR
@@ -26,23 +27,18 @@ def validate_changes(
             protocol_obj = load_protocol(Path(root) / protocol)
             if protocol_obj is None:
                 raise ValueError("Could not load protocol")
-            from snodo.providers.registry import detect_provider
-            provider = detect_provider(root, protocol_obj.metadata)
-            base, head = provider.resolve_change_request_refs(str(change_request))
-        if not base:
-            raise ValueError("A base/head ref range or --pr is required")
-        from git import Repo
-        repository = Repo(root)
-        try:
-            base_commit = repository.commit(base).hexsha
-            head_commit = repository.commit(head).hexsha
-            diff = repository.git.diff(
-                "--no-ext-diff", "--no-renames", f"{base_commit}...{head_commit}", "--",
+            change = read_change(
+                root,
+                change_request=change_request,
+                protocol_metadata=protocol_obj.metadata,
             )
-        finally:
-            repository.close()
-        if not diff.strip():
-            raise ValueError(f"No changes found between {base} and {head}")
+        else:
+            if not base:
+                raise ValueError("A base/head ref range or --pr is required")
+            change = read_change(root, base=base, head=head)
+        base = change.base_ref or change.base_commit
+        head = change.head_ref or change.head_commit
+        diff = change.diff
     except Exception as exc:  # noqa: BLE001
         return emit_error("validate", str(exc), EXIT_INTERNAL_ERROR)
 
