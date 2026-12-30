@@ -26,6 +26,8 @@ from snodo.start.models_step import (
 from snodo.start.steps import STEP_TITLES, Step
 from snodo.start.starters import get_starter
 
+_REAL_CHECK_MODELS = models_step.check_models
+
 
 def make_git_repo(path: Path) -> Path:
     path.mkdir(parents=True, exist_ok=True)
@@ -978,3 +980,305 @@ def test_cloud_offer_is_in_watch_step_not_numbered_and_dashboard_starts(
     assert "Connect this computer now? [y/N]: " not in flow.prompts
     assert "snodo cloud is optional: `snodo cloud login`" in second_out
     assert len(flow.serve_calls) == 2
+
+def _write_start_config(flow, data):
+    import yaml
+
+    flow.home.mkdir(parents=True, exist_ok=True)
+    (flow.home / "config.yml").write_text(
+        yaml.safe_dump(data, sort_keys=False), encoding="utf-8",
+    )
+    return flow.home / "config.yml"
+
+
+def _finish_steps_after_models(flow, monkeypatch, tmp_path):
+    from snodo.config import ConfigManager
+    from snodo.start.memory import config_fingerprint, load_start
+
+    flow.model_access_done = True
+    flow.project_path.mkdir(parents=True, exist_ok=True)
+    flow.preselect_project("dotgap")
+    flow.house_rules_done = True
+    flow.your_agent_done = True
+    flow.watch_done = True
+    monkeypatch.setattr(models_step, "check_models", _REAL_CHECK_MODELS)
+    monkeypatch.setattr("snodo.infrastructure.paths.resolve_project_root", lambda: str(tmp_path))
+    monkeypatch.setattr(
+        "snodo.model_selection_config.resolve_model_selection",
+        lambda root: (None, None),
+    )
+    monkeypatch.setattr(
+        ConfigManager,
+        "_provider_for_model",
+        staticmethod(lambda model: model.split("/", 1)[0]),
+    )
+    monkeypatch.setattr(ConfigManager, "provider_uses_oauth", lambda self, provider: False)
+    monkeypatch.setattr(
+        ConfigManager,
+        "resolve_litellm_model",
+        staticmethod(lambda model: model),
+    )
+    monkeypatch.setattr(ConfigManager, "get_key_for_model", lambda self, model: None)
+    monkeypatch.setattr("snodo.coders.availability.check_coder_available", lambda name: None)
+    original_read_steps = flow.read_steps
+
+    def read_steps(home=None):
+        steps = original_read_steps(home)
+        memory = load_start()
+        if memory.models_checked_at and memory.models_fingerprint == config_fingerprint():
+            return [
+                replace(
+                    step,
+                    done=True,
+                    fact="writes the code: openai/good; checks the work: openai/good",
+                    missing=(),
+                    commands=(),
+                )
+                if step.id == "models"
+                else step
+                for step in steps
+            ]
+        return steps
+
+    monkeypatch.setattr(steps_module, "read_steps", read_steps)
+
+
+def _install_fake_canary(flow, monkeypatch, *, dead=("openai/dead",), good=("openai/good",)):
+    from snodo.cli.commands import models_cmd
+
+    calls: list[tuple[str, str]] = []
+
+    def canary(model, completion_fn=None, role="validator"):
+        calls.append((role, model))
+        if model in dead or "dead" in model:
+            raise RuntimeError(
+                "turn 1 failed: litellm.PermissionDeniedError: OpenAIException - "
+                "The subscription for this API key's workspace has ended."
+            )
+        if model in good or "good" in model or "fresh" in model:
+            return None
+        raise RuntimeError("turn 1 failed: provider said no")
+
+    monkeypatch.setattr(models_cmd, "_run_canary_call", canary)
+    return calls
+
+
+def _dead_checking_roles_config(flow):
+    return _write_start_config(
+        flow,
+        {
+            "model": "openai/good",
+            "providers": {"openai": {"api_key": "sk-good-key-1234567890"}},
+            "llm": {
+                "coder": {"model": "openai/good"},
+                "validator": {"model": "openai/dead"},
+                "classifier": {"model": "openai/dead"},
+            },
+        },
+    )
+
+
+def test_dead_checking_models_are_replaced_together_with_enter(flow, monkeypatch, tmp_path, capsys):
+    _finish_steps_after_models(flow, monkeypatch, tmp_path)
+    config_file = _dead_checking_roles_config(flow)
+    calls = _install_fake_canary(flow, monkeypatch)
+    choices = (
+        ModelChoice(
+            id="openai/new",
+            model="openai/new",
+            name="New",
+            provider="openai",
+            tools=True,
+        ),
+    )
+    monkeypatch.setattr(
+        models_step, "configured_model_choices", lambda home=None: choices,
+    )
+    flow.inputs = [""]
+
+    assert start_cmd.start_command() == 0
+    out = capsys.readouterr().out
+    lines = out.splitlines()
+
+    assert flow.prompts.count("Model that checks and sorts the work [openai/good]: ") == 1
+    assert any(
+        "openai/dead" in line and "openai/good" in line and "->" in line
+        for line in lines
+    )
+    assert str(config_file) in out
+    assert "snodo config validate" not in out
+    assert "snodo models --check" not in out
+    config = __import__("yaml").safe_load(config_file.read_text(encoding="utf-8"))
+    assert config["llm"]["coder"]["model"] == "openai/good"
+    assert config["llm"]["validator"]["model"] == "openai/good"
+    assert config["llm"]["classifier"]["model"] == "openai/good"
+    recheck_roles = {role for role, model in calls[4:] if model == "openai/good"}
+    assert "coder" not in recheck_roles
+    assert {"validator", "classifier"} <= recheck_roles
+
+
+def test_dead_model_can_be_replaced_with_a_typed_name(flow, monkeypatch, tmp_path, capsys):
+    _finish_steps_after_models(flow, monkeypatch, tmp_path)
+    config_file = _dead_checking_roles_config(flow)
+    calls = _install_fake_canary(flow, monkeypatch)
+    monkeypatch.setattr(
+        models_step, "configured_model_choices", lambda home=None: (),
+    )
+    flow.inputs = ["custom/fresh"]
+
+    assert start_cmd.start_command() == 0
+    out = capsys.readouterr().out
+    config = __import__("yaml").safe_load(config_file.read_text(encoding="utf-8"))
+
+    assert config["llm"]["validator"]["model"] == "custom/fresh"
+    assert config["llm"]["classifier"]["model"] == "custom/fresh"
+    assert any(
+        "openai/dead" in line and "custom/fresh" in line and "->" in line
+        for line in out.splitlines()
+    )
+    assert any(model == "custom/fresh" for _role, model in calls)
+
+
+def test_no_model_answers_offers_the_first_step_again(flow, monkeypatch, tmp_path, capsys):
+    from snodo.cli.commands import start_model_access
+
+    _finish_steps_after_models(flow, monkeypatch, tmp_path)
+    config_file = _write_start_config(
+        flow,
+        {
+            "model": "openai/dead",
+            "providers": {"openai": {"api_key": "sk-dead-key-1234567890"}},
+            "llm": {
+                "coder": {"model": "openai/dead"},
+                "validator": {"model": "openai/dead"},
+                "classifier": {"model": "openai/dead"},
+                "recon": {"models": ["openai/dead"]},
+            },
+        },
+    )
+    before = config_file.read_bytes()
+    _install_fake_canary(flow, monkeypatch)
+    first_step_calls = []
+
+    def fake_free_models_flow(screen, *, ask, read_secret):
+        first_step_calls.append("free")
+        return False
+
+    monkeypatch.setattr(
+        start_model_access, "free_models_flow", fake_free_models_flow,
+    )
+    flow.inputs = [""]
+
+    assert start_cmd.start_command() == 1
+    out = capsys.readouterr().out
+
+    assert first_step_calls == ["free"]
+    assert "No model answered. Set up model access again." in out
+    assert "1. Free models, with your own free key from NVIDIA or OpenRouter" in out
+    assert "2. My own API key for another provider" in out
+    assert "snodo models --check" in out
+    assert config_file.read_bytes() == before
+
+
+def test_ctrl_c_at_the_model_question_changes_nothing(flow, monkeypatch, tmp_path, capsys):
+    _finish_steps_after_models(flow, monkeypatch, tmp_path)
+    config_file = _dead_checking_roles_config(flow)
+    before = config_file.read_bytes()
+    _install_fake_canary(flow, monkeypatch)
+    monkeypatch.setattr(
+        models_step, "configured_model_choices", lambda home=None: (),
+    )
+
+    def interrupt(prompt=""):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("builtins.input", interrupt)
+
+    assert start_cmd.start_command() == 1
+    out = capsys.readouterr().out
+
+    assert config_file.read_bytes() == before
+    assert "No model was changed." in out
+    assert "snodo models --check" in out
+
+
+def test_empty_answer_without_a_default_changes_nothing(flow, monkeypatch, tmp_path, capsys):
+    _finish_steps_after_models(flow, monkeypatch, tmp_path)
+    config_file = _write_start_config(
+        flow,
+        {
+            "model": "openai/good",
+            "providers": {"openai": {"api_key": "sk-good-key-1234567890"}},
+            "llm": {
+                "coder": {"model": "openai/dead"},
+                "validator": {"model": "openai/dead"},
+                "classifier": {"model": "openai/good"},
+                "recon": {"models": ["openai/dead"]},
+            },
+        },
+    )
+    before = config_file.read_bytes()
+    from snodo.cli.commands import models_cmd
+
+    def canary(model, completion_fn=None, role="validator"):
+        if "dead" in model or role == "coder":
+            raise RuntimeError("provider said no")
+        return None
+
+    monkeypatch.setattr(models_cmd, "_run_canary_call", canary)
+    monkeypatch.setattr(
+        models_step, "configured_model_choices", lambda home=None: (),
+    )
+    monkeypatch.setattr(models_step, "_supports_tools", lambda model: False)
+    flow.inputs = [""]
+
+    assert start_cmd.start_command() == 1
+    out = capsys.readouterr().out
+
+    assert config_file.read_bytes() == before
+    assert "Model that writes the code: " in flow.prompts
+    assert "No model was changed." in out
+    assert "snodo models --check" in out
+
+
+def test_invalid_config_shows_finding_and_writes_nothing(flow, monkeypatch, tmp_path, capsys):
+    _finish_steps_after_models(flow, monkeypatch, tmp_path)
+    config_file = _write_start_config(
+        flow,
+        {
+            "model": "openai/good",
+            "unexpected": True,
+            "providers": {"openai": {"api_key": "sk-good-key-1234567890"}},
+            "llm": {
+                "coder": {"model": "openai/good"},
+                "validator": {"model": "openai/dead"},
+                "classifier": {"model": "openai/dead"},
+            },
+        },
+    )
+    before = config_file.read_bytes()
+    flow.inputs = []
+
+    assert start_cmd.start_command() == 1
+    out = capsys.readouterr().out
+
+    assert flow.prompts == []
+    assert config_file.read_bytes() == before
+    assert "The config is not valid." in out
+    assert "unexpected" in out
+    assert "Unknown configuration key." in out
+
+
+def test_json_with_dead_models_asks_nothing_and_changes_nothing(flow, monkeypatch, tmp_path, capsys):
+    config_file = _dead_checking_roles_config(flow)
+    before = config_file.read_bytes()
+    flow.model_access_done = True
+    flow.inputs = []
+
+    assert start_cmd.start_command(json_output=True) == 0
+    out = capsys.readouterr().out
+    payload = json.loads(out)
+
+    assert payload["schema"] == "snodo.start.v1"
+    assert flow.prompts == []
+    assert config_file.read_bytes() == before

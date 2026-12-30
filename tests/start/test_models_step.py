@@ -1108,3 +1108,125 @@ def test_sign_in_keyboard_interrupt_at_question_is_cancelled(
         assert oauth.access_token not in text
         assert oauth.refresh_token not in text
     assert capsys.readouterr() == ("", "")
+
+def test_configured_model_choices_lists_configured_provider_models(env, monkeypatch):
+    write_config(
+        env,
+        {
+            "providers": {"openai": {"api_key": "sk-choice-1234567890"}},
+        },
+    )
+    monkeypatch.setattr(
+        models_step,
+        "discover_models",
+        lambda providers, force_refresh=False: [
+            ModelInfo(
+                provider="openai",
+                id="good",
+                full_string="openai/good",
+                display_name="Good",
+                context_window=128000,
+            ),
+        ],
+    )
+    monkeypatch.setattr(models_step, "_supports_tools", lambda model: True)
+
+    choices = models_step.configured_model_choices()
+
+    assert [choice.model for choice in choices] == ["openai/good"]
+    assert choices[0].tools is True
+
+
+def test_set_role_models_changes_only_the_chosen_roles(env):
+    write_config(
+        env,
+        {
+            "providers": {"openai": {"api_key": "sk-set-role-1234567890"}},
+            "llm": {
+                "coder": {"model": "openai/good"},
+                "validator": {
+                    "model": "openai/dead",
+                    "models": ["openai/dead", "openai/other"],
+                },
+                "classifier": {"model": "openai/dead"},
+            },
+        },
+    )
+
+    result = models_step.set_role_models(
+        {"validator": "openai/new", "classifier": "openai/new"},
+    )
+
+    assert result.ok is True
+    assert result.changes == (
+        ("validator", "openai/dead", "openai/new"),
+        ("classifier", "openai/dead", "openai/new"),
+    )
+    assert result.config_path == str(env / "config.yml")
+    config = read_config(env)
+    assert config["llm"]["coder"]["model"] == "openai/good"
+    assert config["llm"]["validator"]["model"] == "openai/new"
+    assert config["llm"]["validator"]["models"] == ["openai/dead", "openai/other"]
+    assert config["llm"]["classifier"]["model"] == "openai/new"
+
+
+def test_set_role_models_writes_nothing_when_config_is_invalid(env):
+    write_config(
+        env,
+        {
+            "unexpected": True,
+            "llm": {"validator": {"model": "openai/dead"}},
+        },
+    )
+    before = (env / "config.yml").read_bytes()
+
+    result = models_step.set_role_models({"validator": "openai/new"})
+
+    assert result.ok is False
+    assert result.findings
+    assert "unexpected" in result.message
+    assert (env / "config.yml").read_bytes() == before
+
+
+def test_check_models_with_roles_checks_only_those_roles(
+    env, monkeypatch, tmp_path, capsys,
+):
+    _isolate_check(monkeypatch, tmp_path)
+    write_config(
+        env,
+        {
+            "model": "openai/good",
+            "providers": {"openai": {"api_key": "sk-good-key-1234567890"}},
+        },
+    )
+    asked = []
+
+    def canary(model, role="validator", completion_fn=None):
+        asked.append((role, model))
+        return None
+
+    result = check_models(
+        configured_models=lambda: [
+            ("coder", "openai/good"),
+            ("validator", "openai/new"),
+            ("classifier", "openai/new"),
+        ],
+        canary_call=canary,
+        roles=("validator",),
+    )
+
+    assert result.ok is True
+    assert [role.role for role in result.roles] == ["validator"]
+    assert asked == [("validator", "openai/new")]
+    assert load_start().models_checked_at is None
+    assert capsys.readouterr() == ("", "")
+
+
+def test_remember_models_check_remembers_current_config(env):
+    write_config(env, {"providers": {}})
+
+    assert models_step.remember_models_check() is True
+
+    memory = load_start()
+    assert isinstance(memory.models_checked_at, float)
+    assert memory.models_fingerprint == config_fingerprint()

@@ -21,9 +21,9 @@ from typing import Any
 
 import typer
 
-from snodo.cli.commands import start_handover, start_model_access
+from snodo.cli.commands import start_handover, start_model_access, start_models
 from snodo.cli.json_output import emit_json, schema_name
-from snodo.start import free_models, memory, models_step, project_step, starters
+from snodo.start import free_models, memory, project_step, starters
 from snodo.start import steps as steps_module
 
 INTRO = "snodo runs on this computer. You do not need snodo cloud to use it."
@@ -386,37 +386,13 @@ def _handle_model_access(screen: _Screen, step: Any, context: dict[str, Any]) ->
 
 
 def _role_label(role: str) -> str:
-    return {
-        "coder": "writes the code",
-        "validator": "checks the work",
-        "classifier": "sorts the work",
-        "recon": "looks around the code",
-    }.get(role, role or "model")
+    return start_models.role_label(role)
 
 
 def _handle_models(screen: _Screen, step: Any, context: dict[str, Any]) -> None:
-    try:
-        result = models_step.check_models()
-    except Exception as error:
-        screen.print(f"The model check could not run: {error}")
-        return
-    roles = tuple(result.roles or ())
-    for role in roles:
-        role_name = str(role.role or "")
-        label = _role_label(role_name)
-        model = str(role.model or "")
-        answered = role.answered
-        sentence = str(role.sentence or "")
-        if answered is True:
-            screen.print(f"✓ {label}   {model}   answered")
-        else:
-            detail = sentence or "did not answer"
-            if role_name and detail.startswith(f"{role_name} "):
-                detail = label + detail[len(role_name) :]
-            screen.print(f"! {label}   {model}")
-            screen.print(f"    {detail}")
-    if not roles and result.ok:
-        screen.print("  No configured models needed checking.")
+    start_models.handle_models(
+        screen, ask=_ask, read_secret=_read_secret,
+    )
 
 
 # ---------------------------------------------------------------------------
