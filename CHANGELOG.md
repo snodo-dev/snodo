@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.43.0] — 2026-12-30
+
 ### Added
 
 - The six getting-started steps can be done in the browser too, with `snodo start --web`; a person can change between terminal and browser at any step, and an API key is typed in the terminal only. After a key is added in the terminal, the page finds a working model by itself. Fixes #2533, #2534, #2535, #2537, #2538, #2539, #2540, #2541, #2542, #2543, #2544, #2545, #2546, #2547, #2548, #2549, #2550, #2551, #2552, #2553, #2554, #2555, #2556, #2557, #2558, #2559, #2566.
