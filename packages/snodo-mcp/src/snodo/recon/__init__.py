@@ -21,6 +21,7 @@ from typing import Optional
 
 from pydantic import BaseModel
 from snodo.coders.tool_result_text import model_tool_result_text
+from snodo.recon.announcement import is_answer_announcement
 
 RECON_DEFAULT_MAX_TOOL_TURNS = 40
 RECON_DEFAULT_MAX_TOKENS = 16000
@@ -675,9 +676,9 @@ def call_agent(
                 trace["ended"] = f"truncated:{finish}"
         return str(answer or ""), finish
 
-    def _retry_forced_answer(response):
+    def _retry_forced_answer(response, retry: bool = True):
         answer, finish = _forced_answer(response)
-        if answer.strip():
+        if answer.strip() or not retry:
             return answer, finish
         messages.append({"role": "user", "content": (
             "Your previous final response did not contain a usable answer. "
@@ -773,6 +774,29 @@ def call_agent(
             # concluding: its text is the answer. Prose on a
             # tool-calling turn is narration between reads, never
             # the answer, so it is not accumulated here (Fixes #299).
+            if (
+                not truncated and turns_used > 0
+                and is_answer_announcement(text)
+            ):
+                messages.append({"role": "assistant", "content": text})
+                messages.append({"role": "user", "content": _ANSWER_ONLY_INSTRUCTION})
+                trace["ended"] = "prose"
+                try:
+                    forced = _complete(with_read_tools=False, force_answer=True)
+                except Exception as e:
+                    _notify_recon_observer(observer, model, agent_label, "failure", {"error": str(e)})
+                    usage_records.append(_usage_record("failed"))
+                    return ReconResult(
+                        agent=agent_label, model=model, result="", error=str(e),
+                        usage=usage_records, trace=trace,
+                    )
+                _record_response(forced)
+                final_answer, finish_reason = _retry_forced_answer(forced, retry=False)
+                if is_answer_announcement(final_answer):
+                    final_answer = ""
+                if not final_answer.strip() and not str(trace["ended"]).startswith("truncated:"):
+                    trace["ended"] = "announced_without_answer"
+                break
             final_answer = text
             if text.strip():
                 earlier_prose.append(text.strip())
@@ -905,7 +929,12 @@ def call_agent(
             error=(
                 f"Model returned tool calls instead of an answer after {trace['turns_used']} turns."
                 if trace["ended"] == "truncated:tool_calls"
-                else f"Final answer unavailable; run ended with {trace['ended']}."
+                else (
+                    "Final answer unavailable; the agent announced an answer and gave none "
+                    f"(run ended with {trace['ended']})."
+                    if trace["ended"] == "announced_without_answer"
+                    else f"Final answer unavailable; run ended with {trace['ended']}."
+                )
             ),
             served_model=served_model,
             usage=[_usage_record("failed")],
