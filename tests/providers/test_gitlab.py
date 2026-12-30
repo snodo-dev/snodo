@@ -97,11 +97,26 @@ def test_comment_approval_changes_and_merge(provider):
 def test_discussion_returns_contract_json(provider):
     mr = provider._mock_project.mergerequests.get.return_value
     mr.title = "Change"
+    mr.description = "Adds the new flow"
     mr.discussions.list.return_value = [MagicMock(attributes={"notes": [
         {"author": {"username": "alice"}, "body": "hello", "system": False},
     ]})]
     payload = json.loads(provider.read_change_request_discussion("42"))
-    assert payload == {"title": "Change", "comments": [{"author": "alice", "body": "hello"}], "reviews": []}
+    assert payload == {
+        "title": "Change",
+        "description": "Adds the new flow",
+        "comments": [{"author": "alice", "body": "hello"}],
+        "reviews": [],
+    }
+
+
+def test_discussion_returns_empty_description(provider):
+    mr = provider._mock_project.mergerequests.get.return_value
+    mr.title = "Change"
+    mr.description = None
+    mr.discussions.list.return_value = []
+    payload = json.loads(provider.read_change_request_discussion("42"))
+    assert payload["description"] == ""
 
 
 def test_missing_token_names_environment_variable(tmp_path):

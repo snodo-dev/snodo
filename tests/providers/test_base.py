@@ -20,6 +20,11 @@ class TestCodeHostProviderABC:
         err = ProviderError("test error")
         assert str(err) == "test error"
 
+    def test_discussion_contract_names_optional_description(self):
+        doc = CodeHostProvider.read_change_request_discussion.__doc__ or ""
+        assert "description" in doc
+        assert "may leave out" in doc
+
     def test_concrete_implementation(self):
         """A concrete provider implementing all methods can be instantiated."""
 

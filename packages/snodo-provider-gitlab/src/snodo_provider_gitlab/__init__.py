@@ -127,7 +127,7 @@ class GitLabProvider(CodeHostProvider):
                         continue
                     comments.append({"author": (note.get("author") or {}).get("username", ""),
                                      "body": note.get("body", "")})
-            return json.dumps({"title": mr.title, "comments": comments, "reviews": []})
+            return json.dumps({"title": mr.title, "description": mr.description or "", "comments": comments, "reviews": []})
         except Exception as exc:
             raise ProviderError(f"Failed to read merge request discussion: {exc}") from exc
 

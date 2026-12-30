@@ -161,6 +161,7 @@ class GitHubProvider(CodeHostProvider):
             pr = self._repo.get_pull(int(change_request_id))
             return json.dumps({
                 "title": pr.title,
+                "description": pr.body or "",
                 "comments": [{"author": c.user.login, "body": c.body or ""} for c in pr.get_issue_comments()],
                 "reviews": [{"author": r.user.login, "body": r.body or "", "state": r.state}
                             for r in pr.get_reviews()],

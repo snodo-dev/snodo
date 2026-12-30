@@ -68,7 +68,11 @@ class CodeHostProvider(ABC):
 
     @abstractmethod
     def read_change_request_discussion(self, change_request_id: str) -> str:
-        """Return JSON with title and comments/reviews using neutral author strings."""
+        """Return JSON with title, description, and comments/reviews using neutral author strings.
+
+        The description key holds the author's text for the change request, or an empty
+        string. Providers from outside this repository may leave out the description key.
+        """
 
     # Compatibility for existing integrations. These wrappers intentionally accept
     # integer identifiers and delegate to the new opaque-string interface.

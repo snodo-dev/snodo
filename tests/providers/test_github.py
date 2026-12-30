@@ -316,6 +316,7 @@ class TestReadPrComments:
     def test_read_comments_success(self, github_provider):
         mock_pr = MagicMock()
         mock_pr.title = "Fix bug"
+        mock_pr.body = "Fixes the login flow"
 
         comment1 = MagicMock()
         comment1.user.login = "alice"
@@ -334,6 +335,7 @@ class TestReadPrComments:
         data = json.loads(result)
 
         assert data["title"] == "Fix bug"
+        assert data["description"] == "Fixes the login flow"
         assert len(data["comments"]) == 1
         assert data["comments"][0]["author"] == "alice"
         assert data["comments"][0]["body"] == "Looks good"
@@ -345,3 +347,15 @@ class TestReadPrComments:
 
         with pytest.raises(ProviderError, match="Failed to read PR comments"):
             github_provider.read_pr_comments(999)
+
+    def test_read_comments_empty_description(self, github_provider):
+        mock_pr = MagicMock()
+        mock_pr.title = "Fix bug"
+        mock_pr.body = None
+        mock_pr.get_issue_comments.return_value = []
+        mock_pr.get_reviews.return_value = []
+        github_provider._mock_repo.get_pull.return_value = mock_pr
+
+        data = json.loads(github_provider.read_pr_comments(42))
+
+        assert data["description"] == ""
