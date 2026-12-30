@@ -40,26 +40,31 @@ PROBE_TIMEOUT_SECONDS = _DEFAULT_PROBE_TIMEOUT
 
 
 class _CatalogWarningFilter(logging.Filter):
-    """Keep the models.dev catalog fetch warning off the first-step screen."""
+    """Keep warnings about model lists that cannot be fetched off the screen."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         try:
             message = record.getMessage()
         except Exception:
             message = str(record.msg)
-        return "models.dev" not in message
+        return "models.dev" not in message and "model discovery failed" not in message
 
 
 @contextmanager
 def _quiet_catalog_log():
-    """Hide the public catalog fetch warning while the first step is shown."""
-    logger = logging.getLogger("snodo.infrastructure.model_catalog")
+    """Hide warnings about model lists while the guide asks for a model."""
+    loggers = [
+        logging.getLogger("snodo.infrastructure.model_catalog"),
+        logging.getLogger("snodo.infrastructure.model_discovery"),
+    ]
     catalog_filter = _CatalogWarningFilter()
-    logger.addFilter(catalog_filter)
+    for logger in loggers:
+        logger.addFilter(catalog_filter)
     try:
         yield
     finally:
-        logger.removeFilter(catalog_filter)
+        for logger in loggers:
+            logger.removeFilter(catalog_filter)
 
 
 _PROBE_TOOL = {

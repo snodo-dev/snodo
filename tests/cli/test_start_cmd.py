@@ -6,6 +6,7 @@ terminal flow itself: questions, marks, continuation, and every exit path.
 
 from __future__ import annotations
 
+import logging
 import json
 import subprocess
 from dataclasses import replace
@@ -1115,6 +1116,35 @@ def test_dead_checking_models_are_replaced_together_with_enter(flow, monkeypatch
     recheck_roles = {role for role, model in calls[4:] if model == "openai/good"}
     assert "coder" not in recheck_roles
     assert {"validator", "classifier"} <= recheck_roles
+
+
+def test_the_answering_model_is_also_in_the_provider_list(flow, monkeypatch, tmp_path, capsys):
+    _finish_steps_after_models(flow, monkeypatch, tmp_path)
+    config_file = _dead_checking_roles_config(flow)
+    _install_fake_canary(flow, monkeypatch)
+
+    def listed(home=None):
+        logging.getLogger("snodo.infrastructure.model_discovery").warning(
+            "gone model discovery failed: refused"
+        )
+        return tuple(
+            ModelChoice(id=name, model=name, name=name, provider="openai", tools=tools)
+            for name, tools in (("openai/good", False), ("openai/new", True))
+        )
+
+    monkeypatch.setattr(models_step, "configured_model_choices", listed)
+    flow.inputs = [""]
+
+    assert start_cmd.start_command() == 0
+    captured = capsys.readouterr()
+
+    assert "    1. openai/good  (answered)" in captured.out.splitlines()
+    assert captured.out.count("1. openai/good") == 1
+    assert "(openai/dead) did not answer" not in captured.out
+    assert "discovery failed" not in captured.out + captured.err
+    config = __import__("yaml").safe_load(config_file.read_text(encoding="utf-8"))
+    assert config["llm"]["validator"]["model"] == "openai/good"
+    assert config["llm"]["classifier"]["model"] == "openai/good"
 
 
 def test_dead_model_can_be_replaced_with_a_typed_name(flow, monkeypatch, tmp_path, capsys):

@@ -54,16 +54,16 @@ class _Candidate:
 
 
 def _candidate(choice: Any, **extra: Any) -> _Candidate:
-    return _Candidate(
-        id=str(getattr(choice, "id", "") or ""),
-        model=str(getattr(choice, "model", "") or getattr(choice, "id", "") or ""),
-        name=str(getattr(choice, "name", "") or ""),
-        provider=str(getattr(choice, "provider", "") or ""),
-        tools=bool(getattr(choice, "tools", False)),
-        free=bool(getattr(choice, "free", False)),
-        context_window=getattr(choice, "context_window", 0) or 0,
-        **extra,
-    )
+    fields: dict[str, Any] = {
+        "id": str(getattr(choice, "id", "") or ""),
+        "model": str(getattr(choice, "model", "") or getattr(choice, "id", "") or ""),
+        "name": str(getattr(choice, "name", "") or ""),
+        "provider": str(getattr(choice, "provider", "") or ""),
+        "tools": bool(getattr(choice, "tools", False)),
+        "free": bool(getattr(choice, "free", False)),
+        "context_window": getattr(choice, "context_window", 0) or 0,
+    }
+    return _Candidate(**{**fields, **extra})
 
 
 def _find_choice(choices: Any, model: str) -> Any | None:
@@ -272,8 +272,11 @@ def _print_result(screen: Any, result: Any) -> None:
             detail = sentence or "did not answer"
             if role_name and detail.startswith(f"{role_name} "):
                 detail = label + detail[len(role_name) :]
+            # The line above names the role and the model, so a known reason
+            # stands on its own.
+            reason = detail.removesuffix(f"{label} ({model}) did not answer.").strip()
             screen.print(f"! {label}   {model}")
-            screen.print(f"    {detail}")
+            screen.print(f"    {reason or detail}")
     if not roles and result.ok:
         screen.print("  No configured models needed checking.")
 
@@ -356,7 +359,8 @@ def handle_models(
                 return
             continue
 
-        discovered = models_step.configured_model_choices()
+        with start_model_access._quiet_catalog_log():
+            discovered = models_step.configured_model_choices()
         candidates = _build_candidates(roles, discovered)
         planned: dict[str, str] = {}
         try:
