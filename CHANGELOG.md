@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.44.0] — 2026-12-30
+
 ### Changed
 
 - In new projects, a failed test now goes back to the coder to be fixed before the task stops. An existing project gets the same by adding `severity_cap: "blocker"` to its quality check in `.snodo/protocol.yml`; the docs explain how, then `snodo protocol validate` and `snodo ready` check it. Fixes #2569, #2572.
