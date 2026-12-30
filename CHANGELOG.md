@@ -11,11 +11,17 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- The six getting-started steps can be done in the browser too, with `snodo start --web`; a person can change between terminal and browser at any step, and an API key is typed in the terminal only. After a key is added in the terminal, the page finds a working model by itself. Fixes #2533, #2534, #2535, #2537, #2538, #2539, #2540, #2541, #2542, #2543, #2544, #2545, #2546, #2547, #2548, #2549, #2550, #2551, #2552, #2553, #2554, #2555, #2556, #2557, #2558, #2559.
+- The six getting-started steps can be done in the browser too, with `snodo start --web`; a person can change between terminal and browser at any step, and an API key is typed in the terminal only. After a key is added in the terminal, the page finds a working model by itself. Fixes #2533, #2534, #2535, #2537, #2538, #2539, #2540, #2541, #2542, #2543, #2544, #2545, #2546, #2547, #2548, #2549, #2550, #2551, #2552, #2553, #2554, #2555, #2556, #2557, #2558, #2559, #2566.
 - `snodo dashboard --web` opens on a computer that has no snodo project yet. Fixes #2536.
 
 ### Fixed
 
+- A fresh retry of a ticket that belongs to a plan is now refused and says how to do it instead. Fixes #2560.
+- When a ticket is retried in place, snodo now names the ignored files and folders left over from an earlier attempt. Fixes #2561.
+- A plan whose work has landed now counts as landed even when an earlier delivery of a wave was refused. Fixes #2562.
+- When failed test output is shortened, the error lines are now kept so the cause is not lost. Fixes #2563.
+- A check that only runs a command now names no model in its started line or its result. Fixes #2564, #2567.
+- A queue run now goes on when a finished plan is no longer on the queue. Fixes #2565.
 - Finished tasks no longer show as running on the Now page of snodo cloud, and old records are corrected by themselves. Fixes #2528, #2529, #2530, #2531, #2532.
 
 ## [0.42.0] — 2026-12-30
