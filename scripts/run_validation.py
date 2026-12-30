@@ -1,4 +1,4 @@
-"""Run Snodo validation and publish its structured verdict to GitHub Actions."""
+"""Run the Snodo review and protocol validation and publish one PR comment."""
 
 from __future__ import annotations
 
@@ -6,13 +6,20 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+MARKER = "<!-- snodo-action-comment -->"
+PERMISSION = "pull-requests: write"
 
 
 def main() -> int:
     protocol = os.environ.get("INPUT_PROTOCOL", ".snodo/protocol.yml")
     mode = os.environ.get("INPUT_MODE", "")
     model = os.environ.get("INPUT_MODEL", "")
+    models_raw = os.environ.get("INPUT_MODELS", "")
+    review_enabled = _enabled("INPUT_REVIEW", default=True)
+    comment_enabled = _enabled("INPUT_COMMENT", default=True)
     api_key = os.environ.get("INPUT_KEY", "")
     key_env = os.environ.get("INPUT_KEY_ENV", "OPENAI_API_KEY")
     pr_number = os.environ.get("INPUT_PR", "").strip() or _event_pr_number()
@@ -22,6 +29,81 @@ def main() -> int:
     if os.environ.get("INPUT_GITHUB_TOKEN"):
         os.environ["GITHUB_TOKEN"] = os.environ["INPUT_GITHUB_TOKEN"]
 
+    if not pr_number:
+        return _fail(_missing_pull_request_message(), 4)
+
+    has_protocol = Path(protocol).is_file()
+    validate_code: int | None = None
+    rules_section = ""
+    if has_protocol:
+        ready = _run_ready(protocol)
+        if ready.returncode:
+            ready_payload = _parse_object(ready.stdout)
+            message = _readiness_failure_message(
+                ready_payload, ready.stderr, ready.returncode, protocol
+            )
+            validate_code = ready.returncode
+            failure_payload = {
+                "status": "internal_error",
+                "results": [],
+                "error": _redact(message),
+            }
+            rules_section = _render_rules_section(failure_payload, validate_code)
+            _set_output("verdict", "internal_error")
+            _set_output("status", str(validate_code))
+            print(f"::error::{_redact(message)}")
+        else:
+            validate_code, rules_section = _run_validate(
+                protocol=protocol,
+                mode=mode,
+                model=model,
+                pr_number=pr_number,
+            )
+    else:
+        _set_output("verdict", "")
+        _set_output("status", "")
+
+    review_section = ""
+    if review_enabled:
+        review_section = _run_review(
+            pr_number=pr_number,
+            models=_review_models(models_raw, model),
+        )
+
+    body = _compose_body(rules_section, review_section)
+    _write_summary_text(body)
+
+    token_available = bool(
+        os.environ.get("GITHUB_TOKEN") or os.environ.get("INPUT_GITHUB_TOKEN")
+    )
+    repository_available = bool(os.environ.get("GITHUB_REPOSITORY", "").strip())
+    if comment_enabled and body.strip() and token_available and repository_available:
+        _maybe_post_comment(pr_number, body)
+
+    if validate_code is None:
+        return 0
+    return validate_code
+
+
+def _enabled(name: str, *, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None or not str(raw).strip():
+        return default
+    return str(raw).strip().lower() not in {"0", "false", "no", "off"}
+
+
+def _review_models(models_raw: str, fallback: str) -> list[str]:
+    models: list[str] = []
+    for item in models_raw.split(","):
+        value = item.strip()
+        if value and value not in models:
+            models.append(value)
+    if not models and fallback.strip():
+        models.append(fallback.strip())
+    return models
+
+
+def _run_ready(protocol: str) -> subprocess.CompletedProcess[str]:
     # Fixed executable/argument structure; input values are separate argv items.
     ready = subprocess.run(  # noqa: S603
         ["snodo", "ready", "--protocol", protocol, "--json"],  # noqa: S607
@@ -30,19 +112,15 @@ def main() -> int:
         check=False,
     )
     if ready.stdout:
-        print(ready.stdout, end="")
+        print(_redact(ready.stdout), end="")
     if ready.stderr:
-        print(ready.stderr, end="", file=sys.stderr)
-    if ready.returncode:
-        ready_payload = _parse_object(ready.stdout)
-        message = _readiness_failure_message(
-            ready_payload, ready.stderr, ready.returncode, protocol
-        )
-        return _fail(message, ready.returncode, ready_payload)
+        print(_redact(ready.stderr), end="", file=sys.stderr)
+    return ready
 
-    if not pr_number:
-        return _fail(_missing_pull_request_message(), 4)
 
+def _run_validate(
+    *, protocol: str, mode: str, model: str, pr_number: str
+) -> tuple[int, str]:
     command = ["snodo", "validate", "--protocol", protocol, "--pr", pr_number, "--json"]
     if mode:
         command.extend(["--mode", mode])
@@ -50,9 +128,9 @@ def main() -> int:
         command.extend(["--model", model])
     result = subprocess.run(command, text=True, capture_output=True, check=False)  # noqa: S603
     if result.stdout:
-        print(result.stdout, end="")
+        print(_redact(result.stdout), end="")
     if result.stderr:
-        print(result.stderr, end="", file=sys.stderr)
+        print(_redact(result.stderr), end="", file=sys.stderr)
 
     payload = _parse_object(result.stdout)
     if not payload:
@@ -60,8 +138,114 @@ def main() -> int:
     verdict = str(payload.get("status", "internal_error"))
     _set_output("verdict", verdict)
     _set_output("status", str(result.returncode))
-    _write_summary(payload, result.returncode)
-    return result.returncode
+    return result.returncode, _render_rules_section(payload, result.returncode)
+
+
+def _render_rules_section(payload: dict, code: int) -> str:
+    verdict = payload.get("status", "internal_error")
+    lines = ["## Snodo protocol validation", "", f"**Verdict:** `{verdict}`", ""]
+    if payload.get("error"):
+        lines.extend([f"**Error:** {payload['error']}", ""])
+    results = payload.get("results") or []
+    if results:
+        lines.extend(["| Validator | Severity | Justification |", "|---|---|---|"])
+        for item in results:
+            if not isinstance(item, dict):
+                continue
+            validator = str(item.get("validator_id", "")).replace("|", "\\|")
+            severity = str(item.get("severity", "")).replace("|", "\\|")
+            justification = (
+                str(item.get("justification", ""))
+                .replace("|", "\\|")
+                .replace("\n", " ")
+            )
+            lines.append(f"| {validator} | {severity} | {justification} |")
+    lines.extend(["", f"Validation exit code: `{code}`"])
+    return "\n".join(lines)
+
+
+def _run_review(*, pr_number: str, models: list[str]) -> str:
+    with tempfile.TemporaryDirectory(prefix="snodo-review-") as directory:
+        output_path = Path(directory) / "review.md"
+        command = [
+            "snodo",
+            "review",
+            "--pr",
+            pr_number,
+            "--output",
+            str(output_path),
+        ]
+        for model in models:
+            command.extend(["--model", model])
+        result = subprocess.run(command, text=True, capture_output=True, check=False)  # noqa: S603
+        if result.stdout:
+            print(_redact(result.stdout), end="")
+        if result.stderr:
+            print(_redact(result.stderr), end="", file=sys.stderr)
+        if result.returncode == 0 and output_path.is_file():
+            try:
+                markdown = output_path.read_text(encoding="utf-8", errors="replace").strip()
+            except OSError as exc:
+                return _review_failure(f"the report could not be read: {exc}")
+            if markdown:
+                return _redact(f"## Snodo review\n\n{markdown}")
+            return _review_failure("the review command wrote an empty report")
+        reason = _review_reason(result)
+        return _review_failure(reason)
+
+
+def _review_reason(result: subprocess.CompletedProcess[str]) -> str:
+    detail = (result.stderr or "").strip() or (result.stdout or "").strip()
+    first = next((line.strip() for line in detail.splitlines() if line.strip()), "")
+    if first:
+        return first.rstrip(".")
+    code = result.returncode
+    return f"`snodo review` exited with code {code}"
+
+
+def _review_failure(reason: str) -> str:
+    reason = _redact(str(reason).strip()) or "no reason was given"
+    return f"## Snodo review\n\nThe review could not be made: {reason}."
+
+
+def _compose_body(rules_section: str, review_section: str) -> str:
+    sections = [section.strip() for section in (rules_section, review_section) if section.strip()]
+    if not sections:
+        return ""
+    return "\n\n".join(sections) + "\n"
+
+
+def _maybe_post_comment(pr_number: str, body: str) -> None:
+    script = Path(__file__).with_name("pull_request_comment.py")
+    repository = os.environ.get("GITHUB_REPOSITORY", "")
+    with tempfile.TemporaryDirectory(prefix="snodo-comment-") as directory:
+        body_path = Path(directory) / "comment.md"
+        body_path.write_text(body, encoding="utf-8")
+        command = [
+            sys.executable,
+            str(script),
+            "--pr",
+            pr_number,
+            "--repo",
+            repository,
+            "--body-file",
+            str(body_path),
+        ]
+        result = subprocess.run(command, text=True, capture_output=True, check=False)  # noqa: S603
+    stdout = _redact(result.stdout)
+    stderr = _redact(result.stderr)
+    if stdout:
+        print(stdout, end="")
+    if stderr:
+        print(stderr, end="", file=sys.stderr)
+    if result.returncode != 0:
+        notice = (
+            f"Could not write the pull request comment. Grant the workflow "
+            f"`{PERMISSION}` permission (or set the `comment` input to false)."
+        )
+        if "::notice::" not in stdout or PERMISSION not in stdout:
+            print(f"::notice::{notice}")
+        _append_summary_notice(f"> **Notice:** {notice}\n")
 
 
 def _parse_object(text: str) -> dict:
@@ -143,7 +327,7 @@ def _fail(message: str, code: int, payload: dict | None = None) -> int:
     print(f"::error::{message}")
     _set_output("verdict", "internal_error")
     _set_output("status", str(code))
-    _write_summary(failure_payload, code)
+    _write_summary_text(_render_rules_section(failure_payload, code) + "\n")
     return code
 
 
@@ -154,33 +338,50 @@ def _set_output(name: str, value: str) -> None:
             stream.write(f"{name}={value}\n")
 
 
-def _redact(text: str) -> str:
+def _secret_values() -> list[str]:
+    values: set[str] = set()
     for name in ("INPUT_KEY", "INPUT_GITHUB_TOKEN", "GITHUB_TOKEN"):
-        secret = os.environ.get(name, "")
-        if secret:
-            text = text.replace(secret, "***")
+        value = os.environ.get(name, "")
+        if value:
+            values.add(value)
+    key_env = os.environ.get("INPUT_KEY_ENV", "")
+    if key_env:
+        value = os.environ.get(key_env, "")
+        if value:
+            values.add(value)
+    for name, value in os.environ.items():
+        upper = name.upper()
+        if not value or len(value) < 4:
+            continue
+        if upper.endswith(("_KEY", "_TOKEN", "_SECRET")):
+            values.add(value)
+    return sorted(values, key=len, reverse=True)
+
+
+def _redact(text: str) -> str:
+    for secret in _secret_values():
+        text = text.replace(secret, "***")
     return text
 
 
-def _write_summary(payload: dict, code: int) -> None:
+def _write_summary_text(text: str) -> None:
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if not summary:
         return
-    verdict = payload.get("status", "internal_error")
-    lines = ["## Snodo protocol validation", "", f"**Verdict:** `{verdict}`", ""]
-    if payload.get("error"):
-        lines.extend([f"**Error:** {payload['error']}", ""])
-    results = payload.get("results") or []
-    if results:
-        lines.extend(["| Validator | Severity | Justification |", "|---|---|---|"])
-        for item in results:
-            validator = str(item.get("validator_id", "")).replace("|", "\\|")
-            severity = str(item.get("severity", "")).replace("|", "\\|")
-            justification = str(item.get("justification", "")).replace("|", "\\|").replace("\n", " ")
-            lines.append(f"| {validator} | {severity} | {justification} |")
-    lines.extend(["", f"Validation exit code: `{code}`", ""])
+    content = _redact(text)
+    if content and not content.endswith("\n"):
+        content += "\n"
     with Path(summary).open("a", encoding="utf-8") as stream:
-        stream.write(_redact("\n".join(lines)))
+        stream.write(content)
+
+
+def _append_summary_notice(text: str) -> None:
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not summary:
+        return
+    content = _redact(text)
+    with Path(summary).open("a", encoding="utf-8") as stream:
+        stream.write("\n" + content)
 
 
 if __name__ == "__main__":

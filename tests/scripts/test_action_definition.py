@@ -113,3 +113,32 @@ def test_readme_documents_inputs_and_both_provider_examples():
     assert "secrets.OPENROUTER_API_KEY" in readme
     assert "openrouter/openai/gpt-4o-mini" in readme
     assert "provider-api-key-env: OPENROUTER_API_KEY" in readme
+
+
+def test_review_inputs_and_comment_switches_reach_the_runner():
+    action = _action()
+    inputs = action["inputs"]
+
+    assert "models" in inputs
+    assert "review" in inputs
+    assert "comment" in inputs
+    assert str(inputs["review"]["default"]).lower() == "true"
+    assert str(inputs["comment"]["default"]).lower() == "true"
+
+    validate = next(step for step in _steps(action) if step.get("id") == "validate")
+    assert validate["env"]["INPUT_MODELS"] == "${{ inputs.models }}"
+    assert validate["env"]["INPUT_MODEL"] == "${{ inputs.model }}"
+    assert validate["env"]["INPUT_REVIEW"] == "${{ inputs.review }}"
+    assert validate["env"]["INPUT_COMMENT"] == "${{ inputs.comment }}"
+    assert validate["env"]["GITHUB_REPOSITORY"] == "${{ github.repository }}"
+    assert "run_validation.py" in validate["run"]
+
+
+def test_outputs_parse_only_validation_verdict_and_status():
+    action = _action()
+    outputs = action["outputs"]
+
+    assert set(outputs) == {"verdict", "status"}
+    assert outputs["verdict"]["value"] == "${{ steps.validate.outputs.verdict }}"
+    assert outputs["status"]["value"] == "${{ steps.validate.outputs.status }}"
+
