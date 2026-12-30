@@ -9,6 +9,14 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- While somebody has Now open in snodo cloud, running agents appear there within about ten seconds. snodo still only pushes: the fast reports hold the running model calls and recons and nothing else, they stop by themselves, and they need a snodo cloud that speaks interface 15. Fixes #2506, #2507, #2508, #2509, #2511, #2512, #2513.
+
+### Fixed
+
+- A model call that fails, for example with too many requests, now ends in the live view and appears in the usage records as failed. Fixes #2510.
+
 ## [0.41.5] — 2026-12-29
 
 - `snodo config set` and `snodo config unset` no longer damage a config that has a section on one line, and leave the file unchanged when an edit would make it unreadable. Fixes #2499.
