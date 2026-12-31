@@ -1,11 +1,13 @@
 {
   "tasks": {
     "1.1_one_rule_for_the_words": "completed",
-    "1.2_an_ended_request_is_reported": "completed"
+    "1.2_an_ended_request_is_reported": "completed",
+    "2.1_the_terminal_dashboard": "completed",
+    "2.2_the_now_page": "completed"
   },
   "integration": {
     "branch": "plan/a-stop-says-who-acts/integration",
-    "base_sha": "ef1ebf0c59ecebecade977426170d5afdddd7c0c",
+    "base_sha": "917bd39363bffe5c690492bd448f7174f057da22",
     "base_branch": "main"
   }
 }
