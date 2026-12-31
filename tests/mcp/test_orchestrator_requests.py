@@ -81,6 +81,55 @@ def test_ask_and_end_operator_request(setup):
         })
 
 
+def test_end_operator_request_finds_it_in_any_live_session_of_project(setup, tmp_path):
+    handler, manager, session, project, orchestrator = setup
+    answer = handler.handle_ask_operator({
+        "orchestrator_id": orchestrator["id"],
+        "text": "Please cut the release.",
+    })
+    newer = manager.create_session("planner", str(project))
+    assert newer.session_id != session.session_id
+
+    ended = handler.handle_end_operator_request({
+        "orchestrator_id": orchestrator["id"],
+        "request_id": answer["id"],
+    })
+    assert ended["id"] == answer["id"]
+    assert manager.load_session(
+        session.session_id
+    ).checkpoint.decisions[DECISION_KEY] == {}
+
+    other_project = tmp_path / "other-project"
+    other_snodo = other_project / ".snodo"
+    other_snodo.mkdir(parents=True)
+    (other_snodo / "project.json").write_text(json.dumps({
+        "id": "github.com/test/other-operator-request-tools",
+        "project.id": "github.com/test/other-operator-request-tools",
+        "scope": "remote",
+    }))
+    other_session = manager.create_session("planner", str(other_project))
+    other_handler = OrchestratorToolHandler(str(other_project))
+    other_orchestrator = other_handler.handle_orchestrator_register({"name": "Bob"})
+    other_answer = other_handler.handle_ask_operator({
+        "orchestrator_id": other_orchestrator["id"],
+        "text": "Please do something else.",
+    })
+
+    with pytest.raises(MCPError, match="Request not found"):
+        handler.handle_end_operator_request({
+            "orchestrator_id": orchestrator["id"],
+            "request_id": other_answer["id"],
+        })
+    assert other_answer["id"] in manager.load_session(
+        other_session.session_id
+    ).checkpoint.decisions[DECISION_KEY]
+    with pytest.raises(MCPError, match="Request not found"):
+        handler.handle_end_operator_request({
+            "orchestrator_id": orchestrator["id"],
+            "request_id": "req_unknown00000",
+        })
+
+
 def test_command_must_start_with_snodo(setup):
     handler, manager, session, _, orchestrator = setup
     with pytest.raises(MCPError, match="command must start with 'snodo '"):
