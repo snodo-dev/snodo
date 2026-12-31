@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.45.1] — 2026-12-31
+
 ### Changed
 
 - `snodo review` now shows the progress of each model while it works: its name, how long it has run, its step and the last file or tool it used, and whether it finished or gave no answer. Without a terminal it prints one line when each model starts and ends. Fixes #2616.

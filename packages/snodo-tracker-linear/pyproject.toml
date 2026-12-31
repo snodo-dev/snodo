@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "snodo-tracker-linear"
-version = "0.45.0"
+version = "0.45.1"
 description = "Linear tracker plugin for Snodo"
 requires-python = ">=3.12"
-dependencies = ["snodo-tools==0.45.0", "httpx>=0.27.0"]
+dependencies = ["snodo-tools==0.45.1", "httpx>=0.27.0"]
 
 [project.entry-points."snodo.trackers"]
 linear = "snodo_tracker_linear.tracker:LinearTracker"
