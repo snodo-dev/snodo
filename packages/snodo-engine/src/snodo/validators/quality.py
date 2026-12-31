@@ -18,6 +18,8 @@ import signal
 import subprocess
 import tempfile
 import threading
+import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Optional
 
@@ -338,6 +340,61 @@ class QualityValidator(ValidatorBase):
             except Exception as e:
                 logger.warning("Failed to log verification event to audit log: %s", e)
 
+    def _inflight_task_ref(self, context: Optional[Any]) -> str:
+        task_ref = getattr(context, "task_id", "") if context is not None else ""
+        if not task_ref and context is not None:
+            task_ref = getattr(getattr(context, "task", None), "id", "")
+        return task_ref if isinstance(task_ref, str) else ""
+
+    @contextmanager
+    def _inflight_command(self, context: Optional[Any] = None):
+        """Record this command in the job's in-flight store while it runs.
+
+        Observational only: a missing job folder or any fault while writing
+        the entry degrades to a no-op and never affects the check result.
+        """
+        job_dir = None
+        call_id = ""
+        try:
+            from snodo.infrastructure.inflight_calls import (
+                begin_call,
+                end_call,
+                job_dir_for,
+            )
+
+            job_ids = []
+            context_job_id = getattr(context, "job_id", "") if context is not None else ""
+            if isinstance(context_job_id, str) and context_job_id:
+                job_ids.append(context_job_id)
+            env_job_id = os.environ.get("SNODO_JOB_ID", "")
+            if isinstance(env_job_id, str) and env_job_id and env_job_id not in job_ids:
+                job_ids.append(env_job_id)
+            for job_id in job_ids:
+                job_dir = job_dir_for(job_id)
+                if job_dir is not None:
+                    break
+            if job_dir is not None:
+                call_id = uuid.uuid4().hex
+                begin_call(
+                    job_dir,
+                    call_id,
+                    f"validator:{self.validator_id}",
+                    "",
+                    self._inflight_task_ref(context),
+                )
+        except Exception as exc:
+            logger.debug("Could not record in-flight quality command: %s", exc)
+            job_dir = None
+            call_id = ""
+        try:
+            yield
+        finally:
+            if job_dir is not None and call_id:
+                try:
+                    end_call(job_dir, call_id)
+                except Exception as exc:
+                    logger.debug("Could not end in-flight quality command: %s", exc)
+
     def _run_command(self, command: str, timeout: float, context: Optional[Any] = None) -> ValidatorResult:
         """Run a test command and return the result.
 
@@ -365,28 +422,29 @@ class QualityValidator(ValidatorBase):
             return self._verification_moved_result(reason)
 
         try:
-            process = _Popen(  # noqa: S602 - command is an operator-authored shell string (tooling.test_command or auto-detect literal, e.g. "npm test" / "py.test && flake8"); compound commands require a shell. Source is the trusted protocol file (ADR 014 / #110), executed as the repo owner.
-                command,
-                shell=True,
-                cwd=str(self.working_directory),
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                start_new_session=True,
-                env=subprocess_env_without_job_context(),
-            )
-            try:
-                stdout_bytes, stderr_bytes = process.communicate(timeout=timeout)
-            except subprocess.TimeoutExpired as exc:
-                # The shell command may have spawned descendants. Kill its
-                # entire process group so they cannot outlive this gate.
+            with self._inflight_command(context):
+                process = _Popen(  # noqa: S602 - command is an operator-authored shell string (tooling.test_command or auto-detect literal, e.g. "npm test" / "py.test && flake8"); compound commands require a shell. Source is the trusted protocol file (ADR 014 / #110), executed as the repo owner.
+                    command,
+                    shell=True,
+                    cwd=str(self.working_directory),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    start_new_session=True,
+                    env=subprocess_env_without_job_context(),
+                )
                 try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except (ProcessLookupError, OSError):
-                    process.kill()
-                stdout_bytes, stderr_bytes = process.communicate()
-                raise subprocess.TimeoutExpired(
-                    command, timeout, output=stdout_bytes, stderr=stderr_bytes
-                ) from exc
+                    stdout_bytes, stderr_bytes = process.communicate(timeout=timeout)
+                except subprocess.TimeoutExpired as exc:
+                    # The shell command may have spawned descendants. Kill its
+                    # entire process group so they cannot outlive this gate.
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except (ProcessLookupError, OSError):
+                        process.kill()
+                    stdout_bytes, stderr_bytes = process.communicate()
+                    raise subprocess.TimeoutExpired(
+                        command, timeout, output=stdout_bytes, stderr=stderr_bytes
+                    ) from exc
             stdout = _decode(stdout_bytes)
             stderr = _decode(stderr_bytes)
 
@@ -592,15 +650,16 @@ class QualityValidator(ValidatorBase):
                     if added.returncode != 0:
                         logger.warning("Could not create quality baseline worktree: %s", added.stderr)
                         return None
-                    baseline = subprocess.run(  # noqa: S602 - same trusted command as the primary run
-                        baseline_command,
-                        shell=True,
-                        cwd=tmp,
-                        capture_output=True,
-                        text=True,
-                        timeout=self._get_timeout(),
-                        env=subprocess_env_without_job_context(),
-                    )
+                    with self._inflight_command(context):
+                        baseline = subprocess.run(  # noqa: S602 - same trusted command as the primary run
+                            baseline_command,
+                            shell=True,
+                            cwd=tmp,
+                            capture_output=True,
+                            text=True,
+                            timeout=self._get_timeout(),
+                            env=subprocess_env_without_job_context(),
+                        )
                     outcome = "fail" if baseline.returncode else "pass"
                     self._audit_verification(
                         context,
