@@ -1,0 +1,17 @@
+name: the-adr-check-opens-what-matters
+intent: The check against the decision records sees all records at a glance and opens only those that concern the ticket, so that it takes one minute instead of five.
+intent_ref: int_be043a
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_every_record_is_ranked
+  - 1.2_a_quoted_decision_is_enough
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_the_check_sees_all_titles
+- id: 3
+  depends_on: [2]
+  tasks:
+  - 3.1_changelog

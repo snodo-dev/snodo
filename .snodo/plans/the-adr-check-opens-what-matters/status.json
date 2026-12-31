@@ -1,0 +1,11 @@
+{
+  "tasks": {
+    "1.1_every_record_is_ranked": "completed",
+    "1.2_a_quoted_decision_is_enough": "completed"
+  },
+  "integration": {
+    "branch": "plan/the-adr-check-opens-what-matters/integration",
+    "base_sha": "ca5782a380cc7dd472cf3086416f9c63cad53f36",
+    "base_branch": "main"
+  }
+}
