@@ -6,11 +6,12 @@
     "2.1_all_projects_in_the_selection": "completed",
     "2.2_the_now_page_fills_in_project_by_project": "completed",
     "2.3_delivery_stats_and_gates_for_all_projects": "completed",
-    "2.4_plans_protocol_and_all_projects": "completed"
+    "2.4_plans_protocol_and_all_projects": "completed",
+    "3.1_docs_and_changelog": "completed"
   },
   "integration": {
     "branch": "plan/all-projects-in-one-view/integration",
-    "base_sha": "afb19090e2f96fee6f39de3c4d01471ba92f8a5b",
+    "base_sha": "aaaf551a808053c2a4bd8de9a92fcbdab0f17e51",
     "base_branch": "main"
   }
 }
