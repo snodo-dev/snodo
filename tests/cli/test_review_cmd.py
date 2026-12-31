@@ -326,3 +326,41 @@ def test_cli_exposes_review_options(capsys):
     plain = re.sub(r"\x1b\[[0-9;]*m", "", result.stdout)
     for option in ("--base", "--head", "--pr", "--model", "--output", "--json"):
         assert option in plain
+
+
+def test_two_models_and_the_comparison_tokens_are_in_the_total(
+    tmp_path, monkeypatch, key, models, capsys,
+):
+    root, _base, _head = _repository(tmp_path)
+    monkeypatch.chdir(root)
+
+    assert review_cmd.review_command(
+        _args(model=["openai/test-model", "openai/other-model"], json=True)
+    ) == 0
+
+    data = json.loads(capsys.readouterr().out)
+    # Two answers and the comparison each used 10 in + 5 out.
+    assert data["tokens"] == 45
+    assert data["input_tokens"] == 30
+    assert data["output_tokens"] == 15
+    assert data["comparison"]["tokens"] == 15
+    assert data["comparison"]["input_tokens"] == 10
+    assert data["comparison"]["output_tokens"] == 5
+    assert data["finding_count"] == 1
+    assert data["groups"][0]["models"] == [
+        "openai/test-model", "openai/other-model",
+    ]
+
+
+def test_markdown_total_tokens_include_the_comparison(
+    tmp_path, monkeypatch, key, models, capsys,
+):
+    root, _base, _head = _repository(tmp_path)
+    monkeypatch.chdir(root)
+
+    assert review_cmd.review_command(
+        _args(model=["openai/test-model", "openai/other-model"])
+    ) == 0
+
+    output = capsys.readouterr().out
+    assert "Tokens: 45 (30 in, 15 out)" in output

@@ -238,3 +238,37 @@ def test_report_does_not_carry_a_verdict_word_or_grade():
         assert word not in text
     assert "grade" not in text.lower()
     assert build_report(answers, agreement)["blocks"] is False
+
+
+def test_comparison_tokens_time_and_cost_are_part_of_the_report_numbers():
+    finding = _finding()
+    answers = AskResult((
+        _answer("model-a", [finding], seconds=1.0, input_tokens=100, output_tokens=50),
+        _answer("model-b", [finding], seconds=2.0, input_tokens=80, output_tokens=20),
+    ))
+    agreement = Agreement(
+        groups=(FindingGroup(entries=(ModelFinding("model-a", finding), ModelFinding("model-b", finding))),),
+        compared=True,
+        called=True,
+        models=("model-a", "model-b"),
+        finding_count=1,
+        seconds=0.5,
+        input_tokens=40,
+        output_tokens=10,
+        cost_usd=0.003,
+    )
+
+    report = build_report(answers, agreement)
+    data = report.to_dict()
+
+    assert data["input_tokens"] == 220
+    assert data["output_tokens"] == 80
+    assert data["tokens"] == 300
+    assert data["seconds"] == 2.5
+    assert data["model_seconds"] == 3.5
+    assert data["comparison"]["tokens"] == 50
+    assert data["comparison"]["seconds"] == 0.5
+    assert data["comparison"]["cost_usd"] == 0.003
+    assert data["cost_usd"] == 0.003
+    assert "Tokens: 300 (220 in, 80 out)" in report.markdown
+    assert "Time: 2.5s (model time 3.5s)" in report.markdown

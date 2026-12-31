@@ -66,7 +66,7 @@ def test_three_models_answer_side_by_side_with_findings_time_and_tokens(tmp_path
 
     result = ask_models(
         "Review this change critically.",
-        project_root=tmp_path,
+        root=tmp_path,
         models=["alpha", "beta", "gamma"],
         call=fake,
         config=_config(),
@@ -158,7 +158,6 @@ def test_when_all_models_fail_the_result_says_no_model_answered(tmp_path: Path):
     )
 
     assert result.all_failed
-    assert result.no_answer
     assert not result.has_answers
     assert result.answered == ()
     assert len(result.failed) == 2

@@ -1,6 +1,7 @@
 """Tests for joining the findings of several models into agreement groups."""
 
 import json
+from types import SimpleNamespace
 
 from snodo.review.agreement import (
     Agreement,
@@ -8,7 +9,6 @@ from snodo.review.agreement import (
     ModelFinding,
     build_agreement_prompt,
     group_findings,
-    join_findings,
     parse_group_numbers,
 )
 from snodo.review.findings import Finding
@@ -16,6 +16,13 @@ from snodo.review.findings import Finding
 
 def _finding(file, line, wrong, effect):
     return Finding(file=file, line=line, wrong=wrong, effect=effect)
+
+
+def _call(response):
+    def call(project_root, models, query, paths, agent_label, max_turns, max_tokens):
+        return response
+
+    return call
 
 
 SAME_A = _finding(
@@ -41,8 +48,8 @@ ONLY_C = _finding(
 def test_two_models_with_the_same_fault_become_one_group_in_their_own_words():
     calls = []
 
-    def call(prompt):
-        calls.append(prompt)
+    def call(project_root, models, query, paths, agent_label, max_turns, max_tokens):
+        calls.append(query)
         return '{"groups": [[1, 2], [3]]}'
 
     result = group_findings(
@@ -64,8 +71,6 @@ def test_two_models_with_the_same_fault_become_one_group_in_their_own_words():
     assert [entry.model for entry in shared.entries] == ["model-a", "model-b"]
     assert all(isinstance(entry, ModelFinding) for entry in shared.entries)
     assert shared.primary == SAME_A
-    assert shared.wrong == SAME_A.wrong
-    assert shared.effect == SAME_A.effect
     # The findings stay in the models' words; only numbers went to the call.
     assert SAME_A.wrong in calls[0]
     assert SAME_B.wrong in calls[0]
@@ -75,10 +80,55 @@ def test_two_models_with_the_same_fault_become_one_group_in_their_own_words():
     assert single.findings == (ONLY_C,)
 
 
+def test_comparison_tokens_time_and_cost_are_in_the_result_and_no_tools_are_offered():
+    seen = {}
+
+    def call(project_root, models, query, paths, agent_label, max_turns, max_tokens):
+        seen["project_root"] = project_root
+        seen["models"] = models
+        seen["paths"] = paths
+        seen["agent_label"] = agent_label
+        seen["max_turns"] = max_turns
+        seen["max_tokens"] = max_tokens
+        return SimpleNamespace(
+            result='{"groups": [[1, 2]]}',
+            error=None,
+            usage=[
+                {
+                    "input_tokens": 30,
+                    "output_tokens": 10,
+                    "cost_usd": 0.002,
+                }
+            ],
+            trace={},
+        )
+
+    result = group_findings(
+        {"model-a": [SAME_A], "model-b": [SAME_B]},
+        call=call,
+        root="/repo",
+    )
+
+    assert result.compared is True
+    assert result.called is True
+    assert result.input_tokens == 30
+    assert result.output_tokens == 10
+    assert result.tokens == 40
+    assert result.seconds >= 0
+    assert result.cost_usd == 0.002
+    assert result.to_dict()["tokens"] == 40
+    # max_turns=0 leaves no file-reading tools in the comparison call.
+    assert seen["max_turns"] == 0
+    assert seen["max_tokens"] == 16000
+    assert seen["project_root"] == "/repo"
+    assert seen["models"] == ["default"]
+    assert seen["agent_label"] == "review-agreement"
+
+
 def test_fault_seen_by_only_one_model_is_kept():
     result = group_findings(
         {"model-a": [SAME_A], "model-b": [SAME_B], "model-c": [ONLY_C]},
-        call=lambda _prompt: '{"groups": [[1, 2]]}',
+        call=_call('{"groups": [[1, 2]]}'),
     )
 
     assert result.groups[0].models == ("model-a", "model-b")
@@ -102,7 +152,7 @@ def test_groups_with_more_models_come_first_then_by_file_and_line():
             "m1": [a, c, e, f],
             "m2": [b, d],
         },
-        call=lambda _prompt: '{"groups": [[1, 5], [2], [6], [3], [4]]}',
+        call=_call('{"groups": [[1, 5], [2], [6], [3], [4]]}'),
     )
 
     assert result.groups[0].models == ("m1", "m2")
@@ -126,7 +176,7 @@ def test_order_puts_more_models_before_file_and_line():
     # m1: first=1, second=2; m2: second=3; m3: third=4.
     result = group_findings(
         {"m1": [first, second], "m2": [second], "m3": [third]},
-        call=lambda _prompt: '{"groups": [[2, 3], [1], [4]]}',
+        call=_call('{"groups": [[2, 3], [1], [4]]}'),
     )
 
     assert result.groups[0].primary == second
@@ -136,7 +186,7 @@ def test_order_puts_more_models_before_file_and_line():
 
 
 def test_no_call_is_made_with_one_model_even_with_several_findings():
-    def fail(_prompt):
+    def fail(project_root, models, query, paths, agent_label, max_turns, max_tokens):
         raise AssertionError("the joining call must not be made")
 
     result = group_findings({"only-model": [SAME_A, ONLY_C]}, call=fail)
@@ -150,8 +200,8 @@ def test_no_call_is_made_with_one_model_even_with_several_findings():
 def test_no_call_is_made_when_only_one_model_found_something():
     calls = []
 
-    def call(prompt):
-        calls.append(prompt)
+    def call(project_root, models, query, paths, agent_label, max_turns, max_tokens):
+        calls.append(query)
         return '{"groups": [[1]]}'
 
     result = group_findings(
@@ -167,7 +217,7 @@ def test_no_call_is_made_when_only_one_model_found_something():
 
 
 def test_a_failed_call_keeps_every_finding_and_says_they_could_not_be_compared():
-    def call(_prompt):
+    def call(project_root, models, query, paths, agent_label, max_turns, max_tokens):
         raise RuntimeError("provider down")
 
     result = group_findings(
@@ -177,11 +227,8 @@ def test_a_failed_call_keeps_every_finding_and_says_they_could_not_be_compared()
 
     assert result.called is True
     assert result.compared is False
-    assert result.uncompared is True
-    assert result.comparison_failed is True
     assert "could not be compared" in result.reason
     assert "provider down" in result.reason
-    assert "could not be compared" in result.message
     assert len(result.groups) == 3
     assert all(group.model_count == 1 for group in result.groups)
     assert [group.primary for group in result.groups] == [SAME_A, SAME_B, ONLY_C]
@@ -190,7 +237,7 @@ def test_a_failed_call_keeps_every_finding_and_says_they_could_not_be_compared()
 def test_an_unreadable_call_answer_is_a_failed_comparison():
     result = group_findings(
         {"model-a": [SAME_A], "model-b": [SAME_B]},
-        call=lambda _prompt: "I think these two look similar.",
+        call=_call("I think these two look similar."),
     )
 
     assert result.called is True
@@ -205,7 +252,7 @@ def test_a_missing_doubled_and_unknown_number_lose_and_invent_nothing():
     result = group_findings(
         {"a": [SAME_A], "b": [SAME_B], "c": [third]},
         # 3 is missing, 2 is doubled, 99 does not exist.
-        call=lambda _prompt: '{"groups": [[1, 2, 2, 99], [77]]}',
+        call=_call('{"groups": [[1, 2, 2, 99], [77]]}'),
     )
 
     assert result.compared is True
@@ -223,7 +270,7 @@ def test_a_number_named_in_two_groups_is_kept_in_the_first_group_only():
 
     result = group_findings(
         {"a": [SAME_A], "b": [SAME_B], "c": [third]},
-        call=lambda _prompt: '{"groups": [[1, 2], [2, 3]]}',
+        call=_call('{"groups": [[1, 2], [2, 3]]}'),
     )
 
     assert len(result.groups) == 2
@@ -239,7 +286,7 @@ def test_two_findings_of_one_model_in_one_group_count_as_one_model():
 
     result = group_findings(
         {"model-a": [SAME_A, second_from_a], "model-b": [b_finding, c_finding]},
-        call=lambda _prompt: '{"groups": [[1, 2], [3, 4]]}',
+        call=_call('{"groups": [[1, 2], [3, 4]]}'),
     )
 
     # Both groups have two findings of one model, so each is seen by one model.
@@ -253,7 +300,7 @@ def test_two_findings_of_one_model_in_a_shared_group_count_once():
 
     result = group_findings(
         {"model-a": [SAME_A, second_from_a], "model-b": [SAME_B]},
-        call=lambda _prompt: '{"groups": [[1, 2, 3]]}',
+        call=_call('{"groups": [[1, 2, 3]]}'),
     )
 
     group = result.groups[0]
@@ -276,7 +323,7 @@ def test_same_model_twice_does_not_outrank_a_group_with_two_models():
         },
         # Group [1, 2] has two findings of model-a, so it is seen by one model.
         # Group [3, 4] is seen by model-a and model-b and must come first.
-        call=lambda _prompt: '{"groups": [[1, 2], [3, 4]]}',
+        call=_call('{"groups": [[1, 2], [3, 4]]}'),
     )
 
     assert result.groups[0].models == ("model-a", "model-b")
@@ -293,7 +340,7 @@ def test_call_may_return_an_object_with_result_text():
 
     result = group_findings(
         {"model-a": [SAME_A], "model-b": [SAME_B]},
-        call=lambda _prompt: CallResult(),
+        call=_call(CallResult()),
     )
 
     assert result.compared is True
@@ -303,7 +350,7 @@ def test_call_may_return_an_object_with_result_text():
 def test_call_may_return_structured_groups():
     result = group_findings(
         {"model-a": [SAME_A], "model-b": [SAME_B]},
-        call=lambda _prompt: {"groups": [[1, 2]]},
+        call=_call({"groups": [[1, 2]]}),
     )
 
     assert result.compared is True
@@ -313,7 +360,7 @@ def test_call_may_return_structured_groups():
 def test_result_none_is_a_failed_comparison():
     result = group_findings(
         {"model-a": [SAME_A], "model-b": [SAME_B]},
-        call=lambda _prompt: None,
+        call=_call(None),
     )
 
     assert result.compared is False
@@ -343,10 +390,10 @@ def test_parse_group_numbers_accepts_json_and_rejects_text():
     assert parse_group_numbers("") is None
 
 
-def test_join_findings_is_an_alias_and_accepts_pairs():
-    result = join_findings(
+def test_group_findings_accepts_pairs():
+    result = group_findings(
         [("model-a", [SAME_A]), ("model-b", [SAME_B])],
-        call=lambda _prompt: json.dumps({"groups": [[1, 2]]}),
+        call=_call(json.dumps({"groups": [[1, 2]]})),
     )
 
     assert result.groups[0].models == ("model-a", "model-b")
@@ -355,7 +402,7 @@ def test_join_findings_is_an_alias_and_accepts_pairs():
 def test_result_is_iterable_and_serializable():
     result = group_findings(
         {"model-a": [SAME_A], "model-b": [SAME_B]},
-        call=lambda _prompt: '{"groups": [[1, 2]]}',
+        call=_call('{"groups": [[1, 2]]}'),
     )
 
     assert len(result) == 1

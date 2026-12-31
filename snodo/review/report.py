@@ -26,7 +26,6 @@ from typing import Any, Mapping, Sequence
 from snodo.review.findings import Finding, parse_answer
 
 MAX_COMMENT_CHARS = 65_536
-GITHUB_COMMENT_LIMIT = MAX_COMMENT_CHARS
 SCHEMA = "snodo.review.v1"
 ADVICE_NOTE = "This review is advice and does not block."
 
@@ -265,8 +264,6 @@ def _collect_answers(value: Any) -> list[_Answer]:
         return [_answer_from_item(item, str(model)) for model, item in value.items()]
     if hasattr(value, "answers") and not isinstance(value, (list, tuple, str, bytes)):
         return _collect_answers(value.answers)
-    if hasattr(value, "results") and not isinstance(value, (list, tuple, str, bytes, Mapping)):
-        return _collect_answers(value.results)
     if isinstance(value, (str, bytes)):
         return [_answer_from_item(value)]
     try:
@@ -578,124 +575,6 @@ def _fit(
     return text, best
 
 
-def _parse_arguments(
-    args: tuple[Any, ...], kwargs: dict[str, Any]
-) -> dict[str, Any]:
-    options = dict(kwargs)
-    answers = options.pop(
-        "answers",
-        options.pop(
-            "result",
-            options.pop(
-                "results",
-                options.pop(
-                    "ask_result",
-                    options.pop("replies", options.pop("models_answers", None)),
-                ),
-            ),
-        ),
-    )
-    agreement = options.pop(
-        "agreement",
-        options.pop(
-            "groups",
-            options.pop(
-                "joined",
-                options.pop("batch", options.pop("findings", None)),
-            ),
-        ),
-    )
-    question = options.pop(
-        "question",
-        options.pop("asked", options.pop("review_question", None)),
-    )
-    omitted_files = options.pop("omitted_files", None)
-    diff_truncated = options.pop("diff_truncated", None)
-    cost = options.pop(
-        "cost_usd",
-        options.pop(
-            "cost",
-            options.pop("total_cost", options.pop("cost_dollars", None)),
-        ),
-    )
-    seconds = options.pop(
-        "seconds",
-        options.pop(
-            "elapsed_seconds",
-            options.pop("elapsed", options.pop("duration", options.pop("time", None))),
-        ),
-    )
-    max_chars = options.pop(
-        "max_chars",
-        options.pop(
-            "comment_limit",
-            options.pop(
-                "max_length",
-                options.pop(
-                    "limit", MAX_COMMENT_CHARS
-                ),
-            ),
-        ),
-    )
-
-    for value in args:
-        if value is None:
-            continue
-        if agreement is None and (
-            hasattr(value, "groups") and not hasattr(value, "answers")
-            or isinstance(value, (list, tuple))
-            and value
-            and all(hasattr(item, "entries") for item in value)
-        ):
-            agreement = value
-        elif answers is None and (
-            hasattr(value, "answers")
-            or hasattr(value, "results")
-            or isinstance(value, (list, tuple, Mapping))
-            or isinstance(value, str)
-        ):
-            answers = value
-        elif question is None and hasattr(value, "omitted_files"):
-            question = value
-        elif cost is None and isinstance(value, (int, float)) and not isinstance(value, bool):
-            cost = value
-        elif max_chars is None:
-            max_chars = value
-
-    if omitted_files is None and question is not None:
-        omitted_files = _field(question, "omitted_files")
-    if diff_truncated is None and question is not None:
-        diff_truncated = _field(question, "truncated")
-    if omitted_files is None:
-        omitted_files = ()
-    if omitted_files is None and question is not None:
-        omitted_files = ()
-    if isinstance(omitted_files, (str, bytes)):
-        omitted_list = [str(omitted_files)]
-    elif omitted_files is None:
-        omitted_list = []
-    else:
-        try:
-            omitted_list = [str(path) for path in omitted_files]
-        except TypeError:
-            omitted_list = []
-    if max_chars is None:
-        max_chars = MAX_COMMENT_CHARS
-    try:
-        max_chars = int(max_chars)
-    except (TypeError, ValueError):
-        max_chars = MAX_COMMENT_CHARS
-    return {
-        "answers": answers,
-        "agreement": agreement,
-        "omitted_files": omitted_list,
-        "diff_truncated": bool(diff_truncated),
-        "cost": cost,
-        "seconds": seconds,
-        "max_chars": max_chars,
-    }
-
-
 class Report(dict):
     """The data of a report, with its Markdown attached."""
 
@@ -707,22 +586,8 @@ class Report(dict):
     def markdown(self) -> str:
         return self._markdown
 
-    @property
-    def text(self) -> str:
-        return self._markdown
-
-    @property
-    def data(self) -> dict[str, Any]:
-        return dict(self)
-
     def to_dict(self) -> dict[str, Any]:
         return json.loads(json.dumps(self, default=str))
-
-    def render(self) -> str:
-        return self._markdown
-
-    def __str__(self) -> str:
-        return self._markdown
 
 
 class RenderedReport(str):
@@ -739,102 +604,156 @@ class RenderedReport(str):
     def markdown(self) -> str:
         return str(self)
 
-    @property
-    def text(self) -> str:
-        return str(self)
-
-    @property
-    def data(self) -> dict[str, Any]:
-        return self.report.to_dict()
-
     def to_dict(self) -> dict[str, Any]:
         return self.report.to_dict()
 
 
-def build_report(*args: Any, **kwargs: Any) -> Report:
+def build_report(
+    answers: Any,
+    agreement: Any = None,
+    *,
+    question: Any = None,
+    omitted_files: Sequence[str] | str | None = None,
+    diff_truncated: bool | None = None,
+    cost_usd: Any = None,
+    seconds: Any = None,
+    max_chars: int = MAX_COMMENT_CHARS,
+) -> Report:
     """Build the report as data and Markdown from answers and agreement groups."""
-    parsed = _parse_arguments(args, kwargs)
-    answers = _collect_answers(parsed["answers"])
-    agreement = parsed["agreement"]
+    collected = _collect_answers(answers)
     groups = _collect_groups(agreement)
     if agreement is None:
-        groups = _derive_groups(answers)
-    elif not groups and answers:
-        groups = _derive_groups(answers)
+        groups = _derive_groups(collected)
+    elif not groups and collected:
+        groups = _derive_groups(collected)
 
-    models = _model_names(answers, agreement)
+    models = _model_names(collected, agreement)
     for group in groups:
         for model in group.models:
             if model not in models:
                 models.append(model)
-    if models == [""] and not answers and not groups:
+    if models == [""] and not collected and not groups:
         models = []
     total_models = len(models)
 
-    failed = [answer for answer in answers if answer.failed]
-    looked = sum(1 for answer in answers if answer.looked)
-    if not answers and not failed:
+    failed = [answer for answer in collected if answer.failed]
+    looked = sum(1 for answer in collected if answer.looked)
+    if not collected and not failed:
         looked = total_models
-    unreadable = [answer for answer in answers if answer.unreadable]
+    unreadable = [answer for answer in collected if answer.unreadable]
     finding_count = len(groups)
     summary = _summary(finding_count, looked, total_models, failed)
 
-    input_tokens = sum(answer.input_tokens for answer in answers)
-    output_tokens = sum(answer.output_tokens for answer in answers)
-    total_tokens = sum(answer.tokens for answer in answers)
-    if total_tokens == 0 and (input_tokens or output_tokens):
-        total_tokens = input_tokens + output_tokens
+    comparison_seconds = (
+        _as_float(_field(agreement, "seconds")) if agreement is not None else 0.0
+    )
+    comparison_input = (
+        _as_int(_field(agreement, "input_tokens")) if agreement is not None else 0
+    )
+    comparison_output = (
+        _as_int(_field(agreement, "output_tokens")) if agreement is not None else 0
+    )
+    comparison_tokens_value = (
+        _as_int(_field(agreement, "tokens")) if agreement is not None else 0
+    )
+    if comparison_tokens_value == 0 and (comparison_input or comparison_output):
+        comparison_tokens_value = comparison_input + comparison_output
+    comparison_cost = (
+        _read_cost(_field(agreement, "cost_usd")) if agreement is not None else None
+    )
+    comparison_called = (
+        bool(_field(agreement, "called")) if agreement is not None else False
+    )
+    comparison_made = comparison_called or bool(
+        comparison_seconds
+        or comparison_input
+        or comparison_output
+        or comparison_tokens_value
+        or comparison_cost is not None
+    )
 
-    answer_seconds = [answer.seconds for answer in answers if answer.seconds > 0]
+    answer_input = sum(answer.input_tokens for answer in collected)
+    answer_output = sum(answer.output_tokens for answer in collected)
+    answer_tokens = sum(answer.tokens for answer in collected)
+    if answer_tokens == 0 and (answer_input or answer_output):
+        answer_tokens = answer_input + answer_output
+    input_tokens = answer_input + comparison_input
+    output_tokens = answer_output + comparison_output
+    total_tokens = answer_tokens + comparison_tokens_value
+
+    answer_seconds = [answer.seconds for answer in collected if answer.seconds > 0]
     longest = max(answer_seconds, default=0.0)
-    model_seconds = sum(answer_seconds)
-    if parsed["seconds"] is not None:
-        seconds = _as_float(parsed["seconds"])
+    model_seconds = sum(answer_seconds) + comparison_seconds
+    if seconds is not None:
+        total_seconds = _as_float(seconds)
         if model_seconds <= 0:
-            model_seconds = seconds
+            model_seconds = total_seconds
     else:
-        seconds = longest
+        total_seconds = longest + comparison_seconds
 
-    explicit_cost = _read_cost(parsed["cost"])
+    explicit_cost = _read_cost(cost_usd)
     cost_partial = False
     if explicit_cost is not None:
         cost = explicit_cost
     else:
-        reported = [answer.cost for answer in answers if answer.cost is not None]
+        reported = [
+            answer.cost for answer in collected if answer.cost is not None
+        ]
+        expected_parts = len(collected)
+        if comparison_made:
+            expected_parts += 1
+            if comparison_cost is not None:
+                reported.append(comparison_cost)
         if not reported:
             cost = None
         else:
             cost = sum(reported)
-            cost_partial = len(reported) < len(answers)
+            cost_partial = len(reported) < expected_parts
 
-    omitted_files = list(parsed["omitted_files"])
-    diff_truncated = bool(parsed["diff_truncated"]) or bool(omitted_files)
+    if omitted_files is None and question is not None:
+        omitted_files = _field(question, "omitted_files")
+    if diff_truncated is None and question is not None:
+        diff_truncated = _field(question, "truncated")
+    if isinstance(omitted_files, (str, bytes)):
+        omitted_list = [str(omitted_files)]
+    elif omitted_files is None:
+        omitted_list = []
+    else:
+        try:
+            omitted_list = [str(path) for path in omitted_files]
+        except TypeError:
+            omitted_list = []
+    diff_truncated = bool(diff_truncated) or bool(omitted_list)
+    try:
+        max_chars = int(max_chars)
+    except (TypeError, ValueError):
+        max_chars = MAX_COMMENT_CHARS
 
     header_parts = [summary]
     unreadable_note = _unreadable_note(unreadable)
     if unreadable_note:
         header_parts.append(unreadable_note)
     if agreement is not None and bool(_field(agreement, "compared") is False):
-        reason = _field(agreement, "reason", "message")
+        reason = _field(agreement, "reason")
         if reason:
             header_parts.append(_sentence(_clean(reason)))
     header_parts.append(ADVICE_NOTE)
     prefix = "\n\n".join(header_parts)
 
     footer = _footer(
-        seconds=seconds,
+        seconds=total_seconds,
         model_seconds=model_seconds,
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         total_tokens=total_tokens,
         cost=cost,
         cost_partial=cost_partial,
-        omitted_files=omitted_files,
+        omitted_files=omitted_list,
         diff_truncated=diff_truncated,
-        answer_count=len(answers),
+        answer_count=len(collected),
     )
     blocks = [_group_block(group, total_models) for group in groups]
-    markdown, shown = _fit(prefix, blocks, footer, parsed["max_chars"])
+    markdown, shown = _fit(prefix, blocks, footer, max_chars)
     missing = max(0, finding_count - shown)
 
     group_data = []
@@ -874,7 +793,7 @@ def build_report(*args: Any, **kwargs: Any) -> Report:
         "missing_findings": missing,
         "models": models,
         "answered_models": [
-            answer.model for answer in answers if answer.looked
+            answer.model for answer in collected if answer.looked
         ],
         "failed": [
             {"model": answer.model, "reason": answer.why} for answer in failed
@@ -884,14 +803,14 @@ def build_report(*args: Any, **kwargs: Any) -> Report:
             for answer in unreadable
         ],
         "groups": group_data,
-        "seconds": seconds,
+        "seconds": total_seconds,
         "model_seconds": model_seconds,
         "input_tokens": input_tokens,
         "output_tokens": output_tokens,
         "tokens": total_tokens,
         "cost_usd": cost,
         "cost_reported": cost is not None,
-        "omitted_files": omitted_files,
+        "omitted_files": omitted_list,
         "diff_truncated": diff_truncated,
         "truncated": missing > 0,
         "report_truncated": missing > 0,
@@ -899,6 +818,11 @@ def build_report(*args: Any, **kwargs: Any) -> Report:
             {
                 "compared": bool(_field(agreement, "compared")),
                 "reason": str(_field(agreement, "reason") or ""),
+                "seconds": comparison_seconds,
+                "input_tokens": comparison_input,
+                "output_tokens": comparison_output,
+                "tokens": comparison_tokens_value,
+                "cost_usd": comparison_cost,
             }
             if agreement is not None
             else None
@@ -907,46 +831,53 @@ def build_report(*args: Any, **kwargs: Any) -> Report:
     return Report(data, markdown)
 
 
-def render_report(*args: Any, **kwargs: Any) -> RenderedReport:
+def render_report(
+    answers: Any,
+    agreement: Any = None,
+    *,
+    question: Any = None,
+    omitted_files: Sequence[str] | str | None = None,
+    diff_truncated: bool | None = None,
+    cost_usd: Any = None,
+    seconds: Any = None,
+    max_chars: int = MAX_COMMENT_CHARS,
+) -> RenderedReport:
     """Return the report as Markdown, with the data attached to the string."""
-    report = build_report(*args, **kwargs)
+    report = build_report(
+        answers,
+        agreement,
+        question=question,
+        omitted_files=omitted_files,
+        diff_truncated=diff_truncated,
+        cost_usd=cost_usd,
+        seconds=seconds,
+        max_chars=max_chars,
+    )
     return RenderedReport(report.markdown, report)
 
 
-def render_markdown(*args: Any, **kwargs: Any) -> RenderedReport:
-    return render_report(*args, **kwargs)
-
-
-def format_report(*args: Any, **kwargs: Any) -> RenderedReport:
-    return render_report(*args, **kwargs)
-
-
-def report_markdown(*args: Any, **kwargs: Any) -> RenderedReport:
-    return render_report(*args, **kwargs)
-
-
-def report_data(*args: Any, **kwargs: Any) -> dict[str, Any]:
-    return build_report(*args, **kwargs).to_dict()
-
-
-def review_report(*args: Any, **kwargs: Any) -> Report:
-    return build_report(*args, **kwargs)
-
-
-def render_json(*args: Any, **kwargs: Any) -> str:
-    return json.dumps(report_data(*args, **kwargs), indent=2, sort_keys=True)
-
-
-# Familiar alternative names for callers and readers.
-make_report = build_report
-create_report = build_report
-report_for_review = build_report
-build_review_report = build_report
-markdown_report = render_report
-as_markdown = render_report
-report_dict = report_data
-report_to_dict = report_data
-format_json = render_json
-json_report = render_json
-ReviewReport = Report
-ReportResult = Report
+def render_json(
+    answers: Any,
+    agreement: Any = None,
+    *,
+    question: Any = None,
+    omitted_files: Sequence[str] | str | None = None,
+    diff_truncated: bool | None = None,
+    cost_usd: Any = None,
+    seconds: Any = None,
+    max_chars: int = MAX_COMMENT_CHARS,
+) -> str:
+    return json.dumps(
+        build_report(
+            answers,
+            agreement,
+            question=question,
+            omitted_files=omitted_files,
+            diff_truncated=diff_truncated,
+            cost_usd=cost_usd,
+            seconds=seconds,
+            max_chars=max_chars,
+        ).to_dict(),
+        indent=2,
+        sort_keys=True,
+    )

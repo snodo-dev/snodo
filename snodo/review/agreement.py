@@ -6,6 +6,8 @@ Each model reports findings in its own words, and two models often name
 different lines for the same fault.  One model call decides which findings
 describe the same fault.  It sees the findings numbered and answers with the
 numbers only, so no text of the joining call can enter a finding or a report.
+The joining call gets no file-reading tools and its tokens, time and cost are
+kept with the result.
 
 Every finding ends up in exactly one group.  An answer that leaves a finding
 out, names one twice or names an unknown number loses and invents nothing:
@@ -17,9 +19,10 @@ one model in one group count as one model.
 
 from __future__ import annotations
 
-import inspect
 import json
+import math
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
@@ -33,22 +36,6 @@ class ModelFinding:
 
     model: str
     finding: Finding
-
-    @property
-    def file(self) -> str:
-        return self.finding.file
-
-    @property
-    def line(self) -> int | None:
-        return self.finding.line
-
-    @property
-    def wrong(self) -> str:
-        return self.finding.wrong
-
-    @property
-    def effect(self) -> str:
-        return self.finding.effect
 
     def to_dict(self) -> dict[str, Any]:
         return {"model": self.model, "finding": self.finding.to_dict()}
@@ -78,36 +65,12 @@ class FindingGroup:
         return tuple(seen)
 
     @property
-    def model_names(self) -> tuple[str, ...]:
-        return self.models
-
-    @property
-    def sources(self) -> tuple[str, ...]:
-        return self.models
-
-    @property
     def model_count(self) -> int:
         return len(self.models)
 
     @property
-    def count(self) -> int:
-        return self.model_count
-
-    @property
     def primary(self) -> Finding:
         return self.entries[0].finding
-
-    @property
-    def finding(self) -> Finding:
-        return self.primary
-
-    @property
-    def first_finding(self) -> Finding:
-        return self.primary
-
-    @property
-    def representative(self) -> Finding:
-        return self.primary
 
     @property
     def file(self) -> str:
@@ -116,14 +79,6 @@ class FindingGroup:
     @property
     def line(self) -> int | None:
         return self.primary.line
-
-    @property
-    def wrong(self) -> str:
-        return self.primary.wrong
-
-    @property
-    def effect(self) -> str:
-        return self.primary.effect
 
     @property
     def others(self) -> tuple[ModelFinding, ...]:
@@ -145,7 +100,7 @@ class FindingGroup:
 
 @dataclass(frozen=True)
 class Agreement:
-    """The groups of findings, and whether they could be compared."""
+    """The groups of findings, whether they could be compared, and its usage."""
 
     groups: tuple[FindingGroup, ...] = field(default_factory=tuple)
     compared: bool = True
@@ -153,6 +108,10 @@ class Agreement:
     reason: str = ""
     models: tuple[str, ...] = ()
     finding_count: int = 0
+    seconds: float = 0.0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.groups, tuple):
@@ -170,34 +129,8 @@ class Agreement:
         return self.groups[index]
 
     @property
-    def uncompared(self) -> bool:
-        return not self.compared
-
-    @property
-    def comparison_failed(self) -> bool:
-        return not self.compared
-
-    @property
-    def could_not_compare(self) -> bool:
-        return not self.compared
-
-    @property
-    def failed(self) -> bool:
-        return not self.compared
-
-    @property
-    def call_made(self) -> bool:
-        return self.called
-
-    @property
-    def error(self) -> str:
-        return self.reason
-
-    @property
-    def message(self) -> str:
-        if self.compared:
-            return ""
-        return self.reason or "the findings could not be compared"
+    def tokens(self) -> int:
+        return int(self.input_tokens) + int(self.output_tokens)
 
     @property
     def entries(self) -> tuple[ModelFinding, ...]:
@@ -211,6 +144,11 @@ class Agreement:
             "models": list(self.models),
             "finding_count": self.finding_count,
             "groups": [group.to_dict() for group in self.groups],
+            "seconds": self.seconds,
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "tokens": self.tokens,
+            "cost_usd": self.cost_usd,
         }
 
 
@@ -278,7 +216,9 @@ def _looks_like_result(value: Any) -> bool:
     return has_model and has_findings
 
 
-def _field(value: Any, names: Sequence[str]) -> Any:
+def _field(value: Any, *names: str) -> Any:
+    if len(names) == 1 and isinstance(names[0], (tuple, list)):
+        names = tuple(names[0])
     if isinstance(value, Mapping):
         for name in names:
             if name in value:
@@ -320,8 +260,6 @@ def _collect_sources(
     elif sources is not None:
         if hasattr(sources, "answers") and not isinstance(sources, (list, tuple)):
             sources = sources.answers
-        elif hasattr(sources, "results") and not isinstance(sources, (list, tuple)):
-            sources = sources.results
         for item in sources:
             if (
                 isinstance(item, (tuple, list))
@@ -502,58 +440,149 @@ def _extract_call_answer(result: Any) -> Any:
     return str(result)
 
 
-def _call_takes_recon_arguments(call: Callable[..., Any]) -> bool:
+def _as_int(value: Any) -> int | None:
+    if value is None or isinstance(value, bool):
+        return None
     try:
-        parameters = list(inspect.signature(call).parameters.values())
+        number = int(value)
     except (TypeError, ValueError):
-        return False
-    if any(parameter.kind == inspect.Parameter.VAR_POSITIONAL for parameter in parameters):
-        return False
-    names = [parameter.name for parameter in parameters]
-    if names and names[0] in {"project_root", "root", "repo_root"} and len(names) >= 3:
-        return True
-    return False
+        return None
+    return number
 
 
-def _invoke_call(
-    call: Callable[..., Any],
-    prompt: str,
-    *,
-    root: str | Path,
-    model: str | None,
-) -> Any:
-    if _call_takes_recon_arguments(call):
-        result = call(
-            str(root),
-            [model] if model else ["default"],
-            prompt,
-            ["./"],
-            "review-agreement",
-            3,
-            16000,
-        )
-    else:
-        result = call(prompt)
-    return _extract_call_answer(result)
+def _as_cost(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(number) or number < 0:
+        return None
+    return number
 
 
-def _default_call(prompt: str, root: str | Path = ".") -> str:
+def _usage_totals(usage: Any) -> tuple[int, int, float | None]:
+    if usage is None:
+        return 0, 0, None
+    entries = usage if isinstance(usage, (list, tuple)) else [usage]
+    total_input = 0
+    total_output = 0
+    total_only = 0
+    total_cost: float | None = None
+    for entry in entries:
+        if entry is None:
+            continue
+        if hasattr(entry, "model_dump"):
+            try:
+                dumped = entry.model_dump()
+            except Exception:
+                dumped = None
+            if isinstance(dumped, Mapping):
+                entry = dumped
+        input_tokens = _as_int(_field(entry, "input_tokens", "prompt_tokens"))
+        output_tokens = _as_int(_field(entry, "output_tokens", "completion_tokens"))
+        if input_tokens is not None:
+            total_input += max(0, input_tokens)
+        if output_tokens is not None:
+            total_output += max(0, output_tokens)
+        if input_tokens is None and output_tokens is None:
+            total = _as_int(_field(entry, "total_tokens", "tokens"))
+            if total is not None:
+                total_only += max(0, total)
+        source = _field(entry, "cost_source")
+        if source in (None, "provider"):
+            cost = _as_cost(_field(entry, "cost_usd", "cost"))
+            if cost is not None:
+                total_cost = (total_cost or 0.0) + cost
+    if total_input == 0 and total_output == 0 and total_only:
+        return 0, total_only, total_cost
+    return total_input, total_output, total_cost
+
+
+def _direct_usage(value: Any) -> tuple[int, int, float | None]:
+    input_tokens = _as_int(_field(value, "input_tokens", "prompt_tokens"))
+    output_tokens = _as_int(_field(value, "output_tokens", "completion_tokens"))
+    total = _as_int(_field(value, "tokens", "total_tokens"))
+    cost = _as_cost(_field(value, "cost_usd", "cost"))
+    if input_tokens is None and output_tokens is None:
+        if total is not None:
+            return 0, max(0, total), cost
+        return 0, 0, cost
+    return max(0, input_tokens or 0), max(0, output_tokens or 0), cost
+
+
+def _call_usage(result: Any) -> tuple[int, int, float | None]:
+    if result is None or isinstance(result, (str, bytes, list, tuple)):
+        return 0, 0, None
+    if isinstance(result, Mapping):
+        if "usage" in result:
+            return _usage_totals(result["usage"])
+        return _direct_usage(result)
+    usage = getattr(result, "usage", None)
+    if usage:
+        return _usage_totals(usage)
+    return _direct_usage(result)
+
+
+def _usage_seconds(result: Any, usage: Any) -> float:
+    entries = usage if isinstance(usage, (list, tuple)) else [usage]
+    total_ms = 0.0
+    for entry in entries:
+        if entry is None:
+            continue
+        value = _field(entry, "duration_ms")
+        if value is None and not isinstance(entry, Mapping):
+            continue
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(number) and number > 0:
+            total_ms += number
+    if total_ms > 0:
+        return total_ms / 1000.0
+    if not isinstance(result, (str, bytes, list, tuple, Mapping)):
+        seconds = _field(result, "seconds")
+        try:
+            number = float(seconds)
+        except (TypeError, ValueError):
+            return 0.0
+        if math.isfinite(number) and number > 0:
+            return number
+    return 0.0
+
+
+def call_agent_chain(
+    project_root: str,
+    models: list[str],
+    query: str,
+    paths: list[str],
+    agent_label: str,
+    max_turns: int,
+    max_tokens: int,
+):
+    """Call the recon agent path for the comparison."""
+    from snodo.recon import call_agent_chain as recon_call_agent_chain
+
+    return recon_call_agent_chain(
+        project_root, models, query, paths, agent_label, max_turns, max_tokens
+    )
+
+
+def _default_model(model: str | None) -> str:
+    if model:
+        return model
     from snodo.config import ConfigManager
     from snodo.infrastructure.config import ReconConfig
-    from snodo.recon import call_agent_chain, resolve_agent_model, resolve_recon_agents
+    from snodo.recon import resolve_agent_model, resolve_recon_agents
 
     config = ConfigManager().load()
     recon_config = config.get("llm", {}).get("recon", {})
     lanes = resolve_recon_agents(
         recon_models=ReconConfig.model_validate(recon_config).model_names()
     )
-    model = resolve_agent_model(lanes[0][0] if lanes and lanes[0] else "default")
-    result = call_agent_chain(
-        str(root), [model], prompt, ["./"], "review-agreement", max_turns=3
-    )
-    if getattr(result, "error", None):
-        raise RuntimeError(str(result.error))
-    return str(getattr(result, "result", "") or "")
+    return resolve_agent_model(lanes[0][0] if lanes and lanes[0] else "default")
 
 
 def _build_groups(
@@ -613,8 +642,9 @@ def group_findings(
     """Group the findings of several models, one group per fault.
 
     ``sources`` is a mapping of model name to its findings (or an answer), or
-    a sequence of ``(model, findings)`` pairs or result objects.  ``call`` is
-    the one model call seam; it takes the prompt and returns the answer text.
+    a sequence of ``(model, findings)`` pairs or result objects.  ``call``
+    replaces :func:`call_agent_chain` for the joining model call; it has the
+    same seven arguments and gets no file-reading tools.
     """
     models, entries = _collect_sources(sources)
     model_names = tuple(models)
@@ -640,16 +670,38 @@ def group_findings(
         )
 
     prompt = build_agreement_prompt(entries)
-    caller = call or _default_call
+    runner = call if call is not None else call_agent_chain
+    target_model = _default_model(model) if call is None else (model or "default")
+    started = time.monotonic()
+    elapsed = 0.0
+    input_tokens = 0
+    output_tokens = 0
+    cost_usd: float | None = None
     try:
-        if caller is _default_call:
-            answer = caller(prompt, root)
-        else:
-            answer = _invoke_call(caller, prompt, root=root, model=model)
+        raw = runner(
+            str(root),
+            [target_model],
+            prompt,
+            ["./"],
+            "review-agreement",
+            0,
+            16000,
+        )
+        elapsed = max(0.0, time.monotonic() - started)
+        usage = (
+            raw.get("usage")
+            if isinstance(raw, Mapping) and "usage" in raw
+            else getattr(raw, "usage", None)
+        )
+        elapsed = max(elapsed, _usage_seconds(raw, usage))
+        elapsed = round(elapsed, 3)
+        input_tokens, output_tokens, cost_usd = _call_usage(raw)
+        answer = _extract_call_answer(raw)
         raw_groups = parse_group_numbers(answer)
         if raw_groups is None:
             raise ValueError("the answer had no readable numbers")
     except Exception as error:  # a failed comparison keeps every finding
+        elapsed = round(max(elapsed, max(0.0, time.monotonic() - started)), 3)
         groups = _build_groups(entries, None)
         reason = f"the findings could not be compared: {error}"
         return Agreement(
@@ -659,6 +711,10 @@ def group_findings(
             reason=reason,
             models=model_names,
             finding_count=total,
+            seconds=elapsed,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cost_usd=cost_usd,
         )
 
     groups = _build_groups(entries, raw_groups)
@@ -668,18 +724,8 @@ def group_findings(
         called=True,
         models=model_names,
         finding_count=total,
+        seconds=elapsed,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
+        cost_usd=cost_usd,
     )
-
-
-# Convenient alternative names.
-join_findings = group_findings
-compare_findings = group_findings
-find_agreement = group_findings
-build_groups = group_findings
-render_agreement_prompt = build_agreement_prompt
-
-# Friendly aliases for the attributed finding and group types.
-AttributedFinding = ModelFinding
-FoundFinding = ModelFinding
-Group = FindingGroup
-AgreementResult = Agreement

@@ -10,7 +10,6 @@ another exit code: a review advises, the protocol blocks (ADR 082).
 
 from __future__ import annotations
 
-import inspect
 import json
 import logging
 import os
@@ -53,19 +52,6 @@ def _current(name: str, module: Any, original: Any) -> Any:
     if value is not original:
         return value
     return getattr(module, name)
-
-
-def _accepts_kwarg(function: Any, name: str) -> bool:
-    try:
-        signature = inspect.signature(function)
-    except (TypeError, ValueError):
-        return True
-    if any(
-        parameter.kind == inspect.Parameter.VAR_KEYWORD
-        for parameter in signature.parameters.values()
-    ):
-        return True
-    return name in signature.parameters
 
 
 def _find_git_root(start: Path) -> Path:
@@ -250,29 +236,28 @@ def _ask_with_progress(
 
     def target() -> None:
         try:
-            kwargs: dict[str, Any] = {
-                "project_root": str(root),
-                "models": models,
-                "config": config,
-            }
-            if _accepts_kwarg(asker, "call"):
-                def tracked(project_root, model_list, query, paths, agent_label, max_turns, max_tokens):
-                    model = model_list[0] if model_list else ""
-                    try:
-                        if call_seam is not None:
-                            return call_seam(
-                                project_root, model_list, query, paths,
-                                agent_label, max_turns, max_tokens,
-                            )
-                        return call_chain(
+            def tracked(project_root, model_list, query, paths, agent_label, max_turns, max_tokens):
+                model = model_list[0] if model_list else ""
+                try:
+                    if call_seam is not None:
+                        return call_seam(
                             project_root, model_list, query, paths,
                             agent_label, max_turns, max_tokens,
                         )
-                    finally:
-                        tracker.done(model)
+                    return call_chain(
+                        project_root, model_list, query, paths,
+                        agent_label, max_turns, max_tokens,
+                    )
+                finally:
+                    tracker.done(model)
 
-                kwargs["call"] = tracked
-            holder["result"] = asker(question, **kwargs)
+            holder["result"] = asker(
+                question,
+                root=root,
+                models=models,
+                config=config,
+                call=tracked,
+            )
         except BaseException as exc:  # noqa: BLE001 - re-raised in the caller thread
             holder["error"] = exc
 
@@ -298,16 +283,6 @@ def _ask_with_progress(
     if "error" in holder:
         raise holder["error"]
     return holder["result"]
-
-
-def _agreement_call(root: Path, model: str, call_seam: Any, call_chain: Any):
-    def call_join(prompt: str) -> Any:
-        runner = call_seam if call_seam is not None else call_chain
-        return runner(
-            str(root), [model], prompt, ["./"], "review-agreement", 3, 16000,
-        )
-
-    return call_join
 
 
 def _read_the_change(
@@ -465,18 +440,20 @@ def review_command(
 
     joiner = _current("group_findings", _agreement_module, _ORIGINAL_GROUP_FINDINGS)
     join_model = getattr(answered[0], "model", "") or available[0]
-    join_call = (
-        agreement_call
-        if agreement_call is not None
-        else _agreement_call(root, join_model, call, call_chain)
-    )
+    join_call = agreement_call
+    if join_call is None:
+        join_call = call if call is not None else call_chain
     try:
-        agreement = joiner(result, call=join_call, root=root)
+        agreement = joiner(result, call=join_call, root=root, model=join_model)
     except Exception as exc:  # noqa: BLE001 - a failed join keeps every finding
         reason = f"the findings could not be compared: {exc}"
+
+        def empty_call(project_root, model_list, query, paths, agent_label, max_turns, max_tokens):
+            return ""
+
         try:
             agreement = _ORIGINAL_GROUP_FINDINGS(
-                result, call=lambda _prompt: "", root=root,
+                result, call=empty_call, root=root, model=join_model,
             )
             if getattr(agreement, "reason", ""):
                 agreement = _agreement_module.Agreement(
@@ -486,6 +463,10 @@ def review_command(
                     reason=reason,
                     models=agreement.models,
                     finding_count=agreement.finding_count,
+                    seconds=getattr(agreement, "seconds", 0.0),
+                    input_tokens=getattr(agreement, "input_tokens", 0),
+                    output_tokens=getattr(agreement, "output_tokens", 0),
+                    cost_usd=getattr(agreement, "cost_usd", None),
                 )
         except Exception:  # noqa: BLE001
             agreement = _agreement_module.Agreement(
