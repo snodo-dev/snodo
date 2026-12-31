@@ -702,7 +702,7 @@ ingestion, but those extra fields are not part of the pinned Snodo contract.
 | `post_validate_bypassed` | mode, reason, task_ref, job_id |
 | `session_started` | session_id, mode, project_root |
 | `session_task_changed` | old_task, new_task |
-| `session_decision_updated` | key, value |
+| `session_decision_updated` | key, value, removed (optional) |
 | `recovery_resolved` | depth, attempts_used |
 | `recovery_internal_error` | depth, error |
 | `execution_failed` | error, task_ref, job_id |
@@ -872,8 +872,16 @@ justification text appears in those summaries.
 
 Every key except `classification` writes one event when the stored value
 changed. Writing the same value again writes no event, for any key. When
-entries are removed, the event is still written with the remaining changed
-entries as `value`, which may be `{}`; removed entries are not included.
+entries are removed from a decision whose value is a map, the event is still
+written with the remaining added or changed entries as `value`, which may be
+`{}`. It then also carries an optional `removed` field: the names of the
+entries that left, sorted. Only the names are sent (task refs, or the word
+`protocol`), never the removed content. When nothing was removed, `removed` is
+absent and the event is exactly as before.
+
+`removed` is an optional added field on `session_decision_updated`, an event
+that interface v5 and later receivers already read. Older receivers ignore
+fields they do not know, so no new interface version is needed.
 
 The shape of `value` depends on `key`:
 

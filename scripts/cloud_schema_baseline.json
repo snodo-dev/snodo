@@ -4104,6 +4104,16 @@
             "default": null,
             "title": "Key"
           },
+          "removed": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Removed"
+          },
           "value": {
             "anyOf": [
               {},
@@ -11004,6 +11014,16 @@
             "default": null,
             "title": "Key"
           },
+          "removed": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Removed"
+          },
           "value": {
             "anyOf": [
               {},
@@ -17871,6 +17891,16 @@
             ],
             "default": null,
             "title": "Key"
+          },
+          "removed": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Removed"
           },
           "value": {
             "anyOf": [

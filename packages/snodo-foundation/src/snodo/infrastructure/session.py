@@ -17,7 +17,7 @@ from typing import Dict, Any, Optional, List
 from dataclasses import dataclass, asdict, field
 from pathlib import Path
 
-from snodo.infrastructure.decision_audit import audited_decision_update
+from snodo.infrastructure.decision_audit import audited_decision_update, removed_entries
 from snodo.infrastructure.paths import resolve_home
 from snodo.project import cache_project_id, get_project_id
 
@@ -551,12 +551,17 @@ class SessionManager:
         )
         if not should_audit:
             return
-        self._audit("session_decision_updated", {
+        event_data: Dict[str, Any] = {
             "op": "session_decision_updated",
             "session_id": session_id,
             "key": key,
             "value": audited_value,
-        })
+        }
+        if isinstance(value, dict):
+            removed = removed_entries(value, previous_value)
+            if removed:
+                event_data["removed"] = removed
+        self._audit("session_decision_updated", event_data)
 
     def update_memory_summary(self, session_id: str, summary: str) -> None:
         """Update the memory summary in the session checkpoint.
