@@ -1,9 +1,11 @@
 """Delivery helpers for plan integration branches."""
 
+import shlex
 import sys
 
 from snodo.infrastructure.plan_delivery_judgement import completed_wave_delivery_message
 
+from snodo.cli.commands.plan_retry import _plan_spec_path
 from snodo.cli.commands.run_merge import (
     _deliver_plan_integration,
     _print_failed_check_details,
@@ -121,13 +123,16 @@ def print_blocked_plan_outcome(project_root, plan_name, plan_data, statuses,
     delivery_message = completed_wave_delivery_message(
         project_root, plan_data, completed_waves, integration_branch,
     )
+    example_task = blocked[0]
+    spec_path = _plan_spec_path(project_root, plan_name, example_task)
     print(
         f"Plan unfinished: blocked task(s) {', '.join(blocked)}. "
         f"Completed waves {delivery_message}. Fix the blocked task forward "
         "within this plan: replace the task spec through "
-        "snodo plan add-task <plan> <task> --spec-file <path> --replace, "
-        "then run that wave. This gives the task a fresh retry budget; "
-        "editing the spec file by hand does not reset the counter."
+        f"snodo plan add-task {shlex.quote(plan_name)} {shlex.quote(example_task)} "
+        f"--spec-file {shlex.quote(str(spec_path))} --replace "
+        "or, over MCP, generate_spec with replace=true, then run that wave. "
+        "Changing the spec file by hand is not used and gives no new tries."
     )
 
 
