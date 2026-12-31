@@ -7,6 +7,8 @@
   const PROJECTS_PATH = "/api/projects";
   const TAB_KEY = "snodo-project";
   const BROWSER_KEY = "snodo-project-last";
+  const ALL_VALUE = "*";
+  const ALL = { all: true };
 
   let projects = null;
   let selected = null;
@@ -105,6 +107,19 @@
     return null;
   }
 
+  function fromStored(value) {
+    if (!value) return null;
+    if (value === ALL_VALUE) return ALL;
+    return findProject(value);
+  }
+
+  function storedValue(project) {
+    const value = projectValue(project);
+    if (value !== ALL_VALUE) return value;
+    const path = projectPath(project);
+    return path && path !== ALL_VALUE ? path : value;
+  }
+
   function currentProject() {
     for (const project of list()) {
       if (isObject(project) && project.current === true) return project;
@@ -120,11 +135,13 @@
   }
 
   function initialProject() {
+    const addressed = hashProject();
+    if (addressed === ALL_VALUE) return ALL;
     return (
-      findProject(hashProject()) ||
-      findProject(readStored("sessionStorage", TAB_KEY)) ||
+      findProject(addressed) ||
+      fromStored(readStored("sessionStorage", TAB_KEY)) ||
       currentProject() ||
-      findProject(readStored("localStorage", BROWSER_KEY)) ||
+      fromStored(readStored("localStorage", BROWSER_KEY)) ||
       firstProject()
     );
   }
@@ -160,30 +177,49 @@
     return loading;
   }
 
+  function isAll() {
+    return selected === ALL && list().length > 1;
+  }
+
   function chosen() {
+    if (selected === ALL) return "";
     return selected && isObject(selected) ? projectValue(selected) : "";
   }
 
-  function choose(value) {
-    const project = findProject(value);
-    if (!project) return;
-    if (selected === project) return;
-    selected = project;
-    const next = projectValue(project);
-    writeStored("sessionStorage", TAB_KEY, next);
-    writeStored("localStorage", BROWSER_KEY, next);
+  function notify(value) {
     for (const callback of listeners.slice()) {
       try {
-        callback(next);
+        callback(value);
       } catch (_) {
         /* one listener must not stop the page from updating */
       }
     }
   }
 
+  function choose(value) {
+    if (value === "") {
+      if (selected === ALL) return;
+      selected = ALL;
+      writeStored("sessionStorage", TAB_KEY, ALL_VALUE);
+      writeStored("localStorage", BROWSER_KEY, ALL_VALUE);
+      notify("");
+      return;
+    }
+    const project = findProject(value);
+    if (!project) return;
+    if (selected === project) return;
+    selected = project;
+    const next = projectValue(project);
+    const stored = storedValue(project);
+    writeStored("sessionStorage", TAB_KEY, stored);
+    writeStored("localStorage", BROWSER_KEY, stored);
+    notify(next);
+  }
+
   function query(values) {
     const params = new URLSearchParams();
-    params.set("project", chosen());
+    const project = chosen();
+    if (project) params.set("project", project);
     if (isObject(values)) {
       for (const key of Object.keys(values)) {
         if (key === "project") continue;
@@ -199,5 +235,5 @@
     if (typeof callback === "function") listeners.push(callback);
   }
 
-  window.snodoProject = { load, chosen, choose, query, onChange };
+  window.snodoProject = { load, chosen, choose, query, onChange, isAll };
 })();
