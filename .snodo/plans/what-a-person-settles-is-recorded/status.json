@@ -3,11 +3,12 @@
     "1.1_authorize_records_what_it_settles": "completed",
     "1.2_a_finished_request_is_recorded": "completed",
     "1.3_a_proposal_is_recorded": "completed",
-    "1.4_a_request_can_be_ended_from_a_later_session": "completed"
+    "1.4_a_request_can_be_ended_from_a_later_session": "completed",
+    "2.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/what-a-person-settles-is-recorded/integration",
-    "base_sha": "50b44f9d9f94f8f68922c421f5409e0a7dafe089",
+    "base_sha": "bc3f5d193efbeb6df61fc62984290c5227c5be2f",
     "base_branch": "main"
   }
 }
