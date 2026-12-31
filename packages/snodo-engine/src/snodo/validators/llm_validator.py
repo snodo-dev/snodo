@@ -39,6 +39,7 @@ that a coder or spec author could repair.
 import json
 import logging
 import random
+import threading
 import time
 from typing import Any, Dict, List, Optional, Set
 
@@ -67,7 +68,7 @@ from snodo.validators import reasoning_effort, verdict_subject
 from snodo.validators import read_set as validator_read_set
 from snodo.validators.llm_tool_definitions import build_tool_definitions
 from snodo.validators.llm_response_parsing import try_extract_json, try_json_parse
-from snodo.infrastructure.config import DEFAULT_MODEL
+from snodo.infrastructure.config import DEFAULT_MODEL, _VALIDATOR_TIMEOUT_SECONDS_DEFAULT
 from snodo.infrastructure.free_allowance import (
     as_free_allowance_error,
     is_free_allowance_error,
@@ -105,6 +106,9 @@ _RETRY_ATTEMPTS = 3
 _RETRY_BASE_DELAY_SECONDS = 1.0
 _RETRY_BUDGET_SECONDS = 30.0
 _RETRY_JITTER_RATIO = 0.5
+_DEFAULT_VALIDATOR_TIMEOUT_SECONDS = float(_VALIDATOR_TIMEOUT_SECONDS_DEFAULT)
+_LAST_MODEL_TIMEOUT_MULTIPLIER = 2.0
+_TIMEOUT_MESSAGE_PREFIX = "Validator call timed out after "
 
 _READ_ONLY_TOOL_NAMES: Set[str] = {
     "read_file", "read_file_lines", "list_files", "git_show", "git_log",
@@ -128,6 +132,52 @@ _UNFORCED_VERDICT_INSTRUCTION = (
     "justification) now. Do not answer with prose or remain silent; this is "
     "the final opportunity to deliver a verdict."
 )
+
+
+
+def _is_timeout_error(error: BaseException) -> bool:
+    """True when *error* is a provider or enforced validator-call timeout."""
+    if isinstance(error, TimeoutError):
+        return True
+    try:
+        from litellm.exceptions import Timeout as LiteLLMTimeout
+        return isinstance(error, LiteLLMTimeout) or type(error).__name__ in {"Timeout", "APITimeoutError"}
+    except ImportError:
+        return type(error).__name__ in {"Timeout", "APITimeoutError"}
+
+
+def _format_timeout_seconds(value: float) -> str:
+    rounded = round(float(value), 3)
+    return str(int(rounded)) if rounded == int(rounded) else f"{rounded:g}"
+
+
+def _call_with_timeout(fn, timeout: float, model: str, configured_timeout: Optional[float] = None) -> Any:
+    """Run one completion call, abandoning it when *timeout* elapses.
+
+    The worker is a daemon thread because a provider client blocked inside a
+    socket cannot be cancelled portably once it has started. The caller waits
+    only for the deadline; a late answer is never used after the timeout.
+    """
+    outcome: Dict[str, Any] = {}
+    def target() -> None:
+        try:
+            outcome["response"] = fn()
+        except BaseException as error:  # re-raised on the caller's thread
+            outcome["error"] = error
+    started = time.monotonic()
+    worker = threading.Thread(target=target, name="snodo-validator-call", daemon=True)
+    worker.start()
+    worker.join(timeout)
+    if worker.is_alive():
+        waited = time.monotonic() - started
+        configured = timeout if configured_timeout is None else configured_timeout
+        raise TimeoutError(
+            f"{_TIMEOUT_MESSAGE_PREFIX}{_format_timeout_seconds(waited)}s "
+            f"(limit {_format_timeout_seconds(timeout)}s, configured {_format_timeout_seconds(configured)}s, model {model})"
+        )
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome.get("response")
 
 
 def _phase_frame(phase: str) -> str:
@@ -190,19 +240,31 @@ class LLMValidator(ValidatorBase):
 
     def __init__(
         self, validator_spec: Validator, completion_fn=None, model: str = DEFAULT_MODEL,
-        alternatives=None, on_model_switch=None,
+        alternatives=None, on_model_switch=None, timeout_seconds: Optional[float] = None,
     ):
         self.validator_spec = validator_spec
         self._completion_fn = completion_fn
         self.model = model
         self._alternatives = list(alternatives or [])
         self._on_model_switch = on_model_switch
+        self._timeout_seconds = (
+            float(timeout_seconds) if timeout_seconds is not None
+            else _DEFAULT_VALIDATOR_TIMEOUT_SECONDS
+        )
         self.completion_tokens = _DEFAULT_MAX_TOKENS
         self._job_id: str = ""
         self._task_id: str = ""
         self._depth: int = 0
         self._attempt: int = 1
         self._parameter_fallback_used = False
+
+    @property
+    def timeout_seconds(self) -> float:
+        return self._timeout_seconds
+
+    @timeout_seconds.setter
+    def timeout_seconds(self, value: float) -> None:
+        self._timeout_seconds = float(value)
 
     def _finalize_result(self, result: ValidatorResult) -> ValidatorResult:
         """Prevent caching a verdict produced after changing judge parameters."""
@@ -279,6 +341,8 @@ class LLMValidator(ValidatorBase):
             if ctx_tokens is not None:
                 self.completion_tokens = ctx_tokens
             self._job_id = getattr(context, "job_id", "") or ""
+            ctx_timeout = getattr(context, "timeout_seconds", None)
+            self._timeout_seconds = float(ctx_timeout) if ctx_timeout is not None else self._timeout_seconds
             self._task_id, self._reasoning_effort = getattr(context, "task_id", "") or "", getattr(context, "reasoning_effort", None)
             self._depth = getattr(context.task, "depth", 0) or 0
             self._attempt = (getattr(context.task, "depth", 0) or 0) + 1
@@ -335,7 +399,7 @@ class LLMValidator(ValidatorBase):
                 res = self._call_llm_structured(prompt)
                 return enrich_result_with_criteria(self._finalize_result(res), getattr(self.validator_spec, "criteria", []))
             except Exception as e:
-                if is_free_allowance_error(e):
+                if is_free_allowance_error(e) or _is_timeout_error(e):
                     structured_error = e
                 else:
                     structured_rejected = _is_provider_rejection(e)
@@ -1111,17 +1175,23 @@ class LLMValidator(ValidatorBase):
         a parameter can be retried without asking a coder to repair the task.
         Changed judge parameters make the resulting verdict non-cacheable.
         """
+        timeout_base = float(getattr(self, "_timeout_seconds", _DEFAULT_VALIDATOR_TIMEOUT_SECONDS))
+        timeout_base = timeout_base if timeout_base > 0 else _DEFAULT_VALIDATOR_TIMEOUT_SECONDS
         candidates = [(self.model, self._completion_fn), *getattr(self, "_alternatives", [])]
         for index, (model, completion_fn) in enumerate(candidates):
             self.model = model
             self._completion_fn = completion_fn
+            is_last_candidate = index == len(candidates) - 1
+            call_timeout = timeout_base * (_LAST_MODEL_TIMEOUT_MULTIPLIER if is_last_candidate else 1.0)
             request = dict(kwargs)
             request["_configured_model"] = model
+            request.setdefault("timeout", call_timeout)
             apply_remembered_parameters(model, request)
             request["messages"] = apply_remembered_message_shape(request.get("messages", []), model)
             try:
                 response = LLMValidator._call_completion_with_retry_for_model(
                     self, completion_fn, model, parameter_fallback_instruction, request,
+                    call_timeout=call_timeout,
                 )
                 empty_error = (
                     empty_reply_error(response, model) if "tools" not in request else None
@@ -1131,9 +1201,10 @@ class LLMValidator(ValidatorBase):
                 return response
             except Exception as error:
                 allowance_error = as_free_allowance_error(error)
-                if (not (_is_transient_error(error) or isinstance(error, EmptyReplyError)
+                if (not (_is_transient_error(error) or _is_timeout_error(error)
+                         or isinstance(error, EmptyReplyError)
                          or is_free_allowance_error(error))
-                        or index == len(candidates) - 1):
+                        or is_last_candidate):
                     if allowance_error is not error:
                         raise allowance_error from error
                     raise
@@ -1148,14 +1219,14 @@ class LLMValidator(ValidatorBase):
                     except Exception:
                         _logger.warning("Validator model-switch callback failed", exc_info=True)
 
-    def _call_completion_with_retry_for_model(self, completion_fn, model, instruction, kwargs):
+    def _call_completion_with_retry_for_model(self, completion_fn, model, instruction, kwargs, call_timeout=None):
         """Apply provider compatibility retries for one selected model."""
         removed: Set[str] = set()
         shaped: Set[str] = set()
         while True:
             try:
                 return LLMValidator._call_completion_with_transient_retry(
-                    self, completion_fn=completion_fn, **kwargs,
+                    self, completion_fn=completion_fn, call_timeout=call_timeout, **kwargs,
                 )
             except Exception as e:
                 if _reshape_rejected_messages(e, kwargs, model, shaped):
@@ -1169,17 +1240,27 @@ class LLMValidator(ValidatorBase):
                 raise
 
 
-    def _call_completion_with_transient_retry(self, completion_fn=None, **kwargs) -> Any:
+    def _call_completion_with_transient_retry(self, completion_fn=None, call_timeout=None, **kwargs) -> Any:
         """Retry transient transport faults within attempt and elapsed budgets.
 
         Respect provider retry hints when present, otherwise use exponential
         backoff with jitter. Deterministic provider rejections are not transient.
+        A timeout ends this model's turn at once: the next model is asked
+        immediately, and a model with no next model is not repeated.
         """
         retry_deadline = time.monotonic() + _RETRY_BUDGET_SECONDS
+        configured = float(getattr(self, "_timeout_seconds", _DEFAULT_VALIDATOR_TIMEOUT_SECONDS))
+        configured_timeout = configured if configured > 0 else _DEFAULT_VALIDATOR_TIMEOUT_SECONDS
+        call_timeout = call_timeout if call_timeout and call_timeout > 0 else configured_timeout
         for attempt in range(_RETRY_ATTEMPTS):
             try:
-                return (completion_fn or self._completion_fn)(**kwargs)
+                return _call_with_timeout(
+                    lambda: (completion_fn or self._completion_fn)(**kwargs),
+                    call_timeout, getattr(self, "model", ""), configured_timeout,
+                )
             except Exception as e:
+                if _is_timeout_error(e):
+                    raise
                 is_transient = _is_transient_error(e)
                 if is_transient and attempt < _RETRY_ATTEMPTS - 1:
                     remaining_budget = retry_deadline - time.monotonic()

@@ -214,6 +214,9 @@ def _validation_findings(exc: ValidationError) -> list[dict[str, str]]:
         elif loc == ("integrations_file",):
             message = "integrations_file must be a path string."
             hint = "Set integrations_file to a single file path string."
+        elif loc == ("llm", "validator", "timeout_seconds"):
+            message = "llm.validator.timeout_seconds must be a positive number of seconds."
+            hint = "Set llm.validator.timeout_seconds to a number greater than 0."
         else:
             message = "Invalid value or type."
             hint = "Check the expected type and constraints for this setting."
