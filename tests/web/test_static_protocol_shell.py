@@ -368,3 +368,58 @@ const api = window.snodoProtocol;
     result = subprocess.run([node, "-e", harness, source], check=False, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert result.stdout == ""
+
+
+def test_protocol_all_projects_buttons_distinguish_same_folder_names_like_the_selection() -> None:
+    node = shutil.which("node")
+    assert node is not None, "Node.js is required to exercise the protocol page"
+    source = (STATIC / "protocol.js").read_text(encoding="utf-8")
+    harness = r"""
+const assert = require('node:assert/strict');
+class Element {
+  constructor(tag) { this.tagName = tag; this.children = []; this.className = ""; this.textContent = ""; this.attrs = {}; this.listeners = {}; this.type = ""; }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = nodes; }
+  setAttribute(name, value) { this.attrs[name] = value; }
+  addEventListener(name, fn) { this.listeners[name] = (this.listeners[name] || []).concat(fn); }
+  querySelector() { return null; }
+}
+function flatten(node) { return [node, ...((node && node.children) || []).flatMap(flatten)]; }
+const projects = [
+  { name: 'shop', path: 'one/shop' },
+  { name: 'shop', path: 'two/shop' },
+  { name: 'alpha', path: 'alpha' },
+  { name: 'beta', path: 'beta' },
+];
+let selected = '';
+const listeners = [];
+const choice = {
+  isAll: () => selected === '' && projects.length > 1,
+  chosen: () => selected,
+  choose(value) {
+    if (value !== '' && !projects.some((project) => project.path === value || project.name === value)) return;
+    if (value === selected) return;
+    selected = value;
+    listeners.slice().forEach((fn) => fn(selected));
+  },
+  load: async () => projects,
+  onChange(fn) { listeners.push(fn); },
+};
+global.window = { snodoProject: choice };
+global.document = {
+  createElement: (tag) => new Element(tag),
+  createDocumentFragment: () => new Element('fragment'),
+  createTextNode: (text) => ({ textContent: text }),
+};
+global.fetch = async () => { throw new Error('no request expected while all projects are chosen'); };
+eval(process.argv[1]);
+(async () => {
+  const root = new Element('main');
+  await window.snodoViews.protocol(root);
+  const buttons = flatten(root).filter((node) => node.tagName === 'button');
+  assert.deepEqual(buttons.map((button) => button.textContent), ['one/shop', 'two/shop', 'alpha', 'beta']);
+})().catch((error) => { console.error(error); process.exitCode = 1; });
+"""
+    result = subprocess.run([node, "-e", harness, source], check=False, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""

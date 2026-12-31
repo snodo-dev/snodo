@@ -98,3 +98,48 @@ const all = item => [item, ...((item && item.children) || []).flatMap(all)];
 
 def test_mail_stylesheet_exists() -> None:
     assert (STATIC / "mail.css").is_file()
+
+
+def test_mail_empty_sentence_depends_on_all_projects_choice() -> None:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node is not installed")
+    script = STATIC / "mail.js"
+    program = r'''
+const assert = require("node:assert/strict");
+class Node {
+  constructor(tag) { this.tag = tag; this.children = []; this.dataset = {}; this.className = ""; this.textContent = ""; }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = nodes; }
+  setAttribute(name, value) { this[name] = value; }
+  querySelector() { return null; }
+}
+const all = item => [item, ...((item && item.children) || []).flatMap(all)];
+let isAll = false;
+global.window = {
+  snodoViews: {},
+  snodoProject: { query: () => "", isAll: () => isAll },
+};
+global.document = {
+  createElement: tag => new Node(tag),
+  createDocumentFragment: () => new Node("fragment"),
+};
+global.fetch = async () => ({ ok: true, json: async () => ({ notice: "", orchestrators: [], threads: [] }) });
+require(process.argv[1]);
+(async () => {
+  const container = new Node("main");
+  await window.snodoViews.mail(container);
+  let sentences = all(container).filter(n => n.tag === "p" && n.className === "view-message");
+  assert.deepEqual(sentences.map(n => n.textContent), ["No mail for this project."]);
+
+  isAll = true;
+  await window.snodoViews.mail(container);
+  sentences = all(container).filter(n => n.tag === "p" && n.className === "view-message");
+  assert.deepEqual(sentences.map(n => n.textContent), ["No mail in any project."]);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+'''
+    subprocess.run(
+        [node, "-e", program, str(script)],
+        check=True,
+        env={**os.environ, "TZ": "UTC"},
+    )
