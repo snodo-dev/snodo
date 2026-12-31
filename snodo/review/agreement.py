@@ -99,6 +99,26 @@ class FindingGroup:
 
 
 @dataclass(frozen=True)
+class ModelUsage:
+    """The tokens, time and cost one comparison call used."""
+
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float | None = None
+    seconds: float = 0.0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "model": self.model,
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "cost_usd": self.cost_usd,
+            "seconds": self.seconds,
+        }
+
+
+@dataclass(frozen=True)
 class Agreement:
     """The groups of findings, whether they could be compared, and its usage."""
 
@@ -112,12 +132,15 @@ class Agreement:
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: float | None = None
+    model_usage: tuple[ModelUsage, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.groups, tuple):
             object.__setattr__(self, "groups", tuple(self.groups))
         if not isinstance(self.models, tuple):
             object.__setattr__(self, "models", tuple(self.models))
+        if not isinstance(self.model_usage, tuple):
+            object.__setattr__(self, "model_usage", tuple(self.model_usage))
 
     def __iter__(self):
         return iter(self.groups)
@@ -149,6 +172,7 @@ class Agreement:
             "output_tokens": self.output_tokens,
             "tokens": self.tokens,
             "cost_usd": self.cost_usd,
+            "model_usage": [entry.to_dict() for entry in self.model_usage],
         }
 
 
@@ -728,6 +752,7 @@ def group_findings(
     input_tokens = 0
     output_tokens = 0
     cost_usd: float | None = None
+    model_usage: list[ModelUsage] = []
     failures: list[str] = []
     for target_model in targets:
         started = time.monotonic()
@@ -765,6 +790,13 @@ def group_findings(
             output_tokens += attempt_output
             if attempt_cost is not None:
                 cost_usd = (cost_usd or 0.0) + attempt_cost
+            model_usage.append(ModelUsage(
+                model=target_model,
+                input_tokens=attempt_input,
+                output_tokens=attempt_output,
+                cost_usd=attempt_cost,
+                seconds=elapsed,
+            ))
             failures.append(f"{target_model} ({error})")
             continue
 
@@ -773,6 +805,13 @@ def group_findings(
         output_tokens += attempt_output
         if attempt_cost is not None:
             cost_usd = (cost_usd or 0.0) + attempt_cost
+        model_usage.append(ModelUsage(
+            model=target_model,
+            input_tokens=attempt_input,
+            output_tokens=attempt_output,
+            cost_usd=attempt_cost,
+            seconds=elapsed,
+        ))
         groups = _build_groups(entries, raw_groups)
         return Agreement(
             groups=tuple(groups),
@@ -784,6 +823,7 @@ def group_findings(
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             cost_usd=cost_usd,
+            model_usage=tuple(model_usage),
         )
 
     groups = _build_groups(entries, None)
@@ -805,4 +845,5 @@ def group_findings(
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         cost_usd=cost_usd,
+        model_usage=tuple(model_usage),
     )

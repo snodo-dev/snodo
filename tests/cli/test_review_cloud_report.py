@@ -235,11 +235,23 @@ def test_under_16_two_events_and_live_reports_are_sent_without_the_change(
     usage = {row["model"]: row for row in completed["usage"]}
     assert set(usage) == {"openai/alpha", "openai/beta"}
     assert usage["openai/alpha"]["role"] == "recon"
-    assert usage["openai/alpha"]["input_tokens"] == 100
-    assert usage["openai/alpha"]["output_tokens"] == 20
     assert usage["openai/alpha"]["outcome"] == "succeeded"
-    assert usage["openai/beta"]["input_tokens"] == 50
-    assert usage["openai/beta"]["output_tokens"] == 10
+    assert usage["openai/beta"]["outcome"] == "succeeded"
+    # One of the two models also compared the findings (10 in, 5 out).
+    differences = {
+        model: (
+            usage[model]["input_tokens"] - base_in,
+            usage[model]["output_tokens"] - base_out,
+        )
+        for model, base_in, base_out in (
+            ("openai/alpha", 100, 20),
+            ("openai/beta", 50, 10),
+        )
+    }
+    assert sorted(differences.values()) == [(0, 0), (10, 5)]
+    assert sum(row["input_tokens"] for row in completed["usage"]) == 160
+    assert sum(row["output_tokens"] for row in completed["usage"]) == 35
+    assert all(row["cost_usd"] is None for row in completed["usage"])
 
     reports = cloud.liveness()
     assert reports, "no live report was sent"
@@ -269,6 +281,199 @@ def test_under_16_two_events_and_live_reports_are_sent_without_the_change(
     ):
         assert secret not in wire
     assert cloud_sync._pending_syncs == []
+
+
+def test_two_models_and_the_comparison_sum_to_the_report_tokens_and_cost(
+    tmp_path, monkeypatch, capsys,
+):
+    root, _base, _head = _repository(tmp_path)
+    monkeypatch.chdir(root)
+
+    def fake(
+        project_root, models, query, paths, agent_label, max_turns, max_tokens,
+        observer=None,
+    ):
+        model = models[0]
+        if query.startswith("Below are findings"):
+            return SimpleNamespace(
+                result=json.dumps({"groups": [[1, 2]]}),
+                error=None,
+                usage=[{
+                    "input_tokens": 30,
+                    "output_tokens": 10,
+                    "cost_usd": 0.02,
+                }],
+                trace={},
+            )
+        if model == "openai/alpha":
+            return SimpleNamespace(
+                result=_findings_json(),
+                error=None,
+                usage=[{
+                    "input_tokens": 100,
+                    "output_tokens": 20,
+                    "cost_usd": 0.05,
+                }],
+                trace={},
+            )
+        # Make the slower answer deterministic so alpha compares the findings.
+        time.sleep(0.04)
+        return SimpleNamespace(
+            result=_findings_json(),
+            error=None,
+            usage=[{
+                "input_tokens": 50,
+                "output_tokens": 10,
+                "cost_usd": 0.01,
+            }],
+            trace={},
+        )
+
+    monkeypatch.setattr("snodo.review.ask.call_agent_chain", fake)
+    cloud = _use_cloud(monkeypatch, 16)
+
+    assert review_cmd.review_command(_args(json=True), config=CLOUD_CONFIG) == 0
+    data = json.loads(capsys.readouterr().out)
+
+    completed = [
+        event["data"] for event in cloud.ingest_events()
+        if event["event_type"] == "recon_completed"
+    ][0]
+    rows = {row["model"]: row for row in completed["usage"]}
+    assert list(rows) == ["openai/alpha", "openai/beta"]
+    assert sum(row["input_tokens"] for row in rows.values()) == data["input_tokens"] == 180
+    assert sum(row["output_tokens"] for row in rows.values()) == data["output_tokens"] == 40
+    assert data["tokens"] == 220
+    assert sum(row["cost_usd"] for row in rows.values()) == pytest.approx(data["cost_usd"])
+    assert data["cost_usd"] == pytest.approx(0.08)
+    assert sorted(
+        (row["input_tokens"], row["output_tokens"], row["cost_usd"])
+        for row in rows.values()
+    ) == [(50, 10, 0.01), (130, 30, 0.07)]
+    assert all(row["outcome"] == "succeeded" for row in rows.values())
+
+
+def test_without_a_comparison_the_usage_rows_stay_as_today(
+    tmp_path, monkeypatch, capsys,
+):
+    root, _base, _head = _repository(tmp_path)
+    monkeypatch.chdir(root)
+    monkeypatch.setattr("snodo.review.ask.call_agent_chain", _fake_models())
+    cloud = _use_cloud(monkeypatch, 16)
+
+    assert review_cmd.review_command(
+        _args(model=["openai/alpha"], json=True), config=CLOUD_CONFIG,
+    ) == 0
+    data = json.loads(capsys.readouterr().out)
+
+    completed = [
+        event["data"] for event in cloud.ingest_events()
+        if event["event_type"] == "recon_completed"
+    ][0]
+    assert len(completed["usage"]) == 1
+    row = completed["usage"][0]
+    assert row["model"] == "openai/alpha"
+    assert row["agent"] == "openai/alpha"
+    assert row["role"] == "recon"
+    assert row["input_tokens"] == 100
+    assert row["output_tokens"] == 20
+    assert row["cost_usd"] is None
+    assert row["outcome"] == "succeeded"
+    assert data["comparison"]["input_tokens"] == 0
+    assert data["comparison"]["output_tokens"] == 0
+    assert sum(row["input_tokens"] for row in completed["usage"]) == data["input_tokens"]
+    assert sum(row["output_tokens"] for row in completed["usage"]) == data["output_tokens"]
+
+
+def test_each_comparison_model_gets_its_part_and_a_failed_model_stays_failed(
+    tmp_path, monkeypatch, capsys,
+):
+    root, _base, _head = _repository(tmp_path)
+    monkeypatch.chdir(root)
+    comparison_calls: list[str] = []
+
+    def fake(
+        project_root, models, query, paths, agent_label, max_turns, max_tokens,
+        observer=None,
+    ):
+        model = models[0]
+        if model == "openai/gamma":
+            return SimpleNamespace(
+                result="",
+                error="no answer",
+                usage=[{"input_tokens": 5, "output_tokens": 1}],
+                trace={},
+            )
+        if model == "openai/alpha":
+            time.sleep(0.04)
+        return SimpleNamespace(
+            result=_findings_json(),
+            error=None,
+            usage=[{"input_tokens": 100, "output_tokens": 20}],
+            trace={},
+        )
+
+    def compare(
+        project_root, models, query, paths, agent_label, max_turns, max_tokens,
+    ):
+        model = models[0]
+        comparison_calls.append(model)
+        if model == "openai/beta":
+            return SimpleNamespace(
+                result="",
+                error="comparison failed",
+                usage=[{
+                    "input_tokens": 40,
+                    "output_tokens": 5,
+                    "cost_usd": 0.01,
+                }],
+                trace={},
+            )
+        return SimpleNamespace(
+            result=json.dumps({"groups": [[1, 2]]}),
+            error=None,
+            usage=[{
+                "input_tokens": 20,
+                "output_tokens": 3,
+                "cost_usd": 0.02,
+            }],
+            trace={},
+        )
+
+    monkeypatch.setattr("snodo.review.ask.call_agent_chain", fake)
+    cloud = _use_cloud(monkeypatch, 16)
+
+    assert review_cmd.review_command(
+        _args(
+            model=["openai/alpha", "openai/beta", "openai/gamma"],
+            json=True,
+        ),
+        config=CLOUD_CONFIG,
+        agreement_call=compare,
+    ) == 0
+    data = json.loads(capsys.readouterr().out)
+
+    assert comparison_calls == ["openai/beta", "openai/alpha"]
+    completed = [
+        event["data"] for event in cloud.ingest_events()
+        if event["event_type"] == "recon_completed"
+    ][0]
+    rows = {row["model"]: row for row in completed["usage"]}
+    assert list(rows) == ["openai/alpha", "openai/beta", "openai/gamma"]
+    assert rows["openai/alpha"]["input_tokens"] == 120
+    assert rows["openai/alpha"]["output_tokens"] == 23
+    assert rows["openai/alpha"]["cost_usd"] == 0.02
+    assert rows["openai/alpha"]["outcome"] == "succeeded"
+    assert rows["openai/beta"]["input_tokens"] == 140
+    assert rows["openai/beta"]["output_tokens"] == 25
+    assert rows["openai/beta"]["cost_usd"] == 0.01
+    assert rows["openai/beta"]["outcome"] == "succeeded"
+    assert rows["openai/gamma"]["input_tokens"] == 5
+    assert rows["openai/gamma"]["output_tokens"] == 1
+    assert rows["openai/gamma"]["cost_usd"] is None
+    assert rows["openai/gamma"]["outcome"] == "failed"
+    assert sum(row["input_tokens"] for row in rows.values()) == data["input_tokens"] == 265
+    assert sum(row["output_tokens"] for row in rows.values()) == data["output_tokens"] == 49
 
 
 def test_under_16_without_a_session_uses_the_project_session(

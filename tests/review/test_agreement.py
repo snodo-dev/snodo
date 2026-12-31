@@ -117,6 +117,12 @@ def test_comparison_tokens_time_and_cost_are_in_the_result_and_no_tools_are_offe
     assert result.seconds >= 0
     assert result.cost_usd == 0.002
     assert result.to_dict()["tokens"] == 40
+    assert len(result.model_usage) == 1
+    assert result.model_usage[0].model == "default"
+    assert result.model_usage[0].input_tokens == 30
+    assert result.model_usage[0].output_tokens == 10
+    assert result.model_usage[0].cost_usd == 0.002
+    assert result.to_dict()["model_usage"][0]["model"] == "default"
     # max_turns=0 leaves no file-reading tools in the comparison call.
     assert seen["max_turns"] == 0
     assert seen["max_tokens"] == 16000
@@ -448,6 +454,14 @@ def test_the_next_model_is_asked_when_the_first_gives_no_answer_and_all_tokens_c
     assert result.output_tokens == 60
     assert result.tokens == 180
     assert result.cost_usd == 0.001
+    per_model = {entry.model: entry for entry in result.model_usage}
+    assert list(per_model) == ["slow", "fast"]
+    assert per_model["slow"].input_tokens == 100
+    assert per_model["slow"].output_tokens == 50
+    assert per_model["slow"].cost_usd == 0.001
+    assert per_model["fast"].input_tokens == 20
+    assert per_model["fast"].output_tokens == 10
+    assert per_model["fast"].cost_usd is None
 
 
 def test_when_no_model_can_compare_every_finding_stays_and_all_tokens_count():
@@ -475,4 +489,9 @@ def test_when_no_model_can_compare_every_finding_stays_and_all_tokens_count():
     assert all(group.model_count == 1 for group in result.groups)
     assert result.input_tokens == 14
     assert result.output_tokens == 6
+    assert [(entry.model, entry.input_tokens, entry.output_tokens) for entry in result.model_usage] == [
+        ("first", 7, 3),
+        ("second", 7, 3),
+    ]
+    assert all(entry.cost_usd is None for entry in result.model_usage)
     assert "could not be compared" in result.reason

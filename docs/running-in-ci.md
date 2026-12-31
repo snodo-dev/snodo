@@ -75,7 +75,10 @@ snodo cloud like a recon: it writes `recon_started` and `recon_completed` to
 the project audit log, sends live reports while it runs and one more after it
 ends, and sends the two events with the review metadata, the finding count and
 one usage row for each asked model (its input and output tokens and whether it
-answered). A stopped review or one in which no model answered ends as
+answered). When the models compare their findings, the comparison's tokens and
+cost are added to the usage row of the model that made the comparison, so the
+rows add up to the tokens in the report. A stopped review or one in which no
+model answered ends as
 `failed`. The report carries the review id, short base and head commits or the
 pull request number, `origin`, model names, step counts and the finding count.
 The diff, file names, pull request title, findings, question and error texts
