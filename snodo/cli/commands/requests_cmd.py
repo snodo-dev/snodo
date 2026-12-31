@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import re
 import sys
+from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -72,6 +74,47 @@ def _serialize(request: dict[str, Any]) -> dict[str, Any]:
     return record
 
 
+def _relative_time(asked_at: str, now: datetime | None = None) -> str:
+    """Return how long ago *asked_at* was, in words."""
+    try:
+        parsed = datetime.fromisoformat(asked_at.replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return asked_at
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    moment = now or datetime.now(UTC)
+    seconds = max(0, int((moment - parsed.astimezone(UTC)).total_seconds()))
+    if seconds < 60:
+        return "just now"
+    if seconds < 3600:
+        minutes = seconds // 60
+        unit = "minute" if minutes == 1 else "minutes"
+        return f"{minutes} {unit} ago"
+    if seconds < 86400:
+        hours = seconds // 3600
+        unit = "hour" if hours == 1 else "hours"
+        return f"{hours} {unit} ago"
+    days = seconds // 86400
+    unit = "day" if days == 1 else "days"
+    return f"{days} {unit} ago"
+
+
+class _AuditRecorder:
+    """Delegate to a real audit log, keeping an append failure instead of raising."""
+
+    def __init__(self, audit_log: Any):
+        self._audit_log = audit_log
+        self.error: Exception | None = None
+
+    def append_event(self, event_type: str, data: dict[str, Any]) -> Any:
+        try:
+            return self._audit_log.append_event(event_type, data)
+        except Exception as exc:  # noqa: BLE001 - audit failure must not stop the end
+            if self.error is None:
+                self.error = exc
+            return None
+
+
 def _find_session(mgr: Any, project_root: str, request_id: str) -> Any | None:
     from snodo.infrastructure.operator_requests import DECISION_KEY
 
@@ -106,10 +149,11 @@ def _run_list(project_root: str, json_mode: bool) -> int:
 
     print(f"{len(rows)} open request(s). {NOTICE}")
     print()
+    now = datetime.now(UTC)
     for index, request in enumerate(rows, start=1):
         print(f"[{index}] {request['id']}")
         print(f"    Asked by: {request['asked_by']}")
-        print(f"    Since:    {request['asked_at']}")
+        print(f"    Since:    {_relative_time(request['asked_at'], now)}")
         print(f"    Text:     {request['text']}")
         if request.get("plan"):
             print(f"    Plan:     {request['plan']}")
@@ -124,13 +168,23 @@ def _run_list(project_root: str, json_mode: bool) -> int:
 
 def _run_done(project_root: str, request_id: str, json_mode: bool) -> int:
     from snodo.cli.json_output import emit_error, emit_json, schema_name
+    from snodo.infrastructure.audit import AuditLog
     from snodo.infrastructure.operator_requests import (
         OperatorRequestError,
         end_request,
     )
     from snodo.infrastructure.session import SessionManager
 
-    mgr = SessionManager()
+    audit_error: Exception | None = None
+    try:
+        audit_log = AuditLog(
+            str(Path(project_root) / ".snodo" / "audit.log")
+        )
+    except Exception as exc:  # noqa: BLE001 - ending the request must still work
+        audit_log = None
+        audit_error = exc
+    recorder = _AuditRecorder(audit_log) if audit_log is not None else None
+    mgr = SessionManager(audit_log=recorder)
     session = _find_session(mgr, project_root, request_id)
     if session is None:
         message = f"Request not found: {request_id}"
@@ -145,15 +199,34 @@ def _run_done(project_root: str, request_id: str, json_mode: bool) -> int:
             return emit_error("requests", str(exc), 1)
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+    except Exception as exc:  # noqa: BLE001 - an audit failure can surface here
+        if _find_session(mgr, project_root, request_id) is not None:
+            message = f"Could not end request {request_id}: {exc}"
+            if json_mode:
+                return emit_error("requests", message, 1)
+            print(f"Error: {message}", file=sys.stderr)
+            return 1
+        audit_error = exc
+
+    if recorder is not None and recorder.error is not None and audit_error is None:
+        audit_error = recorder.error
 
     if json_mode:
-        return emit_json({
+        code = emit_json({
             "schema": schema_name("requests"),
             "ok": True,
             "ended": request_id,
         })
-    print(f"Ended request {request_id}.")
-    return 0
+    else:
+        print(f"Ended request {request_id}.")
+        code = 0
+    if audit_error is not None:
+        print(
+            f"Warning: request {request_id} ended, but it could not be "
+            f"recorded in the audit log: {audit_error}",
+            file=sys.stderr,
+        )
+    return code
 
 
 def requests_command(args) -> int:
