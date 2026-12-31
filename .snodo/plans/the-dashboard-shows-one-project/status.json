@@ -1,0 +1,11 @@
+{
+  "tasks": {
+    "1.1_the_server_finds_the_chosen_project": "completed",
+    "1.2_the_page_keeps_the_chosen_project": "completed"
+  },
+  "integration": {
+    "branch": "plan/the-dashboard-shows-one-project/integration",
+    "base_sha": "66fc1f3c0092e06474569dda404aae0473118053",
+    "base_branch": "main"
+  }
+}

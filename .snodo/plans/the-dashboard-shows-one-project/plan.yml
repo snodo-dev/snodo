@@ -1,0 +1,26 @@
+name: the-dashboard-shows-one-project
+intent: The web dashboard shows one project at a time, like the terminal dashboard. The project is chosen at the top of the page, every page follows it, and only its files are read.
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_the_server_finds_the_chosen_project
+  - 1.2_the_page_keeps_the_chosen_project
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_now_plans_and_mail_for_one_project
+  - 2.2_delivery_stats_and_gates_for_one_project
+  - 2.3_plan_and_protocol_find_the_project_the_same_way
+  - 2.4_the_selection_at_the_top
+- id: 3
+  depends_on: [2]
+  tasks:
+  - 3.1_the_now_page_follows
+  - 3.2_delivery_stats_and_gates_follow
+  - 3.3_plans_and_mail_follow
+  - 3.4_the_protocol_page_and_the_graph_follow
+- id: 4
+  depends_on: [3]
+  tasks:
+  - 4.1_docs_and_changelog
