@@ -227,6 +227,12 @@ const openPage = async (options = {}) => {
   theme.id = 'theme-toggle';
   topbarRight.append(identity, host, updated, theme);
   header.append(nav, topbarRight);
+  const notice = doc.createElement('p');
+  notice.id = 'update-notice';
+  notice.className = 'update-notice';
+  notice.setAttribute('role', 'status');
+  notice.setAttribute('aria-live', 'polite');
+  notice.hidden = true;
   const main = doc.createElement('main');
   const sections = {};
   for (const name of ['now', 'delivery', 'stats', 'gates', 'plans', 'plan', 'mail', 'protocol', 'config', 'chat', 'start']) {
@@ -237,7 +243,7 @@ const openPage = async (options = {}) => {
     sections[name] = section;
     main.append(section);
   }
-  body.append(header, main);
+  body.append(header, notice, main);
   doc.documentElement = root;
 
   const originalAppend = head.append.bind(head);
@@ -372,10 +378,10 @@ const select = header.querySelector('select');
 const options = select.querySelectorAll('option');
 assert.equal(label.textContent, 'Project');
 assert.equal(label.getAttribute('for'), select.id);
-assert.deepEqual(options.map((option) => option.value), ['alpha', 'beta']);
-assert.deepEqual(options.map((option) => option.textContent), ['alpha', 'beta']);
+assert.deepEqual(options.map((option) => option.value), ['', 'alpha', 'beta']);
+assert.deepEqual(options.map((option) => option.textContent), ['All projects', 'alpha', 'beta']);
 assert.equal(select.value, 'alpha');
-assert.equal(options[0].selected, true);
+assert.equal(options[1].selected, true);
 assert.equal(doc.getElementById('project-remote').textContent, 'github.com/org/alpha');
 assert.deepEqual(rendered, ['alpha']);
 assert.ok(fetchCalls.some((url) => url.startsWith('/api/identity?project=alpha')));
@@ -418,6 +424,7 @@ const { doc, fetchCalls } = await openPage({
 const header = doc.getElementById('project-identity');
 assert.equal(header.querySelector('select'), null);
 assert.equal(header.querySelector('label'), null);
+assert.ok(!header.textContent.includes('All projects'));
 assert.equal(header.textContent, 'demo: github.com/org/demo');
 assert.equal(header.title, 'demo: github.com/org/demo');
 assert.ok(fetchCalls.includes('/api/identity'));
@@ -459,10 +466,10 @@ const { doc, fetchCalls } = await openPage({
 const header = doc.getElementById('project-identity');
 const select = header.querySelector('select');
 const options = select.querySelectorAll('option');
-assert.deepEqual(options.map((option) => option.value), ['/one/shop', '/two/shop', 'other']);
-assert.deepEqual(options.map((option) => option.textContent), ['one/shop', 'two/shop', 'other']);
+assert.deepEqual(options.map((option) => option.value), ['', '/one/shop', '/two/shop', 'other']);
+assert.deepEqual(options.map((option) => option.textContent), ['All projects', 'one/shop', 'two/shop', 'other']);
 assert.equal(select.value, '/two/shop');
-assert.equal(options[1].selected, true);
+assert.equal(options[2].selected, true);
 assert.equal(doc.getElementById('project-remote').textContent, 'github.com/two/shop');
 
 select.value = '/one/shop';
@@ -611,4 +618,152 @@ for (const name of ['config', 'chat', 'start']) {
   assert.equal(calls.length, 1);
   assert.equal(header.querySelector('select'), select);
 }
+""")
+
+def test_choosing_all_projects_hides_the_remote_and_going_back_shows_it() -> None:
+    _node("""
+const rendered = [];
+const { doc, fetchCalls } = await openPage({
+  hash: '#/now',
+  projects: [
+    { name: 'alpha', path: '/work/alpha', current: true },
+    { name: 'beta', path: '/work/beta', current: false },
+  ],
+  identities: {
+    alpha: { name: 'alpha', remote: 'github.com/org/alpha', restart_needed: false },
+    beta: { name: 'beta', remote: 'github.com/org/beta', restart_needed: false },
+    default: { name: 'alpha', remote: 'github.com/org/alpha', restart_needed: false },
+  },
+  views: {
+    now: async (container) => {
+      rendered.push(window.snodoProject.chosen());
+      container.textContent = 'Now ' + window.snodoProject.chosen();
+    },
+  },
+});
+const header = doc.getElementById('project-identity');
+const select = header.querySelector('select');
+const remote = doc.getElementById('project-remote');
+assert.equal(select.querySelectorAll('option')[0].textContent, 'All projects');
+assert.equal(select.value, 'alpha');
+assert.equal(remote.hidden, false);
+assert.equal(remote.textContent, 'github.com/org/alpha');
+
+select.value = '';
+select.dispatch('change');
+await flush();
+assert.equal(window.snodoProject.isAll(), true);
+assert.equal(window.snodoProject.chosen(), '');
+assert.equal(select.value, '');
+assert.equal(select.title, 'All projects');
+assert.equal(remote.hidden, true);
+assert.equal(remote.textContent, '');
+assert.equal(remote.title, '');
+assert.equal(header.title, 'All projects');
+assert.equal(rendered[rendered.length - 1], '');
+
+select.value = 'beta';
+select.dispatch('change');
+await flush();
+assert.equal(window.snodoProject.isAll(), false);
+assert.equal(window.snodoProject.chosen(), 'beta');
+assert.equal(remote.hidden, false);
+assert.equal(remote.textContent, 'github.com/org/beta');
+assert.equal(header.title, 'beta: github.com/org/beta');
+assert.equal(rendered[rendered.length - 1], 'beta');
+const identityCalls = fetchCalls.filter((url) => url.startsWith('/api/identity'));
+assert.ok(identityCalls.some((url) => url === '/api/identity'));
+assert.ok(identityCalls.some((url) => url.startsWith('/api/identity?project=beta')));
+""")
+    _node("""
+const { doc } = await openPage({
+  hash: '#/now',
+  projects: [
+    { name: 'alpha', path: '/work/alpha', current: false },
+    { name: 'beta', path: '/work/beta', current: false },
+  ],
+  identities: {
+    default: { name: 'alpha', remote: 'github.com/org/alpha', restart_needed: false },
+  },
+  session: { 'snodo-project': '*' },
+});
+const header = doc.getElementById('project-identity');
+const select = header.querySelector('select');
+assert.equal(window.snodoProject.isAll(), true);
+assert.equal(select.value, '');
+assert.equal(select.title, 'All projects');
+assert.equal(select.querySelectorAll('option')[0].selected, true);
+const remote = doc.getElementById('project-remote');
+assert.equal(remote.hidden, true);
+assert.equal(remote.textContent, '');
+""")
+    _node("""
+const { doc } = await openPage({
+  hash: '#/now',
+  projects: [{ name: 'demo', path: '/tmp/demo', current: true }],
+  identities: { default: { name: 'demo', remote: 'github.com/org/demo', restart_needed: false } },
+  session: { 'snodo-project': '*' },
+});
+const header = doc.getElementById('project-identity');
+assert.equal(header.querySelector('select'), null);
+assert.equal(header.textContent, 'demo: github.com/org/demo');
+""")
+
+
+def test_restart_line_shows_for_true_or_missing_and_hides_for_false() -> None:
+    _node("""
+const { doc, intervals } = await openPage({
+  hash: '#/now',
+  projects: [{ name: 'demo', path: '/tmp/demo', current: true }],
+  identities: { default: { name: 'demo', remote: 'github.com/org/demo', restart_needed: true } },
+});
+const notice = doc.getElementById('update-notice');
+assert.equal(notice.hidden, false);
+assert.equal(notice.textContent, 'snodo was updated. Restart the dashboard to use the new version.');
+assert.equal(notice.getAttribute('role'), 'status');
+assert.equal(notice.getAttribute('aria-live'), 'polite');
+const restartTimer = [...intervals.values()].find((entry) => entry.ms === 60000);
+assert.ok(restartTimer);
+""")
+    _node("""
+const { doc, intervals } = await openPage({
+  hash: '#/now',
+  projects: [{ name: 'demo', path: '/tmp/demo', current: true }],
+  identities: { default: { name: 'demo', remote: 'github.com/org/demo' } },
+});
+const notice = doc.getElementById('update-notice');
+assert.equal(notice.hidden, false);
+assert.equal(notice.textContent, 'snodo was updated. Restart the dashboard to use the new version.');
+const restartTimer = [...intervals.values()].find((entry) => entry.ms === 60000);
+assert.ok(restartTimer);
+""")
+    _node("""
+const identity = { name: 'demo', remote: 'github.com/org/demo', restart_needed: true };
+const { doc, intervals, fetchCalls } = await openPage({
+  hash: '#/now',
+  projects: [{ name: 'demo', path: '/tmp/demo', current: true }],
+  identities: { default: identity },
+});
+const notice = doc.getElementById('update-notice');
+assert.equal(notice.hidden, false);
+assert.equal(notice.textContent, 'snodo was updated. Restart the dashboard to use the new version.');
+const restartTimer = [...intervals.values()].find((entry) => entry.ms === 60000);
+assert.ok(restartTimer);
+const before = fetchCalls.filter((url) => url === '/api/identity').length;
+identity.restart_needed = false;
+restartTimer.fn();
+await flush();
+assert.ok(fetchCalls.filter((url) => url === '/api/identity').length > before);
+assert.equal(notice.hidden, true);
+assert.equal(notice.textContent, '');
+""")
+    _node("""
+const { doc } = await openPage({
+  hash: '#/now',
+  projects: [{ name: 'demo', path: '/tmp/demo', current: true }],
+  identities: { default: { name: 'demo', remote: 'github.com/org/demo', restart_needed: false } },
+});
+const notice = doc.getElementById('update-notice');
+assert.equal(notice.hidden, true);
+assert.equal(notice.textContent, '');
 """)

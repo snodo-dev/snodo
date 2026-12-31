@@ -70,6 +70,28 @@ def test_page_starts_below_the_header_however_tall_it_is() -> None:
     assert "padding:96px" not in css
 
 
+def test_update_notice_is_below_the_header_in_the_page_flow_and_announced_once() -> None:
+    html = SHELL.read_text(encoding="utf-8")
+    css = html.split("<style>", maxsplit=1)[1].split("</style>", maxsplit=1)[0]
+
+    header_end = html.index("</header>")
+    notice_start = html.index('id="update-notice"')
+    main_start = html.index("<main>")
+    assert header_end < notice_start < main_start
+    notice_tag = html[notice_start:html.index(">", notice_start) + 1]
+    assert 'role="status"' in notice_tag
+    assert 'aria-live="polite"' in notice_tag
+    assert "hidden" in notice_tag
+
+    notice_rule = css.split(".update-notice {", maxsplit=1)[1].split("}", maxsplit=1)[0]
+    assert "position:fixed" not in notice_rule
+    assert "position:absolute" not in notice_rule
+    assert "margin:0" in notice_rule
+    assert "snodo was updated. Restart the dashboard to use the new version." in html
+    assert "setInterval(checkRestart, 60000)" in html
+    assert "identity.restart_needed !== false" in html
+
+
 def test_long_project_name_and_remote_shorten_with_full_titles() -> None:
     html = SHELL.read_text(encoding="utf-8")
     css = html.split("<style>", maxsplit=1)[1].split("</style>", maxsplit=1)[0]
@@ -140,6 +162,8 @@ def test_every_menu_entry_is_inside_the_window_and_page_starts_below_the_header(
                 measured = page.evaluate(
                     """() => {
                       const header = document.querySelector('.topbar').getBoundingClientRect();
+                      const notice = document.querySelector('#update-notice');
+                      const noticeRect = notice && !notice.hidden ? notice.getBoundingClientRect() : null;
                       const main = document.querySelector('main').getBoundingClientRect();
                       const buttons = [...document.querySelectorAll('nav button')].map((button) => {
                         const rect = button.getBoundingClientRect();
@@ -163,6 +187,8 @@ def test_every_menu_entry_is_inside_the_window_and_page_starts_below_the_header(
                       return {
                         menuInside: buttons.length === 10 && buttons.every((button) => button.visible && button.inside),
                         pageStartsBelowHeader: main.top >= header.bottom - 0.5,
+                        pageStartsBelowNotice: !noticeRect || main.top >= noticeRect.bottom - 0.5,
+                        noticeVisible: Boolean(noticeRect) && noticeRect.width > 0 && noticeRect.height > 0,
                         selectVisible: visible('.project-select'),
                         themeVisible: visible('.theme-button'),
                         selectTitle: document.querySelector('.project-select').title,
@@ -171,6 +197,8 @@ def test_every_menu_entry_is_inside_the_window_and_page_starts_below_the_header(
                 )
                 assert measured["menuInside"], f"menu entry clipped at {width}px: {measured}"
                 assert measured["pageStartsBelowHeader"], f"page starts behind header at {width}px: {measured}"
+                assert measured["pageStartsBelowNotice"], f"page starts behind notice at {width}px: {measured}"
+                assert measured["noticeVisible"], f"restart notice missing at {width}px: {measured}"
                 assert measured["selectVisible"], f"project selection missing at {width}px: {measured}"
                 assert measured["themeVisible"], f"theme button missing at {width}px: {measured}"
                 assert measured["selectTitle"] == long_name

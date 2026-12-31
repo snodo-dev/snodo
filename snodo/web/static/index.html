@@ -80,6 +80,8 @@
     .project-remote { min-width:0; flex:0 1 auto; max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-muted); font:var(--fs-small) var(--mono); }
     .host, .updated { min-width:0; flex:0 1 auto; overflow:hidden; text-overflow:ellipsis; color:var(--text-muted); font:var(--fs-small) var(--mono); white-space:nowrap; }
     .theme-button { flex:0 0 auto; color:var(--text); border-color:var(--line-2); background:var(--bg-2); }
+    .update-notice { position:relative; z-index:1; margin:0; padding:8px 32px; border-bottom:1px solid var(--abstained-border); background:var(--abstained-dim); color:var(--text); font:var(--fs-small) var(--mono); }
+    .update-notice[hidden] { display:none; }
     main { position:relative; z-index:1; width:min(1480px,100%); margin:0 auto; padding:24px 32px 48px; }
     .view { min-height:240px; }
     .view[hidden] { display:none; }
@@ -109,7 +111,7 @@
     .view .view-message { padding:12px 14px; border:1px solid var(--border); border-radius:var(--r-3); background:var(--surface); }
     @media (max-width:1479px) { .topbar-inner { gap:20px; padding:0 24px; } nav button { padding:6px 10px; } .project-remote, .host, .updated { display:none; } }
     @media (max-width:1280px) { .topbar-inner { gap:8px; padding:0 16px; } nav { gap:1px; } nav button { padding:6px 8px; } .project-select { max-width:110px; } .topbar-right { gap:8px; } }
-    @media (max-width:1023px) { .topbar { height:auto; min-height:56px; } .topbar-inner { height:auto; min-height:56px; flex-wrap:wrap; gap:8px 12px; padding:8px 16px; } nav { order:3; flex:1 0 100%; width:100%; flex-wrap:wrap; gap:4px 2px; overflow:visible; } .topbar-right { flex-wrap:nowrap; max-width:100%; } .project-label { display:none; } .project-identity { max-width:100%; } .project-select { max-width:38vw; } main { padding:16px 16px 48px; } }
+    @media (max-width:1023px) { .topbar { height:auto; min-height:56px; } .topbar-inner { height:auto; min-height:56px; flex-wrap:wrap; gap:8px 12px; padding:8px 16px; } nav { order:3; flex:1 0 100%; width:100%; flex-wrap:wrap; gap:4px 2px; overflow:visible; } .topbar-right { flex-wrap:nowrap; max-width:100%; } .project-label { display:none; } .project-identity { max-width:100%; } .project-select { max-width:38vw; } .update-notice { padding:8px 16px; } main { padding:16px 16px 48px; } }
   </style>
 </head>
 <body>
@@ -132,6 +134,7 @@
     <button class="theme-button" id="theme-toggle" type="button" aria-label="Toggle color theme">Theme</button></div>
     </div>
   </header>
+  <p class="update-notice" id="update-notice" role="status" aria-live="polite" hidden></p>
   <main>
     <section class="view" id="view-now" aria-label="Now"></section>
     <section class="view" id="view-delivery" aria-label="Delivery" hidden></section>
@@ -170,7 +173,9 @@
       let identityRequest = 0;
       let headerSelect = null;
       let headerRemote = null;
+      let restartNoticeShown = false;
       const projectChoice = window.snodoProject || null;
+      const restartNoticeText = "snodo was updated. Restart the dashboard to use the new version.";
 
       const markdownReady = new Promise((resolve) => {
         const script = document.createElement("script");
@@ -245,6 +250,48 @@
         }
       }
 
+      function allProjectsChosen() {
+        if (!projectChoice || typeof projectChoice.isAll !== "function") return false;
+        try {
+          return Boolean(projectChoice.isAll());
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function applyRestartNotice(identity) {
+        const notice = document.getElementById("update-notice");
+        if (!notice) return;
+        const needed = !identity || identity.restart_needed !== false;
+        if (needed) {
+          if (!restartNoticeShown) notice.textContent = restartNoticeText;
+          restartNoticeShown = true;
+          notice.hidden = false;
+          return;
+        }
+        restartNoticeShown = false;
+        notice.hidden = true;
+        notice.textContent = "";
+      }
+
+      function checkRestart() {
+        let request;
+        try {
+          request = fetch("/api/identity");
+        } catch (_) {
+          return;
+        }
+        Promise.resolve(request)
+          .then((response) => {
+            if (!response || response.ok === false) throw new Error("Could not load identity");
+            return response.json();
+          })
+          .then((identity) => {
+            if (identity && typeof identity === "object") applyRestartNotice(identity);
+          })
+          .catch(() => {});
+      }
+
       function fetchIdentity(value, withProject, token, apply) {
         let request;
         try {
@@ -261,6 +308,7 @@
           })
           .then((identity) => {
             if (token !== identityRequest || !identity) return;
+            applyRestartNotice(identity);
             apply(identity);
           })
           .catch(() => {});
@@ -306,12 +354,24 @@
           select.id = "project-select";
           select.className = "project-select";
           select.setAttribute("aria-label", "Project");
-          let chosen = chosenProjectValue();
-          if (!chosen) chosen = projectValueOf(list[0], list);
+          const allChosen = allProjectsChosen();
+          let chosen = allChosen ? "" : chosenProjectValue();
+          if (!allChosen && !chosen) chosen = projectValueOf(list[0], list);
           let chosenLabel = "";
+          const allOption = document.createElement("option");
+          allOption.value = "";
+          allOption.textContent = "All projects";
+          allOption.title = "All projects";
+          if (chosen === "") {
+            allOption.selected = true;
+            allOption.setAttribute("selected", "selected");
+            chosenLabel = "All projects";
+          }
+          select.append(allOption);
           for (const project of list) {
             if (!project || typeof project !== "object") continue;
             const value = projectValueOf(project, list);
+            if (!value) continue;
             const option = document.createElement("option");
             option.value = value;
             option.textContent = projectLabelOf(project, list);
@@ -337,9 +397,16 @@
           remote.className = "project-remote";
           remote.id = "project-remote";
           label.append(prompt, select, remote);
-          label.title = chosen;
+          label.title = chosen === "" ? "All projects" : chosen;
           headerSelect = select;
           headerRemote = remote;
+          if (chosen === "") {
+            remote.hidden = true;
+            remote.textContent = "";
+            remote.title = "";
+            fetchIdentity("", false, token, () => {});
+            return;
+          }
           fetchIdentity(chosen, true, token, (identity) => {
             applyMultiIdentity(label, remote, identity);
             if (identity.name) select.title = identity.name;
@@ -357,18 +424,30 @@
 
       function onProjectChange(value) {
         if (headerSelect && headerSelect.value !== value) headerSelect.value = value;
-        if (headerSelect && headerSelect.options && headerSelect.options[headerSelect.selectedIndex]) {
-          headerSelect.title = headerSelect.options[headerSelect.selectedIndex].textContent;
+        if (headerSelect) {
+          const option = headerSelect.options && headerSelect.options[headerSelect.selectedIndex];
+          if (option) headerSelect.title = option.textContent;
+          else if (value === "" && allProjectsChosen()) headerSelect.title = "All projects";
+          else if (value) headerSelect.title = value;
         }
         if (headerRemote) {
           const label = document.getElementById("project-identity");
           identityRequest += 1;
           const token = identityRequest;
-          if (label) label.title = value;
-          fetchIdentity(value, true, token, (identity) => {
-            if (!headerRemote) return;
-            applyMultiIdentity(label, headerRemote, identity);
-          });
+          if (allProjectsChosen() || value === "") {
+            headerRemote.hidden = true;
+            headerRemote.textContent = "";
+            headerRemote.title = "";
+            if (label) label.title = "All projects";
+            fetchIdentity("", false, token, () => {});
+          } else {
+            headerRemote.hidden = false;
+            if (label) label.title = value;
+            fetchIdentity(value, true, token, (identity) => {
+              if (!headerRemote) return;
+              applyMultiIdentity(label, headerRemote, identity);
+            });
+          }
         }
         for (const name of Array.from(rendered)) {
           if (!isProjectIndependent(name)) rendered.delete(name);
@@ -563,6 +642,7 @@
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) refresh(active);
       });
+      setInterval(checkRestart, 60000);
       if (projectChoice && typeof projectChoice.onChange === "function") {
         projectChoice.onChange(onProjectChange);
       }
