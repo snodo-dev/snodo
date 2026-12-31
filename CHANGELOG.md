@@ -15,6 +15,10 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - `snodo review` asks several models on their own about the same change and shows a short report: each finding with its file, line, what is wrong and its effect, and how many models found it, with the same finding from several models shown once. It reads only, needs no protocol or `.snodo` folder, and never blocks; its exit code says whether a review was made. Fixes #2582, #2583, #2584, #2585, #2586, #2587, #2588.
 - The GitHub action now posts one comment on a pull request with the protocol check and the review together, and updates it on later runs; when it cannot write the comment it says why and keeps the text in the run summary. The docs show how to set it up. Fixes #2589, #2590, #2591.
 
+### Changed
+
+- `make gate-task` now runs the tests for the change of a ticket and leaves out what earlier tickets of the plan changed. Fixes #2599, #2600.
+
 ### Fixed
 
 - The GitHub action finds its pull request by itself and says why it could not check. Fixes #2578.
