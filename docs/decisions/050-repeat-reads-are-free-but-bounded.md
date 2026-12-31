@@ -79,3 +79,27 @@ recurring no-verdict cases can be diagnosed. There is no larger retry budget:
 each attempt is a provider round trip of up to a minute, after the judge has
 already spent its reading budget. If it ignores the forced tool choice twice,
 that is a provider or model problem to surface, not to loop on.
+
+## 2026-12-31 — Opened decision records are bounded
+
+The same thought applies to a judge with a decision-record short list. It gets
+the ranked short list and the titles of all other records, and is told to open
+only records whose titles concern the ticket — but in the first two checks with
+that prompt one judge read 82 records in number order and took 3 minutes 42
+seconds. Words alone do not hold every model.
+
+A check with a short list now opens at most 16 different records of its
+`decision_shortlist_path`. A further read of a different record in that
+directory is not carried out: the tool answer says so, points to the short list
+and titles already in the prompt, asks for the verdict, and tells the judge to
+name an unopened record in the verdict if it seems to decide the question. The
+bound counts only files of that directory; other files, `list_files` and
+`summarize_directory` are not counted, and a check without a short list has no
+bound. Each refused read is not progress, so a streak of them reaches the same
+verdict-only turn as a streak of repeat reads (above). What the check examined
+records how many records were asked for and not opened, and a refused read is
+not part of the verdict's reusable read set because it was not carried out.
+
+The number lives in one place in `decision_shortlist`; protocol settings and
+the closed vocabulary of states, severities, halt types and audit event types
+are unchanged.

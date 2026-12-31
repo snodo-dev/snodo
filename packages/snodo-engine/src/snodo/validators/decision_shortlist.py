@@ -2,7 +2,10 @@
 
 import re
 import sqlite3
+from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from snodo.coders.read_memory import _canonical_rel_path, _normalize_path_arg
 
 _MAX_RECORDS = 1_000
 _MAX_RECORD_SIZE = 10_000
@@ -11,6 +14,7 @@ _MAX_TOP_EXCERPT_CHARS = 1_200
 _MAX_EXCERPT_CHARS = 500
 _MAX_TOTAL_CHARS = 8_000
 _MAX_TITLE_RECORDS = 300
+MAX_OPENED_RECORDS = 16
 _TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
 _DECISION_RE = re.compile(r"^#{1,6}\s+Decision\s*$", re.IGNORECASE | re.MULTILINE)
 _HEADING_RE = re.compile(r"^#{1,6}\s+", re.MULTILINE)
@@ -165,3 +169,59 @@ def rank_decision_records(spec_text: str, workspace: Any, directory: str) -> Lis
         return result
     except Exception:
         return []
+
+
+class OpenedRecordBound:
+    """Bound how many different decision records a shortlist check opens."""
+
+    def __init__(self, directory: str, project_root: Any = None) -> None:
+        try:
+            self._root = Path(str(project_root)).resolve() if project_root else None
+        except Exception:
+            self._root = None
+        self._directory = _canonical_rel_path(directory, self._root).rstrip("/") or "."
+        self._opened: set[str] = set()
+        self._refused = 0
+
+    def _record_path(self, tool_name: str, args: Any) -> Optional[str]:
+        if tool_name not in ("read_file", "read_file_lines") or not isinstance(args, dict):
+            return None
+        path = _normalize_path_arg(args, self._root)
+        if not path or not path.lower().endswith(".md"):
+            return None
+        name = path.rsplit("/", 1)[-1]
+        if name.startswith(".") or name.lower() == "readme.md":
+            return None
+        if self._directory != "." and not path.startswith(self._directory + "/"):
+            return None
+        return path
+
+    def deny(self, tool_name: str, args: Any, turn: int, examination: List[str]) -> Optional[str]:
+        path = self._record_path(tool_name, args)
+        if path is None or path in self._opened or len(self._opened) < MAX_OPENED_RECORDS:
+            return None
+        self._refused += 1
+        examination.append(
+            f"turn {turn}: {tool_name} {path} (not opened — {self._refused} decision "
+            f"record(s) asked for and not opened; bound {MAX_OPENED_RECORDS})"
+        )
+        return (
+            f"Not opened: '{path}' — this check has already opened "
+            f"{MAX_OPENED_RECORDS} different decision records in '{self._directory}'. "
+            "The short list and the titles are above. Deliver your verdict now by "
+            "calling submit_verdict; if a record that was not opened seems to decide "
+            "the question, name it in the verdict."
+        )
+
+    def record_opened(self, tool_name: str, args: Any, result: Any = None) -> None:
+        if isinstance(result, BaseException):
+            return
+        path = self._record_path(tool_name, args)
+        if path is not None:
+            self._opened.add(path)
+
+    def finish_examination(self, examination: List[str]) -> None:
+        if self._refused:
+            examination.append(
+                f"{self._refused} decision record(s) asked for and not opened"
+            )

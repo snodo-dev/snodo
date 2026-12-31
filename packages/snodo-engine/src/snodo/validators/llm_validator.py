@@ -524,7 +524,7 @@ class LLMValidator(ValidatorBase):
         # judge may still call it — e.g. against another ref — but it never
         # has to, because the change is already in the prompt.
         change = ensure_change_context(context)
-        shortlist, decision_records, decision_section = [], [], ""
+        shortlist, decision_records, decision_section, decision_reads = [], [], "", None
         directory = getattr(context, "decision_shortlist_path", None)
         limit = getattr(context, "decision_shortlist_limit", None)
         system_prompt = self._build_tool_loop_prompt(
@@ -532,11 +532,12 @@ class LLMValidator(ValidatorBase):
         )
         if directory and limit and workspace is not None:
             try:
-                from snodo.validators.decision_shortlist import decision_records_section
+                from snodo.validators.decision_shortlist import OpenedRecordBound, decision_records_section
 
                 decision_section, shortlist, decision_records = decision_records_section(
                     context.task.spec, workspace, directory, limit
                 )
+                decision_reads = OpenedRecordBound(directory, getattr(workspace, "project_root", None)) if shortlist else None
             except Exception:
                 _logger.debug("Decision shortlist ranking failed", exc_info=True)
         system_prompt += decision_section
@@ -690,6 +691,8 @@ class LLMValidator(ValidatorBase):
             # access: that report must not trigger a second penalty or rejudge.
             verdict = self._extract_submit_verdict(tool_calls, expected_task_id=context.task.id)
             if verdict is not None:
+                if decision_reads is not None:
+                    decision_reads.finish_examination(examination)
                 verdict.examined = examination or None
                 verdict.read_set = (list(read_set_entries) if all(entry is not None for entry in read_set_entries) else None)
                 self._emit_turn_telemetry(
@@ -834,8 +837,11 @@ class LLMValidator(ValidatorBase):
                         turn_progressed = True
                     else:
                         prev_turn = read_tracker.check_read(tool_name, args)
+                        refused = decision_reads.deny(tool_name, args, turn + 1, examination) if decision_reads is not None and prev_turn is None else None
                         if prev_turn is not None:
                             result = format_repeat_read_response(tool_name, args, prev_turn)
+                        elif refused is not None:
+                            result = refused
                         else:
                             raw_observation = None
                             try:
@@ -880,6 +886,8 @@ class LLMValidator(ValidatorBase):
                             if prev_turn is None:
                                 record_read_set(tool_name, args, raw_observation)
                             read_tracker.record_read(tool_name, args, turn + 1)
+                            if decision_reads is not None:
+                                decision_reads.record_opened(tool_name, args, raw_observation)
                             turn_progressed = True
                         target = _normalize_path_arg(args) or json.dumps(args)[:60]
                         examination.append(f"turn {turn + 1}: {tool_name} {target}".rstrip())
