@@ -564,12 +564,27 @@ def init_command(args) -> int:
     try:
         from git import InvalidGitRepositoryError
         from snodo.tools.git import open_repo
-        with open_repo(str(Path.cwd())):
-            pass
+        with open_repo(str(Path.cwd())) as repo:
+            repo_top = repo.working_tree_dir
     except (InvalidGitRepositoryError, ImportError):
         print("Error: snodo requires a git repository. Run 'git init' first.",
               file=sys.stderr)
         return 1
+
+    # A repository has one .snodo folder, in its top folder. A linked
+    # worktree and a submodule are top folders of their own.
+    if repo_top is not None:
+        cwd = Path.cwd().resolve()
+        top = Path(repo_top).resolve()
+        if cwd != top:
+            print(
+                f"Error: {cwd} is inside the git repository whose top folder is {top}. "
+                "Snodo is set up there, in the top folder of the repository. "
+                "To work with parts of a repository, declare them as `modules` "
+                "in .snodo/protocol.yml.",
+                file=sys.stderr,
+            )
+            return 1
 
     # Nested-init guard: refuse if a parent directory already has .snodo
     parent_root = resolve_project_root(str(Path.cwd().parent))

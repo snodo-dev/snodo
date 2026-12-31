@@ -279,8 +279,9 @@ The optional top-level `model_selection` key configures model selection; omittin
 
 ## Modules
 
-Modules are optional named scopes, not operational modes. A task may name a
-module to bound writable paths and select module-specific tooling and validators.
+Modules are optional named scopes, not operational modes. A repository has one
+`.snodo` folder, in its top folder. A task may name a module to bound writable
+paths and select module-specific tooling and validators.
 The CLI accepts `--module` for `snodo run`, `snodo plan run`, and
 `snodo plan add-task`; MCP `dispatch_task` and `generate_spec` accept a
 `module`. The named module is returned in plan/job status. An omitted module
