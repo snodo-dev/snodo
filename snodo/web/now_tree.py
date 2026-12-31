@@ -11,7 +11,9 @@ from typing import Any
 from snodo import job_supersession
 from snodo.dashboard.providers import DashboardDataProvider, _read_object
 from snodo.dashboard.stop_words import stop_label
+from snodo.infrastructure import review_runs
 from snodo.job_supersession import superseded_job_ids
+from snodo.web.now_counters import project_review_records
 from snodo.web.recon_runs import project_recon_runs
 
 WINDOW_SECONDS = 24 * 60 * 60
@@ -173,13 +175,35 @@ def _now_timestamp(now: datetime | float) -> float:
     return float(now)
 
 
+def _review_row(review: dict[str, Any], now_ts: float) -> dict[str, Any]:
+    row: dict[str, Any] = {"id": str(review.get("id") or "")}
+    for key in ("base", "head", "pull_request"):
+        value = review.get(key)
+        if value is not None:
+            row[key] = value
+    models = []
+    for model in review.get("models") or []:
+        if not isinstance(model, dict):
+            continue
+        models.append({
+            "model": str(model.get("model") or ""),
+            "steps": int(model.get("steps") or 0),
+            "answered": bool(model.get("answered")),
+        })
+    row["models"] = models
+    started = _timestamp(review.get("started_at"))
+    row["elapsed_seconds"] = max(0, int(now_ts - started)) if started is not None else None
+    row["ci"] = bool(review.get("ci"))
+    return row
+
+
 def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[str, Any]:
     """Calculate recent plan/wave/task activity without changing project files."""
     root = Path(project_path)
     now_ts = _now_timestamp(now)
     cutoff = now_ts - WINDOW_SECONDS
     empty: dict[str, Any] = {
-        "liveness": "no_recent_signal", "last_activity": None, "plans": [], "outside_plan": []
+        "liveness": "no_recent_signal", "last_activity": None, "plans": [], "outside_plan": [], "reviews": []
     }
     try:
         if not root.is_dir() or not (root / ".snodo").is_dir():
@@ -206,6 +230,8 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
                 recon_records = project_recon_runs(root, now)
         except OSError:
             recon_records = []
+
+        review_records = project_review_records(root) or []
 
         job_states: dict[str, dict[str, Any]] = {}
         try:
@@ -320,6 +346,18 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
             outside.append(row)
 
         recent_plans.sort(key=lambda row: row["last_activity"], reverse=True)
+        for review in review_records:
+            started = _timestamp(review.get("started_at"))
+            ended = _timestamp(review.get("ended_at"))
+            if started is not None and started >= cutoff:
+                project_signals.append(started)
+            if ended is not None and ended >= cutoff:
+                project_signals.append(ended)
+        review_rows = [
+            _review_row(review, now_ts)
+            for review in review_records
+            if review.get("status") == review_runs.STATUS_RUNNING
+        ]
         for recon in recon_records:
             created = _timestamp(recon.get("created_at"))
             completed = _timestamp(recon.get("completed_at"))
@@ -331,8 +369,10 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
         project_last = max(project_signals, default=None)
         working = (any(t.get("status") == "in_progress" for t in tasks)
                    or any(j.get("status") == "running" for j in jobs)
-                   or any(recon.get("state") == "running" for recon in recon_records))
+                   or any(recon.get("state") == "running" for recon in recon_records)
+                   or any(review.get("status") == review_runs.STATUS_RUNNING for review in review_records))
         liveness = "working" if working else "reporting_not_progressing" if project_last is not None else "no_recent_signal"
-        return {"liveness": liveness, "last_activity": project_last, "plans": recent_plans, "outside_plan": outside}
+        return {"liveness": liveness, "last_activity": project_last, "plans": recent_plans,
+                "outside_plan": outside, "reviews": review_rows}
     except Exception:
         return empty

@@ -63,6 +63,21 @@
     return Number.isFinite(asked) ? asked : Number.POSITIVE_INFINITY;
   }
 
+  function reviewComparison(review) {
+    if (review.base || review.head) return `${review.base || "?"}..${review.head || "?"}`;
+    if (review.pull_request != null) return `PR #${review.pull_request}`;
+    return "change unknown";
+  }
+
+  function reviewModels(models) {
+    const rows = Array.isArray(models) ? models : [];
+    if (!rows.length) return "no models";
+    return rows.map((model) => {
+      const steps = Math.max(0, Number(model.steps) || 0);
+      return `${model.model || "model"} (${steps} ${steps === 1 ? "step" : "steps"}, ${model.answered ? "answered" : "not answered"})`;
+    }).join(" · ");
+  }
+
   function collectRequests(data, projects) {
     const rows = [];
     const seen = new Set();
@@ -421,6 +436,9 @@
     const recons = counters.recons;
     const reconDetail = recons ? element("span", `Running ${recons.running} · Completed ${recons.completed}`, "now-count-detail") : undefined;
     tile("Recons", recons ? recons.count : null, reconDetail, recons == null);
+    const reviews = counters.reviews;
+    const reviewDetail = reviews ? element("span", `Running ${reviews.running} · Completed ${reviews.completed}`, "now-count-detail") : undefined;
+    tile("Reviews", reviews ? reviews.count : null, reviewDetail, reviews == null);
     tile("Commits", counters.commits, undefined, counters.commits == null);
     fragment.append(counts);
     const requests = collectRequests(data, projects);
@@ -487,6 +505,7 @@
       const key = `project:${project.name}`;
       const plans = project.plans || [];
       const outside = project.outside_plan || [];
+      const reviews = Array.isArray(project.reviews) ? project.reviews : [];
       const activeTasks = [...plans.flatMap((plan) => (plan.wave_groups || []).flatMap((group) => group.tasks || [])), ...outside].length;
       const labels = { working: "Working", reporting_not_progressing: "Reporting, not progressing", no_recent_signal: "No recent signal" };
       const projectItem = element("li", undefined, "now-project");
@@ -579,6 +598,20 @@
         for (const task of outside) outsideTasks.append(taskRow(task, { project: project.name, plan: "Outside a plan", wave: null }));
         outsideItem.append(outsideTasks);
         children.append(outsideItem);
+      }
+      if (reviews.length) {
+        const reviewList = element("ul", undefined, "now-reviews");
+        for (const review of reviews) {
+          const item = element("li", undefined, "now-review");
+          item.dataset.reviewId = review.id || "";
+          item.append(element("span", "Review", "now-review-label"));
+          item.append(element("span", reviewComparison(review), "now-review-change"));
+          item.append(element("span", reviewModels(review.models), "now-review-models"));
+          item.append(element("span", review.elapsed_seconds == null ? "—" : elapsed(review.elapsed_seconds), "now-review-elapsed"));
+          if (review.ci) item.append(element("span", "CI", "now-review-ci"));
+          reviewList.append(item);
+        }
+        children.append(reviewList);
       }
       projectItem.append(children);
       flight.append(projectItem);

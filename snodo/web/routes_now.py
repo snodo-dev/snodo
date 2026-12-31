@@ -100,11 +100,12 @@ def _project_data(project: Any, now: datetime | float) -> tuple[dict[str, Any], 
                                            "status_counts": wave["status_counts"],
                                            "tasks": [task_row(t) for t in wave["tasks"]]} for wave in plan["waves"]]}
                          for plan in tree["plans"]],
-               "outside_plan": [task_row(task) for task in tree["outside_plan"]]}
+               "outside_plan": [task_row(task) for task in tree["outside_plan"]],
+               "reviews": [dict(review) for review in tree["reviews"]]}
     except Exception:
         counters = {}
         row = {"name": project.name, "liveness": "no_recent_signal", "last_activity_at": None,
-               "plans": [], "outside_plan": []}
+               "plans": [], "outside_plan": [], "reviews": []}
     waiting = []
     try:
         plans = DashboardDataProvider(path).get_plans()
@@ -138,7 +139,8 @@ def build_now(projects: Iterable[Any], now: datetime | float) -> dict[str, Any]:
     """Build the read-only 24-hour activity summary."""
     rows, waiting, requests = [], [], []
     counters: dict[str, Any] = {"projects_active": 0, "plans": 0, "queues": None,
-                                "waves": 0, "tasks": {"count": 0, "by_status": {}}, "recons": None, "commits": None}
+                                "waves": 0, "tasks": {"count": 0, "by_status": {}}, "recons": None,
+                                "reviews": None, "commits": None}
     for project in projects:
         row, values, pending = _project_data(project, now)
         project_requests = _project_requests(project, now)
@@ -165,6 +167,12 @@ def build_now(projects: Iterable[Any], now: datetime | float) -> dict[str, Any]:
                 counters["recons"] = {"count": 0, "running": 0, "completed": 0}
             for key in counters["recons"]:
                 counters["recons"][key] += recons.get(key, 0)
+        reviews = values.get("reviews")
+        if isinstance(reviews, dict) and isinstance(reviews.get("count"), int):
+            if counters["reviews"] is None:
+                counters["reviews"] = {"count": 0, "running": 0, "completed": 0}
+            for key in counters["reviews"]:
+                counters["reviews"][key] += reviews.get(key, 0)
         counters["commits"] = _sum_counter(counters["commits"], values.get("commits"))
     rows.sort(key=lambda item: item["last_activity_at"] or "", reverse=True)
     generated = _iso_timestamp(now)
