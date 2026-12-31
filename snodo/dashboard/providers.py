@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from snodo.compiler.models import Protocol, Mode
 from snodo.infrastructure.audit import AuditLog, AuditEvent, AuditError
+from snodo.infrastructure.job_summary import read_job_summary
 from snodo.infrastructure.plan_yaml import read_plan_yaml
 from snodo.infrastructure.state import read_state
 
@@ -33,6 +34,8 @@ from snodo.dashboard.liveness import (
 _logger = logging.getLogger(__name__)
 _failed_state_paths: set[Path] = set()
 _failed_state_lock = threading.Lock()
+_job_failures: Dict[str, tuple[Any, str, tuple[Path, ...]]] = {}
+_job_failures_lock = threading.Lock()
 
 
 def _read_object(path: Path) -> Optional[Dict[str, Any]]:
@@ -58,6 +61,79 @@ def _read_object(path: Path) -> Optional[Dict[str, Any]]:
     with _failed_state_lock:
         _failed_state_paths.discard(path)
     return data
+
+
+def _stat_signature(path: Path) -> Optional[tuple[int, int, int]]:
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+
+
+def _job_signature(
+    task_path: Path, state_path: Path
+) -> tuple[Optional[tuple[int, int, int]], Optional[tuple[int, int, int]]]:
+    return (_stat_signature(task_path), _stat_signature(state_path))
+
+
+def _log_missing_state_file(path: Path) -> None:
+    with _failed_state_lock:
+        _failed_state_paths.discard(path)
+        _logger.debug(
+            "Could not read state file %s: FileNotFoundError: file not found", path
+        )
+
+
+def _log_unreadable_job_paths(paths: tuple[Path, ...]) -> None:
+    with _failed_state_lock:
+        level = (
+            logging.DEBUG
+            if all(path in _failed_state_paths for path in paths)
+            else logging.WARNING
+        )
+        for path in paths:
+            _failed_state_paths.add(path)
+        if len(paths) == 1:
+            _logger.log(
+                level,
+                "Could not read state file %s: ValueError: invalid job record",
+                paths[0],
+            )
+        else:
+            _logger.log(
+                level,
+                "Could not read state file %s or %s: ValueError: invalid job record",
+                paths[0],
+                paths[1],
+            )
+
+
+def _replay_job_failure(kind: str, paths: tuple[Path, ...]) -> None:
+    if kind == "missing":
+        _log_missing_state_file(paths[0])
+    else:
+        _log_unreadable_job_paths(paths)
+
+
+def _classify_job_failure(
+    task_path: Path,
+    state_path: Path,
+    task_sig: Optional[tuple[int, int, int]],
+    state_sig: Optional[tuple[int, int, int]],
+) -> tuple[str, tuple[Path, ...]]:
+    """Log a failed job read as before and describe it for later calls."""
+    if task_sig is None:
+        _log_missing_state_file(task_path)
+        return "missing", (task_path,)
+    if state_sig is None:
+        if _read_object(task_path) is None:
+            return "unreadable", (task_path,)
+        _log_missing_state_file(state_path)
+        return "missing", (state_path,)
+    _log_unreadable_job_paths((task_path, state_path))
+    return "unreadable", (task_path, state_path)
+
 
 #: Hard cap on a job-log tail read per interaction — a log pane shows a
 #: screenful, never the whole file, so the cost of selecting a job does not
@@ -612,7 +688,8 @@ class DashboardDataProvider:
 
         A job's identity includes its task; that is a column, not a filter.
         Listing them all means moving the cursor between tasks never re-reads
-        or re-filters job state.
+        or re-filters job state. Values come from the cached job summary, so an
+        unchanged job is not opened again.
         """
         jobs_dir = Path(self.project_root) / ".snodo" / "jobs"
         if not jobs_dir.exists():
@@ -622,38 +699,75 @@ class DashboardDataProvider:
         jobs = []
         try:
             for job_path in jobs_dir.iterdir():
-                if job_path.is_dir():
-                    task_path = job_path / "task.json"
-                    state_path = job_path / "state.json"
-                    task_data = _read_object(task_path)
-                    if task_data is None:
-                        continue
+                if not job_path.is_dir():
+                    continue
+                task_path = job_path / "task.json"
+                state_path = job_path / "state.json"
+                key = str(job_path)
+                signature = _job_signature(task_path, state_path)
+                with _job_failures_lock:
+                    failed = _job_failures.get(key)
+                if failed is not None and failed[0] == signature:
+                    _replay_job_failure(failed[1], failed[2])
+                    continue
 
-                    job_task_id = task_data.get("task_id") or task_data.get("retry_task_id") or ""
+                summary = read_job_summary(job_path)
+                if summary is None:
+                    kind, paths = _classify_job_failure(
+                        task_path, state_path, signature[0], signature[1]
+                    )
+                    with _job_failures_lock:
+                        _job_failures[key] = (signature, kind, paths)
+                    continue
 
-                    state_data = _read_object(state_path)
-                    if state_data is None:
-                        continue
+                with _job_failures_lock:
+                    _job_failures.pop(key, None)
+                with _failed_state_lock:
+                    _failed_state_paths.discard(task_path)
+                    _failed_state_paths.discard(state_path)
 
-                    started = state_data.get("started_at")
-                    completed = state_data.get("completed_at")
-                    duration = 0.0
-                    if started:
-                        if completed:
-                            duration = completed - started
-                        else:
-                            duration = time.time() - started
+                job_task_id = (
+                    summary.get("task_id") or summary.get("retry_task_id") or ""
+                )
+                started = summary.get("started_at")
+                completed = summary.get("completed_at")
+                duration = 0.0
+                if started:
+                    if completed:
+                        duration = completed - started
+                    else:
+                        duration = time.time() - started
 
-                    jobs.append({
-                        "job_id": job_path.name,
-                        "task_ref": job_task_id,
-                        "status": state_data.get("status", "unknown"),
-                        "duration": duration,
-                        "created_at": state_data.get("created_at"),
-                        "started_at": started,
-                        "completed_at": completed,
-                        "exit_code": state_data.get("exit_code"),
-                    })
+                status = summary.get("status")
+                if status is None:
+                    status = "unknown"
+
+                owner = summary.get("plan_name") or ""
+                plan = owner or summary.get("task_plan") or ""
+                queues = summary.get("queues") if summary.get("queue_run") else None
+                job_type = summary.get("job_type") or summary.get("task_job_type")
+                if not job_type:
+                    if owner:
+                        job_type = "plan"
+                    elif summary.get("queue_run") or queues:
+                        job_type = "queue"
+                    else:
+                        job_type = "task"
+
+                jobs.append({
+                    "job_id": job_path.name,
+                    "task_ref": job_task_id,
+                    "status": status,
+                    "duration": duration,
+                    "created_at": summary.get("created_at"),
+                    "started_at": started,
+                    "completed_at": completed,
+                    "exit_code": summary.get("exit_code"),
+                    "job_type": job_type,
+                    "plan": plan,
+                    "queues": queues,
+                    "halt_type": summary.get("halt_type"),
+                })
         except Exception as e:
             _logger.warning("Could not read job state files: %s", e)
 
