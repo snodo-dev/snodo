@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from snodo import job_supersession
-from snodo.dashboard.providers import DashboardDataProvider, _read_object
+from snodo.dashboard.providers import DashboardDataProvider
 from snodo.dashboard.stop_words import stop_label
 from snodo.infrastructure import review_runs
 from snodo.job_supersession import superseded_job_ids
@@ -87,8 +87,8 @@ def _job_rule_rows(
     jobs: list[dict[str, Any]],
     states: dict[str, dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Enrich provider job rows with the identity fields the rule reads."""
-    jobs_dir = root / ".snodo" / "jobs"
+    """Build the identity rows the supersession rule reads from job entries."""
+    del root, states
     rows: list[dict[str, Any]] = []
     for job in jobs:
         if not isinstance(job, dict):
@@ -96,42 +96,14 @@ def _job_rule_rows(
         job_id = job.get("job_id") or job.get("id")
         if job_id is None or job_id == "":
             continue
-        task: dict[str, Any] = {}
-        state: dict[str, Any] = {}
-        missing = any(key not in job for key in ("plan", "queues", "job_type"))
-        directory = jobs_dir / str(job_id)
-        if missing or states is not None:
-            try:
-                if directory.is_dir():
-                    if missing:
-                        task = _read_object(directory / "task.json") or {}
-                    state = _read_object(directory / "state.json") or {}
-            except Exception:
-                task, state = {}, {}
-            if not isinstance(task, dict):
-                task = {}
-            if not isinstance(state, dict):
-                state = {}
-            if states is not None:
-                states[str(job_id)] = state
-        owner = task.get("plan_name") or ""
-        plan = owner or task.get("task_plan") or job.get("plan") or ""
-        queues = task.get("queues") if task.get("queue_run") else None
-        if queues is None:
-            queues = job.get("queues")
-        job_type = state.get("job_type") or task.get("job_type") or job.get("job_type")
+        plan = job.get("plan") or ""
+        queues = job.get("queues")
+        job_type = job.get("job_type")
         if not job_type:
-            if owner:
-                job_type = "plan"
-            elif task.get("queue_run") or queues:
-                job_type = "queue"
-            else:
-                job_type = "task"
+            job_type = "queue" if queues else ("plan" if plan else "task")
         task_ref = job.get("task_ref") or ""
         if job_type in {"plan", "queue"}:
             task_ref = ""
-        else:
-            task_ref = task.get("task_id") or task.get("retry_task_id") or task_ref
         rows.append({
             "id": str(job_id),
             "status": job.get("status"),
@@ -192,7 +164,6 @@ def _ticket_stop_time(
 
 def _stop_fields(
     job: dict[str, Any] | None,
-    states: dict[str, dict[str, Any]],
     now_ts: float,
     *,
     root: Path | None = None,
@@ -200,19 +171,12 @@ def _stop_fields(
     task_id: str | None = None,
     status_file: Path | None = None,
 ) -> dict[str, Any]:
-    state: dict[str, Any] = {}
-    if isinstance(job, dict):
-        job_id = str(job.get("job_id") or job.get("id") or "")
-        cached = states.get(job_id)
-        if isinstance(cached, dict):
-            state = cached
+    state = job if isinstance(job, dict) else {}
     halt = state.get("halt")
     outcome = halt.get("halt_type") if isinstance(halt, dict) else None
     if outcome is None:
         outcome = state.get("halt_type")
     completed = _timestamp(state.get("completed_at"))
-    if completed is None and isinstance(job, dict):
-        completed = _timestamp(job.get("completed_at"))
     if completed is None and root is not None:
         completed = _ticket_stop_time(root, plan_name, task_id, status_file)
     seconds = max(0, int(now_ts - completed)) if completed is not None else None
@@ -281,9 +245,8 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
 
         review_records = project_review_records(root) or []
 
-        job_states: dict[str, dict[str, Any]] = {}
         try:
-            superseded_ids = {str(value) for value in _superseded_ids(_job_rule_rows(root, jobs, job_states))}
+            superseded_ids = {str(value) for value in _superseded_ids(_job_rule_rows(root, jobs))}
         except Exception:
             superseded_ids = set()
 
@@ -358,7 +321,7 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
                         stopped = [job for job in candidates if _is_stopped_status(job.get("status"))]
                         chosen = stopped[-1] if stopped else (candidates[-1] if candidates else None)
                         task_row.update(_stop_fields(
-                            chosen, job_states, now_ts,
+                            chosen, now_ts,
                             root=root, plan_name=name, task_id=task_id, status_file=status_file,
                         ))
                     wave_tasks.append(task_row)
@@ -391,7 +354,7 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
             row = {"task_id": tid, "status": job.get("status"), "job_id": job.get("job_id"),
                    "elapsed_seconds": max(0, int(now_ts - start)) if start is not None else None}
             if _is_stopped_status(job.get("status")):
-                row.update(_stop_fields(job, job_states, now_ts, root=root, task_id=tid))
+                row.update(_stop_fields(job, now_ts, root=root, task_id=tid))
             if str(job.get("job_id") or job.get("id") or "") in superseded_ids:
                 row["superseded"] = True
             outside.append(row)

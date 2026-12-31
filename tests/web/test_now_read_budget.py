@@ -212,3 +212,26 @@ def test_build_now_reads_each_plan_file_once_and_reuses_unchanged_plans(
         assert plans["recent-plan"]["wave_groups"] == []
     finally:
         plan_yaml._cache.clear()
+
+
+def test_build_now_opens_each_job_file_at_most_once_and_not_on_second_answer(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    from snodo.dashboard import providers
+    from snodo.infrastructure import job_summary
+
+    job_summary._cache.clear()
+    providers._job_failures.clear()
+    providers._failed_state_paths.clear()
+    try:
+        project, job_count = _project(tmp_path / "project", old_plans=2)
+
+        first_opens, _ = _count_job_opens(monkeypatch, project, NOW)
+        assert first_opens <= 2 * job_count
+
+        second_opens, _ = _count_job_opens(monkeypatch, project, NOW)
+        assert second_opens == 0
+    finally:
+        job_summary._cache.clear()
+        providers._job_failures.clear()
+        providers._failed_state_paths.clear()
