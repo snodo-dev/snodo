@@ -7,7 +7,7 @@ from snodo.infrastructure.orchestrator_mailbox import (
     MailboxError, get_message, read_messages, send_message,
 )
 from snodo.infrastructure.operator_requests import (
-    OperatorRequestError, add_request, end_request,
+    DECISION_KEY, OperatorRequestError, add_request, end_request,
 )
 from snodo.infrastructure.orchestrator_registry import (
     list_orchestrators, register_orchestrator, touch_orchestrator,
@@ -168,8 +168,26 @@ class OrchestratorToolHandler:
         if request_id is None:
             request_id = arguments.get("id")
         manager, session = self._session()
+        target_session_id = session.session_id
+        if isinstance(request_id, str):
+            sessions = manager.list_sessions(project_root=self.project_root)
+            ordered = [session] + [
+                candidate for candidate in sessions
+                if candidate.session_id != session.session_id
+            ]
+            for candidate in ordered:
+                decisions = getattr(
+                    getattr(candidate, "checkpoint", None), "decisions", None,
+                )
+                requests = (
+                    decisions.get(DECISION_KEY)
+                    if isinstance(decisions, dict) else None
+                )
+                if isinstance(requests, dict) and request_id in requests:
+                    target_session_id = candidate.session_id
+                    break
         try:
-            ended = end_request(manager, session.session_id, request_id)
+            ended = end_request(manager, target_session_id, request_id)
         except OperatorRequestError as exc:
             _error(str(exc))
         return {**ended, "request_id": ended["id"]}
