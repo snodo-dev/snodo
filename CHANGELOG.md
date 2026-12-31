@@ -13,6 +13,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 - `snodo review` now shows the progress of each model while it works: its name, how long it has run, its step and the last file or tool it used, and whether it finished or gave no answer. Without a terminal it prints one line when each model starts and ends. Fixes #2616.
 - When a test command ends with an operational error, such as a timeout or a missing command, the acceptance check is now skipped and says why. Fixes #2615.
+- `snodo review` now gives each model at most 12 steps, so a review costs fewer tokens. Fixes #2620.
+- `snodo review` now asks each model for only faults that affect the people who use the program, its data, its security or a written rule of the repository, and asks it to check each finding in the code before reporting it. Fixes #2621.
 
 ### Fixed
 
@@ -20,6 +22,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - A plan that runs in the terminal now keeps the tokens used by its coder and checks with its tickets, including repair rounds, and the tool records of a repair round go to its ticket. Fixes #2614.
 - `snodo init` in a project that is already set up now keeps the team's rules and its project id, says the project is ready and names the next step; `--project-id` sets only the id, and `--force` still replaces the rules. Fixes #2613.
 - A model call that fails or is timed out now leaves the live view, and a late answer no longer puts it back. Fixes #2617, #2618.
+- When a review model fails or gives no readable answer, `snodo review` now asks the next model to compare the findings, and when no model can compare them the report says so in plain words and names the models that named each finding. Fixes #2619, #2622.
 
 ## [0.45.0] — 2026-12-30
 
