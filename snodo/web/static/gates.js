@@ -4,6 +4,25 @@
   let selectedDays = 21;
   let containerForView;
 
+  function queryFor(values) {
+    const choice = window.snodoProject;
+    if (choice && typeof choice.query === "function") {
+      try {
+        const query = choice.query(values);
+        if (typeof query === "string") return query;
+      } catch (_) {
+        /* fall back to a request without the project */
+      }
+    }
+    const pairs = [];
+    for (const key of Object.keys(values)) {
+      const value = values[key];
+      if (value === undefined || value === null) continue;
+      pairs.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
+    }
+    return pairs.join("&");
+  }
+
   function element(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -64,26 +83,6 @@
     }
     panels.append(validatorPanel);
 
-    const projects = Array.isArray(data.by_project) ? data.by_project : [];
-    const projectPanel = element("section", undefined, "gates-panel");
-    projectPanel.append(element("h2", "Per project"));
-    if (projects.length === 0) {
-      projectPanel.append(element("p", "No project send-backs in this window.", "gates-empty"));
-    }
-    for (const project of projects) {
-      const count = Number(project.sent_back) || 0;
-      const retried = Number(project.landed_after_retry) || 0;
-      const line = element("div", undefined, "gates-bar-row");
-      line.append(element("span", project.name || "unknown"));
-      const track = element("span", undefined, "gates-track");
-      const bar = element("span", undefined, "gates-bar");
-      bar.style.width = `${count ? Math.min(100, retried / count * 100) : 0}%`;
-      bar.setAttribute("aria-label", `${retried} landed after retry out of ${count} sent back`);
-      track.append(bar);
-      line.append(track, element("strong", `${retried} / ${count}`));
-      projectPanel.append(line);
-    }
-    panels.append(projectPanel);
     const countPanel = element("section", undefined, "gates-panel gates-counts");
     countPanel.append(element("strong", String(sentBack)), element("span", "sent back"), element("strong", String(landed)), element("span", "landed after retry"));
     panels.append(countPanel);
@@ -97,7 +96,7 @@
     }
     const table = element("table", undefined, "gates-records");
     const head = element("tr");
-    for (const heading of ["Task", "Project", "What stopped it", "Outcome", "When"]) head.append(element("th", heading));
+    for (const heading of ["Task", "What stopped it", "Outcome", "When"]) head.append(element("th", heading));
     const thead = element("thead");
     thead.append(head);
     table.append(thead);
@@ -105,7 +104,6 @@
     for (const record of records) {
       const row = element("tr");
       row.append(element("td", record.task || ""));
-      row.append(element("td", record.project || ""));
       row.append(element("td", record.validator || "unknown"));
       const landedAfterRetry = record.outcome === "landed_after_retry";
       row.append(element("td", landedAfterRetry ? "Landed after a retry" : "Not landed yet", landedAfterRetry ? "gates-outcome-landed" : "gates-outcome-pending"));
@@ -120,7 +118,8 @@
   window.snodoViews.gates = async function gates(container) {
     containerForView = container;
     try {
-      const response = await fetch("/api/gates" + `?days=${selectedDays}`);
+      const query = queryFor({ days: selectedDays });
+      const response = await fetch("/api/gates" + (query ? `?${query}` : ""));
       if (!response.ok) throw new Error("Request failed");
       const data = await response.json();
       container.replaceChildren(render(data));

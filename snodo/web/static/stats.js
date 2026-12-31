@@ -3,6 +3,25 @@
   let selectedDays = 7;
   let currentContainer;
 
+  function queryFor(values) {
+    const choice = window.snodoProject;
+    if (choice && typeof choice.query === "function") {
+      try {
+        const query = choice.query(values);
+        if (typeof query === "string") return query;
+      } catch (_) {
+        /* fall back to a request without the project */
+      }
+    }
+    const pairs = [];
+    for (const key of Object.keys(values)) {
+      const value = values[key];
+      if (value === undefined || value === null) continue;
+      pairs.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
+    }
+    return pairs.join("&");
+  }
+
   function element(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -104,7 +123,8 @@
   window.snodoViews.stats = async function stats(container) {
     currentContainer = container;
     try {
-      const response = await fetch(`/api/stats?days=${selectedDays}`);
+      const query = queryFor({ days: selectedDays });
+      const response = await fetch("/api/stats" + (query ? `?${query}` : ""));
       if (!response.ok) throw new Error("Request failed");
       container.replaceChildren(render(await response.json()));
     } catch (_) { container.replaceChildren(element("p", "The stats dashboard could not be reached.", "view-message")); }
