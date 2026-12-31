@@ -1,11 +1,12 @@
 {
   "integration": {
     "branch": "plan/a-review-costs-less/integration",
-    "base_sha": "718460fba9c1bb2bec2772346d6efaa67a3bd5c3",
+    "base_sha": "77f931f12094b5f650897c5e31281613a4f513bc",
     "base_branch": "main"
   },
   "tasks": {
     "1.1_another_model_compares": "completed",
-    "1.2_a_review_takes_few_steps": "completed"
+    "1.2_a_review_takes_few_steps": "completed",
+    "2.1_the_question_asks_for_faults_that_matter": "completed"
   }
 }
