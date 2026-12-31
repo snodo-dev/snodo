@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_failing_lines_of_other_test_tools": "completed"
+  },
+  "integration": {
+    "branch": "plan/the-failing-test-has-a-name/integration",
+    "base_sha": "7062dde9633cbe816dca6f396450d3b3401837d4",
+    "base_branch": "main"
+  }
+}
