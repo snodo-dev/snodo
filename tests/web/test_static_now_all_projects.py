@@ -100,6 +100,12 @@ global.document = {
   querySelector: () => null,
   querySelectorAll: () => [],
   head: { append() {} },
+  hidden: false,
+  visibilityState: "visible",
+  listeners: {},
+  addEventListener(type, callback) { (this.listeners[type] ||= []).push(callback); },
+  removeEventListener() {},
+  dispatch(type) { for (const callback of this.listeners[type] || []) callback({ type }); },
 };
 global.window = {
   snodoViews: {},
@@ -107,6 +113,9 @@ global.window = {
   setInterval: () => 1,
   clearInterval: () => {},
   matchMedia: () => ({ matches: false }),
+  listeners: {},
+  addEventListener(type, callback) { (this.listeners[type] ||= []).push(callback); },
+  removeEventListener() {},
 };
 global.CSS = { escape: (value) => String(value) };
 global.navigator = { clipboard: { writeText: async () => {} } };
@@ -841,3 +850,183 @@ console.log(JSON.stringify({
     assert rendered["opened"] == [{"project": "/two/shop", "plan": "two-plan"}]
     assert any("%2Ftwo%2Fshop" in call for call in rendered["fetchCalls"] if call.startswith("/api/now/spec"))
     assert any("shop" in line for line in rendered["panel"])
+
+
+def test_now_all_asks_for_nothing_when_hidden_and_refetches_at_once_on_return() -> None:
+    projects = [
+        {"name": "alpha", "path": "/work/alpha", "current": False},
+        {"name": "beta", "path": "/work/beta", "current": False},
+    ]
+    payloads = {
+        "alpha": _payload(
+            "alpha",
+            last_activity_at="2026-12-31T11:55:00+00:00",
+            plans=[_plan("alpha-plan")],
+            counters=_counters(plans=1, tasks=1, by_status={"in_progress": 1}),
+        ),
+        "beta": _payload(
+            "beta",
+            last_activity_at="2026-12-31T11:55:00+00:00",
+            plans=[_plan("beta-plan")],
+            counters=_counters(plans=1, tasks=1, by_status={"in_progress": 1}),
+        ),
+    }
+    rendered = _run(r"""
+const PROJECTS = DATA.projects;
+const PAYLOADS = DATA.payloads;
+const base = Date.parse("2026-12-31T12:00:00+00:00");
+let fakeNow = base;
+Date.now = () => fakeNow;
+const requests = [];
+global.fetch = async (url) => {
+  const value = decodeURIComponent(String(url).split("project=")[1]);
+  requests.push(value);
+  return { ok: true, json: async () => PAYLOADS[value] };
+};
+let nextTimer = 1;
+const timers = new Map();
+window.setTimeout = (callback, delay) => {
+  const id = nextTimer += 1;
+  timers.set(id, { callback, delay });
+  return id;
+};
+window.clearTimeout = (id) => { timers.delete(id); };
+window.snodoProject = {
+  isAll: () => true,
+  query: () => "",
+  chosen: () => "",
+  load: async () => PROJECTS,
+};
+const container = new Node("main");
+await window.snodoViews.now(container);
+const initial = requests.splice(0);
+const projectRows = () => all(container).filter((node) =>
+  classesOf(node).includes("now-project") && !classesOf(node).includes("now-fleet"));
+const alphaRow = () => projectRows().find((node) =>
+  (all(node).find((item) => classesOf(item).includes("now-project-name")) || {}).textContent === "alpha");
+const expander = all(alphaRow()).find((node) => classesOf(node).includes("now-expand"));
+click(expander);
+const opened = expander.getAttribute("aria-expanded");
+// Another dashboard page is in view, so the Now container is hidden.
+container.hidden = true;
+fakeNow = base + 10000;
+for (const timer of [...timers.values()]) {
+  timers.clear();
+  timer.callback();
+  await flush();
+}
+const whileAway = requests.splice(0);
+fakeNow = base + 15000;
+await window.snodoViews.now(container);
+const whileAwayCall = requests.splice(0);
+// Coming back asks at once rather than waiting for the next timer tick.
+container.hidden = false;
+await window.snodoViews.now(container);
+const onReturn = requests.splice(0);
+const expanderAfter = all(alphaRow()).find((node) => classesOf(node).includes("now-expand"));
+const rowStayedOpen = expanderAfter.getAttribute("aria-expanded");
+// A hidden browser tab also stays quiet until it is shown again.
+document.hidden = true;
+document.visibilityState = "hidden";
+document.dispatch("visibilitychange");
+fakeNow = base + 20000;
+await window.snodoViews.now(container);
+const whileTabHidden = requests.splice(0);
+document.hidden = false;
+document.visibilityState = "visible";
+document.dispatch("visibilitychange");
+await flush();
+const onTabReturn = requests.splice(0);
+console.log(JSON.stringify({
+  initial,
+  opened,
+  whileAway,
+  whileAwayCall,
+  onReturn,
+  rowStayedOpen,
+  whileTabHidden,
+  onTabReturn,
+}));
+""", {"projects": projects, "payloads": payloads})
+
+    assert rendered["initial"] == ["alpha", "beta"]
+    assert rendered["opened"] == "true"
+    assert rendered["whileAway"] == []
+    assert rendered["whileAwayCall"] == []
+    assert rendered["onReturn"] == ["alpha", "beta"]
+    assert rendered["rowStayedOpen"] == "true"
+    assert rendered["whileTabHidden"] == []
+    assert rendered["onTabReturn"] == ["alpha", "beta"]
+
+
+def test_one_plan_wave_task_and_commit_are_written_in_the_singular() -> None:
+    projects = [{"name": "alpha", "path": "/work/alpha", "current": False}]
+    payload = _payload(
+        "alpha",
+        plans=[_plan("only-plan")],
+        counters=_counters(
+            active=1,
+            plans=1,
+            waves=1,
+            tasks=1,
+            by_status={"in_progress": 1},
+            commits=1,
+        ),
+    )
+    rendered = _run(r"""
+const PROJECTS = DATA.projects;
+const PAYLOAD = DATA.payload;
+window.snodoProject = {
+  isAll: () => true,
+  query: () => "",
+  chosen: () => "",
+  load: async () => PROJECTS,
+};
+global.fetch = async (url) => {
+  const value = decodeURIComponent(String(url).split("project=")[1]);
+  return { ok: true, json: async () => PAYLOAD[value] };
+};
+const container = new Node("main");
+await window.snodoViews.now(container);
+console.log(JSON.stringify({ text: textOf(container) }));
+""", {"projects": projects, "payload": {"alpha": payload}})
+    all_projects = " | ".join(rendered["text"])
+
+    assert "1 plan" in all_projects
+    assert "1 wave" in all_projects
+    assert "1 task" in all_projects
+    assert "1 commit" in all_projects
+    for plural in ("1 plans", "1 waves", "1 tasks", "1 commits"):
+        assert plural not in all_projects
+
+    single = _run(r"""
+const PAYLOAD = DATA.payload;
+window.snodoProject = {
+  isAll: () => false,
+  query: () => "project=alpha",
+  chosen: () => "alpha",
+  load: async () => [],
+};
+global.fetch = async () => ({ ok: true, json: async () => PAYLOAD });
+const container = new Node("main");
+await window.snodoViews.now(container);
+console.log(JSON.stringify({ text: textOf(container) }));
+""", {"payload": payload})
+    one_project = " | ".join(single["text"])
+
+    assert "1 plan" in one_project
+    assert "1 task" in one_project
+    for plural in ("1 plans", "1 waves", "1 tasks", "1 commits"):
+        assert plural not in one_project
+
+
+def test_all_projects_tiles_fill_their_lines() -> None:
+    script = SCRIPT.read_text(encoding="utf-8")
+    css = (SCRIPT.parent / "now.css").read_text(encoding="utf-8")
+
+    assert '"now-counts now-counts-all"' in script
+    assert "@media (min-width: 1280px)" in css
+    assert ".now-counts-all { grid-template-columns: repeat(7, minmax(0, 1fr)); }" in css
+    assert "@media (min-width: 561px) and (max-width: 1279px)" in css
+    assert ".now-counts-all { grid-template-columns: repeat(4, minmax(0, 1fr)); }" in css
+    assert ".now-counts-all { grid-template-columns: repeat(2, minmax(0, 1fr)); }" in css

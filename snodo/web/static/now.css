@@ -305,3 +305,14 @@
 .now-liveness-failed { color: var(--red); }
 .now-project-error { color: var(--red); font-size: 0.78rem; overflow-wrap: anywhere; }
 .now-task-panel-project { min-width: 0; }
+
+/* All-projects tiles: seven share one line from 1280px, and wrap evenly below. */
+@media (min-width: 1280px) {
+  .now-counts-all { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+@media (min-width: 561px) and (max-width: 1279px) {
+  .now-counts-all { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .now-counts-all { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -12,6 +12,17 @@
     return `${Math.floor(Math.max(0, Number(seconds) || 0) / 60)}m`;
   }
 
+  function countWord(value, singular) {
+    const number = Number(value);
+    return `${value} ${number === 1 ? singular : `${singular}s`}`;
+  }
+
+  function singularLeadingCount(text, singular) {
+    const value = String(text);
+    const prefix = `1 ${singular}s`;
+    return value.startsWith(prefix) ? `1 ${singular}${value.slice(prefix.length)}` : value;
+  }
+
   function statusClass(status) {
     const normalized = String(status || "").toLowerCase().replace(/[^a-z]+/g, "-");
     const known = ["running", "in-progress", "completed", "pending", "blocked", "unmerged", "errored", "failed"];
@@ -171,6 +182,8 @@
     ordered: [],
     inFlight: 0,
     timer: null,
+    suspended: false,
+    pendingContainer: null,
   };
   const specCache = new Map();
   const specDurationStorageKey = "snodo-now-spec-load-durations";
@@ -569,7 +582,7 @@
       const statusRow = element("div", undefined, "now-project-status");
       statusRow.append(element("strong", projectName, "now-project-name"));
       statusRow.append(element("span", labels[project.liveness] || labels.no_recent_signal, `now-liveness now-liveness-${project.liveness || "no_recent_signal"}`));
-      statusRow.append(element("span", `${plans.length} plans · ${activeTasks} tasks`, "now-project-summary"));
+      statusRow.append(element("span", `${countWord(plans.length, "plan")} · ${countWord(activeTasks, "task")}`, "now-project-summary"));
       statusRow.append(element("span", project.last_activity_at ? ageLabel(project.last_activity_at).replace("as of ", "") : "", "now-project-age"));
       projectItem.append(statusRow);
       const planList = element("ul", undefined, "now-plans");
@@ -587,7 +600,7 @@
         const planState = stateTask ? stateTask.status : "pending";
         const planRow = expandableRow(element("span", undefined, "now-plan-label"), planKey, failedLike || runningLike, "now-plan-title");
         const nameBlock = element("span", undefined, "now-plan-name-block");
-        nameBlock.append(element("strong", plan.name, "now-plan-name"), element("span", `${total} tasks · wave ${plan.wave} of ${plan.waves}`, "now-plan-summary"));
+        nameBlock.append(element("strong", plan.name, "now-plan-name"), element("span", `${countWord(total, "task")} · wave ${plan.wave} of ${plan.waves}`, "now-plan-summary"));
         planRow.button.querySelector(".now-plan-label").append(nameBlock);
         const segments = element("span", undefined, "now-wave-segments");
         segments.setAttribute("role", "img");
@@ -627,11 +640,12 @@
           const waveLabel = element("span", undefined, "now-wave-label");
           waveLabel.append(element("span", "Wave", "now-wave-kicker"), element("span", String(waveIndex + 1), "now-wave-number"));
           const waveRow = expandableRow(waveLabel, `${planKey}:wave:${group.id || waveIndex}`, !allCompleted, "now-wave-title");
-          waveRow.button.append(element("span", `${group.total ?? tasks.length} tasks · ${statusSummary}`, "now-wave-summary"));
+          const waveSummary = `${group.total ?? tasks.length} tasks · ${statusSummary}`;
+          waveRow.button.append(element("span", singularLeadingCount(waveSummary, "task"), "now-wave-summary"));
           waveItem.append(waveRow.row);
           const taskList = element("ul", undefined, "now-tasks now-tree-children");
           taskList.setAttribute("role", "listbox");
-          taskList.setAttribute("aria-label", `Wave ${waveIndex + 1} tasks`);
+          taskList.setAttribute("aria-label", `Wave ${waveIndex + 1} ${countWord(tasks.length, "task")}`);
           taskList.hidden = !waveRow.expanded;
           for (const task of tasks) taskList.append(taskRow(task, { project: project.name, plan: plan.name, wave: waveIndex + 1 }));
           waveItem.append(taskList);
@@ -646,7 +660,7 @@
       projectItem.append(planList);
       if (outside.length) {
         const outsideItem = element("li", undefined, "now-outside");
-        const outsideRow = expandableRow(element("span", `Outside a plan · ${outside.length} tasks`, "now-outside-label"), `${key}:outside`, false, "now-outside-title");
+        const outsideRow = expandableRow(element("span", `Outside a plan · ${countWord(outside.length, "task")}`, "now-outside-label"), `${key}:outside`, false, "now-outside-title");
         outsideItem.append(outsideRow.row);
         const outsideTasks = element("ul", undefined, "now-tasks now-tree-children");
         outsideTasks.hidden = !outsideRow.expanded;
@@ -780,6 +794,37 @@
     }
   }
 
+  function documentIsHidden() {
+    if (typeof document === "undefined" || !document) return false;
+    return document.hidden === true || document.visibilityState === "hidden";
+  }
+
+  function nowContainerVisible(container) {
+    if (!container) return false;
+    if (container.hidden === true) return false;
+    if (container.isConnected === false) return false;
+    return !documentIsHidden();
+  }
+
+  function pauseAll() {
+    if (!allState.active) return;
+    allState.suspended = true;
+    if (allState.timer != null && typeof window.clearTimeout === "function") {
+      try { window.clearTimeout(allState.timer); } catch (_) { /* Timers may be unavailable. */ }
+    }
+    allState.timer = null;
+  }
+
+  function resumeAll() {
+    if (!allState.active || !allState.suspended) return;
+    if (!allProjectsChosen() || loadedProjectQuery !== ALL_CHOICE_KEY) return;
+    if (!allState.container || !nowContainerVisible(allState.container)) return;
+    allState.suspended = false;
+    for (const record of allState.ordered) if (!record.inFlight) record.force = true;
+    pumpAll();
+    scheduleAllTimer();
+  }
+
   function resetAllState() {
     allState.generation += 1;
     allState.active = false;
@@ -787,6 +832,8 @@
     allState.records = new Map();
     allState.ordered = [];
     allState.inFlight = 0;
+    allState.suspended = false;
+    allState.pendingContainer = null;
     if (allState.timer != null && typeof window.clearTimeout === "function") {
       try { window.clearTimeout(allState.timer); } catch (_) { /* Timers may be unavailable. */ }
     }
@@ -825,6 +872,11 @@
     }
     allState.timer = null;
     if (!allState.active || typeof window.setTimeout !== "function") return;
+    if (!allState.container || !nowContainerVisible(allState.container)) {
+      allState.suspended = true;
+      return;
+    }
+    if (allState.suspended) return;
     if (allState.inFlight > 0) return;
     const now = Date.now();
     let delay = Number.POSITIVE_INFINITY;
@@ -839,6 +891,11 @@
     allState.timer = window.setTimeout(() => {
       allState.timer = null;
       if (!allState.active || loadedProjectQuery !== ALL_CHOICE_KEY) return;
+      if (!allState.container || !nowContainerVisible(allState.container)) {
+        allState.suspended = true;
+        return;
+      }
+      if (allState.suspended) return;
       pumpAll();
       scheduleAllTimer();
     }, delay);
@@ -882,6 +939,11 @@
 
   function pumpAll() {
     if (!allState.active) return;
+    if (!allState.container || !nowContainerVisible(allState.container)) {
+      allState.suspended = true;
+      return;
+    }
+    if (allState.suspended) return;
     const now = Date.now();
     for (const record of allState.ordered) {
       if (allState.inFlight >= ALL_CONCURRENCY) break;
@@ -905,8 +967,8 @@
     const plans = Number.isFinite(Number(values.plans)) ? Number(values.plans) : 0;
     const waves = Number.isFinite(Number(values.waves)) ? Number(values.waves) : 0;
     const tasks = values.tasks && Number.isFinite(Number(values.tasks.count)) ? Number(values.tasks.count) : 0;
-    const parts = [`${plans} plans`, `${waves} waves`, `${tasks} tasks`];
-    if (typeof values.commits === "number" && Number.isFinite(values.commits)) parts.push(`${values.commits} commits`);
+    const parts = [countWord(plans, "plan"), countWord(waves, "wave"), countWord(tasks, "task")];
+    if (typeof values.commits === "number" && Number.isFinite(values.commits)) parts.push(countWord(values.commits, "commit"));
     return parts.join(" · ");
   }
 
@@ -1117,7 +1179,7 @@
       }
     }
 
-    const counts = element("div", undefined, "now-counts");
+    const counts = element("div", undefined, "now-counts now-counts-all");
     const tile = (label, value, detail, unavailable = false) => {
       const item = element("div", undefined, "now-count");
       item.append(element("span", label, "now-count-label"));
@@ -1261,7 +1323,7 @@
         const planState = stateTask ? stateTask.status : "pending";
         const planRow = expandableRow(element("span", undefined, "now-plan-label"), planKey, failedLike || runningLike, "now-plan-title");
         const nameBlock = element("span", undefined, "now-plan-name-block");
-        nameBlock.append(element("strong", plan.name, "now-plan-name"), element("span", `${taskTotal} tasks · wave ${plan.wave} of ${plan.waves}`, "now-plan-summary"));
+        nameBlock.append(element("strong", plan.name, "now-plan-name"), element("span", `${countWord(taskTotal, "task")} · wave ${plan.wave} of ${plan.waves}`, "now-plan-summary"));
         planRow.button.querySelector(".now-plan-label").append(nameBlock);
         const segments = element("span", undefined, "now-wave-segments");
         segments.setAttribute("role", "img");
@@ -1306,11 +1368,12 @@
           const waveLabel = element("span", undefined, "now-wave-label");
           waveLabel.append(element("span", "Wave", "now-wave-kicker"), element("span", String(waveIndex + 1), "now-wave-number"));
           const waveRow = expandableRow(waveLabel, `${planKey}:wave:${group.id || waveIndex}`, !allCompleted, "now-wave-title");
-          waveRow.button.append(element("span", `${group.total ?? tasks.length} tasks · ${statusSummary}`, "now-wave-summary"));
+          const waveSummary = `${group.total ?? tasks.length} tasks · ${statusSummary}`;
+          waveRow.button.append(element("span", singularLeadingCount(waveSummary, "task"), "now-wave-summary"));
           waveItem.append(waveRow.row);
           const taskList = element("ul", undefined, "now-tasks now-tree-children");
           taskList.setAttribute("role", "listbox");
-          taskList.setAttribute("aria-label", `Wave ${waveIndex + 1} tasks`);
+          taskList.setAttribute("aria-label", `Wave ${waveIndex + 1} ${countWord(tasks.length, "task")}`);
           taskList.hidden = !waveRow.expanded;
           for (const task of tasks) taskList.append(allTaskRow(task, { project: projectValue, projectLabel, plan: plan.name, wave: waveIndex + 1 }));
           waveItem.append(taskList);
@@ -1325,7 +1388,7 @@
       children.append(planList);
       if (outside.length) {
         const outsideItem = element("li", undefined, "now-outside");
-        const outsideRow = expandableRow(element("span", `Outside a plan · ${outside.length} tasks`, "now-outside-label"), `${key}:outside`, false, "now-outside-title");
+        const outsideRow = expandableRow(element("span", `Outside a plan · ${countWord(outside.length, "task")}`, "now-outside-label"), `${key}:outside`, false, "now-outside-title");
         outsideItem.append(outsideRow.row);
         const outsideTasks = element("ul", undefined, "now-tasks now-tree-children");
         outsideTasks.hidden = !outsideRow.expanded;
@@ -1462,6 +1525,15 @@
 
   async function nowAll(container, manual = false) {
     if (!container) return;
+    if (!nowContainerVisible(container)) {
+      allState.pendingContainer = container;
+      if (allState.active) {
+        allState.container = container;
+        pauseAll();
+      }
+      return;
+    }
+    allState.pendingContainer = null;
     const callToken = ++nowRequestToken;
     const already = allState.active && loadedProjectQuery === ALL_CHOICE_KEY;
     if (!already) {
@@ -1505,6 +1577,7 @@
       allState.records = new Map();
       allState.ordered = [];
       allState.inFlight = 0;
+      allState.suspended = false;
       for (const { item } of indexed) {
         const name = item.name == null ? "" : String(item.name);
         const path = item.path == null ? "" : String(item.path);
@@ -1535,6 +1608,10 @@
       container.dataset.nowRoot = "true";
     }
     const generation = allState.generation;
+    if (allState.suspended) {
+      allState.suspended = false;
+      for (const record of allState.ordered) if (!record.inFlight) record.force = true;
+    }
     if (manual) {
       container.classList.add("now-refreshing");
       for (const record of allState.ordered) if (!record.inFlight) record.force = true;
@@ -1550,6 +1627,14 @@
 
   window.snodoViews.now = async function now(container, manual = false) {
     if (!container) return;
+    if (!nowContainerVisible(container)) {
+      allState.pendingContainer = container;
+      if (allState.active) {
+        allState.container = container;
+        pauseAll();
+      }
+      return;
+    }
     if (allProjectsChosen()) return nowAll(container, manual);
     const requestQuery = projectQuery();
     const projectChanged = loadedProjectQuery !== null && loadedProjectQuery !== requestQuery;
@@ -1615,6 +1700,35 @@
       }
     }
   };
+
+  if (typeof document !== "undefined" && document && typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", () => {
+      if (documentIsHidden()) {
+        if (allState.active) pauseAll();
+        return;
+      }
+      if (allState.active) {
+        resumeAll();
+        return;
+      }
+      const pending = allState.pendingContainer;
+      if (pending && nowContainerVisible(pending) && allProjectsChosen() && typeof window.snodoViews.now === "function") {
+        window.snodoViews.now(pending);
+      }
+    });
+  }
+
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("hashchange", () => {
+      const container = allState.container || allState.pendingContainer;
+      if (!container) return;
+      if (!nowContainerVisible(container)) {
+        if (allState.active) pauseAll();
+        return;
+      }
+      if (allState.active) resumeAll();
+    });
+  }
 
   if (!window.__snodoNowAgeTimer) {
     window.__snodoNowAgeTimer = window.setInterval(() => {
