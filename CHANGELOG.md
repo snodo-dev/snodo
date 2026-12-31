@@ -9,13 +9,18 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- When snodo is updated while the web dashboard is running, a line under the header says **snodo was updated. Restart the dashboard to use the new version.** and goes away after the restart. The dashboard asks about once a minute, and `GET /api/identity` now includes `restart_needed`: true when a dashboard program file under `snodo/web/` or a page file under `snodo/web/static/` changed or was removed since the dashboard started, or when the installed version of snodo changed, and false otherwise. Fixes #2686.
+
 ### Changed
 
 - The terminal dashboard and the Now and Plans pages now read a plan file again only when it has changed, so unchanged plans are not opened again on the next refresh. Fixes #2681, #2683, #2684.
-- The web dashboard now shows one project at a time, like the terminal dashboard. A project picker at the top chooses the project, every page that follows it reads only that project, and the read endpoints take the chosen project in their `project` query value. Config, Dispatch and Getting started do not depend on the selection. The header now fits every window width, and links to a plan point at the chosen project even when two projects have the same folder name. Fixes #2668, #2669, #2670, #2671, #2672, #2673, #2674, #2675, #2676, #2677, #2678, #2680, #2682.
+- The web dashboard now shows one project at a time, like the terminal dashboard, or all projects. A project picker at the top chooses a project or **All projects**; every page that follows the selection reads the chosen project or, with **All projects**, every project, and the read endpoints take the chosen project in their `project` query value and answer for all projects when it is absent. With **All projects** chosen, the Now page fills in project by project, Delivery, Stats and Gates show combined figures with a per-project view, and Plans lists every project's plans with a project column; Protocol asks for a project and a plan graph chooses its own. Config, Dispatch and Getting started do not depend on the selection. The header now fits every window width, and links to a plan point at the chosen project even when two projects have the same folder name. Fixes #2668, #2669, #2670, #2671, #2672, #2673, #2674, #2675, #2676, #2677, #2678, #2680, #2682, #2686, #2687, #2688, #2689, #2690, #2691, #2692, #2693.
 
 ### Fixed
 
+- When a stopped ticket has no job of its own, its stop time now comes from its project records: the time in its record under `.snodo/tasks/`, otherwise that record's change time, otherwise the change time of its plan's `status.json`. A ticket of another plan does not lend its time, and the time is unknown only when none of these exists. Fixes #2687.
 - When a review model gives no answer because of an error, the report now says whether the model server failed, the connection was lost or refused, the text was too long for the model, or the answer was empty, and otherwise gives the error class or HTTP code without provider text. Fixes #2679, #2685.
 
 ## [0.46.0] — 2026-12-31

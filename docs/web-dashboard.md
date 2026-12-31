@@ -49,13 +49,21 @@ be combined with `--json`.
 
 ## Choosing a project
 
-The web dashboard shows one project at a time, like the terminal dashboard. When
-the dashboard finds more than one project, a **Project** picker sits at the top
-of the page. The header beside it shows the chosen project's name and Git
-remote. Choosing a project updates the header and reloads the current page for
-that project. The choice is kept for this tab and remembered in this browser.
+The web dashboard shows one project at a time, like the terminal dashboard, or
+all projects together. When the dashboard finds more than one project, a
+**Project** picker sits at the top of the page. Its first entry is **All
+projects**, followed by the projects. The header beside it shows the chosen
+project's name and Git remote; with **All projects** chosen, the header shows
+**All projects** and no Git remote. Choosing a project updates the header and
+reloads the current page for that project. Choosing **All projects** updates the
+header and reloads the current page for every project. The choice is kept for
+this tab and remembered in this browser; **All projects** is kept as `*`. In the
+page address, `project=*` chooses all projects. With one project, there is no
+picker and that project is shown.
 
-The first project is chosen in this order:
+A `project` value of `*` in the page address, or a kept choice of **All
+projects** for this tab or in this browser, chooses all projects at its place in
+this order. Otherwise the first project is chosen in this order:
 
 1. the `project` value in the page address;
 2. the choice kept for this tab;
@@ -64,11 +72,32 @@ The first project is chosen in this order:
 4. the last choice kept in this browser;
 5. the first project in the list.
 
-A value that names no known project is skipped. When two projects have the same
-folder name, the choice names the project by its full path instead of its folder
-name, and the picker shows the folder above to tell them apart.
+Without a choice for all projects, the first project is chosen in the order
+above; **All projects** is never chosen by itself. A value that names no known
+project is skipped. When two projects have the same folder name, the choice
+names the project by its full path instead of its folder name, and the picker
+shows the folder above to tell them apart.
+
+A protocol and the graph of a plan each belong to one project. With **All
+projects** chosen, the Protocol page asks you to choose a project, and opening a
+plan graph chooses the plan's own project.
 
 Config, Dispatch and Getting started do not depend on the selection.
+
+## Restart after an update
+
+When snodo is updated while the web dashboard is running, a line under the
+header says **snodo was updated. Restart the dashboard to use the new version.**
+The line sits in the page flow, so the page starts below it, and it is announced
+once to screen readers. It shows while `restart_needed` is true or missing from
+the `GET /api/identity` answer, and goes away after the dashboard is restarted
+and the answer says `false`. The dashboard asks for the line again about once a
+minute. The server checks for changes at most once every ten seconds.
+
+`GET /api/identity` includes `restart_needed`: true when a Python program file
+under `snodo/web/` or a page file under `snodo/web/static/` changed or was
+removed since the dashboard started, or when the installed version of snodo
+changed; false otherwise, including when the files cannot be read.
 
 ## Getting started page
 
@@ -81,14 +110,32 @@ dashboard, the page answers only on this computer.
 
 The dashboard has nine views:
 
-- **Now** shows activity in the chosen project over the last 24 hours. Its page
-  head shows how old the data is and provides a **Refetch** control. Six counter
-  cards summarize **Plans / Queues**, **Waves**, **Tasks** (with a per-status
-  breakdown), **Recons**, **Reviews**, and **Commits** over that window. The
-  **Recons** card shows running and completed recons over the 24-hour window; a run
-  counts as running only while its process is alive, so a stale record left by a
-  killed run is not counted as running. A running recon keeps the project from
-  reading as idle.
+- **Now** shows activity in the chosen project, or in every project when **All
+  projects** is chosen, over the last 24 hours. Its page head shows how old the
+  data is and provides a **Refetch** control. The counter cards summarize
+  **Plans / Queues**, **Waves**, **Tasks** (with a per-status breakdown),
+  **Recons**, **Reviews**, and **Commits** over that window. The **Recons** card
+  shows running and completed recons over the 24-hour window; a run counts as
+  running only while its process is alive, so a stale record left by a killed run
+  is not counted as running. A running recon keeps the project from reading as
+  idle.
+
+  With **All projects** chosen, the Now page asks for each project on its own,
+  starting with the current project and at most three projects at a time, and
+  shows each project as soon as its answer arrives. Until every project is
+  loaded, a line says how many are loaded, such as **4 of 12 projects**. Projects
+  that are working come first, then the others by last activity. Each project is
+  a row that can be opened, showing its name, liveness, plan, wave, task and
+  commit counts, and last activity; a row you opened stays open after a refresh. The counter cards
+  sum the loaded projects, with an **Active projects** tile. Requests, the
+  attention strip, and **Not in main yet** entries name their project. A project
+  whose answer fails has its own row saying it could not be loaded, and the
+  other projects stay as they were. A project with activity in the last hour is
+  asked for again every ten seconds; a project without activity in that hour is
+  asked for again every minute. No project is asked for twice while its answer
+  is still missing. **Refetch** asks for every project again. Each plan's **View
+  graph** button and **Open plan** link use that plan's project. With one
+  project chosen, the page behaves as before.
 
   The **Reviews** card sits next to **Recons** and shows running and completed
   reviews in the same form. A review is not counted as a recon. When the review
@@ -104,7 +151,10 @@ The dashboard has nine views:
   or **errored**. It shows the stop's label, how long ago it stopped, and the
   ticket: **Needs you** for an escalation, a merge conflict, a failed merge or an
   unverified merge block; **Stopped, being sorted out** for every other stop less
-  than an hour old; and **Stopped, not picked up** from an hour on. It picks a
+  than an hour old; and **Stopped, not picked up** from an hour on. When a
+  stopped ticket has no job of its own, its stop time comes from its project
+  records: the time in its record under `.snodo/tasks/`, otherwise that record's
+  change time, otherwise the change time of its plan's `status.json`. It picks a
   **Needs you** ticket first, then one **Stopped, not picked up**, then the
   newest stop, and leaves out a ticket that is running again. Its **Show task**
   button opens that task in the detail panel. These labels are screen words only:
@@ -200,8 +250,11 @@ The dashboard has nine views:
   Committing and pushing the restored file stay with you. The write routes are
   restricted to loopback Host values; a supplied Origin must match the Host,
   and saves and restores require JSON and the per-process page token. Only the
-  chosen project's protocol file can be written. If the Protocol page has
-  unsaved changes and you choose another project, it asks before leaving them.
+  chosen project's protocol file can be written. With **All projects** chosen,
+  the page says **Choose a project to see its protocol.** and shows a button
+  for each project; it asks for no protocol and nothing can be saved until a
+  project is chosen. If the Protocol page has unsaved changes and you choose
+  another project or **All projects**, it asks before leaving them.
   The visual
   reference, [`docs/design/protocol-editor.html`](design/protocol-editor.html),
   uses web fonts and sample data that the shipped page does not.
@@ -225,14 +278,17 @@ The dashboard has nine views:
   settings are edited in the file or with the config command line. Saving does
   not commit or run git. Saved edits affect later runs and config reads; running
   jobs are not interrupted.
-- **Delivery** reports flow for the chosen project over 7, 30, or 90 days. A
-  summary states how many tasks landed, the typical time and first-try rate, and
-  how many plans are not in main yet. Its five cards show flow velocity with
-  weekly bars by work type, flow time with its 85th percentile, flow efficiency,
-  flow load, and flow distribution. The blocks below show landed tasks per day,
-  weekly landed tasks, flow-time ranges by work type, and a by-type detail table.
-  Date labels are sampled for longer windows so they remain readable. The
-  response's `by_type`, `by_week`, and `efficiency` fields supply the
+- **Delivery** reports flow for the chosen project, or for all projects when
+  **All projects** is chosen, over 7, 30, or 90 days. A summary states how many
+  tasks landed, the typical time and first-try rate, and how many plans are not
+  in main yet. Its five cards show flow velocity with weekly bars by work type,
+  flow time with its 85th percentile, flow efficiency, flow load, and flow
+  distribution. The blocks below show landed tasks per day, weekly landed tasks,
+  flow-time ranges by work type, and a by-type detail table. With **All
+  projects** chosen, the figures are combined and a **By project** table compares
+  each project's landed tasks, first-try rate, median time, flow load, and
+  efficiency. Date labels are sampled for longer windows so they remain readable.
+  The response's `by_type`, `by_week`, and `efficiency` fields supply the
   corresponding type breakdown, weekly series, and efficiency measure.
 
   Work type comes from `task_classified` audit events. The dashboard indexes
@@ -242,9 +298,11 @@ The dashboard has nine views:
   excluded; a task that lands on its first try counts as fully efficient. This
   is a rework measure, not the Flow Framework's active-time-over-total-time
   measure.
-- **Stats** summarizes recorded model usage for the chosen project over 7, 30,
-  or 90 days. Five cards
+- **Stats** summarizes recorded model usage for the chosen project, or for all
+  projects when **All projects** is chosen, over 7, 30, or 90 days. Five cards
   show calls, input tokens, output tokens, cache hit rate, and estimated cost.
+  With **All projects** chosen the cards and table are the sums across projects,
+  with a note saying how many projects the totals cover.
   The **Daily tokens** chart shows input and output tokens by day. In **By
   model**, **Calls** is the number of model calls; **Input** and **Output** are
   their token totals; **Cache hit** is the share of input tokens served from
@@ -261,22 +319,28 @@ The dashboard has nine views:
   try** and are included in the table's unattributed-task note. The read-only
   endpoint is `GET /api/stats?project=<project>&days=7|30|90`.
 - **Gates** reports validator send-backs and retry outcomes for the chosen
-  project over a selectable 7-, 21-, or 30-day window (21 days by default). Its
-  summary reports tasks sent back and those that landed after a retry. **What
-  the validators caught** bars compare each validator's send-back count with the
-  highest count in the list; a missing validator ID is shown as **unknown**. The
-  **The record** table lists the newest gate records with task, stopping
-  validator, outcome, and relative time; it keeps every record that needs action
-  and up to 100 resolved ones. **Landed after a retry** means the task's recorded
+  project, or for all projects when **All projects** is chosen, over a
+  selectable 7-, 21-, or 30-day window (21 days by default). Its summary reports
+  tasks sent back and those that landed after a retry. **What the validators
+  caught** bars compare each validator's send-back count with the highest count
+  in the list; a missing validator ID is shown as **unknown**. With **All
+  projects** chosen, a **Per project** part shows each project's send-back
+  count, and **The record** table has a **Project** column. The **The record**
+  table lists the newest gate records with task, stopping validator, outcome,
+  and relative time; it keeps every record that needs action and up to 100
+  resolved ones. **Landed after a retry** means the task's recorded
   plan status is completed; **Not landed yet** means it is not recorded as
   completed. When blocked halts in task state or archived attempts identify
   send-backs, whether or not a fix task record exists. When attempts do not
   contain a timestamp or stopping validator, those values are unavailable (the
   validator displays as **unknown**); records without a usable attempt timestamp
   cannot be included. With no records in the window, the page says so.
-- **Plans** lists the chosen project's plans in a table with plan name, task
-  completion count, progress bar, delivery status, and last-updated date. The
-  plan name's hover title shows its intent when recorded. The progress bar tracks
+- **Plans** lists the chosen project's plans, or the plans of every project when
+  **All projects** is chosen, in a table with plan name, task completion count,
+  progress bar, delivery status, and last-updated date. With **All projects**
+  chosen, the table also has a **Project** column and each plan opens in its own
+  project. The plan name's hover title shows its intent when recorded. The
+  progress bar tracks
   completed tasks out of the plan's recorded task total, also shown as a
   fraction. Delivery pills read **running** when any task is in progress, **in
   main** when the plan's integration branch is in `main`, **not in main** when it
@@ -287,8 +351,11 @@ The dashboard has nine views:
   its graph. When the project has no plans, the page says so.
 - **Plan** opens from a plan name in the Plans table at
   `#/plan?project=<project>&plan=<plan>` and shows that plan for the chosen
-  project. Choosing another project leaves the graph and returns to the Plans
-  page for the new project. The graph shows the plan's intent,
+  project. A graph needs one project: opening a plan from **All projects**
+  chooses the plan's own project, and an address without a project says
+  **Select a project and plan.** Choosing another project or **All projects**
+  leaves the graph and returns to the Plans page for the new choice. The graph
+  shows the plan's intent,
   other plans with the same intent dimmed (select one to switch to it), its waves
   and tasks, the coder and validators that ran for each task, merge points, and
   the integration branch. Each validator shows the name of its judging model
@@ -382,9 +449,10 @@ The dashboard has nine views:
   `to_project`, `task`, and `plans`. Responses contain registered project
   names, not absolute paths or message text.
 
-- **Mail** shows the mail for the chosen project. It lists the registered
-  orchestrators that belong to the project or took part in its threads, with
-  their project and last-seen time, and shows each thread as a conversation,
+- **Mail** shows the mail for the chosen project, or all mail when **All
+  projects** is chosen. It lists the registered orchestrators that belong to the
+  project or took part in its threads, with their project and last-seen time,
+  and shows each thread as a conversation,
   with one bubble per message, the sender's and receiving project's names, and
   day dividers between messages from different days. The first orchestrator in a
   thread appears on the left; other orchestrators appear on the right, each in
@@ -408,10 +476,13 @@ least one of those stopped tasks is present. It shows the stop's label and how
 long ago it stopped with the ticket: **Needs you** when only a person can clear
 it (an escalation, a merge conflict, a failed merge or an unverified merge
 block), **Stopped, being sorted out** for any other stop less than an hour old,
-and **Stopped, not picked up** from an hour on. It picks a **Needs you** ticket
-first, then one **Stopped, not picked up**, then the newest stop. A ticket that is
-running again is left out, even when an earlier job of it failed. The labels are
-screen words from the chosen project's `GET /api/now?project=<project>` fields
+and **Stopped, not picked up** from an hour on. When a stopped ticket has no job
+of its own, its stop time comes from its project records: the time in its record
+under `.snodo/tasks/`, otherwise that record's change time, otherwise the change
+time of its plan's `status.json`. It picks a **Needs you** ticket first, then
+one **Stopped, not picked up**, then the newest stop. A ticket that is running
+again is left out, even when an earlier job of it failed. The labels are screen
+words from the chosen project's `GET /api/now?project=<project>` fields
 `stop_label` and `seconds_since_stop`;
 the ticket's recorded status stays unchanged in its row.
 
@@ -539,19 +610,24 @@ The dashboard header identifies the chosen project by name and Git remote. When
 the project id is itself the remote, that identity is shown only once. When
 there is more than one project, the **Project** picker sits at the top of the
 page beside it. The read-only `GET /api/identity?project=<project>` route
-provides this header identity.
+provides this header identity and `restart_needed`. With **All projects**
+chosen, the header shows only **All projects** and asks `GET /api/identity`
+without a project for `restart_needed`.
 
 The endpoints behind the pages that follow the selection take the query value
 `project` with the chosen project's folder name, or its absolute path when two
-projects share a folder name. The value is looked up in the dashboard's own
-project list; an unknown value returns **404**.
+projects share a folder name. For Now, Delivery, Stats, Gates, Plans, and Mail,
+a missing `project` answers for all projects; Protocol and the Plan endpoints
+require a project. The value is looked up in the dashboard's own project list;
+an unknown value returns **404**.
 
 - `GET /api/now?project=<project>`, `GET /api/plans?project=<project>`, and
-  `GET /api/mail?project=<project>` answer for the chosen project.
+  `GET /api/mail?project=<project>` answer for the chosen project, or for all
+  projects when `project` is absent.
 - `GET /api/delivery?project=<project>&days=7|30|90`,
   `GET /api/stats?project=<project>&days=7|30|90`, and
-  `GET /api/gates?project=<project>&days=7|21|30` answer for the chosen project
-  and the chosen window.
+  `GET /api/gates?project=<project>&days=7|21|30` answer for the chosen project,
+  or for all projects when `project` is absent, and for the chosen window.
 - `GET /api/identity?project=<project>` answers with the chosen project's header
   identity.
 - `GET /api/protocol?project=<project>`,
