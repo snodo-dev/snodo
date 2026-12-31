@@ -70,6 +70,26 @@ def test_unreadable_file(chain):
     assert upstream_links(projects, receiver, "local") == []
 
 
+@pytest.mark.parametrize("content", [None, "", "intent_ref: [broken\n"])
+def test_missing_empty_or_broken_plan_file(chain, content):
+    receiver, _, _, _, _, projects = chain
+    path = receiver / ".snodo" / "plans" / "local" / "plan.yml"
+    path.unlink()
+    if content is not None:
+        path.write_text(content)
+    assert upstream_links(projects, receiver, "local") == []
+
+
+def test_symlinked_plan_file_outside_is_refused(chain, tmp_path):
+    receiver, _, _, _, _, projects = chain
+    outside = tmp_path / "outside-plan.yml"
+    outside.write_text("intent_ref: int_abcdef\n")
+    path = receiver / ".snodo" / "plans" / "local" / "plan.yml"
+    path.unlink()
+    path.symlink_to(outside)
+    assert upstream_links(projects, receiver, "local") == []
+
+
 @pytest.mark.parametrize("name", ["../local", "/local", "..", "missing"])
 def test_unsafe_or_missing_plan(chain, name):
     receiver, _, _, _, _, projects = chain

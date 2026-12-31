@@ -9,9 +9,20 @@ import yaml
 
 from snodo.infrastructure.intent_store import IntentStore
 from snodo.infrastructure.orchestrator_mailbox import get_message
-from snodo.infrastructure.plan_files import _plan_dir, _read_file
+from snodo.infrastructure.plan_files import _inside, _plan_dir
+from snodo.infrastructure.plan_yaml import read_plan_yaml
 from snodo.web.projects import Project
 from snodo.web.task_spec import _safe_name
+
+
+def _read_plan(directory):
+    try:
+        path = _inside(directory / "plan.yml", directory)
+        if path is None or not path.is_file():
+            return {}
+        return read_plan_yaml(path)
+    except (OSError, UnicodeError, ValueError, yaml.YAMLError, RuntimeError):
+        return {}
 
 
 def upstream_links(projects: Iterable[Project], project_path: str | Path, plan_name: str) -> list[dict]:
@@ -23,7 +34,7 @@ def upstream_links(projects: Iterable[Project], project_path: str | Path, plan_n
         directory = _plan_dir(project, plan_name)
         if directory is None:
             return []
-        intent_id = _read_file(directory, "plan.yml", yaml.safe_load).get("intent_ref")
+        intent_id = _read_plan(directory).get("intent_ref")
         if not isinstance(intent_id, str):
             return []
         store = IntentStore(project)
