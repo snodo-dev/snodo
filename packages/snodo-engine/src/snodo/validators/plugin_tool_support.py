@@ -20,6 +20,11 @@ NOT_APPLICABLE_INSTRUCTION = (
     "saying why. A criterion that applies but cannot be checked (for example, "
     "a file it needs is unreadable, or a tool is missing) is not \"not "
     "applicable\": it keeps the existing handling and is never passed silently.\n"
+    "A criterion that quotes a decision or a rule is complete as it stands; "
+    "the file named after it is only its source. Open such a file only when "
+    "the ticket touches the subject of the criterion and the quote alone does "
+    "not settle the question. Open files because the ticket concerns them, "
+    "not because a criterion names them.\n"
 )
 
 
