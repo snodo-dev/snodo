@@ -360,8 +360,8 @@ from `llm.recon.deadline_seconds`, then one line for each model renewed in
 place: its name, elapsed time, step number and the last file or tool, for
 example `m5/mistral5-nano  3 min 20 s  step 6  reading quality.py`. A model
 that has ended shows `done` or `no answer` with its time. The lines fit the
-terminal's height and width, file names appear on the screen only, and nothing
-is stored or sent. Without a terminal, for example in an automatic run, one
+terminal's height and width; file names and tool arguments appear on the screen
+only and are never stored or sent. Without a terminal, for example in an automatic run, one
 plain line is printed when each model starts and one when it ends. This
 progress goes to stderr (it is off when `SNODO_NO_SPINNER=1`, and on a terminal
 it also follows the wave's `CI`, `NO_COLOR` and `TERM=dumb` switches); the
@@ -371,23 +371,43 @@ report data with schema `snodo.review.v1` (fields are listed in the
 [machine interface](machine-interface.md#snodo-review-json)). Each model has at
 most 12 steps, and the number of tokens stands at the end of the report.
 
-A review needs no `.snodo` folder and leaves the repository as it was: it reads
-the change, sends it to the chosen models, and writes no audit event or cloud
-payload. It keeps one small, owner-only record of the review in the `reviews`
-folder of the snodo home (`~/.snodo/reviews`, or `$SNODO_HOME/reviews` when
-`SNODO_HOME` is set), named `review_<id>.json`. The record starts with the
-repository folder, the short base and head commits or the pull request number,
-the models asked, the process id, the start time and whether the run is in CI.
-While a review runs its status is `running`, and it is updated at most once
-every two seconds as each model takes a step, answers or gives up. When it ends
-its status is `complete` or `failed`, with the number of findings and each
-model's steps, whether it answered, and its input and output tokens; a review
-stopped with Ctrl+C or in which no model answered ends as `failed`, and a
-review that ends before a model is asked (no change or no key) writes no
-record. The record never holds the question, diff, file names, pull request
-title, findings, error text or keys. Writing it is best effort, so an
-unwritable snodo home does not stop or slow a review, and ended records older
-than seven days or beyond the newest 200 are removed as new ones are written.
+A review needs no `.snodo` folder and leaves the repository as it was when
+cloud sync is off: it reads the change, sends it to the chosen models, and
+writes no audit event or cloud payload. It keeps one small, owner-only record
+of the review in the `reviews` folder of the snodo home (`~/.snodo/reviews`,
+or `$SNODO_HOME/reviews` when `SNODO_HOME` is set), named
+`review_<id>.json`. The record starts with the repository folder, the short
+base and head commits or the pull request number, the models asked, the
+process id, the start time and whether the run is in CI. While a review runs
+its status is `running`, and it is updated at most once every two seconds as
+each model takes a step, answers or gives up. When it ends its status is
+`complete` or `failed`, with the number of findings and each model's steps,
+whether it answered, and its input and output tokens; a review stopped with
+Ctrl+C or in which no model answered ends as `failed`, and a review that ends
+before a model is asked (no change or no key) writes no record. The record
+never holds the question, diff, file names, pull request title, findings,
+error text or keys. Writing it is best effort, so an unwritable snodo home
+does not stop or slow a review, and ended records older than seven days or
+beyond the newest 200 are removed as new ones are written.
+
+When `cloud.sync_enabled` is on, the repository is a snodo project, and the
+cloud lease advertises interface 16 or later, the review is also reported to
+snodo cloud like a recon. Under that gate it writes `recon_started` before the
+first question and `recon_completed` at the end to the project audit log,
+sends live reports while it runs (showing the review among the recons, with
+its models and their progress), and sends one more live report after the end
+without the review. The two events carry the review id, `kind` `"review"`, the
+short base and head commits or the pull request number, `origin` (`local` or
+`ci`), the model names, the finding count and one usage row for each asked
+model with its input and output tokens and outcome. A stopped review or one in
+which no model answered ends as `failed`; without a session the
+`project:<project id>` key is used, as for recons. What never leaves is the
+diff, file names, pull request title, findings, question and error texts. Under
+a lease below 16, without cloud sync, or in a repository without a project id
+nothing is written and nothing is sent. A cloud that does not answer never
+slows the review by more than two seconds in all, and never changes its
+result, output or exit code.
+
 It is advice, not a check: exit code 0 means a review was made
 (at least one model answered), whatever the findings say, and exit code 4 means
 no review was made (no change, no key, not inside a repository, or no model

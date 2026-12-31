@@ -30,6 +30,7 @@ import typer
 from snodo import change_source as _change_source
 from snodo.review import agreement as _agreement_module
 from snodo.review import ask as _ask_module
+from snodo.review import cloud_report as _cloud_report
 from snodo.review import report as _report_module
 from snodo.review import run_record as _run_record
 
@@ -831,7 +832,12 @@ def review_command(
     except Exception as exc:  # noqa: BLE001
         return _failure(f"Could not build the review question: {exc}", json_output)
 
-    record = _run_record.ReviewRunRecord(root, change=change, models=available)
+    cloud = _cloud_report.CloudReviewReport(
+        root, change=change, models=available, config=effective_config,
+    )
+    record = _run_record.ReviewRunRecord(
+        root, change=change, models=available, cloud=cloud,
+    )
     result: Any = None
     finding_count = 0
     try:

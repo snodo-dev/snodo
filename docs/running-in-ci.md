@@ -57,17 +57,32 @@ the models took and the tokens they used. Each model has at most 12 steps, and
 the number of tokens stands at the end of the report.
 
 A review reads the diff and the files the models open, and sends them to the
-model provider you chose. Nothing is sent to snodo, and no snodo account is
-needed. A review writes no audit event and leaves the repository as it was. It
-keeps one owner-only record in the `reviews` folder of the snodo home
-(`~/.snodo/reviews`, or `$SNODO_HOME/reviews` when `SNODO_HOME` is set): the
-record has its `review_` id, the repository folder, the short base and head
-commits or the pull request number, each asked model with its step count,
-whether it answered and its input and output tokens, the process id, start
-and end times, whether it runs in CI, its status (`running`, then `complete`
-or `failed`, the recons words) and the number of findings. The record never
-holds the question, diff, file names, pull request title, findings, error
-text or keys, and a failure to write it is silent so it never fails a review.
+model provider you chose. With cloud sync off (the default), nothing is sent
+to snodo and no snodo account is needed. It keeps one owner-only record in the
+`reviews` folder of the snodo home (`~/.snodo/reviews`, or
+`$SNODO_HOME/reviews` when `SNODO_HOME` is set): the record has its `review_`
+id, the repository folder, the short base and head commits or the pull request
+number, each asked model with its step count, whether it answered and its
+input and output tokens, the process id, start and end times, whether it runs
+in CI, its status (`running`, then `complete` or `failed`, the recons words)
+and the number of findings. The record never holds the question, diff, file
+names, pull request title, findings, error text or keys, and a failure to
+write it is silent so it never fails a review.
+
+When `cloud.sync_enabled` is on, the repository is a snodo project, and the
+cloud lease advertises interface 16 or later, the review is also reported to
+snodo cloud like a recon: it writes `recon_started` and `recon_completed` to
+the project audit log, sends live reports while it runs and one more after it
+ends, and sends the two events with the review metadata, the finding count and
+one usage row for each asked model (its input and output tokens and whether it
+answered). A stopped review or one in which no model answered ends as
+`failed`. The report carries the review id, short base and head commits or the
+pull request number, `origin`, model names, step counts and the finding count.
+The diff, file names, pull request title, findings, question and error texts
+are never sent or written. Under an older lease, without cloud sync, or
+outside a snodo project nothing is written or sent. A cloud that does not
+answer never slows the review by more than two seconds and never changes its
+result, output or exit code.
 
 Each push that starts the workflow runs every model in `models` once. The
 comment shows the total tokens used.

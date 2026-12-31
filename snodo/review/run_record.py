@@ -101,9 +101,11 @@ class ReviewRunRecord:
         change: Any = None,
         models: list[str] | tuple[str, ...] = (),
         interval: float | None = None,
+        cloud: Any = None,
     ) -> None:
         self._project_root = project_root
         self._change = change
+        self._cloud = cloud
         self._models = list(dict.fromkeys(str(model) for model in models))
         chosen_interval = UPDATE_INTERVAL_SECONDS if interval is None else interval
         self._interval = max(0.0, float(chosen_interval))
@@ -142,6 +144,11 @@ class ReviewRunRecord:
         with self._lock:
             self._record_id = identifier or None
             self._last_write = time.monotonic()
+        if self._cloud is not None and identifier:
+            try:
+                self._cloud.start(identifier)
+            except Exception:  # noqa: BLE001, S110 - cloud reporting never stops a review
+                pass
         return self._record_id
 
     def _ensure_model(self, model: str) -> None:
@@ -303,3 +310,8 @@ class ReviewRunRecord:
             )
         except Exception:  # noqa: BLE001, S110 - a record never stops a review
             pass
+        if self._cloud is not None:
+            try:
+                self._cloud.finish(result=result, findings=count, failed=failed)
+            except Exception:  # noqa: BLE001, S110 - cloud reporting never stops a review
+                pass
