@@ -31,6 +31,7 @@ from snodo import change_source as _change_source
 from snodo.review import agreement as _agreement_module
 from snodo.review import ask as _ask_module
 from snodo.review import report as _report_module
+from snodo.review import run_record as _run_record
 
 EXIT_OK = 0
 EXIT_NO_REVIEW = 4
@@ -611,6 +612,7 @@ def _ask_with_progress(
     tracker: _BusyTracker,
     call_seam: Any,
     call_chain: Any,
+    record: Any = None,
 ) -> Any:
     """Run ask_models in a thread and show each model's progress on stderr."""
     stream = sys.stderr
@@ -655,7 +657,9 @@ def _ask_with_progress(
                 if mode == "plain":
                     _write_plain(stream, write_lock, f"{model}  started")
                 def observer(event, name=model):
-                    return tracker.observe(name, event)
+                    tracker.observe(name, event)
+                    if record is not None:
+                        record.observe(name, event)
                 args = (
                     project_root, model_list, query, paths,
                     agent_label, max_turns, max_tokens,
@@ -667,10 +671,15 @@ def _ask_with_progress(
                         raw = _call_with_observer(call_chain, args, observer)
                 except BaseException:
                     finished = tracker.finish(model, ok=False)
+                    if record is not None:
+                        record.model_finished(model, False)
                     if mode == "plain":
                         plain_finished(model, finished)
                     raise
-                finished = tracker.finish(model, ok=_raw_answered(raw))
+                ok = _raw_answered(raw)
+                finished = tracker.finish(model, ok=ok)
+                if record is not None:
+                    record.model_finished(model, ok)
                 if mode == "plain":
                     plain_finished(model, finished)
                 return raw
@@ -694,6 +703,9 @@ def _ask_with_progress(
             draw_terminal(time.monotonic())
             next_draw = time.monotonic() + 0.05
     pending = tracker.finish_pending()
+    if record is not None:
+        for model, _seconds, ok in pending:
+            record.model_finished(model, ok)
     if mode == "plain":
         for model, seconds, ok in pending:
             plain_finished(model, (seconds, ok))
@@ -819,143 +831,160 @@ def review_command(
     except Exception as exc:  # noqa: BLE001
         return _failure(f"Could not build the review question: {exc}", json_output)
 
-    asker = _current("ask_models", _ask_module, _ORIGINAL_ASK_MODELS)
-    call_chain = _current(
-        "call_agent_chain", _ask_module, _ORIGINAL_CALL_AGENT_CHAIN,
-    )
-    tracker = _BusyTracker(available)
+    record = _run_record.ReviewRunRecord(root, change=change, models=available)
+    result: Any = None
+    finding_count = 0
     try:
-        with _quiet_recon_empty_warning():
-            result = _ask_with_progress(
-                asker, question, root, available, effective_config,
-                tracker, call, call_chain,
-            )
-    except Exception as exc:  # noqa: BLE001
-        return _failure(
-            f"The review could not be run: {exc}. Check the model names and "
-            "keys with `snodo models --check`.",
-            json_output,
+        record.start()
+        asker = _current("ask_models", _ask_module, _ORIGINAL_ASK_MODELS)
+        call_chain = _current(
+            "call_agent_chain", _ask_module, _ORIGINAL_CALL_AGENT_CHAIN,
         )
-
-    answered = list(getattr(result, "answered", ()) or ())
-    if not answered and hasattr(result, "answers"):
-        answered = [
-            answer for answer in result.answers
-            if getattr(answer, "ok", False)
-        ]
-    if not answered:
-        failed = list(getattr(result, "failed", ()) or ())
-        if not failed and hasattr(result, "answers"):
-            failed = [
-                answer for answer in result.answers
-                if getattr(answer, "failed", False) or not getattr(answer, "ok", False)
-            ]
-        details = " ".join(
-            _report_module.failure_sentence(
-                getattr(answer, "model", ""),
-                getattr(answer, "reason", None)
-                or getattr(answer, "error", None)
-                or "no answer",
-            )
-            for answer in failed
-        )
-        message = "No model answered."
-        if details:
-            message += f" {details}"
-        message += (
-            " Check the model names and keys with `snodo models --check`, then "
-            "try again with --model provider/model."
-        )
-        return _failure(message, json_output)
-
-    joiner = _current("group_findings", _agreement_module, _ORIGINAL_GROUP_FINDINGS)
-    # Ask the models that answered, fastest first, until one can compare.
-    def _speed(item: tuple[int, Any]) -> tuple[float, int]:
-        index, answer = item
+        tracker = _BusyTracker(available)
         try:
-            seconds = float(getattr(answer, "seconds", 0.0) or 0.0)
-        except (TypeError, ValueError):
-            seconds = 0.0
-        return (seconds, index)
-
-    join_models: list[str] = []
-    for _index, answer in sorted(enumerate(answered), key=_speed):
-        name = str(getattr(answer, "model", "") or "").strip()
-        if name and name not in join_models:
-            join_models.append(name)
-    if not join_models:
-        join_models = [available[0]]
-    join_call = agreement_call
-    if join_call is None:
-        join_call = call if call is not None else call_chain
-    with _quiet_recon_empty_warning():
-        try:
-            agreement = joiner(
-                result, call=join_call, root=root, model=join_models,
-            )
-        except Exception as exc:  # noqa: BLE001 - a failed join keeps every finding
-            reason = f"the findings could not be compared: {exc}"
-
-            def empty_call(project_root, model_list, query, paths, agent_label, max_turns, max_tokens):
-                return ""
-
-            try:
-                agreement = _ORIGINAL_GROUP_FINDINGS(
-                    result, call=empty_call, root=root, model=join_models,
+            with _quiet_recon_empty_warning():
+                result = _ask_with_progress(
+                    asker, question, root, available, effective_config,
+                    tracker, call, call_chain, record=record,
                 )
-                if getattr(agreement, "reason", ""):
-                    agreement = _agreement_module.Agreement(
-                        groups=agreement.groups,
-                        compared=False,
-                        called=True,
-                        reason=reason,
-                        models=agreement.models,
-                        finding_count=agreement.finding_count,
-                        seconds=getattr(agreement, "seconds", 0.0),
-                        input_tokens=getattr(agreement, "input_tokens", 0),
-                        output_tokens=getattr(agreement, "output_tokens", 0),
-                        cost_usd=getattr(agreement, "cost_usd", None),
-                    )
-            except Exception:  # noqa: BLE001
-                agreement = _agreement_module.Agreement(
-                    groups=(),
-                    compared=False,
-                    called=True,
-                    reason=reason,
-                    models=tuple(
-                        getattr(answer, "model", "")
-                        for answer in getattr(result, "answers", ())
-                    ),
-                    finding_count=0,
-                )
-
-    reporter = _current("build_report", _report_module, _ORIGINAL_BUILD_REPORT)
-    renderer = _current(
-        "render_report", _report_module, _ORIGINAL_RENDER_REPORT,
-    )
-    try:
-        data = dict(reporter(result, agreement, question=question))
-        markdown = renderer(result, agreement, question=question)
-    except Exception as exc:  # noqa: BLE001
-        return _failure(f"Could not build the review report: {exc}", json_output)
-
-    data.setdefault("schema", SCHEMA)
-
-    if output:
-        try:
-            Path(output).write_text(str(markdown), encoding="utf-8")
-        except OSError as exc:
+        except Exception as exc:  # noqa: BLE001
+            record.finish(result=None, findings=0, failed=True)
             return _failure(
-                f"Could not write the report to {output}: {exc}. Choose a "
-                "writable path with --output FILE.",
+                f"The review could not be run: {exc}. Check the model names and "
+                "keys with `snodo models --check`.",
                 json_output,
             )
 
-    if json_output:
-        print(json.dumps(data, indent=2, sort_keys=True))
-    else:
-        print(str(markdown), end="" if str(markdown).endswith("\n") else "\n")
-    return EXIT_OK
+        answered = list(getattr(result, "answered", ()) or ())
+        if not answered and hasattr(result, "answers"):
+            answered = [
+                answer for answer in result.answers
+                if getattr(answer, "ok", False)
+            ]
+        if not answered:
+            failed = list(getattr(result, "failed", ()) or ())
+            if not failed and hasattr(result, "answers"):
+                failed = [
+                    answer for answer in result.answers
+                    if getattr(answer, "failed", False) or not getattr(answer, "ok", False)
+                ]
+            details = " ".join(
+                _report_module.failure_sentence(
+                    getattr(answer, "model", ""),
+                    getattr(answer, "reason", None)
+                    or getattr(answer, "error", None)
+                    or "no answer",
+                )
+                for answer in failed
+            )
+            message = "No model answered."
+            if details:
+                message += f" {details}"
+            message += (
+                " Check the model names and keys with `snodo models --check`, then "
+                "try again with --model provider/model."
+            )
+            record.finish(result=result, findings=0, failed=True)
+            return _failure(message, json_output)
+
+        joiner = _current("group_findings", _agreement_module, _ORIGINAL_GROUP_FINDINGS)
+        # Ask the models that answered, fastest first, until one can compare.
+        def _speed(item: tuple[int, Any]) -> tuple[float, int]:
+            index, answer = item
+            try:
+                seconds = float(getattr(answer, "seconds", 0.0) or 0.0)
+            except (TypeError, ValueError):
+                seconds = 0.0
+            return (seconds, index)
+
+        join_models: list[str] = []
+        for _index, answer in sorted(enumerate(answered), key=_speed):
+            name = str(getattr(answer, "model", "") or "").strip()
+            if name and name not in join_models:
+                join_models.append(name)
+        if not join_models:
+            join_models = [available[0]]
+        join_call = agreement_call
+        if join_call is None:
+            join_call = call if call is not None else call_chain
+        with _quiet_recon_empty_warning():
+            try:
+                agreement = joiner(
+                    result, call=join_call, root=root, model=join_models,
+                )
+            except Exception as exc:  # noqa: BLE001 - a failed join keeps every finding
+                reason = f"the findings could not be compared: {exc}"
+
+                def empty_call(project_root, model_list, query, paths, agent_label, max_turns, max_tokens):
+                    return ""
+
+                try:
+                    agreement = _ORIGINAL_GROUP_FINDINGS(
+                        result, call=empty_call, root=root, model=join_models,
+                    )
+                    if getattr(agreement, "reason", ""):
+                        agreement = _agreement_module.Agreement(
+                            groups=agreement.groups,
+                            compared=False,
+                            called=True,
+                            reason=reason,
+                            models=agreement.models,
+                            finding_count=agreement.finding_count,
+                            seconds=getattr(agreement, "seconds", 0.0),
+                            input_tokens=getattr(agreement, "input_tokens", 0),
+                            output_tokens=getattr(agreement, "output_tokens", 0),
+                            cost_usd=getattr(agreement, "cost_usd", None),
+                        )
+                except Exception:  # noqa: BLE001
+                    agreement = _agreement_module.Agreement(
+                        groups=(),
+                        compared=False,
+                        called=True,
+                        reason=reason,
+                        models=tuple(
+                            getattr(answer, "model", "")
+                            for answer in getattr(result, "answers", ())
+                        ),
+                        finding_count=0,
+                    )
+        finding_count = len(getattr(agreement, "groups", ()) or ())
+
+        reporter = _current("build_report", _report_module, _ORIGINAL_BUILD_REPORT)
+        renderer = _current(
+            "render_report", _report_module, _ORIGINAL_RENDER_REPORT,
+        )
+        try:
+            data = dict(reporter(result, agreement, question=question))
+            markdown = renderer(result, agreement, question=question)
+        except Exception as exc:  # noqa: BLE001
+            record.finish(result=result, findings=finding_count)
+            return _failure(f"Could not build the review report: {exc}", json_output)
+
+        data.setdefault("schema", SCHEMA)
+
+        if output:
+            try:
+                Path(output).write_text(str(markdown), encoding="utf-8")
+            except OSError as exc:
+                record.finish(result=result, findings=finding_count)
+                return _failure(
+                    f"Could not write the report to {output}: {exc}. Choose a "
+                    "writable path with --output FILE.",
+                    json_output,
+                )
+
+        record.finish(
+            result=result,
+            findings=data.get("finding_count", finding_count),
+        )
+        if json_output:
+            print(json.dumps(data, indent=2, sort_keys=True))
+        else:
+            print(str(markdown), end="" if str(markdown).endswith("\n") else "\n")
+        return EXIT_OK
+    except KeyboardInterrupt:
+        record.finish(result=result, findings=finding_count, failed=True)
+        raise
 
 
 def register(app: typer.Typer) -> None:

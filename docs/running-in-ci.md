@@ -58,7 +58,16 @@ the number of tokens stands at the end of the report.
 
 A review reads the diff and the files the models open, and sends them to the
 model provider you chose. Nothing is sent to snodo, and no snodo account is
-needed. A review writes no audit event and leaves the repository as it was.
+needed. A review writes no audit event and leaves the repository as it was. It
+keeps one owner-only record in the `reviews` folder of the snodo home
+(`~/.snodo/reviews`, or `$SNODO_HOME/reviews` when `SNODO_HOME` is set): the
+record has its `review_` id, the repository folder, the short base and head
+commits or the pull request number, each asked model with its step count,
+whether it answered and its input and output tokens, the process id, start
+and end times, whether it runs in CI, its status (`running`, then `complete`
+or `failed`, the recons words) and the number of findings. The record never
+holds the question, diff, file names, pull request title, findings, error
+text or keys, and a failure to write it is silent so it never fails a review.
 
 Each push that starts the workflow runs every model in `models` once. The
 comment shows the total tokens used.
@@ -96,7 +105,10 @@ The `snodo review` command makes the same review on your own computer. Run it
 from a checkout to compare your branch with the repository's default branch, or
 pass `--base` or `--head` alone to replace one side (a missing `--base` uses
 the default branch and a missing `--head` uses the current HEAD). With
-`--output FILE` it writes the Markdown report to a file.
+`--output FILE` it writes the Markdown report to a file. Each run also keeps
+its record in the snodo home's `reviews` folder, outside the repository and
+outside `$CI_PROJECT_DIR`, with the same fields and guarantees described
+above.
 
 `docker/Dockerfile` defines the Snodo image; it installs `snodo` and uses
 `snodo` as its entrypoint. Build and publish that image for your runner, then

@@ -372,8 +372,23 @@ report data with schema `snodo.review.v1` (fields are listed in the
 most 12 steps, and the number of tokens stands at the end of the report.
 
 A review needs no `.snodo` folder and leaves the repository as it was: it reads
-the change, sends it to the chosen models, and writes no state, audit event or
-cloud payload. It is advice, not a check: exit code 0 means a review was made
+the change, sends it to the chosen models, and writes no audit event or cloud
+payload. It keeps one small, owner-only record of the review in the `reviews`
+folder of the snodo home (`~/.snodo/reviews`, or `$SNODO_HOME/reviews` when
+`SNODO_HOME` is set), named `review_<id>.json`. The record starts with the
+repository folder, the short base and head commits or the pull request number,
+the models asked, the process id, the start time and whether the run is in CI.
+While a review runs its status is `running`, and it is updated at most once
+every two seconds as each model takes a step, answers or gives up. When it ends
+its status is `complete` or `failed`, with the number of findings and each
+model's steps, whether it answered, and its input and output tokens; a review
+stopped with Ctrl+C or in which no model answered ends as `failed`, and a
+review that ends before a model is asked (no change or no key) writes no
+record. The record never holds the question, diff, file names, pull request
+title, findings, error text or keys. Writing it is best effort, so an
+unwritable snodo home does not stop or slow a review, and ended records older
+than seven days or beyond the newest 200 are removed as new ones are written.
+It is advice, not a check: exit code 0 means a review was made
 (at least one model answered), whatever the findings say, and exit code 4 means
 no review was made (no change, no key, not inside a repository, or no model
 answered). The message names the missing variable or the next step. No other
