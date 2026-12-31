@@ -8,13 +8,10 @@ STYLESHEET = STATIC / "plans.css"
 
 
 PLANS_CLASSES = {
-    "plans-filter",
-    "plans-filter-select",
     "plans-empty",
     "plans-table",
     "plans-table-wrap",
     "plans-name",
-    "plans-project",
     "plans-tasks",
     "plans-updated",
     "plans-tag",

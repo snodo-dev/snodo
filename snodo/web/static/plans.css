@@ -1,23 +1,4 @@
 /* Plans-specific presentation; colours come from the page shell. */
-.plans-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0 0 1rem;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-.plans-filter-select {
-  max-width: min(20rem, 75vw);
-  padding: 0.45rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  color: var(--text);
-  background: var(--surface);
-  font: inherit;
-}
-
 .plans-table-wrap {
   max-width: 100%;
   overflow-x: auto;
@@ -40,7 +21,6 @@
   font-weight: 650;
 }
 
-.plans-project,
 .plans-updated {
   color: var(--muted);
 }

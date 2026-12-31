@@ -14,6 +14,7 @@ def test_plan_names_link_to_encoded_graph_url() -> None:
         '&plan=${encodeURIComponent(plan.name)}' in source
     )
     assert 'name.href = `#/plan?' in source
+    assert '/api/plans${projectQuery()}' in source
     assert 'if (plan.intent) name.title = plan.intent;' in source
     assert 'textContent' in source
     assert 'innerHTML' not in source

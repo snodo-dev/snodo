@@ -33,6 +33,19 @@
     return participant && (participant.name || participant.id) || "Unknown";
   }
 
+  function projectQuery() {
+    try {
+      const project = window.snodoProject;
+      if (project && typeof project.query === "function") {
+        const query = project.query();
+        if (query) return `?${query}`;
+      }
+    } catch (_) {
+      // Ask without a project when the project choice is unavailable.
+    }
+    return "";
+  }
+
   function messageText(message) {
     try {
       if (typeof window.snodoMarkdown?.render === "function") {
@@ -62,6 +75,10 @@
     fragment.append(element("p", data.notice || "", "mail-notice"));
     const orchestrators = Array.isArray(data.orchestrators) ? data.orchestrators : [];
     const threads = Array.isArray(data.threads) ? data.threads : [];
+    if (!orchestrators.length && !threads.length) {
+      fragment.append(element("p", "No mail for this project.", "view-message"));
+      return fragment;
+    }
     if (!orchestrators.length) {
       fragment.append(element("p", "No orchestrator has registered yet.", "view-message"));
     } else {
@@ -90,7 +107,7 @@
 
     const section = element("section", undefined, "mail-section");
     section.append(element("h2", "Threads"));
-    if (!threads.length) section.append(element("p", "No messages yet.", "view-message"));
+    if (!threads.length) section.append(element("p", "No mail for this project.", "view-message"));
     for (const thread of [...threads].sort((a, b) => timeValue(b.last_message_at) - timeValue(a.last_message_at))) {
       const messages = Array.isArray(thread.messages) ? thread.messages : [];
       const participants = Array.isArray(thread.participants) ? thread.participants.map(participantName).join(", ") : "";
@@ -101,6 +118,13 @@
       let previousDay;
       for (const message of [...messages].sort((a, b) => timeValue(a.sent_at) - timeValue(b.sent_at))) {
         const sender = message.from || {};
+        const senderName = sender.name || sender.id || "Unknown";
+        const senderProject = sender.project_name || "";
+        const senderLabel = senderProject ? `${senderName} · ${senderProject}` : senderName;
+        const receiverProject = message.to_project_name || "";
+        const meta = receiverProject
+          ? `to ${receiverProject} · ${timestamp(message.sent_at)}`
+          : timestamp(message.sent_at);
         const senderKey = sender.id || sender.name || "Unknown";
         if (!senderIndices.has(senderKey)) senderIndices.set(senderKey, senderIndices.size);
         const senderIndex = senderIndices.get(senderKey);
@@ -117,9 +141,9 @@
           const task = typeof message.task === "string" && message.task.length ? ` · ${message.task}` : "";
           bubble.append(element("span", `${message.plan}${task}`, "mail-chip"));
         }
-        bubble.append(element("strong", sender.name || sender.id || "Unknown", "mail-sender"),
+        bubble.append(element("strong", senderLabel, "mail-sender"),
           messageText(message),
-          element("span", timestamp(message.sent_at), "mail-meta"));
+          element("span", meta, "mail-meta"));
         row.append(bubble);
         card.append(row);
       }
@@ -131,7 +155,7 @@
 
   window.snodoViews.mail = async function mail(container) {
     try {
-      const response = await fetch("/api/mail");
+      const response = await fetch(`/api/mail${projectQuery()}`);
       if (!response.ok) throw new Error("Request failed");
       container.replaceChildren(render(await response.json()));
     } catch (_) {

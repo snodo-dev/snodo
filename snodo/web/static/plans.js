@@ -1,7 +1,18 @@
 (() => {
   window.snodoViews = window.snodoViews || {};
 
-  let selectedProject = "all";
+  function projectQuery() {
+    try {
+      const project = window.snodoProject;
+      if (project && typeof project.query === "function") {
+        const query = project.query();
+        if (query) return `?${query}`;
+      }
+    } catch (_) {
+      // Ask without a project when the project choice is unavailable.
+    }
+    return "";
+  }
 
   function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -19,48 +30,23 @@
 
   function render(plans) {
     const fragment = document.createDocumentFragment();
-    const projects = [...new Set(plans.map((plan) => plan.project || ""))].sort();
-    const visiblePlans = selectedProject === "all"
-      ? plans
-      : plans.filter((plan) => plan.project === selectedProject);
-
-    if (projects.length > 1) {
-      const label = element("label", "Project ", "plans-filter");
-      const filter = element("select", undefined, "plans-filter-select");
-      filter.setAttribute("aria-label", "Filter plans by project");
-      const allOption = element("option", "All projects");
-      allOption.value = "all";
-      filter.append(allOption);
-      for (const project of projects) {
-        const option = element("option", project);
-        option.value = project;
-        filter.append(option);
-      }
-      filter.value = selectedProject;
-      filter.addEventListener("change", () => {
-        selectedProject = filter.value;
-        window.snodoViews.plans(containerForView);
-      });
-      label.append(filter);
-      fragment.append(label);
-    }
 
     if (plans.length === 0) {
-      fragment.append(element("p", "No plans to show.", "plans-empty"));
+      fragment.append(element("p", "No plans for this project.", "plans-empty"));
       return fragment;
     }
 
     const table = element("table", undefined, "plans-table");
     const thead = element("thead");
     const heading = element("tr");
-    for (const title of ["Plan", "Project", "Tasks", "Progress", "Delivery", "Updated"]) {
+    for (const title of ["Plan", "Tasks", "Progress", "Delivery", "Updated"]) {
       heading.append(element("th", title));
     }
     thead.append(heading);
     table.append(thead);
 
     const tbody = element("tbody");
-    for (const plan of visiblePlans) {
+    for (const plan of plans) {
       const row = element("tr");
       const name = element(plan.name ? "a" : "span", plan.name || "", "plans-name");
       if (plan.name) {
@@ -70,7 +56,6 @@
       const nameCell = element("td");
       nameCell.append(name);
       row.append(nameCell);
-      row.append(element("td", plan.project || "", "plans-project"));
       const total = Math.max(0, Number(plan.tasks_total) || 0);
       const completed = Math.max(0, Number(plan.tasks_completed) || 0);
       row.append(element("td", `${completed} / ${total}`, "plans-tasks"));
@@ -110,11 +95,9 @@
     return fragment;
   }
 
-  let containerForView;
   window.snodoViews.plans = async function plans(container) {
-    containerForView = container;
     try {
-      const response = await fetch("/api/plans");
+      const response = await fetch(`/api/plans${projectQuery()}`);
       if (!response.ok) throw new Error("Request failed");
       const data = await response.json();
       const content = render(Array.isArray(data) ? data : []);
