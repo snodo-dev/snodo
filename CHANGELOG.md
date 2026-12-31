@@ -11,7 +11,12 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- The web dashboard now shows one project at a time, like the terminal dashboard. A project picker at the top chooses the project, every page that follows it reads only that project, and the read endpoints take the chosen project in their `project` query value. Config, Dispatch and Getting started do not depend on the selection. Fixes #2668, #2669, #2670, #2671, #2672, #2673, #2674, #2675, #2676, #2677, #2678.
+- The terminal dashboard and the Now and Plans pages now read a plan file again only when it has changed, so unchanged plans are not opened again on the next refresh. Fixes #2681, #2683, #2684.
+- The web dashboard now shows one project at a time, like the terminal dashboard. A project picker at the top chooses the project, every page that follows it reads only that project, and the read endpoints take the chosen project in their `project` query value. Config, Dispatch and Getting started do not depend on the selection. The header now fits every window width, and links to a plan point at the chosen project even when two projects have the same folder name. Fixes #2668, #2669, #2670, #2671, #2672, #2673, #2674, #2675, #2676, #2677, #2678, #2680, #2682.
+
+### Fixed
+
+- When a review model gives no answer because of an error, the report now says whether the model server failed, the connection was lost or refused, the text was too long for the model, or the answer was empty, and otherwise gives the error class or HTTP code without provider text. Fixes #2679, #2685.
 
 ## [0.46.0] — 2026-12-31
 
