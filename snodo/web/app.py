@@ -36,7 +36,10 @@ from snodo.web.routes_config import (
 )
 from snodo.web.routes_delivery import handler as delivery_handler
 from snodo.web.routes_gates import handler as gates_handler
-from snodo.web.routes_identity import handler as identity_handler
+from snodo.web.routes_identity import (
+    handler as identity_handler,
+    start_restart_check,
+)
 from snodo.web.routes_mail import handler as mail_handler
 from snodo.web.routes_now import handler as now_handler
 from snodo.web.routes_plan_detail import handler as plan_detail_handler
@@ -236,6 +239,7 @@ def create_app(projects: Iterable[Project]) -> Starlette:
     app.state.start_folder = Path.cwd()
     app.state.page_token = secrets.token_urlsafe(32)
     app.state.start_work = StartWork()
+    app.state.restart_check = start_restart_check()
     setattr(app.state, MANAGER_STATE_ATTRIBUTE, ChatProcessManager())
     return app
 

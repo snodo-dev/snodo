@@ -14,10 +14,11 @@ from snodo.web.projects import Project
     [
         (("github.com/snodo-dev/snodo", "remote"), {
             "name": "snodo", "remote": "github.com/snodo-dev/snodo",
-            "project_id": "github.com/snodo-dev/snodo",
+            "project_id": "github.com/snodo-dev/snodo", "restart_needed": False,
         }),
         (("local:abc123", "local"), {
             "name": "checkout", "remote": "local", "project_id": "local:abc123",
+            "restart_needed": False,
         }),
     ],
 )
@@ -89,3 +90,111 @@ def test_identity_project_query_selects_one_project(monkeypatch, tmp_path):
     unknown = client.get("/api/identity", params={"project": "missing"})
     assert unknown.status_code == 404
     assert unknown.json()["error"]
+
+
+def _fake_web(tmp_path, monkeypatch, version="1.0"):
+    root = tmp_path / "web"
+    static = root / "static"
+    static.mkdir(parents=True)
+    (root / "routes_identity.py").write_text("program")
+    (static / "index.html").write_text("page")
+    monkeypatch.setattr(routes_identity, "_WEB_DIR", root)
+    state = {"version": version}
+    monkeypatch.setattr(routes_identity, "_installed_version", lambda: state["version"])
+    return root, state
+
+
+def _client(tmp_path, monkeypatch):
+    project_path = tmp_path / "checkout"
+    project_path.mkdir(exist_ok=True)
+    monkeypatch.setattr(routes_identity.project, "resolve_project_id", lambda _path: ("local:id", "local"))
+    app = create_app([Project("checkout", project_path)])
+    return TestClient(app, base_url="http://localhost")
+
+
+def test_restart_needed_is_false_right_after_start(tmp_path, monkeypatch):
+    _fake_web(tmp_path, monkeypatch)
+    response = _client(tmp_path, monkeypatch).get("/api/identity")
+    assert response.status_code == 200
+    assert response.json()["restart_needed"] is False
+
+
+def test_restart_needed_is_true_after_a_changed_file(tmp_path, monkeypatch):
+    root, _state = _fake_web(tmp_path, monkeypatch)
+    project_path = tmp_path / "checkout"
+    project_path.mkdir()
+    app = create_app([Project("checkout", project_path)])
+    (root / "routes_identity.py").write_text("program changed")
+    response = TestClient(app, base_url="http://localhost").get("/api/identity")
+    assert response.json()["restart_needed"] is True
+
+
+def test_restart_needed_is_true_when_a_file_is_removed(tmp_path, monkeypatch):
+    root, _state = _fake_web(tmp_path, monkeypatch)
+    project_path = tmp_path / "checkout"
+    project_path.mkdir()
+    app = create_app([Project("checkout", project_path)])
+    (root / "static" / "index.html").unlink()
+    response = TestClient(app, base_url="http://localhost").get("/api/identity")
+    assert response.json()["restart_needed"] is True
+
+
+def test_restart_needed_is_true_after_another_version(tmp_path, monkeypatch):
+    _root, state = _fake_web(tmp_path, monkeypatch)
+    client = _client(tmp_path, monkeypatch)
+    state["version"] = "2.0"
+    response = client.get("/api/identity")
+    assert response.json()["restart_needed"] is True
+
+
+def test_restart_needed_is_false_when_files_cannot_be_read(tmp_path, monkeypatch):
+    _fake_web(tmp_path, monkeypatch)
+
+    def fail(_root):
+        raise OSError("cannot read")
+
+    monkeypatch.setattr(routes_identity, "_snapshot", fail)
+    response = _client(tmp_path, monkeypatch).get("/api/identity")
+    assert response.status_code == 200
+    assert response.json()["restart_needed"] is False
+
+
+def test_restart_needed_is_false_when_a_later_read_fails(tmp_path, monkeypatch):
+    _fake_web(tmp_path, monkeypatch)
+    client = _client(tmp_path, monkeypatch)
+
+    def fail(_root):
+        raise OSError("cannot read")
+
+    monkeypatch.setattr(routes_identity, "_snapshot", fail)
+    response = client.get("/api/identity")
+    assert response.status_code == 200
+    assert response.json()["restart_needed"] is False
+
+
+def test_second_request_within_ten_seconds_reads_no_file(tmp_path, monkeypatch):
+    _fake_web(tmp_path, monkeypatch)
+    clock = {"now": 100.0}
+    monkeypatch.setattr(routes_identity, "_monotonic", lambda: clock["now"])
+    original = routes_identity._snapshot
+    calls = []
+
+    def counting(root):
+        calls.append(root)
+        return original(root)
+
+    monkeypatch.setattr(routes_identity, "_snapshot", counting)
+    client = _client(tmp_path, monkeypatch)
+    calls.clear()
+
+    assert client.get("/api/identity").json()["restart_needed"] is False
+    assert len(calls) == 1
+
+    (routes_identity._WEB_DIR / "static" / "index.html").write_text("changed")
+    clock["now"] = 105.0
+    assert client.get("/api/identity").json()["restart_needed"] is False
+    assert len(calls) == 1
+
+    clock["now"] = 111.0
+    assert client.get("/api/identity").json()["restart_needed"] is True
+    assert len(calls) == 2
