@@ -298,6 +298,7 @@ def _send_loop(session_id: str, generation: int, lock_file: Any) -> None:
                     return
                 builder = state.builder
                 project_root = state.project_root
+                build_running = state.running
             try:
                 report = builder.build(session_id, project_root, now=time.time())
             except Exception as exc:  # noqa: BLE001 — one report is dropped
@@ -330,16 +331,21 @@ def _send_loop(session_id: str, generation: int, lock_file: Any) -> None:
                     or state.stopped
                 ):
                     return
+                # A report built before the end of the run can still carry
+                # calls or recons when the ended-run snapshot arrives. Its
+                # answer must not stop the sender before one more report,
+                # built after the end, has corrected the dashboard.
+                still_running = state.running or build_running
                 if outcome.status is None:
                     state.rhythm.record_fast_failure(
-                        sent_at, running=state.running,
+                        sent_at, running=still_running,
                     )
                 else:
                     state.rhythm.record_fast_answer(
                         outcome.answer,
                         sent_at,
                         status=outcome.status,
-                        running=state.running,
+                        running=still_running,
                     )
                 if (
                     state.rhythm.stopped_for_good

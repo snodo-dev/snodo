@@ -47,6 +47,8 @@ class Cloud:
         self.default_fast_answer = (
             200, b'{"now": true}', "application/json",
         )
+        self.fast_response_gate: threading.Event | None = None
+        self.fast_response_held = threading.Event()
         self.server = None
         self.thread = None
 
@@ -66,6 +68,7 @@ class Cloud:
                     body = json.loads(raw) if raw else None
                 except ValueError:
                     body = None
+                is_fast = False
                 if self.path == "/m":
                     answer = {
                         "jti": "ls_e2e",
@@ -98,6 +101,10 @@ class Cloud:
                                 else cloud.default_snapshot_answer
                             )
                     status, payload, content_type = answer
+                if is_fast and cloud.fast_response_gate is not None:
+                    gate = cloud.fast_response_gate
+                    cloud.fast_response_held.set()
+                    gate.wait(timeout=10.0)
                 self.send_response(status)
                 self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(len(payload)))
@@ -336,3 +343,49 @@ def test_ended_run_gets_a_last_snapshot_and_fast_reports_stop(cloud_factory):
     counts = (len(cloud.snapshots), len(cloud.fast_reports))
     time.sleep(4 * FAST_INTERVAL)
     assert (len(cloud.snapshots), len(cloud.fast_reports)) == counts
+
+
+def test_ended_run_keeps_its_last_report_when_a_fast_answer_is_held(
+    cloud_factory,
+):
+    cloud, project = cloud_factory()
+    cloud.default_snapshot_answer = (
+        200, b'{"accepted": true, "now": true}', "application/json",
+    )
+    cloud.default_fast_answer = (
+        200, b'{"now": true}', "application/json",
+    )
+    _write_running_job(project)
+    _write_json(project / ".snodo" / "plans" / "wave1" / "status.json", {
+        "tasks": {"1.1": "completed"},
+    })
+    gate = threading.Event()
+    try:
+        assert cloud_liveness.request_liveness_push(SESSION_ID, str(project))
+        assert _wait_until(
+            lambda: cloud.snapshots and cloud.fast_reports
+            and cloud.fast_reports[0]["body"]["calls"],
+        )
+        cloud.fast_response_gate = gate
+
+        # Hold one fast-report answer built while the call was still running.
+        assert _wait_until(cloud.fast_response_held.is_set)
+        assert cloud.fast_reports[-1]["body"]["calls"]
+
+        _finish_job(project)
+        assert cloud_liveness.request_liveness_push(
+            SESSION_ID, str(project), force=True,
+        )
+        assert _wait_until(lambda: len(cloud.snapshots) == 2)
+        cloud_liveness.wait_for_pushes(timeout=10.0)
+
+        # The ended-run snapshot is now recorded; release the older answer.
+        cloud.fast_response_gate = None
+        gate.set()
+        assert _wait_until(
+            lambda: _sender_stopped()
+            and cloud.fast_reports[-1]["body"]["calls"] == [],
+        )
+    finally:
+        cloud.fast_response_gate = None
+        gate.set()
