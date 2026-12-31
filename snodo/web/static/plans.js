@@ -27,6 +27,16 @@
     return typeof fallback === "string" ? fallback : "";
   }
 
+  function allProjects() {
+    const choice = window.snodoProject;
+    if (!choice || typeof choice.isAll !== "function") return false;
+    try {
+      return Boolean(choice.isAll());
+    } catch (_) {
+      return false;
+    }
+  }
+
   function element(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -41,18 +51,21 @@
     return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(date);
   }
 
-  function render(plans) {
+  function render(plans, showProjects) {
     const fragment = document.createDocumentFragment();
 
     if (plans.length === 0) {
-      fragment.append(element("p", "No plans for this project.", "plans-empty"));
+      fragment.append(element("p", showProjects ? "No plans." : "No plans for this project.", "plans-empty"));
       return fragment;
     }
 
     const table = element("table", undefined, "plans-table");
     const thead = element("thead");
     const heading = element("tr");
-    for (const title of ["Plan", "Tasks", "Progress", "Delivery", "Updated"]) {
+    const headings = showProjects
+      ? ["Plan", "Project", "Tasks", "Progress", "Delivery", "Updated"]
+      : ["Plan", "Tasks", "Progress", "Delivery", "Updated"];
+    for (const title of headings) {
       heading.append(element("th", title));
     }
     thead.append(heading);
@@ -69,6 +82,7 @@
       const nameCell = element("td");
       nameCell.append(name);
       row.append(nameCell);
+      if (showProjects) row.append(element("td", plan.project || "", "plans-project"));
       const total = Math.max(0, Number(plan.tasks_total) || 0);
       const completed = Math.max(0, Number(plan.tasks_completed) || 0);
       row.append(element("td", `${completed} / ${total}`, "plans-tasks"));
@@ -110,10 +124,11 @@
 
   window.snodoViews.plans = async function plans(container) {
     try {
+      const showProjects = allProjects();
       const response = await fetch(`/api/plans${projectQuery()}`);
       if (!response.ok) throw new Error("Request failed");
       const data = await response.json();
-      const content = render(Array.isArray(data) ? data : []);
+      const content = render(Array.isArray(data) ? data : [], showProjects);
       const notice = container.querySelector("[data-plans-error]");
       container.replaceChildren(content);
       if (notice) notice.remove();
