@@ -14,16 +14,27 @@ from snodo.infrastructure.plan_files import (
     _jobs,
     _metadata,
     _plan_dir,
-    _read_file,
+    _read_file as _read_file,
     _redact,
     _tail,
 )
 from snodo.infrastructure.plan_audit_events import read_plan_events
 from snodo.infrastructure.plan_task_timing import read_task_runs
+from snodo.infrastructure.plan_yaml import read_plan_yaml
 from snodo.web.task_spec import _safe_name
 
 _WAVE = re.compile(r"^\s*Wave\s+([^\s:]+):", re.MULTILINE)
 MAX_JUSTIFICATION_CHARS = 500
+
+
+def _read_plan(directory):
+    try:
+        path = _inside(directory / 'plan.yml', directory)
+        if path is None or not path.is_file():
+            return {}
+        return read_plan_yaml(path)
+    except (OSError, UnicodeError, ValueError, yaml.YAMLError, RuntimeError):
+        return {}
 
 
 def _validator_text(text, agent):
@@ -147,7 +158,7 @@ def build_stage_detail(project_path, plan_name, kind, ref, agent=None):
         directory = _plan_dir(project, plan_name)
         if directory is None or not directory.is_relative_to(root):
             return None
-        data = _read_file(directory, 'plan.yml', yaml.safe_load)
+        data = _read_plan(directory)
         waves = data.get('waves', [])
         if not isinstance(waves, list):
             waves = []

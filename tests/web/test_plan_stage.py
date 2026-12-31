@@ -60,6 +60,30 @@ def test_missing_and_unsafe(project):
     assert build_stage_detail(project, 'demo', 'task', 'b')['note']
 
 
+@pytest.mark.parametrize('content', [None, '', 'waves: [invalid\n'])
+def test_missing_empty_or_broken_plan_file(project, content):
+    (project / '.snodo/plans/demo/plan.yml').unlink()
+    if content is not None:
+        (project / '.snodo/plans/demo/plan.yml').write_text(content)
+    detail = build_stage_detail(project, 'demo', 'plan', 'demo')
+    assert detail is not None
+    assert [e['type'] for e in detail['events']] == ['plan_run']
+    assert build_stage_detail(project, 'demo', 'wave', '1') is None
+    assert build_stage_detail(project, 'demo', 'task', 'a') is None
+
+
+def test_symlinked_plan_file_outside_is_not_read(project, tmp_path):
+    outside = tmp_path / 'outside.yml'
+    outside.write_text(yaml.safe_dump({'waves': [{'id': 99, 'tasks': ['secret']}]}))
+    plan = project / '.snodo/plans/demo/plan.yml'
+    plan.unlink()
+    plan.symlink_to(outside)
+    assert build_stage_detail(project, 'demo', 'wave', '99') is None
+    assert build_stage_detail(project, 'demo', 'task', 'secret') is None
+    detail = build_stage_detail(project, 'demo', 'plan', 'demo')
+    assert detail is not None and [e['type'] for e in detail['events']] == ['plan_run']
+
+
 def test_tail_and_secrets(project):
     path = project / '.snodo/jobs/task/stdout.log'
     path.write_text('x' * (MAX_LOG_BYTES + 1) + '\nsndo_abcdefgh sk-abcdef ghp_abcdef Bearer abcdef\n')
