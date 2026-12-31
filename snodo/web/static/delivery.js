@@ -3,6 +3,25 @@
 
   let selectedDays = 7;
 
+  function queryFor(values) {
+    const choice = window.snodoProject;
+    if (choice && typeof choice.query === "function") {
+      try {
+        const query = choice.query(values);
+        if (typeof query === "string") return query;
+      } catch (_) {
+        /* fall back to a request without the project */
+      }
+    }
+    const pairs = [];
+    for (const key of Object.keys(values)) {
+      const value = values[key];
+      if (value === undefined || value === null) continue;
+      pairs.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
+    }
+    return pairs.join("&");
+  }
+
   function element(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -48,7 +67,7 @@
     const fragment = document.createDocumentFragment();
     const totals = data.totals || {};
     const days = data.window_days || selectedDays;
-    let summary = `${totals.landed ?? "n/a"} tasks landed in the last ${days} days across ${(data.projects || []).length} projects.`;
+    let summary = `${totals.landed ?? "n/a"} tasks landed in the last ${days} days.`;
     if (totals.median_flow_seconds !== null && totals.median_flow_seconds !== undefined) {
       summary += ` A typical task takes about ${duration(totals.median_flow_seconds)}`;
       if (totals.first_try_rate !== null && totals.first_try_rate !== undefined) {
@@ -261,26 +280,6 @@
     typeBlock.append(typeScroll, element("p", "Rework is time after a task was first sent back.", "delivery-rework-note"));
     fragment.append(typeBlock);
 
-    const projectBlock = element("section", undefined, "delivery-detail-block");
-    projectBlock.append(element("h2", "By project"));
-    const table = element("table", undefined, "delivery-projects");
-    const head = element("tr");
-    for (const heading of ["Project", "Landed", "First try", "Median"]) head.append(element("th", heading));
-    const thead = element("thead");
-    thead.append(head);
-    table.append(thead);
-    const tbody = element("tbody");
-    for (const project of data.projects || []) {
-      const row = element("tr");
-      row.append(element("td", project.name || ""));
-      row.append(element("td", project.landed === null || project.landed === undefined ? "n/a" : String(project.landed)));
-      row.append(element("td", rate(project.first_try_rate)));
-      row.append(element("td", duration(project.median_flow_seconds)));
-      tbody.append(row);
-    }
-    table.append(tbody);
-    projectBlock.append(table);
-    fragment.append(projectBlock);
     return fragment;
   }
 
@@ -288,7 +287,8 @@
   window.snodoViews.delivery = async function delivery(container) {
     containerForView = container;
     try {
-      const response = await fetch("/api/delivery" + `?days=${selectedDays}`);
+      const query = queryFor({ days: selectedDays });
+      const response = await fetch("/api/delivery" + (query ? `?${query}` : ""));
       if (!response.ok) throw new Error("Request failed");
       const data = await response.json();
       container.replaceChildren(render(data));

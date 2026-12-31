@@ -1,4 +1,7 @@
 from pathlib import Path
+import json
+import shutil
+import subprocess
 
 
 SCRIPT = Path(__file__).parents[2] / "snodo" / "web" / "static" / "stats.js"
@@ -7,7 +10,9 @@ SCRIPT = Path(__file__).parents[2] / "snodo" / "web" / "static" / "stats.js"
 def test_stats_view_registers_requests_endpoint_and_formats_missing_values() -> None:
     source = SCRIPT.read_text(encoding="utf-8")
     assert "window.snodoViews.stats" in source
-    assert '`/api/stats?days=${selectedDays}`' in source
+    assert '"/api/stats"' in source
+    assert "queryFor({ days: selectedDays })" in source
+    assert "window.snodoProject" in source
     assert '"n/a"' in source
     assert "textContent" in source
     assert "innerHTML" not in source
@@ -45,3 +50,72 @@ def test_stats_view_contains_daily_chart_table_and_expected_columns() -> None:
     source = SCRIPT.read_text(encoding="utf-8").replace("\n", " ")
     for feature in ("Daily tokens", "stats-chart", "By model", "Cache hit", "Tok/s", "Avg call", "Est. cost", "Landed", "First try"):
         assert feature in source
+
+
+def test_stats_asks_for_chosen_project_and_days_and_keeps_days_across_projects() -> None:
+    node = shutil.which("node")
+    assert node is not None, "Node.js is required to exercise Stats rendering"
+    source = SCRIPT.read_text(encoding="utf-8")
+    harness = r"""
+class Node {
+  constructor(tag) {
+    this.tagName = tag;
+    this.children = [];
+    this.attributes = {};
+    this.className = "";
+    this.textContent = "";
+    this.style = { setProperty: (name, value) => { this.style[name] = value; } };
+  }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = [...nodes]; }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  addEventListener(name, callback) { this[name] = callback; }
+}
+global.document = {
+  createElement: (tag) => new Node(tag),
+  createDocumentFragment: () => new Node("fragment"),
+};
+const requested = [];
+let chosenProject = "alpha";
+const payload = {
+  window_days: 7,
+  totals: { totals: { calls: 0 }, models: [], notes: [] },
+};
+global.fetch = async (url) => {
+  requested.push(url);
+  return { ok: true, json: async () => payload };
+};
+global.window = {
+  snodoViews: {},
+  snodoProject: { query: (values) => `project=${chosenProject}&days=${values.days}` },
+};
+const source = process.argv[1];
+eval(source);
+const all = (node) => [node, ...node.children.flatMap(all)];
+const container = new Node("main");
+(async () => {
+  await window.snodoViews.stats(container);
+  const buttons = all(container).filter((node) => node.tagName === "button");
+  buttons.find((button) => button.textContent === "30d").click();
+  await new Promise((resolve) => setImmediate(resolve));
+  chosenProject = "beta";
+  await window.snodoViews.stats(container);
+  delete window.snodoProject;
+  eval(source);
+  const fallbackContainer = new Node("main");
+  await window.snodoViews.stats(fallbackContainer);
+  const fallbackError = all(fallbackContainer).some((node) => node.textContent === "The stats dashboard could not be reached.");
+  console.log(JSON.stringify({ requested, fallbackError }));
+})();
+"""
+    result = subprocess.run(
+        [node, "-e", harness, source], check=True, capture_output=True, text=True
+    )
+    rendered = json.loads(result.stdout)
+    assert rendered["requested"] == [
+        "/api/stats?project=alpha&days=7",
+        "/api/stats?project=alpha&days=30",
+        "/api/stats?project=beta&days=30",
+        "/api/stats?days=7",
+    ]
+    assert rendered["fallbackError"] is False

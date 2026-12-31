@@ -262,7 +262,7 @@ const container = new Node("main");
     assert details["flows"][3]["na"] == 1 and "n/a" in details["flows"][3]["text"]
     assert details["tableHeaders"] == ["Type", "Landed", "Share", "Median time", "85%"]
     assert details["tableRows"] == 4
-    assert details["order"] == ["Landed per day", "Velocity by week", "Flow time by type", "By type", "By project"]
+    assert details["order"] == ["Landed per day", "Velocity by week", "Flow time by type", "By type"]
     assert details["detailAfterFigures"]
     assert details["reworkNoteInByType"]
 
@@ -287,3 +287,103 @@ def test_delivery_chart_fits_all_days_and_hides_zero_counts_near_bars() -> None:
     assert 'countLabel.style.bottom = `calc(${barHeight}% + 0.15rem)`' in source
     assert 'chart.setAttribute("aria-label", "Tasks landed per day")' in source
     assert 'bar.title = `${day.date}: ${day.landed}`' in source
+
+
+def test_delivery_asks_for_chosen_project_and_days_and_drops_project_comparison() -> None:
+    node = shutil.which("node")
+    assert node is not None, "Node.js is required to exercise Delivery rendering"
+    source = SCRIPT.read_text(encoding="utf-8")
+    assert "By project" not in source
+    assert "delivery-projects" not in source
+    assert "across" not in source
+    harness = r"""
+class Node {
+  constructor(tag) {
+    this.tagName = tag;
+    this.children = [];
+    this.attributes = {};
+    this.style = { setProperty: (name, value) => { this.style[name] = value; } };
+    this.dataset = {};
+    this.textContent = "";
+    this.className = "";
+  }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = [...nodes]; }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  addEventListener(name, callback) { this[name] = callback; }
+  querySelector(selector) {
+    if (selector === "strong") return this.children.find((child) => child.tagName === "strong");
+    return null;
+  }
+  querySelectorAll(selector) {
+    const className = selector.slice(1);
+    return this.children.flatMap((child) => [
+      ...(child.className === className ? [child] : []),
+      ...child.querySelectorAll(selector),
+    ]);
+  }
+}
+global.document = {
+  createElement: (tag) => new Node(tag),
+  createDocumentFragment: () => new Node("fragment"),
+};
+const requested = [];
+let chosenProject = "alpha";
+const payload = {
+  window_days: 7,
+  totals: {
+    landed: 10, median_flow_seconds: 3600, p85_flow_seconds: 7200,
+    efficiency: 0.4, flow_load: 3, first_try_rate: 0.8,
+    plans_not_in_main: 2,
+    by_type: {
+      feature: { landed: 6, share: 0.6, median_flow_seconds: 600, p85_flow_seconds: 1200 },
+      defect: { landed: 2, share: 0.2, median_flow_seconds: 300, p85_flow_seconds: 900 },
+      debt: { landed: 1, share: 0.1, median_flow_seconds: 180, p85_flow_seconds: 600 },
+      risk: { landed: 1, share: 0.1, median_flow_seconds: null, p85_flow_seconds: null },
+    },
+    by_week: [],
+  },
+  by_day: [],
+  projects: [{ name: "alpha", landed: 10, first_try_rate: 0.8, median_flow_seconds: 3600 }],
+};
+global.fetch = async (url) => {
+  requested.push(url);
+  return { ok: true, json: async () => payload };
+};
+global.window = {
+  snodoViews: {},
+  snodoProject: { query: (values) => `project=${chosenProject}&days=${values.days}` },
+};
+const source = process.argv[1];
+eval(source);
+const all = (node) => [node, ...node.children.flatMap(all)];
+const container = new Node("main");
+(async () => {
+  await window.snodoViews.delivery(container);
+  const summary = all(container).find((node) => node.className === "delivery-summary").textContent;
+  const buttons = all(container).filter((node) => node.tagName === "button");
+  buttons.find((button) => button.textContent === "30d").click();
+  await new Promise((resolve) => setImmediate(resolve));
+  chosenProject = "beta";
+  await window.snodoViews.delivery(container);
+  delete window.snodoProject;
+  eval(source);
+  const fallbackContainer = new Node("main");
+  await window.snodoViews.delivery(fallbackContainer);
+  const fallbackError = all(fallbackContainer).some((node) => node.textContent === "The delivery dashboard could not be reached.");
+  console.log(JSON.stringify({ requested, summary, fallbackError }));
+})();
+"""
+    result = subprocess.run(
+        [node, "-e", harness, source], check=True, capture_output=True, text=True
+    )
+    rendered = json.loads(result.stdout)
+    assert rendered["requested"] == [
+        "/api/delivery?project=alpha&days=7",
+        "/api/delivery?project=alpha&days=30",
+        "/api/delivery?project=beta&days=30",
+        "/api/delivery?days=7",
+    ]
+    assert "10 tasks landed in the last 7 days." in rendered["summary"]
+    assert "80% landed on the first try" in rendered["summary"]
+    assert rendered["fallbackError"] is False
