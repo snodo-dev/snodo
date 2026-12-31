@@ -1,11 +1,15 @@
 {
   "tasks": {
     "1.1_the_server_finds_the_chosen_project": "completed",
-    "1.2_the_page_keeps_the_chosen_project": "completed"
+    "1.2_the_page_keeps_the_chosen_project": "completed",
+    "2.1_now_plans_and_mail_for_one_project": "completed",
+    "2.2_delivery_stats_and_gates_for_one_project": "completed",
+    "2.3_plan_and_protocol_find_the_project_the_same_way": "completed",
+    "2.4_the_selection_at_the_top": "completed"
   },
   "integration": {
     "branch": "plan/the-dashboard-shows-one-project/integration",
-    "base_sha": "66fc1f3c0092e06474569dda404aae0473118053",
+    "base_sha": "5185a1eef9baa9b6c78080b11f1a2a15b230d525",
     "base_branch": "main"
   }
 }
