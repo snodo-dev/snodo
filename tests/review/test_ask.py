@@ -379,3 +379,74 @@ def test_model_that_wants_to_read_on_at_the_limit_gives_its_answer(
     assert answer.error is None
     assert answer.readable
     assert answer.findings[0].file == "snodo/a.py"
+
+
+def test_model_that_uses_up_its_steps_says_so_with_the_review_number(tmp_path: Path):
+    from snodo.review.report import render_report
+
+    def fake(project_root, models, query, paths, agent_label, max_turns, max_tokens):
+        return SimpleNamespace(
+            result="",
+            error="Model returned tool calls instead of an answer after 13 turns.",
+            usage=[],
+            trace={"turns_used": 13, "ended": "truncated:tool_calls"},
+        )
+
+    result = ask_models(
+        "Review this change.",
+        root=tmp_path,
+        models=["m"],
+        call=fake,
+        config=_config(),
+    )
+
+    answer = result.by_model("m")
+    assert answer is not None
+    assert answer.error == "gave no answer within 12 steps"
+    assert answer.reason == "gave no answer within 12 steps"
+    assert "The model m gave no answer within 12 steps." in render_report(result)
+
+
+def test_model_that_answers_with_text_in_another_form_is_told_apart(tmp_path: Path):
+    from snodo.review.report import render_report
+
+    def fake(project_root, models, query, paths, agent_label, max_turns, max_tokens):
+        return _answer("I read the files and think the change looks fine.")
+
+    result = ask_models(
+        "Review this change.",
+        root=tmp_path,
+        models=["m"],
+        call=fake,
+        config=_config(),
+    )
+
+    answer = result.by_model("m")
+    assert answer is not None
+    assert answer.error is None
+    assert answer.unreadable
+    assert answer.reason == "did not answer in the asked form"
+    assert "did not answer in the asked form" in render_report(result)
+
+
+def test_report_sentences_for_provider_error_and_time_limit(tmp_path: Path):
+    from snodo.review.report import render_report
+
+    def fake(project_root, models, query, paths, agent_label, max_turns, max_tokens):
+        if models[0] == "broken":
+            raise RuntimeError("provider returned an error")
+        if models[0] == "slow":
+            raise TimeoutError()
+        return _answer(_finding_json())
+
+    result = ask_models(
+        "Review this change.",
+        root=tmp_path,
+        models=["ok", "broken", "slow"],
+        call=fake,
+        config=_config(),
+    )
+
+    text = render_report(result)
+    assert "The model broken could not answer because the model returned an error." in text
+    assert "The model slow could not answer because the time ran out." in text

@@ -12,6 +12,7 @@ from snodo.review.report import (
     ADVICE_NOTE,
     MAX_COMMENT_CHARS,
     build_report,
+    failure_sentence,
     render_report,
 )
 
@@ -392,3 +393,49 @@ def test_comparison_tokens_time_and_cost_are_part_of_the_report_numbers():
     assert data["cost_usd"] == 0.003
     assert "Tokens: 300 (220 in, 80 out)" in text
     assert "Time: 2.5s (model time 3.5s)" in text
+
+
+def test_a_model_that_uses_up_its_steps_is_told_apart_from_other_failures():
+    raw_error = "Model returned tool calls instead of an answer after 13 turns."
+    answers = AskResult(
+        (
+            _answer("read-on", error=raw_error, readable=False),
+            _answer("good", text="No findings."),
+        )
+    )
+    agreement = _agreement(models=("read-on", "good"))
+
+    text = render_report(answers, agreement)
+    data = build_report(answers, agreement)
+
+    assert "The model read-on gave no answer within 12 steps." in text
+    assert "the model returned an error" not in text
+    assert "after 13 turns" not in text
+    assert data["failed"] == [{"model": "read-on", "reason": raw_error}]
+
+
+def test_a_model_that_answered_with_text_in_another_form_is_told_apart():
+    answers = AskResult(
+        (
+            _answer("unclear", readable=False, text="I read the change and it is fine."),
+            _answer("good", text="No findings."),
+        )
+    )
+    agreement = _agreement(models=("unclear", "good"))
+
+    text = render_report(answers, agreement)
+
+    assert "The model unclear did not answer in the asked form." in text
+    assert "the model returned an error" not in text
+
+
+def test_steps_sentence_ignores_the_wrong_turn_count_and_uses_the_step_limit():
+    assert failure_sentence(
+        "m", "Model returned tool calls instead of an answer after 13 turns."
+    ) == "The model m gave no answer within 12 steps."
+    assert failure_sentence("m", "gave no answer within 12 steps") == (
+        "The model m gave no answer within 12 steps."
+    )
+    assert failure_sentence("m", "answer could not be read") == (
+        "The model m did not answer in the asked form."
+    )
