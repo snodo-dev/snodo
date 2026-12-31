@@ -7,6 +7,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from snodo.web.project_choice import find_project
 from snodo.web.task_spec import read_task_spec
 
 
@@ -21,10 +22,7 @@ async def handler(request: Request) -> JSONResponse:
             status_code=400,
         )
 
-    project = next(
-        (item for item in request.app.state.projects if item.name == project_name),
-        None,
-    )
+    project = find_project(request, project_name)
     if project is None:
         return JSONResponse({"error": "Project not found."}, status_code=404)
 
@@ -36,7 +34,7 @@ async def handler(request: Request) -> JSONResponse:
         )
 
     return JSONResponse({
-        "project": project_name,
+        "project": project.name,
         "plan": plan_name,
         "task": task_id,
         "markdown": markdown,
