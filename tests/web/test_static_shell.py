@@ -24,7 +24,7 @@ def test_static_shell_preloads_markdown_before_rendering_views() -> None:
     assert 'script.src = "/static/markdown.js"' in html
     assert "const markdownReady = new Promise" in html
     assert html.index('script.src = "/static/markdown.js"') < html.index("await markdownReady")
-    assert html.index("await markdownReady") < html.index("await render(container)")
+    assert html.index("await markdownReady") < html.index("await render(guardContainer(container, valid))")
     assert "script.onload = resolve" in html
     assert "script.onerror = resolve" in html
 
@@ -138,7 +138,7 @@ def test_static_shell_failure_replaces_skeleton_with_existing_message() -> None:
 
 def test_static_shell_removes_skeleton_when_view_appends_fetch_error() -> None:
     html = SHELL.read_text(encoding="utf-8")
-    render_success = html.split("await render(container)", maxsplit=1)[1].split(
+    render_success = html.split("await render(guardContainer(container, valid))", maxsplit=1)[1].split(
         "markUpdated()", maxsplit=1
     )[0]
 

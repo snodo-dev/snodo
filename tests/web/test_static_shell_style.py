@@ -24,3 +24,14 @@ def test_shell_has_shared_view_styles() -> None:
     assert ".view :focus-visible" in html
     assert ".view .view-message" in html
     assert "font-variant-numeric:tabular-nums" in html or "font-variant-numeric: tabular-nums" in html
+
+
+def test_shell_project_selection_is_accessible_and_fits_the_header() -> None:
+    html = SHELL.read_text(encoding="utf-8")
+
+    assert '<script src="/static/project-choice.js"></script>' in html
+    assert ".project-select:focus-visible" in html
+    assert "outline:2px solid var(--accent)" in html
+    assert ".project-select" in html and "max-width:38vw" in html
+    assert ".project-label" in html
+    assert ".project-remote" in html
