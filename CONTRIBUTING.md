@@ -82,9 +82,10 @@ branch (`SNODO_BASE_BRANCH` when set, otherwise `main`), falling back to the
 merge base with `origin/main` as before when `HEAD` has no commits beyond that
 branch or the local branch does not exist, so unpushed work on the base or plan
 branch is still tested. The changelog check always uses `GATE_BASE`. Changes to
-shared files such as the root or workspace-package `pyproject.toml`, Python
-files under `scripts/`, or the protocol select the whole suite, since their
-impact cannot be confined safely.
+shared files such as the root or workspace-package `pyproject.toml`, the scripts
+of the gate itself, or the protocol select the whole suite, since their impact
+cannot be confined safely. Another script under `scripts/` selects the tests that
+name it.
 Documentation-only changes run no tests unless the documentation is a runtime
 input with mapped consumers, such as the MCP guide. E2E tests run in the CI/release
 gate, not `make gate-task`; if you change e2e tests or their conftest, include an
