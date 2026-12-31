@@ -52,6 +52,37 @@ protocol check. A review leaves the repository as it was and keeps the text of
 the change out of the audit log and out of snodo cloud. The labels of the
 internal review stay with that script, and the closed vocabularies do not grow.
 
+## Amendment — 2026-12-31
+
+Accepted (2026-12-31). Fixes #2640. Adds a record, and no other behaviour.
+
+1. **A running review is visible next to recons.** Each `snodo review` keeps one
+   record in the `reviews` folder of the snodo home (`resolve_home()`). The
+   record has its id starting with `review_`, the folder of the repository,
+   the short base and head commits or the pull request number, the models with
+   their step count, whether each answered and its input and output tokens when
+   done, the process id, the start and end times, and whether it runs in CI or
+   on a computer. While it runs its status is `running`; at the end its status
+   is `complete` or `failed`, the words recons already use, with the number of
+   findings. No new state, status value, severity, halt type or audit event
+   type is added.
+2. **The snodo home is the place because it is outside every repository.**
+   Reviews work without a `.snodo` folder, and a record in the repository would
+   add a file to the change being reviewed. The snodo home already holds the
+   machine's other owner-only records and is where recons and the live view are
+   read, so reviews of any repository can be listed beside them. Records of
+   one repository are listed newest first; a record that says `running` whose
+   process is gone is left out of the running ones. Ended records older than
+   seven days and records beyond the newest 200 are removed when a new record
+   is written.
+3. **The record holds no content.** It never has the question, the diff, a file
+   name, the title of a pull request, a finding, an error text or a key. Files
+   and their folder are readable by their owner only. Writing a record is
+   best effort, so an unwritable home never stops or slows a review.
+4. **A review still leaves the repository as it was.** The record lives in the
+   snodo home, never in the repository, so a review still needs no `.snodo`
+   folder and changes no file of the change it reviews.
+
 ## Alternatives considered
 
 A check that blocks on findings of a review was left out because only the
