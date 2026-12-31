@@ -696,12 +696,15 @@ support it may ignore it.
 `llm.validator.fallback` is an ordered list tried after the configured model.
 Snodo switches when a call fails for an operational reason (rate limit, timeout,
 connection fault, or provider server error) and that model's retries are spent,
-or when the model returns no text after its retries. Any answer is final,
-whatever it says; an unfavorable verdict never triggers a switch. The classifier
-uses the same fallback list. Each switch writes one line to the job log. If every
-model returns no text, or no model is configured, the validator reports a named
-fault saying the model returned no text, with the model and finish reason, and
-the run halts as `validator_error`, as before.
+or when the model returns no text after its retries. Snodo also asks the next
+model when the server refuses a call and no verdict was given, such as when
+memory is full, a prompt is too long for that model, the model name is unknown,
+or the key is not accepted. Any answer is final, whatever it says; an unfavorable
+verdict never triggers a switch. The classifier uses the same fallback list.
+Each switch writes one line to the job log. If every model refuses or returns no
+text without a verdict, or no model is configured, the validator reports a named
+fault naming each model with its reason (the model and finish reason for an
+empty reply), and the run halts as `validator_error`, as before.
 
 Each validator model call is also bounded by `llm.validator.timeout_seconds`
 (default `300`). A call that reaches this limit ends there and the next model

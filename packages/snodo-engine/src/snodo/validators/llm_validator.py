@@ -146,6 +146,35 @@ def _is_timeout_error(error: BaseException) -> bool:
         return type(error).__name__ in {"Timeout", "APITimeoutError"}
 
 
+def _status_code_of(error: BaseException) -> Optional[int]:
+    for holder in (error, getattr(error, "response", None)):
+        if isinstance((status := getattr(holder, "status_code", None)), int):
+            return status
+    return None
+
+
+def _model_failure_reason(error: BaseException) -> str:
+    if isinstance(error, EmptyReplyError):
+        return "empty reply"
+    status = _status_code_of(error)
+    return f"{type(error).__name__} (HTTP {status})" if status is not None and type(error).__name__ != "RateLimitError" else type(error).__name__
+
+
+def _safe_error_detail(error: BaseException) -> str:
+    if not (isinstance(error, (EmptyReplyError, TimeoutError, ConnectionError)) or _is_timeout_error(error)):
+        return ""
+    text = str(error)
+    if "://" in text or "@" in text or any(w in text.lower() for w in ("bearer", "api_key", "api-key", "token=", "key=", "sk-")):
+        return ""
+    return text[:200]
+
+
+def _failed_models_message(failures: List[tuple], error: BaseException) -> str:
+    reasons = ", ".join(f"{model} ({reason})" for model, reason in failures)
+    detail = _safe_error_detail(error)
+    return f"all validator models failed: {reasons}" + (f"; last error ({type(error).__name__}): {detail}" if detail else "")
+
+
 def _format_timeout_seconds(value: float) -> str:
     rounded = round(float(value), 3)
     return str(int(rounded)) if rounded == int(rounded) else f"{rounded:g}"
@@ -1165,46 +1194,52 @@ class LLMValidator(ValidatorBase):
 
         Retries each named provider-rejected parameter once, then retries up to
         3 times on transient errors (5xx, 429, connection, DNS,
-        timeout). Raises the underlying exception if retries are exhausted or
-        the error is not transient (a 4xx other than 429 is a client error —
-        retrying it is not honest). The retry sleeps share a 30-second budget
-        per validator call so an unavailable provider cannot stall a run
-        indefinitely. Provider Retry-After hints take precedence.
+        timeout). Any other refusal left after those repairs moves on to the
+        next configured model without repeating the call on the same model.
+        The retry sleeps share a 30-second budget per validator call so an
+        unavailable provider cannot stall a run indefinitely. Provider
+        Retry-After hints take precedence.
 
         Request compatibility is separate from judging: a provider rejecting
         a parameter can be retried without asking a coder to repair the task.
         Changed judge parameters make the resulting verdict non-cacheable.
         """
         timeout_base = float(getattr(self, "_timeout_seconds", _DEFAULT_VALIDATOR_TIMEOUT_SECONDS))
-        timeout_base = timeout_base if timeout_base > 0 else _DEFAULT_VALIDATOR_TIMEOUT_SECONDS
-        candidates = [(self.model, self._completion_fn), *getattr(self, "_alternatives", [])]
+        if timeout_base <= 0:
+            timeout_base = _DEFAULT_VALIDATOR_TIMEOUT_SECONDS
+        candidates = list({m: (m, f) for m, f in [(self.model, self._completion_fn), *getattr(self, "_alternatives", [])]}.values())
+        failures: List[tuple] = []
         for index, (model, completion_fn) in enumerate(candidates):
-            self.model = model
-            self._completion_fn = completion_fn
+            self.model, self._completion_fn = model, completion_fn
             is_last_candidate = index == len(candidates) - 1
             call_timeout = timeout_base * (_LAST_MODEL_TIMEOUT_MULTIPLIER if is_last_candidate else 1.0)
             request = dict(kwargs)
-            request["_configured_model"] = model
+            request.update(_configured_model=model)
             request.setdefault("timeout", call_timeout)
             apply_remembered_parameters(model, request)
             request["messages"] = apply_remembered_message_shape(request.get("messages", []), model)
             try:
                 response = LLMValidator._call_completion_with_retry_for_model(
-                    self, completion_fn, model, parameter_fallback_instruction, request,
-                    call_timeout=call_timeout,
+                    self, completion_fn, model, parameter_fallback_instruction, request, call_timeout=call_timeout,
                 )
-                empty_error = (
-                    empty_reply_error(response, model) if "tools" not in request else None
-                )
-                if empty_error is not None:
-                    raise empty_error
+                if "tools" not in request:
+                    empty_error = empty_reply_error(response, model)
+                    if empty_error is not None:
+                        raise empty_error
                 return response
             except Exception as error:
                 allowance_error = as_free_allowance_error(error)
-                if (not (_is_transient_error(error) or _is_timeout_error(error)
-                         or isinstance(error, EmptyReplyError)
-                         or is_free_allowance_error(error))
-                        or is_last_candidate):
+                reason = _model_failure_reason(error)
+                failures.append((model, reason))
+                if is_last_candidate:
+                    if len(failures) > 1:
+                        summary = _failed_models_message(failures, allowance_error)
+                        allowance_error.args = (summary,)
+                        if isinstance(getattr(allowance_error, "message", None), str):
+                            allowance_error.message = summary
+                        if allowance_error is error:
+                            raise
+                        raise allowance_error from error
                     if allowance_error is not error:
                         raise allowance_error from error
                     raise
@@ -1212,17 +1247,13 @@ class LLMValidator(ValidatorBase):
                 callback = getattr(self, "_on_model_switch", None)
                 if callback is not None:
                     try:
-                        callback(
-                            model, next_model,
-                            "empty reply" if isinstance(error, EmptyReplyError) else type(error).__name__,
-                        )
+                        callback(model, next_model, reason)
                     except Exception:
                         _logger.warning("Validator model-switch callback failed", exc_info=True)
 
     def _call_completion_with_retry_for_model(self, completion_fn, model, instruction, kwargs, call_timeout=None):
         """Apply provider compatibility retries for one selected model."""
-        removed: Set[str] = set()
-        shaped: Set[str] = set()
+        removed, shaped = set(), set()
         while True:
             try:
                 return LLMValidator._call_completion_with_transient_retry(
@@ -1254,30 +1285,19 @@ class LLMValidator(ValidatorBase):
         call_timeout = call_timeout if call_timeout and call_timeout > 0 else configured_timeout
         for attempt in range(_RETRY_ATTEMPTS):
             try:
-                return _call_with_timeout(
-                    lambda: (completion_fn or self._completion_fn)(**kwargs),
-                    call_timeout, getattr(self, "model", ""), configured_timeout,
-                )
+                return _call_with_timeout(lambda: (completion_fn or self._completion_fn)(**kwargs), call_timeout, getattr(self, "model", ""), configured_timeout)
             except Exception as e:
                 if _is_timeout_error(e):
                     raise
-                is_transient = _is_transient_error(e)
-                if is_transient and attempt < _RETRY_ATTEMPTS - 1:
+                if _is_transient_error(e) and attempt < _RETRY_ATTEMPTS - 1:
                     remaining_budget = retry_deadline - time.monotonic()
                     if remaining_budget <= 0:
                         raise
                     provider_delay = _provider_retry_delay(e)
-                    if provider_delay is None:
-                        exponential_delay = _RETRY_BASE_DELAY_SECONDS * (2 ** attempt)
-                        jitter_floor = exponential_delay * _RETRY_JITTER_RATIO
-                        delay = random.uniform(jitter_floor, exponential_delay)  # noqa: S311
-                    else:
-                        delay = provider_delay
+                    exponential = _RETRY_BASE_DELAY_SECONDS * (2 ** attempt)
+                    delay = provider_delay if provider_delay is not None else random.uniform(exponential * _RETRY_JITTER_RATIO, exponential)  # noqa: S311
                     delay = min(delay, remaining_budget)
-                    _logger.warning(
-                        "Transient LLM provider error on attempt %d for validator %s: %s; retrying in %.2fs...",
-                        attempt + 1, self.validator_spec.validator_id, e, delay,
-                    )
+                    _logger.warning("Transient LLM provider error on attempt %d for validator %s: %s; retrying in %.2fs...", attempt + 1, self.validator_spec.validator_id, e, delay)
                     time.sleep(delay)
                 else:
                     raise
@@ -1301,13 +1321,9 @@ class LLMValidator(ValidatorBase):
             # the raw configured name ("ocgo/...") is not a litellm provider.
             # _configured_model is popped by the header wrapper and never
             # reaches litellm.
-            "_configured_model": self.model,
-            "messages": [{"role": "user", "content": prompt}],
+            "_configured_model": self.model, "messages": [{"role": "user", "content": prompt}],
             "max_tokens": self.completion_tokens, **reasoning_effort.provider_request_params(self.model, getattr(self, "_reasoning_effort", None)),
-            "metadata": {
-                "job_id": self._job_id or "unknown", "task_id": self._task_id or "unknown",
-                "role": f"validator:{self.validator_spec.validator_id}",
-            },
+            "metadata": {"job_id": self._job_id or "unknown", "task_id": self._task_id or "unknown", "role": f"validator:{self.validator_spec.validator_id}"},
         }
         if not _is_gemini3_plus(self.model):
             kwargs["temperature"] = 0.0
@@ -1318,9 +1334,7 @@ class LLMValidator(ValidatorBase):
             _logger.warning("Validator %s returned empty response (model=%s)", self.validator_spec.validator_id, self.model)
             finish_reason = getattr(choice, "finish_reason", None)
             details = f"finish_reason={finish_reason}, " if finish_reason else ""
-            raise RuntimeError(
-                f"model returned no text ({details}model={self.model})"
-            )
+            raise RuntimeError(f"model returned no text ({details}model={self.model})")
         else:
             _logger.debug("Validator %s raw response (first 2KB): %s", self.validator_spec.validator_id, _truncated_log(content))
         return content
@@ -1340,14 +1354,10 @@ class LLMValidator(ValidatorBase):
             # the raw configured name ("ocgo/...") is not a litellm provider.
             # _configured_model is popped by the header wrapper and never
             # reaches litellm.
-            "_configured_model": self.model,
-            "messages": [{"role": "user", "content": prompt}],
-            "max_tokens": self.completion_tokens,
-            "response_format": ValidatorResult, **reasoning_effort.provider_request_params(self.model, getattr(self, "_reasoning_effort", None)),
-            "metadata": {
-                "job_id": self._job_id or "unknown", "task_id": self._task_id or "unknown",
-                "role": f"validator:{self.validator_spec.validator_id}",
-            },
+            "_configured_model": self.model, "messages": [{"role": "user", "content": prompt}],
+            "max_tokens": self.completion_tokens, "response_format": ValidatorResult,
+            **reasoning_effort.provider_request_params(self.model, getattr(self, "_reasoning_effort", None)),
+            "metadata": {"job_id": self._job_id or "unknown", "task_id": self._task_id or "unknown", "role": f"validator:{self.validator_spec.validator_id}"},
         }
         if not _is_gemini3_plus(self.model):
             kwargs["temperature"] = 0.0
