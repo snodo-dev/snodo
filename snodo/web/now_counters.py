@@ -18,6 +18,7 @@ from typing import Any
 
 from snodo import job_supersession
 from snodo.infrastructure import review_runs
+from snodo.infrastructure.plan_yaml import read_plan_yaml
 from snodo.job_supersession import superseded_job_ids
 from snodo.tools.git import open_repo
 from snodo.web.recon_runs import project_recon_runs
@@ -235,8 +236,7 @@ def project_now_counters(project_path: str | Path, now: datetime | float) -> dic
 
 def _plan_waves(plan: Path) -> list[Any]:
     try:
-        import yaml
-        data = yaml.safe_load((plan / "plan.yml").read_text(encoding="utf-8")) or {}
+        data = read_plan_yaml(plan / "plan.yml") or {}
         waves = data.get("waves", [])
         return waves if isinstance(waves, list) else []
     except (OSError, ValueError, TypeError):

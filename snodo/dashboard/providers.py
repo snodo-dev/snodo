@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from snodo.compiler.models import Protocol, Mode
 from snodo.infrastructure.audit import AuditLog, AuditEvent, AuditError
+from snodo.infrastructure.plan_yaml import read_plan_yaml
 from snodo.infrastructure.state import read_state
 
 from snodo.dashboard.liveness import (
@@ -557,7 +558,6 @@ class DashboardDataProvider:
         for t in self.get_tasks(""):
             statuses_by_plan.setdefault(t["plan_name"], {})[t["task_id"]] = t["status"]
 
-        import yaml
         plans: List[Dict[str, Any]] = []
         try:
             for plan_path in sorted(plans_dir.iterdir()):
@@ -568,8 +568,7 @@ class DashboardDataProvider:
                 plan_file = plan_path / "plan.yml"
                 if plan_file.exists():
                     try:
-                        with open(plan_file) as f:
-                            data = yaml.safe_load(f) or {}
+                        data = read_plan_yaml(plan_file) or {}
                         intent = str(data.get("intent") or "")
                         for w in data.get("waves") or []:
                             waves.append({
