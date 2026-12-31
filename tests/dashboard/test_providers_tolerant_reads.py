@@ -26,7 +26,8 @@ def test_invalid_middle_job_does_not_hide_other_jobs(tmp_path):
     assert jobs == [
         {"job_id": name, "task_ref": f"plan:{name}", "status": "done",
          "duration": 2, "created_at": created, "started_at": 1,
-         "completed_at": 3, "exit_code": 0}
+         "completed_at": 3, "exit_code": 0, "job_type": "task",
+         "plan": "", "queues": None, "halt_type": None}
         for name, created in [("last", 1), ("first", 2)]
     ]
 
