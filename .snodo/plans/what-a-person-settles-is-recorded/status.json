@@ -1,0 +1,13 @@
+{
+  "tasks": {
+    "1.1_authorize_records_what_it_settles": "completed",
+    "1.2_a_finished_request_is_recorded": "completed",
+    "1.3_a_proposal_is_recorded": "completed",
+    "1.4_a_request_can_be_ended_from_a_later_session": "completed"
+  },
+  "integration": {
+    "branch": "plan/what-a-person-settles-is-recorded/integration",
+    "base_sha": "50b44f9d9f94f8f68922c421f5409e0a7dafe089",
+    "base_branch": "main"
+  }
+}

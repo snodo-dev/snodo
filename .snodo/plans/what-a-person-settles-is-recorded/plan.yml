@@ -1,0 +1,15 @@
+name: what-a-person-settles-is-recorded
+intent: When a person signs, rejects or finishes something, the record says so, and every screen and the cloud can take the request away.
+intent_ref: int_71661c
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_authorize_records_what_it_settles
+  - 1.2_a_finished_request_is_recorded
+  - 1.3_a_proposal_is_recorded
+  - 1.4_a_request_can_be_ended_from_a_later_session
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_changelog
