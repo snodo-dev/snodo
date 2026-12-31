@@ -11,6 +11,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- An orchestrator can now ask the person for something: requests are kept with its session, two MCP tools (`ask_operator` and `end_operator_request`) ask and close them, and `snodo requests` lists and ends them. Fixes #2634, #2635, #2636.
+- The terminal dashboard and the Now page now show open requests from orchestrators, with who asks, the project, the text, how long it has been open, and the command to answer it. Fixes #2637, #2638, #2639.
 - A change to a saved decision now says which entries were removed, in a new optional `removed` field that names only the entries that left. Fixes #2627, #2631.
 
 ### Changed
