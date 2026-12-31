@@ -138,7 +138,7 @@ _EVENT_DATA_KEYS: dict[str, tuple[str, ...]] = {
     "post_validate_bypassed": ("mode", "reason", "task_ref"),
     "session_started": ("session_id", "mode", "project_root"),
     "session_task_changed": ("old_task", "new_task"),
-    "session_decision_updated": ("key", "value"),
+    "session_decision_updated": ("key", "value", "removed"),
     "recovery_resolved": ("depth", "attempts_used"),
     "recovery_internal_error": ("depth", "error"),
     "execution_failed": ("error", "task_ref"),

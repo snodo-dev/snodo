@@ -174,6 +174,16 @@ def changed_entries(value: dict, previous: Any) -> dict:
     }
 
 
+def removed_entries(value: dict, previous: Any) -> list:
+    """Return sorted names of map entries present in *previous* but absent from *value*."""
+    if not isinstance(previous, dict):
+        return []
+    return sorted(
+        (_safe_value(task_ref) for task_ref in previous if task_ref not in value),
+        key=str,
+    )
+
+
 def audited_decision_update(
     key: str,
     value: Any,
