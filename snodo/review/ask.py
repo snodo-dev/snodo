@@ -28,6 +28,12 @@ MAX_REVIEW_MODELS = 3
 REVIEW_MAX_TOOL_TURNS = REVIEW_MAX_STEPS
 DEFAULT_AGENT_LABEL = "review"
 REDACTED = "[redacted]"
+ASKED_FORM_REASON = "did not answer in the asked form"
+_STEP_LIMIT_MARKERS = (
+    "returned tool calls instead of an answer after",
+    "run ended with empty_final:",
+    "run ended with truncated:tool_calls",
+)
 
 _ENV_SECRET_NAME = re.compile(
     r"(?i)(?:key|token|secret|password|passwd|credential|auth|bearer|pat|private)"
@@ -423,11 +429,24 @@ def _usage_totals(usage: Any) -> tuple[int, int, float | None]:
     return total_input, total_output, total_cost
 
 
+def _used_up_steps(raw_error: Any, raw: Any) -> bool:
+    lowered = str(raw_error or "").lower()
+    if any(marker in lowered for marker in _STEP_LIMIT_MARKERS):
+        return True
+    trace = _read_field(raw, "trace")
+    if isinstance(trace, Mapping):
+        ended = str(trace.get("ended") or "").lower()
+        if ended.startswith("empty_final:") or ended == "truncated:tool_calls":
+            return True
+    return False
+
+
 def _model_answer(
     model: str,
     raw: Any,
     started: float,
     secrets: Sequence[str],
+    turns: int = REVIEW_MAX_TOOL_TURNS,
 ) -> ModelAnswer:
     elapsed = max(0.0, time.monotonic() - started)
     if isinstance(raw, str):
@@ -470,10 +489,13 @@ def _model_answer(
                 cost_usd = _as_cost(_read_field(raw, "cost_usd", "cost"))
 
     if raw_error:
-        error = _short_reason(raw_error, secrets)
-        lowered = error.lower()
-        if ("timeout" in lowered or "deadline" in lowered) and "timed out" not in lowered:
-            error = "timed out: " + error
+        if _used_up_steps(raw_error, raw):
+            error = f"gave no answer within {turns} steps"
+        else:
+            error = _short_reason(raw_error, secrets)
+            lowered = error.lower()
+            if ("timeout" in lowered or "deadline" in lowered) and "timed out" not in lowered:
+                error = "timed out: " + error
         answer = Answer([], readable=False, text=_redact_text(text or "", secrets))
         return ModelAnswer(
             model=_redact_text(model, secrets),
@@ -499,6 +521,13 @@ def _model_answer(
 
     redacted = _redact_text(raw_text, secrets)
     parsed = _redact_answer(parse_answer(redacted), secrets)
+    if not parsed.readable and parsed.reason == "answer could not be read":
+        parsed = Answer(
+            parsed,
+            readable=False,
+            text=parsed.text,
+            reason=ASKED_FORM_REASON,
+        )
     return ModelAnswer(
         model=_redact_text(model, secrets),
         answer=parsed,
@@ -576,7 +605,7 @@ def ask_models(
                 turns,
                 tokens,
             )
-            slots[index] = _model_answer(model, raw, started, secrets)
+            slots[index] = _model_answer(model, raw, started, secrets, turns)
         except TimeoutError:
             slots[index] = ModelAnswer(
                 model=_redact_text(model, secrets),

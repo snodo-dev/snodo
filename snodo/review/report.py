@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
 from snodo.review.findings import Finding, parse_answer
+from snodo.review.question import REVIEW_MAX_STEPS
 
 MAX_COMMENT_CHARS = 65_536
 SCHEMA = "snodo.review.v1"
@@ -532,6 +533,18 @@ _FAILURE_CLAUSES: tuple[tuple[tuple[str, ...], str], ...] = (
 )
 
 
+_STEPS_IN_REASON = re.compile(r"gave no answer within \d+ steps")
+_STEP_LIMIT_MARKERS = (
+    "returned tool calls instead of an answer after",
+    "run ended with empty_final:",
+    "run ended with truncated:tool_calls",
+)
+_ASKED_FORM_MARKERS = (
+    "did not answer in the asked form",
+    "answer could not be read",
+)
+
+
 def _failure_clause(reason: Any) -> str:
     text = "" if reason is None else str(reason).lower()
     for markers, clause in _FAILURE_CLAUSES:
@@ -544,6 +557,14 @@ def failure_sentence(model: Any, reason: Any) -> str:
     """Return one short plain sentence saying why a model could not answer."""
     name = _clean(model)
     subject = f"The model {name}" if name else "A model"
+    text = "" if reason is None else str(reason).lower()
+    steps = _STEPS_IN_REASON.search(text)
+    if steps:
+        return f"{subject} {steps.group(0)}."
+    if any(marker in text for marker in _STEP_LIMIT_MARKERS):
+        return f"{subject} gave no answer within {REVIEW_MAX_STEPS} steps."
+    if any(marker in text for marker in _ASKED_FORM_MARKERS):
+        return f"{subject} did not answer in the asked form."
     return f"{subject} could not answer because {_failure_clause(reason)}."
 
 
@@ -582,6 +603,10 @@ def _summary(
     parts = [_sentence(lead)]
     for answer in failed:
         parts.append(failure_sentence(answer.model, answer.why))
+    for answer in unreadable:
+        parts.append(
+            failure_sentence(answer.model, "did not answer in the asked form")
+        )
     return " ".join(parts)
 
 
