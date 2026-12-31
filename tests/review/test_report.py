@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import json
+import pytest
 from types import SimpleNamespace
 
 from snodo.review.agreement import Agreement, FindingGroup, ModelFinding
@@ -11,9 +11,7 @@ from snodo.review.findings import Answer, Finding
 from snodo.review.report import (
     ADVICE_NOTE,
     MAX_COMMENT_CHARS,
-    Report,
     build_report,
-    render_json,
     render_report,
 )
 
@@ -54,12 +52,10 @@ def test_two_of_three_models_agree_and_the_other_wording_can_be_opened():
         models=("model-a", "model-b", "model-c"),
     )
 
-    report = build_report(answers, agreement)
+    data = build_report(answers, agreement)
     text = render_report(answers, agreement)
 
-    assert isinstance(report, Report)
     assert text.startswith("2 findings from 3 models.")
-    assert str(text) == report.markdown
     assert "found by 2 of 3" in text
     assert "model-a" in text and "model-b" in text
     assert first.wrong in text
@@ -70,7 +66,6 @@ def test_two_of_three_models_agree_and_the_other_wording_can_be_opened():
     assert ADVICE_NOTE in text
     assert "advice" in text and "does not block" in text
 
-    data = report.to_dict()
     assert data["schema"] == "snodo.review.v1"
     assert data["finding_count"] == 2
     assert data["groups"][0]["models"] == ["model-a", "model-b"]
@@ -80,6 +75,8 @@ def test_two_of_three_models_agree_and_the_other_wording_can_be_opened():
     assert data["groups"][0]["others"][0]["model"] == "model-b"
     assert data["groups"][0]["others"][0]["wrong"] == second.wrong
     assert data["advisory"] is True and data["blocks"] is False
+    for duplicate in ("missing_findings", "truncated", "advice"):
+        assert duplicate not in data
 
 
 def test_nothing_found_says_so_and_how_many_models_looked():
@@ -96,7 +93,43 @@ def test_nothing_found_says_so_and_how_many_models_looked():
     assert ADVICE_NOTE in text
     assert data["finding_count"] == 0
     assert data["groups"] == []
+    assert data["answered_models"] == ["one", "two", "three"]
     assert "Time:" in text and "Tokens:" in text
+
+
+def test_no_answer_could_be_read_is_not_reported_as_no_findings():
+    answers = AskResult((_answer("unclear", readable=False, text="not an answer"),))
+    agreement = _agreement(models=("unclear",))
+
+    text = render_report(answers, agreement)
+    data = build_report(answers, agreement)
+
+    assert text.startswith("No answer could be read from 1 model: unclear.")
+    assert "No findings" not in text
+    assert "found by" not in text
+    assert ADVICE_NOTE in text
+    assert data["answered_models"] == []
+    assert data["unreadable"] == [{"model": "unclear", "reason": "answer could not be read"}]
+
+
+def test_an_answer_that_could_not_be_read_is_reported_too():
+    broken = '{"findings": [{"file": "snodo/a.py", '
+    answers = AskResult(
+        (
+            _answer("good", text="No findings."),
+            _answer("unclear", readable=False, text=broken),
+        )
+    )
+    agreement = _agreement(models=("good", "unclear"))
+
+    text = render_report(answers, agreement)
+    data = build_report(answers, agreement)
+
+    assert text.startswith("No findings from 1 model.")
+    assert "from 2 models" not in text
+    assert "1 answer could not be read: unclear" in text
+    assert data["answered_models"] == ["good"]
+    assert data["unreadable"][0]["model"] == "unclear"
 
 
 def test_one_model_that_failed_is_named_with_its_reason():
@@ -116,29 +149,71 @@ def test_one_model_that_failed_is_named_with_its_reason():
     text = render_report(answers, agreement)
     data = build_report(answers, agreement)
 
-    assert text.startswith("1 finding from 2 of 3 models")
-    assert "broken could not answer: provider returned an error" in text
-    assert "found by 2 of 3" in text
+    assert text.startswith("1 finding from 2 of 3 models.")
+    assert "The model broken could not answer because the model returned an error." in text
+    assert "found by 2 of 2" in text
+    assert "found by 2 of 3" not in text
     assert data["failed"] == [{"model": "broken", "reason": "provider returned an error"}]
     assert data["answered_models"] == ["one", "three"]
+    assert data["groups"][0]["of_models"] == 2
 
 
-def test_an_answer_that_could_not_be_read_is_reported_too():
-    broken = '{"findings": [{"file": "snodo/a.py", '
+@pytest.mark.parametrize(
+    ("error", "sentence"),
+    [
+        (
+            "all models failed; tried openai/broken (litellm.ServiceUnavailableError: ServiceUnavailableError: OpenAIException - overloaded)",
+            "The model openai/broken could not answer because the provider is overloaded.",
+        ),
+        (
+            "litellm.AuthenticationError: Incorrect API key provided",
+            "The model openai/broken could not answer because the key was refused.",
+        ),
+        (
+            "litellm.NotFoundError: The model does not exist",
+            "The model openai/broken could not answer because the model does not exist.",
+        ),
+        (
+            "timed out after 60 seconds",
+            "The model openai/broken could not answer because the time ran out.",
+        ),
+    ],
+)
+def test_a_failure_is_one_short_sentence_and_the_full_error_is_in_json(error, sentence):
     answers = AskResult(
         (
-            _answer("good", text="No findings."),
-            _answer("unclear", readable=False, text=broken),
+            _answer("one", text="No findings."),
+            _answer("openai/broken", error=error, readable=False),
         )
     )
-    agreement = _agreement(models=("good", "unclear"))
+    agreement = _agreement(models=("one", "openai/broken"))
 
     text = render_report(answers, agreement)
     data = build_report(answers, agreement)
 
-    assert text.startswith("No findings from 2 models.")
-    assert "1 answer could not be read: unclear" in text
-    assert data["unreadable"][0]["model"] == "unclear"
+    assert sentence in text
+    assert error not in text
+    assert data["failed"] == [{"model": "openai/broken", "reason": error}]
+
+
+def test_a_comparison_sentence_begins_with_a_capital_letter():
+    finding = _finding()
+    answers = AskResult((_answer("model-a", [finding]), _answer("model-b", [finding])))
+    agreement = Agreement(
+        groups=(FindingGroup(entries=(ModelFinding("model-a", finding), ModelFinding("model-b", finding))),),
+        compared=False,
+        called=True,
+        reason="the findings could not be compared: the answer had no readable numbers",
+        models=("model-a", "model-b"),
+        finding_count=1,
+    )
+
+    text = render_report(answers, agreement)
+    data = build_report(answers, agreement)
+
+    assert "The findings could not be compared: the answer had no readable numbers." in text
+    assert "the findings could not be compared" not in text
+    assert data["comparison"]["compared"] is False
 
 
 def test_model_text_cannot_break_layout_call_people_or_add_html():
@@ -177,15 +252,18 @@ def test_more_findings_than_fit_are_left_out_from_the_end_with_a_sentence():
     answers = AskResult((_answer("model-a", [group[0][1] for group in groups]),))
     agreement = _agreement(*groups, models=("model-a",))
 
-    report = build_report(answers, agreement)
-    text = report.markdown
+    text = render_report(answers, agreement)
+    data = build_report(answers, agreement)
 
     assert len(text) <= MAX_COMMENT_CHARS
     assert "missing because the report is too long" in text
     assert "left out from the end" in text
-    assert report["missing_finding_count"] > 0
-    assert report["shown_finding_count"] + report["missing_finding_count"] == 300
-    assert len(report["groups"]) == 300
+    assert data["missing_finding_count"] > 0
+    assert "missing_findings" not in data
+    assert data["shown_finding_count"] + data["missing_finding_count"] == 300
+    assert data["report_truncated"] is True
+    assert "truncated" not in data
+    assert len(data["groups"]) == 300
     assert "snodo/file_0.py:1" in text
     assert "snodo/file_299.py:300" not in text
     assert "Time:" in text and "Tokens:" in text
@@ -218,7 +296,7 @@ def test_omitted_files_and_json_data_are_shown_in_the_footer():
     question = SimpleNamespace(omitted_files=("snodo/big_file.py", "docs/big.md"), truncated=True)
 
     text = render_report(answers, agreement, question=question)
-    payload = json.loads(render_json(answers, agreement, question=question))
+    payload = build_report(answers, agreement, question=question)
 
     assert "not shown to the models" in text
     assert "snodo/big_file.py" in text and "docs/big.md" in text
@@ -258,8 +336,8 @@ def test_comparison_tokens_time_and_cost_are_part_of_the_report_numbers():
         cost_usd=0.003,
     )
 
-    report = build_report(answers, agreement)
-    data = report.to_dict()
+    data = build_report(answers, agreement)
+    text = render_report(answers, agreement)
 
     assert data["input_tokens"] == 220
     assert data["output_tokens"] == 80
@@ -270,5 +348,5 @@ def test_comparison_tokens_time_and_cost_are_part_of_the_report_numbers():
     assert data["comparison"]["seconds"] == 0.5
     assert data["comparison"]["cost_usd"] == 0.003
     assert data["cost_usd"] == 0.003
-    assert "Tokens: 300 (220 in, 80 out)" in report.markdown
-    assert "Time: 2.5s (model time 3.5s)" in report.markdown
+    assert "Tokens: 300 (220 in, 80 out)" in text
+    assert "Time: 2.5s (model time 3.5s)" in text

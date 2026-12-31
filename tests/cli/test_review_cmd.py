@@ -204,9 +204,23 @@ def test_no_change_exits_four(tmp_path, monkeypatch, key, models, capsys):
     assert review_cmd.review_command(_args()) == 4
 
     err = capsys.readouterr().err
-    assert "no changes" in err.lower()
-    assert "--base" in err and "--head" in err
+    assert "current branch adds nothing to the default branch main" in err
+    assert "--base" in err and "--head" in err and "--pr" in err
     assert models.queries == []
+
+
+def test_no_change_message_is_the_json_error(tmp_path, monkeypatch, key, models, capsys):
+    root, _base, _head = _repository(tmp_path)
+    _git(root, "checkout", "-q", "main")
+    monkeypatch.chdir(root)
+
+    assert review_cmd.review_command(_args(json=True)) == 4
+
+    data = json.loads(capsys.readouterr().out)
+    assert data["schema"] == "snodo.review.v1"
+    assert data["ok"] is False
+    assert "current branch adds nothing to the default branch main" in data["error"]
+    assert "--base" in data["error"] and "--head" in data["error"]
 
 
 def test_output_writes_the_markdown_report(tmp_path, monkeypatch, key, models, capsys):
@@ -233,15 +247,15 @@ def test_json_has_the_review_schema_and_fields(
 
     data = json.loads(capsys.readouterr().out)
     assert data["schema"] == "snodo.review.v1"
-    for field in (
-        "summary", "advisory", "blocks", "advice", "finding_count",
-        "shown_finding_count", "missing_finding_count", "missing_findings",
+    expected_fields = {
+        "schema", "summary", "advisory", "blocks", "finding_count",
+        "shown_finding_count", "missing_finding_count",
         "models", "answered_models", "failed", "unreadable", "groups",
         "seconds", "model_seconds", "input_tokens", "output_tokens", "tokens",
         "cost_usd", "cost_reported", "omitted_files", "diff_truncated",
-        "truncated", "report_truncated", "comparison",
-    ):
-        assert field in data, field
+        "report_truncated", "comparison",
+    }
+    assert set(data) == expected_fields
     assert data["advisory"] is True
     assert data["blocks"] is False
     assert data["finding_count"] == 1
