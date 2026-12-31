@@ -884,7 +884,9 @@ class TestPostExecuteToolLoop:
         response.choices[0].message.tool_calls = [call]
         completion.return_value = response
         validator = LLMValidator(self._make_post_validator(security_validator), completion)
-        context = self._make_post_context(completion, MagicMock(), MagicMock())
+        workspace = MagicMock()
+        workspace.list_files.return_value = []
+        context = self._make_post_context(completion, workspace, MagicMock())
         context.decision_shortlist_path = "docs/decisions"
         context.decision_shortlist_limit = 3
 
@@ -894,7 +896,7 @@ class TestPostExecuteToolLoop:
         assert "## Suggested Decision Records" in first_message
         assert "docs/decisions/ADR-1.md" in first_message
         assert "Use short-lived sessions." in first_message
-        assert "full set" in first_message
+        assert "full set" not in first_message
         assert any("preloaded decision record docs/decisions/ADR-1.md" in item for item in result.examined)
         rank.assert_called_once_with(context.task.spec, context.workspace_mcp, "docs/decisions")
 
@@ -930,13 +932,14 @@ class TestPostExecuteToolLoop:
         validator = LLMValidator(self._make_post_validator(security_validator), completion)
         workspace = MagicMock()
         workspace.project_root = str(tmp_path)
+        workspace.list_files.return_value = []
         context = self._make_post_context(completion, workspace, MagicMock())
         context.decision_shortlist_path = "docs/decisions"
         context.decision_shortlist_limit = 3
 
         result = validator.evaluate(context)
 
-        expected = [build_shortlist_entry("docs/decisions", 3, records)]
+        expected = [build_shortlist_entry("docs/decisions", 3, records, [])]
         expected.extend(build_observation(tool, args, outputs[(tool, args.get("path", args.get("directory", ".")))], tmp_path)
                         for tool, args in [("read_file", {"path": "a.py"}), ("read_file", {"path": "b.py"}), ("list_files", {"directory": "."})])
         assert result.read_set == expected

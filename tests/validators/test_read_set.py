@@ -81,3 +81,66 @@ def test_shortlist_digest_tracks_edits_and_additions(tmp_path):
     (adr / "two.md").write_text("# Alpha Two\n\n## Status\nAccepted\n\n## Decision\nalpha second", encoding="utf-8")
     added = decision_shortlist.rank_decision_records("alpha", workspace, "adr")
     assert build_shortlist_entry("adr", 8, edited) != build_shortlist_entry("adr", 8, added)
+
+
+def _decision_entry(workspace, spec="alpha", directory="adr", limit=8):
+    ranked = decision_shortlist.rank_decision_records(spec, workspace, directory)[:limit]
+    records = decision_shortlist.decision_record_titles(workspace, directory)
+    return build_shortlist_entry(directory, limit, ranked, records)
+
+
+def test_decision_titles_replay_tracks_status_outside_shortlist_and_new_records(tmp_path):
+    root, workspace = setup_workspace(tmp_path)
+    adr = root / "adr"
+    adr.mkdir()
+    short = adr / "short.md"
+    short.write_text(
+        "# Alpha\n\n## Status\nAccepted\n\n## Decision\nalpha approach",
+        encoding="utf-8",
+    )
+    other = adr / "other.md"
+    original_other = "# Beta\n\n## Status\nAccepted\n\n## Decision\nunrelated"
+    other.write_text(original_other, encoding="utf-8")
+
+    entry = _decision_entry(workspace)
+    ranked = decision_shortlist.rank_decision_records("alpha", workspace, "adr")
+    assert [item["path"] for item in ranked] == ["adr/short.md"]
+    assert replay_read_set([entry], workspace, Git(), "alpha")
+
+    other.write_text(
+        "# Beta\n\n## Status\nSuperseded\n\n## Decision\nunrelated",
+        encoding="utf-8",
+    )
+    assert not replay_read_set([entry], workspace, Git(), "alpha")
+
+    other.write_text(original_other, encoding="utf-8")
+    restored = _decision_entry(workspace)
+    assert replay_read_set([restored], workspace, Git(), "alpha")
+
+    (adr / "new.md").write_text(
+        "# Gamma\n\n## Status\nAccepted\n\n## Decision\nunrelated new record",
+        encoding="utf-8",
+    )
+    assert not replay_read_set([restored], workspace, Git(), "alpha")
+
+
+def test_decision_titles_replay_tracks_changed_title_outside_shortlist(tmp_path):
+    root, workspace = setup_workspace(tmp_path)
+    adr = root / "adr"
+    adr.mkdir()
+    (adr / "short.md").write_text(
+        "# Alpha\n\n## Status\nAccepted\n\n## Decision\nalpha approach",
+        encoding="utf-8",
+    )
+    other = adr / "other.md"
+    other.write_text(
+        "# Beta\n\n## Status\nAccepted\n\n## Decision\nunrelated",
+        encoding="utf-8",
+    )
+    entry = _decision_entry(workspace)
+    assert replay_read_set([entry], workspace, Git(), "alpha")
+    other.write_text(
+        "# Gamma Storage\n\n## Status\nAccepted\n\n## Decision\nunrelated",
+        encoding="utf-8",
+    )
+    assert not replay_read_set([entry], workspace, Git(), "alpha")

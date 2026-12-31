@@ -2,7 +2,7 @@
 
 import re
 import sqlite3
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 _MAX_RECORDS = 1_000
 _MAX_RECORD_SIZE = 10_000
@@ -10,15 +10,22 @@ _MAX_RESULTS = 8
 _MAX_TOP_EXCERPT_CHARS = 1_200
 _MAX_EXCERPT_CHARS = 500
 _MAX_TOTAL_CHARS = 8_000
+_MAX_TITLE_RECORDS = 300
 _TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
 _DECISION_RE = re.compile(r"^#{1,6}\s+Decision\s*$", re.IGNORECASE | re.MULTILINE)
 _HEADING_RE = re.compile(r"^#{1,6}\s+", re.MULTILINE)
+_TITLE_RE = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$", re.MULTILINE)
+_STATUS_HEADING_RE = re.compile(r"^##\s+Status\s*\n+([^\n]+)", re.IGNORECASE | re.MULTILINE)
+_STATUS_LINE_RES = (
+    re.compile(r"^\s*(?:[-*]\s*)?\*\*Status:?\*\*:?\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE),
+    re.compile(r"^\s*(?:[-*]\s*)?Status:\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE),
+)
 
 
-def _record_paths(workspace: Any, directory: str) -> List[str]:
+def _record_paths(workspace: Any, directory: str, limit: Optional[int] = _MAX_RECORDS) -> List[str]:
     found: List[str] = []
     pending = [directory]
-    while pending and len(found) < _MAX_RECORDS:
+    while pending and (limit is None or len(found) < limit):
         current = pending.pop()
         for name in sorted(workspace.list_files(current), reverse=True):
             path = f"{current.rstrip('/')}/{name}" if current != "." else name
@@ -26,7 +33,7 @@ def _record_paths(workspace: Any, directory: str) -> List[str]:
                 continue
             if name.lower().endswith(".md"):
                 found.append(path)
-                if len(found) >= _MAX_RECORDS:
+                if limit is not None and len(found) >= limit:
                     break
             else:
                 try:
@@ -38,10 +45,16 @@ def _record_paths(workspace: Any, directory: str) -> List[str]:
 
 
 def _sections(text: str):
-    title_match = _HEADING_RE.search(text)
-    title = title_match.group(0).lstrip("# ").strip() if title_match else ""
-    status_match = re.search(r"^##\s+Status\s*\n+([^\n]+)", text, re.IGNORECASE | re.MULTILINE)
+    title_match = _TITLE_RE.search(text)
+    title = title_match.group(1).strip() if title_match else ""
+    status_match = _STATUS_HEADING_RE.search(text)
     status = status_match.group(1).strip() if status_match else ""
+    if not status:
+        for pattern in _STATUS_LINE_RES:
+            match = pattern.search(text)
+            if match:
+                status = match.group(1).strip()
+                break
     decision_match = _DECISION_RE.search(text)
     excerpt = ""
     if decision_match:
@@ -49,6 +62,63 @@ def _sections(text: str):
         next_heading = _HEADING_RE.search(text, start)
         excerpt = text[start:next_heading.start() if next_heading else len(text)].strip()
     return title, status, excerpt
+
+
+def decision_record_titles(workspace: Any, directory: str) -> List[Dict[str, str]]:
+    """Return path, title and status for every decision record in *directory*."""
+    records: List[Dict[str, str]] = []
+    for path in _record_paths(workspace, directory, limit=None):
+        text = workspace.read_file(path)[:_MAX_RECORD_SIZE]
+        title, status, _ = _sections(text)
+        records.append({"path": path, "title": title, "status": status})
+    return records
+
+
+def _render_section(
+    shortlist: List[Dict[str, str]], others: List[Dict[str, str]],
+    total: int, missing: int,
+) -> str:
+    lines = [
+        "\n## Suggested Decision Records\n",
+        "Judge from the short list below and the titles of the other records. "
+        "Open a record when its title concerns the ticket; leave the others closed.\n",
+    ]
+    for record in shortlist:
+        lines.append(
+            f"- {record.get('path', '')} — {record.get('title', '')} "
+            f"(status: {record.get('status', '')})\n"
+            f"  Decision: {record.get('excerpt', '')}\n"
+        )
+    if missing:
+        lines.append(
+            f"\n### Other Decision Records ({len(others)} of {total} shown; "
+            f"{missing} missing — use list_files or summarize_directory to see them)\n"
+        )
+    else:
+        lines.append("\n### Other Decision Records (complete)\n")
+    for record in others:
+        lines.append(
+            f"- {record.get('path', '')} — {record.get('title', '')} "
+            f"(status: {record.get('status', '')})\n"
+        )
+    return "".join(lines)
+
+
+def decision_records_section(
+    spec_text: str, workspace: Any, directory: str, limit: int,
+) -> tuple[str, List[Dict[str, str]], List[Dict[str, str]]]:
+    """Return (prompt section, shortlist, all record titles) for a judge."""
+    shortlist = rank_decision_records(spec_text, workspace, directory)[:limit]
+    if not shortlist:
+        return "", [], []
+    records = decision_record_titles(workspace, directory)
+    shortlisted = {item.get("path", "") for item in shortlist}
+    other_records = [item for item in records if item["path"] not in shortlisted]
+    room = max(0, _MAX_TITLE_RECORDS - len(shortlist))
+    listed = other_records[:room]
+    missing = len(other_records) - len(listed)
+    total = len(shortlist) + len(other_records)
+    return _render_section(shortlist, listed, total, missing), shortlist, records
 
 
 def rank_decision_records(spec_text: str, workspace: Any, directory: str) -> List[Dict[str, str]]:

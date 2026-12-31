@@ -524,30 +524,22 @@ class LLMValidator(ValidatorBase):
         # judge may still call it — e.g. against another ref — but it never
         # has to, because the change is already in the prompt.
         change = ensure_change_context(context)
-        shortlist = []
+        shortlist, decision_records, decision_section = [], [], ""
         directory = getattr(context, "decision_shortlist_path", None)
         limit = getattr(context, "decision_shortlist_limit", None)
-        if directory and limit and workspace is not None:
-            try:
-                from snodo.validators.decision_shortlist import rank_decision_records
-
-                shortlist = rank_decision_records(context.task.spec, workspace, directory)[:limit]
-            except Exception:
-                _logger.debug("Decision shortlist ranking failed", exc_info=True)
-                shortlist = []
         system_prompt = self._build_tool_loop_prompt(
             context, active_names, total_turns=tool_turns,
         )
-        if shortlist:
-            section = ["\n## Suggested Decision Records\n",
-                       "Suggestions ranked against the task; check them against the full set.\n"]
-            for record in shortlist:
-                section.append(
-                    f"- {record.get('path', '')} — {record.get('title', '')} "
-                    f"(status: {record.get('status', '')})\n"
-                    f"  Decision: {record.get('excerpt', '')}\n"
+        if directory and limit and workspace is not None:
+            try:
+                from snodo.validators.decision_shortlist import decision_records_section
+
+                decision_section, shortlist, decision_records = decision_records_section(
+                    context.task.spec, workspace, directory, limit
                 )
-            system_prompt += "".join(section)
+            except Exception:
+                _logger.debug("Decision shortlist ranking failed", exc_info=True)
+        system_prompt += decision_section
         # Append outside the overridable prompt builder so acceptance and any
         # other submit_verdict judge receive the same binding in both phases.
         system_prompt += verdict_subject.subject_instruction(context.task.id)
@@ -579,7 +571,7 @@ class LLMValidator(ValidatorBase):
 
         read_set_entries: List[Optional[Dict[str, Any]]] = [] if workspace is not None else [None]
         try:
-            read_set_entries.extend([validator_read_set.build_shortlist_entry(directory, limit, shortlist)] if shortlist and directory and limit and workspace is not None else [])
+            read_set_entries.extend([validator_read_set.build_shortlist_entry(directory, limit, shortlist, decision_records)] if shortlist and directory and limit and workspace is not None else [])
         except Exception:
             read_set_entries.append(None)
 

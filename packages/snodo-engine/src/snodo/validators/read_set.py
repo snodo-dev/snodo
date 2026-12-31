@@ -53,10 +53,16 @@ def build_observation(tool: str, arguments: Mapping[str, Any], result: Any,
         return None
 
 
-def build_shortlist_entry(directory: str, limit: int, shortlist: list[Mapping[str, str]]) -> dict[str, Any]:
-    """Build a stable digest entry for rendered ranked decision records."""
+def build_shortlist_entry(
+    directory: str, limit: int, shortlist: list[Mapping[str, str]],
+    records: list[Mapping[str, str]] | None = None,
+) -> dict[str, Any]:
+    """Build a stable digest entry for rendered decision records and titles."""
     rendered = [{key: item.get(key, "") for key in ("path", "title", "status", "excerpt")} for item in shortlist]
-    payload = json.dumps(rendered, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    titles = None if records is None else [
+        {key: item.get(key, "") for key in ("path", "title", "status")} for item in records
+    ]
+    payload = json.dumps({"shortlist": rendered, "records": titles}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return {"kind": "shortlist", "directory": directory, "limit": limit, "sha256": hashlib.sha256(payload.encode()).hexdigest()}
 
 
@@ -72,7 +78,8 @@ def replay_read_set(entries: list[Mapping[str, Any]], workspace: Any, git: Any,
             if entry.get("kind") == "shortlist":
                 directory, limit = entry["directory"], entry["limit"]
                 ranked = decision_shortlist.rank_decision_records(task_spec_text, workspace, directory)[:limit]
-                if build_shortlist_entry(directory, limit, ranked) != dict(entry):
+                records = decision_shortlist.decision_record_titles(workspace, directory)
+                if build_shortlist_entry(directory, limit, ranked, records) != dict(entry):
                     return False
                 continue
             tool = entry.get("tool")
