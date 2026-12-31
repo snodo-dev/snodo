@@ -12,7 +12,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ### Added
 
 - A running review is now visible next to the recons on the Now page and in the recons table of the terminal dashboard, with what is compared, the models asked, their steps and answers, and how long it has run. `snodo review` keeps one record of each review in the `reviews` folder of the snodo home (`~/.snodo/reviews`, or `$SNODO_HOME/reviews` when `SNODO_HOME` is set). Fixes #2640, #2641, #2642, #2643, #2644.
-- An orchestrator can now ask the person for something: requests are kept with its session, two MCP tools (`ask_operator` and `end_operator_request`) ask and close them, and `snodo requests` lists and ends them. Fixes #2634, #2635, #2636.
+- An orchestrator can now ask the person for something: requests are kept with its session, two MCP tools (`ask_operator` and `end_operator_request`) ask and close them, and `snodo requests` lists and ends them. Fixes #2634, #2635, #2636. The command of a request must now be one simple `snodo` command, with no second command, variable, substituted output or redirected file. Fixes #2645, #2646.
 - The terminal dashboard and the Now page now show open requests from orchestrators, with who asks, the project, the text, how long it has been open, and the command to answer it. Fixes #2637, #2638, #2639.
 - A change to a saved decision now says which entries were removed, in a new optional `removed` field that names only the entries that left. Fixes #2627, #2631.
 
