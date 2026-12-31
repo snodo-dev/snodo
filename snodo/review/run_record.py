@@ -115,7 +115,7 @@ class ReviewRunRecord:
         self._answered: dict[str, bool] = {model: False for model in self._models}
         self._extra: list[str] = []
         self._last_write: float | None = None
-        self._pending: list[dict[str, Any]] | None = None
+        self._pending: list[review_runs.ModelRecord] | None = None
         self._dirty = False
         self._timer: threading.Timer | None = None
 
@@ -153,7 +153,7 @@ class ReviewRunRecord:
             if model not in self._models:
                 self._extra.append(model)
 
-    def _model_rows(self) -> list[dict[str, Any]]:
+    def _model_rows(self) -> list[review_runs.ModelRecord]:
         order = list(self._models) + [name for name in self._extra if name not in self._models]
         return [
             {
@@ -199,7 +199,7 @@ class ReviewRunRecord:
             except Exception:  # noqa: BLE001, S110 - a record never stops a review
                 pass
 
-    def _write_update_locked(self, rows: list[dict[str, Any]]) -> None:
+    def _write_update_locked(self, rows: list[review_runs.ModelRecord]) -> None:
         if not self._record_id:
             return
         try:
@@ -207,7 +207,7 @@ class ReviewRunRecord:
         except Exception:  # noqa: BLE001, S110 - a record never stops a review
             pass
 
-    def _schedule(self, rows: list[dict[str, Any]]) -> None:
+    def _schedule(self, rows: list[review_runs.ModelRecord]) -> None:
         with self._lock:
             if self._closed or not self._record_id:
                 return
@@ -241,7 +241,7 @@ class ReviewRunRecord:
             self._pending = None
             self._dirty = False
 
-    def _final_rows_locked(self, result: Any) -> list[dict[str, Any]]:
+    def _final_rows_locked(self, result: Any) -> list[review_runs.ModelRecord]:
         order = list(self._models) + [name for name in self._extra if name not in self._models]
         answers: dict[str, Any] = {}
         for answer in _answers(result):
@@ -252,7 +252,7 @@ class ReviewRunRecord:
             if name not in order:
                 order.append(name)
                 self._ensure_model(name)
-        rows: list[dict[str, Any]] = []
+        rows: list[review_runs.ModelRecord] = []
         for model in order:
             answer = answers.get(model)
             steps = int(self._steps.get(model, 0))

@@ -175,22 +175,20 @@ def _now_timestamp(now: datetime | float) -> float:
     return float(now)
 
 
-def _review_row(review: dict[str, Any], now_ts: float) -> dict[str, Any]:
+def _review_row(review: review_runs.ReviewRecord, now_ts: float) -> dict[str, Any]:
     row: dict[str, Any] = {"id": str(review.get("id") or "")}
     for key in ("base", "head", "pull_request"):
         value = review.get(key)
         if value is not None:
             row[key] = value
-    models = []
-    for model in review.get("models") or []:
-        if not isinstance(model, dict):
-            continue
-        models.append({
+    row["models"] = [
+        {
             "model": str(model.get("model") or ""),
             "steps": int(model.get("steps") or 0),
             "answered": bool(model.get("answered")),
-        })
-    row["models"] = models
+        }
+        for model in review.get("models") or []
+    ]
     started = _timestamp(review.get("started_at"))
     row["elapsed_seconds"] = max(0, int(now_ts - started)) if started is not None else None
     row["ci"] = bool(review.get("ci"))

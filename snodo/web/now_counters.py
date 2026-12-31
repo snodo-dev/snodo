@@ -54,7 +54,7 @@ def _read_json(path: Path) -> dict[str, Any] | None:
         return None
 
 
-def project_review_records(project_path: str | Path) -> list[Any] | None:
+def project_review_records(project_path: str | Path) -> list[review_runs.ReviewRecord] | None:
     """Return one project's review records, or None when the store is unreadable."""
     try:
         directory = review_runs.reviews_dir()
@@ -77,7 +77,7 @@ def _review_counters(project_path: str | Path, cutoff: float) -> dict[str, Any]:
         return UNAVAILABLE.copy()
     running = completed = count = 0
     for record in records:
-        status = record.get("status")
+        status = record["status"]
         if status == review_runs.STATUS_RUNNING:
             running += 1
             count += 1

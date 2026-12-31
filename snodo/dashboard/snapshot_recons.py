@@ -7,7 +7,14 @@ import json
 from pathlib import Path
 from typing import Any
 
-from snodo.infrastructure.review_runs import list_review_runs
+from snodo.infrastructure.review_runs import (
+    STATUS_COMPLETE,
+    STATUS_FAILED,
+    STATUS_RUNNING,
+    ModelRecord,
+    ReviewRecord,
+    list_review_runs,
+)
 
 _DAY_SECONDS = 24 * 60 * 60
 _FINISHED_LIMIT = 10
@@ -63,7 +70,7 @@ def _recon_entries(
             completed = _timestamp(state.get("completed_at"))
             if not isinstance(status, str) or created is None:
                 continue
-            if status == "running":
+            if status == STATUS_RUNNING:
                 sort_stamp = created
             elif status in {"complete", "failed"} and completed is not None and current - completed <= _DAY_SECONDS:
                 sort_stamp = completed
@@ -91,7 +98,7 @@ def _recon_entries(
                 "finished_at": state.get("completed_at"),
                 "age_seconds": max(0.0, current - created),
             }
-            (running if status == "running" else finished).append((sort_stamp, row))
+            (running if status == STATUS_RUNNING else finished).append((sort_stamp, row))
         except (OSError, ValueError, TypeError):
             continue
 
@@ -113,11 +120,11 @@ def _review_entries(
             started = _timestamp(record.get("started_at"))
             if not isinstance(status, str) or started is None:
                 continue
-            if status == "running":
+            if status == STATUS_RUNNING:
                 sort_stamp = started
             else:
                 ended = _timestamp(record.get("ended_at"))
-                if status not in {"complete", "failed"} or ended is None or current - ended > _DAY_SECONDS:
+                if status not in {STATUS_COMPLETE, STATUS_FAILED} or ended is None or current - ended > _DAY_SECONDS:
                     continue
                 sort_stamp = ended
             models = record.get("models")
@@ -133,19 +140,19 @@ def _review_entries(
                 "finished_at": record.get("ended_at"),
                 "age_seconds": max(0.0, current - started),
             }
-            (running if status == "running" else finished).append((sort_stamp, row))
+            (running if status == STATUS_RUNNING else finished).append((sort_stamp, row))
         except (OSError, ValueError, TypeError):
             continue
     return running, finished
 
 
-def _model_answered(model: Any) -> bool:
+def _model_answered(model: ModelRecord) -> bool:
     if isinstance(model, dict) or hasattr(model, "get"):
         return bool(model.get("answered"))
     return bool(getattr(model, "answered", False))
 
 
-def _review_summary(record: Any) -> str:
+def _review_summary(record: ReviewRecord) -> str:
     pull_request = record.get("pull_request")
     base = record.get("base")
     head = record.get("head")

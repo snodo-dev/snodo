@@ -228,29 +228,26 @@ def test_record_never_holds_question_diff_file_names_title_findings_errors_or_ke
         "error": "SECRET_ERROR_TEXT",
         "key": "SECRET_API_KEY",
     }
+    model = {
+        "model": "model-a",
+        "steps": 1,
+        "answered": True,
+        "input_tokens": 10,
+        "output_tokens": 2,
+        "text": "SECRET_ANSWER_TEXT",
+        "file": "SECRET_FILE_NAME.py",
+        **secrets,
+    }
     record = start_review_run(
         repo,
         base="a",
         head="b",
-        models=[
-            {
-                "model": "model-a",
-                "steps": 1,
-                "answered": True,
-                "input_tokens": 10,
-                "output_tokens": 2,
-                "text": "SECRET_ANSWER_TEXT",
-                "error": "SECRET_ERROR_TEXT",
-                "file": "SECRET_FILE_NAME.py",
-            }
-        ],
+        models=[model],
         now=now,
-        **secrets,
     )
-    update_review_run(record["id"], models=record["models"], **secrets)
+    update_review_run(record["id"], models=[model])
     finished = finish_review_run(
         record["id"], status="complete", findings=1, now=now + timedelta(seconds=5),
-        **secrets,
     )
     serialized = json.dumps(finished)
     for value in (
@@ -264,6 +261,76 @@ def test_record_never_holds_question_diff_file_names_title_findings_errors_or_ke
     for value in (*secrets.values(), "SECRET_ANSWER_TEXT"):
         text = value if isinstance(value, str) else value[0]
         assert text not in raw
+
+
+def test_an_unknown_argument_is_a_normal_python_error(home, repo):
+    record = start_review_run(repo, base="a", head="b", models=["m"])
+    with pytest.raises(TypeError):
+        start_review_run(repo, question="SECRET_QUESTION_TEXT")
+    with pytest.raises(TypeError):
+        update_review_run(record["id"], model_runs=[])
+    with pytest.raises(TypeError):
+        finish_review_run(record["id"], outcome="complete")
+    with pytest.raises(TypeError):
+        list_review_runs(repo, repository=repo)
+    assert record["id"].startswith("review_")
+
+
+def test_a_record_written_before_this_change_is_read(home, repo):
+    now = datetime(2026, 12, 31, 10, 0, tzinfo=UTC)
+    directory = home / "reviews"
+    directory.mkdir(parents=True)
+    old = {
+        "id": "review_before000001",
+        "project": str(repo.resolve()),
+        "base": "aaaaaaa",
+        "head": "bbbbbbb",
+        "pull_request": 2640,
+        "models": [
+            {
+                "model": "model-a",
+                "steps": 2,
+                "answered": True,
+                "input_tokens": 10,
+                "output_tokens": 3,
+            }
+        ],
+        "pid": 1,
+        "started_at": now.isoformat(),
+        "ended_at": (now + timedelta(minutes=1)).isoformat(),
+        "ci": False,
+        "status": "complete",
+        "findings": 2,
+    }
+    path = directory / f"{old['id']}.json"
+    path.write_text(json.dumps(old), encoding="utf-8")
+
+    listed = list_review_runs(repo)
+
+    assert len(listed) == 1
+    record = listed[0]
+    assert record["id"] == old["id"]
+    assert record["project"] == old["project"]
+    assert record["base"] == "aaaaaaa"
+    assert record["head"] == "bbbbbbb"
+    assert record["pull_request"] == 2640
+    assert record["models"] == old["models"]
+    assert record["pid"] == 1
+    assert record["started_at"] == "2026-12-31T10:00:00+00:00"
+    assert record["ended_at"] == "2026-12-31T10:01:00+00:00"
+    assert record["ci"] is False
+    assert record["status"] == "complete"
+    assert record["findings"] == 2
+
+
+def test_running_review_runs_returns_only_the_running_ones(home, repo):
+    running = start_review_run(repo, base="a", head="b", models=["m1"])
+    done = start_review_run(repo, base="a", head="c", models=["m2"])
+    finish_review_run(done["id"], status="complete", findings=0)
+
+    assert [record["id"] for record in review_runs.running_review_runs(repo)] == [
+        running["id"]
+    ]
 
 
 def test_an_unwritable_home_never_stops_a_review(home, repo, tmp_path, monkeypatch):
