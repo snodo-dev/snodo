@@ -33,6 +33,16 @@
     return participant && (participant.name || participant.id) || "Unknown";
   }
 
+  function allProjectsChosen() {
+    try {
+      const project = window.snodoProject;
+      if (project && typeof project.isAll === "function") return Boolean(project.isAll());
+    } catch (_) {
+      // Show the single-project sentence when the project choice is unavailable.
+    }
+    return false;
+  }
+
   function projectQuery() {
     try {
       const project = window.snodoProject;
@@ -75,8 +85,9 @@
     fragment.append(element("p", data.notice || "", "mail-notice"));
     const orchestrators = Array.isArray(data.orchestrators) ? data.orchestrators : [];
     const threads = Array.isArray(data.threads) ? data.threads : [];
+    const emptySentence = allProjectsChosen() ? "No mail in any project." : "No mail for this project.";
     if (!orchestrators.length && !threads.length) {
-      fragment.append(element("p", "No mail for this project.", "view-message"));
+      fragment.append(element("p", emptySentence, "view-message"));
       return fragment;
     }
     if (!orchestrators.length) {
@@ -107,7 +118,7 @@
 
     const section = element("section", undefined, "mail-section");
     section.append(element("h2", "Threads"));
-    if (!threads.length) section.append(element("p", "No mail for this project.", "view-message"));
+    if (!threads.length) section.append(element("p", emptySentence, "view-message"));
     for (const thread of [...threads].sort((a, b) => timeValue(b.last_message_at) - timeValue(a.last_message_at))) {
       const messages = Array.isArray(thread.messages) ? thread.messages : [];
       const participants = Array.isArray(thread.participants) ? thread.participants.map(participantName).join(", ") : "";

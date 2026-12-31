@@ -511,6 +511,19 @@
     return duplicate ? path : name;
   }
 
+  function projectLabel(project, list) {
+    if (!project || typeof project !== "object") return "";
+    const name = typeof project.name === "string" ? project.name : "";
+    const path = typeof project.path === "string" ? project.path : "";
+    const duplicate = list.some((other) => other !== project && other && other.name === name);
+    if (!duplicate) return name || path;
+    const parts = path.split(/[\\/]+/).filter(Boolean);
+    const parent = parts.length > 1 ? parts[parts.length - 2] : "";
+    const folder = parts.length ? parts[parts.length - 1] : name;
+    if (parent) return `${parent}/${folder || name}`;
+    return path || name;
+  }
+
   async function loadProjects() {
     if (state.projects.length) return state.projects;
     const choice = projectChoice();
@@ -545,7 +558,7 @@
       if (!project || typeof project !== "object") continue;
       const value = projectValue(project, list);
       if (!value) continue;
-      const label = (typeof project.name === "string" && project.name) || (typeof project.path === "string" && project.path) || value;
+      const label = projectLabel(project, list) || value;
       const button = el("button", label, "btn");
       button.type = "button";
       button.addEventListener("click", () => {
