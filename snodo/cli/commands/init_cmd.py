@@ -597,9 +597,34 @@ def init_command(args) -> int:
         return 1
 
     snodo_dir = Path(".snodo")
+    existing_protocol = snodo_dir / "protocol.yml"
 
     if snodo_dir.exists():
         if not args.force:
+            if existing_protocol.exists():
+                requested_project_id = getattr(args, "project_id", None)
+                if requested_project_id:
+                    try:
+                        from snodo.project import cache_project_id
+                        cache_project_id(".", requested_project_id, "override")
+                    except Exception as e:
+                        print(
+                            f"Error: Could not set project id: {e}",
+                            file=sys.stderr,
+                        )
+                        return 1
+                    print(f"Project ID:  {requested_project_id} (override)")
+                    print("Protocol left unchanged: .snodo/protocol.yml")
+                    print('Next step: snodo start, or snodo run "your task description"')
+                    return 0
+                print(
+                    "Error: .snodo/protocol.yml already exists. This project is "
+                    "already set up and ready.\n"
+                    "Next step: snodo start, or snodo run \"your task description\".\n"
+                    "To replace the project rules, run 'snodo init --force'.",
+                    file=sys.stderr,
+                )
+                return 1
             print("Error: .snodo/ already exists. Use --force to overwrite.", file=sys.stderr)
             return 1
         print("Warning: Overwriting existing .snodo/ directory")
@@ -693,14 +718,21 @@ def init_command(args) -> int:
             _logger.debug("Could not load config for project id resolution: %s", e)
         
         cfg_project_id = config_data.get("project.id") or config_data.get("project_id")
-        override_id = getattr(args, "project_id", None) or cfg_project_id
-        
-        if override_id:
-            pid = override_id
+        explicit_id = getattr(args, "project_id", None)
+        project_json = snodo_dir / "project.json"
+
+        if explicit_id:
+            pid = explicit_id
+            scope = "override"
+        elif cfg_project_id and not project_json.exists():
+            pid = cfg_project_id
             scope = "override"
         else:
-            from snodo.project import resolve_project_id
-            pid, scope = resolve_project_id(".")
+            # Re-read the repository's identity so --force keeps the id the
+            # folder already has (and promotes a local id if a remote appeared)
+            # instead of minting a new local uuid on every run.
+            from snodo.project import get_project_id
+            pid, scope = get_project_id(".")
             
         from snodo.project import cache_project_id
         cache_project_id(".", pid, scope)
@@ -771,7 +803,10 @@ def init_command(args) -> int:
             print("  or usage/cost records, and not used by any shipped template.")
         else:
             print()
-            print("OpenCode adapter: Docker not available. Install Docker to use opencode models.")
+            print(
+                "OpenCode adapter: Docker is only needed for the opencode container; "
+                "install Docker to run it. The opencode-cli coder works without Docker."
+            )
     except ImportError:
         pass  # docker-py not installed — skip check silently
 

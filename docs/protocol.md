@@ -754,3 +754,7 @@ The template registry is derived from the YAML files in `snodo/protocols/templat
 
 Use `snodo init --template <name>` to start from a template, or run `snodo init` to choose from the interactive menu.
 See [templates for product, design, docs, and research](non-engineering-roles.md) for their deliverables and review flow.
+
+## Joining a project
+
+When you clone a repository that tracks `.snodo/protocol.yml`, the project is already set up: run `snodo start` or `snodo run "your task description"`, and use `snodo init --project-id <id>` only to give the clone its own identity without changing the rules. Running `snodo init` without `--force` leaves the tracked protocol untouched, while `snodo init --force` replaces the rules.
