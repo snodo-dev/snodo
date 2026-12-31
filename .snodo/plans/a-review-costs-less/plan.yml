@@ -1,0 +1,17 @@
+name: a-review-costs-less
+intent: A review uses few tokens, compares its findings also when one model fails, and names only faults that matter.
+intent_ref: int_8e6b9c
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_another_model_compares
+  - 1.2_a_review_takes_few_steps
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_the_question_asks_for_faults_that_matter
+- id: 3
+  depends_on: [2]
+  tasks:
+  - 3.1_changelog
