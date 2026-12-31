@@ -1,10 +1,14 @@
 {
   "tasks": {
-    "1.1_requests_are_kept_with_the_session": "completed"
+    "1.1_requests_are_kept_with_the_session": "completed",
+    "2.1_two_tools_for_the_orchestrator": "completed",
+    "2.2_a_command_that_lists_requests": "completed",
+    "2.3_the_terminal_dashboard_shows_requests": "completed",
+    "2.4_the_now_page_shows_requests": "completed"
   },
   "integration": {
     "branch": "plan/an-orchestrator-asks-for-you/integration",
-    "base_sha": "f00251c6b5ca37100fafc2e9032d879ec1ad6826",
+    "base_sha": "1d03930c2bd49eb6ac66be3430232390e9034613",
     "base_branch": "main"
   }
 }
