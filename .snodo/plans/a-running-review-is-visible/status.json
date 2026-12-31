@@ -3,11 +3,12 @@
     "1.1_a_record_of_review_runs": "completed",
     "2.1_a_review_keeps_its_record": "completed",
     "3.1_reviews_on_the_now_page": "completed",
-    "3.2_reviews_in_the_terminal_dashboard": "completed"
+    "3.2_reviews_in_the_terminal_dashboard": "completed",
+    "4.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/a-running-review-is-visible/integration",
-    "base_sha": "4d3d206104ca9afe7a8bede8551d13e42dc0e4eb",
+    "base_sha": "16fccbc97fe5cff39f6c755e5666594268f7658d",
     "base_branch": "main"
   }
 }
