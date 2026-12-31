@@ -22,6 +22,90 @@
   let backupsBusy = false;
   let backups = [];
   let backupsNotice = "";
+  let boundProjectChoice = null;
+  let revertingProject = false;
+  let pendingProtocol = null;
+  let pendingProtocolProject = "";
+
+  function projectChoice() {
+    try {
+      const choice = window.snodoProject;
+      if (choice && typeof choice === "object") return choice;
+    } catch (_) {
+      // The page still works when the project choice is unavailable.
+    }
+    return null;
+  }
+
+  function chosenProject() {
+    const choice = projectChoice();
+    if (!choice || typeof choice.chosen !== "function") return "";
+    try {
+      const value = choice.chosen();
+      return typeof value === "string" ? value : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function resetProjectState(project) {
+    state.project = project;
+    state.loaded = false;
+    state.data = null;
+    state.original = null;
+    state.validators = [];
+    state.scalars = {};
+    state.openValidator = null;
+    state.proposal = null;
+    state.proposalTimestamp = null;
+    state.proposalReviewed = null;
+    resetBackups();
+  }
+
+  function hasUnsavedChanges() {
+    return Boolean(state.original) && changes().length > 0;
+  }
+
+  function handleProjectChange(next) {
+    if (revertingProject) return;
+    const value = typeof next === "string" ? next : "";
+    if (!value || !state.project || value === state.project) return;
+    const choice = projectChoice();
+    if (hasUnsavedChanges()) {
+      let leave = false;
+      try {
+        leave = typeof window.confirm === "function"
+          ? window.confirm(`This protocol has unsaved changes. Leave them and switch to ${value}?`)
+          : false;
+      } catch (_) {
+        leave = false;
+      }
+      if (!leave) {
+        revertingProject = true;
+        try {
+          if (choice && typeof choice.choose === "function") choice.choose(state.project);
+        } catch (_) {
+          // Keep the project and its changes when the choice cannot be put back.
+        } finally {
+          revertingProject = false;
+        }
+        return;
+      }
+    }
+    resetProjectState(value);
+    if (state.container) renderView(state.container, value);
+  }
+
+  function bindProjectChoice() {
+    const choice = projectChoice();
+    if (!choice || typeof choice.onChange !== "function" || choice === boundProjectChoice) return;
+    boundProjectChoice = choice;
+    try {
+      choice.onChange(handleProjectChange);
+    } catch (_) {
+      // A missing listener does not stop the protocol page.
+    }
+  }
 
   const clone = (value) => JSON.parse(JSON.stringify(value));
   const equal = (left, right) => JSON.stringify(left) === JSON.stringify(right);
@@ -280,33 +364,51 @@
   }
 
   async function fetchProposal() {
+    const project = state.project;
     state.proposal = null;
     try {
-      const query = state.project ? `?project=${encodeURIComponent(state.project)}` : "";
+      const query = project ? `?project=${encodeURIComponent(project)}` : "";
       const response = await fetch(`/api/protocol/proposal${query}`);
       const data = await response.json();
+      if (state.project !== project) return;
       if (!response.ok || !data || typeof data !== "object" || Array.isArray(data) || !("justification" in data)) return;
       state.proposal = data;
     } catch (error) {
-      state.proposal = null;
+      if (state.project === project) state.proposal = null;
     }
   }
 
   async function fetchProtocol() {
-    const query = state.project ? `?project=${encodeURIComponent(state.project)}` : "";
-    const response = await fetch(`/api/protocol${query}`);
-    const data = await response.json();
-    if (!response.ok || data.error) throw new Error(data.error || "Protocol file could not be read.");
-    state.data = data;
-    state.original = clone(data);
-    state.validators = clone(data.validators || []);
-    state.scalars = {};
-    state.openValidator = null;
-    state.proposalTimestamp = null;
-    state.proposalReviewed = null;
-    state.loaded = true;
-    await fetchProposal();
-    notify();
+    const project = state.project;
+    if (pendingProtocol && pendingProtocolProject === project) return pendingProtocol;
+    const query = project ? `?project=${encodeURIComponent(project)}` : "";
+    const task = (async () => {
+      const response = await fetch(`/api/protocol${query}`);
+      const data = await response.json();
+      if (!response.ok || data.error) throw new Error(data.error || "Protocol file could not be read.");
+      if (state.project !== project) return;
+      state.data = data;
+      state.original = clone(data);
+      state.validators = clone(data.validators || []);
+      state.scalars = {};
+      state.openValidator = null;
+      state.proposalTimestamp = null;
+      state.proposalReviewed = null;
+      state.loaded = true;
+      await fetchProposal();
+      if (state.project !== project) return;
+      notify();
+    })();
+    pendingProtocol = task;
+    pendingProtocolProject = project;
+    const clear = () => {
+      if (pendingProtocol === task) {
+        pendingProtocol = null;
+        pendingProtocolProject = "";
+      }
+    };
+    task.then(clear, clear);
+    return task;
   }
 
   function renderHead(container) {
@@ -319,18 +421,6 @@
     read.append(el("span", undefined, "dot"), document.createTextNode("Reads .snodo/protocol.yml"));
     live.append(read);
     live.append(el("span", "schema valid", "pill pass"));
-    if (state.projects.length > 1) {
-      const select = el("select");
-      select.setAttribute("aria-label", "Project");
-      for (const project of state.projects) {
-        const option = el("option", project.name);
-        option.value = project.name;
-        option.selected = project.name === state.project;
-        select.append(option);
-      }
-      select.addEventListener("change", () => { state.project = select.value; state.loaded = false; resetBackups(); renderView(container); });
-      live.append(select);
-    }
     const reload = el("button", "Reload from disk", "btn");
     reload.type = "button";
     reload.addEventListener("click", () => { state.loaded = false; renderView(container); });
@@ -400,10 +490,12 @@
     renderers.forEach((renderer) => renderer(state));
   }
 
-  async function renderView(container) {
+  async function renderView(container, preferredProject) {
     state.container = container;
+    bindProjectChoice();
     try {
-      if (!state.projects.length) {
+      const chosen = chosenProject();
+      if (!state.projects.length && !chosen && !preferredProject) {
         const projectsResponse = await fetch("/api/projects");
         if (projectsResponse.ok) {
           const projectData = await projectsResponse.json();
@@ -411,6 +503,8 @@
           if (state.projects.length) state.project = state.project || state.projects[0].name;
         }
       }
+      const nextProject = preferredProject || chosen || state.project || (state.projects[0] && state.projects[0].name) || "";
+      if (nextProject !== state.project) resetProjectState(nextProject);
       if (!state.loaded) await fetchProtocol();
       render();
     } catch (error) {
@@ -418,6 +512,7 @@
     }
   }
 
+  bindProjectChoice();
   window.snodoProtocol = { state, changes, isChanged, subscribe, notify, registerRenderer, renderHead, setScalar, clearScalars, applyProposalEdits };
   window.snodoViews = window.snodoViews || {};
   window.snodoViews.protocol = renderView;

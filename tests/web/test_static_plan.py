@@ -44,3 +44,12 @@ def test_plan_view_wires_stage_modal() -> None:
     assert "new URLSearchParams({ project, plan: name, kind: stage.kind" in script
     assert "current.modal.close()" in script
     assert "current.stageRequest++" in script
+
+
+def test_plan_view_follows_the_shared_project_choice() -> None:
+    script = (STATIC / "plan.js").read_text(encoding="utf-8")
+
+    assert "window.snodoProject" in script
+    assert "choice.onChange(handleProjectChange)" in script
+    assert 'location.hash = "#/plans"' in script
+    assert "choice.choose(project)" in script
