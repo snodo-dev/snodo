@@ -467,7 +467,12 @@ to fix or resolve before running the plan again.
 
 A blocked plan is unfinished work. Read the halt and diagnose the blocked task;
 when its specification is wrong, replace that task's spec within this same plan
-and run its wave again. Continue fixing forward and rerunning the blocked wave
-until every wave lands. Do not start a new plan or dispatch a one-off task for
-the plan's remaining work while it is unfinished. Healthy completed waves are
-already on `main`, so the next attempt builds on them.
+with `generate_spec` and `replace=true`, then run its wave again. Editing the
+spec file by hand does not make the new text count: a repeat still uses the
+earlier text and keeps the same retry budget, even when the plan's files were
+written by hand and `status.json` has no recorded `spec_hash`. Both
+`validate_plan` and `run_plan` warn when the file differs from the tried text.
+Continue fixing forward and rerunning the blocked wave until every wave lands.
+Do not start a new plan or dispatch a one-off task for the plan's remaining
+work while it is unfinished. Healthy completed waves are already on `main`, so
+the next attempt builds on them.
