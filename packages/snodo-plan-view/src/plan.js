@@ -4,6 +4,69 @@
   let modulesReady;
   window.snodoPlan = window.snodoPlan || {};
   let viewMount;
+  let boundProjectChoice = null;
+  let leavingGraphKey = "";
+
+  function projectChoice() {
+    try {
+      const choice = window.snodoProject;
+      if (choice && typeof choice === "object") return choice;
+    } catch (_) {
+      // The graph still reads its project from the address when the choice is unavailable.
+    }
+    return null;
+  }
+
+  function chosenProject(choice) {
+    if (!choice || typeof choice.chosen !== "function") return "";
+    try {
+      const value = choice.chosen();
+      return typeof value === "string" ? value : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function addressProject() {
+    const params = new URLSearchParams((location.hash || "").split("?")[1] || "");
+    return params.get("project") || "";
+  }
+
+  function isPlanAddress() {
+    const route = String(location.hash || "").split("?")[0].replace(/^#\/?/, "");
+    return route === "plan";
+  }
+
+  function leaveGraph() {
+    const key = viewMount && viewMount.key;
+    if (key) {
+      leavingGraphKey = key;
+      const clear = () => { if (leavingGraphKey === key) leavingGraphKey = ""; };
+      if (typeof setTimeout === "function") setTimeout(clear, 0);
+      else Promise.resolve().then(clear);
+    }
+    if (viewMount && viewMount.handle && typeof viewMount.handle.destroy === "function") viewMount.handle.destroy();
+    viewMount = null;
+    location.hash = "#/plans";
+  }
+
+  function handleProjectChange(value) {
+    if (!viewMount || !isPlanAddress()) return;
+    const current = addressProject();
+    if (!current || value === current) return;
+    leaveGraph();
+  }
+
+  function bindProjectChoice() {
+    const choice = projectChoice();
+    if (!choice || typeof choice.onChange !== "function" || choice === boundProjectChoice) return;
+    boundProjectChoice = choice;
+    try {
+      choice.onChange(handleProjectChange);
+    } catch (_) {
+      // A missing listener does not stop the graph.
+    }
+  }
 
   function loadModules() {
     if (!modulesReady) {
@@ -267,6 +330,7 @@
     const plan = params.get("plan");
     const autoplay = params.get("autoplay") === "1";
     const key = new URLSearchParams({ project, plan }).toString();
+    bindProjectChoice();
     if (!project || !plan) {
       if (viewMount) viewMount.handle.destroy();
       viewMount = null;
@@ -277,10 +341,23 @@
       container.replaceChildren(message);
       return;
     }
+    const choice = projectChoice();
+    if (choice && typeof choice.choose === "function" && chosenProject(choice) !== project) {
+      if (leavingGraphKey === key && isPlanAddress()) {
+        location.hash = "#/plans";
+        return;
+      }
+      try {
+        choice.choose(project);
+      } catch (_) {
+        // Keep reading the project from the address when the choice cannot change.
+      }
+    }
     if (!viewMount || viewMount.container !== container || viewMount.key !== key) {
       if (viewMount) viewMount.handle.destroy();
       viewMount = { container, key, handle: window.snodoPlan.mount(container, { project, plan, withLinks: true, autoplay }) };
     }
     return viewMount.handle.refresh();
   };
+  bindProjectChoice();
 })();

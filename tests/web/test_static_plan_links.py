@@ -79,3 +79,84 @@ vm.runInNewContext(process.argv[1], {window, document, location, fetch, URLSearc
 })().catch(error => { console.error(error); process.exitCode = 1; });
 """
     subprocess.run([node, "-e", harness, PLAN.read_text(encoding="utf-8")], check=True)
+
+
+def test_plan_graph_address_changes_the_chosen_project_and_person_choice_opens_plans() -> None:
+    node = shutil.which("node")
+    assert node is not None, "Node.js is required to exercise the plan page"
+    harness = r"""
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+class Element {
+  constructor(tag) { this.tag = tag; this.children = []; this.parentNode = null; }
+  append(...children) { for (const child of children) { child.parentNode = this; this.children.push(child); } }
+  replaceChildren(...children) { this.children.forEach(c => c.parentNode = null); this.children = []; this.append(...children); }
+  replaceWith(next) { const p = this.parentNode; const i = p.children.indexOf(this); p.children[i] = next; next.parentNode = p; this.parentNode = null; }
+  remove() { if (!this.parentNode) return; this.parentNode.children = this.parentNode.children.filter(child => child !== this); this.parentNode = null; }
+}
+const document = {
+  createElement: tag => new Element(tag),
+  head: {append(script) { script.onload(); }},
+};
+const location = {hash: '#/plan?project=alpha&plan=first'};
+const projects = ['alpha', 'beta'];
+let selected = 'alpha';
+const listeners = [];
+const choice = {
+  chosen: () => selected,
+  choose(value) {
+    if (!projects.includes(value) || value === selected) return;
+    selected = value;
+    listeners.slice().forEach((fn) => fn(selected));
+  },
+  onChange(fn) { listeners.push(fn); },
+};
+let calls = [];
+let destroyed = 0;
+const fetch = async url => {
+  calls.push(String(url));
+  if (url.startsWith('/api/plan/links?')) return {ok: true, json: async () => ({upstream: [], downstream: []})};
+  assert.ok(url.startsWith('/api/plan?'));
+  return {ok: true, json: async () => ({name: 'first'})};
+};
+const window = {snodoProject: choice, snodoPlan: {
+  timeline: {build() { return {duration: 10}; }},
+  layout: {build() { return {}; }},
+  modal: {create: () => ({close() {}})},
+  render: {create() { return {destroy() { destroyed += 1; }, draw() {}, getView: () => undefined}; }},
+  legend: {create: () => ({destroy() {}})},
+  controls: {create: () => ({destroy() {}, setDuration() {}, getTime: () => 0})},
+}};
+vm.runInNewContext(process.argv[1], {window, document, location, fetch, URLSearchParams, Promise, Error, Array, JSON});
+(async () => {
+  const container = new Element('main');
+  await window.snodoViews.plan(container);
+  assert.equal(choice.chosen(), 'alpha');
+  assert.equal(location.hash, '#/plan?project=alpha&plan=first');
+
+  location.hash = '#/plan?project=beta&plan=second';
+  calls = [];
+  await window.snodoViews.plan(container);
+  assert.equal(choice.chosen(), 'beta');
+  assert.equal(location.hash, '#/plan?project=beta&plan=second');
+  assert.ok(calls.includes('/api/plan/links?project=beta&plan=second'));
+  assert.ok(calls.includes('/api/plan?project=beta&plan=second'));
+
+  location.hash = '#/plan?project=nowhere&plan=third';
+  calls = [];
+  await window.snodoViews.plan(container);
+  assert.equal(choice.chosen(), 'beta');
+  assert.ok(calls.includes('/api/plan?project=nowhere&plan=third'));
+
+  location.hash = '#/plan?project=beta&plan=second';
+  calls = [];
+  const before = destroyed;
+  await window.snodoViews.plan(container);
+  choice.choose('alpha');
+  await Promise.resolve();
+  assert.equal(choice.chosen(), 'alpha');
+  assert.equal(location.hash, '#/plans');
+  assert.ok(destroyed > before);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    subprocess.run([node, "-e", harness, PLAN.read_text(encoding="utf-8")], check=True)
