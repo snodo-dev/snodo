@@ -52,7 +52,7 @@ def test_stats_view_contains_daily_chart_table_and_expected_columns() -> None:
         assert feature in source
 
 
-def test_stats_shows_summed_totals_for_all_projects_and_keeps_days_when_choice_changes() -> None:
+def test_stats_asks_for_chosen_project_and_days_and_keeps_days_across_projects() -> None:
     node = shutil.which("node")
     assert node is not None, "Node.js is required to exercise Stats rendering"
     source = SCRIPT.read_text(encoding="utf-8")

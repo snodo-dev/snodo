@@ -289,7 +289,7 @@ def test_delivery_chart_fits_all_days_and_hides_zero_counts_near_bars() -> None:
     assert 'bar.title = `${day.date}: ${day.landed}`' in source
 
 
-def test_delivery_shows_by_project_only_when_all_projects_are_chosen_and_keeps_days() -> None:
+def test_delivery_asks_for_chosen_project_and_days_and_drops_project_comparison() -> None:
     node = shutil.which("node")
     assert node is not None, "Node.js is required to exercise Delivery rendering"
     source = SCRIPT.read_text(encoding="utf-8")

@@ -41,7 +41,7 @@ def test_gates_view_handles_failed_fetch_and_empty_records() -> None:
     assert "sent back no tasks" in source
 
 
-def test_gates_shows_per_project_and_project_column_only_when_all_projects_are_chosen_and_keeps_days() -> None:
+def test_gates_asks_for_chosen_project_and_days_and_removes_project_comparison() -> None:
     node = shutil.which("node")
     assert node is not None, "Node.js is required to exercise Gates rendering"
     source = SCRIPT.read_text(encoding="utf-8")
