@@ -4,8 +4,7 @@ import re
 import sqlite3
 from typing import Any, Dict, List
 
-_MAX_RECORDS = 200
-_MAX_RECORD_CHARS = 100_000
+_MAX_RECORDS = 1_000
 _MAX_RECORD_SIZE = 10_000
 _MAX_RESULTS = 8
 _MAX_TOP_EXCERPT_CHARS = 1_200
@@ -23,7 +22,7 @@ def _record_paths(workspace: Any, directory: str) -> List[str]:
         current = pending.pop()
         for name in sorted(workspace.list_files(current), reverse=True):
             path = f"{current.rstrip('/')}/{name}" if current != "." else name
-            if name.startswith("."):
+            if name.startswith(".") or name.lower() == "readme.md":
                 continue
             if name.lower().endswith(".md"):
                 found.append(path)
@@ -60,21 +59,17 @@ def rank_decision_records(spec_text: str, workspace: Any, directory: str) -> Lis
     existing full-tree behavior available.
     """
     try:
-        query_terms = _TOKEN_RE.findall(spec_text or "")
+        query_terms = list(dict.fromkeys(_TOKEN_RE.findall(spec_text or "")))
         if not query_terms:
             return []
-        query = " OR ".join(f'"{term.replace(chr(34), chr(34) * 2)}"' for term in query_terms[:100])
+        query = " OR ".join(f'"{term.replace(chr(34), chr(34) * 2)}"' for term in query_terms)
         connection = sqlite3.connect(":memory:")
         connection.execute("CREATE VIRTUAL TABLE records USING fts5(path, title, status, decision)")
         rows = []
-        consumed = 0
         for path in _record_paths(workspace, directory):
-            if len(rows) >= _MAX_RECORDS or consumed >= _MAX_RECORD_CHARS:
+            if len(rows) >= _MAX_RECORDS:
                 break
             text = workspace.read_file(path)[:_MAX_RECORD_SIZE]
-            remaining = _MAX_RECORD_CHARS - consumed
-            text = text[:remaining]
-            consumed += len(text)
             title, status, decision = _sections(text)
             rows.append((path, title, status, decision, text))
         for path, title, status, excerpt, text in rows:
