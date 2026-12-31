@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from snodo.web.gates import gate_records, summarize_gates
+from snodo.web.project_choice import chosen_projects
 
 
 def build_gates(
@@ -48,7 +49,10 @@ async def handler(request: Any) -> JSONResponse:
     days = request.query_params.get("days", "21")
     if days not in {"7", "21", "30"}:
         return JSONResponse({"error": "days must be 7, 21 or 30"}, status_code=400)
+    projects = chosen_projects(request)
+    if projects is None:
+        return JSONResponse({"error": "Project not found."}, status_code=404)
     result = await run_in_threadpool(
-        build_gates, request.app.state.projects, int(days), datetime.now(timezone.utc)
+        build_gates, projects, int(days), datetime.now(timezone.utc)
     )
     return JSONResponse(result)

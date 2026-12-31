@@ -86,3 +86,34 @@ def test_handler_collects_in_worker_thread(monkeypatch) -> None:
     assert response.status_code == 200
     assert response.json() == {"unchanged": True}
     assert collection_thread != loop_thread
+
+
+def test_handler_filters_to_chosen_project(monkeypatch) -> None:
+    records = {
+        "/one": [
+            {"task": "a", "plan": "p", "validator": "v", "outcome": "landed_after_retry", "resolution": "landed_after_retry", "when": "2026-11-13T00:00:00+00:00"},
+        ],
+        "/two": [
+            {"task": "b", "plan": "q", "validator": "v", "outcome": "not_landed", "resolution": "needs_action", "when": "2026-11-14T00:00:00+00:00"},
+        ],
+    }
+    monkeypatch.setattr(routes_gates, "gate_records", lambda path, _days, _now: records[str(path)])
+    app = Starlette(routes=[Route("/gates", routes_gates.handler, methods=["GET"])])
+    app.state.projects = [SimpleNamespace(name="one", path="/one"), SimpleNamespace(name="two", path="/two")]
+    client = TestClient(app)
+
+    both = client.get("/gates").json()
+    assert [row["name"] for row in both["by_project"]] == ["one", "two"]
+    assert both["sent_back"] == 2
+
+    chosen = client.get("/gates?project=two").json()
+    assert chosen["by_project"] == [
+        {"name": "two", "sent_back": 1, "landed_after_retry": 0, "needs_action": 1},
+    ]
+    assert chosen["sent_back"] == 1
+    assert chosen["needs_action"] == 1
+    assert [row["project"] for row in chosen["records"]] == ["two"]
+
+    missing = client.get("/gates?project=missing")
+    assert missing.status_code == 404
+    assert missing.json()["error"]

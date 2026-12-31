@@ -71,3 +71,27 @@ def test_stats_handler_merges_actual_stats_across_projects(monkeypatch) -> None:
     assert result["totals"]["totals"]["estimated_cost_calls"] == 2
     assert "first_token_seconds" not in model
     assert result["totals"]["notes"] == ["0 landed tasks had no coder record and are not attributed."]
+
+
+def test_stats_handler_filters_to_chosen_project(monkeypatch) -> None:
+    parts = {
+        "/one": {"window_days": 7, "models": [{"model": "m", "calls": 2}], "totals": {"calls": 2}},
+        "/two": {"window_days": 7, "models": [{"model": "m", "calls": 3}], "totals": {"calls": 3}},
+    }
+    monkeypatch.setattr(routes_stats, "model_stats", lambda path, days: parts[str(path)])
+    monkeypatch.setattr(routes_stats, "merge_model_stats", lambda values: {"parts": values})
+    app = Starlette(routes=[Route("/stats", routes_stats.handler, methods=["GET"])])
+    app.state.projects = [SimpleNamespace(name=name, path=f"/{name}") for name in ("one", "two")]
+    client = TestClient(app)
+
+    both = client.get("/stats").json()
+    assert [row["name"] for row in both["projects"]] == ["one", "two"]
+    assert both["totals"] == {"parts": [parts["/one"], parts["/two"]]}
+
+    chosen = client.get("/stats?project=two").json()
+    assert chosen["projects"] == [{"name": "two", "stats": parts["/two"]}]
+    assert chosen["totals"] == {"parts": [parts["/two"]]}
+
+    missing = client.get("/stats?project=missing")
+    assert missing.status_code == 404
+    assert missing.json()["error"]

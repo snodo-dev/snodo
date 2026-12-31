@@ -157,3 +157,32 @@ def test_efficiency_totals_pool_seconds_not_project_ratios(monkeypatch) -> None:
     assert [row["efficiency"] for row in result["projects"]] == [0.5, 0.9]
     assert result["totals"]["efficiency"] == 0.86
     assert result["totals"]["efficiency_tasks"] == 2
+
+
+def test_handler_filters_to_chosen_project(monkeypatch) -> None:
+    today = datetime.now(timezone.utc).date().isoformat()
+    metrics = {
+        "/one": {"landed": 2, "landed_by_day": [{"date": today, "landed": 2}],
+                 "median_flow_seconds": 10, "first_try_rate": 1.0, "flow_load": 3},
+        "/two": {"landed": 1, "landed_by_day": [{"date": today, "landed": 1}],
+                 "median_flow_seconds": None, "first_try_rate": 0.5, "flow_load": 4},
+    }
+    monkeypatch.setattr(routes_delivery, "flow_metrics", lambda path, _days, _now: metrics[str(path)])
+    monkeypatch.setattr(routes_delivery, "plans_delivery", lambda _path: {})
+    app = Starlette(routes=[Route("/delivery", routes_delivery.handler, methods=["GET"])])
+    app.state.projects = [SimpleNamespace(name="one", path="/one"), SimpleNamespace(name="two", path="/two")]
+    client = TestClient(app)
+
+    both = client.get("/delivery").json()
+    assert [row["name"] for row in both["projects"]] == ["one", "two"]
+    assert both["totals"]["landed"] == 3
+
+    chosen = client.get("/delivery?project=two").json()
+    assert [row["name"] for row in chosen["projects"]] == ["two"]
+    assert chosen["totals"]["landed"] == 1
+    assert chosen["totals"]["flow_load"] == 4
+    assert sum(day["landed"] for day in chosen["by_day"]) == 1
+
+    missing = client.get("/delivery?project=missing")
+    assert missing.status_code == 404
+    assert missing.json()["error"]

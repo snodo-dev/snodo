@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse
 
 from snodo.web.delivery import IN_MAIN, NOT_IN_MAIN, plans_delivery
 from snodo.web.flow import _type_summary, _week_zeros, flow_metrics
+from snodo.web.project_choice import chosen_projects
 
 
 def build_delivery(
@@ -116,7 +117,10 @@ async def handler(request: Any) -> JSONResponse:
     days = request.query_params.get("days", "7")
     if days not in {"7", "30", "90"}:
         return JSONResponse({"error": "days must be 7, 30 or 90"}, status_code=400)
+    projects = chosen_projects(request)
+    if projects is None:
+        return JSONResponse({"error": "Project not found."}, status_code=404)
     result = await run_in_threadpool(
-        build_delivery, request.app.state.projects, int(days), datetime.now(timezone.utc)
+        build_delivery, projects, int(days), datetime.now(timezone.utc)
     )
     return JSONResponse(result)

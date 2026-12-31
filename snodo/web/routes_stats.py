@@ -8,6 +8,8 @@ from typing import Any
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
+from snodo.web.project_choice import chosen_projects
+
 
 
 def model_stats(project_path: Any, window_days: int) -> dict[str, Any]:
@@ -28,6 +30,9 @@ async def handler(request: Any) -> JSONResponse:
     if days not in {"7", "30", "90"}:
         return JSONResponse({"error": "days must be 7, 30 or 90"}, status_code=400)
     window_days = int(days)
+    projects = chosen_projects(request)
+    if projects is None:
+        return JSONResponse({"error": "Project not found."}, status_code=404)
 
     def collect(projects: list[Any]) -> dict[str, Any]:
         rows = [
@@ -40,5 +45,5 @@ async def handler(request: Any) -> JSONResponse:
             "totals": merge_model_stats([row["stats"] for row in rows]),
         }
 
-    result = await run_in_threadpool(collect, request.app.state.projects)
+    result = await run_in_threadpool(collect, projects)
     return JSONResponse(result)
