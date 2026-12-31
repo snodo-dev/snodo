@@ -109,7 +109,6 @@
     const head = element("div", undefined, "now-request-head");
     head.append(element("span", "Needs you", "now-request-status"));
     if (request.asked_by) head.append(element("span", request.asked_by, "now-request-asked-by"));
-    if (request.project) head.append(element("span", request.project, "now-request-project"));
     head.append(element("span", requestAgo(request, generatedAt), "now-request-age"));
     card.append(head);
     card.append(element("p", String(request.text || ""), "now-request-text"));
@@ -156,6 +155,8 @@
   let currentData = null;
   let currentContainer = null;
   let nowRequestInFlight = false;
+  let loadedProjectQuery = null;
+  let nowRequestToken = 0;
   const specCache = new Map();
   const specDurationStorageKey = "snodo-now-spec-load-durations";
   let specDurations = [];
@@ -164,6 +165,26 @@
     const parsed = saved ? JSON.parse(saved) : [];
     if (Array.isArray(parsed)) specDurations = parsed.filter((duration) => Number.isFinite(duration) && duration > 0).slice(-10);
   } catch (_) { /* Storage may be unavailable; in-memory history still works. */ }
+
+  function projectQuery() {
+    const project = window.snodoProject;
+    if (!project || typeof project.query !== "function") return "";
+    try {
+      const query = project.query();
+      return typeof query === "string" ? query : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function resetProjectState() {
+    expandedRows.clear();
+    selectedTaskKey = null;
+    selectedTaskDetails = null;
+    taskOpenerKey = null;
+    currentData = null;
+    specCache.clear();
+  }
 
   function expectedSpecDuration() {
     return specDurations.length ? specDurations.reduce((sum, duration) => sum + duration, 0) / specDurations.length : 10_000;
@@ -417,7 +438,6 @@
       if (unavailable) item.append(element("span", "unavailable", "now-unavailable"));
       counts.append(item);
     };
-    tile("Active projects", counters.projects_active ?? 0);
     const plansDetail = element("span", counters.queues == null ? "Queues —" : `Queues ${counters.queues}`, "now-count-detail");
     tile("Plans / Queues", counters.plans ?? 0, plansDetail);
     tile("Waves", counters.waves ?? 0);
@@ -513,14 +533,12 @@
       const activeTasks = [...plans.flatMap((plan) => (plan.wave_groups || []).flatMap((group) => group.tasks || [])), ...outside].length;
       const labels = { working: "Working", reporting_not_progressing: "Reporting, not progressing", no_recent_signal: "No recent signal" };
       const projectItem = element("li", undefined, "now-project");
-      const projectRow = expandableRow(element("strong", project.name, "now-project-name"), key, true, "now-project-title");
-      projectRow.button.append(element("span", labels[project.liveness] || labels.no_recent_signal, `now-liveness now-liveness-${project.liveness || "no_recent_signal"}`));
-      projectRow.button.append(element("span", `${plans.length} plans · ${activeTasks} tasks`, "now-project-summary"));
-      projectRow.button.append(element("span", project.last_activity_at ? ageLabel(project.last_activity_at).replace("as of ", "") : "", "now-project-age"));
-      projectRow.button.append(element("span", "open", "now-open-label"));
-      projectItem.append(projectRow.row);
-      const children = element("div", undefined, "now-tree-children");
-      children.hidden = !projectRow.expanded;
+      const statusRow = element("div", undefined, "now-project-status");
+      statusRow.append(element("strong", project.name, "now-project-name"));
+      statusRow.append(element("span", labels[project.liveness] || labels.no_recent_signal, `now-liveness now-liveness-${project.liveness || "no_recent_signal"}`));
+      statusRow.append(element("span", `${plans.length} plans · ${activeTasks} tasks`, "now-project-summary"));
+      statusRow.append(element("span", project.last_activity_at ? ageLabel(project.last_activity_at).replace("as of ", "") : "", "now-project-age"));
+      projectItem.append(statusRow);
       const planList = element("ul", undefined, "now-plans");
       for (const plan of plans) {
         const planKey = `${key}:plan:${plan.name}`;
@@ -592,7 +610,7 @@
         planItem.append(waveChildren);
         planList.append(planItem);
       }
-      children.append(planList);
+      projectItem.append(planList);
       if (outside.length) {
         const outsideItem = element("li", undefined, "now-outside");
         const outsideRow = expandableRow(element("span", `Outside a plan · ${outside.length} tasks`, "now-outside-label"), `${key}:outside`, false, "now-outside-title");
@@ -601,7 +619,7 @@
         outsideTasks.hidden = !outsideRow.expanded;
         for (const task of outside) outsideTasks.append(taskRow(task, { project: project.name, plan: "Outside a plan", wave: null }));
         outsideItem.append(outsideTasks);
-        children.append(outsideItem);
+        projectItem.append(outsideItem);
       }
       if (reviews.length) {
         const reviewList = element("ul", undefined, "now-reviews");
@@ -615,9 +633,11 @@
           if (review.ci) item.append(element("span", "CI", "now-review-ci"));
           reviewList.append(item);
         }
-        children.append(reviewList);
+        projectItem.append(reviewList);
       }
-      projectItem.append(children);
+      if (!plans.length && !outside.length && !reviews.length) {
+        projectItem.append(element("p", "Nothing is running.", "now-empty"));
+      }
       flight.append(projectItem);
     }
     if (selectedTaskKey && !selectedTaskDetails) {
@@ -718,8 +738,17 @@
   }
 
   window.snodoViews.now = async function now(container, manual = false) {
-    if (!container || nowRequestInFlight) return;
+    if (!container) return;
+    const requestQuery = projectQuery();
+    const projectChanged = loadedProjectQuery !== null && loadedProjectQuery !== requestQuery;
+    if (projectChanged) {
+      resetProjectState();
+      container.replaceChildren();
+    }
+    if (nowRequestInFlight && !projectChanged) return;
+    loadedProjectQuery = requestQuery;
     container.dataset.nowRoot = "true";
+    const requestToken = ++nowRequestToken;
     nowRequestInFlight = true;
     const refetch = container.querySelector(".now-refetch");
     const age = container.querySelector(".now-age");
@@ -734,14 +763,18 @@
       if (feedback) feedback.textContent = "";
     }
     try {
-      const response = await fetch("/api/now");
+      const url = requestQuery ? `/api/now?${requestQuery}` : "/api/now";
+      const response = await fetch(url);
+      if (requestToken !== nowRequestToken || projectQuery() !== requestQuery) return;
       if (!response.ok) throw new Error("Request failed");
       const data = await response.json();
+      if (requestToken !== nowRequestToken || projectQuery() !== requestQuery) return;
       currentData = data;
       currentContainer = container;
       const content = render(data, container);
       container.replaceChildren(content);
     } catch (_) {
+      if (requestToken !== nowRequestToken) return;
       if (manual && currentData && currentContainer === container) {
         const message = container.querySelector(".now-refetch-feedback");
         if (message) message.textContent = "Refresh failed; showing earlier data.";
@@ -754,17 +787,19 @@
         }
       }
     } finally {
-      nowRequestInFlight = false;
-      container.classList.remove("now-refreshing");
-      const button = container.querySelector(".now-refetch");
-      if (button) {
-        button.disabled = false;
-        button.classList.remove("now-refetching");
-        button.textContent = "Refetch";
-      }
-      const currentAge = container.querySelector(".now-age");
-      if (currentAge && currentData && container === currentContainer) {
-        currentAge.textContent = ageLabel(currentData.generated_at);
+      if (requestToken === nowRequestToken) {
+        nowRequestInFlight = false;
+        container.classList.remove("now-refreshing");
+        const button = container.querySelector(".now-refetch");
+        if (button) {
+          button.disabled = false;
+          button.classList.remove("now-refetching");
+          button.textContent = "Refetch";
+        }
+        const currentAge = container.querySelector(".now-age");
+        if (currentAge && currentData && container === currentContainer) {
+          currentAge.textContent = ageLabel(currentData.generated_at);
+        }
       }
     }
   };
