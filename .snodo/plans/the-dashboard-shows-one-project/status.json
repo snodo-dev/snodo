@@ -5,11 +5,15 @@
     "2.1_now_plans_and_mail_for_one_project": "completed",
     "2.2_delivery_stats_and_gates_for_one_project": "completed",
     "2.3_plan_and_protocol_find_the_project_the_same_way": "completed",
-    "2.4_the_selection_at_the_top": "completed"
+    "2.4_the_selection_at_the_top": "completed",
+    "3.1_the_now_page_follows": "completed",
+    "3.2_delivery_stats_and_gates_follow": "completed",
+    "3.3_plans_and_mail_follow": "completed",
+    "3.4_the_protocol_page_and_the_graph_follow": "completed"
   },
   "integration": {
     "branch": "plan/the-dashboard-shows-one-project/integration",
-    "base_sha": "5185a1eef9baa9b6c78080b11f1a2a15b230d525",
+    "base_sha": "fac8134212cfda5ba290f467a1d2bb4cc6bf9849",
     "base_branch": "main"
   }
 }
