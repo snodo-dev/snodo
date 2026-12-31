@@ -1,0 +1,11 @@
+{
+  "tasks": {
+    "1.1_one_rule_for_the_words": "completed",
+    "1.2_an_ended_request_is_reported": "completed"
+  },
+  "integration": {
+    "branch": "plan/a-stop-says-who-acts/integration",
+    "base_sha": "ef1ebf0c59ecebecade977426170d5afdddd7c0c",
+    "base_branch": "main"
+  }
+}

@@ -1,0 +1,18 @@
+name: a-stop-says-who-acts
+intent: A stopped ticket says whether a person has to act, whether it is being sorted out, or whether nobody picked it up.
+intent_ref: int_71661c
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_one_rule_for_the_words
+  - 1.2_an_ended_request_is_reported
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_the_terminal_dashboard
+  - 2.2_the_now_page
+- id: 3
+  depends_on: [2]
+  tasks:
+  - 3.1_changelog
