@@ -625,9 +625,17 @@ def test_a_cloud_that_hangs_slows_the_review_by_less_than_two_seconds_and_change
 
     monkeypatch.setattr("httpx.post", hanging)
 
+    # The limit is for the wait on the cloud, so the review's own time on this
+    # machine is measured without a cloud and taken off.
+    started = time.monotonic()
+    assert review_cmd.review_command(_args(), config={}) == 0
+    own_time = time.monotonic() - started
+    assert calls == []
+    capsys.readouterr()
+
     started = time.monotonic()
     code = review_cmd.review_command(_args(), config=CLOUD_CONFIG)
-    elapsed = time.monotonic() - started
+    elapsed = time.monotonic() - started - own_time
     release.set()
     captured = capsys.readouterr()
 
