@@ -1,4 +1,4 @@
-"""Compact table of running and recently finished recon work."""
+"""Compact table of running and recently finished recon and review work."""
 
 from __future__ import annotations
 
@@ -27,6 +27,17 @@ class ReconsTable(DataTable):
             return None
         key = self._row_locations.get_key(self.cursor_row)
         return str(getattr(key, "value", key))
+
+    @property
+    def selected_recon(self) -> dict[str, Any] | None:
+        """Return the selected row data, including review rows."""
+        selected = self.selected_recon_id
+        if selected is None:
+            return None
+        for recon in self._recons:
+            if str(recon.get("id") or "") == selected:
+                return recon
+        return None
 
     def update(self, recons: list[dict[str, Any]]) -> None:  # type: ignore[override]
         self._recons = list(recons)

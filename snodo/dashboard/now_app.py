@@ -40,6 +40,12 @@ from snodo.dashboard.widgets.protocol_view import ProtocolView
 _ORIGINAL_PROTOCOL_SNAPSHOT = protocol_snapshot
 
 
+def _is_review_row(row: dict | None) -> bool:
+    if not isinstance(row, dict):
+        return False
+    return row.get("kind") == "review" or str(row.get("id") or "").startswith("review_")
+
+
 class FilterScreen(ModalScreen[str | None]):
     """Small filter prompt returning the entered query."""
 
@@ -601,6 +607,9 @@ class NowApp(App[None]):
         recons = self.query_one("#now-recons", ReconsTable)
         recon_id = recons.selected_recon_id
         if recon_id is not None and recons.has_focus:
+            if _is_review_row(recons.selected_recon):
+                self.query_one("#dashboard-status", Static).update("Reviews have no detail view")
+                return
             row_key = recons._row_locations.get_key(recons.cursor_row)
             self.push_screen(ReconDetailScreen(recon_id, self.project_root), lambda _: self._restore_recon_focus(row_key))
             return

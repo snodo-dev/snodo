@@ -52,3 +52,27 @@ def test_recons_legacy_age_and_summary_fallbacks():
             assert table.get_row_at(0)[3:] == ["1:05", "a legacy query"]
 
     asyncio.run(run())
+
+
+def test_review_rows_render_and_select_next_to_recons():
+    async def run():
+        async with _Host().run_test() as pilot:
+            await pilot.pause()
+            table = pilot.app.query_one("#recons", ReconsTable)
+            table.update([
+                {"id": "recon-1", "query": "Find risks", "status": "complete",
+                 "agent_count": 2, "agents_done": 2, "age_seconds": 90},
+                {"id": "review_abc123", "query": "Review aaaaaaa..bbbbbbb · 2 findings",
+                 "status": "running", "agent_count": 3, "agents_done": 1, "age_seconds": 5},
+            ])
+            assert table.get_row_at(0) == [
+                "review_abc123", "running", "1 of 3", "0:05",
+                "Review aaaaaaa..bbbbbbb · 2 findings",
+            ]
+            table.move_cursor(row=0, animate=False)
+            assert table.selected_recon_id == "review_abc123"
+            assert table.selected_recon["query"].endswith("2 findings")
+            table.filter("review")
+            assert table.row_count == 1
+
+    asyncio.run(run())

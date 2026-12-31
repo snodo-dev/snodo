@@ -49,12 +49,18 @@ time, and available wave or phase details. Validator lines beneath a task show
 the validator, selected model, who decided the model, the selection probability
 when available, and the validator state.
 
-The recons table lists recon work that is running and recons that finished in the
-last 24 hours. Its **Recon** column shows the recon id, **Status** its current
-state, **Agents** the completed and total agent answers, **Age** the elapsed age,
-and **Query** the recon summary. Press `c` to move focus to the recons table.
+The recons table lists recon and review work that is running and work that
+finished in the last 24 hours. Running rows are shown with at most ten finished
+rows in total, newest first. Its **Recon** column shows the recon or review id,
+**Status** its current state, **Agents** the completed and total answers, **Age**
+the elapsed age, and **Query** the recon summary. For a review, **Query** starts
+with `Review`, names the short base and head commits as `base..head` or the
+pull request as `#<number>`, and ends with the number of findings, and **Agents**
+counts the models that answered against the models asked. A review whose process
+is gone is not shown as running. Press `c` to move focus to the recons table.
 Select a recon row and press `o` to open its detail view, which follows the recon
-with a live log and shows its question and agent answers as Markdown.
+with a live log and shows its question and agent answers as Markdown. Review rows
+have no detail view, so pressing `o` on one opens nothing.
 
 The waiting strip lists open requests from orchestrators before stopped
 tasks. A request entry shows **Needs you**, who asked, the request text, how
@@ -66,8 +72,8 @@ data as before. Each stopped task shows its label and how long it has been
 stopped. Recent outcomes lists recent task results, including their status
 and available details. Select an in-flight task, a finished task in Recent
 outcomes, or a recon in Now and press
-`o` to open it. Tasks run outside a plan open the same way. Use `/` to filter
-the in-flight and recent-outcome rows.
+`o` to open it. Review rows have no detail view. Tasks run outside a plan open
+the same way. Use `/` to filter the in-flight and recent-outcome rows.
 
 ## Plans
 
@@ -170,7 +176,7 @@ information from agents, not operator instructions.
 | `w` | Cycle the 7d/30d/90d window on Delivery or Stats |
 | `↑` / `↓` | Move the selection |
 | `c` | Move focus to the recons table in Now |
-| `o` | Open task or recon details in Now, plan intent in Plans, or a send-back in Gate |
+| `o` | Open task or recon details in Now (not reviews), plan intent in Plans, or a send-back in Gate |
 | `s` | Open a box to paste a job id (`j_...`) or recon id (`rec_...`); press `Enter` to watch it or `Escape` to close the box |
 | `Enter` | Expand Plans rows; open task details in Now or a send-back in Gate |
 | `/` | Filter rows |
