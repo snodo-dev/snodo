@@ -1,0 +1,12 @@
+name: the-adr-check-stays-short
+intent: A check against the decision records opens a bounded number of them, so that a model that walks through all of them cannot take minutes for it.
+intent_ref: int_be043a
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_a_bound_on_opened_records
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_changelog

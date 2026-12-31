@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_a_bound_on_opened_records": "completed"
+  },
+  "integration": {
+    "branch": "plan/the-adr-check-stays-short/integration",
+    "base_sha": "282b2e1083307f93ea00ae63726d353e065868be",
+    "base_branch": "main"
+  }
+}
