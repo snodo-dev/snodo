@@ -350,9 +350,10 @@ are used as described above. See [CLI recon](decompose-and-recon.md#cli-recon).
 `snodo review` asks several models what they think about a change and prints
 one report with each finding and the number of models that found it. By default
 it compares the current branch (HEAD) with the repository's default branch;
-`--base` and `--head` name two refs instead, and `--pr` reads a pull request
-through the code-host provider. Repeat `--model <provider/model>` to choose the
-models, as for `snodo recon`; without it, the first three configured recon
+`--base` alone compares that ref with HEAD, `--head` alone compares the
+default branch with that ref, both name two refs, and `--pr` reads a pull
+request through the code-host provider. Repeat `--model <provider/model>` to
+choose the models, as for `snodo recon`; without it, the first three configured recon
 models are used. While the models work, the terminal shows which of them are
 still busy. The report is printed at the end; `--output FILE` also writes the
 Markdown to a file and `--json` prints the report data with schema

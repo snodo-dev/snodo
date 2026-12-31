@@ -299,12 +299,11 @@ def _read_the_change(
         if base is not None or head is not None:
             raise ValueError("Use --pr, or --base and --head, not both.")
         return reader(root, change_request=pr, provider=provider)
-    if base is not None or head is not None:
-        if not base or not head:
-            raise ValueError("Provide both --base and --head, or use --pr.")
-        return reader(root, base=base, head=head)
-    default_branch = _default_branch(root)
-    return reader(root, base=default_branch, head="HEAD")
+    if base is None:
+        base = _default_branch(root)
+    if head is None:
+        head = "HEAD"
+    return reader(root, base=base, head=head)
 
 
 def review_command(

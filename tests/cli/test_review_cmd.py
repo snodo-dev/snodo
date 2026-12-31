@@ -378,3 +378,60 @@ def test_markdown_total_tokens_include_the_comparison(
 
     output = capsys.readouterr().out
     assert "Tokens: 45 (30 in, 15 out)" in output
+
+
+def test_base_alone_compares_with_current_head(
+    tmp_path, monkeypatch, key, models, capsys,
+):
+    root, _base, _head = _repository(tmp_path)
+    monkeypatch.chdir(root)
+
+    assert review_cmd.review_command(_args(base="main")) == 0
+
+    query = models.queries[0][2]
+    assert "x = 2" in query
+    assert "new.py" in query
+    assert "The guard is skipped." in capsys.readouterr().out
+
+
+def test_head_alone_compares_with_default_branch(
+    tmp_path, monkeypatch, key, models, capsys,
+):
+    root, _base, _head = _repository(tmp_path)
+    _git(root, "checkout", "-q", "main")
+    monkeypatch.chdir(root)
+
+    assert review_cmd.review_command(_args(head="feature")) == 0
+
+    query = models.queries[0][2]
+    assert "x = 2" in query
+    assert "new.py" in query
+    assert "The guard is skipped." in capsys.readouterr().out
+
+
+def test_pull_request_with_base_is_refused(tmp_path, monkeypatch, key, models, capsys):
+    root, _base, _head = _repository(tmp_path)
+    monkeypatch.chdir(root)
+
+    assert review_cmd.review_command(_args(pr=17, base="main")) == 4
+
+    err = capsys.readouterr().err
+    assert "Use --pr, or --base and --head, not both." in err
+    assert models.queries == []
+
+
+@pytest.mark.parametrize("option", ["base", "head"])
+def test_unknown_ref_names_the_ref(
+    tmp_path, monkeypatch, key, models, capsys, option,
+):
+    root, _base, _head = _repository(tmp_path)
+    if option == "head":
+        _git(root, "checkout", "-q", "main")
+    monkeypatch.chdir(root)
+
+    assert review_cmd.review_command(_args(**{option: "no-such-branch"})) == 4
+
+    err = capsys.readouterr().err
+    assert "no-such-branch" in err
+    assert "not in the local repository" in err
+    assert models.queries == []

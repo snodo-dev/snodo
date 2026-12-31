@@ -93,8 +93,9 @@ lists the inputs and examples.
 
 The `snodo review` command makes the same review on your own computer. Run it
 from a checkout to compare your branch with the repository's default branch, or
-pass `--base` and `--head`. With `--output FILE` it writes the Markdown report
-to a file.
+pass `--base` or `--head` alone to replace one side (a missing `--base` uses
+the default branch and a missing `--head` uses the current HEAD). With
+`--output FILE` it writes the Markdown report to a file.
 
 `docker/Dockerfile` defines the Snodo image; it installs `snodo` and uses
 `snodo` as its entrypoint. Build and publish that image for your runner, then
