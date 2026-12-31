@@ -14,6 +14,19 @@
     return "";
   }
 
+  function chosenProject(fallback) {
+    try {
+      const project = window.snodoProject;
+      if (project && typeof project.chosen === "function") {
+        const value = project.chosen();
+        if (typeof value === "string" && value) return value;
+      }
+    } catch (_) {
+      // Keep the folder name when the project choice is unavailable.
+    }
+    return typeof fallback === "string" ? fallback : "";
+  }
+
   function element(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -50,7 +63,7 @@
       const row = element("tr");
       const name = element(plan.name ? "a" : "span", plan.name || "", "plans-name");
       if (plan.name) {
-        name.href = `#/plan?project=${encodeURIComponent(plan.project || "")}&plan=${encodeURIComponent(plan.name)}`;
+        name.href = `#/plan?project=${encodeURIComponent(chosenProject(plan.project || ""))}&plan=${encodeURIComponent(plan.name)}`;
       }
       if (plan.intent) name.title = plan.intent;
       const nameCell = element("td");

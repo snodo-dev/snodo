@@ -177,6 +177,19 @@
     }
   }
 
+  function chosenProject(fallback) {
+    try {
+      const project = window.snodoProject;
+      if (project && typeof project.chosen === "function") {
+        const value = project.chosen();
+        if (typeof value === "string" && value) return value;
+      }
+    } catch (_) {
+      // Keep the folder name when the project choice is unavailable.
+    }
+    return typeof fallback === "string" ? fallback : "";
+  }
+
   function resetProjectState() {
     expandedRows.clear();
     selectedTaskKey = null;
@@ -422,12 +435,13 @@
     const attentionStatuses = new Set(["failed", "blocked", "errored"]);
     const attentionTasks = [];
     for (const project of projects) {
+      const projectId = chosenProject(project.name);
       for (const plan of project.plans || []) {
         for (const [waveIndex, group] of (plan.wave_groups || []).entries()) {
-          for (const task of group.tasks || []) if (attentionStatuses.has(String(task.status).toLowerCase()) && !task.superseded && task.stop_label) attentionTasks.push({ task, project: project.name, plan: plan.name, wave: waveIndex + 1, projectKey: `project:${project.name}`, planKey: `project:${project.name}:plan:${plan.name}`, waveKey: `project:${project.name}:plan:${plan.name}:wave:${group.id || waveIndex}` });
+          for (const task of group.tasks || []) if (attentionStatuses.has(String(task.status).toLowerCase()) && !task.superseded && task.stop_label) attentionTasks.push({ task, project: projectId, plan: plan.name, wave: waveIndex + 1, projectKey: `project:${projectId}`, planKey: `project:${projectId}:plan:${plan.name}`, waveKey: `project:${projectId}:plan:${plan.name}:wave:${group.id || waveIndex}` });
         }
       }
-      for (const task of project.outside_plan || []) if (attentionStatuses.has(String(task.status).toLowerCase()) && !task.superseded && task.stop_label) attentionTasks.push({ task, project: project.name, plan: "Outside a plan", wave: null, projectKey: `project:${project.name}`, outsideKey: `project:${project.name}:outside` });
+      for (const task of project.outside_plan || []) if (attentionStatuses.has(String(task.status).toLowerCase()) && !task.superseded && task.stop_label) attentionTasks.push({ task, project: projectId, plan: "Outside a plan", wave: null, projectKey: `project:${projectId}`, outsideKey: `project:${projectId}:outside` });
     }
     const counts = element("div", undefined, "now-counts");
     const tile = (label, value, detail, unavailable = false) => {
@@ -525,8 +539,11 @@
     fragment.append(flightNote);
     const flight = element("ul", undefined, "now-projects now-fleet");
     if (!projects.length) flight.append(element("li", "Nothing is running.", "now-empty"));
-    for (const project of [...working, ...idle]) {
-      const key = `project:${project.name}`;
+    for (const projectRow of [...working, ...idle]) {
+      const projectName = projectRow.name;
+      const projectId = chosenProject(projectName);
+      const key = `project:${projectId}`;
+      const project = { ...projectRow, name: projectId };
       const plans = project.plans || [];
       const outside = project.outside_plan || [];
       const reviews = Array.isArray(project.reviews) ? project.reviews : [];
@@ -534,7 +551,7 @@
       const labels = { working: "Working", reporting_not_progressing: "Reporting, not progressing", no_recent_signal: "No recent signal" };
       const projectItem = element("li", undefined, "now-project");
       const statusRow = element("div", undefined, "now-project-status");
-      statusRow.append(element("strong", project.name, "now-project-name"));
+      statusRow.append(element("strong", projectName, "now-project-name"));
       statusRow.append(element("span", labels[project.liveness] || labels.no_recent_signal, `now-liveness now-liveness-${project.liveness || "no_recent_signal"}`));
       statusRow.append(element("span", `${plans.length} plans · ${activeTasks} tasks`, "now-project-summary"));
       statusRow.append(element("span", project.last_activity_at ? ageLabel(project.last_activity_at).replace("as of ", "") : "", "now-project-age"));
