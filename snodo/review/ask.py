@@ -113,7 +113,7 @@ class ModelAnswer:
 
     @property
     def unreadable(self) -> bool:
-        return self.answer.unreadable
+        return not self.answer.readable
 
     @property
     def tokens(self) -> int:

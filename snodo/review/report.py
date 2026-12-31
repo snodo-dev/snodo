@@ -110,11 +110,6 @@ def _field(value: Any, *names: str) -> Any:
 def _coerce_finding(value: Any) -> Finding | None:
     if isinstance(value, Finding):
         return value
-    if isinstance(value, Mapping):
-        try:
-            return Finding(**dict(value))
-        except TypeError:
-            return None
     file_name = _field(value, "file", "path", "filename")
     wrong = _field(value, "wrong", "problem", "what_is_wrong", "issue", "message")
     effect = _field(value, "effect", "impact", "consequence", "what_happens")
@@ -214,7 +209,7 @@ def _answer_from_item(item: Any, model_hint: str = "") -> _Answer:
         readable = bool(readable_value)
     if error is not None:
         readable = False
-    text_value = _field(answer_obj, "text", "raw_text")
+    text_value = _field(answer_obj, "text")
     if text_value is None:
         text_value = _field(item, "text")
     text = "" if text_value is None else str(text_value)
@@ -614,23 +609,8 @@ def _parse_arguments(
         "question",
         options.pop("asked", options.pop("review_question", None)),
     )
-    omitted_files = options.pop(
-        "omitted_files",
-        options.pop(
-            "files_not_shown",
-            options.pop(
-                "not_shown_files",
-                options.pop("hidden_files", options.pop("cut_files", None)),
-            ),
-        ),
-    )
-    diff_truncated = options.pop(
-        "diff_truncated",
-        options.pop(
-            "diff_was_truncated",
-            options.pop("question_truncated", None),
-        ),
-    )
+    omitted_files = options.pop("omitted_files", None)
+    diff_truncated = options.pop("diff_truncated", None)
     cost = options.pop(
         "cost_usd",
         options.pop(
@@ -683,21 +663,9 @@ def _parse_arguments(
             max_chars = value
 
     if omitted_files is None and question is not None:
-        omitted_files = _field(
-            question,
-            "omitted_files",
-            "files_not_shown",
-            "not_shown_files",
-            "hidden_files",
-            "cut_files",
-        )
+        omitted_files = _field(question, "omitted_files")
     if diff_truncated is None and question is not None:
-        diff_truncated = _field(
-            question,
-            "truncated",
-            "diff_truncated",
-            "diff_was_truncated",
-        )
+        diff_truncated = _field(question, "truncated")
     if omitted_files is None:
         omitted_files = ()
     if omitted_files is None and question is not None:

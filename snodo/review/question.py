@@ -68,26 +68,6 @@ class Question(str):
     def text(self) -> str:
         return self._text
 
-    @property
-    def files_not_shown(self) -> tuple[str, ...]:
-        return self.omitted_files
-
-    @property
-    def hidden_files(self) -> tuple[str, ...]:
-        return self.omitted_files
-
-    @property
-    def cut_files(self) -> tuple[str, ...]:
-        return self.omitted_files
-
-    @property
-    def not_shown_files(self) -> tuple[str, ...]:
-        return self.omitted_files
-
-    @property
-    def diff_truncated(self) -> bool:
-        return self.truncated
-
     def to_dict(self) -> dict[str, Any]:
         return {
             "text": self._text,
@@ -244,32 +224,10 @@ def detect_rule_locations(root: str | Path) -> list[str]:
     return found
 
 
-# Friendly aliases for callers and readers.
-find_rule_locations = detect_rule_locations
-rule_locations = detect_rule_locations
-
-
-def _looks_like_change(value: Any) -> bool:
-    if isinstance(value, Mapping):
-        return any(key in value for key in ("title", "description", "body", "diff", "changed_files", "files"))
-    if isinstance(value, (str, bytes, Path)):
-        return False
-    return any(
-        hasattr(value, name)
-        for name in ("title", "description", "body", "diff", "changed_files", "files", "patch")
-    )
-
-
-def _read_field(value: Any, names: Sequence[str]) -> Any:
-    if isinstance(value, Mapping):
-        for name in names:
-            if name in value:
-                return value[name]
-        return None
-    for name in names:
-        if hasattr(value, name):
-            return getattr(value, name)
-    return None
+def _change_field(change: Any, name: str) -> Any:
+    if isinstance(change, Mapping):
+        return change.get(name)
+    return getattr(change, name, None)
 
 
 def _as_list(value: Any) -> list[str] | None:
@@ -281,109 +239,6 @@ def _as_list(value: Any) -> list[str] | None:
         return [str(item) for item in value]
     except TypeError:
         return None
-
-
-def _parse_build_arguments(
-    args: tuple[Any, ...],
-    kwargs: dict[str, Any],
-) -> tuple[str, str, str, list[str] | None, list[str] | None, str | Path | None, int]:
-    options = dict(kwargs)
-    limit = options.pop("diff_limit", options.pop("limit", None))
-    root = options.pop(
-        "root",
-        options.pop(
-            "project_root",
-            options.pop(
-                "repository_root",
-                options.pop("repository", options.pop("repo", options.pop("path", None))),
-            ),
-        ),
-    )
-    rule_paths = options.pop("rule_paths", options.pop("rules", None))
-    title = options.pop("title", None)
-    description = options.pop("description", options.pop("body", None))
-    diff = options.pop("diff", options.pop("patch", None))
-    changed_files = options.pop("changed_files", options.pop("files", options.pop("paths", None)))
-    change = options.pop("change", None)
-
-    positional = list(args)
-    if change is None and positional and _looks_like_change(positional[0]):
-        change = positional.pop(0)
-
-    if change is not None:
-        if title is None:
-            title = _read_field(change, ("title",))
-        if description is None:
-            description = _read_field(change, ("description", "body"))
-        if diff is None:
-            diff = _read_field(change, ("diff", "patch"))
-        if changed_files is None:
-            changed_files = _read_field(change, ("changed_files", "files", "paths"))
-
-    # A root may be the first positional argument when it is clearly a path.
-    if positional and isinstance(positional[0], Path):
-        if root is None:
-            root = positional.pop(0)
-
-    if positional and _looks_like_change(positional[0]):
-        change = positional.pop(0)
-        if title is None:
-            title = _read_field(change, ("title",))
-        if description is None:
-            description = _read_field(change, ("description", "body"))
-        if diff is None:
-            diff = _read_field(change, ("diff", "patch"))
-        if changed_files is None:
-            changed_files = _read_field(change, ("changed_files", "files", "paths"))
-
-    # Classic positional form: (title, description, diff, ...).
-    if (
-        title is None
-        and len(positional) >= 3
-        and isinstance(positional[0], str)
-        and (positional[1] is None or isinstance(positional[1], str))
-        and isinstance(positional[2], str)
-    ):
-        title = positional.pop(0)
-        description_value = positional.pop(0)
-        if description is None:
-            description = description_value
-        diff_value = positional.pop(0)
-        if diff is None:
-            diff = diff_value
-
-    # A lone leading title when description/diff came by keyword.
-    if (
-        title is None
-        and positional
-        and isinstance(positional[0], str)
-        and (description is not None or diff is not None)
-    ):
-        title = positional.pop(0)
-
-    for value in positional:
-        if isinstance(value, bool):
-            continue
-        if isinstance(value, int) and limit is None:
-            limit = value
-        elif isinstance(value, (str, Path)) and root is None:
-            root = value
-        elif isinstance(value, (list, tuple, set)) and changed_files is None:
-            changed_files = value
-        elif isinstance(value, (list, tuple, set)) and rule_paths is None:
-            rule_paths = value
-
-    if limit is None:
-        limit = DEFAULT_DIFF_LIMIT
-    return (
-        "" if title is None else str(title),
-        "" if description is None else str(description),
-        "" if diff is None else str(diff),
-        _as_list(changed_files),
-        _as_list(rule_paths),
-        root,
-        int(limit),
-    )
 
 
 def _fence_for(text: str) -> str:
@@ -407,21 +262,24 @@ def _rules_section(rule_paths: Sequence[str]) -> str:
     )
 
 
-def build_question(*args: Any, **kwargs: Any) -> Question:
-    """Build the question for one change.
+def build_question(
+    change: Any,
+    root: str | Path = ".",
+    diff_limit: int = DEFAULT_DIFF_LIMIT,
+) -> Question:
+    """Build the question for one change in the repository at *root*."""
+    title_value = _change_field(change, "title")
+    description_value = _change_field(change, "description")
+    diff_value = _change_field(change, "diff")
+    changed_files = _as_list(_change_field(change, "changed_files"))
 
-    Accepted forms include ``build_question(change, root=..., diff_limit=...)``
-    and ``build_question(title, description, diff, root=..., diff_limit=...)``.
-    """
-    title, description, diff, changed_files, rule_paths, root, limit = _parse_build_arguments(
-        args, kwargs
-    )
+    title = "" if title_value is None else str(title_value)
+    description = "" if description_value is None else str(description_value)
+    diff = "" if diff_value is None else str(diff_value)
+    limit = DEFAULT_DIFF_LIMIT if diff_limit is None else int(diff_limit)
 
-    if rule_paths is None:
-        root_value = Path.cwd() if root is None else Path(root)
-        rule_paths = detect_rule_locations(root_value)
-    else:
-        rule_paths = [path for path in rule_paths if path]
+    root_value = Path.cwd() if root is None else Path(root)
+    rule_paths = detect_rule_locations(root_value)
 
     cut = truncate_diff(diff, limit, changed_files)
 
@@ -514,10 +372,3 @@ def _shown_diff_files(diff: str) -> list[str]:
         if section.path and section.path not in seen:
             seen.append(section.path)
     return seen
-
-
-# Convenient alternative names.
-question_for_change = build_question
-render_question = build_question
-
-make_question = build_question

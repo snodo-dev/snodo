@@ -31,62 +31,11 @@ class Finding:
         line: Any = None,
         wrong: str | None = None,
         effect: str | None = None,
-        **aliases: Any,
     ) -> None:
-        if file is None:
-            file = aliases.pop("path", None) or aliases.pop("filename", None) or aliases.pop(
-                "file_path", None
-            ) or aliases.pop("filepath", None)
-        if wrong is None:
-            wrong = (
-                aliases.pop("problem", None)
-                or aliases.pop("what_is_wrong", None)
-                or aliases.pop("issue", None)
-                or aliases.pop("message", None)
-            )
-        if effect is None:
-            effect = (
-                aliases.pop("impact", None)
-                or aliases.pop("consequence", None)
-                or aliases.pop("what_happens", None)
-                or aliases.pop("result", None)
-            )
         object.__setattr__(self, "file", "" if file is None else str(file))
         object.__setattr__(self, "line", parse_line(line))
         object.__setattr__(self, "wrong", "" if wrong is None else str(wrong))
         object.__setattr__(self, "effect", "" if effect is None else str(effect))
-
-    @property
-    def path(self) -> str:
-        return self.file
-
-    @property
-    def filename(self) -> str:
-        return self.file
-
-    @property
-    def line_number(self) -> int | None:
-        return self.line
-
-    @property
-    def problem(self) -> str:
-        return self.wrong
-
-    @property
-    def what_is_wrong(self) -> str:
-        return self.wrong
-
-    @property
-    def consequence(self) -> str:
-        return self.effect
-
-    @property
-    def impact(self) -> str:
-        return self.effect
-
-    @property
-    def what_happens(self) -> str:
-        return self.effect
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -117,30 +66,6 @@ class Answer(list):
     def findings(self) -> "Answer":
         return self
 
-    @property
-    def unreadable(self) -> bool:
-        return not self.readable
-
-    @property
-    def is_readable(self) -> bool:
-        return self.readable
-
-    @property
-    def ok(self) -> bool:
-        return self.readable
-
-    @property
-    def raw_text(self) -> str:
-        return self.text
-
-    @property
-    def raw(self) -> str:
-        return self.text
-
-    @property
-    def nothing_found(self) -> bool:
-        return self.readable and not len(self)
-
     def to_dict(self) -> dict[str, Any]:
         return {
             "readable": self.readable,
@@ -148,10 +73,6 @@ class Answer(list):
             "text": self.text,
         }
 
-
-ParsedAnswer = Answer
-ParsedFindings = Answer
-FindingsAnswer = Answer
 
 _NOTHING_RE = re.compile(
     r"^(?:nothing(?:\s+was)?\s+found|no\s+(?:findings?|issues?|problems?|defects?|faults?)"
@@ -421,9 +342,3 @@ def parse_answer(text: Any) -> Answer:
 
     return Answer([], readable=False, text=raw, reason="answer could not be read")
 
-
-# Convenient alternative names.
-parse_findings = parse_answer
-read_answer = parse_answer
-read_findings = parse_answer
-findings_from_answer = parse_answer
