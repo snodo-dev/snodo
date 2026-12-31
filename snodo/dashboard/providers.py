@@ -42,6 +42,13 @@ def _read_object(path: Path) -> Optional[Dict[str, Any]]:
             data = json.load(f)
         if not isinstance(data, dict):
             raise ValueError("expected a JSON object")
+    except FileNotFoundError as e:
+        # Plans that were written but never run have no status.json yet;
+        # a missing state file is normal, not something to act on.
+        with _failed_state_lock:
+            _failed_state_paths.discard(path)
+            _logger.debug("Could not read state file %s: %s: %s", path, type(e).__name__, e)
+        return None
     except (OSError, ValueError, UnicodeError) as e:
         with _failed_state_lock:
             level = logging.DEBUG if path in _failed_state_paths else logging.WARNING
