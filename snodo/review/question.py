@@ -287,9 +287,11 @@ def build_question(
     parts: list[str] = [
         "Review this change critically and independently.",
         "",
-        "Find only real faults: wrong behaviour, a broken rule of the repository, "
-        "a missing test for changed behaviour, or a security problem. "
-        "Leave out taste, style preferences and praise.",
+        "Find only faults that have an effect on a person who uses or runs the "
+        "program, on data, on security, or on a written rule or decision of "
+        "the repository. A docs page that says something false after the change "
+        "counts. Leave out praise, remarks about style, and wishes for more or "
+        "stricter tests unless the change breaks a test or takes one away.",
         "",
     ]
     rules = _rules_section(rule_paths)
@@ -300,8 +302,9 @@ def build_question(
     parts.extend(
         [
             "Look at the surrounding code in the repository before you report a "
-            "finding. Report nothing that you could not see in the change or in "
-            "the repository.",
+            "finding. Check each finding in the code before you give it, and "
+            "leave it out when the case cannot happen. Report nothing that you "
+            "could not see in the change or in the repository.",
             "",
             f"In this review you have at most {REVIEW_MAX_STEPS} steps: read only "
             "what you need to judge the change, several files in one step where "
@@ -350,16 +353,18 @@ def build_question(
             "## Answer",
             "Answer with one JSON object in exactly this shape:",
             '{"findings": [{"file": "path/to/file", "line": 12, '
-            '"wrong": "one sentence saying what is wrong", '
-            '"effect": "one sentence saying what happens because of it"}]}',
+            '"wrong": "at most three short sentences saying what is wrong", '
+            '"effect": "at most three short sentences saying what happens '
+            'because of it"}]}',
             "",
             '"file" is the repository-relative path of the changed file. "line" '
             "is the line number when known, or null when it is not known. "
-            '"wrong" is one sentence saying what is wrong; name the repository '
-            'rule there when a finding breaks one. "effect" is one sentence '
-            'saying what happens because of it. If you found nothing, answer '
-            '{"findings": []}. Put the JSON alone or in a code block, with no '
-            "other answer.",
+            '"wrong" is at most three short sentences saying what is wrong; '
+            'name the repository rule there when a finding breaks one. "effect" '
+            "is at most three short sentences saying what happens because of it. "
+            "List the most important findings first. If you found nothing, "
+            '"No findings" is a good answer: answer {"findings": []}. Put the '
+            "JSON alone or in a code block, with no other answer.",
         ]
     )
     text = "\n".join(parts).rstrip() + "\n"
