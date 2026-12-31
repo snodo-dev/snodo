@@ -90,3 +90,30 @@ def test_total_result_size_is_bounded():
     assert len(result) < shortlist._MAX_RESULTS  # the full eight-record payload exceeds the budget
     assert total <= shortlist._MAX_TOTAL_CHARS == 8_000
     assert total > shortlist._MAX_TOTAL_CHARS - 2_000
+
+
+def test_late_record_in_a_large_directory_is_ranked():
+    files = {
+        f"{i:03}.md": record(f"Record {i}", "filler " + "x" * 8_900)
+        for i in range(119)
+    }
+    files["119.md"] = record("Record 119", "lateunique fits the ticket")
+    result = shortlist.rank_decision_records("lateunique", Workspace(files), ".")
+    assert result
+    assert result[0]["path"] == "119.md"
+
+
+def test_words_after_the_first_hundred_are_counted():
+    words = " ".join(f"word{i}" for i in range(150))
+    ws = Workspace({"a.md": record("A", "needle at the end")})
+    result = shortlist.rank_decision_records(words + " needle", ws, ".")
+    assert [item["path"] for item in result] == ["a.md"]
+
+
+def test_readme_is_not_suggested():
+    ws = Workspace({
+        "README.md": record("Index", "needle common words"),
+        "a.md": record("A", "needle common words"),
+    })
+    result = shortlist.rank_decision_records("needle common words", ws, ".")
+    assert [item["path"] for item in result] == ["a.md"]
