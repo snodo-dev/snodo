@@ -2,11 +2,12 @@
   "tasks": {
     "1.1_every_record_is_ranked": "completed",
     "1.2_a_quoted_decision_is_enough": "completed",
-    "2.1_the_check_sees_all_titles": "completed"
+    "2.1_the_check_sees_all_titles": "completed",
+    "3.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/the-adr-check-opens-what-matters/integration",
-    "base_sha": "d108736ca83b654d01bbd45ae3a08043d4ae4026",
+    "base_sha": "668db10a457aa1c661fe2f264f6177a0fb557c8a",
     "base_branch": "main"
   }
 }
