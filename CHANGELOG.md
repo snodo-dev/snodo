@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.45.0] — 2026-12-30
+
 ### Added
 
 - The description of a pull request can now be read. Fixes #2577, #2580.
