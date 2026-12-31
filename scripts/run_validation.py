@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,26 @@ from pathlib import Path
 
 MARKER = "<!-- snodo-action-comment -->"
 PERMISSION = "pull-requests: write"
+
+_TILDE_FENCE_RE = re.compile(r"~{3,}")
+_TICK_RE = re.compile(r"`+")
+
+
+def _plain_text(value: object) -> str:
+    """Make untrusted text safe to put in one Markdown table cell."""
+    text = "" if value is None else str(value)
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = text.replace("&", "&amp;")
+    text = text.replace("<", "&lt;").replace(">", "&gt;")
+    text = re.sub(r"[\x00-\x1f\x7f\s]+", " ", text).strip()
+    text = text.replace("|", "\\|")
+    text = _TICK_RE.sub(lambda match: "\\`" * len(match.group(0)), text)
+    text = _TILDE_FENCE_RE.sub(
+        lambda match: "\\~" * len(match.group(0)), text
+    )
+    # A zero-width space after @ keeps the visible word but breaks a mention.
+    text = text.replace("@", "@\u200b")
+    return text
 
 
 def main() -> int:
@@ -155,13 +176,9 @@ def _render_rules_section(payload: dict, code: int) -> str:
         for item in results:
             if not isinstance(item, dict):
                 continue
-            validator = str(item.get("validator_id", "")).replace("|", "\\|")
-            severity = str(item.get("severity", "")).replace("|", "\\|")
-            justification = (
-                str(item.get("justification", ""))
-                .replace("|", "\\|")
-                .replace("\n", " ")
-            )
+            validator = _plain_text(item.get("validator_id", ""))
+            severity = _plain_text(item.get("severity", ""))
+            justification = _plain_text(item.get("justification", ""))
             lines.append(f"| {validator} | {severity} | {justification} |")
     lines.extend(["", f"Validation exit code: `{code}`"])
     return "\n".join(lines)
@@ -200,6 +217,7 @@ def _run_review(*, pr_number: str, models: list[str]) -> str:
 def _review_reason(result: subprocess.CompletedProcess[str]) -> str:
     detail = (result.stderr or "").strip() or (result.stdout or "").strip()
     first = next((line.strip() for line in detail.splitlines() if line.strip()), "")
+    first = re.sub(r"^(?:(?:error|exception)\s*:\s*)+", "", first, flags=re.IGNORECASE).strip()
     if first:
         return first.rstrip(".")
     code = result.returncode
@@ -242,8 +260,25 @@ def _maybe_post_comment(pr_number: str, body: str) -> None:
     if stderr:
         print(stderr, end="", file=sys.stderr)
     if result.returncode != 0:
-        print_notice = "::notice::" not in stdout or PERMISSION not in stdout
-        _notify_comment_failure(print_notice=print_notice)
+        notice = _notice_from(stdout)
+        if notice:
+            _append_summary_notice(f"> **Notice:** {notice}\n")
+        else:
+            reason = next(
+                (line.strip() for line in stderr.splitlines() if line.strip()),
+                "",
+            )
+            reason = reason.removeprefix("snodo:").strip() or "the comment could not be written"
+            notice = f"Could not write the pull request comment: {reason}"
+            print(f"::notice::{notice}")
+            _append_summary_notice(f"> **Notice:** {notice}\n")
+
+
+def _notice_from(text: str) -> str:
+    for line in text.splitlines():
+        if line.startswith("::notice::"):
+            return line[len("::notice::") :].strip()
+    return ""
 
 
 def _notify_comment_failure(*, print_notice: bool) -> None:

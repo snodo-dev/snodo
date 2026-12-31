@@ -19,6 +19,7 @@ class _StandIn:
         self.comments: list[dict] = []
         self.next_id = 1
         self.deny = False
+        self.error: tuple[int, dict] | None = None
         self.requests: list[tuple[str, str]] = []
 
 
@@ -85,6 +86,9 @@ def _server(stand_in: _StandIn):
                 return
             if stand_in.deny:
                 self._send(403, {"message": "Resource not accessible by integration"})
+                return
+            if stand_in.error is not None:
+                self._send(*stand_in.error)
                 return
             parsed = urlparse(self.path)
             if parsed.path != "/repos/acme/repo/issues/1/comments":
@@ -271,9 +275,49 @@ def test_no_permission_names_the_permission_in_a_notice(tmp_path):
         thread.join()
     assert result.returncode == 1
     assert "pull-requests: write" in result.stdout
+    assert "Resource not accessible by integration" in result.stdout
     assert "::notice::" in result.stdout
     assert TOKEN not in result.stdout + result.stderr
     assert stand_in.comments == []
+
+
+def test_server_error_gives_its_reason_and_no_permission(tmp_path):
+    stand_in, server, thread = _with_server()
+    stand_in.error = (500, {"message": "Server exploded"})
+    try:
+        result = _run(tmp_path, f"http://127.0.0.1:{server.server_port}")
+    finally:
+        server.shutdown()
+        thread.join()
+    assert result.returncode == 1
+    assert "::notice::" in result.stdout
+    assert "Server exploded" in result.stdout
+    assert "pull-requests: write" not in result.stdout
+    assert "permission" not in result.stdout.lower()
+    assert stand_in.comments == []
+
+
+def test_long_body_is_shortened_at_a_line_and_points_to_the_summary(tmp_path):
+    stand_in, server, thread = _with_server()
+    lines = [f"line {index:04d} " + "x" * 80 for index in range(1000)]
+    body = "## Snodo review\n\n" + "\n".join(lines) + "\n"
+    try:
+        result = _run(
+            tmp_path, f"http://127.0.0.1:{server.server_port}", body
+        )
+    finally:
+        server.shutdown()
+        thread.join()
+    assert result.returncode == 0, result.stderr
+    posted = stand_in.comments[0]["body"]
+    assert len(posted) <= 65_536
+    assert posted.startswith(MARKER)
+    assert "line 0000" in posted
+    assert "line 0999" not in posted
+    assert "This comment was shortened" in posted
+    assert "whole text is in the summary of the run" in posted
+    head = posted.split("\n\n_This comment was shortened", 1)[0]
+    assert head.splitlines()[-1] in lines
 
 
 def test_body_that_already_has_the_mark_keeps_a_single_marker(tmp_path):

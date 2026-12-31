@@ -23,6 +23,11 @@ MARKER = "<!-- snodo-action-comment -->"
 PER_PAGE = 100
 TIMEOUT_SECONDS = 30
 PERMISSION = "pull-requests: write"
+MAX_COMMENT_CHARS = 65_536
+TRUNCATION_NOTICE = (
+    "\n\n_This comment was shortened because it is too long for a GitHub comment. "
+    "The whole text is in the summary of the run._"
+)
 
 
 class CommentError(RuntimeError):
@@ -42,6 +47,31 @@ def _redact(text: str, token: str) -> str:
     for secret in sorted((item for item in secrets if item), key=len, reverse=True):
         text = text.replace(secret, "***")
     return text
+
+
+def _shorten_comment(text: str, limit: int = MAX_COMMENT_CHARS) -> str:
+    """Shorten a comment at a line break and point to the run summary."""
+    if len(text) <= limit:
+        return text
+    notice = TRUNCATION_NOTICE
+    available = limit - len(notice)
+    if available <= 0:
+        return notice.lstrip("\n")[:limit]
+    cut = text.rfind("\n", 0, available + 1)
+    if cut <= 0:
+        cut = available
+    shortened = text[:cut].rstrip()
+    if not shortened:
+        shortened = text[:available].rstrip()
+    return shortened + notice
+
+
+def _is_permission_refusal(error: CommentError) -> bool:
+    """Return whether GitHub refused access for lack of permission."""
+    if error.status == 403:
+        lowered = str(error).lower()
+        return "rate limit" not in lowered and "abuse" not in lowered
+    return False
 
 
 def _headers(token: str) -> dict[str, str]:
@@ -196,6 +226,7 @@ def post_or_update_comment(
         raise CommentError("No GitHub token was given.")
     stripped = body.strip()
     text = f"{stripped}\n" if stripped.startswith(marker) else f"{marker}\n\n{stripped}\n"
+    text = _shorten_comment(text)
 
     login = _current_login(api, token)
     logins = {login} if login else {"github-actions[bot]"}
@@ -271,11 +302,16 @@ def main(argv: list[str] | None = None) -> int:
         )
     except CommentError as exc:
         message = _redact(str(exc), token)
-        print(
-            f"::notice::Could not write the Snodo pull request comment ({message}). "
-            f"Grant the workflow `{PERMISSION}` permission, or set the `comment` "
-            "input to false."
-        )
+        if _is_permission_refusal(exc):
+            print(
+                f"::notice::Could not write the Snodo pull request comment ({message}). "
+                f"Grant the workflow `{PERMISSION}` permission, or set the `comment` "
+                "input to false."
+            )
+        else:
+            print(
+                f"::notice::Could not write the Snodo pull request comment: {message}"
+            )
         print(f"snodo: {message}", file=sys.stderr)
         return 1
     print(f"snodo: {outcome} the pull request comment")

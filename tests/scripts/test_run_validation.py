@@ -51,7 +51,7 @@ print(json.dumps({
     "schema": "snodo.validate.v1",
     "ok": code == 0,
     "status": status,
-    "results": [{"validator_id": "mock", "severity": "info" if code == 0 else "blocker", "justification": "mock result"}],
+    "results": [{"validator_id": "mock", "severity": "info" if code == 0 else "blocker", "justification": os.environ.get("MOCK_VALIDATE_JUSTIFICATION", "mock result")}],
 }))
 sys.exit(code)
 """
@@ -122,6 +122,7 @@ def _run(
         "GITHUB_REPOSITORY",
         "GITHUB_API_URL",
         "GITHUB_TOKEN",
+        "MOCK_VALIDATE_JUSTIFICATION",
     ):
         env.pop(name, None)
     env["PATH"] = str(bin_dir) + os.pathsep + env.get("PATH", "")
@@ -301,6 +302,8 @@ def test_failed_review_with_passing_rules_exits_zero(tmp_path):
     assert "Snodo protocol validation" in summary
     assert "The review could not be made" in summary
     assert "No model answered" in summary
+    assert "The review could not be made: No model answered." in summary
+    assert "Error:" not in summary
 
 
 def test_failed_review_without_protocol_exits_zero(tmp_path):
@@ -424,7 +427,7 @@ def test_secrets_never_reach_summary_or_log(tmp_path):
 
 
 def _comment_server():
-    state = {"bodies": [], "deny": False}
+    state = {"bodies": [], "deny": False, "error": None}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
@@ -454,6 +457,9 @@ def _comment_server():
         def do_POST(self):
             if state["deny"]:
                 self._send(403, {"message": "Resource not accessible by integration"})
+                return
+            if state["error"] is not None:
+                self._send(*state["error"])
                 return
             length = int(self.headers.get("Content-Length", "0"))
             data = json.loads(self.rfile.read(length).decode("utf-8"))
@@ -521,6 +527,107 @@ def test_comment_permission_failure_keeps_summary_and_names_permission(tmp_path)
     assert "Mock review finding." in summary
     assert "pull-requests: write" in summary
     assert "pull-requests: write" in result.stdout
+
+
+def test_long_comment_is_shortened_while_summary_keeps_the_whole_text(tmp_path):
+    state, server, thread = _comment_server()
+    base_url = f"http://127.0.0.1:{server.server_port}"
+    lines = [f"line {index:04d} " + "x" * 80 for index in range(1000)]
+    long_review = "\n".join(lines)
+    try:
+        result, summary, _, _ = _run(
+            tmp_path,
+            event={"pull_request": {"number": 1}},
+            inputs={
+                "INPUT_COMMENT": "true",
+                "INPUT_GITHUB_TOKEN": "mock-token",
+            },
+            mock_env={
+                "GITHUB_REPOSITORY": "acme/repo",
+                "GITHUB_API_URL": base_url,
+                "MOCK_REVIEW_TEXT": long_review,
+            },
+        )
+    finally:
+        server.shutdown()
+        thread.join()
+
+    assert result.returncode == 0, result.stderr
+    assert len(state["bodies"]) == 1
+    body = state["bodies"][0]
+    assert len(body) <= 65_536
+    assert "This comment was shortened" in body
+    assert "summary of the run" in body
+    assert "line 0000" in body
+    assert "line 0999" not in body
+    assert "line 0000" in summary
+    assert "line 0999" in summary
+    assert len(summary) > 65_536
+
+
+def test_comment_server_error_gives_its_reason_and_no_permission(tmp_path):
+    state, server, thread = _comment_server()
+    state["error"] = (500, {"message": "Server exploded"})
+    base_url = f"http://127.0.0.1:{server.server_port}"
+    try:
+        result, summary, _, _ = _run(
+            tmp_path,
+            event={"pull_request": {"number": 1}},
+            inputs={
+                "INPUT_COMMENT": "true",
+                "INPUT_GITHUB_TOKEN": "mock-token",
+            },
+            mock_env={
+                "GITHUB_REPOSITORY": "acme/repo",
+                "GITHUB_API_URL": base_url,
+            },
+        )
+    finally:
+        server.shutdown()
+        thread.join()
+
+    assert result.returncode == 0, result.stderr
+    assert "Snodo protocol validation" in summary
+    assert "Server exploded" in result.stdout
+    assert "Server exploded" in summary
+    assert "pull-requests: write" not in summary
+    assert "pull-requests: write" not in result.stdout
+    assert "permission" not in summary.lower()
+
+
+def test_rule_reasons_are_plain_text_in_summary_and_comment(tmp_path):
+    state, server, thread = _comment_server()
+    base_url = f"http://127.0.0.1:{server.server_port}"
+    reason = "@name <b>|x\r\nsecond line"
+    try:
+        result, summary, _, _ = _run(
+            tmp_path,
+            event={"pull_request": {"number": 1}},
+            inputs={
+                "INPUT_COMMENT": "true",
+                "INPUT_GITHUB_TOKEN": "mock-token",
+            },
+            mock_env={
+                "GITHUB_REPOSITORY": "acme/repo",
+                "GITHUB_API_URL": base_url,
+                "MOCK_VALIDATE_JUSTIFICATION": reason,
+            },
+        )
+    finally:
+        server.shutdown()
+        thread.join()
+
+    assert result.returncode == 0, result.stderr
+    assert len(state["bodies"]) == 1
+    for text in (summary, state["bodies"][0]):
+        assert "@name" not in text
+        assert "<b>" not in text
+        assert "&lt;b&gt;" in text
+        assert "\\|" in text
+        assert "\r" not in text
+        rows = [line for line in text.splitlines() if line.startswith("| mock |")]
+        assert len(rows) == 1
+        assert "second line" in rows[0]
 
 
 def test_comment_without_token_names_permission_and_keeps_review(tmp_path):
