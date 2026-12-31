@@ -91,6 +91,54 @@ def _answer_model(answer: Any) -> str:
     return str(value).strip()
 
 
+def _add_cost(first: float | None, second: float | None) -> float | None:
+    if first is None:
+        return second
+    if second is None:
+        return first
+    return first + second
+
+
+def _comparison_usage(agreement: Any) -> dict[str, dict[str, Any]]:
+    if agreement is None:
+        return {}
+    entries = _first(agreement, "model_usage", "comparison_usage", "usage_by_model")
+    if entries is None:
+        return {}
+    if isinstance(entries, Mapping):
+        items = [
+            {"model": model, **dict(value)}
+            if isinstance(value, Mapping)
+            else {"model": model}
+            for model, value in entries.items()
+        ]
+    else:
+        try:
+            items = list(entries)
+        except TypeError:
+            return {}
+    totals: dict[str, dict[str, Any]] = {}
+    for entry in items:
+        model = _answer_model(entry)
+        if not model:
+            continue
+        entry_input = _as_int(_first(entry, "input_tokens", "prompt_tokens"))
+        entry_output = _as_int(_first(entry, "output_tokens", "completion_tokens"))
+        entry_cost = _as_cost(_first(entry, "cost_usd", "cost"))
+        current = totals.get(model)
+        if current is None:
+            totals[model] = {
+                "input_tokens": entry_input,
+                "output_tokens": entry_output,
+                "cost_usd": entry_cost,
+            }
+        else:
+            current["input_tokens"] += entry_input
+            current["output_tokens"] += entry_output
+            current["cost_usd"] = _add_cost(current["cost_usd"], entry_cost)
+    return totals
+
+
 def _answer_answered(answer: Any) -> bool:
     if isinstance(answer, Mapping):
         for name in ("answered", "ok", "succeeded"):
@@ -290,37 +338,55 @@ class CloudReviewReport:
                 event["head"] = head
         return event
 
-    def _usage_rows(self, result: Any) -> list[dict[str, Any]]:
+    def _usage_rows(self, result: Any, agreement: Any = None) -> list[dict[str, Any]]:
         by_model: dict[str, Any] = {}
         for answer in _answers(result):
             name = _answer_model(answer)
             if name:
                 by_model[name] = answer
+        comparison = _comparison_usage(agreement)
         rows: list[dict[str, Any]] = []
         for model in self._models:
             answer = by_model.get(model)
+            extra = comparison.get(model)
             if answer is None:
                 rows.append(_usage_row(
-                    model, input_tokens=0, output_tokens=0, cost_usd=None,
-                    duration_ms=None, outcome="failed",
+                    model,
+                    input_tokens=extra["input_tokens"] if extra else 0,
+                    output_tokens=extra["output_tokens"] if extra else 0,
+                    cost_usd=extra["cost_usd"] if extra else None,
+                    duration_ms=None,
+                    outcome="failed",
                 ))
                 continue
             seconds = _as_seconds(_first(answer, "seconds", "elapsed", "duration"))
             duration_ms = round(seconds * 1000.0, 3) if seconds is not None else None
+            input_tokens = _as_int(_first(answer, "input_tokens", "prompt_tokens"))
+            output_tokens = _as_int(_first(answer, "output_tokens", "completion_tokens"))
+            cost_usd = _as_cost(_first(answer, "cost_usd", "cost"))
+            if extra:
+                input_tokens += extra["input_tokens"]
+                output_tokens += extra["output_tokens"]
+                cost_usd = _add_cost(cost_usd, extra["cost_usd"])
             rows.append(_usage_row(
                 model,
-                input_tokens=_as_int(_first(answer, "input_tokens", "prompt_tokens")),
-                output_tokens=_as_int(_first(answer, "output_tokens", "completion_tokens")),
-                cost_usd=_as_cost(_first(answer, "cost_usd", "cost")),
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                cost_usd=cost_usd,
                 duration_ms=duration_ms,
                 outcome="succeeded" if _answer_answered(answer) else "failed",
             ))
         return rows
 
     def _completed_event(
-        self, completed_at: float, result: Any, findings: int, failed: bool,
+        self,
+        completed_at: float,
+        result: Any,
+        findings: int,
+        failed: bool,
+        agreement: Any = None,
     ) -> dict[str, Any]:
-        rows = self._usage_rows(result)
+        rows = self._usage_rows(result, agreement)
         succeeded = sum(1 for row in rows if row["outcome"] == "succeeded")
         failed_agents = max(0, len(rows) - succeeded)
         stopped = bool(failed) or succeeded == 0
@@ -631,6 +697,7 @@ class CloudReviewReport:
         result: Any = None,
         findings: int = 0,
         failed: bool = False,
+        agreement: Any = None,
     ) -> None:
         """Write the ending review event and the last live report."""
         with self._lock:
@@ -648,7 +715,9 @@ class CloudReviewReport:
                     pass
                 self._installed = False
             completed_at = time.time()
-            event = self._completed_event(completed_at, result, findings, failed)
+            event = self._completed_event(
+                completed_at, result, findings, failed, agreement,
+            )
             try:
                 self._audit_log.append_event("recon_completed", event)
             except Exception as exc:  # noqa: BLE001 - an audit failure never disturbs the review

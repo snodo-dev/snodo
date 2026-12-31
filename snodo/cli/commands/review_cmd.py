@@ -839,6 +839,7 @@ def review_command(
         root, change=change, models=available, cloud=cloud,
     )
     result: Any = None
+    agreement: Any = None
     finding_count = 0
     try:
         record.start()
@@ -940,6 +941,7 @@ def review_command(
                             input_tokens=getattr(agreement, "input_tokens", 0),
                             output_tokens=getattr(agreement, "output_tokens", 0),
                             cost_usd=getattr(agreement, "cost_usd", None),
+                            model_usage=getattr(agreement, "model_usage", ()),
                         )
                 except Exception:  # noqa: BLE001
                     agreement = _agreement_module.Agreement(
@@ -963,7 +965,7 @@ def review_command(
             data = dict(reporter(result, agreement, question=question))
             markdown = renderer(result, agreement, question=question)
         except Exception as exc:  # noqa: BLE001
-            record.finish(result=result, findings=finding_count)
+            record.finish(result=result, findings=finding_count, agreement=agreement)
             return _failure(f"Could not build the review report: {exc}", json_output)
 
         data.setdefault("schema", SCHEMA)
@@ -972,7 +974,7 @@ def review_command(
             try:
                 Path(output).write_text(str(markdown), encoding="utf-8")
             except OSError as exc:
-                record.finish(result=result, findings=finding_count)
+                record.finish(result=result, findings=finding_count, agreement=agreement)
                 return _failure(
                     f"Could not write the report to {output}: {exc}. Choose a "
                     "writable path with --output FILE.",
@@ -982,6 +984,7 @@ def review_command(
         record.finish(
             result=result,
             findings=data.get("finding_count", finding_count),
+            agreement=agreement,
         )
         if json_output:
             print(json.dumps(data, indent=2, sort_keys=True))
@@ -989,7 +992,9 @@ def review_command(
             print(str(markdown), end="" if str(markdown).endswith("\n") else "\n")
         return EXIT_OK
     except KeyboardInterrupt:
-        record.finish(result=result, findings=finding_count, failed=True)
+        record.finish(
+            result=result, findings=finding_count, failed=True, agreement=agreement,
+        )
         raise
 
 

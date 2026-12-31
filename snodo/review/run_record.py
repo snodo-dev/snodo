@@ -288,6 +288,7 @@ class ReviewRunRecord:
         result: Any = None,
         findings: int = 0,
         failed: bool = False,
+        agreement: Any = None,
     ) -> None:
         """Write the final status, finding count and per-model tokens."""
         with self._lock:
@@ -312,6 +313,11 @@ class ReviewRunRecord:
             pass
         if self._cloud is not None:
             try:
-                self._cloud.finish(result=result, findings=count, failed=failed)
+                self._cloud.finish(
+                    result=result,
+                    findings=count,
+                    failed=failed,
+                    agreement=agreement,
+                )
             except Exception:  # noqa: BLE001, S110 - cloud reporting never stops a review
                 pass
