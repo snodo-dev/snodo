@@ -1,10 +1,11 @@
 {
   "tasks": {
-    "1.1_no_second_command_in_a_request": "completed"
+    "1.1_no_second_command_in_a_request": "completed",
+    "2.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/a-request-holds-one-command/integration",
-    "base_sha": "4135ef7bf7bbca1b6abcc7015f98a049b857be47",
+    "base_sha": "c5ec701a8c5cfda726654c13b91b2223d616e7a9",
     "base_branch": "main"
   }
 }
