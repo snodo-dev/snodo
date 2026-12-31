@@ -7,10 +7,20 @@ import os
 from pathlib import Path
 import subprocess
 
+import pytest
+
+from snodo.infrastructure import job_summary
 from snodo.web.now_counters import UNAVAILABLE, project_now_counters
 
 
 NOW = 1_700_000_000
+
+
+@pytest.fixture(autouse=True)
+def _clear_job_summary_cache():
+    job_summary._cache.clear()
+    yield
+    job_summary._cache.clear()
 
 
 def _write_json(path: Path, value: object) -> None:
@@ -148,7 +158,7 @@ def test_recon_counters_use_started_and_completed_window_and_effective_state(tmp
     assert result["recons"] == {"count": 3, "running": 1, "completed": 1}
 
 
-def test_job_records_are_read_once_not_once_per_plan(tmp_path: Path, monkeypatch) -> None:
+def test_job_records_are_not_read_again_on_second_count(tmp_path: Path, monkeypatch) -> None:
     project = tmp_path / "project"
     _repo(project)
     jobs_dir = project / ".snodo" / "jobs"
@@ -160,14 +170,16 @@ def test_job_records_are_read_once_not_once_per_plan(tmp_path: Path, monkeypatch
         os.utime(plan / "status.json", (NOW - 3 * 86400, NOW - 3 * 86400))
 
     opened: list[Path] = []
-    original_open = Path.open
+    original_open = open
 
-    def counting_open(path: Path, *args, **kwargs):
-        if jobs_dir in path.parents and path.name in {"state.json", "task.json"}:
-            opened.append(path)
-        return original_open(path, *args, **kwargs)
+    def counting_open(file, *args, **kwargs):
+        if isinstance(file, (str, os.PathLike)):
+            path = Path(os.fspath(file))
+            if jobs_dir in path.parents and path.name in {"state.json", "task.json"}:
+                opened.append(path)
+        return original_open(file, *args, **kwargs)
 
-    monkeypatch.setattr(Path, "open", counting_open)
+    monkeypatch.setattr("builtins.open", counting_open)
 
     project_now_counters(project, NOW)
     assert len(opened) == 2 * 24
@@ -178,8 +190,7 @@ def test_job_records_are_read_once_not_once_per_plan(tmp_path: Path, monkeypatch
         plan = _plan(project, f"plan-{index}", {}, [])
         os.utime(plan / "status.json", (NOW - 3 * 86400, NOW - 3 * 86400))
     project_now_counters(project, NOW)
-    assert len(opened) == 2 * 24
-    assert len(set(opened)) == len(opened)
+    assert opened == []
 
 
 def test_commit_counter_counts_window_boundary_and_future_dates(tmp_path: Path) -> None:

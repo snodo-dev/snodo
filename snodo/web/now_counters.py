@@ -18,6 +18,7 @@ from typing import Any
 
 from snodo import job_supersession
 from snodo.infrastructure import review_runs
+from snodo.infrastructure.job_summary import read_job_summary
 from snodo.infrastructure.plan_yaml import read_plan_yaml
 from snodo.job_supersession import superseded_job_ids
 from snodo.tools.git import open_repo
@@ -133,30 +134,29 @@ def project_now_counters(project_path: str | Path, now: datetime | float) -> dic
         for job in jobs_dir.iterdir() if jobs_dir.is_dir() else ():
             if not job.is_dir():
                 continue
-            state = _read_json(job / "state.json")
-            task = _read_json(job / "task.json")
-            if not state or not task:
+            summary = read_job_summary(job)
+            if summary is None:
                 continue
-            task_id = task.get("task_id") or task.get("retry_task_id")
+            task_id = summary.get("task_id") or summary.get("retry_task_id")
             ref = str(task_id or "")
-            owner = str(task.get("plan_name") or "")
-            plan = owner or str(task.get("task_plan") or "")
-            queues = task.get("queues") if task.get("queue_run") else None
+            owner = str(summary.get("plan_name") or "")
+            plan = owner or str(summary.get("task_plan") or "")
+            queues = summary.get("queues") if summary.get("queue_run") else None
             if queues is None:
-                queues = task.get("queues")
-            job_type = state.get("job_type") or task.get("job_type")
+                queues = summary.get("queues")
+            job_type = summary.get("job_type") or summary.get("task_job_type")
             if not job_type:
-                job_type = "plan" if owner else ("queue" if (task.get("queue_run") or queues) else "task")
+                job_type = "plan" if owner else ("queue" if (summary.get("queue_run") or queues) else "task")
             job_rows.append({
                 "id": job.name,
-                "status": state.get("status"),
-                "created_at": state.get("created_at"),
+                "status": summary.get("status"),
+                "created_at": summary.get("created_at"),
                 "task_ref": "" if job_type in {"plan", "queue"} else ref,
                 "plan": plan,
                 "queues": queues,
                 "job_type": job_type,
             })
-            stamps = [_timestamp(state.get(key)) for key in ("created_at", "started_at", "completed_at")]
+            stamps = [_timestamp(summary.get(key)) for key in ("created_at", "started_at", "completed_at")]
             if not any(value is not None and value >= cutoff for value in stamps):
                 continue
             if owner in plan_names:
@@ -170,9 +170,9 @@ def project_now_counters(project_path: str | Path, now: datetime | float) -> dic
                     recent_plans.add(ref[:colon])
                 start = colon + 1
             if not owner and ref and ref not in all_tasks:
-                status = state.get("status")
+                status = summary.get("status")
                 if isinstance(status, str):
-                    created = _timestamp(state.get("created_at"))
+                    created = _timestamp(summary.get("created_at"))
                     key = (created if created is not None else float("-inf"), job.name)
                     outside_candidates.setdefault(ref, []).append((key, job.name, status))
 
