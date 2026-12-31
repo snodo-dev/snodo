@@ -80,3 +80,28 @@ def test_builder_runs_in_worker_thread(monkeypatch, tmp_path: Path) -> None:
     assert response.json() == {"name": "example"}
     assert loop_thread is not None and builder_thread is not None
     assert builder_thread != loop_thread
+
+
+def test_two_projects_with_same_folder_name_open_by_path(tmp_path: Path) -> None:
+    projects = []
+    for folder, intent in (("first", "First intent"), ("second", "Second intent")):
+        path = tmp_path / folder / "same"
+        plan = path / ".snodo" / "plans" / "example"
+        plan.mkdir(parents=True)
+        (plan / "plan.yml").write_text(f"intent: {intent}\n", encoding="utf-8")
+        projects.append(SimpleNamespace(name="same", path=path))
+    app = Starlette(routes=[Route("/detail", routes_plan_detail.handler, methods=["GET"])])
+    app.state.projects = projects
+    client = TestClient(app)
+
+    for project, intent in zip(projects, ("First intent", "Second intent")):
+        response = client.get("/detail", params={"project": str(project.path), "plan": "example"})
+        assert response.status_code == 200
+        assert response.json()["intent"] == intent
+
+    unknown_name = client.get("/detail", params={"project": "unknown", "plan": "example"})
+    unknown_path = client.get(
+        "/detail", params={"project": str(tmp_path / "missing"), "plan": "example"}
+    )
+    assert unknown_path.status_code == 404
+    assert unknown_path.json() == unknown_name.json()

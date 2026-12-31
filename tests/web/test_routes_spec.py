@@ -112,3 +112,37 @@ def test_spec_read_runs_in_worker_thread(spec_client, monkeypatch):
     assert response.status_code == 200
     assert response.json()["markdown"] == "spec content"
     assert collection_thread != loop_thread
+
+
+def test_two_projects_with_same_folder_name_open_by_path(tmp_path: Path):
+    projects = []
+    for folder, content in (("first", "# First\n"), ("second", "# Second\n")):
+        path = tmp_path / folder / "demo"
+        spec = path / ".snodo" / "plans" / "plan-1" / "wave_1" / "task-1_task.md"
+        spec.parent.mkdir(parents=True)
+        spec.write_text(content)
+        projects.append(Project("demo", path))
+    client = TestClient(create_app(projects), base_url="http://localhost")
+
+    for project, content in zip(projects, ("# First\n", "# Second\n")):
+        response = client.get(
+            "/api/now/spec",
+            params={"project": str(project.path), "plan": "plan-1", "task": "task-1"},
+        )
+        assert response.status_code == 200
+        assert response.json() == {
+            "project": "demo",
+            "plan": "plan-1",
+            "task": "task-1",
+            "markdown": content,
+        }
+
+    unknown_name = client.get(
+        "/api/now/spec", params={"project": "missing", "plan": "plan-1", "task": "task-1"}
+    )
+    unknown_path = client.get(
+        "/api/now/spec",
+        params={"project": str(tmp_path / "missing"), "plan": "plan-1", "task": "task-1"},
+    )
+    assert unknown_path.status_code == 404
+    assert unknown_path.json() == unknown_name.json()

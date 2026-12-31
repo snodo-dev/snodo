@@ -216,3 +216,60 @@ def test_scalar_base_branch_rule_matches_execution_config(value):
     else:
         helper_accepts = True
     assert helper_accepts == model_accepts
+
+
+def test_two_projects_with_same_folder_name_open_by_path_and_save_by_path(tmp_path):
+    projects = []
+    paths = []
+    for folder, base_branch in (("first", "first-base"), ("second", "second-base")):
+        path = tmp_path / folder / "demo"
+        protocol_path = path / ".snodo" / "protocol.yml"
+        protocol_path.parent.mkdir(parents=True)
+        protocol = yaml.safe_load(_valid_protocol())
+        protocol["execution"]["base_branch"] = base_branch
+        protocol_path.write_text(yaml.safe_dump(protocol, sort_keys=False), encoding="utf-8")
+        projects.append(Project("demo", path))
+        paths.append(protocol_path)
+    client = TestClient(create_app(projects), headers={"host": "localhost"})
+
+    payloads = []
+    for project, base_branch in zip(projects, ("first-base", "second-base")):
+        response = client.get("/api/protocol", params={"project": str(project.path)})
+        assert response.status_code == 200
+        data = response.json()
+        assert data["path"] == str(project.path / ".snodo" / "protocol.yml")
+        assert data["execution"]["base_branch"] == base_branch
+        payloads.append(data)
+
+    first_before = paths[0].read_text(encoding="utf-8")
+    edit = {"section": "execution", "field": "max_recovery_depth", "value": 5}
+    saved = client.post(
+        "/api/protocol/save",
+        json={
+            "project": str(projects[1].path),
+            "etag": payloads[1]["etag"],
+            "edits": [edit],
+            "page_token": payloads[1]["page_token"],
+        },
+    )
+    assert saved.status_code == 200
+    assert yaml.safe_load(paths[0].read_text(encoding="utf-8"))["execution"]["max_recovery_depth"] == 3
+    assert paths[0].read_text(encoding="utf-8") == first_before
+    assert yaml.safe_load(paths[1].read_text(encoding="utf-8"))["execution"]["max_recovery_depth"] == 5
+
+    unknown = str(tmp_path / "missing")
+    unknown_name = client.get("/api/protocol", params={"project": "unknown"})
+    unknown_path = client.get("/api/protocol", params={"project": unknown})
+    assert unknown_path.status_code == 404
+    assert unknown_path.json() == unknown_name.json()
+    refused_save = client.post(
+        "/api/protocol/save",
+        json={
+            "project": unknown,
+            "etag": payloads[1]["etag"],
+            "edits": [edit],
+            "page_token": payloads[1]["page_token"],
+        },
+    )
+    assert refused_save.status_code == 404
+    assert refused_save.json() == unknown_name.json()

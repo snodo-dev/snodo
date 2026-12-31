@@ -31,11 +31,12 @@ from snodo.protocol_store import (
     restore_protocol,
     write_protocol,
 )
+from snodo.web.project_choice import find_project
 from snodo.web.protocol import protocol_view
 
 
 def _project(request: Request, name: Any) -> Any:
-    return next((item for item in request.app.state.projects if item.name == name), None)
+    return find_project(request, name)
 
 
 def _input(payload: Any) -> tuple[Any, str, list[dict[str, Any]]] | JSONResponse:

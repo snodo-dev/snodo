@@ -8,6 +8,7 @@ from starlette.responses import JSONResponse
 
 from snodo.web.plan_links_downstream import downstream_links
 from snodo.web.plan_links_upstream import upstream_links
+from snodo.web.project_choice import find_project
 from snodo.web.task_spec import _safe_name
 
 
@@ -21,7 +22,7 @@ async def handler(request: Request) -> JSONResponse:
         return JSONResponse({"error": "Invalid plan name."}, status_code=400)
 
     projects = request.app.state.projects
-    project = next((item for item in projects if item.name == project_name), None)
+    project = find_project(request, project_name)
     if project is None:
         return JSONResponse({"error": "Project not found."}, status_code=404)
 
