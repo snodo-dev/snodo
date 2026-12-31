@@ -505,7 +505,9 @@ _FAILURE_CLAUSES: tuple[tuple[tuple[str, ...], str], ...] = (
             "forbidden",
             "401",
             "403",
-            "refused",
+            "key was refused",
+            "key refused",
+            "refused key",
         ),
         "the key was refused",
     ),
@@ -522,6 +524,53 @@ _FAILURE_CLAUSES: tuple[tuple[tuple[str, ...], str], ...] = (
     ),
     (
         (
+            "internalservererror",
+            "internal server error",
+            "badgateway",
+            "bad gateway",
+            "server error",
+            "500",
+            "502",
+            "504",
+        ),
+        "the model server failed",
+    ),
+    (
+        (
+            "apiconnectionerror",
+            "connection error",
+            "connection reset",
+            "connection refused",
+            "connection lost",
+            "connection aborted",
+            "connection closed",
+            "connection timed out",
+            "reset by peer",
+            "econnreset",
+            "econnrefused",
+            "network error",
+            "network is unreachable",
+            "broken pipe",
+            "remote end closed",
+            "server disconnected",
+        ),
+        "the connection was lost or refused",
+    ),
+    (
+        (
+            "context length",
+            "context window",
+            "context_length_exceeded",
+            "maximum context",
+            "too long",
+            "too many tokens",
+            "token limit",
+            "reduce the length",
+        ),
+        "the text was too long for the model",
+    ),
+    (
+        (
             "timed out",
             "timeout",
             "deadline",
@@ -530,7 +579,30 @@ _FAILURE_CLAUSES: tuple[tuple[tuple[str, ...], str], ...] = (
         ),
         "the time ran out",
     ),
+    (
+        (
+            "empty answer",
+            "empty response",
+            "empty reply",
+            "empty message",
+            "empty content",
+            "empty completion",
+            "empty text",
+            "answer is empty",
+            "response is empty",
+            "returned empty",
+            "empty",
+            "no content",
+        ),
+        "the answer was empty",
+    ),
 )
+
+_ERROR_CLASS_RE = re.compile(
+    r"\b([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*"
+    r"(?:Error|Exception))\b"
+)
+_HTTP_CODE_RE = re.compile(r"(?<!\d)([45]\d{2})(?!\d)")
 
 
 _STEPS_IN_REASON = re.compile(r"gave no answer within \d+ steps")
@@ -545,12 +617,27 @@ _ASKED_FORM_MARKERS = (
 )
 
 
+def _error_kind(reason: Any) -> str:
+    text = "" if reason is None else str(reason)
+    match = _ERROR_CLASS_RE.search(text)
+    name = match.group(1).rsplit(".", 1)[-1] if match else ""
+    code_match = _HTTP_CODE_RE.search(text)
+    code = code_match.group(1) if code_match else ""
+    if name and code:
+        return f"the error was {name} (HTTP {code})"
+    if name:
+        return f"the error was {name}"
+    if code:
+        return f"the HTTP code was {code}"
+    return ""
+
+
 def _failure_clause(reason: Any) -> str:
     text = "" if reason is None else str(reason).lower()
     for markers, clause in _FAILURE_CLAUSES:
         if any(marker in text for marker in markers):
             return clause
-    return "the model returned an error"
+    return _error_kind(reason) or "the model returned an error"
 
 
 def failure_sentence(model: Any, reason: Any) -> str:

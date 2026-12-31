@@ -439,3 +439,87 @@ def test_steps_sentence_ignores_the_wrong_turn_count_and_uses_the_step_limit():
     assert failure_sentence("m", "answer could not be read") == (
         "The model m did not answer in the asked form."
     )
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (
+            "litellm.InternalServerError: HTTP 500",
+            "The model m could not answer because the model server failed.",
+        ),
+        (
+            "litellm.BadGatewayError: HTTP 502 Bad Gateway",
+            "The model m could not answer because the model server failed.",
+        ),
+        (
+            "HTTP 504 Gateway Timeout",
+            "The model m could not answer because the model server failed.",
+        ),
+        (
+            "litellm.APIConnectionError: Connection reset by peer",
+            "The model m could not answer because the connection was lost or refused.",
+        ),
+        (
+            "litellm.APIConnectionError: Connection refused",
+            "The model m could not answer because the connection was lost or refused.",
+        ),
+        (
+            "litellm.BadRequestError: maximum context length is 262144 tokens",
+            "The model m could not answer because the text was too long for the model.",
+        ),
+        (
+            "empty answer",
+            "The model m could not answer because the answer was empty.",
+        ),
+        (
+            "litellm.ContentPolicyViolationError: the provider blocked the request",
+            "The model m could not answer because the error was ContentPolicyViolationError.",
+        ),
+        (
+            "request failed with HTTP 418",
+            "The model m could not answer because the HTTP code was 418.",
+        ),
+        (
+            "litellm.ServiceUnavailableError: overloaded",
+            "The model m could not answer because the provider is overloaded.",
+        ),
+        (
+            "litellm.AuthenticationError: Incorrect API key provided",
+            "The model m could not answer because the key was refused.",
+        ),
+        (
+            "litellm.NotFoundError: The model does not exist",
+            "The model m could not answer because the model does not exist.",
+        ),
+        (
+            "timed out after 60 seconds",
+            "The model m could not answer because the time ran out.",
+        ),
+        (
+            "Model returned tool calls instead of an answer after 13 turns.",
+            "The model m gave no answer within 12 steps.",
+        ),
+        (
+            "answer could not be read",
+            "The model m did not answer in the asked form.",
+        ),
+    ],
+)
+def test_failure_sentence_names_each_kind_of_error(error, expected):
+    assert failure_sentence("m", error) == expected
+
+
+def test_failure_sentence_never_shows_an_address_a_key_or_provider_text():
+    error = (
+        "litellm.ContentPolicyViolationError: request to "
+        "https://api.example.com/v1/chat with key sk-secret-abc123 "
+        "was blocked by the provider"
+    )
+
+    sentence = failure_sentence("m5/mistral5-nano", error)
+
+    assert "ContentPolicyViolationError" in sentence
+    assert "api.example.com" not in sentence
+    assert "sk-secret-abc123" not in sentence
+    assert "blocked by the provider" not in sentence
