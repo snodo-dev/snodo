@@ -4,11 +4,12 @@
     "1.2_a_model_without_an_answer_says_why": "completed",
     "1.3_an_exclamation_mark_is_a_second_command_too": "completed",
     "1.4_a_test_does_not_inherit_a_lease": "completed",
-    "1.5_the_cloud_gets_all_tokens_of_a_review": "completed"
+    "1.5_the_cloud_gets_all_tokens_of_a_review": "completed",
+    "2.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/the-screen-does-not-contradict-itself/integration",
-    "base_sha": "bb1bc07b298ee75af9f8e247ca1c632f0213d8aa",
+    "base_sha": "014936ee1d7ff6416a91b9a95c2c1431b144e0bf",
     "base_branch": "main"
   }
 }
