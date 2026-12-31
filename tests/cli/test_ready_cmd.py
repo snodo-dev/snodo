@@ -603,8 +603,12 @@ def test_ready_mcp_probe_failure_marks_only_entries_using_that_launcher(tmp_path
     assert [f.id for f in assessment.workstation_findings] == [
         "mcp_install_snodo-bad-1", "mcp_install_snodo-bad-2",
     ]
-    assert all("cannot execute or import Snodo CLI/MCP dependencies" in f.description
-               for f in assessment.workstation_findings)
+    expected = (
+        "took too long to start (this can be a slow computer)"
+        if failure == "timeout"
+        else "cannot execute or import Snodo CLI/MCP dependencies"
+    )
+    assert all(expected in f.description for f in assessment.workstation_findings)
 
 
 def test_ready_mcp_probe_non_executable_absolute_launcher_needs_no_subprocess(tmp_path, monkeypatch):
