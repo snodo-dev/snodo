@@ -18,6 +18,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Both the terminal dashboard and the Now page now give every stopped ticket one of three labels: **Needs you**, **Stopped, being sorted out**, or **Stopped, not picked up**, and show how long it has been stopped. Fixes #2628, #2629, #2630.
 - A check that quotes a decision now treats the quote as complete, and opens the file it names only when the ticket concerns its subject and the quote alone does not settle the question. Fixes #2623.
 - The check against decision records now also shows the title and status of every other record, so it can open only the records that concern the ticket. Fixes #2625, #2626.
+- A check that has a short list of decision records now opens at most 16 different records of the decision folder, and asks for a verdict instead of reading more. Fixes #2632, #2633.
 
 ### Fixed
 
