@@ -1,0 +1,25 @@
+name: the-review-is-tidy-and-snodo-starts-fast
+intent: The review of a change is short and clear in code and words, and snodo starts fast.
+intent_ref: int_726cec
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_the_question_and_findings_have_one_form
+  - 1.2_snodo_starts_without_the_model_library
+  - 1.3_a_repair_round_is_judged_as_a_whole
+  - 1.4_a_web_address_is_no_file
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_asking_and_comparing_have_one_form
+  - 2.2_a_full_model_server_is_no_dead_end
+- id: 3
+  depends_on: [2]
+  tasks:
+  - 3.1_the_report_says_what_happened
+  - 3.2_the_comment_gives_the_right_reason
+- id: 4
+  depends_on: [3]
+  tasks:
+  - 4.1_changelog

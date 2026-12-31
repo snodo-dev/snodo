@@ -1,0 +1,13 @@
+{
+  "tasks": {
+    "1.1_the_question_and_findings_have_one_form": "completed",
+    "1.2_snodo_starts_without_the_model_library": "completed",
+    "1.3_a_repair_round_is_judged_as_a_whole": "completed",
+    "1.4_a_web_address_is_no_file": "completed"
+  },
+  "integration": {
+    "branch": "plan/the-review-is-tidy-and-snodo-starts-fast/integration",
+    "base_sha": "a8a606dcff4823602243d06b6f8bc6a47a7df318",
+    "base_branch": "main"
+  }
+}
