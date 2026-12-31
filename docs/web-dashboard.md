@@ -47,34 +47,58 @@ Without `--projects`, use `--root` to scan folders and remember those roots for
 later launches. `--projects` also works with the terminal dashboard; it cannot
 be combined with `--json`.
 
+## Choosing a project
+
+The web dashboard shows one project at a time, like the terminal dashboard. When
+the dashboard finds more than one project, a **Project** picker sits at the top
+of the page. The header beside it shows the chosen project's name and Git
+remote. Choosing a project updates the header and reloads the current page for
+that project. The choice is kept for this tab and remembered in this browser.
+
+The first project is chosen in this order:
+
+1. the `project` value in the page address;
+2. the choice kept for this tab;
+3. the project marked current, which is the one whose folder contains the folder
+   where the dashboard was started;
+4. the last choice kept in this browser;
+5. the first project in the list.
+
+A value that names no known project is skipped. When two projects have the same
+folder name, the choice names the project by its full path instead of its folder
+name, and the picker shows the folder above to tell them apart.
+
+Config, Dispatch and Getting started do not depend on the selection.
+
 ## Getting started page
 
 When the computer has no project yet, `snodo dashboard --web` opens the Getting started page at `#/start` by itself. With a project it opens on Now instead. You can reach the page later with the **Getting started** link at the end of the navigation, or by opening `#/start`.
 
 The page shows the same six steps as `snodo start` and reads the same facts. You can stop in one and go on in the other. It can create a starter project or remember a folder, write the project's house rules and commit them after you answer the trust question yes, save the chosen model names in the user configuration, connect an agent after you say yes, and start the snodo cloud sign-in. It keeps the chosen project and a few other facts in `start.json` in your Snodo folder. It never accepts an API key; the key is typed in the terminal only.
 
-Like the rest of the dashboard, the page answers only on this computer.
+The Getting started page does not depend on the selection. Like the rest of the
+dashboard, the page answers only on this computer.
 
 The dashboard has nine views:
 
-- **Now** covers activity in the last 24 hours. Its page head shows how old the
-  data is and provides a **Refetch** control. Seven counter cards summarize
-  **Active projects**, **Plans / Queues**, **Waves**, **Tasks** (with a per-status
+- **Now** shows activity in the chosen project over the last 24 hours. Its page
+  head shows how old the data is and provides a **Refetch** control. Six counter
+  cards summarize **Plans / Queues**, **Waves**, **Tasks** (with a per-status
   breakdown), **Recons**, **Reviews**, and **Commits** over that window. The
   **Recons** card shows running and completed recons over the 24-hour window; a run
   counts as running only while its process is alive, so a stale record left by a
-  killed run is not counted as running. A running recon keeps its project from
+  killed run is not counted as running. A running recon keeps the project from
   reading as idle.
 
   The **Reviews** card sits next to **Recons** and shows running and completed
   reviews in the same form. A review is not counted as a recon. When the review
   records in the snodo home cannot be read, the card shows **unavailable** and the
-  rest of the page stays as it was. A running review appears as a line in its
+  rest of the page stays as it was. A running review appears as a line in the
   project: the word **Review**, what is compared (the short base and head commits,
   or the pull request number), each model with its steps and whether it answered,
   the elapsed time, and a **CI** marker when it runs in CI. The line has no graph,
   because a review belongs to no plan. Like a running recon, a running review
-  keeps its project from reading as idle.
+  keeps the project from reading as idle.
 
   An attention strip appears only when a stopped task is **failed**, **blocked**,
   or **errored**. It shows the stop's label, how long ago it stopped, and the
@@ -88,25 +112,24 @@ The dashboard has nine views:
   shown is carried by the project's own records; the dashboard adds none.
 
   Open requests from orchestrators appear above the stopped-ticket strip,
-  labelled **Needs you**, with who asks, the project, the request text, how long
-  ago it was asked, and, when present, the suggested `snodo` command in
-  fixed-width letters with a **Copy command** button. The text and command are
-  shown as plain text and nothing on the page runs the command. The oldest
-  request is shown first; when there are more, the page says how many others
-  there are and offers **Show all requests**. The requests come from `GET
-  /api/now`. If requests cannot be read, the rest of the page still renders as
-  before.
+  labelled **Needs you**, with who asks, the request text, how long ago it was
+  asked, and, when present, the suggested `snodo` command in fixed-width letters
+  with a **Copy command** button. The text and command are shown as plain text
+  and nothing on the page runs the command. The oldest request is shown first;
+  when there are more, the page says how many others there are and offers
+  **Show all requests**. The requests come from the chosen project's `GET
+  /api/now?project=<project>` answer. If requests cannot be read, the rest of
+  the page still renders as before.
 
-  The **In flight** fleet card orders projects by recent activity. Project
-  headers summarize liveness; each has plan rows with a segmented progress bar,
-  one segment per task, followed by waves and compact one-line task rows. Each
-  plan row has a **View graph** button that opens its live graph in a modal, which
-  refreshes every five seconds. Tasks outside a plan appear in their own group.
-  Completed waves are summarized as counts. A project is described as **working**,
-  **reporting but not
-  progressing**, or **no recent signal**; these are liveness summaries, not task
-  or plan states. Where local files cannot support a figure, it is shown as
-  unavailable.
+  The **In flight** card shows the chosen project. Its header summarizes the
+  project's liveness and its plan and task counts. Below it, plan rows have a
+  segmented progress bar, one segment per task, followed by waves and compact
+  one-line task rows. Each plan row has a **View graph** button that opens its
+  live graph in a modal, which refreshes every five seconds. Tasks outside a
+  plan appear in their own group. Completed waves are summarized as counts. The
+  project is described as **working**, **reporting, not progressing**, or **no
+  recent signal**; these are liveness summaries, not task or plan states. Where
+  local files cannot support a figure, it is shown as unavailable.
 
   The task tree uses the full width until a task is selected. Select a task row
   to open its detail panel on the right; the tree narrows to make room. The
@@ -133,13 +156,14 @@ The dashboard has nine views:
   documented here rather than copying those details.
 
   The local page deliberately differs from the cloud Now page: it sees only
-  this machine, has no project groups, and keeps a **Not in main yet** section
+  this machine and the chosen project, and keeps a **Not in main yet** section
   for plans not yet merged into `main` and uncommitted files. The section is
   shown only when it has something to list. When nothing on the page needs a
   person — no request, no stopped ticket labelled **Needs you**, and nothing in
   **Not in main yet** — the line **Nothing is waiting on you.** stands where the
   requests would be.
-- **Protocol** shows the schema state in its head, with **Reload from disk**, six
+- **Protocol** shows the chosen project's protocol: the schema state in its head,
+  with **Reload from disk**, six
   summary tiles, the initial-mode pipeline, validator groups with expandable row
   editors, execution settings, and the rules checked on save. You can edit a
   validator's type, phase, severity cap, tools, and criteria. The Execution
@@ -160,7 +184,7 @@ The dashboard has nine views:
   settings are kept. A file changed on disk or an invalid result stops the save
   with a message. Every save first copies the file it replaces to a backup beside
   `.snodo/protocol.yml`, with a timestamp in its name. The view reads the
-  pending protocol proposal from `/api/protocol/proposal`. When an agent has
+  pending protocol proposal from `/api/protocol/proposal?project=<project>`. When an agent has
   stored a proposal, the Protocol view shows a banner with its justification and
   diff; **Review** loads the proposed edits into the editor so you can review
   them and save like any other edit. Saving makes a backup first and clears the
@@ -176,10 +200,13 @@ The dashboard has nine views:
   Committing and pushing the restored file stay with you. The write routes are
   restricted to loopback Host values; a supplied Origin must match the Host,
   and saves and restores require JSON and the per-process page token. Only the
-  known project's protocol file can be written. The visual
+  chosen project's protocol file can be written. If the Protocol page has
+  unsaved changes and you choose another project, it asks before leaving them.
+  The visual
   reference, [`docs/design/protocol-editor.html`](design/protocol-editor.html),
   uses web fonts and sample data that the shipped page does not.
-- **Config** shows the model selection policy (selector, objective, applied_to,
+- **Config** does not depend on the selection. It shows the model selection
+  policy (selector, objective, applied_to,
   and scorer) and the coder and validator limits. It reads the user
   configuration in your Snodo folder, filling in defaults when a setting is
   absent. Four numeric limits are editable: `llm.coder.max_tool_turns` (1 to
@@ -198,13 +225,15 @@ The dashboard has nine views:
   settings are edited in the file or with the config command line. Saving does
   not commit or run git. Saved edits affect later runs and config reads; running
   jobs are not interrupted.
-- **Delivery** reports flow over 7, 30, or 90 days. Its five cards show landed
-  tasks, typical cycle time, first-try rate, flow load, and flow efficiency.
-  Three blocks below the cards show weekly landed-task counts, flow-time ranges
-  by work type, and a by-type detail table. Date labels are sampled for longer
-  windows so they remain readable. The response's `by_type`, `by_week`, and
-  `efficiency` fields supply the corresponding type breakdown, weekly series,
-  and efficiency measure.
+- **Delivery** reports flow for the chosen project over 7, 30, or 90 days. A
+  summary states how many tasks landed, the typical time and first-try rate, and
+  how many plans are not in main yet. Its five cards show flow velocity with
+  weekly bars by work type, flow time with its 85th percentile, flow efficiency,
+  flow load, and flow distribution. The blocks below show landed tasks per day,
+  weekly landed tasks, flow-time ranges by work type, and a by-type detail table.
+  Date labels are sampled for longer windows so they remain readable. The
+  response's `by_type`, `by_week`, and `efficiency` fields supply the
+  corresponding type breakdown, weekly series, and efficiency measure.
 
   Work type comes from `task_classified` audit events. The dashboard indexes
   those events once and caches the index outside the project, in the user's
@@ -213,7 +242,8 @@ The dashboard has nine views:
   excluded; a task that lands on its first try counts as fully efficient. This
   is a rework measure, not the Flow Framework's active-time-over-total-time
   measure.
-- **Stats** summarizes recorded model usage for 7, 30, or 90 days. Five cards
+- **Stats** summarizes recorded model usage for the chosen project over 7, 30,
+  or 90 days. Five cards
   show calls, input tokens, output tokens, cache hit rate, and estimated cost.
   The **Daily tokens** chart shows input and output tokens by day. In **By
   model**, **Calls** is the number of model calls; **Input** and **Output** are
@@ -229,36 +259,36 @@ The dashboard has nine views:
   those landed tasks completed without a send-back. Columns with no data are
   hidden. Tasks without a coder record are left out of **Landed** and **First
   try** and are included in the table's unattributed-task note. The read-only
-  endpoint is `GET /api/stats?days=7|30|90`.
-- **Gates** aggregates validator send-backs and retry outcomes across projects for a
-  selectable 7-, 21-, or 30-day window (21 days by default). Its summary reports
-  tasks sent back and those that landed after a retry. **What the validators
-  caught** bars compare each validator's send-back count with the highest count
-  in the list; a missing validator ID is shown as **unknown**. **Per project**
-  bars show the share of sent-back tasks that landed after retry, with the
-  landed / sent-back counts alongside. The **The record** table lists up to 100
-  newest gate records with task, project, stopping validator, outcome, and
-  relative time. **Landed after a retry** means the task's recorded plan status
-  is completed; **Not landed yet** means it is not recorded as completed. When
-  blocked halts in task state or archived attempts identify send-backs, whether
-  or not a fix task record exists. When attempts do not contain a timestamp or stopping validator, those values
-  are unavailable (the validator displays as **unknown**); records without a
-  usable attempt timestamp cannot be included. With no records in the window,
-  the page says so.
-- **Plans** lists plans across projects in a table with plan name, project, task
+  endpoint is `GET /api/stats?project=<project>&days=7|30|90`.
+- **Gates** reports validator send-backs and retry outcomes for the chosen
+  project over a selectable 7-, 21-, or 30-day window (21 days by default). Its
+  summary reports tasks sent back and those that landed after a retry. **What
+  the validators caught** bars compare each validator's send-back count with the
+  highest count in the list; a missing validator ID is shown as **unknown**. The
+  **The record** table lists the newest gate records with task, stopping
+  validator, outcome, and relative time; it keeps every record that needs action
+  and up to 100 resolved ones. **Landed after a retry** means the task's recorded
+  plan status is completed; **Not landed yet** means it is not recorded as
+  completed. When blocked halts in task state or archived attempts identify
+  send-backs, whether or not a fix task record exists. When attempts do not
+  contain a timestamp or stopping validator, those values are unavailable (the
+  validator displays as **unknown**); records without a usable attempt timestamp
+  cannot be included. With no records in the window, the page says so.
+- **Plans** lists the chosen project's plans in a table with plan name, task
   completion count, progress bar, delivery status, and last-updated date. The
-  plan name's hover title shows its intent when recorded. When there is more
-  than one project, the **Project** filter switches between all projects and an
-  individual project. The progress bar tracks completed tasks out of the plan's
-  recorded task total, also shown as a fraction. Delivery pills read **running**
-  when any task is in progress, **in main** when the plan's integration branch
-  is in `main`, **not in main** when it is not, or **no branch on record** when
-  no delivery status is available. Task counts use the plan's recorded statuses;
-  a missing status file modification time appears as **n/a** in Updated. If the
-  plan has no recorded task statuses, the task fraction is 0 / 0 and its bar is
-  empty. Selecting a plan name opens its graph.
+  plan name's hover title shows its intent when recorded. The progress bar tracks
+  completed tasks out of the plan's recorded task total, also shown as a
+  fraction. Delivery pills read **running** when any task is in progress, **in
+  main** when the plan's integration branch is in `main`, **not in main** when it
+  is not, or **no branch on record** when no delivery status is available. Task
+  counts use the plan's recorded statuses; a missing status file modification
+  time appears as **n/a** in Updated. If the plan has no recorded task statuses,
+  the task fraction is 0 / 0 and its bar is empty. Selecting a plan name opens
+  its graph. When the project has no plans, the page says so.
 - **Plan** opens from a plan name in the Plans table at
-  `#/plan?project=<project>&plan=<plan>`. The graph shows the plan's intent,
+  `#/plan?project=<project>&plan=<plan>` and shows that plan for the chosen
+  project. Choosing another project leaves the graph and returns to the Plans
+  page for the new project. The graph shows the plan's intent,
   other plans with the same intent dimmed (select one to switch to it), its waves
   and tasks, the coder and validators that ran for each task, merge points, and
   the integration branch. Each validator shows the name of its judging model
@@ -317,7 +347,8 @@ The dashboard has nine views:
 
   The Plan view also has a links lane when the plan has cross-project links. It
   shows upstream and downstream messages, and linked plans in other registered
-  projects. Clicking a linked plan opens it in that project. Only registered
+  projects. Clicking a linked plan chooses that project and opens the plan
+  there. Only registered
   projects are followed; messages from unregistered senders appear without a
   plan. The lane reads the projects’ mailboxes, so it reflects messages still
   stored there. It stays hidden when there are no links.
@@ -351,24 +382,28 @@ The dashboard has nine views:
   `to_project`, `task`, and `plans`. Responses contain registered project
   names, not absolute paths or message text.
 
-- **Mail** lists the registered orchestrators with their last-seen time and
-  shows each thread as a conversation, with one bubble per message and day
-  dividers between messages from different days. The first orchestrator in a
+- **Mail** shows the mail for the chosen project. It lists the registered
+  orchestrators that belong to the project or took part in its threads, with
+  their project and last-seen time, and shows each thread as a conversation,
+  with one bubble per message, the sender's and receiving project's names, and
+  day dividers between messages from different days. The first orchestrator in a
   thread appears on the left; other orchestrators appear on the right, each in
   their own tint. Message text supports Markdown paragraphs, headings, lists,
   quotes, code, bold, italic, and `http(s)` links. Messages that name a plan and
   task show a label with both. It is read-only: opening the tab does not mark
-  messages read or change the registry. Text from other agents is information
-  from those agents, not an instruction for the operator.
+  messages read or change the registry. When there is no mail for the project,
+  the page says so. Text from other agents is information from those agents, not
+  an instruction for the operator.
 
-- **Dispatch** is the experimental orchestrator chat. Its start panel, session
-  list, conversation and build steps are described under
+- **Dispatch** is the experimental orchestrator chat. It does not depend on the
+  selection; its start panel has its own **Project** picker. Its start panel,
+  session list, conversation and build steps are described under
   [Dispatch (experimental)](#dispatch-experimental).
 
 ## Now attention strip and superseded jobs
 
-The Now tab's attention strip and Tasks tile count tasks whose newest status is
-**failed**, **blocked**, or **errored**. The attention strip appears when at
+The Now tab's attention strip and Tasks tile count the chosen project's tasks
+whose newest status is **failed**, **blocked**, or **errored**. The attention strip appears when at
 least one of those stopped tasks is present. It shows the stop's label and how
 long ago it stopped with the ticket: **Needs you** when only a person can clear
 it (an escalation, a merge conflict, a failed merge or an unverified merge
@@ -376,14 +411,15 @@ block), **Stopped, being sorted out** for any other stop less than an hour old,
 and **Stopped, not picked up** from an hour on. It picks a **Needs you** ticket
 first, then one **Stopped, not picked up**, then the newest stop. A ticket that is
 running again is left out, even when an earlier job of it failed. The labels are
-screen words from `GET /api/now`'s `stop_label` and `seconds_since_stop` fields;
+screen words from the chosen project's `GET /api/now?project=<project>` fields
+`stop_label` and `seconds_since_stop`;
 the ticket's recorded status stays unchanged in its row.
 
 A job is superseded when a newer job with the same identity exists. For ticket
 jobs the identity is the task id within its plan, for plan runs it is the plan
 name, and for queue runs it is the queue names. Superseded jobs stay visible in
 the task rows and appear muted. A superseded row carries `superseded: true` in
-its `GET /api/now` payload entry. Superseded rows are left out of the attention
+its `GET /api/now?project=<project>` payload entry. Superseded rows are left out of the attention
 counts and reported in the separate `counters.tasks.superseded` count. The
 terminal dashboard attention list works from audit events and is unchanged.
 
@@ -405,7 +441,9 @@ unreadable version, the dashboard says that the orchestrator chat needs
 opencode version 2 or later and that the coder path is unaffected.
 
 Opencode starts only after the operator clicks **Start**, and runs for one
-project at a time for the dashboard. It listens on loopback on a random port
+project at a time for the dashboard. The project comes from the **Project**
+picker in the start panel, not from the selection at the top of the page. It
+listens on loopback on a random port
 with a random password generated for that launch. The browser never sees the
 password, the address, or the private authentication header the dashboard adds
 when it forwards a request. The process stops on **Stop** or when the dashboard
@@ -495,19 +533,48 @@ the repository root with `make chat-ui`. Node is needed only for that rebuild;
 the package README, `packages/snodo-orchestrator-ui/README.md`, describes the
 build.
 
-The dashboard header identifies the project by name and Git remote. When the
-project id is itself the remote, that identity is shown only once. The read-only
-`GET /api/identity` route provides this header identity.
+## Endpoints
 
-The read-only `GET /api/now/spec` route takes the query values `project`,
-`plan`, and `task`. It returns JSON with `project`, `plan`, `task`, and
-`markdown` keys. A missing value returns **400**; an unknown project, plan or
-task, or a name that is not a plain name, returns **404**. The project is
-selected by name from the dashboard's own project list, so the browser never
-supplies a filesystem path. Every route runs its blocking work in a worker
-thread, so one slow answer does not hold up other requests.
+The dashboard header identifies the chosen project by name and Git remote. When
+the project id is itself the remote, that identity is shown only once. When
+there is more than one project, the **Project** picker sits at the top of the
+page beside it. The read-only `GET /api/identity?project=<project>` route
+provides this header identity.
 
-Figures come from files Snodo already writes in each project's `.snodo/`
+The endpoints behind the pages that follow the selection take the query value
+`project` with the chosen project's folder name, or its absolute path when two
+projects share a folder name. The value is looked up in the dashboard's own
+project list; an unknown value returns **404**.
+
+- `GET /api/now?project=<project>`, `GET /api/plans?project=<project>`, and
+  `GET /api/mail?project=<project>` answer for the chosen project.
+- `GET /api/delivery?project=<project>&days=7|30|90`,
+  `GET /api/stats?project=<project>&days=7|30|90`, and
+  `GET /api/gates?project=<project>&days=7|21|30` answer for the chosen project
+  and the chosen window.
+- `GET /api/identity?project=<project>` answers with the chosen project's header
+  identity.
+- `GET /api/protocol?project=<project>`,
+  `GET /api/protocol/backups?project=<project>`, and
+  `GET /api/protocol/proposal?project=<project>` require `project`; a missing
+  value returns **400**. Protocol preview, save, and restore carry `project` in
+  their JSON body.
+- `GET /api/plan?project=<project>&plan=<plan>`,
+  `GET /api/plan/links?project=<project>&plan=<plan>`, and
+  `GET /api/plan/stage?project=<project>&plan=<plan>&kind=<kind>&ref=<ref>` read
+  a plan and its stage from the chosen project.
+- `GET /api/now/spec?project=<project>&plan=<plan>&task=<task>` reads a task spec
+  from the chosen project.
+
+The read-only `GET /api/now/spec` route returns JSON with `project`, `plan`,
+`task`, and `markdown` keys. A missing value returns **400**; an unknown
+project, plan or task, or a name that is not a plain name, returns **404**. The
+project is looked up in the dashboard's own project list by folder name or
+absolute path, so a value outside that list is refused. Every route runs its
+blocking work in a worker thread, so one slow answer does not hold up other
+requests.
+
+Figures come from files Snodo already writes in the chosen project's `.snodo/`
 folder and from Git. When the records cannot support a figure, it appears as
 “n/a”. The dashboard does not add new project records.
 

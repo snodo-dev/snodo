@@ -9,6 +9,10 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The web dashboard now shows one project at a time, like the terminal dashboard. A project picker at the top chooses the project, every page that follows it reads only that project, and the read endpoints take the chosen project in their `project` query value. Config, Dispatch and Getting started do not depend on the selection. Fixes #2668, #2669, #2670, #2671, #2672, #2673, #2674, #2675, #2676, #2677, #2678.
+
 ## [0.46.0] — 2026-12-31
 
 ### Added
