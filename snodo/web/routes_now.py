@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from typing import Any, Iterable
 
 from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from snodo.dashboard.providers import DashboardDataProvider
@@ -16,6 +17,7 @@ from snodo.tools.git import open_repo
 from snodo.web.delivery import NOT_IN_MAIN, plans_delivery
 from snodo.web.now_counters import project_now_counters
 from snodo.web.now_tree import project_now_tree
+from snodo.web.project_choice import chosen_projects
 
 
 def _now_timestamp(now: datetime | float) -> float:
@@ -183,9 +185,12 @@ def build_now(projects: Iterable[Any], now: datetime | float) -> dict[str, Any]:
     return result
 
 
-async def handler(request: Any) -> JSONResponse:
+async def handler(request: Request) -> JSONResponse:
     """GET endpoint returning the current aggregate JSON view."""
+    projects = chosen_projects(request)
+    if projects is None:
+        return JSONResponse({"error": "Unknown project."}, status_code=404)
     result = await run_in_threadpool(
-        build_now, request.app.state.projects, datetime.now(timezone.utc)
+        build_now, projects, datetime.now(timezone.utc)
     )
     return JSONResponse(result)

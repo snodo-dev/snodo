@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any
 
 from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from snodo import project
+from snodo.web.project_choice import chosen_projects
 
 _logger = logging.getLogger(__name__)
 
@@ -32,9 +33,11 @@ def _identity(path: Path) -> dict[str, str]:
     return {"name": fallback_name, "remote": "local", "project_id": "local"}
 
 
-async def handler(request: Any) -> JSONResponse:
+async def handler(request: Request) -> JSONResponse:
     """Return the started project's identity, resolving Git off the event loop."""
-    projects = request.app.state.projects
+    projects = chosen_projects(request)
+    if projects is None:
+        return JSONResponse({"error": "Unknown project."}, status_code=404)
     if not projects:
         return JSONResponse({"name": "No project", "remote": "local", "project_id": "local"})
     path = Path(projects[0].path)

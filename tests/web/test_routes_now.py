@@ -271,3 +271,67 @@ def test_supersession_rule_failure_leaves_rows_unflagged_and_route_answers(
     rows = {row["job"]["job_id"]: row for row in project["outside_plan"]}
     assert "superseded" not in rows["queue-old"]
     assert result["window_hours"] == 24
+def test_project_query_returns_only_the_chosen_project(tmp_path: Path) -> None:
+    from snodo.web.app import create_app
+    from snodo.web.projects import Project
+
+    alpha = tmp_path / "alpha"
+    repo(alpha)
+    seed_plan(alpha, "alpha-plan", {"task-1": "in_progress"}, [{"id": "one", "tasks": ["task-1"]}])
+    seed_job(alpha, "job-alpha", "task-1", 900)
+    beta = tmp_path / "beta"
+    repo(beta)
+    seed_plan(beta, "beta-plan", {"task-2": "in_progress"}, [{"id": "one", "tasks": ["task-2"]}])
+    seed_job(beta, "job-beta", "task-2", 900)
+
+    app = create_app([Project("alpha", alpha), Project("beta", beta)])
+    client = TestClient(app, base_url="http://localhost")
+
+    chosen = client.get("/api/now", params={"project": "alpha"})
+    assert chosen.status_code == 200
+    assert [row["name"] for row in chosen.json()["projects"]] == ["alpha"]
+
+    everything = client.get("/api/now")
+    assert everything.status_code == 200
+    assert {row["name"] for row in everything.json()["projects"]} == {"alpha", "beta"}
+
+    unknown = client.get("/api/now", params={"project": "missing"})
+    assert unknown.status_code == 404
+    assert unknown.json()["error"]
+
+
+def test_project_query_does_not_read_the_other_folder(tmp_path: Path, monkeypatch) -> None:
+    from snodo.web import routes_now
+    from snodo.web.app import create_app
+    from snodo.web.projects import Project
+
+    alpha = tmp_path / "alpha"
+    repo(alpha)
+    (alpha / ".snodo").mkdir()
+    beta = tmp_path / "beta"
+    repo(beta)
+    (beta / ".snodo").mkdir()
+
+    seen: list[str] = []
+    real_data = routes_now._project_data
+    real_requests = routes_now._project_requests
+
+    def data(project, now):
+        seen.append(project.name)
+        return real_data(project, now)
+
+    def requests(project, now):
+        seen.append(project.name)
+        return real_requests(project, now)
+
+    monkeypatch.setattr(routes_now, "_project_data", data)
+    monkeypatch.setattr(routes_now, "_project_requests", requests)
+    app = create_app([Project("alpha", alpha), Project("beta", beta)])
+
+    response = TestClient(app, base_url="http://localhost").get(
+        "/api/now", params={"project": "alpha"}
+    )
+
+    assert response.status_code == 200
+    assert seen
+    assert set(seen) == {"alpha"}
