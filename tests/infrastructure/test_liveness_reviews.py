@@ -195,7 +195,10 @@ def test_a_running_review_keeps_the_snapshot_alive_only_from_16(home, repo):
     assert len(floors) == 1
 
 
-def test_version_15_review_only_project_posts_nothing_and_arms_no_floor(home, repo):
+@pytest.mark.parametrize("version", [15, None])
+def test_version_below_16_review_only_project_posts_nothing_and_arms_no_floor(
+    home, repo, version,
+):
     _start_review(repo)
     floors: list[tuple] = []
     posts: list[dict] = []
@@ -204,7 +207,7 @@ def test_version_15_review_only_project_posts_nothing_and_arms_no_floor(home, re
         posts.append(json.loads(kwargs["content"]))
         return type("R", (), {"status_code": 204, "text": ""})()
 
-    lease = CloudLease("ls_v15", "tok", time.time() + 3600, interface_version=15)
+    lease = CloudLease("ls_v15", "tok", time.time() + 3600, interface_version=version)
     config = {"cloud": {"sync_enabled": True, "api_key": "k"}}
     with patch("snodo.config.ConfigManager") as manager, \
             patch.object(cloud_liveness, "_schedule_floor",

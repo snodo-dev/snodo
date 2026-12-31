@@ -479,6 +479,8 @@ def _deliver(session_id: str, project_root: str, include_mock: bool = False) -> 
             )["last_push"] = time.monotonic()
         success, server_delay, transient = _post_snapshot(snapshot, project_root=project_root, include_mock=include_mock)
         version = _sessions.get(session_id, {}).get("interface_version")
+        if version is None and snapshot.get("recons"):
+            snapshot = {**snapshot, "recons": [r for r in snapshot["recons"] if r.get("kind") != "review"]}
         live = _snapshot_is_live(snapshot if version is None else wire_for_lease(snapshot, version))
         with _lock:
             st = _sessions[session_id]
