@@ -9,6 +9,7 @@ import logging
 import math
 import os
 import re
+import threading
 import time
 import uuid
 from contextlib import contextmanager
@@ -23,6 +24,20 @@ FILENAME = "inflight.json"
 MAX_AGE_SECONDS = 2 * 60 * 60
 _LIMITS = {"role": 64, "model": 128, "task_ref": 128}
 _JOB_ID = re.compile(r"[A-Za-z0-9_.-]+\Z")
+_CALL_LOCK = threading.RLock()
+_ENDED: dict[tuple[str, str], float] = {}
+
+def _job_key(job_dir) -> str:
+    try:
+        return os.path.abspath(os.fspath(job_dir))
+    except Exception:
+        return str(job_dir)
+
+def _prune_ended(now: float) -> None:
+    cutoff = now - MAX_AGE_SECONDS
+    for tombstone, ended_at in list(_ENDED.items()):
+        if ended_at < cutoff:
+            _ENDED.pop(tombstone, None)
 
 def _clean(value, limit):
     if not isinstance(value, str):
@@ -70,43 +85,53 @@ def job_dir_for(job_id: str) -> Path | None:
         return None
 
 def begin_call(job_dir, call_id, role, model, task_ref) -> None:
-    try:
-        key = _clean(call_id, 128)
-        if not key:
-            return
+    with _CALL_LOCK:
+        try:
+            key = _clean(call_id, 128)
+            if not key:
+                return
+            job_key = _job_key(job_dir)
+            if (job_key, key) in _ENDED:
+                _prune_ended(time.time())
+                if (job_key, key) in _ENDED:
+                    return
 
-        def _update(data: dict) -> None:
-            now = time.time()
-            kept = {}
-            for cid, raw in data.items():
-                entry = _entry(cid, raw, now)
-                if entry is not None:
-                    kept[cid] = entry
-            kept[key] = {
-                "role": _clean(role, _LIMITS["role"]),
-                "model": _clean(model, _LIMITS["model"]),
-                "task_ref": _clean(task_ref, _LIMITS["task_ref"]),
-                "started_at": now,
-            }
-            data.clear()
-            data.update(kept)
+            def _update(data: dict) -> None:
+                now = time.time()
+                kept = {}
+                for cid, raw in data.items():
+                    entry = _entry(cid, raw, now)
+                    if entry is not None:
+                        kept[cid] = entry
+                kept[key] = {
+                    "role": _clean(role, _LIMITS["role"]),
+                    "model": _clean(model, _LIMITS["model"]),
+                    "task_ref": _clean(task_ref, _LIMITS["task_ref"]),
+                    "started_at": now,
+                }
+                data.clear()
+                data.update(kept)
 
-        atomic_update_json(Path(job_dir), FILENAME, _update)
-    except Exception as e:
-        _logger.debug("Failed to begin inflight call in %r: %s", job_dir, e)
+            atomic_update_json(Path(job_dir), FILENAME, _update)
+        except Exception as e:
+            _logger.debug("Failed to begin inflight call in %r: %s", job_dir, e)
 
 def end_call(job_dir, call_id) -> None:
-    try:
-        key = _clean(call_id, 128)
-        if not key:
-            return
+    with _CALL_LOCK:
+        try:
+            key = _clean(call_id, 128)
+            if not key:
+                return
+            now = time.time()
+            _prune_ended(now)
+            _ENDED[(_job_key(job_dir), key)] = now
 
-        def _update(data: dict) -> None:
-            data.pop(key, None)
+            def _update(data: dict) -> None:
+                data.pop(key, None)
 
-        atomic_update_json(Path(job_dir), FILENAME, _update)
-    except Exception as e:
-        _logger.debug("Failed to end inflight call in %r: %s", job_dir, e)
+            atomic_update_json(Path(job_dir), FILENAME, _update)
+        except Exception as e:
+            _logger.debug("Failed to end inflight call in %r: %s", job_dir, e)
 
 def _load(job_dir):
     try:

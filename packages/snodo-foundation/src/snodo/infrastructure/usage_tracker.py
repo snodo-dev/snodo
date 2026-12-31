@@ -12,6 +12,7 @@ Persists records to job state.json keyed by job_id.
 import logging
 import os
 import time
+import uuid
 from pathlib import Path
 from typing import Optional
 
@@ -78,6 +79,25 @@ def _inflight_job_dir(meta) -> object:
     if not isinstance(job_id, str) or not job_id or job_id == "unknown":
         return None
     return job_dir_for(job_id)
+
+
+def with_inflight_call(completion, kwargs):
+    """Run one completion with a fresh call id, ending it on any exception.
+
+    The unique id keeps abandoned or retried attempts apart. end_call also
+    tombstones the id so a late callback or internal retry cannot re-enter it.
+    """
+    attempt_kwargs = {**kwargs, "litellm_call_id": uuid.uuid4().hex}
+    try:
+        return completion(attempt_kwargs)
+    except BaseException:
+        try:
+            job_dir = _inflight_job_dir(_merged_metadata(attempt_kwargs))
+            if job_dir is not None:
+                end_call(job_dir, attempt_kwargs["litellm_call_id"])
+        except Exception as e:
+            _logger.debug("Failed to end inflight call: %s", type(e).__name__)
+        raise
 
 
 def usage_tokens_of(response, kind: str) -> Optional[int]:
