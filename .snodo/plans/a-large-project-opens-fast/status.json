@@ -5,11 +5,12 @@
     "1.3_the_header_fits_a_smaller_window": "completed",
     "1.4_links_open_the_plan_of_the_chosen_project": "completed",
     "2.1_the_dashboards_use_the_kept_plan_files": "completed",
-    "2.2_the_plan_page_uses_the_kept_plan_files": "completed"
+    "2.2_the_plan_page_uses_the_kept_plan_files": "completed",
+    "3.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/a-large-project-opens-fast/integration",
-    "base_sha": "6261324e0905047bb5bbe4f4ec22f64de9adeac5",
+    "base_sha": "4cdfcbabdc89d62494070c2aa9407ef92ee04f82",
     "base_branch": "main"
   }
 }
