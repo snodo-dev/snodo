@@ -1,0 +1,13 @@
+{
+  "tasks": {
+    "1.1_a_plan_file_is_read_once": "completed",
+    "1.2_a_review_names_the_error_of_a_model": "completed",
+    "1.3_the_header_fits_a_smaller_window": "completed",
+    "1.4_links_open_the_plan_of_the_chosen_project": "completed"
+  },
+  "integration": {
+    "branch": "plan/a-large-project-opens-fast/integration",
+    "base_sha": "870d3608e851da077118a5106d50205092de38e9",
+    "base_branch": "main"
+  }
+}

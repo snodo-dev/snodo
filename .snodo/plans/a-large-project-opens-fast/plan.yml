@@ -1,0 +1,19 @@
+name: a-large-project-opens-fast
+intent: The dashboards open a project with hundreds of plans quickly, and a review says what went wrong when a model gave no answer.
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_a_plan_file_is_read_once
+  - 1.2_a_review_names_the_error_of_a_model
+  - 1.3_the_header_fits_a_smaller_window
+  - 1.4_links_open_the_plan_of_the_chosen_project
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_the_dashboards_use_the_kept_plan_files
+  - 2.2_the_plan_page_uses_the_kept_plan_files
+- id: 3
+  depends_on: [2]
+  tasks:
+  - 3.1_changelog
