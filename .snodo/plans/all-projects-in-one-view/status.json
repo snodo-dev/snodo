@@ -2,11 +2,15 @@
   "tasks": {
     "1.1_the_choice_knows_all_projects": "completed",
     "1.2_a_stop_without_a_job_has_a_time": "completed",
-    "1.3_the_dashboard_knows_that_it_is_old": "completed"
+    "1.3_the_dashboard_knows_that_it_is_old": "completed",
+    "2.1_all_projects_in_the_selection": "completed",
+    "2.2_the_now_page_fills_in_project_by_project": "completed",
+    "2.3_delivery_stats_and_gates_for_all_projects": "completed",
+    "2.4_plans_protocol_and_all_projects": "completed"
   },
   "integration": {
     "branch": "plan/all-projects-in-one-view/integration",
-    "base_sha": "b3687633971c35f987bf17e5d83e91750b5aa89c",
+    "base_sha": "afb19090e2f96fee6f39de3c4d01471ba92f8a5b",
     "base_branch": "main"
   }
 }
