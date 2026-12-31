@@ -28,11 +28,16 @@ error, and that these fields are enough.
 2. **A request is plain data.** It has `text`, `asked_by` and `asked_at`, and
    optionally `command`, `plan` and `task`. Its id starts with `req_`, so it
    cannot be taken for a ticket. `text` is 1 to 500 characters. `command` is
-   one line of at most 300 characters that starts with `snodo `. `plan` and
-   `task` are short references of letters, digits, dots, dashes and
-   underscores; `asked_by` is 1 to 120 characters. Control characters,
-   including terminal escape sequences, are refused in every string field.
-   Anything else is refused with a clear reason.
+   one line of at most 300 characters that starts with `snodo ` and is one
+   simple command for sh, bash, zsh and PowerShell: quoted arguments are
+   allowed, but a semicolon, `&`, `&&`, `|`, `||`, backticks, `$(`, a shell
+   variable, `>`, `<`, a line break, an unclosed quote or a first word that
+   only begins with `snodo` is refused with a plain reason. `plan` and `task`
+   are short references of letters, digits, dots, dashes and underscores;
+   `asked_by` is 1 to 120 characters. Control characters, including terminal
+   escape sequences, are refused in every string field. Anything else is
+   refused with a clear reason. A stored request whose command does not pass
+   is given without its command.
 3. **A request is text from an agent, never an action.** It never runs by
    itself. It is not a decision, is never signed, and gives no permission:
    `pending_decisions` and `snodo authorize` do not change, and a request can
@@ -41,8 +46,11 @@ error, and that these fields are enough.
 4. **Only a `snodo` command may be suggested.** An agent can be steered by what
    it reads ([ADR 014](014-trusted-repository-threat-model.md)), so a request
    must not turn into an arbitrary shell command for the person to paste. The
-   optional command therefore starts with `snodo ` and stays one line; the
-   person still runs it themselves.
+   optional command therefore starts with `snodo ` and stays one line, and it
+   must be one simple command for sh, bash, zsh and PowerShell: nothing that
+   starts a second command, puts command output into it, takes a shell
+   variable, or reads from or writes to a file is accepted. The person still
+   runs it themselves.
 5. **A project holds at most 20 open requests.** The next one is refused with
    the advice to end one. A request older than seven days is not given any
    more. Ending a request by its id removes it from the checkpoint.

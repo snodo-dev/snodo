@@ -24,7 +24,6 @@ from typing import Any
 
 #: The session checkpoint decision key that holds the request map.
 DECISION_KEY = "operator_requests"
-REQUESTS_KEY = DECISION_KEY
 
 #: Limits from ADR 083.
 MAX_TEXT_CHARS = 500
@@ -40,10 +39,6 @@ _REFERENCE_RE = re.compile(r"[A-Za-z0-9._-]{1,120}")
 
 class OperatorRequestError(ValueError):
     """A request cannot be accepted or ended."""
-
-
-# Shorter alias for callers that prefer the store's noun.
-RequestError = OperatorRequestError
 
 
 def _has_control_characters(value: str) -> bool:
@@ -87,6 +82,75 @@ def _validate_asked_by(asked_by: Any) -> str:
     return asked_by
 
 
+_UNSAFE_CHAR_REASONS = {
+    ";": "command must not contain ';' or start a second command",
+    "&": "command must not contain '&' or start a second command",
+    "|": "command must not contain '|' or pipe to a second command",
+    "<": "command must not redirect input from a file",
+    ">": "command must not redirect output to a file",
+    "`": "command must not use backticks or command substitution",
+    "$": "command must not use shell variables or command substitution",
+    "(": "command must not use shell grouping or command substitution",
+    ")": "command must not use shell grouping or command substitution",
+    "{": "command must not use shell grouping or expansion",
+    "}": "command must not use shell grouping or expansion",
+    "\\": "command must not use backslash escapes",
+}
+_QUOTED_UNSAFE = set(";&|<>`$(){}")
+_UNQUOTED_UNSAFE = set(_UNSAFE_CHAR_REASONS)
+
+
+def _check_shell_syntax(command: str) -> None:
+    """Refuse anything a shell could read as more than one simple command.
+
+    Only plain words, spaces and balanced single or double quotes are allowed.
+    The usual shell spellings for a second command, command output inside the
+    command, shell variables and file redirection are all refused, including
+    when they appear inside quotes. Backslash and PowerShell call or splat
+    characters are refused too, so sh, bash, zsh and PowerShell all agree.
+    """
+    quote: str | None = None
+    tokens: list[str] = []
+    token: list[str] = []
+    token_started = False
+
+    for char in command:
+        if quote is not None:
+            if char == quote:
+                quote = None
+            elif char == "\\":
+                raise OperatorRequestError(_UNSAFE_CHAR_REASONS[char])
+            elif char in _QUOTED_UNSAFE:
+                raise OperatorRequestError(_UNSAFE_CHAR_REASONS[char])
+            token.append(char)
+            continue
+
+        if char in ("'", '"'):
+            quote = char
+            token_started = True
+        elif char == " ":
+            if token_started:
+                tokens.append("".join(token))
+                token = []
+                token_started = False
+        elif char == "@":
+            raise OperatorRequestError(
+                "command must not use '@' for shell variables or splatting"
+            )
+        elif char in _UNQUOTED_UNSAFE:
+            raise OperatorRequestError(_UNSAFE_CHAR_REASONS[char])
+        else:
+            token.append(char)
+            token_started = True
+
+    if quote is not None:
+        raise OperatorRequestError("command must close every quote")
+    if token_started:
+        tokens.append("".join(token))
+    if not tokens or tokens[0] != "snodo":
+        raise OperatorRequestError("command must start with 'snodo '")
+
+
 def _validate_command(command: Any) -> str:
     if not isinstance(command, str):
         raise OperatorRequestError("command must be a string")
@@ -100,6 +164,7 @@ def _validate_command(command: Any) -> str:
         )
     if not command.startswith(COMMAND_PREFIX):
         raise OperatorRequestError("command must start with 'snodo '")
+    _check_shell_syntax(command)
     return command
 
 
@@ -182,7 +247,20 @@ def _open_from_sessions(
                 continue
             rows.append((asked_at, request_id, request))
     rows.sort(key=lambda row: (row[0], row[1]))
-    return [request for _, _, request in rows]
+    return [_given_request(request) for _, _, request in rows]
+
+
+def _given_request(request: dict[str, Any]) -> dict[str, Any]:
+    """Return *request* as a reader sees it, dropping an unsafe command."""
+    if "command" not in request:
+        return request
+    try:
+        _validate_command(request.get("command"))
+    except OperatorRequestError:
+        without_command = dict(request)
+        without_command.pop("command", None)
+        return without_command
+    return request
 
 
 def add_request(
@@ -295,13 +373,3 @@ def open_requests(
     live_sessions = session_manager.list_sessions(project_root=str(project_root))
     return _open_from_sessions(live_sessions, _utc(now))
 
-
-# Readable aliases for callers that name the listing by its result.
-list_requests = open_requests
-list_open_requests = open_requests
-get_open_requests = open_requests
-
-# Verb aliases matching the module name.
-add_operator_request = add_request
-end_operator_request = end_request
-open_operator_requests = open_requests

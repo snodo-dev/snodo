@@ -163,6 +163,85 @@ def test_command_at_its_bound_is_accepted(mgr, project_root):
     assert request["command"] == command
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "snodo authorize 1.2_x",
+        'snodo run "fix the total"',
+        "snodo queue run 0.65.0",
+        "snodo run 'fix the total'",
+        "snodo run --plan release-1",
+    ],
+)
+def test_one_simple_snodo_command_is_accepted(mgr, project_root, command):
+    session = mgr.create_session("producer", project_root)
+    request = add_request(
+        mgr, session.session_id, "Please run this", "orchestrator",
+        command=command,
+    )
+    assert request["command"] == command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "snodo status; other-command",
+        "snodo run & other-command",
+        "snodo run && other-command",
+        "snodo run | other-command",
+        "snodo run || other-command",
+        "snodo run `other-command`",
+        "snodo run $(other-command)",
+        "snodo run $HOME",
+        "snodo run > out.txt",
+        "snodo run < in.txt",
+        "snodo run\nsnodo other",
+        'snodo run "fix the total',
+        "snodoo run",
+        "snodo2 run",
+        'snodo run "$(other-command)"',
+        "snodo run '`other-command`'",
+    ],
+)
+def test_second_command_or_shell_expansion_is_refused(
+    mgr, project_root, command,
+):
+    session = mgr.create_session("producer", project_root)
+    with pytest.raises(OperatorRequestError, match="command must"):
+        add_request(
+            mgr, session.session_id, "Please run this", "orchestrator",
+            command=command,
+        )
+
+
+def test_a_stored_request_with_an_unsafe_command_is_given_without_its_command(
+    mgr, project_root,
+):
+    session = mgr.create_session("producer", project_root)
+    now = datetime(2026, 12, 31, 10, 0, tzinfo=UTC)
+    request = add_request(
+        mgr, session.session_id, "Please cut the release", "orchestrator",
+        command="snodo run --plan release", now=now,
+    )
+    stored = dict(mgr.load_session(session.session_id).checkpoint.decisions[
+        DECISION_KEY
+    ])
+    stored[request["id"]] = {
+        **stored[request["id"]],
+        "command": "snodo run; other-command",
+    }
+    mgr.update_decision(session.session_id, DECISION_KEY, stored)
+
+    given = open_requests(mgr, project_root, now=now)
+    assert given == [{
+        "id": request["id"],
+        "text": "Please cut the release",
+        "asked_by": "orchestrator",
+        "asked_at": "2026-12-31T10:00:00+00:00",
+    }]
+    assert "command" not in given[0]
+
+
 @pytest.mark.parametrize("field", ["asked_by", "plan", "task"])
 def test_control_characters_are_refused_in_every_string_field(
     mgr, project_root, field,

@@ -903,7 +903,11 @@ The shape of `value` depends on `key`:
   orchestrator to the person. Each request has `id`, `text` (1 to 500
   characters), `asked_by` (1 to 120 characters), `asked_at` (ISO 8601
   timestamp), and optionally `command` (one line of at most 300 characters
-  starting with `snodo `), `plan` and `task` (up to 120 letters, digits, dots,
+  starting with `snodo `, read by sh, bash, zsh and PowerShell as one simple
+  `snodo` command with quoted arguments allowed; shell operators, command
+  substitution, shell variables, redirection, line breaks and unclosed quotes
+  are refused, and a stored command that does not pass is left out when the
+  request is given), `plan` and `task` (up to 120 letters, digits, dots,
   dashes or underscores). Control characters are refused in every string
   field. It is a further `key` of `session_decision_updated`, sent under
   `cloud.sync_enabled` like every other decision key: added or changed
