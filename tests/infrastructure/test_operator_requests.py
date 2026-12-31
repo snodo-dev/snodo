@@ -171,6 +171,7 @@ def test_command_at_its_bound_is_accepted(mgr, project_root):
         "snodo queue run 0.65.0",
         "snodo run 'fix the total'",
         "snodo run --plan release-1",
+        "snodo run 'done!'",
     ],
 )
 def test_one_simple_snodo_command_is_accepted(mgr, project_root, command):
@@ -201,6 +202,9 @@ def test_one_simple_snodo_command_is_accepted(mgr, project_root, command):
         "snodo2 run",
         'snodo run "$(other-command)"',
         "snodo run '`other-command`'",
+        "snodo !!",
+        'snodo run "done!"',
+        "snodo !make",
     ],
 )
 def test_second_command_or_shell_expansion_is_refused(

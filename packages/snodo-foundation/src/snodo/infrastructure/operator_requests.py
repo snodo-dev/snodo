@@ -95,6 +95,10 @@ _UNSAFE_CHAR_REASONS = {
     "{": "command must not use shell grouping or expansion",
     "}": "command must not use shell grouping or expansion",
     "\\": "command must not use backslash escapes",
+    "!": (
+        "command must not use '!' because the shell can replace it with an "
+        "earlier command from history"
+    ),
 }
 _QUOTED_UNSAFE = set(";&|<>`$(){}")
 _UNQUOTED_UNSAFE = set(_UNSAFE_CHAR_REASONS)
@@ -119,6 +123,8 @@ def _check_shell_syntax(command: str) -> None:
             if char == quote:
                 quote = None
             elif char == "\\":
+                raise OperatorRequestError(_UNSAFE_CHAR_REASONS[char])
+            elif char == "!" and quote == '"':
                 raise OperatorRequestError(_UNSAFE_CHAR_REASONS[char])
             elif char in _QUOTED_UNSAFE:
                 raise OperatorRequestError(_UNSAFE_CHAR_REASONS[char])
