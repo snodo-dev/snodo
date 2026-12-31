@@ -9,6 +9,9 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 
 from snodo.dashboard.providers import DashboardDataProvider
+from snodo.infrastructure import operator_requests
+from snodo.infrastructure.operator_requests import open_requests
+from snodo.infrastructure.session import SessionManager
 from snodo.tools.git import open_repo
 from snodo.web.delivery import NOT_IN_MAIN, plans_delivery
 from snodo.web.now_counters import project_now_counters
@@ -27,6 +30,51 @@ def _git_modified_files(project_path: str) -> list[str]:
     with open_repo(project_path) as repo:
         output = repo.git.diff("HEAD", "--name-only")
     return sorted({name for name in output.splitlines() if name})
+
+
+_ORIGINAL_OPEN_REQUESTS = open_requests
+
+
+def _read_open_requests(manager: Any, project_path: str, now: datetime) -> list[dict[str, Any]]:
+    rule = open_requests
+    if rule is _ORIGINAL_OPEN_REQUESTS:
+        rule = operator_requests.open_requests
+    return rule(manager, project_path, now)
+
+
+def _request_moment(now: datetime | float) -> datetime:
+    if isinstance(now, datetime):
+        return now if now.tzinfo else now.replace(tzinfo=timezone.utc)
+    return datetime.fromtimestamp(float(now), timezone.utc)
+
+
+def _project_requests(project: Any, now: datetime | float) -> list[dict[str, Any]]:
+    """Read a project's open requests; unreadable storage yields no requests."""
+    try:
+        records = _read_open_requests(
+            SessionManager(), str(project.path), _request_moment(now)
+        )
+    except Exception:
+        return []
+    rows: list[dict[str, Any]] = []
+    for record in records:
+        if isinstance(record, dict):
+            rows.append(dict(record))
+    return rows
+
+
+def _request_order(item: dict[str, Any]) -> tuple[float, str, str]:
+    asked_at = item.get("asked_at")
+    stamp = 0.0
+    if isinstance(asked_at, str):
+        try:
+            parsed = datetime.fromisoformat(asked_at.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+            stamp = parsed.timestamp()
+        except ValueError:
+            stamp = 0.0
+    return (stamp, str(item.get("project") or ""), str(item.get("id") or ""))
 
 
 def _project_data(project: Any, now: datetime | float) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
@@ -88,11 +136,15 @@ def _sum_counter(total: int | None, value: Any) -> int | None:
 
 def build_now(projects: Iterable[Any], now: datetime | float) -> dict[str, Any]:
     """Build the read-only 24-hour activity summary."""
-    rows, waiting = [], []
+    rows, waiting, requests = [], [], []
     counters: dict[str, Any] = {"projects_active": 0, "plans": 0, "queues": None,
                                 "waves": 0, "tasks": {"count": 0, "by_status": {}}, "recons": None, "commits": None}
     for project in projects:
         row, values, pending = _project_data(project, now)
+        project_requests = _project_requests(project, now)
+        if project_requests:
+            row["requests"] = project_requests
+            requests.extend({**item, "project": project.name} for item in project_requests)
         rows.append(row)
         waiting.extend(pending)
         counters["projects_active"] += values.get("active") is True
@@ -116,7 +168,11 @@ def build_now(projects: Iterable[Any], now: datetime | float) -> dict[str, Any]:
         counters["commits"] = _sum_counter(counters["commits"], values.get("commits"))
     rows.sort(key=lambda item: item["last_activity_at"] or "", reverse=True)
     generated = _iso_timestamp(now)
-    return {"window_hours": 24, "generated_at": generated, "counters": counters, "projects": rows, "waiting": waiting}
+    result: dict[str, Any] = {"window_hours": 24, "generated_at": generated, "counters": counters, "projects": rows, "waiting": waiting}
+    if requests:
+        requests.sort(key=_request_order)
+        result["requests"] = requests
+    return result
 
 
 async def handler(request: Any) -> JSONResponse:
