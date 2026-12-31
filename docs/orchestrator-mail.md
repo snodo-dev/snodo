@@ -44,6 +44,31 @@ The receiving orchestrator can pass the message's `messageId` to
 projects. These links are optional metadata and add no audit event. Messages
 can be evicted when a mailbox fills, so links show what is still available.
 
+## Ask the operator for something
+
+When a run needs a person—for a release, a login, or a decision about the
+plan—call `ask_operator` with your `orchestrator_id` and the request as `text`.
+Ask only for something that a person alone can do, and make one request for
+one thing. Optionally include `command`, a single line that must start with
+`snodo ` for the person to run, and `plan` and `task` references in your
+project. The reply gives the request id, and the registered orchestrator's
+name is recorded as `asked_by`.
+
+```text
+ask_operator(orchestrator_id="...", text="Please cut the 0.46 release.", command="snodo run --plan release", plan="release", task="cut-tag")
+```
+
+When the person has done it, end the request with its id:
+
+```text
+end_operator_request(orchestrator_id="...", request_id="req_0123456789ab")
+```
+
+A request is information for the person, not a decision or a permission, and
+nothing runs it automatically. The person remains responsible for any outward
+action. Requests are kept with the session and shown to the operator; at most
+20 may be open per project, and one older than seven days is no longer shown.
+
 ## Check for mail on a timer
 
 Right after registering, you can use your host's scheduler—a scheduled task,

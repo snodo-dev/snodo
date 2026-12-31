@@ -26,6 +26,9 @@ def test_orchestrator_mail_handlers_are_registered(tmp_path):
 
     server = ProtocolMCPServer(protocol, str(tmp_path), mode_id="planner")
 
-    for name in ("orchestrator_register", "orchestrator_list", "message_send", "message_read"):
+    for name in (
+        "orchestrator_register", "orchestrator_list", "message_send", "message_read",
+        "ask_operator", "end_operator_request",
+    ):
         assert name in server._dispatch
         assert callable(server._dispatch[name])

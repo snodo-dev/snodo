@@ -27,7 +27,10 @@ def test_registration_and_list(peers):
     records = a.handle_orchestrator_list({"orchestrator_id": first["id"]})
     assert {r["id"] for r in records} == {first["id"], second["id"]}
     assert all("seconds_since_seen" in r and "card" in r for r in records)
-    assert set(a.tool_handlers()) == {"orchestrator_register", "orchestrator_list", "message_send", "message_read"}
+    assert set(a.tool_handlers()) == {
+        "orchestrator_register", "orchestrator_list", "message_send", "message_read",
+        "ask_operator", "end_operator_request",
+    }
 
 
 def test_send_read_and_reply(peers):

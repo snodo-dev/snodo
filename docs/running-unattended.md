@@ -20,9 +20,11 @@ not agent wake-ups, and never replace these timers.
 - **Heartbeat — every 15 minutes.** Its one question is whether work has come
   to a full stop. If a job runs and no poll is armed, re-arm the poll. If
   nothing runs and nothing is blocked, start the next ready work, one queue at
-  a time. If nothing runs because a person has to act, say once, in one line,
-  what is waiting on them. Re-arm the heartbeat every time; stop it only after
-  explicitly telling the operator that there is a full stop and why.
+  a time. If nothing runs because a person has to act, call `ask_operator`
+  once, in one line, with what is waiting on them, and end the request with
+  `end_operator_request` when they have done it. Re-arm the heartbeat every
+  time; stop it only after explicitly telling the operator that there is a
+  full stop and why.
 
 When a job ends, act on it in that same poll: read the halt payload for a
 failure, do the completion steps for a success, then start the next ready work.

@@ -44,6 +44,8 @@ EXPECTED_TOOL_KEYS = frozenset({
     "orchestrator_list",
     "message_send",
     "message_read",
+    "ask_operator",
+    "end_operator_request",
     "run_plan",
     "queue_list",
     "queue_create",

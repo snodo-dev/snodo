@@ -101,6 +101,67 @@ ORCHESTRATOR_TOOL_SPECS = {
         "mcp": None,
         "method": None,
     },
+    "ask_operator": {
+        "description": (
+            "Ask the operator for something only a person can do, such as a "
+            "release, a login, or a decision. Make one request for one thing. "
+            "Put the request in text, optionally suggest a single-line "
+            "command that must start with 'snodo ', and end the request with "
+            "end_operator_request when it is done."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "orchestrator_id": {
+                    "type": "string",
+                    "description": "Id of the asking orchestrator",
+                },
+                "text": {
+                    "type": "string", "minLength": 1, "maxLength": 500,
+                    "description": "What the person needs to do",
+                },
+                "command": {
+                    "type": "string", "maxLength": 300,
+                    "description": "Optional single-line command starting with 'snodo '",
+                },
+                "plan": {
+                    "type": "string", "minLength": 1, "maxLength": 120,
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "description": "Optional plan reference in this project",
+                },
+                "task": {
+                    "type": "string", "minLength": 1, "maxLength": 120,
+                    "pattern": "^[A-Za-z0-9._-]+$",
+                    "description": "Optional task id within the referenced plan; requires plan",
+                },
+            },
+            "required": ["orchestrator_id", "text"],
+        },
+        "mcp": None,
+        "method": None,
+    },
+    "end_operator_request": {
+        "description": (
+            "End an operator request when it is done. Pass the request id "
+            "returned by ask_operator."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "orchestrator_id": {
+                    "type": "string",
+                    "description": "Id of the ending orchestrator",
+                },
+                "request_id": {
+                    "type": "string",
+                    "description": "Id of the request to end",
+                },
+            },
+            "required": ["orchestrator_id", "request_id"],
+        },
+        "mcp": None,
+        "method": None,
+    },
 }
 
 ORCHESTRATOR_TOOL_NAMES = [
@@ -108,4 +169,6 @@ ORCHESTRATOR_TOOL_NAMES = [
     "orchestrator_list",
     "message_send",
     "message_read",
+    "ask_operator",
+    "end_operator_request",
 ]

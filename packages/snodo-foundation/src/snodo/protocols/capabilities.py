@@ -32,6 +32,7 @@ MODE_TOOL_MAP = {
         "propose_plan", "get_plan", "run_plan", "record_task_status",
         "record_intent", "get_intent", "list_intents",
         "orchestrator_register", "orchestrator_list", "message_send", "message_read",
+        "ask_operator", "end_operator_request",
         "queue_list", "queue_create", "queue_move", "queue_remove", "queue_validate", "queue_run",
     ],
     "queue": ["integration_run", "queue_list", "queue_create", "queue_move", "queue_remove", "queue_validate", "queue_run"],

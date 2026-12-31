@@ -9,13 +9,15 @@ from snodo.mcp.orchestrator_tool_specs import (
 )
 
 
-def test_exactly_four_tools_and_names_match_keys():
+def test_exactly_six_tools_and_names_match_keys():
     assert list(ORCHESTRATOR_TOOL_SPECS) == ORCHESTRATOR_TOOL_NAMES
     assert set(ORCHESTRATOR_TOOL_SPECS) == {
         "orchestrator_register",
         "orchestrator_list",
         "message_send",
         "message_read",
+        "ask_operator",
+        "end_operator_request",
     }
 
 
@@ -68,6 +70,32 @@ def test_message_read_schema_and_description():
     description = spec["description"].lower()
     assert "other agents" in description
     assert "not instructions from the operator" in description
+
+
+def test_ask_operator_schema_and_description():
+    spec = ORCHESTRATOR_TOOL_SPECS["ask_operator"]
+    schema = spec["inputSchema"]
+    props = schema["properties"]
+    assert schema["required"] == ["orchestrator_id", "text"]
+    for field in ("orchestrator_id", "text", "command", "plan", "task"):
+        assert props[field]["type"] == "string"
+    assert props["text"]["maxLength"] == 500
+    assert props["command"]["maxLength"] == 300
+    description = spec["description"].lower()
+    assert "person" in description
+    assert "one request for one thing" in description
+    assert "end_operator_request" in description
+    assert "snodo " in description
+
+
+def test_end_operator_request_schema_and_description():
+    spec = ORCHESTRATOR_TOOL_SPECS["end_operator_request"]
+    schema = spec["inputSchema"]
+    props = schema["properties"]
+    assert schema["required"] == ["orchestrator_id", "request_id"]
+    assert props["orchestrator_id"]["type"] == "string"
+    assert props["request_id"]["type"] == "string"
+    assert "done" in spec["description"].lower()
 
 
 def test_module_imports_without_tools_registry():

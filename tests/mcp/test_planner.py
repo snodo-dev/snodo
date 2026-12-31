@@ -522,6 +522,7 @@ class TestServerIntegration:
             "propose_plan", "get_plan", "run_plan", "record_task_status",
             "record_intent", "get_intent", "list_intents",
             "orchestrator_register", "orchestrator_list", "message_send", "message_read",
+            "ask_operator", "end_operator_request",
             "queue_list", "queue_create", "queue_move", "queue_remove", "queue_validate", "queue_run",
             "integration_run",
         }
@@ -600,7 +601,10 @@ class TestModeFiltering:
 
         server = ProtocolMCPServer(protocol_with_planner, project_dir, mode_id=mode_id)
         tool_names = {tool["name"] for tool in server.get_tools()}
-        mail_tools = {"orchestrator_register", "orchestrator_list", "message_send", "message_read"}
+        mail_tools = {
+            "orchestrator_register", "orchestrator_list", "message_send", "message_read",
+            "ask_operator", "end_operator_request",
+        }
         assert tool_names & mail_tools == (mail_tools if exposed else set())
 
     def test_planner_has_review_tools(self, protocol_with_planner, project_dir):
