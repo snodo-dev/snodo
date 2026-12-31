@@ -29,7 +29,11 @@ import re
 from typing import Set
 
 from snodo.compiler.models import Validator
-from snodo.validators.change import ensure_change_context, render_change_block
+from snodo.validators.change import (
+    ChangeContext,
+    ensure_change_context,
+    render_change_block,
+)
 from snodo.validators.context import ValidatorContext
 from snodo.validators.llm_validator import LLMValidator
 from snodo.validators.registry import _default_registry
@@ -128,6 +132,123 @@ def extract_acceptance_section(spec: str) -> str:
     return section if section else spec
 
 
+def _is_repair_round(context: object) -> bool:
+    """True when this task is a repair round in a recovery chain."""
+    task = getattr(context, "task", None)
+    if task is None:
+        return False
+    try:
+        depth = int(getattr(task, "depth", 0) or 0)
+    except (TypeError, ValueError):
+        depth = 0
+    return depth > 0 or bool(getattr(task, "prior_failures", None))
+
+
+def _artifact_files(artifacts: list) -> list:
+    """File paths from the engine artifact list, without bookkeeping markers."""
+    files = []
+    for artifact in artifacts:
+        if not isinstance(artifact, str):
+            continue
+        if artifact == "git_commit" or artifact.startswith("git_error:"):
+            continue
+        if artifact.startswith("code_generated_for_"):
+            continue
+        if artifact.strip():
+            files.append(artifact)
+    return sorted(set(files))
+
+
+def _changed_files(git_mcp: object, ref1: str | None, ref2: str) -> list:
+    if git_mcp is None or not ref1:
+        return []
+    try:
+        paths = git_mcp.changed_paths_between_refs(ref1, ref2)
+    except Exception:  # noqa: BLE001 — a failed path read is reported as absence
+        return []
+    if not isinstance(paths, (list, tuple, set)):
+        return []
+    return sorted({
+        str(path) for path in paths
+        if isinstance(path, str) and path.strip()
+    })
+
+
+def _ticket_fork_point(context: object, head: str = "HEAD") -> str | None:
+    """Return the commit where the ticket's work began.
+
+    In a repair round ``base_ref`` is the commit where this round started, not
+    where the ticket started.  The merge-base with the live base branch is the
+    ticket's fork point, so a diff from it includes every round's work and
+    excludes new commits made on the base branch while the ticket ran.
+    """
+    git_mcp = getattr(context, "git_mcp", None)
+    base_ref = getattr(context, "base_ref", None)
+    if git_mcp is None:
+        return base_ref
+    candidates = []
+    try:
+        from snodo.tools.git import resolve_base_branch
+
+        project_root = getattr(git_mcp, "project_root", None)
+        if project_root:
+            candidates.append(resolve_base_branch(str(project_root)))
+    except Exception:  # noqa: BLE001,S110 — fall back to the captured round base
+        pass
+    if base_ref:
+        candidates.append(base_ref)
+
+    repo = getattr(git_mcp, "repo", None)
+    if repo is not None:
+        for ref in candidates:
+            try:
+                base_commit = repo.commit(ref)
+                head_commit = repo.commit(head)
+                bases = repo.merge_base(base_commit, head_commit)
+                sha = getattr(bases[0], "hexsha", None) if bases else None
+                if isinstance(sha, str) and sha:
+                    return sha
+            except Exception:  # noqa: BLE001 — try the next candidate
+                if ref == base_ref:
+                    return base_ref
+                continue
+    return base_ref
+
+
+def _change_for_range(git_mcp: object, fork_point: str) -> ChangeContext:
+    label = f"{fork_point}..HEAD"
+    try:
+        diff = git_mcp.diff_between_refs(fork_point, "HEAD")
+    except Exception:  # noqa: BLE001 — an unreadable range is reported, not fatal
+        return ChangeContext(
+            label=label,
+            diff=f"(unable to read diff {label})",
+            readable=False,
+        )
+    return ChangeContext(label=label, diff=str(diff), readable=True)
+
+
+def _repair_round_view(context: object, artifacts: list) -> tuple:
+    """The whole ticket's files, this round's files, and the whole change."""
+    files = _artifact_files(artifacts)
+    git_mcp = getattr(context, "git_mcp", None)
+    base_ref = getattr(context, "base_ref", None)
+    fork_point = _ticket_fork_point(context)
+
+    ticket_files = _changed_files(git_mcp, fork_point, "HEAD") if fork_point else []
+    if not ticket_files:
+        ticket_files = files
+    round_files = _changed_files(git_mcp, base_ref, "HEAD") if base_ref else []
+    if not round_files:
+        round_files = files
+
+    if git_mcp is not None and fork_point:
+        change = _change_for_range(git_mcp, fork_point)
+    else:
+        change = ensure_change_context(context)
+    return ticket_files, round_files, change
+
+
 class AcceptanceValidator(LLMValidator):
     """Post-execute validator that judges artifacts against acceptance criteria.
 
@@ -171,6 +292,28 @@ class AcceptanceValidator(LLMValidator):
         files the coder had touched.
         """
         artifacts = list(getattr(context, "artifacts", None) or [])
+        change = ensure_change_context(context)
+        repair_note = ""
+        if _is_repair_round(context):
+            artifacts, round_files, change = _repair_round_view(context, artifacts)
+            round_file_text = "\n".join(
+                f"  - {path}" for path in round_files
+            ) or "  (none)"
+            repair_note = (
+                "\n## Repair Round\n"
+                "This is a repair round: earlier rounds of this ticket already "
+                "did part of the work. The Produced Artifacts list and Code "
+                "Change below cover the WHOLE ticket from the start of its work "
+                "to now, not only this round.\n"
+                "Files changed in this round:\n"
+                f"{round_file_text}\n"
+                "Judge each acceptance criterion against the current tree as a "
+                "whole: a criterion is MET when the tree meets it, whichever "
+                "round did the work. Do not report a criterion as UNMET merely "
+                "because this round did not touch the files or work that "
+                "satisfy it; only a criterion the current tree does not meet is "
+                "a finding.\n"
+            )
         artifact_text = "\n".join(f"  - {a}" for a in artifacts) or "  (none)"
         task_spec = (
             extract_acceptance_section(context.task.spec)
@@ -198,14 +341,18 @@ class AcceptanceValidator(LLMValidator):
             "\n",
             "## Produced Artifacts\n",
             f"{artifact_text}\n",
+        ]
+        if repair_note:
+            prompt_parts.append(repair_note)
+        prompt_parts.extend([
             "\n## Independent Execution Evidence\n",
             "Only independent validator results are evidence; coder claims are not.\n",
             f"{evidence_text}\n",
             # The diff, when a git range exists.  The artifact-list fallback
             # is not rendered here: the Produced Artifacts section above is
             # this prompt's list already (Fixes #267).
-            render_change_block(ensure_change_context(context)),
-        ]
+            render_change_block(change),
+        ])
 
         mutations = []
         if hasattr(context, "code_artifact") and getattr(context.code_artifact, "metadata", None):
