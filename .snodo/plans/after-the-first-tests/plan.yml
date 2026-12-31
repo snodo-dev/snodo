@@ -1,0 +1,20 @@
+name: after-the-first-tests
+intent: What the first tests of 0.45 showed is repaired in the review, the token counts, the setup and the live view.
+intent_ref: int_cdf280
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_a_review_with_one_branch
+  - 1.2_tokens_of_a_plan_in_the_terminal
+  - 1.3_joining_a_project_keeps_its_rules
+  - 1.4_no_check_that_cannot_change_the_result
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_a_review_shows_what_each_model_does
+  - 2.2_a_failed_call_leaves_the_live_view
+- id: 3
+  depends_on: [2]
+  tasks:
+  - 3.1_changelog
