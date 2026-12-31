@@ -5,11 +5,13 @@
     "1.3_a_repair_round_is_judged_as_a_whole": "completed",
     "1.4_a_web_address_is_no_file": "completed",
     "2.1_asking_and_comparing_have_one_form": "completed",
-    "2.2_a_full_model_server_is_no_dead_end": "completed"
+    "2.2_a_full_model_server_is_no_dead_end": "completed",
+    "3.1_the_report_says_what_happened": "completed",
+    "3.2_the_comment_gives_the_right_reason": "completed"
   },
   "integration": {
     "branch": "plan/the-review-is-tidy-and-snodo-starts-fast/integration",
-    "base_sha": "303251251b0474b5f5a2e6893d04213088e9c07f",
+    "base_sha": "43f9141449603515c279233a40085842db6035d0",
     "base_branch": "main"
   }
 }
