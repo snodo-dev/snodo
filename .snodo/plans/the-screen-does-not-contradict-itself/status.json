@@ -1,0 +1,14 @@
+{
+  "tasks": {
+    "1.1_nothing_is_waiting_only_when_it_is_so": "completed",
+    "1.2_a_model_without_an_answer_says_why": "completed",
+    "1.3_an_exclamation_mark_is_a_second_command_too": "completed",
+    "1.4_a_test_does_not_inherit_a_lease": "completed",
+    "1.5_the_cloud_gets_all_tokens_of_a_review": "completed"
+  },
+  "integration": {
+    "branch": "plan/the-screen-does-not-contradict-itself/integration",
+    "base_sha": "bb1bc07b298ee75af9f8e247ca1c632f0213d8aa",
+    "base_branch": "main"
+  }
+}

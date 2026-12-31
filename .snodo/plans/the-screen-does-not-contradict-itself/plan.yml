@@ -1,0 +1,15 @@
+name: the-screen-does-not-contradict-itself
+intent: What the Now page and a review say about waiting and missing answers is true, and a request still holds exactly one command when it is pasted into a terminal.
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_nothing_is_waiting_only_when_it_is_so
+  - 1.2_a_model_without_an_answer_says_why
+  - 1.3_an_exclamation_mark_is_a_second_command_too
+  - 1.4_a_test_does_not_inherit_a_lease
+  - 1.5_the_cloud_gets_all_tokens_of_a_review
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_changelog
