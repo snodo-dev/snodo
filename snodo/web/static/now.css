@@ -297,3 +297,11 @@
 .now-review-models { color: var(--muted); font-size: 0.78rem; overflow-wrap: anywhere; }
 .now-review-elapsed { margin-left: auto; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .now-review-ci { padding: 0.1rem 0.4rem; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-family: var(--mono); font-size: 0.65rem; }
+
+/* All-projects page: progress, project rows and failed projects. */
+.now-projects-progress { margin: -0.35rem 0 1rem; color: var(--muted); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.now-project-label { display: inline-flex; min-width: 0; align-items: baseline; gap: 0.35rem; }
+.now-project-failed { border-color: color-mix(in srgb, var(--red) 45%, var(--border)); background: color-mix(in srgb, var(--red) 6%, var(--surface)); }
+.now-liveness-failed { color: var(--red); }
+.now-project-error { color: var(--red); font-size: 0.78rem; overflow-wrap: anywhere; }
+.now-task-panel-project { min-width: 0; }
