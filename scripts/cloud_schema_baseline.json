@@ -3437,6 +3437,26 @@
             "default": null,
             "title": "Failed Agents"
           },
+          "finding_count": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Finding Count"
+          },
+          "kind": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Kind"
+          },
           "recon_id": {
             "anyOf": [
               {},
@@ -3574,6 +3594,16 @@
             "default": null,
             "title": "Agent Models"
           },
+          "base": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Base"
+          },
           "created_at": {
             "anyOf": [
               {},
@@ -3584,6 +3614,36 @@
             "default": null,
             "title": "Created At"
           },
+          "head": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Head"
+          },
+          "kind": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Kind"
+          },
+          "origin": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Origin"
+          },
           "paths": {
             "anyOf": [
               {},
@@ -3593,6 +3653,16 @@
             ],
             "default": null,
             "title": "Paths"
+          },
+          "pull_request": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pull Request"
           },
           "query": {
             "anyOf": [
@@ -17240,6 +17310,26 @@
             "default": null,
             "title": "Failed Agents"
           },
+          "finding_count": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Finding Count"
+          },
+          "kind": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Kind"
+          },
           "recon_id": {
             "anyOf": [
               {},
@@ -17362,6 +17452,16 @@
             "default": null,
             "title": "Agent Models"
           },
+          "base": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Base"
+          },
           "created_at": {
             "anyOf": [
               {},
@@ -17372,6 +17472,36 @@
             "default": null,
             "title": "Created At"
           },
+          "head": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Head"
+          },
+          "kind": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Kind"
+          },
+          "origin": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Origin"
+          },
           "paths": {
             "anyOf": [
               {},
@@ -17381,6 +17511,16 @@
             ],
             "default": null,
             "title": "Paths"
+          },
+          "pull_request": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pull Request"
           },
           "query": {
             "anyOf": [

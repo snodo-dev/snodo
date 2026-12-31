@@ -178,8 +178,8 @@ _EVENT_DATA_KEYS_V6: dict[str, tuple[str, ...]] = {
     "plan_proposed": ("plan_name", "intent", "waves"),
     "plan_run": ("plan_name", "intent", "waves", "trigger", "queue", "job_id", "mode"),
     "task_unmerged": ("task_ref", "branch", "reason", "session_id", "plan_name", "plan_wave"),
-    "recon_started": ("recon_id", "query", "paths", "agent_count", "agent_models", "session_id", "created_at"),
-    "recon_completed": ("recon_id", "status", "succeeded_agents", "failed_agents", "duration", "completed_at", "summary"),
+    "recon_started": ("recon_id", "query", "paths", "agent_count", "agent_models", "session_id", "created_at", "kind", "base", "head", "pull_request", "origin"),
+    "recon_completed": ("recon_id", "status", "succeeded_agents", "failed_agents", "duration", "completed_at", "summary", "kind", "finding_count"),
 }
 
 _EVENT_DATA_KEYS_V7: dict[str, tuple[str, ...]] = {

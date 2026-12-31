@@ -51,6 +51,19 @@ _LOCAL_EVENT_DATA_KEYS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+# The two recon events may also describe a running review (interface 16).
+# They carry these fields only for a review; a recon event keeps its shape.
+_REVIEW_EVENT_DATA_KEYS: dict[str, tuple[str, ...]] = {
+    "recon_started": (
+        *_LOCAL_EVENT_DATA_KEYS["recon_started"],
+        "kind", "base", "head", "pull_request", "origin",
+    ),
+    "recon_completed": (
+        *_LOCAL_EVENT_DATA_KEYS["recon_completed"],
+        "kind", "finding_count",
+    ),
+}
+
 
 _RECOVERY_GUIDANCE = (
     "Inspect the log, truncate it deliberately, or archive it and start a "
