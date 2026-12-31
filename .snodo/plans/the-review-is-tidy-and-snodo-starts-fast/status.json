@@ -7,11 +7,12 @@
     "2.1_asking_and_comparing_have_one_form": "completed",
     "2.2_a_full_model_server_is_no_dead_end": "completed",
     "3.1_the_report_says_what_happened": "completed",
-    "3.2_the_comment_gives_the_right_reason": "completed"
+    "3.2_the_comment_gives_the_right_reason": "completed",
+    "4.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/the-review-is-tidy-and-snodo-starts-fast/integration",
-    "base_sha": "43f9141449603515c279233a40085842db6035d0",
+    "base_sha": "00164e62cddc59fd57ebca3cb057d3274ca7754d",
     "base_branch": "main"
   }
 }
