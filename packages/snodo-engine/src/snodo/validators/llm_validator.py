@@ -69,6 +69,7 @@ from snodo.validators import read_set as validator_read_set
 from snodo.validators.llm_tool_definitions import build_tool_definitions
 from snodo.validators.llm_response_parsing import try_extract_json, try_json_parse
 from snodo.infrastructure.config import DEFAULT_MODEL, _VALIDATOR_TIMEOUT_SECONDS_DEFAULT
+from snodo.infrastructure.usage_tracker import with_inflight_call
 from snodo.infrastructure.free_allowance import (
     as_free_allowance_error,
     is_free_allowance_error,
@@ -1280,12 +1281,11 @@ class LLMValidator(ValidatorBase):
         immediately, and a model with no next model is not repeated.
         """
         retry_deadline = time.monotonic() + _RETRY_BUDGET_SECONDS
-        configured = float(getattr(self, "_timeout_seconds", _DEFAULT_VALIDATOR_TIMEOUT_SECONDS))
-        configured_timeout = configured if configured > 0 else _DEFAULT_VALIDATOR_TIMEOUT_SECONDS
+        configured_timeout = configured if (configured := float(getattr(self, "_timeout_seconds", _DEFAULT_VALIDATOR_TIMEOUT_SECONDS))) > 0 else _DEFAULT_VALIDATOR_TIMEOUT_SECONDS
         call_timeout = call_timeout if call_timeout and call_timeout > 0 else configured_timeout
         for attempt in range(_RETRY_ATTEMPTS):
             try:
-                return _call_with_timeout(lambda: (completion_fn or self._completion_fn)(**kwargs), call_timeout, getattr(self, "model", ""), configured_timeout)
+                return with_inflight_call(lambda request: _call_with_timeout(lambda: (completion_fn or self._completion_fn)(**request), call_timeout, getattr(self, "model", ""), configured_timeout), kwargs)
             except Exception as e:
                 if _is_timeout_error(e):
                     raise
