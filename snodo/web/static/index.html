@@ -70,6 +70,12 @@
     button:hover { color:var(--text); background:var(--overlay); }
     button[aria-current="page"] { color:var(--teal); background:var(--teal-dim); }
     .topbar-right { display:flex; align-items:center; gap:16px; margin-left:auto; }
+    .project-identity { display:inline-flex; align-items:center; gap:6px; min-width:0; white-space:nowrap; }
+    .project-label { color:var(--text-muted); font:var(--fs-small) var(--mono); }
+    .project-select { min-width:0; max-width:220px; padding:4px 8px; border:1px solid var(--line-2); border-radius:var(--r-2); color:var(--text); background:var(--bg-2); font:var(--fs-small) var(--mono); }
+    .project-select:hover { border-color:var(--teal-border); }
+    .project-select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    .project-remote { min-width:0; max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-muted); font:var(--fs-small) var(--mono); }
     .host, .updated { color:var(--text-muted); font:var(--fs-small) var(--mono); white-space:nowrap; }
     .theme-button { color:var(--text); border-color:var(--line-2); background:var(--bg-2); }
     main { position:relative; z-index:1; width:min(1480px,100%); margin:0 auto; padding:80px 32px 48px; }
@@ -99,7 +105,7 @@
     .view button[aria-pressed="true"] { border-color:var(--accent); color:var(--on-teal); background:var(--accent); }
     .view :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
     .view .view-message { padding:12px 14px; border:1px solid var(--border); border-radius:var(--r-3); background:var(--surface); }
-    @media (max-width:620px) { .topbar { height:auto; min-height:56px; } .topbar-inner { height:auto; min-height:56px; flex-wrap:wrap; gap:8px; padding:8px 16px; } nav { order:3; width:100%; } .topbar-right { gap:8px; } main { padding:96px 16px 48px; } }
+    @media (max-width:620px) { .topbar { height:auto; min-height:56px; } .topbar-inner { height:auto; min-height:56px; flex-wrap:wrap; gap:8px; padding:8px 16px; } nav { order:3; width:100%; } .topbar-right { gap:8px; flex-wrap:wrap; max-width:100%; } .project-identity { max-width:100%; } .project-select { max-width:38vw; } .project-remote { max-width:28vw; } main { padding:96px 16px 48px; } }
   </style>
 </head>
 <body>
@@ -142,17 +148,25 @@
   <script src="/static/protocol-validators.js"></script>
   <script src="/static/protocol-execution.js"></script>
   <script src="/static/protocol-savebar.js"></script>
+  <script src="/static/project-choice.js"></script>
   <script>
     (() => {
       const names = ["now", "delivery", "stats", "gates", "plans", "mail", "protocol", "config"];
       names.push("chat");
       names.push("plan");
       names.push("start");
+      const projectIndependent = new Set(["config", "chat", "start"]);
       const loaded = new Set(["protocol"]);
       const failed = new Set();
       const rendered = new Set();
+      const pending = new Map();
+      const skeletons = new Map();
       let active = "";
       let refreshTimer;
+      let identityRequest = 0;
+      let headerSelect = null;
+      let headerRemote = null;
+      const projectChoice = window.snodoProject || null;
 
       const markdownReady = new Promise((resolve) => {
         const script = document.createElement("script");
@@ -161,6 +175,222 @@
         script.onerror = resolve;
         document.head.append(script);
       });
+
+      function clearChildren(node) {
+        if (!node) return;
+        if (typeof node.replaceChildren === "function") node.replaceChildren();
+        else if (typeof node.removeChild === "function") {
+          while (node.firstChild) node.removeChild(node.firstChild);
+        } else {
+          node.textContent = "";
+        }
+      }
+
+      function textNode(text) {
+        if (typeof document.createTextNode === "function") return document.createTextNode(text);
+        return { nodeType: 3, textContent: text };
+      }
+
+      function stringOf(value) {
+        if (value === undefined || value === null) return "";
+        return String(value);
+      }
+
+      function projectName(project) {
+        return stringOf(project && project.name);
+      }
+
+      function projectPath(project) {
+        return stringOf(project && project.path);
+      }
+
+      function projectValueOf(project, list) {
+        if (!project || typeof project !== "object") return "";
+        const name = projectName(project);
+        const path = projectPath(project);
+        if (!name) return path;
+        let duplicate = false;
+        for (const other of list) {
+          if (other !== project && projectName(other) === name) {
+            duplicate = true;
+            break;
+          }
+        }
+        return duplicate ? path : name;
+      }
+
+      function projectLabelOf(project, list) {
+        const name = projectName(project);
+        const path = projectPath(project);
+        if (!project || typeof project !== "object") return "";
+        const duplicate = list.some((other) => other !== project && projectName(other) === name);
+        if (!duplicate) return name || path;
+        const parts = path.split(/[\\/]+/).filter(Boolean);
+        const parent = parts.length > 1 ? parts[parts.length - 2] : "";
+        const folder = parts.length ? parts[parts.length - 1] : name;
+        if (parent) return `${parent}/${folder || name}`;
+        return path || name;
+      }
+
+      function chosenProjectValue() {
+        if (!projectChoice || typeof projectChoice.chosen !== "function") return "";
+        try {
+          return stringOf(projectChoice.chosen());
+        } catch (_) {
+          return "";
+        }
+      }
+
+      function fetchIdentity(value, withProject, token, apply) {
+        let request;
+        try {
+          request = withProject && value
+            ? fetch(`/api/identity?project=${encodeURIComponent(value)}`)
+            : fetch("/api/identity");
+        } catch (_) {
+          return;
+        }
+        Promise.resolve(request)
+          .then((response) => {
+            if (!response || response.ok === false) throw new Error("Could not load identity");
+            return response.json();
+          })
+          .then((identity) => {
+            if (token !== identityRequest || !identity) return;
+            apply(identity);
+          })
+          .catch(() => {});
+      }
+
+      function applyTextIdentity(label, identity) {
+        clearChildren(label);
+        const name = document.createElement("span");
+        name.textContent = identity.name;
+        const separator = textNode(": ");
+        const remote = document.createElement("span");
+        remote.textContent = identity.remote;
+        label.append(name, separator, remote);
+        label.title = `${identity.name}: ${identity.remote}`;
+      }
+
+      function applyMultiIdentity(label, remote, identity) {
+        remote.textContent = identity.remote;
+        label.title = `${identity.name}: ${identity.remote}`;
+      }
+
+      function renderHeader(projects) {
+        const label = document.getElementById("project-identity");
+        if (!label) return;
+        const list = Array.isArray(projects) ? projects : [];
+        identityRequest += 1;
+        const token = identityRequest;
+        clearChildren(label);
+        headerSelect = null;
+        headerRemote = null;
+        if (list.length > 1) {
+          const prompt = document.createElement("label");
+          prompt.className = "project-label";
+          prompt.htmlFor = "project-select";
+          prompt.setAttribute("for", "project-select");
+          prompt.textContent = "Project";
+          const select = document.createElement("select");
+          select.id = "project-select";
+          select.className = "project-select";
+          select.setAttribute("aria-label", "Project");
+          let chosen = chosenProjectValue();
+          if (!chosen) chosen = projectValueOf(list[0], list);
+          for (const project of list) {
+            if (!project || typeof project !== "object") continue;
+            const value = projectValueOf(project, list);
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = projectLabelOf(project, list);
+            if (value === chosen) {
+              option.selected = true;
+              option.setAttribute("selected", "selected");
+            }
+            select.append(option);
+          }
+          select.value = chosen;
+          select.addEventListener("change", () => {
+            if (projectChoice && typeof projectChoice.choose === "function") {
+              projectChoice.choose(select.value);
+            }
+          });
+          const remote = document.createElement("span");
+          remote.className = "project-remote";
+          remote.id = "project-remote";
+          label.append(prompt, select, remote);
+          label.title = chosen;
+          headerSelect = select;
+          headerRemote = remote;
+          fetchIdentity(chosen, true, token, (identity) => {
+            applyMultiIdentity(label, remote, identity);
+          });
+          return;
+        }
+        fetchIdentity("", false, token, (identity) => {
+          applyTextIdentity(label, identity);
+        });
+      }
+
+      function isProjectIndependent(name) {
+        return projectIndependent.has(name);
+      }
+
+      function onProjectChange(value) {
+        if (headerSelect && headerSelect.value !== value) headerSelect.value = value;
+        if (headerRemote) {
+          const label = document.getElementById("project-identity");
+          identityRequest += 1;
+          const token = identityRequest;
+          if (label) label.title = value;
+          fetchIdentity(value, true, token, (identity) => {
+            if (!headerRemote) return;
+            applyMultiIdentity(label, headerRemote, identity);
+          });
+        }
+        for (const name of Array.from(rendered)) {
+          if (!isProjectIndependent(name)) rendered.delete(name);
+        }
+        for (const name of Array.from(failed)) {
+          if (!isProjectIndependent(name)) failed.delete(name);
+        }
+        if (active && !isProjectIndependent(active) && !document.hidden) {
+          const container = viewContainer(active);
+          const loading = showSkeleton(container);
+          skeletons.set(active, loading);
+          refresh(active);
+        }
+      }
+
+      function guardContainer(container, valid) {
+        if (typeof Proxy !== "function") return container;
+        const mutating = new Set([
+          "append", "appendChild", "prepend", "replaceChildren", "replaceWith",
+          "remove", "removeChild", "insertBefore", "setAttribute", "removeAttribute",
+        ]);
+        return new Proxy(container, {
+          get(target, property) {
+            const value = Reflect.get(target, property, target);
+            if (typeof value === "function") {
+              return function (...args) {
+                if (mutating.has(property) && !valid()) return undefined;
+                return value.apply(target, args);
+              };
+            }
+            return value;
+          },
+          set(target, property, value) {
+            if (!valid()) return true;
+            return Reflect.set(target, property, value, target);
+          },
+          deleteProperty(target, property) {
+            if (!valid()) return true;
+            return Reflect.deleteProperty(target, property);
+          },
+        });
+      }
 
       function showMessage(container, message) {
         const line = document.createElement("p");
@@ -171,16 +401,6 @@
       }
 
       document.getElementById("host").textContent = location.host;
-      fetch("/api/identity").then((response) => response.json()).then((identity) => {
-        const label = document.getElementById("project-identity");
-        const name = document.createElement("span");
-        name.textContent = identity.name;
-        const separator = document.createTextNode(": ");
-        const remote = document.createElement("span");
-        remote.textContent = identity.remote;
-        label.append(name, separator, remote);
-        label.title = `${identity.name}: ${identity.remote}`;
-      }).catch(() => {});
 
       function markUpdated() {
         const updated = document.getElementById("updated");
@@ -246,32 +466,51 @@
         return skeleton;
       }
 
-      async function refresh(name) {
-        if (name !== active || document.hidden) return;
-        const container = document.getElementById(name === "protocol" ? "protocol-view" : `view-${name}`);
+      function refresh(name) {
+        if (name !== active || document.hidden) return Promise.resolve();
+        const project = chosenProjectValue();
+        const key = `${name}\u0000${project}`;
+        if (pending.has(key)) return pending.get(key);
+        const container = viewContainer(name);
         const firstRender = !rendered.has(name);
         const skeleton = firstRender ? showSkeleton(container) : null;
-        await markdownReady;
-        await loadView(name);
-        if (name !== active || document.hidden || failed.has(name)) return;
-        const render = window.snodoViews && window.snodoViews[name];
-        if (typeof render !== "function") {
-          failed.add(name);
-          showMessage(container, "This view is unavailable.");
-          container.removeAttribute("aria-busy");
-          return;
-        }
-        try {
-          await render(container);
-          if (skeleton && skeleton.parentNode === container) skeleton.remove();
-          rendered.add(name);
-          container.removeAttribute("aria-busy");
-          markUpdated();
-        } catch (_) {
-          failed.add(name);
-          showMessage(container, "This view could not be loaded.");
-          container.removeAttribute("aria-busy");
-        }
+        if (skeleton) skeletons.set(name, skeleton);
+        let task;
+        task = (async () => {
+          const valid = () => name === active && !document.hidden && chosenProjectValue() === project && !failed.has(name);
+          try {
+            await markdownReady;
+            if (!valid()) return;
+            await loadView(name);
+            if (!valid()) return;
+            const render = window.snodoViews && window.snodoViews[name];
+            if (typeof render !== "function") {
+              failed.add(name);
+              showMessage(container, "This view is unavailable.");
+              container.removeAttribute("aria-busy");
+              return;
+            }
+            try {
+              await render(guardContainer(container, valid));
+              if (!valid()) return;
+              if (skeleton && skeleton.parentNode === container) skeleton.remove();
+              const latestSkeleton = skeletons.get(name);
+              if (latestSkeleton && latestSkeleton !== skeleton && latestSkeleton.parentNode === container) latestSkeleton.remove();
+              rendered.add(name);
+              container.removeAttribute("aria-busy");
+              markUpdated();
+            } catch (_) {
+              if (!valid()) return;
+              failed.add(name);
+              showMessage(container, "This view could not be loaded.");
+              container.removeAttribute("aria-busy");
+            }
+          } finally {
+            if (pending.get(key) === task) pending.delete(key);
+          }
+        })();
+        pending.set(key, task);
+        return task;
       }
 
       function navigate() {
@@ -304,21 +543,45 @@
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) refresh(active);
       });
-      function openFirstPage() {
+      if (projectChoice && typeof projectChoice.onChange === "function") {
+        projectChoice.onChange(onProjectChange);
+      }
+
+      function loadProjects() {
+        if (projectChoice && typeof projectChoice.load === "function") {
+          return Promise.resolve(projectChoice.load());
+        }
+        return fetch("/api/projects")
+          .then((response) => (response && response.ok === false ? [] : response.json()))
+          .then((projects) => (Array.isArray(projects) ? projects : []));
+      }
+
+      function openFirstPage(projects, failedToLoad) {
+        const list = Array.isArray(projects) ? projects : [];
         if (location.hash) {
           navigate();
           return;
         }
-        fetch("/api/projects")
-          .then((response) => (response && response.ok === false ? [] : response.json()))
-          .then((projects) => {
-            const empty = Array.isArray(projects) && projects.length === 0;
-            location.hash = empty ? "/start" : "/now";
-          })
-          .catch(() => { location.hash = "/now"; });
+        if (failedToLoad) {
+          location.hash = "/now";
+          return;
+        }
+        location.hash = list.length === 0 ? "/start" : "/now";
       }
-      openFirstPage();
-    })();
-  </script>
+
+      async function start() {
+        let projects = [];
+        let failedToLoad = false;
+        try {
+          projects = await loadProjects();
+        } catch (_) {
+          failedToLoad = true;
+        }
+        renderHeader(projects);
+        openFirstPage(projects, failedToLoad);
+      }
+
+      start();
+    })();  </script>
 </body>
 </html>
