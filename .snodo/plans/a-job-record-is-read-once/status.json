@@ -6,11 +6,12 @@
     "1.4_protocol_and_mail_with_all_projects": "completed",
     "2.1_the_list_of_jobs_uses_the_summaries": "completed",
     "2.2_the_counters_use_the_summaries": "completed",
-    "3.1_the_tree_of_the_now_page_uses_the_summaries": "completed"
+    "3.1_the_tree_of_the_now_page_uses_the_summaries": "completed",
+    "4.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/a-job-record-is-read-once/integration",
-    "base_sha": "0623dce2404309c3f1ccc5bac781551ca2cf55c6",
+    "base_sha": "6ae52c02393eee4a392c9a2df1501b7ff24d1ea2",
     "base_branch": "main"
   }
 }
