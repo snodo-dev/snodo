@@ -3,11 +3,12 @@
     "1.1_interface_16_and_its_record": "completed",
     "1.2_one_form_for_the_record_of_a_review": "completed",
     "2.1_reviews_in_the_live_reports": "completed",
-    "3.1_a_review_reports_itself": "completed"
+    "3.1_a_review_reports_itself": "completed",
+    "4.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/a-running-review-reaches-the-cloud/integration",
-    "base_sha": "677345c46f8fa910c93ad8b4ed49fed04a0ba15c",
+    "base_sha": "1428477691414be62fc452ab040a32c7242ef3de",
     "base_branch": "main"
   }
 }
