@@ -285,3 +285,106 @@ def test_plan_task_gets_label_and_running_again_does_not(tmp_path: Path) -> None
     assert tasks["again"]["status"] == "failed"
     assert "stop_label" not in tasks["again"]
     assert "seconds_since_stop" not in tasks["again"]
+
+
+def _task_record(root: Path, tid: str, state: dict[str, object], stamp: int | None = None) -> None:
+    path = root / ".snodo" / "tasks" / tid / "state.json"
+    _json(path, state)
+    if stamp is not None:
+        os.utime(path, (stamp, stamp))
+
+
+def test_blocked_task_without_job_takes_stop_time_from_its_record(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _plan(root, "build", {"old": "blocked", "recent": "blocked"},
+          [["old"], ["recent"]], NOW - 30)
+    _task_record(root, "old", {
+        "task_id": "old", "plan_name": "build", "completed_at": NOW - 8 * 3600,
+    })
+    _task_record(root, "recent", {
+        "task_id": "recent", "task_plan": "build", "completed_at": NOW - 300,
+    })
+
+    result = project_now_tree(root, NOW)
+
+    tasks = {
+        task["task_id"]: task
+        for wave in result["plans"][0]["waves"]
+        for task in wave["tasks"]
+    }
+    assert tasks["old"]["stop_label"] == NOT_PICKED_UP
+    assert tasks["old"]["seconds_since_stop"] == 8 * 3600
+    assert tasks["recent"]["stop_label"] == BEING_SORTED_OUT
+    assert tasks["recent"]["seconds_since_stop"] == 300
+
+
+def test_blocked_task_without_job_falls_back_to_record_change_time(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _plan(root, "build", {"ticket": "blocked"}, [["ticket"]], NOW - 30)
+    _task_record(root, "ticket", {"task_id": "ticket", "plan": "build"}, NOW - 8 * 3600)
+
+    task = project_now_tree(root, NOW)["plans"][0]["waves"][0]["tasks"][0]
+
+    assert task["stop_label"] == NOT_PICKED_UP
+    assert task["seconds_since_stop"] == 8 * 3600
+
+
+def test_blocked_task_without_record_uses_plan_status_change_time(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _plan(root, "build", {"ticket": "blocked"}, [["ticket"]], NOW - 8 * 3600)
+
+    task = project_now_tree(root, NOW)["plans"][0]["waves"][0]["tasks"][0]
+
+    assert task["stop_label"] == NOT_PICKED_UP
+    assert task["seconds_since_stop"] == 8 * 3600
+
+
+def test_blocked_task_record_of_another_plan_does_not_lend_its_time(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _plan(root, "build", {"ticket": "blocked", "untagged": "blocked"},
+          [["ticket"], ["untagged"]], NOW - 300)
+    _task_record(root, "ticket", {
+        "task_id": "ticket", "plan_name": "other", "completed_at": NOW - 8 * 3600,
+    })
+    _task_record(root, "untagged", {
+        "task_id": "untagged", "completed_at": NOW - 8 * 3600,
+    })
+
+    result = project_now_tree(root, NOW)
+    tasks = {
+        task["task_id"]: task
+        for wave in result["plans"][0]["waves"]
+        for task in wave["tasks"]
+    }
+
+    assert tasks["ticket"]["stop_label"] == BEING_SORTED_OUT
+    assert tasks["ticket"]["seconds_since_stop"] == 300
+    assert tasks["untagged"]["stop_label"] == BEING_SORTED_OUT
+    assert tasks["untagged"]["seconds_since_stop"] == 300
+
+
+def test_blocked_task_with_no_time_source_stays_unknown(tmp_path: Path, monkeypatch) -> None:
+    root = tmp_path / "project"
+    _plan(root, "build", {"blocked": "blocked", "done": "completed"},
+          [["blocked"], ["done"]], NOW - 30)
+    _job(root, "done-job", "done", "completed", NOW - 20, plan="build",
+         created_at=NOW - 20, completed_at=NOW - 20)
+    status_path = root / ".snodo" / "plans" / "build" / "status.json"
+    original_stat = Path.stat
+
+    def unavailable(path: Path, *args, **kwargs):
+        if path == status_path:
+            raise OSError("status change time unavailable")
+        return original_stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", unavailable)
+    result = project_now_tree(root, NOW)
+
+    task = next(
+        task
+        for wave in result["plans"][0]["waves"]
+        for task in wave["tasks"]
+        if task["task_id"] == "blocked"
+    )
+    assert task["stop_label"] == BEING_SORTED_OUT
+    assert task["seconds_since_stop"] is None

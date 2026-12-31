@@ -20,6 +20,7 @@ WINDOW_SECONDS = 24 * 60 * 60
 _AUDIT_TAIL_BYTES = 256 * 1024
 _ORIGINAL_SUPERSEDED = superseded_job_ids
 _STOPPED_STATUSES = frozenset({"failed", "blocked", "errored"})
+_TASK_PLAN_KEYS = ("plan_name", "task_plan", "plan")
 
 
 def _superseded_ids(jobs: list[dict[str, Any]]) -> set[str]:
@@ -147,10 +148,57 @@ def _is_stopped_status(status: Any) -> bool:
     return str(status or "").strip().lower() in _STOPPED_STATUSES
 
 
+def _read_task_record(path: Path) -> dict[str, Any] | None:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _record_plan(record: dict[str, Any]) -> str | None:
+    for key in _TASK_PLAN_KEYS:
+        value = record.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def _ticket_stop_time(
+    root: Path,
+    plan_name: str | None,
+    task_id: str | None,
+    status_file: Path | None,
+) -> float | None:
+    """Stop time kept for a ticket when its job has no completion time."""
+    if task_id:
+        record_path = root / ".snodo" / "tasks" / task_id / "state.json"
+        record = _read_task_record(record_path)
+        if record is not None and (plan_name is None or _record_plan(record) == plan_name):
+            completed = _timestamp(record.get("completed_at"))
+            if completed is not None:
+                return completed
+            try:
+                return record_path.stat().st_mtime
+            except OSError:
+                pass
+    if status_file is not None:
+        try:
+            return status_file.stat().st_mtime
+        except OSError:
+            pass
+    return None
+
+
 def _stop_fields(
     job: dict[str, Any] | None,
     states: dict[str, dict[str, Any]],
     now_ts: float,
+    *,
+    root: Path | None = None,
+    plan_name: str | None = None,
+    task_id: str | None = None,
+    status_file: Path | None = None,
 ) -> dict[str, Any]:
     state: dict[str, Any] = {}
     if isinstance(job, dict):
@@ -165,6 +213,8 @@ def _stop_fields(
     completed = _timestamp(state.get("completed_at"))
     if completed is None and isinstance(job, dict):
         completed = _timestamp(job.get("completed_at"))
+    if completed is None and root is not None:
+        completed = _ticket_stop_time(root, plan_name, task_id, status_file)
     seconds = max(0, int(now_ts - completed)) if completed is not None else None
     return {"stop_label": stop_label(outcome, seconds), "seconds_since_stop": seconds}
 
@@ -307,7 +357,10 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
                     if _is_stopped_status(status) and running is None:
                         stopped = [job for job in candidates if _is_stopped_status(job.get("status"))]
                         chosen = stopped[-1] if stopped else (candidates[-1] if candidates else None)
-                        task_row.update(_stop_fields(chosen, job_states, now_ts))
+                        task_row.update(_stop_fields(
+                            chosen, job_states, now_ts,
+                            root=root, plan_name=name, task_id=task_id, status_file=status_file,
+                        ))
                     wave_tasks.append(task_row)
                 waves.append({"number": index, "task_total": len(wave_tasks), "status_counts": counts, "tasks": wave_tasks})
             plan_tasks = plan.get("tasks") or {}
@@ -338,7 +391,7 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
             row = {"task_id": tid, "status": job.get("status"), "job_id": job.get("job_id"),
                    "elapsed_seconds": max(0, int(now_ts - start)) if start is not None else None}
             if _is_stopped_status(job.get("status")):
-                row.update(_stop_fields(job, job_states, now_ts))
+                row.update(_stop_fields(job, job_states, now_ts, root=root, task_id=tid))
             if str(job.get("job_id") or job.get("id") or "") in superseded_ids:
                 row["superseded"] = True
             outside.append(row)
