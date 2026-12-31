@@ -36,9 +36,12 @@ def test_blocked_plan_guidance_names_retry_budget_reset(tmp_path, capsys):
     )
 
     guidance = capsys.readouterr().out
-    assert "snodo plan add-task <plan> <task> --spec-file <path> --replace" in guidance
-    assert "fresh retry budget" in guidance
-    assert "editing the spec file by hand does not reset the counter" in guidance
+    assert (
+        "snodo plan add-task blocked 1.1_stuck --spec-file "
+        f"{tmp_path}/.snodo/plans/blocked/wave_1/1.1_stuck_task.md --replace"
+    ) in guidance
+    assert "generate_spec with replace=true" in guidance
+    assert "Changing the spec file by hand is not used and gives no new tries" in guidance
 
 
 def test_remote_branch_matches_only_when_remote_points_at_delivered_commit():
