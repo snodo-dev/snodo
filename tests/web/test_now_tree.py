@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 
+from snodo.dashboard.stop_words import BEING_SORTED_OUT, NEEDS_YOU, NOT_PICKED_UP
 from snodo.web.now_tree import project_now_tree
 
 NOW = 1_700_000_000
@@ -29,7 +30,8 @@ def _plan(root: Path, name: str, tasks: dict[str, str], waves: list[list[str]], 
 def _job(root: Path, jid: str, tid: str, status: str, start: int | None,
          plan: str | None = None, *, created_at: int | None = None,
          queues: str | None = None, job_type: str | None = None,
-         task_plan: str | None = None) -> None:
+         task_plan: str | None = None, halt_type: str | None = None,
+         completed_at: int | None = None) -> None:
     task = {"task_id": tid}
     if plan:
         task["plan_name"] = plan
@@ -42,8 +44,12 @@ def _job(root: Path, jid: str, tid: str, status: str, start: int | None,
     state = {"status": status, "started_at": start}
     if created_at is not None:
         state["created_at"] = created_at
+    if completed_at is not None:
+        state["completed_at"] = completed_at
     if job_type is not None:
         state["job_type"] = job_type
+    if halt_type is not None:
+        state["halt"] = {"halt_type": halt_type}
     _json(root / ".snodo" / "jobs" / jid / "state.json", state)
 
 
@@ -226,3 +232,56 @@ def test_supersession_rule_failure_leaves_rows_unflagged(tmp_path: Path, monkeyp
     rows = result["outside_plan"]
     assert len(rows) == 1
     assert "superseded" not in rows[0]
+
+
+def test_stopped_jobs_carry_label_and_seconds_since_stop(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _job(root, "escalated", "task-escalated", "failed", NOW - 60,
+         halt_type="escalate", completed_at=NOW - 60)
+    _job(root, "blocker-ten", "task-blocker-ten", "failed", NOW - 600,
+         halt_type="blocker", completed_at=NOW - 600)
+    _job(root, "blocker-old", "task-blocker-old", "failed", NOW - 7200,
+         halt_type="blocker", completed_at=NOW - 7200)
+    _job(root, "failed-plain", "task-failed-plain", "failed", NOW - 300,
+         completed_at=NOW - 300)
+    _job(root, "running", "task-running", "running", NOW - 30)
+
+    result = project_now_tree(root, NOW)
+    rows = {row["task_id"]: row for row in result["outside_plan"]}
+
+    assert rows["task-escalated"]["stop_label"] == NEEDS_YOU
+    assert rows["task-escalated"]["seconds_since_stop"] == 60
+    assert rows["task-blocker-ten"]["stop_label"] == BEING_SORTED_OUT
+    assert rows["task-blocker-ten"]["seconds_since_stop"] == 600
+    assert rows["task-blocker-old"]["stop_label"] == NOT_PICKED_UP
+    assert rows["task-blocker-old"]["seconds_since_stop"] == 7200
+    assert rows["task-failed-plain"]["stop_label"] == BEING_SORTED_OUT
+    assert rows["task-failed-plain"]["seconds_since_stop"] == 300
+    assert "stop_label" not in rows["task-running"]
+    assert "seconds_since_stop" not in rows["task-running"]
+
+
+def test_plan_task_gets_label_and_running_again_does_not(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _plan(root, "build", {"blocked": "blocked", "again": "failed"},
+          [["blocked"], ["again"]], NOW - 30)
+    _job(root, "blocked-job", "blocked", "failed", NOW - 60, plan="build",
+         created_at=NOW - 60, halt_type="escalate", completed_at=NOW - 60)
+    _job(root, "old-failed", "again", "failed", NOW - 120, plan="build",
+         created_at=NOW - 120, completed_at=NOW - 120)
+    _job(root, "new-running", "again", "running", NOW - 10, plan="build",
+         created_at=NOW - 10)
+
+    result = project_now_tree(root, NOW)
+    tasks = {
+        task["task_id"]: task
+        for wave in result["plans"][0]["waves"]
+        for task in wave["tasks"]
+    }
+
+    assert tasks["blocked"]["status"] == "blocked"
+    assert tasks["blocked"]["stop_label"] == NEEDS_YOU
+    assert tasks["blocked"]["seconds_since_stop"] == 60
+    assert tasks["again"]["status"] == "failed"
+    assert "stop_label" not in tasks["again"]
+    assert "seconds_since_stop" not in tasks["again"]
