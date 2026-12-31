@@ -1,0 +1,11 @@
+{
+  "tasks": {
+    "1.1_interface_16_and_its_record": "completed",
+    "1.2_one_form_for_the_record_of_a_review": "completed"
+  },
+  "integration": {
+    "branch": "plan/a-running-review-reaches-the-cloud/integration",
+    "base_sha": "ceb24cf36d17d59c5194a5736c6acf1e2e262a5a",
+    "base_branch": "main"
+  }
+}
