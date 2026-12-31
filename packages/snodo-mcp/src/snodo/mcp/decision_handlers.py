@@ -5,9 +5,14 @@ FILE: snodo/mcp/decision_handlers.py
 Mirrors the ModelToolHandler / JobToolHandler pattern.  Stores unsigned
 proposals in session checkpoint decisions so the human CLI path
 ('snodo authorize') can review and RS256-sign them.
+
+Proposal fields are kept as supplied, matching the escalation path; AuditLog
+bounds oversized event data at its event byte budget.
 """
 
+import logging
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict
 
 from snodo.infrastructure.state import read_state
@@ -18,18 +23,72 @@ from snodo.protocols.capabilities import (
     PROTOCOL_PROPOSAL_KEY,
 )
 
+logger = logging.getLogger(__name__)
+
+
+class _BestEffortAuditLog:
+    """Write proposal events without letting an audit failure lose the proposal.
+
+    ``SessionManager.update_decision`` saves the checkpoint before it audits, so
+    a failed append leaves the proposal on disk. Swallowing the append failure
+    keeps the tool's answer unchanged, as it was before an audit log was wired.
+    """
+
+    def __init__(self, audit_log: Any):
+        self._audit_log = audit_log
+
+    def append_event(self, event_type: str, data: Dict[str, Any]) -> Any:
+        try:
+            return self._audit_log.append_event(event_type, data)
+        except Exception as exc:  # noqa: BLE001 — audit is best effort here
+            logger.debug(
+                "Could not write %s audit event for a decision proposal: %s",
+                event_type, exc,
+            )
+            return None
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._audit_log, name)
+
 
 class DecisionToolHandler:
     """Handles propose_adjudicate, propose_set_model and propose_protocol_edit calls."""
 
-    def __init__(self, project_root: str):
+    def __init__(self, project_root: str, audit_log: Any = None):
         self.project_root = project_root
+        self._audit_log = audit_log
 
-    def _get_active_session(self) -> Any:
+    def _resolve_audit_log(self) -> Any:
+        """Return the project audit log for proposal events, or None if unavailable."""
+        if self._audit_log is not None:
+            return _BestEffortAuditLog(self._audit_log)
+        try:
+            from snodo.infrastructure import audit as audit_module
+            path = Path(self.project_root) / ".snodo" / "audit.log"
+            audit_log = audit_module.get_audit_log(str(path))
+            if Path(audit_log.log_path).resolve() != path.resolve():
+                # A coder-subprocess redirect must not move a proposal event
+                # away from the project's own chain.
+                audit_log = audit_module.AuditLog(str(path))
+            return _BestEffortAuditLog(audit_log)
+        except Exception as exc:  # noqa: BLE001 — proposal still stored without audit
+            logger.debug("Could not resolve audit log for proposals: %s", exc)
+            return None
+
+    @staticmethod
+    def _unchanged_proposal(existing: Any, proposal: Dict[str, Any]) -> bool:
+        """True when *existing* is the same proposal apart from its timestamp."""
+        if not isinstance(existing, dict):
+            return False
+        existing_fields = {k: v for k, v in existing.items() if k != "timestamp"}
+        proposal_fields = {k: v for k, v in proposal.items() if k != "timestamp"}
+        return existing_fields == proposal_fields
+
+    def _get_active_session(self, audit_log: Any = None) -> Any:
         project_root = self.project_root
         state = read_state(project_root)
         mode = state.current_mode or "producer"
-        mgr = SessionManager()
+        mgr = SessionManager(audit_log=audit_log)
         session = mgr.get_active_session(mode, project_root)
         if session is None:
             from snodo.mcp.server import MCPError
@@ -62,7 +121,7 @@ class DecisionToolHandler:
         if decision not in ("proceed", "halt"):
             raise MCPError("decision must be 'proceed' or 'halt'")
 
-        session, mgr = self._get_active_session()
+        session, mgr = self._get_active_session(self._resolve_audit_log())
 
         pending = session.checkpoint.decisions.get("pending_decisions", {})
         if not isinstance(pending, dict):
@@ -76,7 +135,11 @@ class DecisionToolHandler:
             "proposed_by": "agent",
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
-        pending[task_id] = proposal
+        existing = pending.get(task_id)
+        if self._unchanged_proposal(existing, proposal):
+            proposal = existing
+        else:
+            pending[task_id] = proposal
         mgr.update_decision(session.session_id, "pending_decisions", pending)
 
         return {
@@ -109,7 +172,7 @@ class DecisionToolHandler:
         if not scope:
             raise MCPError("propose_set_model requires scope")
 
-        session, mgr = self._get_active_session()
+        session, mgr = self._get_active_session(self._resolve_audit_log())
 
         pending = session.checkpoint.decisions.get("pending_decisions", {})
         if not isinstance(pending, dict):
@@ -123,7 +186,11 @@ class DecisionToolHandler:
             "proposed_by": "agent",
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
-        pending[task_id] = proposal
+        existing = pending.get(task_id)
+        if self._unchanged_proposal(existing, proposal):
+            proposal = existing
+        else:
+            pending[task_id] = proposal
         mgr.update_decision(session.session_id, "pending_decisions", pending)
 
         return {
