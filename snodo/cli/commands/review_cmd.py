@@ -19,6 +19,7 @@ import shutil
 import sys
 import threading
 import time
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -35,6 +36,28 @@ EXIT_OK = 0
 EXIT_NO_REVIEW = 4
 SCHEMA = _report_module.SCHEMA
 logger = logging.getLogger(__name__)
+
+
+class _ReconEmptyWarningFilter(logging.Filter):
+    """Keep the recon empty-result developer line out of review output."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+        except Exception:  # noqa: BLE001
+            message = str(record.msg)
+        return "Recon agent returned empty result" not in message
+
+
+@contextmanager
+def _quiet_recon_empty_warning():
+    recon_logger = logging.getLogger("snodo.recon")
+    warning_filter = _ReconEmptyWarningFilter()
+    recon_logger.addFilter(warning_filter)
+    try:
+        yield
+    finally:
+        recon_logger.removeFilter(warning_filter)
 
 # Keep module-level names so tests and callers can replace the parts directly,
 # while still honouring a replacement on the module that owns the function.
@@ -802,10 +825,11 @@ def review_command(
     )
     tracker = _BusyTracker(available)
     try:
-        result = _ask_with_progress(
-            asker, question, root, available, effective_config,
-            tracker, call, call_chain,
-        )
+        with _quiet_recon_empty_warning():
+            result = _ask_with_progress(
+                asker, question, root, available, effective_config,
+                tracker, call, call_chain,
+            )
     except Exception as exc:  # noqa: BLE001
         return _failure(
             f"The review could not be run: {exc}. Check the model names and "
@@ -845,47 +869,65 @@ def review_command(
         return _failure(message, json_output)
 
     joiner = _current("group_findings", _agreement_module, _ORIGINAL_GROUP_FINDINGS)
-    join_model = getattr(answered[0], "model", "") or available[0]
+    # Ask the models that answered, fastest first, until one can compare.
+    def _speed(item: tuple[int, Any]) -> tuple[float, int]:
+        index, answer = item
+        try:
+            seconds = float(getattr(answer, "seconds", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            seconds = 0.0
+        return (seconds, index)
+
+    join_models: list[str] = []
+    for _index, answer in sorted(enumerate(answered), key=_speed):
+        name = str(getattr(answer, "model", "") or "").strip()
+        if name and name not in join_models:
+            join_models.append(name)
+    if not join_models:
+        join_models = [available[0]]
     join_call = agreement_call
     if join_call is None:
         join_call = call if call is not None else call_chain
-    try:
-        agreement = joiner(result, call=join_call, root=root, model=join_model)
-    except Exception as exc:  # noqa: BLE001 - a failed join keeps every finding
-        reason = f"the findings could not be compared: {exc}"
-
-        def empty_call(project_root, model_list, query, paths, agent_label, max_turns, max_tokens):
-            return ""
-
+    with _quiet_recon_empty_warning():
         try:
-            agreement = _ORIGINAL_GROUP_FINDINGS(
-                result, call=empty_call, root=root, model=join_model,
+            agreement = joiner(
+                result, call=join_call, root=root, model=join_models,
             )
-            if getattr(agreement, "reason", ""):
+        except Exception as exc:  # noqa: BLE001 - a failed join keeps every finding
+            reason = f"the findings could not be compared: {exc}"
+
+            def empty_call(project_root, model_list, query, paths, agent_label, max_turns, max_tokens):
+                return ""
+
+            try:
+                agreement = _ORIGINAL_GROUP_FINDINGS(
+                    result, call=empty_call, root=root, model=join_models,
+                )
+                if getattr(agreement, "reason", ""):
+                    agreement = _agreement_module.Agreement(
+                        groups=agreement.groups,
+                        compared=False,
+                        called=True,
+                        reason=reason,
+                        models=agreement.models,
+                        finding_count=agreement.finding_count,
+                        seconds=getattr(agreement, "seconds", 0.0),
+                        input_tokens=getattr(agreement, "input_tokens", 0),
+                        output_tokens=getattr(agreement, "output_tokens", 0),
+                        cost_usd=getattr(agreement, "cost_usd", None),
+                    )
+            except Exception:  # noqa: BLE001
                 agreement = _agreement_module.Agreement(
-                    groups=agreement.groups,
+                    groups=(),
                     compared=False,
                     called=True,
                     reason=reason,
-                    models=agreement.models,
-                    finding_count=agreement.finding_count,
-                    seconds=getattr(agreement, "seconds", 0.0),
-                    input_tokens=getattr(agreement, "input_tokens", 0),
-                    output_tokens=getattr(agreement, "output_tokens", 0),
-                    cost_usd=getattr(agreement, "cost_usd", None),
+                    models=tuple(
+                        getattr(answer, "model", "")
+                        for answer in getattr(result, "answers", ())
+                    ),
+                    finding_count=0,
                 )
-        except Exception:  # noqa: BLE001
-            agreement = _agreement_module.Agreement(
-                groups=(),
-                compared=False,
-                called=True,
-                reason=reason,
-                models=tuple(
-                    getattr(answer, "model", "")
-                    for answer in getattr(result, "answers", ())
-                ),
-                finding_count=0,
-            )
 
     reporter = _current("build_report", _report_module, _ORIGINAL_BUILD_REPORT)
     renderer = _current(

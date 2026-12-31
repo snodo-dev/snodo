@@ -570,19 +570,68 @@ def call_agent_chain(
     )
 
 
-def _default_model(model: str | None) -> str:
-    if model:
-        return model
+def _normalize_models(value: Any) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, str):
+        raw = [value]
+    else:
+        try:
+            raw = list(value)
+        except TypeError:
+            raw = [value]
+    models: list[str] = []
+    for item in raw:
+        if item is None:
+            continue
+        name = str(item).strip()
+        if name and name not in models:
+            models.append(name)
+    return models
+
+
+def _default_models() -> list[str]:
+    """Return every model of the recon settings, in configured order."""
     from snodo.config import ConfigManager
     from snodo.infrastructure.config import ReconConfig
     from snodo.recon import resolve_agent_model, resolve_recon_agents
 
     config = ConfigManager().load()
     recon_config = config.get("llm", {}).get("recon", {})
-    lanes = resolve_recon_agents(
-        recon_models=ReconConfig.model_validate(recon_config).model_names()
-    )
-    return resolve_agent_model(lanes[0][0] if lanes and lanes[0] else "default")
+    try:
+        names = ReconConfig.model_validate(recon_config).model_names()
+    except Exception:
+        names = []
+    lanes = resolve_recon_agents(recon_models=names)
+    models: list[str] = []
+    for lane in lanes:
+        for name in lane:
+            resolved = resolve_agent_model(name)
+            if resolved not in models:
+                models.append(resolved)
+    return models or [resolve_agent_model("default")]
+
+
+def _default_model(model: str | None) -> str:
+    if model:
+        return model
+    return _default_models()[0]
+
+
+def _target_models(
+    model: Any,
+    models: Any,
+    *,
+    call: Callable[..., Any] | None,
+) -> list[str]:
+    explicit = _normalize_models(models)
+    if not explicit:
+        explicit = _normalize_models(model)
+    if explicit:
+        return explicit
+    if call is None:
+        return _default_models()
+    return ["default"]
 
 
 def _build_groups(
@@ -637,17 +686,20 @@ def group_findings(
     call: Callable[..., Any] | None = None,
     *,
     root: str | Path = ".",
-    model: str | None = None,
+    model: Any = None,
+    models: Any = None,
 ) -> Agreement:
     """Group the findings of several models, one group per fault.
 
     ``sources`` is a mapping of model name to its findings (or an answer), or
     a sequence of ``(model, findings)`` pairs or result objects.  ``call``
     replaces :func:`call_agent_chain` for the joining model call; it has the
-    same seven arguments and gets no file-reading tools.
+    same seven arguments and gets no file-reading tools.  ``model`` (or
+    ``models``) names the models to ask for the comparison, in order; each is
+    asked in turn until one gives a readable answer.
     """
-    models, entries = _collect_sources(sources)
-    model_names = tuple(models)
+    source_models, entries = _collect_sources(sources)
+    model_names = tuple(source_models)
     total = len(entries)
     if total == 0:
         return Agreement(
@@ -671,60 +723,85 @@ def group_findings(
 
     prompt = build_agreement_prompt(entries)
     runner = call if call is not None else call_agent_chain
-    target_model = _default_model(model) if call is None else (model or "default")
-    started = time.monotonic()
-    elapsed = 0.0
+    targets = _target_models(model, models, call=call)
+    elapsed_total = 0.0
     input_tokens = 0
     output_tokens = 0
     cost_usd: float | None = None
-    try:
-        raw = runner(
-            str(root),
-            [target_model],
-            prompt,
-            ["./"],
-            "review-agreement",
-            0,
-            16000,
-        )
-        elapsed = max(0.0, time.monotonic() - started)
-        usage = (
-            raw.get("usage")
-            if isinstance(raw, Mapping) and "usage" in raw
-            else getattr(raw, "usage", None)
-        )
-        elapsed = max(elapsed, _usage_seconds(raw, usage))
-        elapsed = round(elapsed, 3)
-        input_tokens, output_tokens, cost_usd = _call_usage(raw)
-        answer = _extract_call_answer(raw)
-        raw_groups = parse_group_numbers(answer)
-        if raw_groups is None:
-            raise ValueError("the answer had no readable numbers")
-    except Exception as error:  # a failed comparison keeps every finding
-        elapsed = round(max(elapsed, max(0.0, time.monotonic() - started)), 3)
-        groups = _build_groups(entries, None)
-        reason = f"the findings could not be compared: {error}"
+    failures: list[str] = []
+    for target_model in targets:
+        started = time.monotonic()
+        elapsed = 0.0
+        attempt_input = 0
+        attempt_output = 0
+        attempt_cost: float | None = None
+        try:
+            raw = runner(
+                str(root),
+                [target_model],
+                prompt,
+                ["./"],
+                "review-agreement",
+                0,
+                16000,
+            )
+            elapsed = max(0.0, time.monotonic() - started)
+            usage = (
+                raw.get("usage")
+                if isinstance(raw, Mapping) and "usage" in raw
+                else getattr(raw, "usage", None)
+            )
+            elapsed = max(elapsed, _usage_seconds(raw, usage))
+            elapsed = round(elapsed, 3)
+            attempt_input, attempt_output, attempt_cost = _call_usage(raw)
+            answer = _extract_call_answer(raw)
+            raw_groups = parse_group_numbers(answer)
+            if raw_groups is None:
+                raise ValueError("the answer had no readable numbers")
+        except Exception as error:  # a failed attempt keeps every finding
+            elapsed = round(max(elapsed, max(0.0, time.monotonic() - started)), 3)
+            elapsed_total += elapsed
+            input_tokens += attempt_input
+            output_tokens += attempt_output
+            if attempt_cost is not None:
+                cost_usd = (cost_usd or 0.0) + attempt_cost
+            failures.append(f"{target_model} ({error})")
+            continue
+
+        elapsed_total += elapsed
+        input_tokens += attempt_input
+        output_tokens += attempt_output
+        if attempt_cost is not None:
+            cost_usd = (cost_usd or 0.0) + attempt_cost
+        groups = _build_groups(entries, raw_groups)
         return Agreement(
             groups=tuple(groups),
-            compared=False,
+            compared=True,
             called=True,
-            reason=reason,
             models=model_names,
             finding_count=total,
-            seconds=elapsed,
+            seconds=round(elapsed_total, 3),
             input_tokens=input_tokens,
             output_tokens=output_tokens,
             cost_usd=cost_usd,
         )
 
-    groups = _build_groups(entries, raw_groups)
+    groups = _build_groups(entries, None)
+    tried = "; ".join(failures)
+    reason = (
+        "the findings could not be compared: all models failed; tried "
+        + tried
+        if tried
+        else "the findings could not be compared: no model gave a readable answer"
+    )
     return Agreement(
         groups=tuple(groups),
-        compared=True,
+        compared=False,
         called=True,
+        reason=reason,
         models=model_names,
         finding_count=total,
-        seconds=elapsed,
+        seconds=round(elapsed_total, 3),
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         cost_usd=cost_usd,

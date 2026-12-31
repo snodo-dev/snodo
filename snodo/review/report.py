@@ -71,12 +71,12 @@ def _as_float(value: Any) -> float:
 
 
 def _read_cost(value: Any) -> float | None:
-    """Return a reported cost, or None when it was not reported."""
+    """Return a reported cost above zero, or None when it was not reported."""
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
         number = float(value)
-        if not math.isfinite(number) or number < 0:
+        if not math.isfinite(number) or number <= 0:
             return None
         return number
     if isinstance(value, str):
@@ -87,7 +87,7 @@ def _read_cost(value: Any) -> float | None:
             number = float(text)
         except ValueError:
             return None
-        if not math.isfinite(number) or number < 0:
+        if not math.isfinite(number) or number <= 0:
             return None
         return number
     return None
@@ -413,18 +413,32 @@ def _visible_models(
 
 
 def _group_block(
-    group: _Group, total_models: int, readable: set[str] | None = None
+    group: _Group,
+    total_models: int,
+    readable: set[str] | None = None,
+    *,
+    compared: bool = True,
 ) -> str:
     finding = group.primary
     models = _visible_models(group, readable)
+    if compared:
+        attribution = (
+            "- **found by "
+            f"{len(models)} of {total_models}:** "
+            + ", ".join(_clean(model) for model in models)
+        )
+    else:
+        attribution = (
+            "- **named by "
+            + ", ".join(_clean(model) for model in models)
+            + "**"
+        )
     lines = [
         f"### {_finding_location(finding)}",
         "",
         f"- **What is wrong:** {_clean(finding.wrong)}",
         f"- **What happens:** {_clean(finding.effect)}",
-        "- **found by "
-        f"{len(models)} of {total_models}:** "
-        + ", ".join(_clean(model) for model in models),
+        attribution,
     ]
     others = group.entries[1:]
     if others:
@@ -803,10 +817,11 @@ def _report_parts(
         unreadable_note = _unreadable_note(unreadable)
         if unreadable_note:
             header_parts.append(unreadable_note)
-    if agreement is not None and bool(_field(agreement, "compared") is False):
-        reason = _field(agreement, "reason")
-        if reason:
-            header_parts.append(_sentence(_clean(reason)))
+    comparison_failed = (
+        agreement is not None and _field(agreement, "compared") is False
+    )
+    if comparison_failed:
+        header_parts.append("The findings could not be compared.")
     header_parts.append(ADVICE_NOTE)
     prefix = "\n\n".join(header_parts)
 
@@ -823,7 +838,12 @@ def _report_parts(
         answer_count=len(collected),
     )
     blocks = [
-        _group_block(group, readable_count, readable_set)
+        _group_block(
+            group,
+            readable_count,
+            readable_set,
+            compared=not comparison_failed,
+        )
         for group in groups
     ]
     markdown, shown = _fit(prefix, blocks, footer, max_chars)

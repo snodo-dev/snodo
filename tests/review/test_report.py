@@ -200,20 +200,62 @@ def test_a_comparison_sentence_begins_with_a_capital_letter():
     finding = _finding()
     answers = AskResult((_answer("model-a", [finding]), _answer("model-b", [finding])))
     agreement = Agreement(
-        groups=(FindingGroup(entries=(ModelFinding("model-a", finding), ModelFinding("model-b", finding))),),
+        groups=(
+            FindingGroup(entries=(ModelFinding("model-a", finding),)),
+            FindingGroup(entries=(ModelFinding("model-b", finding),)),
+        ),
         compared=False,
         called=True,
         reason="the findings could not be compared: the answer had no readable numbers",
         models=("model-a", "model-b"),
-        finding_count=1,
+        finding_count=2,
     )
 
     text = render_report(answers, agreement)
     data = build_report(answers, agreement)
 
-    assert "The findings could not be compared: the answer had no readable numbers." in text
-    assert "the findings could not be compared" not in text
+    assert "The findings could not be compared." in text
+    assert "the answer had no readable numbers" not in text
+    assert "named by model-a" in text
+    assert "named by model-b" in text
+    assert "found by" not in text
+    assert "of 2" not in text
     assert data["comparison"]["compared"] is False
+    assert "the answer had no readable numbers" in data["comparison"]["reason"]
+
+
+def test_a_cost_of_zero_counts_as_not_reported():
+    finding = _finding()
+    answers = AskResult((
+        ModelAnswer(
+            model="model-a",
+            answer=Answer([finding], readable=True, text="answer", reason=""),
+            seconds=1.0,
+            input_tokens=100,
+            output_tokens=50,
+            cost_usd=0.0,
+        ),
+    ))
+    agreement = Agreement(
+        groups=(FindingGroup(entries=(ModelFinding("model-a", finding),)),),
+        compared=True,
+        called=True,
+        models=("model-a",),
+        finding_count=1,
+        cost_usd=0.0,
+    )
+
+    text = render_report(answers, agreement)
+    data = build_report(answers, agreement)
+
+    assert "Cost: not reported" in text
+    assert "Cost: $0.0000" not in text
+    assert "reported by some models only" not in text
+    assert data["cost_usd"] is None
+    assert data["cost_reported"] is False
+    assert data["comparison"]["cost_usd"] is None
+    assert "Cost: not reported" in render_report(answers, agreement, cost_usd=0)
+    assert build_report(answers, agreement, cost_usd=0)["cost_usd"] is None
 
 
 def test_model_text_cannot_break_layout_call_people_or_add_html():

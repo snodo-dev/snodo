@@ -414,3 +414,65 @@ def test_result_is_iterable_and_serializable():
     assert data["finding_count"] == 2
     assert data["groups"][0]["models"] == ["model-a", "model-b"]
     assert data["groups"][0]["model_count"] == 2
+
+
+def test_the_next_model_is_asked_when_the_first_gives_no_answer_and_all_tokens_count():
+    calls = []
+
+    def call(project_root, models, query, paths, agent_label, max_turns, max_tokens):
+        calls.append(models[0])
+        if models[0] == "slow":
+            return SimpleNamespace(
+                result="",
+                error="Final answer unavailable; run ended with truncated:length.",
+                usage=[{"input_tokens": 100, "output_tokens": 50, "cost_usd": 0.001}],
+                trace={},
+            )
+        return SimpleNamespace(
+            result='{"groups": [[1, 2]]}',
+            error=None,
+            usage=[{"input_tokens": 20, "output_tokens": 10}],
+            trace={},
+        )
+
+    result = group_findings(
+        {"model-a": [SAME_A], "model-b": [SAME_B]},
+        call=call,
+        model=["slow", "fast", "unused"],
+    )
+
+    assert calls == ["slow", "fast"]
+    assert result.compared is True
+    assert result.groups[0].models == ("model-a", "model-b")
+    assert result.input_tokens == 120
+    assert result.output_tokens == 60
+    assert result.tokens == 180
+    assert result.cost_usd == 0.001
+
+
+def test_when_no_model_can_compare_every_finding_stays_and_all_tokens_count():
+    calls = []
+
+    def call(project_root, models, query, paths, agent_label, max_turns, max_tokens):
+        calls.append(models[0])
+        return SimpleNamespace(
+            result="no numbers here",
+            error=None,
+            usage=[{"input_tokens": 7, "output_tokens": 3}],
+            trace={},
+        )
+
+    result = group_findings(
+        {"model-a": [SAME_A], "model-b": [SAME_B]},
+        call=call,
+        models=["first", "second"],
+    )
+
+    assert calls == ["first", "second"]
+    assert result.compared is False
+    assert result.called is True
+    assert len(result.groups) == 2
+    assert all(group.model_count == 1 for group in result.groups)
+    assert result.input_tokens == 14
+    assert result.output_tokens == 6
+    assert "could not be compared" in result.reason

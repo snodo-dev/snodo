@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import subprocess
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -435,3 +437,181 @@ def test_unknown_ref_names_the_ref(
     assert "no-such-branch" in err
     assert "not in the local repository" in err
     assert models.queries == []
+
+
+def test_comparison_asks_answered_models_fastest_first_and_falls_through(
+    tmp_path, monkeypatch, key, capsys,
+):
+    root, _base, _head = _repository(tmp_path)
+    monkeypatch.chdir(root)
+    comparison_models = []
+
+    def fake(
+        project_root, models, query, paths, agent_label, max_turns, max_tokens,
+        observer=None,
+    ):
+        model = models[0]
+        if query.startswith("Below are findings"):
+            comparison_models.append(model)
+            if model == "openai/fast":
+                return SimpleNamespace(
+                    result="",
+                    error="Final answer unavailable; run ended with truncated:length.",
+                    usage=[{"input_tokens": 11, "output_tokens": 7}],
+                    trace={},
+                )
+            numbers = [int(n) for n in re.findall(r"^(\d+)\. model:", query, re.M)]
+            return _answer(json.dumps({"groups": [numbers]} if numbers else {"groups": []}))
+        if model == "openai/fast":
+            time.sleep(0.01)
+        elif model == "openai/mid":
+            time.sleep(0.08)
+        else:
+            time.sleep(0.16)
+        return _answer(_finding_json())
+
+    monkeypatch.setattr("snodo.review.ask.call_agent_chain", fake)
+
+    assert review_cmd.review_command(
+        _args(model=["openai/slow", "openai/mid", "openai/fast"], json=True)
+    ) == 0
+
+    data = json.loads(capsys.readouterr().out)
+    assert comparison_models == ["openai/fast", "openai/mid"]
+    assert data["comparison"]["compared"] is True
+    # Both comparison attempts count: (11 in + 7 out) + (10 in + 5 out).
+    assert data["comparison"]["tokens"] == 33
+    # Three answers of 10 in + 5 out, plus both comparison attempts.
+    assert data["tokens"] == 78
+    assert data["input_tokens"] == 51
+    assert data["output_tokens"] == 27
+    assert data["groups"][0]["model_count"] == 3
+
+
+def test_no_comparison_says_so_and_names_the_model_without_a_count(
+    tmp_path, monkeypatch, key, capsys,
+):
+    root, _base, _head = _repository(tmp_path)
+    monkeypatch.chdir(root)
+
+    def fake(
+        project_root, models, query, paths, agent_label, max_turns, max_tokens,
+        observer=None,
+    ):
+        if query.startswith("Below are findings"):
+            return SimpleNamespace(
+                result="",
+                error="Final answer unavailable; run ended with truncated:length.",
+                usage=[{"input_tokens": 10, "output_tokens": 5}],
+                trace={},
+            )
+        return _answer(_finding_json())
+
+    monkeypatch.setattr("snodo.review.ask.call_agent_chain", fake)
+
+    assert review_cmd.review_command(
+        _args(model=["openai/a", "openai/b"])
+    ) == 0
+
+    output = capsys.readouterr().out
+    assert "The findings could not be compared." in output
+    assert "run ended with truncated" not in output
+    assert "named by openai/a" in output
+    assert "named by openai/b" in output
+    assert "found by" not in output
+    assert "1 of 2" not in output
+
+
+def test_model_option_asks_none_of_the_configured_recon_models(
+    tmp_path, monkeypatch, key, models, capsys,
+):
+    root, _base, _head = _repository(tmp_path)
+    monkeypatch.chdir(root)
+    config = {
+        "llm": {
+            "recon": {
+                "models": ["openai/settings-only"],
+                "num_agents": 1,
+                "max_tool_turns": 1,
+                "max_tokens": 100,
+                "deadline_seconds": 30,
+            }
+        }
+    }
+
+    assert review_cmd.review_command(
+        _args(model=["openai/one", "openai/two"]), config=config,
+    ) == 0
+    capsys.readouterr()
+
+    asked = [models_list[0] for _root, models_list, _query in models.queries]
+    assert "openai/settings-only" not in asked
+    assert set(asked) == {"openai/one", "openai/two"}
+
+
+def test_the_recon_empty_result_developer_line_is_not_in_review_output(
+    tmp_path, monkeypatch, key, capsys, caplog,
+):
+    root, _base, _head = _repository(tmp_path)
+    monkeypatch.chdir(root)
+
+    def fake(
+        project_root, models, query, paths, agent_label, max_turns, max_tokens,
+        observer=None,
+    ):
+        logging.getLogger("snodo.recon").warning(
+            "Recon agent returned empty result on model=openai/a "
+            "— ending=truncated:length, output_tokens=32000"
+        )
+        if query.startswith("Below are findings"):
+            numbers = [int(n) for n in re.findall(r"^(\d+)\. model:", query, re.M)]
+            return _answer(json.dumps({"groups": [numbers]} if numbers else {"groups": []}))
+        return _answer(_finding_json())
+
+    monkeypatch.setattr("snodo.review.ask.call_agent_chain", fake)
+
+    with caplog.at_level(logging.WARNING, logger="snodo.recon"):
+        assert review_cmd.review_command(
+            _args(model=["openai/a", "openai/b"])
+        ) == 0
+    captured = capsys.readouterr()
+
+    assert "Recon agent returned empty result" not in captured.out
+    assert "Recon agent returned empty result" not in captured.err
+    assert "Recon agent returned empty result" not in caplog.text
+
+
+def test_a_cost_of_zero_is_reported_as_not_reported(
+    tmp_path, monkeypatch, key, capsys,
+):
+    root, _base, _head = _repository(tmp_path)
+    monkeypatch.chdir(root)
+
+    def fake(
+        project_root, models, query, paths, agent_label, max_turns, max_tokens,
+        observer=None,
+    ):
+        if query.startswith("Below are findings"):
+            numbers = [int(n) for n in re.findall(r"^(\d+)\. model:", query, re.M)]
+            return SimpleNamespace(
+                result=json.dumps({"groups": [numbers]} if numbers else {"groups": []}),
+                error=None,
+                usage=[{"input_tokens": 10, "output_tokens": 5, "cost_usd": 0.0}],
+                trace={},
+            )
+        return SimpleNamespace(
+            result=_finding_json(),
+            error=None,
+            usage=[{"input_tokens": 10, "output_tokens": 5, "cost_usd": 0.0}],
+            trace={},
+        )
+
+    monkeypatch.setattr("snodo.review.ask.call_agent_chain", fake)
+
+    assert review_cmd.review_command(
+        _args(model=["openai/a", "openai/b"])
+    ) == 0
+    output = capsys.readouterr().out
+    assert "Cost: not reported" in output
+    assert "Cost: $0" not in output
+    assert "reported by some models only" not in output
