@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import TypedDict
+from datetime import UTC, datetime
+from typing import NotRequired, TypedDict
 
 from snodo.dashboard.stop_words import (
     BEING_SORTED_OUT,
@@ -48,6 +48,16 @@ class WaitingTask(TypedDict):
     waited_seconds: float | None
 
 
+class WaitingRequest(TypedDict):
+    kind: str
+    request_id: str
+    label: str
+    asked_by: str
+    text: str
+    waited_seconds: float | None
+    command: NotRequired[str]
+
+
 class Outcome(TypedDict):
     time: float | None
     task_id: str
@@ -60,8 +70,76 @@ class Outcome(TypedDict):
 
 class RunSnapshot(TypedDict):
     in_flight: list[InFlightPlan]
-    waiting: list[WaitingTask]
+    waiting: list[WaitingTask | WaitingRequest]
     outcomes: list[Outcome]
+
+
+#: Optional reader/store substitutions; resolved at read time when unset.
+open_requests = None
+SessionManager = None
+
+
+def open_request_rows(snapshot: dict, now: float | None = None) -> list[WaitingRequest]:
+    """Read a project's open operator requests as waiting-strip rows.
+
+    Rows are plain data. A failed read yields no request rows so the rest of
+    the dashboard stays as it was; malformed entries are skipped one by one.
+    """
+    if not isinstance(snapshot, dict):
+        return []
+    if now is None:
+        now = _number(snapshot.get("now"))
+    if isinstance(snapshot.get("requests"), list):
+        raw = snapshot["requests"]
+    else:
+        project_root = snapshot.get("project_root")
+        if not isinstance(project_root, str) or not project_root:
+            return []
+        try:
+            from snodo.infrastructure import operator_requests, session
+            moment = (
+                datetime.fromtimestamp(now, UTC) if now is not None else None
+            )
+            reader = (
+                open_requests if open_requests is not None
+                else operator_requests.open_requests
+            )
+            manager = (
+                SessionManager if SessionManager is not None
+                else session.SessionManager
+            )
+            raw = reader(manager(), project_root, now=moment)
+        except Exception:
+            return []
+    if not isinstance(raw, list):
+        return []
+    rows: list[WaitingRequest] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        text = item.get("text")
+        if not isinstance(text, str) or not text:
+            continue
+        asked_by = item.get("asked_by")
+        asked_by = asked_by if isinstance(asked_by, str) else ""
+        asked_at = _timestamp(item.get("asked_at"))
+        if now is not None and asked_at is not None:
+            waited = max(0.0, now - asked_at)
+        else:
+            waited = _number(item.get("waited_seconds"))
+        row: WaitingRequest = {
+            "kind": "request",
+            "request_id": str(item.get("request_id") or item.get("id") or ""),
+            "label": NEEDS_YOU,
+            "asked_by": asked_by,
+            "text": text,
+            "waited_seconds": waited,
+        }
+        command = item.get("command")
+        if isinstance(command, str) and command:
+            row["command"] = command
+        rows.append(row)
+    return rows
 
 
 def build_run_snapshot(
@@ -162,7 +240,9 @@ def build_run_snapshot(
     for row in in_flight:
         del row["_last_activity"]
 
-    waiting = []
+    waiting: list[WaitingTask | WaitingRequest] = list(
+        open_request_rows(liveness, now)
+    )
     for item in (liveness.get("attention") or {}).get("awaiting", []) or []:
         waited = _number(item.get("waited_seconds"))
         label = item.get("label")
@@ -174,7 +254,10 @@ def build_run_snapshot(
             "label": str(label),
             "waited_seconds": waited,
         })
-    waiting.sort(key=lambda row: _waiting_order(row["label"]))
+    waiting.sort(key=lambda row: (
+        0 if row.get("kind") == "request" else 1,
+        _waiting_order(row["label"]),
+    ))
 
     outcomes: list[Outcome] = []
     for run in runs:

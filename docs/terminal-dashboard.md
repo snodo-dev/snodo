@@ -16,8 +16,10 @@ position in the list, for example `app-two (2/3)`.
 ## Now
 
 The header chip summarizes the current state as **Idle**, **Running**, or
-**Waiting on you**. Four tiles show **In flight**, **Landed**, **First try**, and
-**Cost**. A value may be unavailable when its source data is not recorded.
+**Waiting on you**. An open request from an orchestrator and a stopped task
+that needs a person both count as **Waiting on you**. Four tiles show
+**In flight**, **Landed**, **First try**, and **Cost**. A value may be
+unavailable when its source data is not recorded.
 
 The four tiles show:
 
@@ -54,9 +56,16 @@ and **Query** the recon summary. Press `c` to move focus to the recons table.
 Select a recon row and press `o` to open its detail view, which follows the recon
 with a live log and shows its question and agent answers as Markdown.
 
-The waiting strip lists tasks that are waiting to run. Recent outcomes lists
-recent task results, including their status and available details. Select an
-in-flight task, a finished task in Recent outcomes, or a recon in Now and press
+The waiting strip lists open requests from orchestrators before stopped
+tasks. A request entry shows **Needs you**, who asked, the request text, how
+long ago it was asked, and the command to run when the request includes one.
+Request text appears as plain text, so square-bracket markup is shown as
+written, and a long text is cut with `…` at its end. When requests cannot be
+read, the strip and the rest of the dashboard show the stopped tasks and other
+data as before. Each stopped task shows its label and how long it has been
+stopped. Recent outcomes lists recent task results, including their status
+and available details. Select an in-flight task, a finished task in Recent
+outcomes, or a recon in Now and press
 `o` to open it. Tasks run outside a plan open the same way. Use `/` to filter
 the in-flight and recent-outcome rows.
 

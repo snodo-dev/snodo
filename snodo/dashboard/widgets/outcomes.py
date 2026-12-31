@@ -104,6 +104,20 @@ class OutcomesTable(DataTable):
                 self.move_cursor(row=self.get_row_index(self._row_keys[stable]), animate=False)
 
 
+#: Longest request text shown in one waiting-strip entry before it is cut.
+_MAX_REQUEST_TEXT = 80
+
+
+def _is_request(item: dict[str, Any]) -> bool:
+    return item.get("kind") == "request" or isinstance(item.get("text"), str)
+
+
+def _cut_request_text(text: str) -> str:
+    if len(text) <= _MAX_REQUEST_TEXT:
+        return text
+    return text[: _MAX_REQUEST_TEXT - 1] + "…"
+
+
 class WaitingStrip(Static):
     """A compact amber-themed notice shown only while operator input is waiting."""
 
@@ -126,20 +140,42 @@ class WaitingStrip(Static):
         self.update(self._initial)
 
     def update(self, waiting: list[dict[str, Any]]) -> None:  # type: ignore[override]
-        """Show each waiting stop with its label and time, or hide when empty."""
+        """Show requests, then waiting stops, or hide when empty.
+
+        Request text is rendered as plain text, so bracketed markup stays as
+        written rather than styling or disappearing.
+        """
         if not waiting:
             self.display = False
             return
         self.display = True
-        ordered = sorted(waiting, key=lambda item: _waiting_order(str(item.get("label") or "")))
+        ordered = sorted(waiting, key=lambda item: (
+            0 if _is_request(item) else 1,
+            _waiting_order(str(item.get("label") or "")),
+        ))
         parts = []
         for item in ordered:
+            if _is_request(item):
+                pieces = [str(item.get("label") or NEEDS_YOU)]
+                asked_by = str(item.get("asked_by") or "")
+                if asked_by:
+                    pieces.append(asked_by)
+                text = str(item.get("text") or "")
+                if text:
+                    pieces.append(_cut_request_text(text))
+                pieces.append(fmt_age(_number(item.get("waited_seconds"))))
+                command = item.get("command")
+                if isinstance(command, str) and command:
+                    pieces.append(command)
+                parts.append(" · ".join(pieces))
+                continue
             label = str(item.get("label") or "Waiting for operator")
             age = fmt_age(_number(item.get("waited_seconds")))
             task_id = str(item.get("task_id") or "")
             prefix = f"{task_id} " if task_id else ""
             parts.append(f"{prefix}{label} · {age}")
-        super().update(f"{len(ordered)} waiting · " + "  ·  ".join(parts) + "  |  Enter opens it")
+        line = f"{len(ordered)} waiting · " + "  ·  ".join(parts) + "  |  Enter opens it"
+        super().update(Text(line))
 
 
 def _waiting_order(label: str) -> int:
