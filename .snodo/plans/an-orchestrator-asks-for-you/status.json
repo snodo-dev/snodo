@@ -4,11 +4,12 @@
     "2.1_two_tools_for_the_orchestrator": "completed",
     "2.2_a_command_that_lists_requests": "completed",
     "2.3_the_terminal_dashboard_shows_requests": "completed",
-    "2.4_the_now_page_shows_requests": "completed"
+    "2.4_the_now_page_shows_requests": "completed",
+    "3.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/an-orchestrator-asks-for-you/integration",
-    "base_sha": "1d03930c2bd49eb6ac66be3430232390e9034613",
+    "base_sha": "a6a954494ebca6cb510dc0f3dc90ea1d4122ff5d",
     "base_branch": "main"
   }
 }
