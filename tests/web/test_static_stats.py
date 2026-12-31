@@ -52,10 +52,11 @@ def test_stats_view_contains_daily_chart_table_and_expected_columns() -> None:
         assert feature in source
 
 
-def test_stats_asks_for_chosen_project_and_days_and_keeps_days_across_projects() -> None:
+def test_stats_shows_summed_totals_for_all_projects_and_keeps_days_when_choice_changes() -> None:
     node = shutil.which("node")
     assert node is not None, "Node.js is required to exercise Stats rendering"
     source = SCRIPT.read_text(encoding="utf-8")
+    assert "isAll" in source
     harness = r"""
 class Node {
   constructor(tag) {
@@ -77,35 +78,86 @@ global.document = {
 };
 const requested = [];
 let chosenProject = "alpha";
-const payload = {
-  window_days: 7,
-  totals: { totals: { calls: 0 }, models: [], notes: [] },
-};
+let allMode = false;
 global.fetch = async (url) => {
   requested.push(url);
-  return { ok: true, json: async () => payload };
+  const all = !url.includes("project=");
+  const days = Number((url.match(/days=(\d+)/) || [])[1] || 7);
+  const model = {
+    model: "coder",
+    calls: all ? 5 : 2,
+    input_tokens: all ? 150 : 60,
+    output_tokens: all ? 30 : 12,
+    cache_hit_pct: 20,
+    output_tokens_per_second: 10,
+    median_call_seconds: 1,
+    cost: all ? 0.5 : 0.2,
+    landed: all ? 4 : 1,
+    first_try_rate: 0.5,
+  };
+  const totals = {
+    calls: all ? 5 : 2,
+    input_tokens: all ? 150 : 60,
+    output_tokens: all ? 30 : 12,
+    cache_hit_pct: 20,
+    cost: all ? 0.5 : 0.2,
+    estimated_cost_calls: 1,
+  };
+  return { ok: true, json: async () => ({
+    window_days: days,
+    projects: all
+      ? [{ name: "alpha", stats: { model } }, { name: "beta", stats: { model } }]
+      : [{ name: chosenProject, stats: { model } }],
+    totals: {
+      window_days: days,
+      models: [model],
+      totals,
+      by_day: [{ date: "2026-12-09", input_tokens: totals.input_tokens, output_tokens: totals.output_tokens }],
+      notes: [],
+    },
+  }) };
 };
 global.window = {
   snodoViews: {},
-  snodoProject: { query: (values) => `project=${chosenProject}&days=${values.days}` },
+  snodoProject: {
+    isAll: () => allMode,
+    query: (values) => `${allMode ? "" : `project=${chosenProject}&`}days=${values.days}`,
+  },
 };
 const source = process.argv[1];
 eval(source);
 const all = (node) => [node, ...node.children.flatMap(all)];
+function snapshot(container) {
+  const nodes = all(container);
+  const cards = nodes.filter((node) => node.className === "stats-card").map((card) => [card.children[0].textContent, card.children[1].textContent]);
+  const table = nodes.find((node) => node.className === "stats-table");
+  return {
+    cards,
+    headers: table ? all(table).filter((node) => node.tagName === "th").map((node) => node.textContent) : [],
+    rows: table ? all(table).filter((node) => node.tagName === "tr").slice(1).map((row) => row.children.map((cell) => cell.textContent)) : [],
+    text: nodes.map((node) => node.textContent).join(" "),
+  };
+}
 const container = new Node("main");
 (async () => {
   await window.snodoViews.stats(container);
+  const alpha = snapshot(container);
   const buttons = all(container).filter((node) => node.tagName === "button");
   buttons.find((button) => button.textContent === "30d").click();
   await new Promise((resolve) => setImmediate(resolve));
+  allMode = true;
+  await window.snodoViews.stats(container);
+  const every = snapshot(container);
+  allMode = false;
   chosenProject = "beta";
   await window.snodoViews.stats(container);
+  const beta = snapshot(container);
   delete window.snodoProject;
   eval(source);
   const fallbackContainer = new Node("main");
   await window.snodoViews.stats(fallbackContainer);
   const fallbackError = all(fallbackContainer).some((node) => node.textContent === "The stats dashboard could not be reached.");
-  console.log(JSON.stringify({ requested, fallbackError }));
+  console.log(JSON.stringify({ requested, alpha, every, beta, fallbackError }));
 })();
 """
     result = subprocess.run(
@@ -115,7 +167,23 @@ const container = new Node("main");
     assert rendered["requested"] == [
         "/api/stats?project=alpha&days=7",
         "/api/stats?project=alpha&days=30",
+        "/api/stats?days=30",
         "/api/stats?project=beta&days=30",
         "/api/stats?days=7",
     ]
+    assert rendered["alpha"]["cards"] == [
+        ["Calls", "2"], ["Input tokens", "60"], ["Output tokens", "12"],
+        ["Cache hit rate", "20.0%"], ["Est. cost", "0.20"],
+    ]
+    assert rendered["alpha"]["rows"][0][:4] == ["coder", "2", "60", "12"]
+    assert rendered["every"]["cards"] == [
+        ["Calls", "5"], ["Input tokens", "150"], ["Output tokens", "30"],
+        ["Cache hit rate", "20.0%"], ["Est. cost", "0.50"],
+    ]
+    assert rendered["every"]["rows"][0][:4] == ["coder", "5", "150", "30"]
+    assert rendered["every"]["rows"][0][8:10] == ["4", "50.0%"]
+    assert "Totals across 2 projects." in rendered["every"]["text"]
+    assert "Totals across" not in rendered["alpha"]["text"]
+    assert rendered["beta"]["cards"] == rendered["alpha"]["cards"]
+    assert rendered["beta"]["rows"][0][:4] == ["coder", "2", "60", "12"]
     assert rendered["fallbackError"] is False
