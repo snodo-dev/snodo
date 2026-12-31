@@ -12,11 +12,13 @@ from snodo.infrastructure.cloud_interface import (
     CLOUD_INTERFACE_V12,
     CLOUD_INTERFACE_V14,
 )
+from snodo.infrastructure.liveness_reviews import REVIEW_MIN_INTERFACE
 
 _logger = logging.getLogger(__name__)
 
 JOIN_MIN_INTERFACE = CLOUD_INTERFACE_V12
 RECON_AGENTS_MIN_INTERFACE = CLOUD_INTERFACE_V14
+REVIEWS_MIN_INTERFACE = REVIEW_MIN_INTERFACE
 
 
 def plan_waves(plan_path: Path) -> list | None:
@@ -167,18 +169,31 @@ def wire_for_lease(snapshot: dict, interface_version: int | None) -> dict:
 
     Leases below v6 lose local recons and plan queues; leases below v12 also
     lose the join keys (``plan_name``, task and nested-job ``task_ref``, and
-    ``calls``); leases below v14 lose per-agent recon progress. Top-level job
-    rows keep their existing ``task_ref``.
+    ``calls``); leases below v14 lose per-agent recon progress; leases below
+    v16 lose review entries. Top-level job rows keep their existing
+    ``task_ref``.
     """
     version = interface_version or 0
     join_visible = version >= JOIN_MIN_INTERFACE
     agents_visible = version >= RECON_AGENTS_MIN_INTERFACE
+    reviews_visible = version >= REVIEWS_MIN_INTERFACE
     queue_visible = version >= CLOUD_INTERFACE_V6
     body: dict[str, Any] = {}
     for key, value in snapshot.items():
         if key == "recons":
             if not queue_visible:
                 continue
+            if not reviews_visible:
+                value = [
+                    recon for recon in value
+                    if not (
+                        isinstance(recon, dict)
+                        and (
+                            recon.get("kind") == "review"
+                            or str(recon.get("id") or "").startswith("review_")
+                        )
+                    )
+                ]
             if not agents_visible:
                 value = [
                     {k: v for k, v in recon.items() if k != "agents"}

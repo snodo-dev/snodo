@@ -22,12 +22,17 @@ from pathlib import Path
 from typing import Any
 
 from snodo.infrastructure.liveness_calls import collect_calls
+from snodo.infrastructure.liveness_reviews import (
+    REVIEW_MIN_INTERFACE,
+    collect_fast_reviews,
+)
 from snodo.infrastructure.recon_progress import read_recon_progress
 
 _logger = logging.getLogger(__name__)
 
 REPORT_KIND = "now"
 MAX_REPORT_BYTES = 16_000
+REVIEWS_MIN_INTERFACE = REVIEW_MIN_INTERFACE
 
 #: Recon event kinds that mean an agent has answered or failed.  Every other
 #: kind (start, tool_turn, failover, or a future kind) is still in progress.
@@ -234,6 +239,24 @@ def _running_recons(
     return recons
 
 
+def _reviews_visible(interface_version: Any) -> bool:
+    return (
+        isinstance(interface_version, int)
+        and not isinstance(interface_version, bool)
+        and interface_version >= REVIEWS_MIN_INTERFACE
+    )
+
+
+def _current_interface_version(session_id: str) -> Any:
+    """The cached lease's interface version, or None when no lease is known."""
+    try:
+        from snodo.infrastructure import cloud_lease
+        lease = cloud_lease.get_current_lease(session_id)
+    except Exception:  # noqa: BLE001 — a missing lease never breaks a report
+        return None
+    return getattr(lease, "interface_version", None)
+
+
 def _started_epoch(value: Any) -> float:
     if not isinstance(value, str) or not value:
         return float("-inf")
@@ -279,6 +302,7 @@ class NowReportBuilder:
         *args: str | Path,
         session_id: str | None = None,
         project_root: str | Path | None = None,
+        interface_version: int | None = None,
     ):
         if len(args) == 2:
             session_id, project_root = args
@@ -293,6 +317,7 @@ class NowReportBuilder:
             raise TypeError("too many positional arguments")
         self._default_session = session_id
         self._default_root = project_root
+        self._default_interface_version = interface_version
         self._finished_jobs: dict[str, set[str]] = {}
         self._finished_recons: dict[str, set[str]] = {}
 
@@ -302,6 +327,7 @@ class NowReportBuilder:
         project_root: str | Path | None = None,
         *,
         now: float | datetime | None = None,
+        interface_version: int | None = None,
     ) -> dict[str, Any]:
         """Build the current report, skipping folders already seen finished."""
         session = session_id if session_id is not None else self._default_session
@@ -326,6 +352,14 @@ class NowReportBuilder:
             _logger.debug("now report: calls unreadable: %s", exc)
             calls = []
         recons = _running_recons(root, current, finished_recons)
+        version = (
+            interface_version if interface_version is not None
+            else self._default_interface_version
+        )
+        if version is None:
+            version = _current_interface_version(session)
+        if _reviews_visible(version):
+            recons.extend(collect_fast_reviews(root))
         report = {
             "report": REPORT_KIND,
             "session_id": session,
@@ -341,9 +375,13 @@ class NowReportBuilder:
         project_root: str | Path | None = None,
         *,
         now: float | datetime | None = None,
+        interface_version: int | None = None,
     ) -> dict[str, Any]:
         """Alias of :meth:`build`."""
-        return self.build(session_id, project_root, now=now)
+        return self.build(
+            session_id, project_root, now=now,
+            interface_version=interface_version,
+        )
 
     def __call__(
         self,
@@ -351,8 +389,12 @@ class NowReportBuilder:
         project_root: str | Path | None = None,
         *,
         now: float | datetime | None = None,
+        interface_version: int | None = None,
     ) -> dict[str, Any]:
-        return self.build(session_id, project_root, now=now)
+        return self.build(
+            session_id, project_root, now=now,
+            interface_version=interface_version,
+        )
 
 
 _DEFAULT_BUILDER = NowReportBuilder()
@@ -364,10 +406,12 @@ def build_now_report(
     *,
     builder: NowReportBuilder | None = None,
     now: float | datetime | None = None,
+    interface_version: int | None = None,
 ) -> dict[str, Any]:
     """Build one fast report, optionally reusing a caller's builder."""
     return (builder or _DEFAULT_BUILDER).build(
         session_id, project_root, now=now,
+        interface_version=interface_version,
     )
 
 

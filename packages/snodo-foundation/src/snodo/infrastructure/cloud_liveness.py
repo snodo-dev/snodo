@@ -71,6 +71,7 @@ from snodo.infrastructure.liveness_join import (
     annotate_plans, known_plan_task_ids, plan_waves, project_row, snapshot_body,
     wire_for_lease,
 )
+from snodo.infrastructure.liveness_reviews import collect_reviews as _collect_reviews
 from snodo.infrastructure.liveness_refs import plan_task_ref
 from snodo.infrastructure.cloud_backoff import (
     MAX_CLOUD_BACKOFF_SECONDS,
@@ -476,8 +477,9 @@ def _deliver(session_id: str, project_root: str, include_mock: bool = False) -> 
                 session_id, {"last_push": None, "in_flight": False, "timer": None,
                               "failures": 0, "blocked_until": 0.0},
             )["last_push"] = time.monotonic()
-        live = _snapshot_is_live(snapshot)
         success, server_delay, transient = _post_snapshot(snapshot, project_root=project_root, include_mock=include_mock)
+        version = _sessions.get(session_id, {}).get("interface_version")
+        live = _snapshot_is_live(snapshot if version is None else wire_for_lease(snapshot, version))
         with _lock:
             st = _sessions[session_id]
             if success or not transient:
@@ -651,22 +653,18 @@ def _post_snapshot(
             _report_push(session_id, get_last_admission_error() or
                          f"{lease_url.rstrip('/')}/m -> no response: lease unavailable", state)
             return False, None, not state.is_refused(session_id)
-        # Recons are local until the lease advertises v6; join keys wait for
-        # v12. Missing capability metadata preserves the exact v5 body. A
-        # recon-only snapshot has nothing to say under an older lease: skip it
-        # as a normal outcome, recording no push error.
+        # Recons are local until the lease advertises v6, join keys wait for
+        # v12, and reviews wait for v16. Missing capability metadata preserves
+        # the exact v5 body. A recon- or review-only snapshot has nothing to
+        # say under an older lease: skip it as a normal outcome, recording no
+        # push error.
         interface_version = getattr(lease, "interface_version", None)
-        if (
-            snapshot.get("recons")
-            and not (
-                snapshot.get("plans")
-                or snapshot.get("tasks")
-                or snapshot.get("jobs")
-            )
-            and (interface_version or 0) < 6
+        _sessions.get(session_id, {}).update(interface_version=interface_version)
+        wire_snapshot = wire_for_lease(snapshot, interface_version)
+        if snapshot.get("recons") and not any(
+            wire_snapshot.get(key) for key in ("plans", "tasks", "jobs", "recons")
         ):
             return False, None, False
-        wire_snapshot = wire_for_lease(snapshot, interface_version)
         if (project_root and (getattr(lease, "interface_version", None) or 0) >= 9
                 and _sync_gate_open(config)):
             from snodo.infrastructure.cloud_live_specs import prepare_snapshot
@@ -700,7 +698,7 @@ def _post_snapshot(
             from snodo.infrastructure.liveness_now_sender import deliver_snapshot_answer
             deliver_snapshot_answer(
                 session_id, project_root, interface_version, response,
-                _snapshot_is_live(snapshot),
+                _snapshot_is_live(wire_snapshot),
             )
             return True, None, False
 
@@ -766,7 +764,7 @@ def build_liveness_snapshot(
     session = _read_json(resolve_home() / "sessions" / f"{session_id}.json")
     task_rows = _collect_runs(root / ".snodo" / "tasks")
     job_rows = _collect_runs(root / ".snodo" / "jobs", job_dirs=True)
-    recons = _collect_recons(root / ".snodo" / "recons", time.time())
+    recons = _collect_recons(root / ".snodo" / "recons", time.time()) + _collect_reviews(project_root)
     plans, tallied_refs, detailed_refs, tallied_job_ids, nested_job_ids = \
         _collect_plans(root, task_rows, job_rows)
     queue_by_plan = _queue_by_running_plan(root / ".snodo" / "audit.log")
