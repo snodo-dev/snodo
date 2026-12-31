@@ -1,0 +1,11 @@
+{
+  "tasks": {
+    "1.1_the_warning_works_without_a_recorded_hash": "completed",
+    "1.2_the_closing_text_names_both_ways": "completed"
+  },
+  "integration": {
+    "branch": "plan/an-edited-ticket-says-so/integration",
+    "base_sha": "07b569cc5d338f8d16c5457a8fd23bb9cb5354c5",
+    "base_branch": "main"
+  }
+}

@@ -1,0 +1,12 @@
+name: an-edited-ticket-says-so
+intent: When the file of a ticket was changed by hand after a try, every way to start the plan again says that the earlier text is used, and how to use the new one.
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_the_warning_works_without_a_recorded_hash
+  - 1.2_the_closing_text_names_both_ways
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_changelog
