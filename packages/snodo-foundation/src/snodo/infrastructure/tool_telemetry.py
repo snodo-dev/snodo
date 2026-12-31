@@ -157,21 +157,28 @@ def persist_tool_telemetry(target_id: str, record: dict) -> None:
         _record_drop("invalid_record", target_id, record, "Record is empty or not a dict", project_root=project_root)
         return
 
+    from snodo.infrastructure.cloud_usage import resolve_task_state_ref
+
     job_id = target_id if target_id and target_id.startswith("j_") else None
     task_id = None
     if target_id and target_id.startswith("task_"):
-        task_id = target_id
-    elif record.get("task_ref") and record.get("task_ref") != "unknown":
+        # Ad-hoc task ids create their state as before, except a recovery
+        # round whose ticket state already exists, which owns the round.
+        task_id = resolve_task_state_ref(project_root, target_id, allow_create=True)
+    elif target_id and target_id != "unknown":
+        # Plan tickets and recovery rounds use their existing task state when
+        # present, and never create a folder for an unknown id.
+        task_id = resolve_task_state_ref(project_root, target_id, allow_create=False)
+    if not task_id and record.get("task_ref") and record.get("task_ref") != "unknown":
         task_ref = str(record["task_ref"])
-        if task_ref.startswith("task_"):
-            task_id = task_ref
-        else:
-            # Plan/queue task IDs can be human-readable rather than ``task_``
-            # IDs. Resolve these only when their state file already exists;
-            # don't attribute child-task telemetry to the enclosing job.
-            task_state = Path(project_root) / ".snodo" / "tasks" / task_ref / "state.json"
-            if Path(task_ref).name == task_ref and task_state.is_file():
-                task_id = task_ref
+        # Plan/queue task IDs can be human-readable rather than ``task_`` IDs,
+        # and a recovery round belongs to its ticket's state. Resolve existing
+        # state only; don't attribute child-task telemetry to enclosing jobs.
+        task_id = resolve_task_state_ref(
+            project_root,
+            task_ref,
+            allow_create=task_ref.startswith("task_"),
+        )
 
     if not job_id and not task_id:
         _record_drop("no_target_id", target_id, record, "No resolvable job_id or task_id", project_root=project_root)
