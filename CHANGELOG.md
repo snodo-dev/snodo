@@ -28,6 +28,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - The check against decision records now ranks every record against all the words of the ticket, so a record that fits best is no longer left out when the folder is large or the ticket is long. Fixes #2624.
 - The audit log now records when a person signs or rejects an open decision, applies or rejects a proposed protocol change, or ends a request with `snodo requests --done`. It also records when a decision is proposed with the `propose_adjudicate` and `propose_set_model` tools, and an orchestrator can now end a request from a later session of the same project. Fixes #2647, #2648, #2649, #2650, #2651.
 - When a test command fails and its output is shortened, the names of the failing tests are now kept for vitest, jest, node --test and other TAP output, mocha, go test, cargo test, Maven and Gradle JUnit, dotnet test, RSpec and PHPUnit, with the first line that says why a test failed when it fits and how many failing tests were left out when not all fit. Fixes #2652, #2653.
+- When a tried, unfinished ticket of a plan is changed by hand, `validate_plan` and `run_plan` now warn that a repeat still uses the earlier text and keeps the same retry budget, including for a hand-written plan with no recorded spec hash. The message at the end of a blocked plan now names both ways to replace a ticket's text, with `snodo plan add-task ... --replace` or `generate_spec` with `replace=true`, and says a hand edit is not used and gives no new tries. Fixes #2654, #2655, #2656.
 
 ## [0.45.1] — 2026-12-31
 
