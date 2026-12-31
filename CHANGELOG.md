@@ -9,6 +9,15 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- A check that quotes a decision now treats the quote as complete, and opens the file it names only when the ticket concerns its subject and the quote alone does not settle the question. Fixes #2623.
+- The check against decision records now also shows the title and status of every other record, so it can open only the records that concern the ticket. Fixes #2625, #2626.
+
+### Fixed
+
+- The check against decision records now ranks every record against all the words of the ticket, so a record that fits best is no longer left out when the folder is large or the ticket is long. Fixes #2624.
+
 ## [0.45.1] — 2026-12-31
 
 ### Changed
