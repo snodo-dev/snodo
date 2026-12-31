@@ -41,6 +41,8 @@ reason. A criterion that applies but cannot be checked, such as one whose file
 is unreadable or whose required tool is missing, is not "not applicable" and
 is still a blocker.
 
+When a test command fails, the coder gets a shortened output that keeps the names of the failing tests, the first line saying why a test failed when it fits, and how many failing tests were left out when not all fit.
+
 **Next:** Inspect the returned validator result and, when necessary,
 `get_job_logs` and the current repository/worktree evidence. If the concern is
 valid, diagnose whether the work or specification is wrong. A blocked plan is

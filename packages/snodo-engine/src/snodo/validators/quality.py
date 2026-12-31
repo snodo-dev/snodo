@@ -27,6 +27,7 @@ from snodo.compiler.models import Validator
 from snodo.core.interfaces import ValidatorResult
 from snodo.paths import subprocess_env_without_job_context
 from snodo.validators.context import ValidatorBase
+from snodo.validators.failing_lines import shorten_output
 from snodo.validators.registry import _default_registry
 
 logger = logging.getLogger(__name__)
@@ -806,60 +807,13 @@ class QualityValidator(ValidatorBase):
 
     def _output_tail(self, stdout: str, stderr: str) -> str:
         """Keep diagnostic failure lines before a bounded end-of-output tail."""
-        combined = f"{stdout or ''}\n{stderr or ''}".strip()
-        if not combined:
-            return "(no output)"
-        if len(combined) <= _OUTPUT_TAIL_CHARS:
-            return combined
-        lines = combined.splitlines()
-        error_lines = []
-        failure_lines = []
-        seen_keys = set()
-        for line in lines:
-            key = line.strip()
-            if key in seen_keys:
-                continue
-            if any(pattern.match(line) for pattern in _OUTPUT_ERROR_PATTERNS):
-                error_lines.append(line)
-                seen_keys.add(key)
-            elif any(pattern.match(line) for pattern in _OUTPUT_FAILURE_PATTERNS):
-                failure_lines.append(line)
-                seen_keys.add(key)
-        # Error lines come first so failed-test names cannot crowd out the
-        # actual error, and a repeated error line is kept only once.
-        failures = error_lines + failure_lines
-        if failures:
-            # Reserve room for end-of-output context while retaining complete
-            # diagnostic lines whenever possible.
-            failure_budget = min(1200, _OUTPUT_TAIL_CHARS - 1)
-            kept_failures = []
-            used = 0
-            for line in failures:
-                separator = 1 if kept_failures else 0
-                if used + separator + len(line) > failure_budget:
-                    if not kept_failures:
-                        kept_failures.append(line[:failure_budget])
-                    break
-                kept_failures.append(line)
-                used += separator + len(line)
-            failure_text = "\n".join(kept_failures)
-            remaining = _OUTPUT_TAIL_CHARS - len(failure_text) - 1
-            context_lines = []
-            context_seen = set(seen_keys)
-            for line in reversed(lines):
-                key = line.strip()
-                if key not in context_seen:
-                    context_lines.append(line)
-                    context_seen.add(key)
-            context = "\n".join(reversed(context_lines))
-            if remaining > 0 and context:
-                if len(context) > remaining:
-                    marker = "...\n"
-                    context = marker + context[-max(0, remaining - len(marker)):]
-                return f"{failure_text}\n{context}"
-            return failure_text
-        marker = "...\n"
-        return marker + combined[-(_OUTPUT_TAIL_CHARS - len(marker)):]
+        return shorten_output(
+            stdout,
+            stderr,
+            limit=_OUTPUT_TAIL_CHARS,
+            failure_patterns=_OUTPUT_FAILURE_PATTERNS,
+            error_patterns=_OUTPUT_ERROR_PATTERNS,
+        )
 
     def _extract_summary(self, output: str) -> str:
         """Extract the last meaningful line from command output.
