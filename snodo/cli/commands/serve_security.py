@@ -1,12 +1,16 @@
 """HTTP bind and transport security helpers for ``snodo serve``."""
 
+from __future__ import annotations
+
 import ipaddress
 import re
 import json
 from pathlib import Path
 import subprocess
+from typing import TYPE_CHECKING
 
-from mcp.server.transport_security import TransportSecuritySettings
+if TYPE_CHECKING:
+    from mcp.server.transport_security import TransportSecuritySettings
 
 _TUNNEL_HOSTNAME_RE = re.compile(
     r"\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.tunnel|"
@@ -58,6 +62,8 @@ def build_transport_security_settings(
     port: int, tunnel_hostname: str | None, public_hostname: str | None = None
 ) -> TransportSecuritySettings:
     """Build HTTP Host protection settings for the bind and optional tunnel."""
+    from mcp.server.transport_security import TransportSecuritySettings
+
     allowed_hosts = [f"localhost:{port}", f"127.0.0.1:{port}", f"[::1]:{port}"]
     allowed_origins = [
         f"http://localhost:{port}",

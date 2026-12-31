@@ -1,7 +1,5 @@
 """Path routing and Cloudflare Access assertion protection for tunnel MCP."""
 
-from snodo.infrastructure.oauth_verifier import OrganizationMismatchError
-
 
 class TunnelMCPPaths:
     """Serve OAuth MCP and Access-protected MCP paths through one ASGI app."""
@@ -62,6 +60,8 @@ class TunnelMCPPaths:
         return await self._oauth_app(scope, receive, send, request_host=request_host)
 
     async def _oauth_app(self, scope, receive, send, *, request_host=None):
+        from snodo.infrastructure.oauth_verifier import OrganizationMismatchError
+
         headers = dict(scope.get("headers", []))
         authorization = headers.get(b"authorization", b"")
         if authorization.startswith(b"Bearer ") and callable(getattr(self.verifier, "verify_token", None)):

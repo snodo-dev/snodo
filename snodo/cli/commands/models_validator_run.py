@@ -14,9 +14,22 @@ from pathlib import Path
 from typing import Any
 
 from snodo.core.interfaces import Task
-from snodo.validators.runner import resolve_validators, run_validators
 
 logger = logging.getLogger(__name__)
+
+
+def resolve_validators(*args, **kwargs):
+    """Load the validator runner only when validator replay is used."""
+    from snodo.validators.runner import resolve_validators as _resolve_validators
+
+    return _resolve_validators(*args, **kwargs)
+
+
+def run_validators(*args, **kwargs):
+    """Load the validator runner only when validator replay is used."""
+    from snodo.validators.runner import run_validators as _run_validators
+
+    return _run_validators(*args, **kwargs)
 
 
 def replay_validator(
