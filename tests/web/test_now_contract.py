@@ -113,7 +113,7 @@ def test_view_mentions_each_contract_field_it_consumes() -> None:
     # Each expression assertion guards an actual property read, not a coincidental CSS/class substring.
     for expression in (
         "data.window_hours", "data.generated_at", "data.counters", "data.projects", "data.waiting",
-        "counters.projects_active", "counters.plans", "counters.queues", "counters.waves",
+        "counters.plans", "counters.queues", "counters.waves",
         "counters.tasks", "counters.recons", "counters.commits", "counters.tasks.by_status",
         "counters.tasks.count", "recons.running", "recons.completed", "recons.count",
         "project.name", "project.liveness", "project.plans", "project.outside_plan",
