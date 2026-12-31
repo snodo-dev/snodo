@@ -216,7 +216,12 @@ def test_each_local_target_names_itself_and_never_pushes(tmp_path: Path, target:
 
 def _git(repo: Path, *args: str) -> str:
     env = os.environ.copy()
-    for key in ("GIT_DIR", "GIT_WORK_TREE", "SNODO_BASE_BRANCH"):
+    for key in (
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "SNODO_BASE_BRANCH",
+        "SNODO_PLAN_INTEGRATION_BRANCH",
+    ):
         env.pop(key, None)
     env["GIT_CONFIG_NOSYSTEM"] = "1"
     env["GIT_CONFIG_GLOBAL"] = "/dev/null"
@@ -275,6 +280,7 @@ def _repo_make(
         "GATE_BASE",
         "GATE_TASK_BASE",
         "SNODO_BASE_BRANCH",
+        "SNODO_PLAN_INTEGRATION_BRANCH",
         "GATE_HOME",
         "GATE_ROOT",
         "GATE_JOBS",
@@ -426,6 +432,129 @@ def test_gate_task_base_can_be_overridden_on_the_command_line(tmp_path: Path):
     )
     assert _base_value(line, "CHANGELOG_BASE") == remote_main
     assert _base_value(line, "GATE_TASK_BASE") == "chosen"
+
+
+def _plan_ticket_repo(tmp_path: Path) -> tuple[Path, Path, str, str]:
+    repo, home, remote_main = _init_repo(tmp_path)
+    _git(repo, "checkout", "-qb", "plan/demo/integration")
+    plan_base = _write_commit(
+        repo, {".snodo/protocol.yml": "a: 2\n"}, "plan protocol change"
+    )
+    _git(repo, "checkout", "-qb", "ticket")
+    _write_commit(
+        repo, {"src/snodo/widget.py": "def widget():\n    return 2\n"}, "ticket change"
+    )
+    return repo, home, remote_main, plan_base
+
+
+def test_gate_task_compares_ticket_with_plan_branch(tmp_path: Path):
+    repo, home, remote_main, plan_base = _plan_ticket_repo(tmp_path)
+
+    line = _recipe_line(
+        _repo_make(
+            repo,
+            home,
+            "gate-task",
+            extra_env={"SNODO_PLAN_INTEGRATION_BRANCH": "plan/demo/integration"},
+        ),
+        "gate-task",
+    )
+    assert _base_value(line, "CHANGELOG_BASE") == remote_main
+    assert _base_value(line, "GATE_TASK_BASE") == plan_base
+    assert _select(repo, plan_base) == ["tests/test_widget.py"]
+    assert _select(repo, remote_main) == ["tests/"]
+
+
+def test_gate_task_after_plan_branch_merged_into_ticket_again(tmp_path: Path):
+    repo, home, remote_main, _ = _plan_ticket_repo(tmp_path)
+    _git(repo, "checkout", "-q", "plan/demo/integration")
+    merged_plan = _write_commit(
+        repo, {".snodo/protocol.yml": "a: 3\n"}, "later plan change"
+    )
+    _git(repo, "checkout", "-q", "ticket")
+    _git(repo, "merge", "--no-ff", "-m", "merge plan", "plan/demo/integration")
+
+    line = _recipe_line(
+        _repo_make(
+            repo,
+            home,
+            "gate-task",
+            extra_env={"SNODO_PLAN_INTEGRATION_BRANCH": "plan/demo/integration"},
+        ),
+        "gate-task",
+    )
+    assert _base_value(line, "CHANGELOG_BASE") == remote_main
+    assert _base_value(line, "GATE_TASK_BASE") == merged_plan
+    assert _select(repo, merged_plan) == ["tests/test_widget.py"]
+
+
+def test_gate_task_on_plan_branch_compares_with_base_branch(tmp_path: Path):
+    repo, home, remote_main = _init_repo(tmp_path)
+    base_branch = _write_commit(
+        repo, {"src/snodo/widget.py": "def widget():\n    return 2\n"}, "base change"
+    )
+    _git(repo, "checkout", "-qb", "plan/demo/integration")
+    _write_commit(repo, {".snodo/protocol.yml": "a: 2\n"}, "plan protocol change")
+
+    line = _recipe_line(
+        _repo_make(
+            repo,
+            home,
+            "gate-task",
+            extra_env={"SNODO_PLAN_INTEGRATION_BRANCH": "plan/demo/integration"},
+        ),
+        "gate-task",
+    )
+    assert _base_value(line, "CHANGELOG_BASE") == remote_main
+    assert _base_value(line, "GATE_TASK_BASE") == base_branch
+    assert _select(repo, base_branch) == ["tests/"]
+
+
+def test_gate_task_missing_plan_branch_keeps_todays_comparison(tmp_path: Path):
+    repo, home, remote_main = _init_repo(tmp_path)
+    base_branch = _write_commit(
+        repo, {".snodo/protocol.yml": "a: 2\n"}, "unpushed base change"
+    )
+    _git(repo, "checkout", "-qb", "feature")
+    _write_commit(
+        repo, {"src/snodo/widget.py": "def widget():\n    return 2\n"}, "feature change"
+    )
+
+    line = _recipe_line(
+        _repo_make(
+            repo,
+            home,
+            "gate-task",
+            extra_env={"SNODO_PLAN_INTEGRATION_BRANCH": "plan/missing/integration"},
+        ),
+        "gate-task",
+    )
+    assert _base_value(line, "CHANGELOG_BASE") == remote_main
+    assert _base_value(line, "GATE_TASK_BASE") == base_branch
+    assert _select(repo, base_branch) == ["tests/test_widget.py"]
+
+
+def test_gate_task_plan_branch_shell_characters_are_not_executed(tmp_path: Path):
+    repo, home, remote_main = _init_repo(tmp_path)
+    _git(repo, "checkout", "-qb", "feature")
+    _write_commit(
+        repo, {"src/snodo/widget.py": "def widget():\n    return 2\n"}, "feature change"
+    )
+    marker = tmp_path / "executed"
+    hostile = f"main'; touch {marker}; echo '"
+
+    line = _recipe_line(
+        _repo_make(
+            repo,
+            home,
+            "gate-task",
+            extra_env={"SNODO_PLAN_INTEGRATION_BRANCH": hostile},
+        ),
+        "gate-task",
+    )
+    assert not marker.exists(), "SNODO_PLAN_INTEGRATION_BRANCH was executed"
+    assert _base_value(line, "CHANGELOG_BASE") == remote_main
+    assert _base_value(line, "GATE_TASK_BASE") == remote_main
 
 
 def test_changelog_base_is_unchanged_in_all_three_local_gates(tmp_path: Path):
