@@ -382,6 +382,29 @@ always an array and may be empty.
 | `history` | object \| null | delivery and gate history summaries |
 | `notes` | array | explanations of unavailable data or omitted details |
 
+### `snodo requests --json`
+
+Schema: `snodo.requests.v1`
+
+Lists the project's open requests from agents, oldest first, without running
+anything. Each entry carries `id`, `text`, `asked_by`, and `asked_at`, plus
+optional `command`, `plan`, and `task` when the request has them. Request text
+and commands are agent texts; likely credentials such as bearer tokens, API
+keys, and webhook URLs are replaced with `[REDACTED]` before output. With no
+open requests the payload has an empty `requests` array and exits 0.
+
+`snodo requests --done <id> --json` emits `{schema, ok, ended}` on success. An
+unknown id or a call outside a Snodo project returns `{schema, ok: false,
+error}` with exit code 1.
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `schema` | string | `snodo.requests.v1` |
+| `ok` | bool | `true` when the listing succeeded or the request was ended |
+| `requests` | array | open requests, oldest first: `id`, `text`, `asked_by`, `asked_at`, optional `command`, `plan`, `task` |
+| `ended` | string | id ended by `--done` (only on `--done --json` success) |
+| `error` | string | failure reason (only on error) |
+
 ### `snodo logs <id>`: JSON
 
 Schema: `snodo.logs.v1`

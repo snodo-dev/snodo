@@ -52,7 +52,7 @@ TOP_LEVEL_NAMES = [
     "init", "run", "serve", "dashboard", "authorize",
     "recon", "review", "models", "install", "uninstall", "meta", "logs",
     "plan", "job", "agent", "config", "session", "mode",
-    "cloud", "task", "validate", "tracker", "integration",
+    "cloud", "task", "validate", "tracker", "integration", "requests",
 ]
 
 #: Subcommands per group
@@ -74,7 +74,7 @@ GROUP_SUBCOMMANDS: dict[str, list[str]] = {
 STANDALONE_COMMANDS = [
     "init", "run", "serve", "dashboard", "authorize",
     "recon", "review", "models", "install", "uninstall", "meta", "logs",
-    "validate",
+    "validate", "requests",
 ]
 
 

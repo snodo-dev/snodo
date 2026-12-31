@@ -74,7 +74,7 @@ app = typer.Typer(
 )
 
 HELP_PANELS = {
-    "Daily loop": {"init", "ready", "run", "recon", "review", "status", "logs", "dashboard"},
+    "Daily loop": {"init", "ready", "run", "recon", "review", "status", "logs", "requests", "dashboard"},
     "Work records": {"job", "task", "plan", "intent", "queue", "meta", "worktree", "tracker"},
     "Governance": {"survey", "intake", "validate", "mode", "session", "audit", "authorize"},
     "Setup": {"config", "models", "cloud", "serve", "install", "uninstall", "cache", "protocol", "plugin", "integration"},

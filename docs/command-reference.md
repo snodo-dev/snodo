@@ -6,7 +6,7 @@ on all commands; top-level options are `--version`, `--upgrade`, `--yes`/`-y`,
 `--verbose`/`-v`, `--install-completion`, and `--show-completion`.
 
 The top-level help groups commands into **Daily loop** (init, ready, run, recon,
-review, status, logs, dashboard), **Work records** (job, task, plan, intent, queue,
+review, status, logs, requests, dashboard), **Work records** (job, task, plan, intent, queue,
 meta, worktree), **Governance** (survey, intake, validate, mode, session, audit,
 authorize), **Setup** (config, models, cloud, serve, install, uninstall, cache,
 protocol, plugins, integration), and **Advanced** (agent). Bare `snodo` shows the project readiness
@@ -386,6 +386,7 @@ exit code is used, so a review never looks like a blocking check; only
 |---|---|
 | `snodo status` | `--json` |
 | `snodo logs` | `<composite_id>` (job `j_...` or recon `rec_...` ID), `--watch`/`-w`, `--json` (recon/job records only; incompatible with `--watch`), `--token-stats` (print job usage table) |
+| `snodo requests` | `--done <id>`, `--json` |
 | `snodo meta` | `<composite_id>`, `--json` |
 | `snodo job list` | — |
 | `snodo job status` | `<job_id>` |
@@ -415,6 +416,8 @@ exit code is used, so a review never looks like a blocking check; only
 | `snodo dashboard` | `--web`/`--cli` (default `--cli`), `--port` (web only; default first free port from 44331), repeatable `--root PATH` (web only; project scan root), `--projects PATH,...` (explicit comma-separated project directories for web or CLI), `--json` (print a versioned snapshot; incompatible with web options and `--projects`) |
 
 `snodo job archive` accepts zero or more job IDs. With job IDs it archives those jobs regardless of age; running or queued jobs are refused, and an unknown ID archives nothing in that call. Without job IDs it archives terminal jobs older than `--days`. `snodo job unarchive` also accepts job IDs; with them it restores those jobs regardless of the `--days` window, and without them it restores jobs archived within `--days`. An archived job leaves the dashboard and the usage views until it is restored.
+
+`snodo requests` lists the open requests that orchestrators left for the person through ADR 083, oldest first: who asks, since when, the text, the plan and ticket when present, and the optional command on a line of its own so it can be copied. It states that these are texts of agents and that nothing has been run; the command never runs a request's command. `snodo requests --done <id>` ends a request; an unknown id is an error with exit code 1. With no open request it says so and exits with 0. `--json` emits the `snodo.requests.v1` object; likely credentials in displayed text and commands are redacted. Outside a Snodo project it reports the error like the other commands.
 
 `snodo logs <id> --json` emits the `snodo.logs.v1` object for recon (`rec_...`) and job (`j_...`) IDs, including plan-run jobs resolved as jobs. It cannot be combined with `--watch`; task IDs and unresolved plan names do not have a JSON payload. See the [machine interface page](machine-interface.md#snodo-logs-id-json) for the exact fields.
 
