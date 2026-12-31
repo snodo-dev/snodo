@@ -193,7 +193,7 @@ def _ticket_fork_point(context: object, head: str = "HEAD") -> str | None:
         project_root = getattr(git_mcp, "project_root", None)
         if project_root:
             candidates.append(resolve_base_branch(str(project_root)))
-    except Exception:  # noqa: BLE001 — fall back to the captured round base
+    except Exception:  # noqa: BLE001,S110 — fall back to the captured round base
         pass
     if base_ref:
         candidates.append(base_ref)
