@@ -30,7 +30,7 @@ def test_plans_view_shows_delivery_labels_and_handles_fetch_failure() -> None:
     assert "The plans dashboard could not be reached." in source
 
 
-def test_plans_view_shows_project_column_only_with_all_projects_and_keeps_no_filter() -> None:
+def test_plans_view_has_no_project_filter_or_project_column() -> None:
     source = SCRIPT.read_text(encoding="utf-8")
 
     assert "plans-filter" not in source
@@ -41,7 +41,7 @@ def test_plans_view_shows_project_column_only_with_all_projects_and_keeps_no_fil
     assert '["Plan", "Tasks", "Progress", "Delivery", "Updated"]' in source
 
 
-def test_plans_view_lists_all_projects_with_project_column_and_links_each_to_its_project() -> None:
+def test_plans_view_requests_the_chosen_project_and_shows_empty_sentence() -> None:
     node = shutil.which("node")
     if not node:
         pytest.skip("Node is not installed")
@@ -55,14 +55,9 @@ class Node {
   querySelector() { return null; }
   remove() {}
 }
-let allMode = false;
 global.window = {
   snodoViews: {},
-  snodoProject: {
-    isAll: () => allMode,
-    chosen: () => (allMode ? "" : "alpha"),
-    query: () => (allMode ? "" : "project=alpha"),
-  },
+  snodoProject: { query: () => "project=alpha", chosen: () => "alpha", isAll: () => false },
 };
 global.document = {
   createElement: tag => new Node(tag),
@@ -83,25 +78,77 @@ const all = item => [item, ...((item && item.children) || []).flatMap(all)];
   const container = new Node("main");
   await window.snodoViews.plans(container);
   assert.deepEqual(urls, ["/api/plans?project=alpha"]);
-  let nodes = all(container);
-  let headings = nodes.filter(n => n.tag === "th").map(n => n.textContent);
+  const nodes = all(container);
+  const headings = nodes.filter(n => n.tag === "th").map(n => n.textContent);
   assert.deepEqual(headings, ["Plan", "Tasks", "Progress", "Delivery", "Updated"]);
   assert.ok(!nodes.some(n => String(n.className).includes("plans-filter")));
   assert.ok(!nodes.some(n => String(n.className).includes("plans-project")));
-  let link = nodes.find(n => n.tag === "a");
+  const link = nodes.find(n => n.tag === "a");
   assert.equal(link.href, "#/plan?project=alpha&plan=Plan%20A");
 
-  allMode = true;
-  payload = [
-    {project: "shop", name: "Plan A", intent: "Do A", tasks_total: 2, tasks_completed: 1, running: false, delivery: "in_main", updated_at: null},
-    {project: "shop", name: "Plan B", intent: "Do B", tasks_total: 0, tasks_completed: 0, running: true, delivery: null, updated_at: null},
-    {project: "beta", name: "Plan C", intent: "Do C", tasks_total: 1, tasks_completed: 0, running: false, delivery: null, updated_at: null},
-  ];
+  payload = [];
+  await window.snodoViews.plans(container);
+  const empty = all(container).filter(n => n.tag === "p");
+  assert.deepEqual(empty.map(n => n.textContent), ["No plans for this project."]);
+
+  delete window.snodoProject;
   await window.snodoViews.plans(container);
   assert.equal(urls.at(-1), "/api/plans");
-  nodes = all(container);
-  headings = nodes.filter(n => n.tag === "th").map(n => n.textContent);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+'''
+    subprocess.run(
+        [node, "-e", program, str(SCRIPT)],
+        check=True,
+        env={**os.environ, "TZ": "UTC"},
+    )
+
+
+def test_plans_view_lists_all_projects_with_project_column_and_links_each_to_its_project() -> None:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node is not installed")
+    program = r'''
+const assert = require("node:assert/strict");
+class Node {
+  constructor(tag) { this.tag = tag; this.children = []; this.dataset = {}; this.className = ""; this.textContent = ""; }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = nodes; }
+  setAttribute(name, value) { this[name] = value; }
+  querySelector() { return null; }
+  remove() {}
+}
+global.window = {
+  snodoViews: {},
+  snodoProject: {
+    isAll: () => true,
+    chosen: () => "",
+    query: () => "",
+  },
+};
+global.document = {
+  createElement: tag => new Node(tag),
+  createDocumentFragment: () => new Node("fragment"),
+};
+const urls = [];
+let payload = [
+  {project: "shop", name: "Plan A", intent: "Do A", tasks_total: 2, tasks_completed: 1, running: false, delivery: "in_main", updated_at: null},
+  {project: "shop", name: "Plan B", intent: "Do B", tasks_total: 0, tasks_completed: 0, running: true, delivery: null, updated_at: null},
+  {project: "beta", name: "Plan C", intent: "Do C", tasks_total: 1, tasks_completed: 0, running: false, delivery: null, updated_at: null},
+];
+global.fetch = async url => {
+  urls.push(String(url));
+  return {ok: true, json: async () => payload};
+};
+require(process.argv[1]);
+const all = item => [item, ...((item && item.children) || []).flatMap(all)];
+(async () => {
+  const container = new Node("main");
+  await window.snodoViews.plans(container);
+  assert.deepEqual(urls, ["/api/plans"]);
+  const nodes = all(container);
+  const headings = nodes.filter(n => n.tag === "th").map(n => n.textContent);
   assert.deepEqual(headings, ["Plan", "Project", "Tasks", "Progress", "Delivery", "Updated"]);
+  assert.ok(!nodes.some(n => String(n.className).includes("plans-filter")));
   assert.deepEqual(
     nodes.filter(n => String(n.className).includes("plans-project")).map(n => n.textContent),
     ["shop", "shop", "beta"],
@@ -114,15 +161,10 @@ const all = item => [item, ...((item && item.children) || []).flatMap(all)];
     "#/plan?project=beta&plan=Plan%20C",
   ]);
 
-  allMode = false;
   payload = [];
   await window.snodoViews.plans(container);
   const empty = all(container).filter(n => n.tag === "p");
-  assert.deepEqual(empty.map(n => n.textContent), ["No plans for this project."]);
-
-  delete window.snodoProject;
-  await window.snodoViews.plans(container);
-  assert.equal(urls.at(-1), "/api/plans");
+  assert.deepEqual(empty.map(n => n.textContent), ["No plans."]);
 })().catch(error => { console.error(error); process.exitCode = 1; });
 '''
     subprocess.run(
