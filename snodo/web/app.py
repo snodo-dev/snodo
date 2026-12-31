@@ -158,9 +158,26 @@ def _is_loopback_host(host: str) -> bool:
     return False
 
 
+def _contains_folder(project: Project, folder: Path) -> bool:
+    try:
+        root = Path(project.path).resolve()
+    except OSError:
+        return False
+    return folder == root or root in folder.parents
+
+
 async def _projects_handler(request: Request) -> JSONResponse:
+    started = getattr(request.app.state, "start_folder", Path.cwd())
+    try:
+        started = Path(started).resolve()
+    except OSError:
+        pass
     return JSONResponse([
-        {"name": project.name, "path": str(project.path)}
+        {
+            "name": project.name,
+            "path": str(project.path),
+            "current": _contains_folder(project, started),
+        }
         for project in request.app.state.projects
     ])
 
@@ -216,6 +233,7 @@ def create_app(projects: Iterable[Project]) -> Starlette:
     ]
     app = Starlette(routes=routes, middleware=[Middleware(_RequestGuard)], lifespan=_lifespan)
     app.state.projects = list(projects)
+    app.state.start_folder = Path.cwd()
     app.state.page_token = secrets.token_urlsafe(32)
     app.state.start_work = StartWork()
     setattr(app.state, MANAGER_STATE_ATTRIBUTE, ChatProcessManager())

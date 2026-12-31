@@ -67,7 +67,7 @@ def test_added_project_appears_once_in_projects_and_now(tmp_path):
         add_project(app, str(project_path))
         add_project(app, project_path / ".." / project_path.name)
 
-        expected = [{"name": "later", "path": str(project_path.resolve())}]
+        expected = [{"name": "later", "path": str(project_path.resolve()), "current": False}]
         assert client.get("/api/projects").json() == expected
         now_projects = client.get("/api/now").json()["projects"]
         assert [row["name"] for row in now_projects] == ["later"]
