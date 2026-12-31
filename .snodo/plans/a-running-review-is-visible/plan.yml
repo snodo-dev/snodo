@@ -1,0 +1,21 @@
+name: a-running-review-is-visible
+intent: A review that runs is visible next to the recons, on the Now page and in the terminal dashboard, also when automation started it.
+intent_ref: int_5b9263
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_a_record_of_review_runs
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_a_review_keeps_its_record
+- id: 3
+  depends_on: [2]
+  tasks:
+  - 3.1_reviews_on_the_now_page
+  - 3.2_reviews_in_the_terminal_dashboard
+- id: 4
+  depends_on: [3]
+  tasks:
+  - 4.1_changelog

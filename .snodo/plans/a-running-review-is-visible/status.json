@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_a_record_of_review_runs": "completed"
+  },
+  "integration": {
+    "branch": "plan/a-running-review-is-visible/integration",
+    "base_sha": "7d61c79951ffb7f95651411d6303994f7b781d18",
+    "base_branch": "main"
+  }
+}
