@@ -133,8 +133,12 @@ The dashboard has nine views:
   documented here rather than copying those details.
 
   The local page deliberately differs from the cloud Now page: it sees only
-  this machine, has no project groups, and keeps a **Waiting on you** list for
-  plans not yet merged into `main` and uncommitted files.
+  this machine, has no project groups, and keeps a **Not in main yet** section
+  for plans not yet merged into `main` and uncommitted files. The section is
+  shown only when it has something to list. When nothing on the page needs a
+  person — no request, no stopped ticket labelled **Needs you**, and nothing in
+  **Not in main yet** — the line **Nothing is waiting on you.** stands where the
+  requests would be.
 - **Protocol** shows the schema state in its head, with **Reload from disk**, six
   summary tiles, the initial-mode pipeline, validator groups with expandable row
   editors, execution settings, and the rules checked on save. You can edit a

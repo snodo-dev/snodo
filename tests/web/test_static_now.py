@@ -23,7 +23,7 @@ def test_now_view_has_sections_and_fetch_error_handling() -> None:
     source = SCRIPT.read_text(encoding="utf-8")
 
     assert "In flight" in source
-    assert "Waiting on you" in source
+    assert "Not in main yet" in source
     assert "The dashboard could not be reached." in source
     assert "catch (_)" in source
 

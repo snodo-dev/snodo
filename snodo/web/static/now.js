@@ -442,6 +442,7 @@
     tile("Commits", counters.commits, undefined, counters.commits == null);
     fragment.append(counts);
     const requests = collectRequests(data, projects);
+    const hasNeedsYouStop = attentionTasks.some((entry) => entry.task.stop_label === "Needs you");
     if (requests.length) {
       const requestSection = element("section", undefined, "now-requests");
       requestSection.setAttribute("aria-label", "Requests from orchestrators");
@@ -463,6 +464,9 @@
         requestSection.append(more, toggle, rest);
       }
       fragment.append(requestSection);
+    }
+    if (!requests.length && !hasNeedsYouStop && waiting.length === 0) {
+      fragment.append(element("p", "Nothing is waiting on you.", "now-empty"));
     }
     if (attentionTasks.length) {
       const first = orderedAttention(attentionTasks)[0];
@@ -693,22 +697,23 @@
     }
     fragment.append(flightLayout);
 
-    fragment.append(element("h2", "Waiting on you"));
-    const waitingList = element("ul", undefined, "now-waiting");
-    if (waiting.length === 0) waitingList.append(element("li", "Nothing is waiting on you.", "now-empty"));
-    for (const item of waiting) {
-      const entryClass = item.kind === "not_in_main" ? "now-waiting-entry now-waiting-unmerged" : "now-waiting-entry now-waiting-files";
-      const entry = element("li", undefined, entryClass);
-      if (item.kind === "not_in_main") entry.textContent = `${item.plan}: all tasks completed, not merged into main`;
-      else if (item.kind === "uncommitted") {
-        entry.append(document.createTextNode(`${(item.files || []).length} files differ from the last commit`));
-        const files = element("ul", undefined, "now-waiting-files-list");
-        for (const file of item.files || []) files.append(element("li", file, "now-waiting-file"));
-        entry.append(files);
+    if (waiting.length) {
+      fragment.append(element("h2", "Not in main yet"));
+      const waitingList = element("ul", undefined, "now-waiting");
+      for (const item of waiting) {
+        const entryClass = item.kind === "not_in_main" ? "now-waiting-entry now-waiting-unmerged" : "now-waiting-entry now-waiting-files";
+        const entry = element("li", undefined, entryClass);
+        if (item.kind === "not_in_main") entry.textContent = `${item.plan}: all tasks completed, not merged into main`;
+        else if (item.kind === "uncommitted") {
+          entry.append(document.createTextNode(`${(item.files || []).length} files differ from the last commit`));
+          const files = element("ul", undefined, "now-waiting-files-list");
+          for (const file of item.files || []) files.append(element("li", file, "now-waiting-file"));
+          entry.append(files);
+        }
+        waitingList.append(entry);
       }
-      waitingList.append(entry);
+      fragment.append(waitingList);
     }
-    fragment.append(waitingList);
     return fragment;
   }
 
