@@ -1,13 +1,15 @@
 {
   "integration": {
     "branch": "plan/after-the-first-tests/integration",
-    "base_sha": "1f964580e35f3c4a24c98b01621d08808ea20bf4",
+    "base_sha": "3f0782ef2345d42f0977935aebdeac199188e2b1",
     "base_branch": "main"
   },
   "tasks": {
     "1.1_a_review_with_one_branch": "completed",
     "1.2_tokens_of_a_plan_in_the_terminal": "completed",
     "1.3_joining_a_project_keeps_its_rules": "completed",
-    "1.4_no_check_that_cannot_change_the_result": "completed"
+    "1.4_no_check_that_cannot_change_the_result": "completed",
+    "2.1_a_review_shows_what_each_model_does": "completed",
+    "2.2_a_failed_call_leaves_the_live_view": "completed"
   }
 }
