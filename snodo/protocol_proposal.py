@@ -11,6 +11,8 @@ the session checkpoint and leaves the protocol file and signing to callers.
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
 from typing import Any
 
 from snodo.infrastructure.session import SessionManager
@@ -91,6 +93,39 @@ def _matches_proposal(stored: Any, expected: Any) -> bool:
     return True
 
 
+def _warn_not_recorded(exc: Exception) -> None:
+    print(
+        "Warning: the proposal was removed, but it could not be recorded in "
+        f"the audit log: {exc}",
+        file=sys.stderr,
+    )
+
+
+def _update_pending_decisions(project_root, session, manager, pending) -> None:
+    """Persist pending_decisions with the project audit log attached."""
+    from snodo.infrastructure.audit import AuditLog
+
+    audit_path = str(Path(project_root) / ".snodo" / "audit.log")
+    try:
+        audit_log = AuditLog(audit_path)
+    except Exception as exc:
+        _warn_not_recorded(exc)
+        manager.update_decision(
+            session.session_id, _PENDING_DECISIONS_KEY, pending,
+        )
+        return
+    try:
+        audited = SessionManager(audit_log=audit_log)
+        audited.update_decision(
+            session.session_id, _PENDING_DECISIONS_KEY, pending,
+        )
+    except Exception as exc:
+        _warn_not_recorded(exc)
+        manager.update_decision(
+            session.session_id, _PENDING_DECISIONS_KEY, pending,
+        )
+
+
 def consume_protocol_proposal(
     project_root: str, expected: dict[str, Any]
 ) -> bool:
@@ -115,7 +150,5 @@ def consume_protocol_proposal(
     if not _matches_proposal(stored, expected):
         return False
     del pending[PROTOCOL_PROPOSAL_KEY]
-    manager.update_decision(
-        session.session_id, _PENDING_DECISIONS_KEY, pending
-    )
+    _update_pending_decisions(project_root, session, manager, pending)
     return True

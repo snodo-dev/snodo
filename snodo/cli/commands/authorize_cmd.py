@@ -56,6 +56,40 @@ def register(app: typer.Typer) -> None:
         return authorize_command(args)
 
 
+def _warn_not_recorded(exc: Exception) -> None:
+    print(
+        "Warning: the decision was saved, but it could not be recorded in the "
+        f"audit log: {exc}",
+        file=sys.stderr,
+    )
+
+
+def _update_pending_decisions(project_root, session, session_mgr, pending) -> None:
+    """Persist pending_decisions with the project audit log attached."""
+    from pathlib import Path
+
+    from snodo.infrastructure.audit import AuditLog
+
+    audit_path = str(Path(project_root) / ".snodo" / "audit.log")
+    try:
+        audit_log = AuditLog(audit_path)
+    except Exception as exc:
+        _warn_not_recorded(exc)
+        session_mgr.update_decision(
+            session.session_id, "pending_decisions", pending,
+        )
+        return
+    try:
+        audited_mgr = SessionManager(audit_log=audit_log)
+        audited_mgr.update_decision(
+            session.session_id, "pending_decisions", pending,
+        )
+    except Exception as exc:
+        _warn_not_recorded(exc)
+        session_mgr.update_decision(
+            session.session_id, "pending_decisions", pending,
+        )
+
 
 def authorize_command(args) -> int:
     """Review and sign a pending decision, or list all pending decisions.
@@ -86,7 +120,9 @@ def authorize_command(args) -> int:
     if not task_id:
         reject_all = getattr(args, "reject_all", False)
         if reject_all:
-            return _reject_all_decisions(session, pending, session_mgr)
+            return _reject_all_decisions(
+                session, pending, session_mgr, project_root,
+            )
         return _list_pending(session, pending)
 
     if not isinstance(pending, dict) or task_id not in pending:
@@ -124,7 +160,10 @@ def authorize_command(args) -> int:
             print("\nCancelled.", file=sys.stderr)
             return 1
         if answer == "r":
-            return _reject_decision(task_id, proposal, session, session_mgr)
+            return _reject_decision(
+                task_id, proposal, session, session_mgr,
+                project_root=project_root,
+            )
         if answer != "y":
             print("Cancelled.", file=sys.stderr)
             return 1
@@ -163,6 +202,7 @@ def authorize_command(args) -> int:
         if not isinstance(records, list):
             records = []
         records.append(record.jwt)
+        session.checkpoint.decisions["decision_records"] = records
         session_mgr.update_decision(
             session.session_id, "decision_records", records,
         )
@@ -198,6 +238,7 @@ def authorize_command(args) -> int:
         if not isinstance(auth, list):
             auth = []
         auth.append(record.jwt)
+        session.checkpoint.decisions["authorized_decisions"] = auth
         session_mgr.update_decision(
             session.session_id, "authorized_decisions", auth,
         )
@@ -208,9 +249,7 @@ def authorize_command(args) -> int:
 
     # ----- Consume the proposal -----
     del pending[task_id]
-    session_mgr.update_decision(
-        session.session_id, "pending_decisions", pending,
-    )
+    _update_pending_decisions(project_root, session, session_mgr, pending)
 
     print("Decision authorized and signed (RS256).")
     print(f"  Record ID: {issuer._record_id(record.jwt)}")
@@ -276,7 +315,7 @@ def _list_pending(session, pending: dict) -> int:
     return 0
 
 
-def _reject_all_decisions(session, pending: dict, session_mgr) -> int:
+def _reject_all_decisions(session, pending: dict, session_mgr, project_root) -> int:
     """Bulk reject all pending decisions.
 
     Shows the list, prompts for confirmation, then mints a signed
@@ -312,16 +351,31 @@ def _reject_all_decisions(session, pending: dict, session_mgr) -> int:
         return 1
 
     rejected = 0
-    for task_id in sorted(rejectable.keys()):
+    rejected_ids = sorted(rejectable.keys())
+    for task_id in rejected_ids:
         proposal = rejectable[task_id]
-        _reject_decision(task_id, proposal, session, session_mgr)
+        _reject_decision(
+            task_id, proposal, session, session_mgr,
+            project_root=project_root, consume_pending=False,
+        )
         rejected += 1
+
+    pending_now = session.checkpoint.decisions.get("pending_decisions", {})
+    if isinstance(pending_now, dict):
+        for task_id in rejected_ids:
+            pending_now.pop(task_id, None)
+        _update_pending_decisions(
+            project_root, session, session_mgr, pending_now,
+        )
 
     print(f"\n{rejected} decision(s) rejected and recorded.")
     return 0
 
 
-def _reject_decision(task_id: str, proposal: dict, session, session_mgr) -> int:
+def _reject_decision(
+    task_id: str, proposal: dict, session, session_mgr,
+    project_root=None, consume_pending: bool = True,
+) -> int:
     """Mint a signed reject record and clear the pending decision.
 
     Returns 0 on success.
@@ -388,17 +442,24 @@ def _reject_decision(task_id: str, proposal: dict, session, session_mgr) -> int:
         if not isinstance(records, list):
             records = []
         records.append(record.jwt)
+        session.checkpoint.decisions["decision_records"] = records
         session_mgr.update_decision(
             session.session_id, "decision_records", records,
         )
 
     # Consume the proposal
-    pending = session.checkpoint.decisions.get("pending_decisions", {})
-    if isinstance(pending, dict) and task_id in pending:
-        del pending[task_id]
-        session_mgr.update_decision(
-            session.session_id, "pending_decisions", pending,
-        )
+    if consume_pending:
+        pending = session.checkpoint.decisions.get("pending_decisions", {})
+        if isinstance(pending, dict) and task_id in pending:
+            del pending[task_id]
+            if project_root is not None:
+                _update_pending_decisions(
+                    project_root, session, session_mgr, pending,
+                )
+            else:
+                session_mgr.update_decision(
+                    session.session_id, "pending_decisions", pending,
+                )
 
     if record is not None:
         print("Decision rejected and recorded.")
