@@ -9,11 +9,12 @@
     "3.1_the_now_page_follows": "completed",
     "3.2_delivery_stats_and_gates_follow": "completed",
     "3.3_plans_and_mail_follow": "completed",
-    "3.4_the_protocol_page_and_the_graph_follow": "completed"
+    "3.4_the_protocol_page_and_the_graph_follow": "completed",
+    "4.1_docs_and_changelog": "completed"
   },
   "integration": {
     "branch": "plan/the-dashboard-shows-one-project/integration",
-    "base_sha": "fac8134212cfda5ba290f467a1d2bb4cc6bf9849",
+    "base_sha": "1c7effe364b4f0cf99d5756ffeaabb2030093cce",
     "base_branch": "main"
   }
 }
