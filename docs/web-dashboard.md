@@ -76,6 +76,16 @@ The dashboard has nine views:
   the ticket's recorded status stays unchanged in its row, and every other status
   shown is carried by the project's own records; the dashboard adds none.
 
+  Open requests from orchestrators appear above the stopped-ticket strip,
+  labelled **Needs you**, with who asks, the project, the request text, how long
+  ago it was asked, and, when present, the suggested `snodo` command in
+  fixed-width letters with a **Copy command** button. The text and command are
+  shown as plain text and nothing on the page runs the command. The oldest
+  request is shown first; when there are more, the page says how many others
+  there are and offers **Show all requests**. The requests come from `GET
+  /api/now`. If requests cannot be read, the rest of the page still renders as
+  before.
+
   The **In flight** fleet card orders projects by recent activity. Project
   headers summarize liveness; each has plan rows with a segmented progress bar,
   one segment per task, followed by waves and compact one-line task rows. Each

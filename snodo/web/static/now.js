@@ -42,6 +42,84 @@
     return Number.isFinite(seconds) ? seconds : Number.POSITIVE_INFINITY;
   }
 
+  function requestSeconds(request, generatedAt) {
+    if (request.seconds_since_asked != null) {
+      const seconds = Number(request.seconds_since_asked);
+      return Number.isFinite(seconds) ? Math.max(0, seconds) : null;
+    }
+    const asked = Date.parse(request.asked_at);
+    if (!Number.isFinite(asked)) return null;
+    const reference = Date.parse(generatedAt);
+    const end = Number.isFinite(reference) ? reference : Date.now();
+    return Math.max(0, Math.floor((end - asked) / 1000));
+  }
+
+  function requestAgo(request, generatedAt) {
+    return stoppedAgo(requestSeconds(request, generatedAt));
+  }
+
+  function requestOrder(request) {
+    const asked = Date.parse(request.asked_at);
+    return Number.isFinite(asked) ? asked : Number.POSITIVE_INFINITY;
+  }
+
+  function collectRequests(data, projects) {
+    const rows = [];
+    const seen = new Set();
+    const add = (request, project) => {
+      if (!request || typeof request !== "object") return;
+      const row = { ...request, project: request.project || project || "" };
+      const key = row.id ? `id:${row.id}` : `${row.project}\u0000${row.asked_at || ""}\u0000${row.text || ""}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      rows.push(row);
+    };
+    if (Array.isArray(data.requests)) {
+      for (const request of data.requests) add(request, "");
+    }
+    for (const project of projects) {
+      if (!Array.isArray(project.requests)) continue;
+      for (const request of project.requests) add(request, project.name);
+    }
+    return rows.map((request, index) => ({ request, index }))
+      .sort((left, right) => {
+        const order = requestOrder(left.request) - requestOrder(right.request);
+        return order || left.index - right.index;
+      })
+      .map((item) => item.request);
+  }
+
+  function requestCard(request, generatedAt) {
+    const card = element("div", undefined, "now-request");
+    const head = element("div", undefined, "now-request-head");
+    head.append(element("span", "Needs you", "now-request-status"));
+    if (request.asked_by) head.append(element("span", request.asked_by, "now-request-asked-by"));
+    if (request.project) head.append(element("span", request.project, "now-request-project"));
+    head.append(element("span", requestAgo(request, generatedAt), "now-request-age"));
+    card.append(head);
+    card.append(element("p", String(request.text || ""), "now-request-text"));
+    if (request.command) {
+      const commandRow = element("div", undefined, "now-request-command-row");
+      commandRow.append(element("code", request.command, "now-request-command"));
+      const copy = element("button", "Copy command", "now-request-copy");
+      copy.type = "button";
+      copy.setAttribute("aria-label", "Copy command");
+      const feedback = element("span", "", "now-request-copy-feedback");
+      copy.addEventListener("click", async () => {
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error("Clipboard unavailable");
+          await navigator.clipboard.writeText(request.command);
+          feedback.textContent = "Copied.";
+        } catch (_) {
+          feedback.textContent = "Could not copy.";
+        }
+      });
+      commandRow.append(copy, feedback);
+      card.append(commandRow);
+    }
+    return card;
+  }
+
   function attentionRank(task) {
     if (task.stop_label === "Needs you") return 0;
     if (task.stop_label === "Stopped, not picked up") return 1;
@@ -345,6 +423,29 @@
     tile("Recons", recons ? recons.count : null, reconDetail, recons == null);
     tile("Commits", counters.commits, undefined, counters.commits == null);
     fragment.append(counts);
+    const requests = collectRequests(data, projects);
+    if (requests.length) {
+      const requestSection = element("section", undefined, "now-requests");
+      requestSection.setAttribute("aria-label", "Requests from orchestrators");
+      requestSection.append(requestCard(requests[0], data.generated_at));
+      if (requests.length > 1) {
+        const more = element("span", `and ${requests.length - 1} more`, "now-requests-more");
+        const toggle = element("button", "Show all requests", "now-requests-toggle");
+        toggle.type = "button";
+        toggle.setAttribute("aria-expanded", "false");
+        const rest = element("div", undefined, "now-requests-list");
+        rest.hidden = true;
+        for (const request of requests.slice(1)) rest.append(requestCard(request, data.generated_at));
+        toggle.addEventListener("click", () => {
+          const next = toggle.getAttribute("aria-expanded") !== "true";
+          toggle.setAttribute("aria-expanded", String(next));
+          rest.hidden = !next;
+          toggle.textContent = next ? "Show oldest only" : "Show all requests";
+        });
+        requestSection.append(more, toggle, rest);
+      }
+      fragment.append(requestSection);
+    }
     if (attentionTasks.length) {
       const first = orderedAttention(attentionTasks)[0];
       const strip = element("div", undefined, "now-attention-strip");
