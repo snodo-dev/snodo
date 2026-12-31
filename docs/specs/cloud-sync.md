@@ -899,6 +899,19 @@ The shape of `value` depends on `key`:
   left out.
 - `classification`: the checkpoint is updated and no event is written, because
   `task_classified` already carries the flow type, wave and summary.
+- `operator_requests`: a map from request id (`req_...`) to a request from an
+  orchestrator to the person. Each request has `id`, `text` (1 to 500
+  characters), `asked_by` (1 to 120 characters), `asked_at` (ISO 8601
+  timestamp), and optionally `command` (one line of at most 300 characters
+  starting with `snodo `), `plan` and `task` (up to 120 letters, digits, dots,
+  dashes or underscores). Control characters are refused in every string
+  field. It is a further `key` of `session_decision_updated`, sent under
+  `cloud.sync_enabled` like every other decision key: added or changed
+  requests travel in `value`, and an ended request is named in `removed`
+  without its content. The key adds no event type, state, status value,
+  severity or halt type. Receivers that do not know the key ignore it,
+  including those of interface v5, so no new interface version is needed.
+  See [ADR 083](../decisions/083-an-orchestrator-asks-the-person.md).
 - `pending_decisions` and every other key: audited as before, with the added
   or changed entries (or the scalar value) in `value`.
 
