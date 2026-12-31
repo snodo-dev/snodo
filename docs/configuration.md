@@ -677,6 +677,7 @@ support it may ignore it.
 | `llm.validator.fallback` | `[]` | Ordered fallback models for validator and classifier calls. |
 | `llm.validator.max_tokens` | `1500` | Validator completion token budget; minimum 1. |
 | `llm.validator.max_tool_turns` | `6` | Validator read-tool turn limit (1–200). |
+| `llm.validator.timeout_seconds` | `300` | Time limit in seconds for one validator model call; must be a positive number. When a call reaches the limit the next fallback model is asked at once; a model with no other model to ask may take twice as long, and the timed-out call is not repeated. The limit applies per call, so a check with many tool turns can take longer in total. |
 | `llm.validator.reasoning_effort` | unset | Optional reasoning effort (`low`, `medium`, or `high`); passed to the provider only when set, and providers that do not support it may ignore it. Set it with `snodo config set llm.validator.reasoning_effort low`; clear it with `snodo config set llm.validator.reasoning_effort ""`. |
 | `llm.validator_llm.model` | unset | Legacy-compatible validator role model; falls back to `model`. |
 | `llm.classifier.model` | unset | Classifier model; falls back to `model`. |
@@ -701,6 +702,16 @@ uses the same fallback list. Each switch writes one line to the job log. If ever
 model returns no text, or no model is configured, the validator reports a named
 fault saying the model returned no text, with the model and finish reason, and
 the run halts as `validator_error`, as before.
+
+Each validator model call is also bounded by `llm.validator.timeout_seconds`
+(default `300`). A call that reaches this limit ends there and the next model
+in the fallback list is asked at once; the timed-out call is not retried on the
+same model. When there is no other model to ask, the call may take up to twice
+as long (twice `timeout_seconds`), and it is not repeated after that. The limit
+is for one model call, so a check with many tool turns can take longer in all.
+If no model answers, the check ends with the operational error for a model that
+cannot be reached, and its message says how long it waited. Other provider
+faults, such as a `503` response, are still retried as before.
 
 Set the list with one command:
 

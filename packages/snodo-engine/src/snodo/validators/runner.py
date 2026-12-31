@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from snodo.compiler.models import Protocol, Validator
 from snodo.core.interfaces import Task, ValidatorResult
-from snodo.infrastructure.config import DEFAULT_MODEL
+from snodo.infrastructure.config import DEFAULT_MODEL, _VALIDATOR_TIMEOUT_SECONDS_DEFAULT
 from snodo.infrastructure.completion_headers import wrap_completion_fn_with_headers
 from snodo.validators.change import build_change_context
 from snodo.validators.context import ValidatorBase, ValidatorContext
@@ -101,10 +101,8 @@ def _is_command_only_validator(v: Any, reg: Any) -> bool:
     if vtype == "quality":
         return True
     cls = reg.lookup(vtype) if reg is not None else None
-    return (
-        vtype != "protocol" and isinstance(cls, type)
-        and issubclass(cls, ValidatorBase) and _is_command_only_check(v, cls)
-    )
+    return (vtype != "protocol" and isinstance(cls, type)
+            and issubclass(cls, ValidatorBase) and _is_command_only_check(v, cls))
 
 
 def _without_model(result: Any) -> Any:
@@ -386,12 +384,13 @@ def dispatch_validator(
     return result
 
 
-def _evaluate_validator(
-    v: Validator, context: ValidatorContext, reg: Any
-) -> ValidatorResult:
+def _evaluate_validator(v: Validator, context: ValidatorContext, reg: Any) -> ValidatorResult:
     """Evaluate a judge and allow one bounded retry for operational LLM errors."""
     result = _evaluate_validator_once(v, context, reg)
     if v.validator_type in LLM_JUDGE_TYPES:
+        reason = str(getattr(result, "justification", ""))
+        if (getattr(result, "error", False) and ("(TimeoutError):" in reason or "(Timeout):" in reason or "validator call timed out after" in reason.lower())):
+            return result
         return retry_once(
             result, lambda: _evaluate_validator_once(v, context, reg),
             v.validator_id, getattr(context, "progress_callback", None),
@@ -399,9 +398,7 @@ def _evaluate_validator(
     return result
 
 
-def _evaluate_validator_once(
-    v: Validator, context: ValidatorContext, reg: Any
-) -> ValidatorResult:
+def _evaluate_validator_once(v: Validator, context: ValidatorContext, reg: Any) -> ValidatorResult:
     """Evaluate *v* with no cache in the way (the judge itself)."""
     always_register = {"quality", "protocol"}
     cls = reg.lookup(v.validator_type) if (
@@ -411,6 +408,7 @@ def _evaluate_validator_once(
         try:
             instance = cls(validator_spec=v)
             configure_validator_fallback(instance, v, context)
+            instance._timeout_seconds = float(getattr(context, "timeout_seconds", _VALIDATOR_TIMEOUT_SECONDS_DEFAULT))
             result = instance.evaluate(context)
         except Exception as e:  # noqa: BLE001 — validator isolation boundary
             # Isolation must not destroy the cause: the halt will say
@@ -616,6 +614,7 @@ def run_validators(
         verdict_cache=verdict_cache,
         wave_specs=list(wave_specs) if wave_specs is not None else None,
     )
+    context.timeout_seconds = getattr(_vcfg, "timeout_seconds", None) or _VALIDATOR_TIMEOUT_SECONDS_DEFAULT
 
     # Build each fallback independently so provider binding and task headers
     # use the model actually requested, including for per-validator overrides.

@@ -13,7 +13,7 @@ import sys
 import warnings
 from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, field_validator
 
 from snodo.paths import resolve_home
 from snodo.config import ProviderConfig, DEFAULT_PROVIDER_CATALOG, DEFAULT_MODEL  # noqa: F401
@@ -38,6 +38,7 @@ _CODER_SILENCE_TIMEOUT_SECONDS_DEFAULT = 600
 _CODER_CONCURRENCY_DEFAULT = 1
 _VALIDATOR_MAX_TOKENS_DEFAULT = 1500
 _VALIDATOR_MAX_TOOL_TURNS_DEFAULT = 6
+_VALIDATOR_TIMEOUT_SECONDS_DEFAULT = 300
 ReasoningEffort = Literal["low", "medium", "high"]
 _RECON_MAX_TOKENS_DEFAULT = 16000
 _RECON_MAX_TOOL_TURNS_DEFAULT = 40
@@ -104,9 +105,16 @@ class ValidatorConfig(ModelCandidateAccessors, BaseModel):
 
     max_tokens: int = Field(default=_VALIDATOR_MAX_TOKENS_DEFAULT, ge=1)
     max_tool_turns: int = Field(default=_VALIDATOR_MAX_TOOL_TURNS_DEFAULT, ge=1, le=200)
+    timeout_seconds: float = Field(
+        default=_VALIDATOR_TIMEOUT_SECONDS_DEFAULT,
+        gt=0,
+        allow_inf_nan=False,
+        description="Time limit in seconds for one validator model call.",
+    )
     reasoning_effort: Optional[ReasoningEffort] = Field(
         default=None, description="Optional provider reasoning effort (low, medium, high)."
     )
+
     model: Optional[str] = Field(default=None, description="Validator LLM model. None = use default_model.")
     models: list[
         Annotated[str, StringConstraints(min_length=1)] | ValidatorModelCandidate
@@ -118,6 +126,13 @@ class ValidatorConfig(ModelCandidateAccessors, BaseModel):
         default_factory=list,
         description="Ordered validator model fallbacks.",
     )
+
+    @field_validator("timeout_seconds", mode="before")
+    @classmethod
+    def _timeout_must_be_positive_number(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("timeout_seconds must be a positive number")
+        return value
 
 
 
