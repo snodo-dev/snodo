@@ -48,6 +48,16 @@
     }
   }
 
+  function allProjectsChosen() {
+    const choice = projectChoice();
+    if (!choice || typeof choice.isAll !== "function") return false;
+    try {
+      return Boolean(choice.isAll());
+    } catch (_) {
+      return false;
+    }
+  }
+
   function resetProjectState(project) {
     state.project = project;
     state.loaded = false;
@@ -69,13 +79,16 @@
   function handleProjectChange(next) {
     if (revertingProject) return;
     const value = typeof next === "string" ? next : "";
-    if (!value || !state.project || value === state.project) return;
+    const allChosen = value === "" && allProjectsChosen();
+    if (!allChosen && !value) return;
+    if (value === state.project) return;
     const choice = projectChoice();
     if (hasUnsavedChanges()) {
       let leave = false;
+      const target = value || "All projects";
       try {
         leave = typeof window.confirm === "function"
-          ? window.confirm(`This protocol has unsaved changes. Leave them and switch to ${value}?`)
+          ? window.confirm(`This protocol has unsaved changes. Leave them and switch to ${target}?`)
           : false;
       } catch (_) {
         leave = false;
@@ -490,10 +503,78 @@
     renderers.forEach((renderer) => renderer(state));
   }
 
+  function projectValue(project, list) {
+    const name = typeof project.name === "string" ? project.name : "";
+    const path = typeof project.path === "string" ? project.path : "";
+    if (!name) return path;
+    const duplicate = list.some((other) => other !== project && other && other.name === name);
+    return duplicate ? path : name;
+  }
+
+  async function loadProjects() {
+    if (state.projects.length) return state.projects;
+    const choice = projectChoice();
+    if (choice && typeof choice.load === "function") {
+      try {
+        const loaded = await choice.load();
+        const list = Array.isArray(loaded) ? loaded : (loaded && Array.isArray(loaded.projects) ? loaded.projects : []);
+        if (list.length) {
+          state.projects = list;
+          return state.projects;
+        }
+      } catch (_) {
+        // Fall back to the projects endpoint when the choice cannot load them.
+      }
+    }
+    const response = await fetch("/api/projects");
+    if (!response.ok) {
+      state.projects = [];
+      return state.projects;
+    }
+    const data = await response.json();
+    state.projects = Array.isArray(data) ? data : (data.projects || []);
+    return state.projects;
+  }
+
+  function renderAllProjects(container) {
+    const list = Array.isArray(state.projects) ? state.projects : [];
+    const fragment = document.createDocumentFragment();
+    fragment.append(el("p", "Choose a project to see its protocol.", "view-message protocol-choose"));
+    const buttons = el("div", undefined, "protocol-projects");
+    for (const project of list) {
+      if (!project || typeof project !== "object") continue;
+      const value = projectValue(project, list);
+      if (!value) continue;
+      const label = (typeof project.name === "string" && project.name) || (typeof project.path === "string" && project.path) || value;
+      const button = el("button", label, "btn");
+      button.type = "button";
+      button.addEventListener("click", () => {
+        const choice = projectChoice();
+        if (!choice || typeof choice.choose !== "function") return;
+        try {
+          choice.choose(value);
+        } catch (_) {
+          // Keep the message when the choice cannot change.
+        }
+      });
+      buttons.append(button);
+    }
+    fragment.append(buttons);
+    container.replaceChildren(fragment);
+  }
+
   async function renderView(container, preferredProject) {
     state.container = container;
     bindProjectChoice();
     try {
+      if (allProjectsChosen() && !preferredProject) {
+        resetProjectState("");
+        await loadProjects();
+        if (allProjectsChosen()) {
+          renderAllProjects(container);
+          return;
+        }
+      }
       const chosen = chosenProject();
       if (!state.projects.length && !chosen && !preferredProject) {
         const projectsResponse = await fetch("/api/projects");

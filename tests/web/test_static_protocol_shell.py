@@ -211,6 +211,123 @@ const api = window.snodoProtocol;
     assert result.stdout == ""
 
 
+def test_protocol_page_with_all_projects_asks_for_one_and_sends_no_protocol_request() -> None:
+    node = shutil.which("node")
+    assert node is not None, "Node.js is required to exercise the protocol page"
+    source = (STATIC / "protocol.js").read_text(encoding="utf-8")
+    harness = r"""
+const assert = require('node:assert/strict');
+class Element {
+  constructor(tag) { this.tagName = tag; this.children = []; this.className = ""; this.textContent = ""; this.attrs = {}; this.listeners = {}; this.type = ""; }
+  append(...nodes) { this.children.push(...nodes); }
+  replaceChildren(...nodes) { this.children = nodes; }
+  setAttribute(name, value) { this.attrs[name] = value; }
+  addEventListener(name, fn) { this.listeners[name] = (this.listeners[name] || []).concat(fn); }
+  querySelector() { return null; }
+  click() { (this.listeners.click || []).forEach((fn) => fn()); }
+}
+function flatten(node) { return [node, ...((node && node.children) || []).flatMap(flatten)]; }
+const projects = [{ name: 'alpha' }, { name: 'beta' }, { name: 'gamma' }];
+let selected = '';
+const listeners = [];
+const choice = {
+  isAll: () => selected === '' && projects.length > 1,
+  chosen: () => selected,
+  choose(value) {
+    if (value !== '' && !projects.some((project) => project.name === value)) return;
+    if (value === selected) return;
+    selected = value;
+    listeners.slice().forEach((fn) => fn(selected));
+  },
+  load: async () => projects,
+  onChange(fn) { listeners.push(fn); },
+  query: () => (selected ? `project=${encodeURIComponent(selected)}` : ''),
+};
+const flush = async () => { for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
+const confirmations = [];
+global.window = { snodoProject: choice, confirm: (message) => { confirmations.push(message); return false; } };
+global.document = {
+  createElement: (tag) => new Element(tag),
+  createDocumentFragment: () => new Element('fragment'),
+  createTextNode: (text) => ({ textContent: text }),
+};
+const dataFor = (project) => ({
+  etag: `etag-${project}`, page_token: `token-${project}`,
+  protocol: { name: project === 'alpha' ? 'Alpha' : 'Beta', version: '1.0' },
+  validators: [{ id: 'gate', type: 'quality', phase: 'post_execute', severity_cap: 'none', tools: [], criteria: ['one'] }],
+  execution: { max_retries: 3, branch_ttl_days: 7, max_recovery_depth: 3, max_total_fix_attempts: 10, branch_prefix: 'task', base_branch: null, parallel_runs: 1, non_blocking: false },
+  rules: [],
+});
+const urls = [];
+global.fetch = async (url) => {
+  urls.push(String(url));
+  const parsed = new URL('http://local' + url);
+  if (parsed.pathname === '/api/protocol/proposal') return { ok: true, json: async () => null };
+  if (parsed.pathname === '/api/protocol') {
+    const project = parsed.searchParams.get('project');
+    assert.ok(project, 'a protocol request must name its project');
+    return { ok: true, json: async () => dataFor(project) };
+  }
+  return { ok: false, json: async () => ({}) };
+};
+eval(process.argv[1]);
+const api = window.snodoProtocol;
+(async () => {
+  const root = new Element('main');
+  await window.snodoViews.protocol(root);
+  await flush();
+  assert.equal(api.state.project, '');
+  assert.equal(api.state.data, null);
+  assert.equal(api.state.original, null);
+  assert.deepEqual(urls, []);
+  let nodes = flatten(root);
+  assert.ok(nodes.some((node) => node.textContent === 'Choose a project to see its protocol.'));
+  let buttons = nodes.filter((node) => node.tagName === 'button');
+  assert.deepEqual(buttons.map((button) => button.textContent), ['alpha', 'beta', 'gamma']);
+
+  buttons.find((button) => button.textContent === 'beta').click();
+  await flush();
+  assert.equal(choice.chosen(), 'beta');
+  assert.equal(api.state.project, 'beta');
+  assert.equal(api.state.data.protocol.name, 'Beta');
+  assert.ok(urls.includes('/api/protocol?project=beta'));
+
+  api.state.validators[0].criteria[0] = 'changed';
+  api.notify();
+  assert.equal(api.changes().length, 1);
+  choice.choose('');
+  await flush();
+  assert.equal(confirmations.length, 1);
+  assert.ok(confirmations[0].includes('unsaved'));
+  assert.equal(choice.chosen(), 'beta');
+  assert.equal(api.state.project, 'beta');
+  assert.equal(api.state.data.protocol.name, 'Beta');
+  assert.equal(api.changes().length, 1);
+
+  const askedBefore = urls.length;
+  window.confirm = (message) => { confirmations.push(message); return true; };
+  choice.choose('');
+  await flush();
+  assert.equal(api.state.project, '');
+  assert.equal(api.state.data, null);
+  assert.equal(api.state.original, null);
+  assert.deepEqual(api.changes(), []);
+  nodes = flatten(root);
+  assert.ok(nodes.some((node) => node.textContent === 'Choose a project to see its protocol.'));
+  buttons = nodes.filter((node) => node.tagName === 'button');
+  assert.deepEqual(buttons.map((button) => button.textContent), ['alpha', 'beta', 'gamma']);
+  assert.ok(!urls.slice(askedBefore).some((url) => new URL('http://local' + url).pathname.startsWith('/api/protocol')));
+  assert.ok(!urls.some((url) => {
+    const parsed = new URL('http://local' + url);
+    return parsed.pathname.startsWith('/api/protocol') && !parsed.searchParams.get('project');
+  }));
+})().catch((error) => { console.error(error); process.exitCode = 1; });
+"""
+    result = subprocess.run([node, "-e", harness, source], check=False, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+
+
 def test_protocol_page_without_the_choice_uses_the_first_project() -> None:
     node = shutil.which("node")
     assert node is not None, "Node.js is required to exercise the protocol page"

@@ -30,16 +30,18 @@ def test_plans_view_shows_delivery_labels_and_handles_fetch_failure() -> None:
     assert "The plans dashboard could not be reached." in source
 
 
-def test_plans_view_has_no_project_filter_or_project_column() -> None:
+def test_plans_view_shows_project_column_only_with_all_projects_and_keeps_no_filter() -> None:
     source = SCRIPT.read_text(encoding="utf-8")
 
     assert "plans-filter" not in source
     assert "plans-filter-select" not in source
-    assert "plans-project" not in source
+    assert "isAll" in source
+    assert "plans-project" in source
+    assert '["Plan", "Project", "Tasks", "Progress", "Delivery", "Updated"]' in source
     assert '["Plan", "Tasks", "Progress", "Delivery", "Updated"]' in source
 
 
-def test_plans_view_requests_the_chosen_project_and_shows_empty_sentence() -> None:
+def test_plans_view_lists_all_projects_with_project_column_and_links_each_to_its_project() -> None:
     node = shutil.which("node")
     if not node:
         pytest.skip("Node is not installed")
@@ -53,9 +55,14 @@ class Node {
   querySelector() { return null; }
   remove() {}
 }
+let allMode = false;
 global.window = {
   snodoViews: {},
-  snodoProject: { query: () => "project=alpha" },
+  snodoProject: {
+    isAll: () => allMode,
+    chosen: () => (allMode ? "" : "alpha"),
+    query: () => (allMode ? "" : "project=alpha"),
+  },
 };
 global.document = {
   createElement: tag => new Node(tag),
@@ -76,14 +83,38 @@ const all = item => [item, ...((item && item.children) || []).flatMap(all)];
   const container = new Node("main");
   await window.snodoViews.plans(container);
   assert.deepEqual(urls, ["/api/plans?project=alpha"]);
-  const nodes = all(container);
-  const headings = nodes.filter(n => n.tag === "th").map(n => n.textContent);
+  let nodes = all(container);
+  let headings = nodes.filter(n => n.tag === "th").map(n => n.textContent);
   assert.deepEqual(headings, ["Plan", "Tasks", "Progress", "Delivery", "Updated"]);
   assert.ok(!nodes.some(n => String(n.className).includes("plans-filter")));
   assert.ok(!nodes.some(n => String(n.className).includes("plans-project")));
-  const link = nodes.find(n => n.tag === "a");
+  let link = nodes.find(n => n.tag === "a");
   assert.equal(link.href, "#/plan?project=alpha&plan=Plan%20A");
 
+  allMode = true;
+  payload = [
+    {project: "shop", name: "Plan A", intent: "Do A", tasks_total: 2, tasks_completed: 1, running: false, delivery: "in_main", updated_at: null},
+    {project: "shop", name: "Plan B", intent: "Do B", tasks_total: 0, tasks_completed: 0, running: true, delivery: null, updated_at: null},
+    {project: "beta", name: "Plan C", intent: "Do C", tasks_total: 1, tasks_completed: 0, running: false, delivery: null, updated_at: null},
+  ];
+  await window.snodoViews.plans(container);
+  assert.equal(urls.at(-1), "/api/plans");
+  nodes = all(container);
+  headings = nodes.filter(n => n.tag === "th").map(n => n.textContent);
+  assert.deepEqual(headings, ["Plan", "Project", "Tasks", "Progress", "Delivery", "Updated"]);
+  assert.deepEqual(
+    nodes.filter(n => String(n.className).includes("plans-project")).map(n => n.textContent),
+    ["shop", "shop", "beta"],
+  );
+  const links = nodes.filter(n => n.tag === "a");
+  assert.deepEqual(links.map(n => n.textContent), ["Plan A", "Plan B", "Plan C"]);
+  assert.deepEqual(links.map(n => n.href), [
+    "#/plan?project=shop&plan=Plan%20A",
+    "#/plan?project=shop&plan=Plan%20B",
+    "#/plan?project=beta&plan=Plan%20C",
+  ]);
+
+  allMode = false;
   payload = [];
   await window.snodoViews.plans(container);
   const empty = all(container).filter(n => n.tag === "p");
