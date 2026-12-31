@@ -68,3 +68,45 @@ def test_mail_fallback_and_worker_thread(tmp_path, monkeypatch):
     assert response.status_code == 200
     assert response.json() == {"notice": NOTICE, "orchestrators": [], "threads": []}
     assert worker_thread and loop_thread and worker_thread[0] != loop_thread[0]
+def test_mail_project_filter_keeps_involved_threads_and_their_messages(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    monkeypatch.setenv("SNODO_HOME", str(home))
+    alpha, beta = tmp_path / "alpha", tmp_path / "beta"
+    gamma, delta = tmp_path / "gamma", tmp_path / "delta"
+    alice = register_orchestrator(alpha, "Alice")
+    bob = register_orchestrator(beta, "Bob")
+    carol = register_orchestrator(gamma, "Carol")
+    dave = register_orchestrator(delta, "Dave")
+    first = send_message(beta, "from alpha", sender=alice)
+    reply = send_message(alpha, "from beta", sender=bob, context_id=first["contextId"],
+                         in_reply_to=first["messageId"])
+    unrelated = send_message(delta, "elsewhere", sender=carol)
+    send_message(gamma, "elsewhere reply", sender=dave,
+                 context_id=unrelated["contextId"], in_reply_to=unrelated["messageId"])
+    projects = [
+        Project("alpha", alpha), Project("beta", beta),
+        Project("gamma", gamma), Project("delta", delta),
+    ]
+    client = TestClient(create_app(projects), base_url="http://localhost")
+
+    chosen = client.get("/api/mail", params={"project": "alpha"})
+    assert chosen.status_code == 200
+    data = chosen.json()
+    assert [thread["context_id"] for thread in data["threads"]] == [first["contextId"]]
+    assert {m["message_id"] for m in data["threads"][0]["messages"]} == {
+        first["messageId"], reply["messageId"],
+    }
+    assert {item["name"] for item in data["orchestrators"]} == {"Alice", "Bob"}
+
+    everything = client.get("/api/mail")
+    assert everything.status_code == 200
+    assert {thread["context_id"] for thread in everything.json()["threads"]} == {
+        first["contextId"], unrelated["contextId"],
+    }
+    assert {item["name"] for item in everything.json()["orchestrators"]} == {
+        "Alice", "Bob", "Carol", "Dave",
+    }
+
+    unknown = client.get("/api/mail", params={"project": "missing"})
+    assert unknown.status_code == 404
+    assert unknown.json()["error"]

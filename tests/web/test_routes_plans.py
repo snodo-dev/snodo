@@ -114,3 +114,29 @@ def test_handler_collects_in_worker_thread(monkeypatch) -> None:
     assert response.status_code == 200
     assert response.json() == [{"unchanged": True}]
     assert collection_thread != loop_thread
+def test_project_query_returns_only_the_chosen_projects_plans(tmp_path: Path) -> None:
+    from snodo.web.app import create_app
+    from snodo.web.projects import Project
+
+    alpha = tmp_path / "alpha"
+    alpha.mkdir()
+    _plan(alpha, "alpha-plan", None, {"a": "completed"})
+    beta = tmp_path / "beta"
+    beta.mkdir()
+    _plan(beta, "beta-plan", None, {"b": "completed"})
+    app = create_app([Project("alpha", alpha), Project("beta", beta)])
+    client = TestClient(app, base_url="http://localhost")
+
+    chosen = client.get("/api/plans", params={"project": "alpha"})
+    assert chosen.status_code == 200
+    assert [(row["project"], row["name"]) for row in chosen.json()] == [("alpha", "alpha-plan")]
+
+    everything = client.get("/api/plans")
+    assert everything.status_code == 200
+    assert {(row["project"], row["name"]) for row in everything.json()} == {
+        ("alpha", "alpha-plan"), ("beta", "beta-plan"),
+    }
+
+    unknown = client.get("/api/plans", params={"project": "missing"})
+    assert unknown.status_code == 404
+    assert unknown.json()["error"]

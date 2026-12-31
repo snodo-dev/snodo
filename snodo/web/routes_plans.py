@@ -6,10 +6,12 @@ from datetime import datetime, timezone
 from typing import Any, Iterable
 
 from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from snodo.dashboard.providers import DashboardDataProvider
 from snodo.web.delivery import plans_delivery
+from snodo.web.project_choice import chosen_projects
 
 
 def build_plans(projects: Iterable[Any]) -> list[dict[str, Any]]:
@@ -57,7 +59,10 @@ def build_plans(projects: Iterable[Any]) -> list[dict[str, Any]]:
     return [row for _, row in rows]
 
 
-async def handler(request: Any) -> JSONResponse:
+async def handler(request: Request) -> JSONResponse:
     """GET endpoint returning plans as JSON."""
-    result = await run_in_threadpool(build_plans, request.app.state.projects)
+    projects = chosen_projects(request)
+    if projects is None:
+        return JSONResponse({"error": "Unknown project."}, status_code=404)
+    result = await run_in_threadpool(build_plans, projects)
     return JSONResponse(result)

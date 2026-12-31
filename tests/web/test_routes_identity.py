@@ -1,4 +1,6 @@
 
+from pathlib import Path
+
 import pytest
 from starlette.testclient import TestClient
 
@@ -60,3 +62,30 @@ def test_identity_route_does_not_modify_snodo_directory(monkeypatch, tmp_path):
     after = sorted((path.relative_to(state), path.read_bytes() if path.is_file() else None)
                    for path in state.rglob("*"))
     assert after == before
+def test_identity_project_query_selects_one_project(monkeypatch, tmp_path):
+    alpha_path = tmp_path / "alpha"
+    beta_path = tmp_path / "beta"
+    alpha_path.mkdir()
+    beta_path.mkdir()
+
+    def resolve(path):
+        if Path(path) == beta_path:
+            return ("github.com/snodo-dev/beta", "remote")
+        return ("github.com/snodo-dev/alpha", "remote")
+
+    monkeypatch.setattr(routes_identity.project, "resolve_project_id", resolve)
+    app = create_app([Project("alpha", alpha_path), Project("beta", beta_path)])
+    client = TestClient(app, base_url="http://localhost")
+
+    chosen = client.get("/api/identity", params={"project": "beta"})
+    assert chosen.status_code == 200
+    assert chosen.json()["name"] == "beta"
+    assert chosen.json()["project_id"] == "github.com/snodo-dev/beta"
+
+    everything = client.get("/api/identity")
+    assert everything.status_code == 200
+    assert everything.json()["name"] == "alpha"
+
+    unknown = client.get("/api/identity", params={"project": "missing"})
+    assert unknown.status_code == 404
+    assert unknown.json()["error"]
