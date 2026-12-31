@@ -53,7 +53,8 @@ found it. When no answer could be read, it says so. When some answers could be
 read and none of them found anything, it says there are no findings from those
 models. A model that could not answer gets one short sentence in plain words.
 The review says that it is advice and does not block. The footer shows how long
-the models took and the tokens they used.
+the models took and the tokens they used. Each model has at most 12 steps, and
+the number of tokens stands at the end of the report.
 
 A review reads the diff and the files the models open, and sends them to the
 model provider you chose. Nothing is sent to snodo, and no snodo account is

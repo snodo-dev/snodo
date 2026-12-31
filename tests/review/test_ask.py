@@ -57,7 +57,7 @@ def test_three_models_answer_side_by_side_with_findings_time_and_tokens(tmp_path
         assert models and len(models) == 1
         assert project_root == str(tmp_path)
         assert "Review this change" in query
-        assert max_turns == 5
+        assert max_turns == 12
         assert max_tokens == 500
         barrier.wait()
         with lock:
@@ -284,3 +284,98 @@ def test_answer_that_cannot_be_read_keeps_its_text(tmp_path: Path):
     assert answer.readable is False
     assert answer.unreadable_text == broken
     assert answer.findings == []
+
+def test_review_step_limit_stays_twelve_for_recon_settings_of_40_and_5(tmp_path: Path):
+    for configured in (40, 5):
+        seen: list[int] = []
+
+        def fake(project_root, models, query, paths, agent_label, max_turns, max_tokens):
+            seen.append(max_turns)
+            return _answer(_finding_json())
+
+        ask_models(
+            "Review this change.",
+            root=tmp_path,
+            models=["m"],
+            call=fake,
+            config=_config(max_tool_turns=configured),
+        )
+
+        assert seen == [12]
+
+
+def test_model_that_wants_to_read_on_at_the_limit_gives_its_answer(
+    tmp_path: Path, monkeypatch
+):
+    from unittest.mock import patch
+
+    from snodo.config import ConfigManager
+
+    monkeypatch.setattr(
+        ConfigManager, "resolve_litellm_model", staticmethod(lambda model: model)
+    )
+    monkeypatch.setattr(
+        ConfigManager, "resolve_api_base", staticmethod(lambda model: None)
+    )
+    monkeypatch.setattr(
+        ConfigManager,
+        "resolve_extra_headers",
+        staticmethod(lambda model, task_id=None: None),
+    )
+    monkeypatch.setattr(ConfigManager, "get_key_for_model", lambda self, model: None)
+
+    answer_json = _finding_json(file="snodo/a.py", line=7)
+
+    def reading(index: int):
+        tool_call = SimpleNamespace(
+            id=f"call_{index}",
+            function=SimpleNamespace(
+                name="read_file",
+                arguments=json.dumps({"path": f"file_{index}.py"}),
+            ),
+        )
+        message = SimpleNamespace(content="", tool_calls=[tool_call])
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=message, finish_reason="tool_calls")]
+        )
+
+    def final_answer():
+        tool_call = SimpleNamespace(
+            id="submit",
+            function=SimpleNamespace(
+                name="submit_answer",
+                arguments=json.dumps({"answer": answer_json}),
+            ),
+        )
+        message = SimpleNamespace(content="", tool_calls=[tool_call])
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=message, finish_reason="tool_calls")]
+        )
+
+    responses = [reading(index) for index in range(12)] + [final_answer()]
+    calls: list[dict] = []
+
+    def completion(**kwargs):
+        calls.append(kwargs)
+        return responses[len(calls) - 1]
+
+    with patch(
+        "snodo.recon._execute_recon_read",
+        side_effect=lambda name, args, workspace: "1: x = 1",
+    ), patch("litellm.completion", side_effect=completion):
+        result = ask_models(
+            "Review this change.",
+            root=tmp_path,
+            models=["m"],
+            config=_config(max_tool_turns=40),
+        )
+
+    assert len(calls) == 13
+    final_call = calls[-1]
+    assert final_call["tools"][0]["function"]["name"] == "submit_answer"
+    assert final_call["tool_choice"]["function"]["name"] == "submit_answer"
+    answer = result.by_model("m")
+    assert answer is not None
+    assert answer.error is None
+    assert answer.readable
+    assert answer.findings[0].file == "snodo/a.py"

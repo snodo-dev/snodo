@@ -368,7 +368,8 @@ it also follows the wave's `CI`, `NO_COLOR` and `TERM=dumb` switches); the
 report and `--json` output stay the same. The report is printed at the end;
 `--output FILE` also writes the Markdown to a file and `--json` prints the
 report data with schema `snodo.review.v1` (fields are listed in the
-[machine interface](machine-interface.md#snodo-review-json)).
+[machine interface](machine-interface.md#snodo-review-json)). Each model has at
+most 12 steps, and the number of tokens stands at the end of the report.
 
 A review needs no `.snodo` folder and leaves the repository as it was: it reads
 the change, sends it to the chosen models, and writes no state, audit event or

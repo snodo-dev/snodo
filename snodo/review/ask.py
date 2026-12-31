@@ -22,9 +22,10 @@ from threading import Thread
 from typing import Any, Callable, Mapping, Sequence
 
 from snodo.review.findings import Answer, Finding, parse_answer
-from snodo.review.question import Question
+from snodo.review.question import REVIEW_MAX_STEPS, Question
 
 MAX_REVIEW_MODELS = 3
+REVIEW_MAX_TOOL_TURNS = REVIEW_MAX_STEPS
 DEFAULT_AGENT_LABEL = "review"
 REDACTED = "[redacted]"
 
@@ -544,7 +545,7 @@ def ask_models(
         effective_config = {}
     chosen = choose_models(models, config=effective_config)
     settings = _resolve_settings(effective_config)
-    turns = int(settings["max_tool_turns"] if max_turns is None else max_turns)
+    turns = REVIEW_MAX_TOOL_TURNS if max_turns is None else max_turns
     tokens = int(settings["max_tokens"] if max_tokens is None else max_tokens)
     deadline = float(
         settings["deadline_seconds"] if deadline_seconds is None else deadline_seconds
