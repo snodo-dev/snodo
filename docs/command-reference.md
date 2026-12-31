@@ -354,10 +354,20 @@ it compares the current branch (HEAD) with the repository's default branch;
 default branch with that ref, both name two refs, and `--pr` reads a pull
 request through the code-host provider. Repeat `--model <provider/model>` to
 choose the models, as for `snodo recon`; without it, the first three configured recon
-models are used. While the models work, the terminal shows which of them are
-still busy. The report is printed at the end; `--output FILE` also writes the
-Markdown to a file and `--json` prints the report data with schema
-`snodo.review.v1` (fields are listed in the
+models are used. While the models work, a terminal shows one line above them
+with how many models are asked and the latest clock time the wait can end,
+from `llm.recon.deadline_seconds`, then one line for each model renewed in
+place: its name, elapsed time, step number and the last file or tool, for
+example `m5/mistral5-nano  3 min 20 s  step 6  reading quality.py`. A model
+that has ended shows `done` or `no answer` with its time. The lines fit the
+terminal's height and width, file names appear on the screen only, and nothing
+is stored or sent. Without a terminal, for example in an automatic run, one
+plain line is printed when each model starts and one when it ends. This
+progress goes to stderr (it is off when `SNODO_NO_SPINNER=1`, and on a terminal
+it also follows the wave's `CI`, `NO_COLOR` and `TERM=dumb` switches); the
+report and `--json` output stay the same. The report is printed at the end;
+`--output FILE` also writes the Markdown to a file and `--json` prints the
+report data with schema `snodo.review.v1` (fields are listed in the
 [machine interface](machine-interface.md#snodo-review-json)).
 
 A review needs no `.snodo` folder and leaves the repository as it was: it reads

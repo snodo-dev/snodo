@@ -201,10 +201,16 @@ def call_agent_chain(
     agent_label: str,
     max_turns: int,
     max_tokens: int,
+    observer=None,
 ):
-    """Call the recon read-only agent path."""
+    """Call the recon read-only agent path, forwarding an optional observer."""
     from snodo.recon import call_agent_chain as recon_call_agent_chain
 
+    if observer is not None:
+        return recon_call_agent_chain(
+            project_root, models, query, paths, agent_label, max_turns, max_tokens,
+            observer=observer,
+        )
     return recon_call_agent_chain(
         project_root, models, query, paths, agent_label, max_turns, max_tokens
     )
