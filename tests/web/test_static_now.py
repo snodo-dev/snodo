@@ -8,7 +8,9 @@ def test_now_view_registers_and_fetches_api() -> None:
     source = SCRIPT.read_text(encoding="utf-8")
 
     assert "window.snodoViews.now" in source
-    assert 'fetch("/api/now")' in source
+    assert '"/api/now"' in source
+    assert "window.snodoProject" in source
+    assert "fetch(url)" in source
 
 
 def test_now_view_uses_safe_dom_apis() -> None:
@@ -31,10 +33,11 @@ def test_now_view_has_sections_and_fetch_error_handling() -> None:
 def test_now_view_uses_window_counters_and_freshness_controls() -> None:
     source = SCRIPT.read_text(encoding="utf-8")
 
-    for field in ("counters", "window_hours", "generated_at", "projects_active", "by_status"):
+    for field in ("counters", "window_hours", "generated_at", "by_status"):
         assert field in source
-    for label in ("Active projects", "Plans / Queues", "Waves", "Tasks", "Recons", "Reviews", "Commits"):
+    for label in ("Plans / Queues", "Waves", "Tasks", "Recons", "Reviews", "Commits"):
         assert f'"{label}"' in source
+    assert '"Active projects"' not in source
     assert '"—"' in source
     assert '"Refetch"' in source
     assert '"Last 24 hours"' in source
@@ -195,6 +198,7 @@ def test_now_fleet_and_plan_rows_render_summary_segments_chip_and_age() -> None:
 
     assert '"now-projects now-fleet"' in source
     assert '"now-project-name"' in source
+    assert '"now-project-status"' in source
     assert '"now-project-summary"' in source
     assert '"now-project-age"' in source
     assert '"now-plan-name"' in source
@@ -266,7 +270,7 @@ def test_now_manual_refetch_has_busy_failure_and_duplicate_request_guards() -> N
     assert 'window.snodoViews.now(refetch.closest("[data-now-root]"), true)' in source
     assert 'Refresh failed; showing earlier data.' in source
     assert 'container.classList.add("now-refreshing")' in source
-    assert 'fetch("/api/now")' in source
+    assert "fetch(url)" in source
 
 
 def test_now_background_refresh_does_not_enter_manual_busy_state() -> None:
@@ -288,7 +292,7 @@ def test_now_refetch_keeps_previous_view_until_successful_response() -> None:
     success_path = request[request.index("const response = await fetch"):request.index("} catch (_)")]
     failure_path = request[request.index("} catch (_)"):request.index("} finally {")]
 
-    assert 'await fetch("/api/now")' in success_path
+    assert 'await fetch(url)' in success_path
     assert "container.replaceChildren(content)" in success_path
     assert "container.replaceChildren" not in failure_path
     assert 'message.textContent = "Refresh failed; showing earlier data."' in failure_path
