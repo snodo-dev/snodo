@@ -48,14 +48,17 @@ def test_empty_project():
 
 def test_waiting_and_recent_outcomes_use_recorded_values():
     result = build_run_snapshot({
-        "attention": {"awaiting": [{"task_ref": "p:a", "awaits": "authorization", "waited_seconds": 35}]},
+        "attention": {"awaiting": [{
+            "task_ref": "p:a", "awaits": "authorization", "outcome": "escalate",
+            "label": "Needs you", "waited_seconds": 35,
+        }]},
         "runs_all": [
             {"kind": "task", "run_id": "old", "status": "failed", "started_at": 10,
              "duration_seconds": 8, "cost_total": 1.5, "completed_at": 18, "validator_id": "guard"},
             {"kind": "task", "run_id": "new", "status": "completed", "started_at": 20,
              "duration_seconds": 4, "cost_total": None, "completed_at": 24},
         ]}, [], [], {}, NOW)
-    assert result["waiting"] == [{"task_id": "p:a", "label": "authorization", "waited_seconds": 35.0}]
+    assert result["waiting"] == [{"task_id": "p:a", "label": "Needs you", "waited_seconds": 35.0}]
     assert [row["task_id"] for row in result["outcomes"]] == ["new", "old"]
     assert result["outcomes"][1]["outcome"] == "failed"
     assert result["outcomes"][1]["validator"] == "guard"
@@ -101,3 +104,17 @@ def test_in_flight_orders_by_latest_activity_then_name():
     ]
     result = build_run_snapshot({"runs_all": runs}, plans, [], {}, NOW)
     assert [plan["name"] for plan in result["in_flight"]] == ["alpha", "beta", "zeta"]
+
+
+def test_waiting_strip_orders_needs_you_then_not_picked_up_then_sorted_out():
+    awaiting = [
+        {"task_ref": "c", "label": "Stopped, being sorted out", "waited_seconds": 300},
+        {"task_ref": "b", "label": "Stopped, not picked up", "waited_seconds": 7200},
+        {"task_ref": "a", "label": "Needs you", "waited_seconds": 60},
+    ]
+    result = build_run_snapshot({"attention": {"awaiting": awaiting}}, [], [], {}, NOW)
+    assert [row["task_id"] for row in result["waiting"]] == ["a", "b", "c"]
+    assert [row["label"] for row in result["waiting"]] == [
+        "Needs you", "Stopped, not picked up", "Stopped, being sorted out",
+    ]
+    assert [row["waited_seconds"] for row in result["waiting"]] == [60.0, 7200.0, 300.0]

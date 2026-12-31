@@ -75,3 +75,24 @@ def test_outcomes_filter_hides_nonmatching_and_restores_rows():
             assert table.row_count == 2
 
     asyncio.run(run())
+
+
+def test_waiting_strip_shows_label_and_time_in_stop_order():
+    async def run():
+        app = _Host()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            strip = app.query_one("#waiting", WaitingStrip)
+            strip.update([
+                {"task_id": "c", "label": "Stopped, being sorted out", "waited_seconds": 300},
+                {"task_id": "b", "label": "Stopped, not picked up", "waited_seconds": 7200},
+                {"task_id": "a", "label": "Needs you", "waited_seconds": 60},
+            ])
+            plain = strip.render().plain
+            assert plain.index("Needs you") < plain.index("Stopped, not picked up")
+            assert plain.index("Stopped, not picked up") < plain.index("Stopped, being sorted out")
+            assert "1m00s" in plain
+            assert "2h00m" in plain
+            assert "5m00s" in plain
+
+    asyncio.run(run())

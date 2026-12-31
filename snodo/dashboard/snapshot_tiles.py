@@ -8,6 +8,7 @@ prove a complete 24-hour history, so missing inputs stay unavailable.
 from typing import TypedDict
 
 from snodo.dashboard.liveness import RunRow, is_stale
+from snodo.dashboard.stop_words import NEEDS_YOU, NOT_PICKED_UP
 
 
 class HeaderState(TypedDict):
@@ -49,8 +50,12 @@ def header_state(snapshot: dict) -> HeaderState:
     """Derive a display-only state from the current liveness/attention data."""
     attention = snapshot.get("attention") or {}
     awaiting = attention.get("awaiting") or []
-    if awaiting:
-        count = len(awaiting)
+    needs_you = [
+        stop for stop in awaiting
+        if isinstance(stop, dict) and stop.get("label") == NEEDS_YOU
+    ]
+    if needs_you:
+        count = len(needs_you)
         return {"label": "Waiting on you", "detail": f"{count} task(s) waiting for your attention"}
 
     runs = snapshot.get("runs_all")
@@ -59,6 +64,13 @@ def header_state(snapshot: dict) -> HeaderState:
     active = [run for run in runs or [] if _is_live_task(run, snapshot.get("now"))]
     if active:
         return {"label": "Running", "detail": f"{len(active)} task(s) in flight"}
+    not_picked_up = [
+        stop for stop in awaiting
+        if isinstance(stop, dict) and stop.get("label") == NOT_PICKED_UP
+    ]
+    if not_picked_up:
+        count = len(not_picked_up)
+        return {"label": NOT_PICKED_UP, "detail": f"{count} task(s) not picked up"}
     return {"label": "Idle", "detail": "No tasks are running"}
 
 

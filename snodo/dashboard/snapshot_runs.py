@@ -5,6 +5,12 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TypedDict
 
+from snodo.dashboard.stop_words import (
+    BEING_SORTED_OUT,
+    NEEDS_YOU,
+    NOT_PICKED_UP,
+    stop_label,
+)
 from snodo.infrastructure.validator_progress import (
     ValidatorProgress,
     _FINISHED as _FINISHED,
@@ -158,11 +164,17 @@ def build_run_snapshot(
 
     waiting = []
     for item in (liveness.get("attention") or {}).get("awaiting", []) or []:
+        waited = _number(item.get("waited_seconds"))
+        label = item.get("label")
+        if not isinstance(label, str) or not label:
+            outcome = item.get("outcome") or item.get("event_type") or item.get("awaits")
+            label = stop_label(str(outcome) if outcome is not None else None, waited)
         waiting.append({
             "task_id": str(item.get("task_ref") or ""),
-            "label": str(item.get("awaits") or item.get("outcome") or ""),
-            "waited_seconds": _number(item.get("waited_seconds")),
+            "label": str(label),
+            "waited_seconds": waited,
         })
+    waiting.sort(key=lambda row: _waiting_order(row["label"]))
 
     outcomes: list[Outcome] = []
     for run in runs:
@@ -184,6 +196,14 @@ def build_run_snapshot(
         })
     outcomes.sort(key=lambda row: row["time"] if row["time"] is not None else float("-inf"), reverse=True)
     return {"in_flight": in_flight, "waiting": waiting, "outcomes": outcomes[:20]}
+
+
+def _waiting_order(label: str) -> int:
+    return {
+        NEEDS_YOU: 0,
+        NOT_PICKED_UP: 1,
+        BEING_SORTED_OUT: 2,
+    }.get(label, 3)
 
 
 def _value(record: object, key: str):

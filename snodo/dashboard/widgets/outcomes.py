@@ -9,6 +9,9 @@ from rich.text import Text
 from textual.coordinate import Coordinate
 from textual.widgets import DataTable, Static
 
+from snodo.dashboard.liveness import fmt_age
+from snodo.dashboard.stop_words import BEING_SORTED_OUT, NEEDS_YOU, NOT_PICKED_UP
+
 
 # These are presentation choices for existing outcome words only; no status is
 # inferred or introduced by this widget.
@@ -123,13 +126,34 @@ class WaitingStrip(Static):
         self.update(self._initial)
 
     def update(self, waiting: list[dict[str, Any]]) -> None:  # type: ignore[override]
-        """Show a count and the first supplied waiting label, or hide when empty."""
+        """Show each waiting stop with its label and time, or hide when empty."""
         if not waiting:
             self.display = False
             return
         self.display = True
-        first = str(waiting[0].get("label") or "Waiting for operator")
-        super().update(f"{len(waiting)} waiting · {first}  |  Enter opens it")
+        ordered = sorted(waiting, key=lambda item: _waiting_order(str(item.get("label") or "")))
+        parts = []
+        for item in ordered:
+            label = str(item.get("label") or "Waiting for operator")
+            age = fmt_age(_number(item.get("waited_seconds")))
+            task_id = str(item.get("task_id") or "")
+            prefix = f"{task_id} " if task_id else ""
+            parts.append(f"{prefix}{label} · {age}")
+        super().update(f"{len(ordered)} waiting · " + "  ·  ".join(parts) + "  |  Enter opens it")
+
+
+def _waiting_order(label: str) -> int:
+    return {
+        NEEDS_YOU: 0,
+        NOT_PICKED_UP: 1,
+        BEING_SORTED_OUT: 2,
+    }.get(label, 3)
+
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    return None
 
 
 def _outcome_cells(outcome: dict[str, Any], theme: Any = None) -> list[Any]:

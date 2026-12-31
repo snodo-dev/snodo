@@ -35,6 +35,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
+from snodo.dashboard.stop_words import stop_label
 from snodo.infrastructure.process_identity import process_identity_matches
 
 _logger = logging.getLogger(__name__)
@@ -132,10 +133,11 @@ def attention_analysis(events: List[dict], now: float) -> dict:
     tail window. Returns:
 
     - ``awaiting``: the most recent escalation/halt per task that has not since
-      been resolved, each with what it awaits and how long it has waited;
+      been resolved, each with what it awaits, how long it has waited and its
+      stop label from :mod:`snodo.dashboard.stop_words`;
     - ``halt_outcomes``: every escalation/halt grouped by its recorded outcome
       (so six identical failures read as one fact);
-    - ``awaiting_count``: how many tasks await a person right now.
+    - ``awaiting_count``: how many unresolved stops are awaiting a later step.
     """
     # task_ref -> (last awaiting event ts, its dict) and last resolved event ts.
     last_awaiting: dict = {}
@@ -166,13 +168,21 @@ def attention_analysis(events: List[dict], now: float) -> dict:
         if last_resolved_ts.get(task_ref, float("-inf")) > ts:
             continue  # the operator already acted; it is no longer waiting
         outcome, awaits = _halt_event_fields(event)
+        data = event.get("data") if isinstance(event.get("data"), dict) else {}
+        halt_type = str(data.get("halt_type") or "")
+        waited = max(0.0, now - ts)
+        label = stop_label(
+            halt_type or event.get("event_type") or outcome,
+            waited,
+        )
         awaiting.append({
             "task_ref": task_ref,
             "event_type": event.get("event_type", ""),
             "outcome": outcome,
             "awaits": awaits,
+            "label": label,
             "waiting_since": ts,
-            "waited_seconds": max(0.0, now - ts),
+            "waited_seconds": waited,
         })
 
     # Longest-waiting first: the thing the operator has been ignoring longest.

@@ -20,14 +20,55 @@ def test_header_idle_and_running_states():
     }
 
 
-def test_header_waiting_state_takes_precedence():
+def test_header_waiting_state_takes_precedence_and_counts_only_needs_you():
     now = 1_800_000_000.0
     state = header_state({
         "now": now, "runs_all": [_run(now)],
-        "attention": {"awaiting": [{"task_ref": "a"}, {"task_ref": "b"}]},
+        "attention": {"awaiting": [
+            {"task_ref": "a", "label": "Needs you"},
+            {"task_ref": "b", "label": "Needs you"},
+            {"task_ref": "c", "label": "Stopped, being sorted out"},
+        ]},
     })
     assert state["label"] == "Waiting on you"
     assert "2 task(s)" in state["detail"]
+
+
+def test_header_running_when_stops_do_not_need_a_person():
+    now = 1_800_000_000.0
+    state = header_state({
+        "now": now, "runs_all": [_run(now)],
+        "attention": {"awaiting": [
+            {"task_ref": "a", "label": "Stopped, being sorted out"},
+        ]},
+    })
+    assert state == {"label": "Running", "detail": "1 task(s) in flight"}
+
+
+def test_header_names_not_picked_up_stops_when_nothing_runs():
+    now = 1_800_000_000.0
+    state = header_state({
+        "now": now, "runs_all": [],
+        "attention": {"awaiting": [
+            {"task_ref": "a", "label": "Stopped, not picked up"},
+            {"task_ref": "b", "label": "Stopped, not picked up"},
+            {"task_ref": "c", "label": "Stopped, being sorted out"},
+        ]},
+    })
+    assert state["label"] == "Stopped, not picked up"
+    assert "2 task(s)" in state["detail"]
+    assert "not picked up" in state["detail"]
+
+
+def test_header_idle_when_only_being_sorted_out_and_nothing_runs():
+    now = 1_800_000_000.0
+    state = header_state({
+        "now": now, "runs_all": [],
+        "attention": {"awaiting": [
+            {"task_ref": "a", "label": "Stopped, being sorted out"},
+        ]},
+    })
+    assert state == {"label": "Idle", "detail": "No tasks are running"}
 
 
 def test_tiles_use_supplied_metrics_and_serialize_to_plain_values():

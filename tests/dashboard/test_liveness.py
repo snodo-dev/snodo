@@ -913,3 +913,59 @@ def test_cost_rollup_splits_outcomes_and_names_the_uncounted(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+
+
+# ---------------------------------------------------------------------------
+# 12. A stop says who acts, and a later attempt removes it
+# ---------------------------------------------------------------------------
+
+
+def test_attention_labels_escalation_as_needs_you():
+    now = time.time()
+    events = [
+        {"event_type": "disagreement_escalated",
+         "timestamp": datetime.fromtimestamp(now - 120, UTC).isoformat(),
+         "data": {"task_ref": "task_alpha"}},
+    ]
+    analysis = liveness.attention_analysis(events, now)
+    assert analysis["awaiting"][0]["label"] == "Needs you"
+    assert analysis["halt_outcomes"] == {"escalate": 1}
+
+
+def test_attention_labels_ten_minute_blocker_as_being_sorted_out():
+    now = time.time()
+    events = [
+        {"event_type": "halt",
+         "timestamp": datetime.fromtimestamp(now - 600, UTC).isoformat(),
+         "data": {"task_ref": "task_alpha", "halt_type": "blocker"}},
+    ]
+    analysis = liveness.attention_analysis(events, now)
+    assert analysis["awaiting"][0]["label"] == "Stopped, being sorted out"
+    assert analysis["halt_outcomes"] == {"blocker": 1}
+
+
+def test_attention_labels_two_hour_blocker_as_not_picked_up():
+    now = time.time()
+    events = [
+        {"event_type": "halt",
+         "timestamp": datetime.fromtimestamp(now - 7200, UTC).isoformat(),
+         "data": {"task_ref": "task_alpha", "halt_type": "blocker"}},
+    ]
+    analysis = liveness.attention_analysis(events, now)
+    assert analysis["awaiting"][0]["label"] == "Stopped, not picked up"
+
+
+def test_attention_drops_a_stop_with_a_later_attempt():
+    now = time.time()
+    events = [
+        {"event_type": "halt",
+         "timestamp": datetime.fromtimestamp(now - 7200, UTC).isoformat(),
+         "data": {"task_ref": "task_alpha", "halt_type": "blocker"}},
+        {"event_type": "dispatch",
+         "timestamp": datetime.fromtimestamp(now - 60, UTC).isoformat(),
+         "data": {"task_ref": "task_alpha"}},
+    ]
+    analysis = liveness.attention_analysis(events, now)
+    assert analysis["awaiting"] == []
+    assert analysis["awaiting_count"] == 0
+    assert analysis["halt_outcomes"] == {"blocker": 1}
