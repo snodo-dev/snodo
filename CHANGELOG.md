@@ -12,8 +12,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 ### Added
 
 - The description of a pull request can now be read. Fixes #2577, #2580.
-- `snodo review` asks several models on their own about the same change and shows a short report: each finding with its file, line, what is wrong and its effect, and how many models found it, with the same finding from several models shown once. It reads only, needs no protocol or `.snodo` folder, and never blocks; its exit code says whether a review was made. Fixes #2582, #2583, #2584, #2585, #2586, #2587, #2588.
-- The GitHub action now posts one comment on a pull request with the protocol check and the review together, and updates it on later runs; when it cannot write the comment it says why and keeps the text in the run summary. The docs show how to set it up. Fixes #2589, #2590, #2591.
+- `snodo review` asks several models on their own about the same change and shows a short report: each finding with its file, line, what is wrong and its effect, and how many models found it, with the same finding from several models shown once. It reads only, needs no protocol or `.snodo` folder, and never blocks; its exit code says whether a review was made. Fixes #2582, #2583, #2584, #2585, #2586, #2587, #2588, #2603, #2608, #2610.
+- The GitHub action now posts one comment on a pull request with the protocol check and the review together, and updates it on later runs; when it cannot write the comment it says why and keeps the text in the run summary. The docs show how to set it up. Fixes #2589, #2590, #2591, #2609.
 - A running test command now appears in the live view while it runs, without a model. Fixes #2594.
 - `snodo queue run` now warns before it starts when the disk is nearly full, naming the free space and saying that `snodo worktree list` shows old worktrees that can be removed; the warning does not stop the run and is skipped when the free space cannot be read. Fixes #2592.
 
@@ -21,6 +21,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 - `make gate-task` now runs the tests for the change of a ticket and leaves out what earlier tickets of the plan changed. Fixes #2599, #2600.
 - When a script of this repository changes, the gate now runs only the tests that name it instead of the whole suite; a change to one of the gate's own scripts still runs the whole suite. Fixes #2593.
+- The model and MCP libraries are now loaded only when a command needs them, so commands that ask no model, such as `snodo --version`, start faster. Fixes #2606, #2611.
 
 ### Fixed
 
@@ -31,6 +32,9 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - `snodo init` inside a folder of a repository now stops and names the top folder where snodo should be set up, also with `--force`. Fixes #2596, #2605.
 - `snodo ready` now warns only about this project's registered MCP entries and only when they do not work, reports slow starts as a slow computer, and counts broken entries of other projects in one line. Fixes #2597.
 - When a run ends, its last report is now kept, so the live view no longer leaves a finished call showing as running. Fixes #2598, #2601.
+- After a repair round, the acceptance check now judges the whole ticket, not only the change the round made. Fixes #2604.
+- Web addresses and GitHub action references in a ticket are no longer checked as files of the project. Fixes #2602.
+- When the server of a model refuses a check and gives no verdict, for example because it is full, the prompt is too long, the model name is unknown or the key is not accepted, snodo now asks the next model. Fixes #2607.
 
 ## [0.44.0] — 2026-12-30
 
