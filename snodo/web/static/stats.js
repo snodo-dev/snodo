@@ -3,6 +3,16 @@
   let selectedDays = 7;
   let currentContainer;
 
+  function allProjects() {
+    const choice = window.snodoProject;
+    if (!choice || typeof choice.isAll !== "function") return false;
+    try {
+      return Boolean(choice.isAll());
+    } catch (_) {
+      return false;
+    }
+  }
+
   function queryFor(values) {
     const choice = window.snodoProject;
     if (choice && typeof choice.query === "function") {
@@ -34,7 +44,7 @@
     return Number(value).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
 
-  function render(data) {
+  function render(data, showAll) {
     const fragment = document.createDocumentFragment();
     const stats = data.totals || {};
     const totals = stats.totals || {};
@@ -49,6 +59,10 @@
       controls.append(button);
     }
     fragment.append(controls);
+    const projectRows = Array.isArray(data.projects) ? data.projects : [];
+    if (showAll && projectRows.length) {
+      fragment.append(element("p", `Totals across ${projectRows.length} ${projectRows.length === 1 ? "project" : "projects"}.`, "stats-note"));
+    }
     if (!models.length && !(Number(totals.calls) > 0)) {
       fragment.append(element("p", `No model usage recorded in the last ${days} days.`, "view-message"));
       for (const note of stats.notes || []) fragment.append(element("p", note, "stats-note"));
@@ -123,10 +137,11 @@
   window.snodoViews.stats = async function stats(container) {
     currentContainer = container;
     try {
+      const showAll = allProjects();
       const query = queryFor({ days: selectedDays });
       const response = await fetch("/api/stats" + (query ? `?${query}` : ""));
       if (!response.ok) throw new Error("Request failed");
-      container.replaceChildren(render(await response.json()));
+      container.replaceChildren(render(await response.json(), showAll));
     } catch (_) { container.replaceChildren(element("p", "The stats dashboard could not be reached.", "view-message")); }
   };
 })();

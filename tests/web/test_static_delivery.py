@@ -293,9 +293,9 @@ def test_delivery_asks_for_chosen_project_and_days_and_drops_project_comparison(
     node = shutil.which("node")
     assert node is not None, "Node.js is required to exercise Delivery rendering"
     source = SCRIPT.read_text(encoding="utf-8")
-    assert "By project" not in source
-    assert "delivery-projects" not in source
-    assert "across" not in source
+    assert "By project" in source
+    assert "delivery-projects" in source
+    assert "isAll" in source
     harness = r"""
 class Node {
   constructor(tag) {
@@ -329,6 +329,7 @@ global.document = {
 };
 const requested = [];
 let chosenProject = "alpha";
+let allMode = false;
 const payload = {
   window_days: 7,
   totals: {
@@ -344,7 +345,10 @@ const payload = {
     by_week: [],
   },
   by_day: [],
-  projects: [{ name: "alpha", landed: 10, first_try_rate: 0.8, median_flow_seconds: 3600 }],
+  projects: [
+    { name: "alpha", landed: 10, first_try_rate: 0.8, median_flow_seconds: 3600, flow_load: 3, efficiency: 0.4 },
+    { name: "beta", landed: 4, first_try_rate: 0.5, median_flow_seconds: 1800, flow_load: 1, efficiency: 0.7 },
+  ],
 };
 global.fetch = async (url) => {
   requested.push(url);
@@ -352,26 +356,45 @@ global.fetch = async (url) => {
 };
 global.window = {
   snodoViews: {},
-  snodoProject: { query: (values) => `project=${chosenProject}&days=${values.days}` },
+  snodoProject: {
+    isAll: () => allMode,
+    query: (values) => `${allMode ? "" : `project=${chosenProject}&`}days=${values.days}`,
+  },
 };
 const source = process.argv[1];
 eval(source);
 const all = (node) => [node, ...node.children.flatMap(all)];
+function snapshot(container) {
+  const nodes = all(container);
+  const table = nodes.find((node) => node.className === "delivery-projects");
+  const block = nodes.find((node) => node.className === "delivery-detail-block" && node.children[0] && node.children[0].textContent === "By project");
+  return {
+    hasByProject: Boolean(block),
+    headers: table ? all(table).filter((node) => node.tagName === "th").map((node) => node.textContent) : [],
+    rows: table ? all(table).filter((node) => node.tagName === "tr").slice(1).map((row) => row.children.map((cell) => cell.textContent)) : [],
+    summary: nodes.find((node) => node.className === "delivery-summary").textContent,
+  };
+}
 const container = new Node("main");
 (async () => {
   await window.snodoViews.delivery(container);
-  const summary = all(container).find((node) => node.className === "delivery-summary").textContent;
+  const alpha = snapshot(container);
   const buttons = all(container).filter((node) => node.tagName === "button");
   buttons.find((button) => button.textContent === "30d").click();
   await new Promise((resolve) => setImmediate(resolve));
+  allMode = true;
+  await window.snodoViews.delivery(container);
+  const every = snapshot(container);
+  allMode = false;
   chosenProject = "beta";
   await window.snodoViews.delivery(container);
+  const beta = snapshot(container);
   delete window.snodoProject;
   eval(source);
   const fallbackContainer = new Node("main");
   await window.snodoViews.delivery(fallbackContainer);
   const fallbackError = all(fallbackContainer).some((node) => node.textContent === "The delivery dashboard could not be reached.");
-  console.log(JSON.stringify({ requested, summary, fallbackError }));
+  console.log(JSON.stringify({ requested, alpha, every, beta, fallbackError }));
 })();
 """
     result = subprocess.run(
@@ -381,9 +404,21 @@ const container = new Node("main");
     assert rendered["requested"] == [
         "/api/delivery?project=alpha&days=7",
         "/api/delivery?project=alpha&days=30",
+        "/api/delivery?days=30",
         "/api/delivery?project=beta&days=30",
         "/api/delivery?days=7",
     ]
-    assert "10 tasks landed in the last 7 days." in rendered["summary"]
-    assert "80% landed on the first try" in rendered["summary"]
+    assert rendered["alpha"]["summary"] == "10 tasks landed in the last 7 days. A typical task takes about 1.0 hr and 80% landed on the first try."
+    assert rendered["alpha"]["hasByProject"] is False
+    assert rendered["alpha"]["headers"] == []
+    assert rendered["alpha"]["rows"] == []
+    assert rendered["every"]["hasByProject"] is True
+    assert rendered["every"]["headers"] == ["Project", "Landed", "First try", "Median time", "Flow load", "Efficiency"]
+    assert rendered["every"]["rows"] == [
+        ["alpha", "10", "80%", "1.0 hr", "3", "40%"],
+        ["beta", "4", "50%", "30 min", "1", "70%"],
+    ]
+    assert rendered["beta"]["hasByProject"] is False
+    assert rendered["beta"]["headers"] == []
+    assert rendered["beta"]["rows"] == []
     assert rendered["fallbackError"] is False

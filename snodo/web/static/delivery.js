@@ -3,6 +3,16 @@
 
   let selectedDays = 7;
 
+  function allProjects() {
+    const choice = window.snodoProject;
+    if (!choice || typeof choice.isAll !== "function") return false;
+    try {
+      return Boolean(choice.isAll());
+    } catch (_) {
+      return false;
+    }
+  }
+
   function queryFor(values) {
     const choice = window.snodoProject;
     if (choice && typeof choice.query === "function") {
@@ -63,7 +73,7 @@
     });
   }
 
-  function render(data) {
+  function render(data, showProjects) {
     const fragment = document.createDocumentFragment();
     const totals = data.totals || {};
     const days = data.window_days || selectedDays;
@@ -167,6 +177,36 @@
     distribution.append(distributionBar);
     figures.append(distribution);
     fragment.append(figures);
+
+    if (showProjects) {
+      const projects = Array.isArray(data.projects) ? data.projects : [];
+      const projectBlock = element("section", undefined, "delivery-detail-block");
+      projectBlock.append(element("h2", "By project"));
+      const projectScroll = element("div", undefined, "delivery-type-scroll");
+      const projectTable = element("table", undefined, "delivery-projects");
+      const projectHead = element("tr");
+      for (const heading of ["Project", "Landed", "First try", "Median time", "Flow load", "Efficiency"]) {
+        projectHead.append(element("th", heading));
+      }
+      const projectThead = element("thead");
+      projectThead.append(projectHead);
+      projectTable.append(projectThead);
+      const projectBody = element("tbody");
+      for (const project of projects) {
+        const row = element("tr");
+        row.append(element("td", project.name || "unknown"));
+        row.append(element("td", project.landed === null || project.landed === undefined ? "n/a" : String(project.landed)));
+        row.append(element("td", rate(project.first_try_rate)));
+        row.append(element("td", project.median_flow_seconds === null || project.median_flow_seconds === undefined ? "n/a" : duration(project.median_flow_seconds)));
+        row.append(element("td", project.flow_load === null || project.flow_load === undefined ? "n/a" : String(project.flow_load)));
+        row.append(element("td", rate(project.efficiency)));
+        projectBody.append(row);
+      }
+      projectTable.append(projectBody);
+      projectScroll.append(projectTable);
+      projectBlock.append(projectScroll);
+      fragment.append(projectBlock);
+    }
 
     const dayBlock = element("section", undefined, "delivery-detail-block");
     dayBlock.append(element("h2", "Landed per day"));
@@ -287,11 +327,12 @@
   window.snodoViews.delivery = async function delivery(container) {
     containerForView = container;
     try {
+      const showProjects = allProjects();
       const query = queryFor({ days: selectedDays });
       const response = await fetch("/api/delivery" + (query ? `?${query}` : ""));
       if (!response.ok) throw new Error("Request failed");
       const data = await response.json();
-      container.replaceChildren(render(data));
+      container.replaceChildren(render(data, showProjects));
     } catch (_) {
       let notice = container.querySelector("[data-delivery-error]");
       if (!notice) {

@@ -4,6 +4,16 @@
   let selectedDays = 21;
   let containerForView;
 
+  function allProjects() {
+    const choice = window.snodoProject;
+    if (!choice || typeof choice.isAll !== "function") return false;
+    try {
+      return Boolean(choice.isAll());
+    } catch (_) {
+      return false;
+    }
+  }
+
   function queryFor(values) {
     const choice = window.snodoProject;
     if (choice && typeof choice.query === "function") {
@@ -40,7 +50,7 @@
     return `${Math.floor(days / 30)}mo`;
   }
 
-  function render(data) {
+  function render(data, showProjects) {
     const fragment = document.createDocumentFragment();
     const days = Number(data.window_days) || selectedDays;
     const sentBack = Number(data.sent_back) || 0;
@@ -83,6 +93,29 @@
     }
     panels.append(validatorPanel);
 
+    if (showProjects) {
+      const projects = Array.isArray(data.by_project) ? data.by_project : [];
+      const projectPanel = element("section", undefined, "gates-panel");
+      projectPanel.append(element("h2", "Per project"));
+      const maxProject = Math.max(1, ...projects.map((row) => Number(row.sent_back) || 0));
+      if (projects.length === 0) {
+        projectPanel.append(element("p", "No project send-backs in this window.", "gates-empty"));
+      }
+      for (const row of projects) {
+        const line = element("div", undefined, "gates-bar-row");
+        line.append(element("span", row.name || "unknown"));
+        const track = element("span", undefined, "gates-track");
+        const bar = element("span", undefined, "gates-bar");
+        bar.style.width = `${Math.max(0, Number(row.sent_back) || 0) / maxProject * 100}%`;
+        bar.setAttribute("aria-label", `${row.sent_back ?? 0} sent back`);
+        track.append(bar);
+        line.append(track, element("strong", String(row.sent_back ?? 0)));
+        line.title = `${row.name || "unknown"}: ${row.sent_back ?? 0} sent back, ${row.landed_after_retry ?? 0} landed after retry`;
+        projectPanel.append(line);
+      }
+      panels.append(projectPanel);
+    }
+
     const countPanel = element("section", undefined, "gates-panel gates-counts");
     countPanel.append(element("strong", String(sentBack)), element("span", "sent back"), element("strong", String(landed)), element("span", "landed after retry"));
     panels.append(countPanel);
@@ -96,7 +129,8 @@
     }
     const table = element("table", undefined, "gates-records");
     const head = element("tr");
-    for (const heading of ["Task", "What stopped it", "Outcome", "When"]) head.append(element("th", heading));
+    const headings = showProjects ? ["Task", "Project", "What stopped it", "Outcome", "When"] : ["Task", "What stopped it", "Outcome", "When"];
+    for (const heading of headings) head.append(element("th", heading));
     const thead = element("thead");
     thead.append(head);
     table.append(thead);
@@ -104,6 +138,7 @@
     for (const record of records) {
       const row = element("tr");
       row.append(element("td", record.task || ""));
+      if (showProjects) row.append(element("td", record.project || ""));
       row.append(element("td", record.validator || "unknown"));
       const landedAfterRetry = record.outcome === "landed_after_retry";
       row.append(element("td", landedAfterRetry ? "Landed after a retry" : "Not landed yet", landedAfterRetry ? "gates-outcome-landed" : "gates-outcome-pending"));
@@ -118,11 +153,12 @@
   window.snodoViews.gates = async function gates(container) {
     containerForView = container;
     try {
+      const showProjects = allProjects();
       const query = queryFor({ days: selectedDays });
       const response = await fetch("/api/gates" + (query ? `?${query}` : ""));
       if (!response.ok) throw new Error("Request failed");
       const data = await response.json();
-      container.replaceChildren(render(data));
+      container.replaceChildren(render(data, showProjects));
     } catch (_) {
       let notice = container.querySelector("[data-gates-error]");
       if (!notice) {
