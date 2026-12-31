@@ -553,7 +553,7 @@
         <mxCell id="v3exe" value="EXECUTOR — the only validator that runs something" style="text;html=1;fontSize=13;fontStyle=1;align=left;fontColor=#82B366;" vertex="1" parent="1">
           <mxGeometry x="40" y="520" width="600" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="v3q" value="&lt;b&gt;quality&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;quality.py — post-execute&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;&lt;br&gt;Runs the protocol's tooling.test_command via ShellMCP and reports exit code and output. Auto-detects the command from marker files when unset (#33). Typically severity_cap: warn so a failure routes to recovery.&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D5E8D4;strokeColor=#82B366;verticalAlign=top;spacing=6;align=left;" vertex="1" parent="1">
+        <mxCell id="v3q" value="&lt;b&gt;quality&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;quality.py — post-execute&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size:10px&quot;&gt;&lt;br&gt;Runs the protocol's tooling.test_command via ShellMCP and reports exit code and output. Auto-detects the command from marker files when unset (#33). Shipped templates set severity_cap: blocker, so failed tests go back to the coder up to the recovery limit.&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D5E8D4;strokeColor=#82B366;verticalAlign=top;spacing=6;align=left;" vertex="1" parent="1">
           <mxGeometry x="40" y="550" width="330" height="130" as="geometry" />
         </mxCell>
 
