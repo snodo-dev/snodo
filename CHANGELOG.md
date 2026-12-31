@@ -9,8 +9,13 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A change to a saved decision now says which entries were removed, in a new optional `removed` field that names only the entries that left. Fixes #2627, #2631.
+
 ### Changed
 
+- Both the terminal dashboard and the Now page now give every stopped ticket one of three labels: **Needs you**, **Stopped, being sorted out**, or **Stopped, not picked up**, and show how long it has been stopped. Fixes #2628, #2629, #2630.
 - A check that quotes a decision now treats the quote as complete, and opens the file it names only when the ticket concerns its subject and the quote alone does not settle the question. Fixes #2623.
 - The check against decision records now also shows the title and status of every other record, so it can open only the records that concern the ticket. Fixes #2625, #2626.
 
