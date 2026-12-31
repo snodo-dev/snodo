@@ -298,12 +298,12 @@ class UsageTracker(CustomLogger):
         self._calls.append(record)
         _emit_usage_telemetry(record)
 
-        if job_id != "unknown" and job_id.startswith("j_"):
+        if isinstance(job_id, str) and job_id != "unknown" and job_id.startswith("j_"):
             try:
                 _persist_usage(job_id, record)
             except Exception as e:
                 _logger.debug("Failed to persist usage for job %s: %s", job_id, e)
-        if task_id != "unknown" and task_id.startswith("task_"):
+        if isinstance(task_id, str) and task_id and task_id != "unknown":
             try:
                 _persist_task_usage(task_id, record)
             except Exception as e:
@@ -451,9 +451,10 @@ def _persist_task_usage(task_id: str, record: dict) -> None:
     """Append a usage record to the task's state.json usage list.
 
     Ad-hoc task ids (``task_...``) keep creating their task state as before.
-    Other id forms (plan ticket ids such as ``1.1_example``) persist only
-    when a task state already exists for them, so an id that never had a
-    task directory cannot leave a stray one behind.
+    Other id forms (plan ticket ids such as ``1.1_example``, or a recovery
+    round such as ``1.1_example_fix_1``) persist only when a task state
+    already exists for them or for the ticket they belong to, so an id that
+    never had a task directory cannot leave a stray one behind.
     """
     project_root = _find_project_root()
     if not project_root:
@@ -461,11 +462,14 @@ def _persist_task_usage(task_id: str, record: dict) -> None:
     from snodo.project import _is_system_root_or_temp
     if _is_system_root_or_temp(project_root):
         return
-    tasks_dir = Path(project_root) / ".snodo" / "tasks"
-    task_dir = tasks_dir / task_id
-    if not task_id.startswith("task_") and not (task_dir / "state.json").is_file():
+    from snodo.infrastructure.cloud_usage import resolve_task_state_ref
+
+    state_ref = resolve_task_state_ref(project_root, task_id, allow_create=True)
+    if not state_ref:
         return
-    _append_usage(task_dir, record, task_id=task_id)
+    tasks_dir = Path(project_root) / ".snodo" / "tasks"
+    task_dir = tasks_dir / state_ref
+    _append_usage(task_dir, record, task_id=state_ref)
 
 
 def _append_usage(target_dir: Path, record: dict, task_id: str = "") -> None:
