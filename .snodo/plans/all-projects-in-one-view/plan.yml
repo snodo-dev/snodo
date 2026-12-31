@@ -1,0 +1,20 @@
+name: all-projects-in-one-view
+intent: The selection at the top of the web dashboard has "All projects" too. The pages then show every project, and the Now page fills in project by project so that nobody waits for the slowest one.
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_the_choice_knows_all_projects
+  - 1.2_a_stop_without_a_job_has_a_time
+  - 1.3_the_dashboard_knows_that_it_is_old
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_all_projects_in_the_selection
+  - 2.2_the_now_page_fills_in_project_by_project
+  - 2.3_delivery_stats_and_gates_for_all_projects
+  - 2.4_plans_protocol_and_all_projects
+- id: 3
+  depends_on: [2]
+  tasks:
+  - 3.1_docs_and_changelog

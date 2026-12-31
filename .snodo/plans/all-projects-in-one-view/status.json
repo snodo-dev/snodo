@@ -1,0 +1,12 @@
+{
+  "tasks": {
+    "1.1_the_choice_knows_all_projects": "completed",
+    "1.2_a_stop_without_a_job_has_a_time": "completed",
+    "1.3_the_dashboard_knows_that_it_is_old": "completed"
+  },
+  "integration": {
+    "branch": "plan/all-projects-in-one-view/integration",
+    "base_sha": "b3687633971c35f987bf17e5d83e91750b5aa89c",
+    "base_branch": "main"
+  }
+}
