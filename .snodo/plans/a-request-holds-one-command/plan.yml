@@ -1,0 +1,12 @@
+name: a-request-holds-one-command
+intent: The command of a request is one snodo command and nothing else that a shell would run.
+intent_ref: int_703a5d
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_no_second_command_in_a_request
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_changelog
