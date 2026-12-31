@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.46.0] — 2026-12-31
+
 ### Added
 
 - A running review is now reported to snodo cloud like a recon, showing its id, short base and head commits or pull request number, whether it runs locally or in CI, the models asked and their progress, the finding count, and one usage row for each model it asked. This needs `cloud.sync_enabled`, a repository that is a snodo project, and a cloud that knows interface 16. The diff, file names, pull request title, findings, question and error texts are never sent. When the models compare their findings, the comparison's tokens and cost are now added to the usage row of the model that made the comparison. Fixes #2657, #2658, #2659, #2660, #2661, #2666.
