@@ -8,6 +8,7 @@ prove a complete 24-hour history, so missing inputs stay unavailable.
 from typing import TypedDict
 
 from snodo.dashboard.liveness import RunRow, is_stale
+from snodo.dashboard import snapshot_runs
 from snodo.dashboard.stop_words import NEEDS_YOU, NOT_PICKED_UP
 
 
@@ -54,9 +55,20 @@ def header_state(snapshot: dict) -> HeaderState:
         stop for stop in awaiting
         if isinstance(stop, dict) and stop.get("label") == NEEDS_YOU
     ]
-    if needs_you:
-        count = len(needs_you)
-        return {"label": "Waiting on you", "detail": f"{count} task(s) waiting for your attention"}
+    requests = snapshot_runs.open_request_rows(snapshot)
+    if requests or needs_you:
+        request_count = len(requests)
+        task_count = len(needs_you)
+        if request_count and task_count:
+            detail = (
+                f"{request_count} request(s) and {task_count} task(s) "
+                "waiting for your attention"
+            )
+        elif request_count:
+            detail = f"{request_count} request(s) waiting for your attention"
+        else:
+            detail = f"{task_count} task(s) waiting for your attention"
+        return {"label": "Waiting on you", "detail": detail}
 
     runs = snapshot.get("runs_all")
     if runs is None:
