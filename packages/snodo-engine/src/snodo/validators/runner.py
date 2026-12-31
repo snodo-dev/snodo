@@ -36,14 +36,8 @@ from snodo.validators.verdict_reuse import reused_result
 from snodo.validators.read_set import OBSERVABLE_TOOLS, replay_read_set
 from snodo.validators.plugin_tool_support import is_declared_tool
 from snodo.validators import reasoning_effort
-from snodo.validators.attempt_retry import (
-    LLM_JUDGE_TYPES, configure_validator_fallback, retry_once,
-)
-from snodo.validators.criteria_citation import (
-    _is_command_only_check,
-    enrich_result_with_criteria,
-    extract_cited_indices as extract_cited_indices,
-)
+from snodo.validators.attempt_retry import LLM_JUDGE_TYPES, configure_validator_fallback, retry_once
+from snodo.validators.criteria_citation import _is_command_only_check, enrich_result_with_criteria, extract_cited_indices as extract_cited_indices
 
 _configure_validator_fallback = configure_validator_fallback
 
@@ -85,8 +79,7 @@ def _with_model(result: Any, model: Optional[str]) -> Any:
     gains none, so its record shape is unchanged. A missing model leaves the
     result untouched (absent means unknown).
     """
-    if (result is None or not isinstance(model, str) or not model
-            or getattr(result, "reused", False)):
+    if result is None or not isinstance(model, str) or not model or getattr(result, "reused", False):
         return result
     try:
         result.model = model
@@ -101,8 +94,7 @@ def _is_command_only_validator(v: Any, reg: Any) -> bool:
     if vtype == "quality":
         return True
     cls = reg.lookup(vtype) if reg is not None else None
-    return (vtype != "protocol" and isinstance(cls, type)
-            and issubclass(cls, ValidatorBase) and _is_command_only_check(v, cls))
+    return vtype != "protocol" and isinstance(cls, type) and issubclass(cls, ValidatorBase) and _is_command_only_check(v, cls)
 
 
 def _without_model(result: Any) -> Any:
@@ -243,9 +235,7 @@ def _verdict_subject_kind(
     gate).  Pre-execute spec-only judges remain keyed on the spec.
     """
     always_register = {"quality", "protocol"}
-    cls = reg.lookup(v.validator_type) if (
-        v.criteria or v.validator_type in always_register
-    ) else None
+    cls = reg.lookup(v.validator_type) if (v.criteria or v.validator_type in always_register) else None
     declared = getattr(cls, "cache_subject", None) if cls is not None else None
 
     if _uses_replayable_workspace_reads(v, context):
@@ -1140,7 +1130,20 @@ def run_validators(
                         verdict_sink(vid, result)
                     results_by_id[vid] = result
 
+    broken_test = next((results_by_id[c.validator_id] for c in validators
+        if c.validator_type == "quality"
+        and getattr(results_by_id.get(c.validator_id), "error", False)), None)
+
     for v in deferred_acceptance:
+        if broken_test is not None:
+            reason = " ".join(str(getattr(broken_test, "justification", "") or "").split())[:200]
+            message = f"Acceptance check not started: test command ended with an operational error ({broken_test.validator_id}: {reason})"
+            if progress_sink is not None:
+                progress_sink(f"    {v.validator_id}: skipped ({message})")
+            results_by_id[v.validator_id] = ValidatorResult(
+                validator_id=v.validator_id, severity="blocker",
+                justification=message, error=True)
+            continue
         ctx = copy.copy(context)
         ctx.execution_evidence = [
             result for result in results_by_id.values()
