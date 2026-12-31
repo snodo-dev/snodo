@@ -265,6 +265,18 @@ _SPEC_PATH_IGNORE = {
 
 _EXTENSION_RE = re.compile(r"\.[A-Za-z0-9]{1,12}$")
 
+# A web address is never a repository citation. Removing the whole address
+# before tokenizing keeps every fragment (path after the scheme, port, query)
+# out of the candidate set while leaving the surrounding prose intact.
+_WEB_ADDRESS_RE = re.compile(r"https?://[^\s<>\"'`)\]]+", re.IGNORECASE)
+
+# GitHub action references (`owner/name@v1`) are not repository paths. The
+# version must look numeric so files such as `src/user@example.com` and
+# `packages/@scope/index.ts` are still checked as paths.
+_GITHUB_ACTION_REF_RE = re.compile(
+    r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@v?\d[A-Za-z0-9._+-]*$"
+)
+
 
 def _is_path_like(token: str, repository_root: Optional[Path] = None) -> bool:
     """Return True when *token* looks like a repository path, not prose.
@@ -307,7 +319,7 @@ def _spec_referenced_paths(
     """
     found: List[str] = []
     repository_root = Path(project_root) if project_root else Path.cwd()
-    citation_text = _spec_citation_text(spec)
+    citation_text = _WEB_ADDRESS_RE.sub(" ", _spec_citation_text(spec))
     backticked_paths = set(re.findall(r"`([^`]+)`", citation_text))
     candidates = re.findall(r"[A-Za-z0-9_@+()[\]./-]+", citation_text)
     plausible_roots = {
@@ -334,6 +346,8 @@ def _spec_referenced_paths(
             token = token[:-1]
         token = token.strip("/")
         if not token or token.startswith(".") or "/" not in token:
+            continue
+        if _GITHUB_ACTION_REF_RE.match(token):
             continue
         if (
             not _is_path_like(token, repository_root)
