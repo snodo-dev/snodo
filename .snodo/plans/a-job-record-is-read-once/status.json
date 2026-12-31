@@ -1,0 +1,13 @@
+{
+  "tasks": {
+    "1.1_a_small_summary_of_a_job": "completed",
+    "1.2_a_plan_that_never_ran_gives_no_warning": "completed",
+    "1.3_the_now_page_of_all_projects_is_tidy": "completed",
+    "1.4_protocol_and_mail_with_all_projects": "completed"
+  },
+  "integration": {
+    "branch": "plan/a-job-record-is-read-once/integration",
+    "base_sha": "5fd0285fd67b7a11833f6dfc75b238f07b41cd92",
+    "base_branch": "main"
+  }
+}

@@ -1,0 +1,23 @@
+name: a-job-record-is-read-once
+intent: The dashboards read the record of a job again only when it has changed, so that a project with thousands of finished jobs opens at once.
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_a_small_summary_of_a_job
+  - 1.2_a_plan_that_never_ran_gives_no_warning
+  - 1.3_the_now_page_of_all_projects_is_tidy
+  - 1.4_protocol_and_mail_with_all_projects
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_the_list_of_jobs_uses_the_summaries
+  - 2.2_the_counters_use_the_summaries
+- id: 3
+  depends_on: [2]
+  tasks:
+  - 3.1_the_tree_of_the_now_page_uses_the_summaries
+- id: 4
+  depends_on: [3]
+  tasks:
+  - 4.1_changelog
