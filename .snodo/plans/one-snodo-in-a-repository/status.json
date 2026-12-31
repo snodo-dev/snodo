@@ -1,0 +1,10 @@
+{
+  "integration": {
+    "branch": "plan/one-snodo-in-a-repository/integration",
+    "base_sha": "b76636034e57df5f523ba92fb195756c95237892",
+    "base_branch": "main"
+  },
+  "tasks": {
+    "1.1_force_does_not_nest_in_one_repository": "completed"
+  }
+}
