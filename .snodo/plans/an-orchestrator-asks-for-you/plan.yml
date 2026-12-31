@@ -1,0 +1,19 @@
+name: an-orchestrator-asks-for-you
+intent: An orchestrator can say "I need you for this" with a reason and a command, and the person sees it where they look.
+intent_ref: int_703a5d
+waves:
+- id: 1
+  depends_on: []
+  tasks:
+  - 1.1_requests_are_kept_with_the_session
+- id: 2
+  depends_on: [1]
+  tasks:
+  - 2.1_two_tools_for_the_orchestrator
+  - 2.2_a_command_that_lists_requests
+  - 2.3_the_terminal_dashboard_shows_requests
+  - 2.4_the_now_page_shows_requests
+- id: 3
+  depends_on: [2]
+  tasks:
+  - 3.1_changelog

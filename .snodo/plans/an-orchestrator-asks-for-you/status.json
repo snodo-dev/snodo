@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_requests_are_kept_with_the_session": "completed"
+  },
+  "integration": {
+    "branch": "plan/an-orchestrator-asks-for-you/integration",
+    "base_sha": "f00251c6b5ca37100fafc2e9032d879ec1ad6826",
+    "base_branch": "main"
+  }
+}
