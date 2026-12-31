@@ -48,10 +48,12 @@ that matches the action tag; `snodo-version` can name another version or
 The action posts one comment on the pull request and updates it on later runs.
 When the repository has a protocol, the comment first shows the protocol rules
 and their result. Then it shows the review: each finding with its file, line,
-what is wrong and its effect, and how many models found it. When no model found
-anything, it says so and names how many models looked. The review says that it
-is advice and does not block. The footer shows how long the models took and the
-tokens they used.
+what is wrong and its effect, and how many models whose answers could be read
+found it. When no answer could be read, it says so. When some answers could be
+read and none of them found anything, it says there are no findings from those
+models. A model that could not answer gets one short sentence in plain words.
+The review says that it is advice and does not block. The footer shows how long
+the models took and the tokens they used.
 
 A review reads the diff and the files the models open, and sends them to the
 model provider you chose. Nothing is sent to snodo, and no snodo account is

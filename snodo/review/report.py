@@ -17,7 +17,6 @@ grade, and it never guesses a cost that the provider did not report.
 
 from __future__ import annotations
 
-import json
 import math
 import re
 from dataclasses import dataclass, field
@@ -405,16 +404,27 @@ def _finding_location(finding: Finding) -> str:
     return path
 
 
-def _group_block(group: _Group, total_models: int) -> str:
+def _visible_models(
+    group: _Group, readable: set[str] | None
+) -> list[str]:
+    if readable is None:
+        return list(group.models)
+    return [model for model in group.models if model in readable]
+
+
+def _group_block(
+    group: _Group, total_models: int, readable: set[str] | None = None
+) -> str:
     finding = group.primary
+    models = _visible_models(group, readable)
     lines = [
         f"### {_finding_location(finding)}",
         "",
         f"- **What is wrong:** {_clean(finding.wrong)}",
         f"- **What happens:** {_clean(finding.effect)}",
         "- **found by "
-        f"{group.model_count} of {total_models}:** "
-        + ", ".join(_clean(model) for model in group.models),
+        f"{len(models)} of {total_models}:** "
+        + ", ".join(_clean(model) for model in models),
     ]
     others = group.entries[1:]
     if others:
@@ -446,34 +456,119 @@ def _sentence(text: str) -> str:
     value = text.strip()
     if not value:
         return ""
+    if value[0].islower():
+        value = value[0].upper() + value[1:]
     if not value.endswith((".", "!", "?")):
         value += "."
     return value
 
 
+_FAILURE_CLAUSES: tuple[tuple[tuple[str, ...], str], ...] = (
+    (
+        (
+            "overloaded",
+            "serviceunavailable",
+            "service unavailable",
+            "503",
+            "429",
+            "rate limit",
+            "rate_limit",
+            "too many requests",
+            "capacity",
+        ),
+        "the provider is overloaded",
+    ),
+    (
+        (
+            "unauthorized",
+            "authentication",
+            "invalid api key",
+            "invalid_api_key",
+            "incorrect api key",
+            "api key",
+            "permission denied",
+            "forbidden",
+            "401",
+            "403",
+            "refused",
+        ),
+        "the key was refused",
+    ),
+    (
+        (
+            "model not found",
+            "does not exist",
+            "no such model",
+            "unknown model",
+            "not found",
+            "404",
+        ),
+        "the model does not exist",
+    ),
+    (
+        (
+            "timed out",
+            "timeout",
+            "deadline",
+            "time ran out",
+            "time limit",
+        ),
+        "the time ran out",
+    ),
+)
+
+
+def _failure_clause(reason: Any) -> str:
+    text = "" if reason is None else str(reason).lower()
+    for markers, clause in _FAILURE_CLAUSES:
+        if any(marker in text for marker in markers):
+            return clause
+    return "the model returned an error"
+
+
+def failure_sentence(model: Any, reason: Any) -> str:
+    """Return one short plain sentence saying why a model could not answer."""
+    name = _clean(model)
+    subject = f"The model {name}" if name else "A model"
+    return f"{subject} could not answer because {_failure_clause(reason)}."
+
+
 def _summary(
     finding_count: int,
-    looked: int,
+    readable: int,
     asked: int,
     failed: Sequence[_Answer],
+    unreadable: Sequence[_Answer],
 ) -> str:
     noun = "finding" if finding_count == 1 else "findings"
-    if finding_count:
-        lead = f"{finding_count} {noun} from "
+    if readable == 0:
+        if asked:
+            lead = (
+                f"No answer could be read from {asked} model"
+                + ("" if asked == 1 else "s")
+            )
+        else:
+            lead = "No answer could be read"
+        if unreadable:
+            lead += ": " + ", ".join(
+                _clean(answer.model or "a model") for answer in unreadable
+            )
+    elif finding_count:
+        lead = f"{finding_count} {noun} from {readable}"
+        if readable != asked:
+            lead += f" of {asked}"
+            lead += " model" if asked == 1 else " models"
+        else:
+            lead += " model" if readable == 1 else " models"
     else:
-        lead = "No findings from "
-    if failed:
-        lead += f"{looked} of {asked} model" + ("" if asked == 1 else "s")
-    else:
-        lead += f"{asked} model" + ("" if asked == 1 else "s")
-    if failed:
-        reasons = "; ".join(
-            f"{_clean(answer.model or 'a model')} could not answer: "
-            f"{_clean(answer.why)}"
-            for answer in failed
+        lead = (
+            f"No findings from {readable} model"
+            + ("" if readable == 1 else "s")
         )
-        return _sentence(f"{lead}; {reasons}")
-    return _sentence(lead)
+    parts = [_sentence(lead)]
+    for answer in failed:
+        parts.append(failure_sentence(answer.model, answer.why))
+    return " ".join(parts)
 
 
 def _unreadable_note(unreadable: Sequence[_Answer]) -> str:
@@ -575,40 +670,7 @@ def _fit(
     return text, best
 
 
-class Report(dict):
-    """The data of a report, with its Markdown attached."""
-
-    def __init__(self, data: Mapping[str, Any], markdown: str) -> None:
-        super().__init__(data)
-        self._markdown = markdown
-
-    @property
-    def markdown(self) -> str:
-        return self._markdown
-
-    def to_dict(self) -> dict[str, Any]:
-        return json.loads(json.dumps(self, default=str))
-
-
-class RenderedReport(str):
-    """The Markdown text, with the data it came from attached."""
-
-    report: Report
-
-    def __new__(cls, text: str, report: Report) -> "RenderedReport":
-        obj = str.__new__(cls, text)
-        obj.report = report
-        return obj
-
-    @property
-    def markdown(self) -> str:
-        return str(self)
-
-    def to_dict(self) -> dict[str, Any]:
-        return self.report.to_dict()
-
-
-def build_report(
+def _report_parts(
     answers: Any,
     agreement: Any = None,
     *,
@@ -618,8 +680,8 @@ def build_report(
     cost_usd: Any = None,
     seconds: Any = None,
     max_chars: int = MAX_COMMENT_CHARS,
-) -> Report:
-    """Build the report as data and Markdown from answers and agreement groups."""
+) -> tuple[dict[str, Any], str]:
+    """Build the report data and its Markdown from answers and agreement groups."""
     collected = _collect_answers(answers)
     groups = _collect_groups(agreement)
     if agreement is None:
@@ -637,12 +699,19 @@ def build_report(
     total_models = len(models)
 
     failed = [answer for answer in collected if answer.failed]
-    looked = sum(1 for answer in collected if answer.looked)
-    if not collected and not failed:
-        looked = total_models
     unreadable = [answer for answer in collected if answer.unreadable]
+    not_readable = {
+        answer.model
+        for answer in collected
+        if not (answer.looked and answer.readable)
+    }
+    readable_models = [model for model in models if model not in not_readable]
+    readable_count = len(readable_models)
+    readable_set = set(readable_models) if collected else None
     finding_count = len(groups)
-    summary = _summary(finding_count, looked, total_models, failed)
+    summary = _summary(
+        finding_count, readable_count, total_models, failed, unreadable
+    )
 
     comparison_seconds = (
         _as_float(_field(agreement, "seconds")) if agreement is not None else 0.0
@@ -730,9 +799,10 @@ def build_report(
         max_chars = MAX_COMMENT_CHARS
 
     header_parts = [summary]
-    unreadable_note = _unreadable_note(unreadable)
-    if unreadable_note:
-        header_parts.append(unreadable_note)
+    if readable_count > 0:
+        unreadable_note = _unreadable_note(unreadable)
+        if unreadable_note:
+            header_parts.append(unreadable_note)
     if agreement is not None and bool(_field(agreement, "compared") is False):
         reason = _field(agreement, "reason")
         if reason:
@@ -752,22 +822,26 @@ def build_report(
         diff_truncated=diff_truncated,
         answer_count=len(collected),
     )
-    blocks = [_group_block(group, total_models) for group in groups]
+    blocks = [
+        _group_block(group, readable_count, readable_set)
+        for group in groups
+    ]
     markdown, shown = _fit(prefix, blocks, footer, max_chars)
     missing = max(0, finding_count - shown)
 
     group_data = []
     for group in groups:
         primary = group.primary
+        visible = _visible_models(group, readable_set)
         group_data.append(
             {
                 "file": primary.file,
                 "line": primary.line,
                 "wrong": primary.wrong,
                 "effect": primary.effect,
-                "models": list(group.models),
-                "model_count": group.model_count,
-                "of_models": total_models,
+                "models": visible,
+                "model_count": len(visible),
+                "of_models": readable_count,
                 "others": [
                     {
                         "model": entry.model,
@@ -777,6 +851,7 @@ def build_report(
                         "effect": entry.finding.effect,
                     }
                     for entry in group.entries[1:]
+                    if readable_set is None or entry.model in readable_set
                 ],
             }
         )
@@ -786,15 +861,11 @@ def build_report(
         "summary": summary,
         "advisory": True,
         "blocks": False,
-        "advice": ADVICE_NOTE,
         "finding_count": finding_count,
         "shown_finding_count": shown,
         "missing_finding_count": missing,
-        "missing_findings": missing,
         "models": models,
-        "answered_models": [
-            answer.model for answer in collected if answer.looked
-        ],
+        "answered_models": readable_models,
         "failed": [
             {"model": answer.model, "reason": answer.why} for answer in failed
         ],
@@ -812,7 +883,6 @@ def build_report(
         "cost_reported": cost is not None,
         "omitted_files": omitted_list,
         "diff_truncated": diff_truncated,
-        "truncated": missing > 0,
         "report_truncated": missing > 0,
         "comparison": (
             {
@@ -828,7 +898,32 @@ def build_report(
             else None
         ),
     }
-    return Report(data, markdown)
+    return data, markdown
+
+
+def build_report(
+    answers: Any,
+    agreement: Any = None,
+    *,
+    question: Any = None,
+    omitted_files: Sequence[str] | str | None = None,
+    diff_truncated: bool | None = None,
+    cost_usd: Any = None,
+    seconds: Any = None,
+    max_chars: int = MAX_COMMENT_CHARS,
+) -> dict[str, Any]:
+    """Return the data of a review report."""
+    data, _markdown = _report_parts(
+        answers,
+        agreement,
+        question=question,
+        omitted_files=omitted_files,
+        diff_truncated=diff_truncated,
+        cost_usd=cost_usd,
+        seconds=seconds,
+        max_chars=max_chars,
+    )
+    return data
 
 
 def render_report(
@@ -841,9 +936,9 @@ def render_report(
     cost_usd: Any = None,
     seconds: Any = None,
     max_chars: int = MAX_COMMENT_CHARS,
-) -> RenderedReport:
-    """Return the report as Markdown, with the data attached to the string."""
-    report = build_report(
+) -> str:
+    """Return the Markdown of a review report."""
+    _data, markdown = _report_parts(
         answers,
         agreement,
         question=question,
@@ -853,31 +948,4 @@ def render_report(
         seconds=seconds,
         max_chars=max_chars,
     )
-    return RenderedReport(report.markdown, report)
-
-
-def render_json(
-    answers: Any,
-    agreement: Any = None,
-    *,
-    question: Any = None,
-    omitted_files: Sequence[str] | str | None = None,
-    diff_truncated: bool | None = None,
-    cost_usd: Any = None,
-    seconds: Any = None,
-    max_chars: int = MAX_COMMENT_CHARS,
-) -> str:
-    return json.dumps(
-        build_report(
-            answers,
-            agreement,
-            question=question,
-            omitted_files=omitted_files,
-            diff_truncated=diff_truncated,
-            cost_usd=cost_usd,
-            seconds=seconds,
-            max_chars=max_chars,
-        ).to_dict(),
-        indent=2,
-        sort_keys=True,
-    )
+    return markdown

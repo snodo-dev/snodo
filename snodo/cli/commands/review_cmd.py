@@ -37,12 +37,14 @@ logger = logging.getLogger(__name__)
 _ORIGINAL_ASK_MODELS = _ask_module.ask_models
 _ORIGINAL_GROUP_FINDINGS = _agreement_module.group_findings
 _ORIGINAL_BUILD_REPORT = _report_module.build_report
+_ORIGINAL_RENDER_REPORT = _report_module.render_report
 _ORIGINAL_READ_CHANGE = _change_source.read_change
 _ORIGINAL_CALL_AGENT_CHAIN = _ask_module.call_agent_chain
 
 ask_models = _ORIGINAL_ASK_MODELS
 group_findings = _ORIGINAL_GROUP_FINDINGS
 build_report = _ORIGINAL_BUILD_REPORT
+render_report = _ORIGINAL_RENDER_REPORT
 read_change = _ORIGINAL_READ_CHANGE
 call_agent_chain = _ORIGINAL_CALL_AGENT_CHAIN
 
@@ -338,10 +340,18 @@ def review_command(
     except Exception as exc:  # noqa: BLE001 - ChangeError or provider failure
         message = str(exc) or "The change could not be read."
         if "no changes found" in message.lower():
-            message += (
-                " Commit or stage nothing? Name two commits with --base and "
-                "--head, or a pull request with --pr."
-            )
+            if base is None and head is None and pr is None:
+                default_branch = _default_branch(root)
+                message = (
+                    f"The current branch adds nothing to the default branch "
+                    f"{default_branch}. Name another branch with --base and "
+                    "--head, or a pull request with --pr."
+                )
+            else:
+                message = (
+                    message.rstrip(".") + ". Name another branch with --base "
+                    "and --head, or a pull request with --pr."
+                )
         return _failure(message, json_output)
 
     try:
@@ -424,14 +434,18 @@ def review_command(
                 answer for answer in result.answers
                 if getattr(answer, "failed", False) or not getattr(answer, "ok", False)
             ]
-        details = "; ".join(
-            f"{getattr(answer, 'model', 'a model')}: "
-            f"{getattr(answer, 'reason', None) or getattr(answer, 'error', None) or 'no answer'}"
+        details = " ".join(
+            _report_module.failure_sentence(
+                getattr(answer, "model", ""),
+                getattr(answer, "reason", None)
+                or getattr(answer, "error", None)
+                or "no answer",
+            )
             for answer in failed
         )
         message = "No model answered."
         if details:
-            message += f" {details}."
+            message += f" {details}"
         message += (
             " Check the model names and keys with `snodo models --check`, then "
             "try again with --model provider/model."
@@ -482,15 +496,15 @@ def review_command(
             )
 
     reporter = _current("build_report", _report_module, _ORIGINAL_BUILD_REPORT)
+    renderer = _current(
+        "render_report", _report_module, _ORIGINAL_RENDER_REPORT,
+    )
     try:
-        report = reporter(result, agreement, question=question)
+        data = dict(reporter(result, agreement, question=question))
+        markdown = renderer(result, agreement, question=question)
     except Exception as exc:  # noqa: BLE001
         return _failure(f"Could not build the review report: {exc}", json_output)
 
-    markdown = getattr(report, "markdown", None)
-    if markdown is None:
-        markdown = str(report)
-    data = report.to_dict() if hasattr(report, "to_dict") else dict(report)
     data.setdefault("schema", SCHEMA)
 
     if output:
