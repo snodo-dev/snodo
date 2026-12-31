@@ -65,10 +65,16 @@ The dashboard has nine views:
   running only while its process is alive, so a stale record left by a killed run
   is not counted as running. A running recon keeps its project from reading as idle.
 
-  An attention strip appears only when a task is **failed**, **blocked**, or
-  **errored**. Its **Show task** button opens that task in the detail panel.
-  These status words, and every other status shown, are the words carried by the
-  project's own records; the dashboard adds none.
+  An attention strip appears only when a stopped task is **failed**, **blocked**,
+  or **errored**. It shows the stop's label, how long ago it stopped, and the
+  ticket: **Needs you** for an escalation, a merge conflict, a failed merge or an
+  unverified merge block; **Stopped, being sorted out** for every other stop less
+  than an hour old; and **Stopped, not picked up** from an hour on. It picks a
+  **Needs you** ticket first, then one **Stopped, not picked up**, then the
+  newest stop, and leaves out a ticket that is running again. Its **Show task**
+  button opens that task in the detail panel. These labels are screen words only:
+  the ticket's recorded status stays unchanged in its row, and every other status
+  shown is carried by the project's own records; the dashboard adds none.
 
   The **In flight** fleet card orders projects by recent activity. Project
   headers summarize liveness; each has plan rows with a segmented progress bar,
@@ -338,7 +344,15 @@ The dashboard has nine views:
 
 The Now tab's attention strip and Tasks tile count tasks whose newest status is
 **failed**, **blocked**, or **errored**. The attention strip appears when at
-least one of those tasks is present.
+least one of those stopped tasks is present. It shows the stop's label and how
+long ago it stopped with the ticket: **Needs you** when only a person can clear
+it (an escalation, a merge conflict, a failed merge or an unverified merge
+block), **Stopped, being sorted out** for any other stop less than an hour old,
+and **Stopped, not picked up** from an hour on. It picks a **Needs you** ticket
+first, then one **Stopped, not picked up**, then the newest stop. A ticket that is
+running again is left out, even when an earlier job of it failed. The labels are
+screen words from `GET /api/now`'s `stop_label` and `seconds_since_stop` fields;
+the ticket's recorded status stays unchanged in its row.
 
 A job is superseded when a newer job with the same identity exists. For ticket
 jobs the identity is the task id within its plan, for plan runs it is the plan

@@ -38,6 +38,9 @@ def _project_data(project: Any, now: datetime | float) -> tuple[dict[str, Any], 
             row = {"task_id": task["task_id"], "status": task["status"],
                    "job": {"job_id": task["job_id"]} if task["job_id"] else None,
                    "elapsed_seconds": task["elapsed_seconds"]}
+            if "stop_label" in task:
+                row["stop_label"] = task["stop_label"]
+                row["seconds_since_stop"] = task.get("seconds_since_stop")
             if task.get("superseded") is True:
                 row["superseded"] = True
             return row

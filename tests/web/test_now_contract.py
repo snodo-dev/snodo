@@ -118,6 +118,7 @@ def test_view_mentions_each_contract_field_it_consumes() -> None:
         "project.name", "project.liveness", "project.plans", "project.outside_plan",
         "plan.name", "plan.wave", "plan.waves", "plan.wave_groups", "group.tasks",
         "task.task_id", "task.status", "task.job", "task.elapsed_seconds", "task.job.job_id",
+        "task.stop_label", "task.seconds_since_stop",
         "item.kind", "item.plan", "item.files",
     ):
         assert expression in source

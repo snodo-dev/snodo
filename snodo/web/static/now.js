@@ -26,6 +26,36 @@
     return `as of ${Math.floor(seconds / 3600)}h ago`;
   }
 
+  function stoppedAgo(seconds) {
+    if (seconds == null) return "time unknown";
+    const total = Number(seconds);
+    if (!Number.isFinite(total)) return "time unknown";
+    const value = Math.max(0, Math.floor(total));
+    if (value < 60) return `${value}s ago`;
+    if (value < 3600) return `${Math.floor(value / 60)}m ago`;
+    return `${Math.floor(value / 3600)}h ago`;
+  }
+
+  function stopSeconds(task) {
+    if (task.seconds_since_stop == null) return Number.POSITIVE_INFINITY;
+    const seconds = Number(task.seconds_since_stop);
+    return Number.isFinite(seconds) ? seconds : Number.POSITIVE_INFINITY;
+  }
+
+  function attentionRank(task) {
+    if (task.stop_label === "Needs you") return 0;
+    if (task.stop_label === "Stopped, not picked up") return 1;
+    return 2;
+  }
+
+  function orderedAttention(tasks) {
+    return [...tasks].sort((left, right) => {
+      const rank = attentionRank(left.task) - attentionRank(right.task);
+      if (rank) return rank;
+      return stopSeconds(left.task) - stopSeconds(right.task);
+    });
+  }
+
   const expandedRows = new Map();
   let selectedTaskKey = null;
   let selectedTaskDetails = null;
@@ -280,10 +310,10 @@
     for (const project of projects) {
       for (const plan of project.plans || []) {
         for (const [waveIndex, group] of (plan.wave_groups || []).entries()) {
-          for (const task of group.tasks || []) if (attentionStatuses.has(String(task.status).toLowerCase()) && !task.superseded) attentionTasks.push({ task, project: project.name, plan: plan.name, wave: waveIndex + 1, projectKey: `project:${project.name}`, planKey: `project:${project.name}:plan:${plan.name}`, waveKey: `project:${project.name}:plan:${plan.name}:wave:${group.id || waveIndex}` });
+          for (const task of group.tasks || []) if (attentionStatuses.has(String(task.status).toLowerCase()) && !task.superseded && task.stop_label) attentionTasks.push({ task, project: project.name, plan: plan.name, wave: waveIndex + 1, projectKey: `project:${project.name}`, planKey: `project:${project.name}:plan:${plan.name}`, waveKey: `project:${project.name}:plan:${plan.name}:wave:${group.id || waveIndex}` });
         }
       }
-      for (const task of project.outside_plan || []) if (attentionStatuses.has(String(task.status).toLowerCase()) && !task.superseded) attentionTasks.push({ task, project: project.name, plan: "Outside a plan", wave: null, projectKey: `project:${project.name}`, outsideKey: `project:${project.name}:outside` });
+      for (const task of project.outside_plan || []) if (attentionStatuses.has(String(task.status).toLowerCase()) && !task.superseded && task.stop_label) attentionTasks.push({ task, project: project.name, plan: "Outside a plan", wave: null, projectKey: `project:${project.name}`, outsideKey: `project:${project.name}:outside` });
     }
     const counts = element("div", undefined, "now-counts");
     const tile = (label, value, detail, unavailable = false) => {
@@ -316,9 +346,10 @@
     tile("Commits", counters.commits, undefined, counters.commits == null);
     fragment.append(counts);
     if (attentionTasks.length) {
-      const first = attentionTasks[0];
+      const first = orderedAttention(attentionTasks)[0];
       const strip = element("div", undefined, "now-attention-strip");
-      strip.append(element("span", first.task.status, "now-attention-status"));
+      strip.append(element("span", first.task.stop_label, "now-attention-status"));
+      strip.append(element("span", stoppedAgo(first.task.seconds_since_stop), "now-attention-more"));
       strip.append(element("span", `${first.task.task_id} · ${first.plan}`, "now-attention-task"));
       if (attentionTasks.length > 1) strip.append(element("span", `and ${attentionTasks.length - 1} more`, "now-attention-more"));
       const show = element("button", "Show task", "now-attention-show");

@@ -10,12 +10,14 @@ from typing import Any
 
 from snodo import job_supersession
 from snodo.dashboard.providers import DashboardDataProvider, _read_object
+from snodo.dashboard.stop_words import stop_label
 from snodo.job_supersession import superseded_job_ids
 from snodo.web.recon_runs import project_recon_runs
 
 WINDOW_SECONDS = 24 * 60 * 60
 _AUDIT_TAIL_BYTES = 256 * 1024
 _ORIGINAL_SUPERSEDED = superseded_job_ids
+_STOPPED_STATUSES = frozenset({"failed", "blocked", "errored"})
 
 
 def _superseded_ids(jobs: list[dict[str, Any]]) -> set[str]:
@@ -77,7 +79,11 @@ def _queue_by_plan(root: Path) -> dict[str, str]:
     return queues
 
 
-def _job_rule_rows(root: Path, jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _job_rule_rows(
+    root: Path,
+    jobs: list[dict[str, Any]],
+    states: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """Enrich provider job rows with the identity fields the rule reads."""
     jobs_dir = root / ".snodo" / "jobs"
     rows: list[dict[str, Any]] = []
@@ -91,13 +97,20 @@ def _job_rule_rows(root: Path, jobs: list[dict[str, Any]]) -> list[dict[str, Any
         state: dict[str, Any] = {}
         missing = any(key not in job for key in ("plan", "queues", "job_type"))
         directory = jobs_dir / str(job_id)
-        if missing:
+        if missing or states is not None:
             try:
                 if directory.is_dir():
-                    task = _read_object(directory / "task.json") or {}
+                    if missing:
+                        task = _read_object(directory / "task.json") or {}
                     state = _read_object(directory / "state.json") or {}
             except Exception:
                 task, state = {}, {}
+            if not isinstance(task, dict):
+                task = {}
+            if not isinstance(state, dict):
+                state = {}
+            if states is not None:
+                states[str(job_id)] = state
         owner = task.get("plan_name") or ""
         plan = owner or task.get("task_plan") or job.get("plan") or ""
         queues = task.get("queues") if task.get("queue_run") else None
@@ -126,6 +139,32 @@ def _job_rule_rows(root: Path, jobs: list[dict[str, Any]]) -> list[dict[str, Any
             "job_type": job_type,
         })
     return rows
+
+
+def _is_stopped_status(status: Any) -> bool:
+    return str(status or "").strip().lower() in _STOPPED_STATUSES
+
+
+def _stop_fields(
+    job: dict[str, Any] | None,
+    states: dict[str, dict[str, Any]],
+    now_ts: float,
+) -> dict[str, Any]:
+    state: dict[str, Any] = {}
+    if isinstance(job, dict):
+        job_id = str(job.get("job_id") or job.get("id") or "")
+        cached = states.get(job_id)
+        if isinstance(cached, dict):
+            state = cached
+    halt = state.get("halt")
+    outcome = halt.get("halt_type") if isinstance(halt, dict) else None
+    if outcome is None:
+        outcome = state.get("halt_type")
+    completed = _timestamp(state.get("completed_at"))
+    if completed is None and isinstance(job, dict):
+        completed = _timestamp(job.get("completed_at"))
+    seconds = max(0, int(now_ts - completed)) if completed is not None else None
+    return {"stop_label": stop_label(outcome, seconds), "seconds_since_stop": seconds}
 
 
 def _now_timestamp(now: datetime | float) -> float:
@@ -168,8 +207,9 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
         except OSError:
             recon_records = []
 
+        job_states: dict[str, dict[str, Any]] = {}
         try:
-            superseded_ids = {str(value) for value in _superseded_ids(_job_rule_rows(root, jobs))}
+            superseded_ids = {str(value) for value in _superseded_ids(_job_rule_rows(root, jobs, job_states))}
         except Exception:
             superseded_ids = set()
 
@@ -223,13 +263,28 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
                     status = task.get("status", "unknown")
                     counts[status] = counts.get(status, 0) + 1
                     candidates = jobs_by_ref.get(task_id, []) + jobs_by_ref.get(str(task.get("task_ref") or ""), [])
+                    unique_candidates: list[dict[str, Any]] = []
+                    seen_job_ids: set[str] = set()
+                    for candidate in candidates:
+                        candidate_id = str(candidate.get("job_id") or candidate.get("id") or "")
+                        if candidate_id and candidate_id in seen_job_ids:
+                            continue
+                        if candidate_id:
+                            seen_job_ids.add(candidate_id)
+                        unique_candidates.append(candidate)
+                    candidates = unique_candidates
                     running = next((job for job in reversed(candidates) if job.get("status") == "running"), None)
                     stamp = _timestamp(running.get("started_at")) if running else task_signal.get(task_id)
-                    wave_tasks.append({
+                    task_row = {
                         "task_id": task_id, "status": status,
                         "job_id": running.get("job_id") if running else None,
                         "elapsed_seconds": max(0, int(now_ts - stamp)) if stamp is not None else None,
-                    })
+                    }
+                    if _is_stopped_status(status) and running is None:
+                        stopped = [job for job in candidates if _is_stopped_status(job.get("status"))]
+                        chosen = stopped[-1] if stopped else (candidates[-1] if candidates else None)
+                        task_row.update(_stop_fields(chosen, job_states, now_ts))
+                    wave_tasks.append(task_row)
                 waves.append({"number": index, "task_total": len(wave_tasks), "status_counts": counts, "tasks": wave_tasks})
             plan_tasks = plan.get("tasks") or {}
             current_wave = next((i for i, wave in enumerate(plan.get("waves") or [], 1)
@@ -258,6 +313,8 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
             start = _timestamp(job.get("started_at"))
             row = {"task_id": tid, "status": job.get("status"), "job_id": job.get("job_id"),
                    "elapsed_seconds": max(0, int(now_ts - start)) if start is not None else None}
+            if _is_stopped_status(job.get("status")):
+                row.update(_stop_fields(job, job_states, now_ts))
             if str(job.get("job_id") or job.get("id") or "") in superseded_ids:
                 row["superseded"] = True
             outside.append(row)
