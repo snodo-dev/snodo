@@ -33,7 +33,7 @@ def test_now_view_uses_window_counters_and_freshness_controls() -> None:
 
     for field in ("counters", "window_hours", "generated_at", "projects_active", "by_status"):
         assert field in source
-    for label in ("Active projects", "Plans / Queues", "Waves", "Tasks", "Recons", "Commits"):
+    for label in ("Active projects", "Plans / Queues", "Waves", "Tasks", "Recons", "Reviews", "Commits"):
         assert f'"{label}"' in source
     assert '"—"' in source
     assert '"Refetch"' in source

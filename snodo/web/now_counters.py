@@ -3,7 +3,8 @@
 Plan/task movement uses job ``state.json`` started/completed/created timestamps
 and, as a fallback for plans without jobs, plan/status file modification times.
 Commits use local git commit timestamps across all refs. Recon counters use the
-persisted recon-run records and their effective dashboard states.
+persisted recon-run records and their effective dashboard states. Review
+counters use the review records of the snodo home.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from snodo import job_supersession
+from snodo.infrastructure import review_runs
 from snodo.job_supersession import superseded_job_ids
 from snodo.tools.git import open_repo
 from snodo.web.recon_runs import project_recon_runs
@@ -50,6 +52,44 @@ def _read_json(path: Path) -> dict[str, Any] | None:
         return value if isinstance(value, dict) else None
     except (OSError, ValueError):
         return None
+
+
+def project_review_records(project_path: str | Path) -> list[Any] | None:
+    """Return one project's review records, or None when the store is unreadable."""
+    try:
+        directory = review_runs.reviews_dir()
+        if directory.exists():
+            if not directory.is_dir():
+                return None
+            for entry in directory.iterdir():
+                if entry.name.endswith(".json") and not entry.name.startswith("."):
+                    entry.read_bytes()
+        records = review_runs.list_review_runs(project_path)
+        return list(records)
+    except Exception:
+        return None
+
+
+def _review_counters(project_path: str | Path, cutoff: float) -> dict[str, Any]:
+    """Count review runs in the window, preserving unavailable for unreadable records."""
+    records = project_review_records(project_path)
+    if records is None:
+        return UNAVAILABLE.copy()
+    running = completed = count = 0
+    for record in records:
+        status = record.get("status")
+        if status == review_runs.STATUS_RUNNING:
+            running += 1
+            count += 1
+            continue
+        started = _timestamp(record.get("started_at"))
+        if started is not None and started >= cutoff:
+            count += 1
+        if status == review_runs.STATUS_COMPLETE:
+            ended = _timestamp(record.get("ended_at"))
+            if ended is not None and ended >= cutoff:
+                completed += 1
+    return {"count": count, "running": running, "completed": completed}
 
 
 def project_now_counters(project_path: str | Path, now: datetime | float) -> dict[str, Any]:
@@ -176,6 +216,7 @@ def project_now_counters(project_path: str | Path, now: datetime | float) -> dic
             commits = UNAVAILABLE.copy()
         moved = bool(recent_plans or recent_tasks or (isinstance(commits, int) and commits))
         recons = _recon_counters(root, cutoff, now)
+        reviews = _review_counters(root, cutoff)
         tasks = {"total": len(recent_tasks), "by_status": dict(task_statuses)}
         if superseded_tasks:
             tasks["superseded"] = superseded_tasks
@@ -185,10 +226,11 @@ def project_now_counters(project_path: str | Path, now: datetime | float) -> dic
             "waves": sum(len(_plan_waves(plan)) for plan in plan_dirs if plan.name in recent_plans),
             "tasks": tasks,
             "recons": recons,
+            "reviews": reviews,
             "commits": commits,
         }
     except (OSError, PermissionError):
-        return {key: UNAVAILABLE.copy() for key in ("active", "plans_queues", "waves", "tasks", "recons", "commits")}
+        return {key: UNAVAILABLE.copy() for key in ("active", "plans_queues", "waves", "tasks", "recons", "reviews", "commits")}
 
 
 def _plan_waves(plan: Path) -> list[Any]:

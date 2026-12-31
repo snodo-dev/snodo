@@ -75,11 +75,12 @@ def test_route_shape_and_counters_match_real_tree(tmp_path: Path) -> None:
     # Exact-key assertions guard each route envelope/counter/project/plan/group/task field.
     assert set(result) == {"window_hours", "generated_at", "counters", "projects", "waiting"}
     counters = result["counters"]
-    assert set(counters) == {"projects_active", "plans", "queues", "waves", "tasks", "recons", "commits"}
+    assert set(counters) == {"projects_active", "plans", "queues", "waves", "tasks", "recons", "reviews", "commits"}
     assert set(counters["tasks"]) == {"count", "by_status"}
     assert counters["recons"] == {"count": 0, "running": 0, "completed": 0}
+    assert counters["reviews"] == {"count": 0, "running": 0, "completed": 0}
     project = result["projects"][0]
-    assert set(project) == {"name", "liveness", "last_activity_at", "plans", "outside_plan"}
+    assert set(project) == {"name", "liveness", "last_activity_at", "plans", "outside_plan", "reviews"}
     assert len(project["plans"]) == 2
     plan_row = next(plan for plan in project["plans"] if plan["name"] == "delivery")
     assert all(set(plan) == {"name", "wave", "waves", "last_activity_at", "wave_groups"} for plan in project["plans"])
@@ -120,5 +121,6 @@ def test_view_mentions_each_contract_field_it_consumes() -> None:
         "task.task_id", "task.status", "task.job", "task.elapsed_seconds", "task.job.job_id",
         "task.stop_label", "task.seconds_since_stop",
         "item.kind", "item.plan", "item.files",
+        "counters.reviews", "project.reviews",
     ):
         assert expression in source

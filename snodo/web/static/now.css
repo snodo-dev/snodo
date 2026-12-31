@@ -167,7 +167,7 @@
 .now-task-panel-retry { padding: 0.35rem 0.6rem; border: 1px solid var(--border); border-radius: 0.45rem; background: var(--surface); color: var(--text); cursor: pointer; }
 
 .now-refresh-text { color: var(--muted); }
-.now-counts { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.now-counts { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .now-count { min-height: 7.5rem; padding: 1.1rem; border-radius: 0.9rem; background: color-mix(in srgb, var(--surface) 92%, var(--accent)); }
 .now-count-label { order: -1; font-family: var(--mono); letter-spacing: 0.08em; }
 .now-count-number { font-size: clamp(2rem, 3vw, 2.7rem); }
@@ -285,3 +285,12 @@
 .now-requests-list { display: grid; gap: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border); }
 .now-requests-list[hidden] { display: none; }
 @media (max-width: 560px) { .now-request-age { margin-left: 0; } }
+
+/* Running reviews in a project: a plain line, with no plan graph. */
+.now-reviews { display: grid; gap: 0.4rem; margin: 0.55rem 0 0; padding: 0 0.75rem 0.65rem; list-style: none; }
+.now-review { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; min-width: 0; padding: 0.45rem 0.55rem; border: 1px solid var(--border); border-radius: 0.4rem; background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
+.now-review-label { color: var(--accent); font-family: var(--mono); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.now-review-change { font-family: var(--mono); font-size: 0.8rem; overflow-wrap: anywhere; }
+.now-review-models { color: var(--muted); font-size: 0.78rem; overflow-wrap: anywhere; }
+.now-review-elapsed { margin-left: auto; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.now-review-ci { padding: 0.1rem 0.4rem; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-family: var(--mono); font-size: 0.65rem; }

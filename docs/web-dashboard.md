@@ -58,12 +58,23 @@ Like the rest of the dashboard, the page answers only on this computer.
 The dashboard has nine views:
 
 - **Now** covers activity in the last 24 hours. Its page head shows how old the
-  data is and provides a **Refetch** control. Six counter cards summarize
+  data is and provides a **Refetch** control. Seven counter cards summarize
   **Active projects**, **Plans / Queues**, **Waves**, **Tasks** (with a per-status
-  breakdown), **Recons**, and **Commits** over that window. The **Recons** card
-  shows running and completed recons over the 24-hour window; a run counts as
-  running only while its process is alive, so a stale record left by a killed run
-  is not counted as running. A running recon keeps its project from reading as idle.
+  breakdown), **Recons**, **Reviews**, and **Commits** over that window. The
+  **Recons** card shows running and completed recons over the 24-hour window; a run
+  counts as running only while its process is alive, so a stale record left by a
+  killed run is not counted as running. A running recon keeps its project from
+  reading as idle.
+
+  The **Reviews** card sits next to **Recons** and shows running and completed
+  reviews in the same form. A review is not counted as a recon. When the review
+  records in the snodo home cannot be read, the card shows **unavailable** and the
+  rest of the page stays as it was. A running review appears as a line in its
+  project: the word **Review**, what is compared (the short base and head commits,
+  or the pull request number), each model with its steps and whether it answered,
+  the elapsed time, and a **CI** marker when it runs in CI. The line has no graph,
+  because a review belongs to no plan. Like a running recon, a running review
+  keeps its project from reading as idle.
 
   An attention strip appears only when a stopped task is **failed**, **blocked**,
   or **errored**. It shows the stop's label, how long ago it stopped, and the

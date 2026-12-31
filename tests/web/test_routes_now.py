@@ -80,11 +80,12 @@ def test_route_returns_contract_aggregates_and_orders_projects(tmp_path: Path) -
     assert result["counters"] == {
         "projects_active": 2, "plans": 1, "queues": 0, "waves": 1,
         "tasks": {"count": 2, "by_status": {"in_progress": 1, "running": 1}},
-        "recons": {"count": 0, "running": 0, "completed": 0}, "commits": 2,
+        "recons": {"count": 0, "running": 0, "completed": 0},
+        "reviews": {"count": 0, "running": 0, "completed": 0}, "commits": 2,
     }
     assert [p["name"] for p in result["projects"]] == ["active", "quiet"]
     project = result["projects"][0]
-    assert set(project) == {"name", "liveness", "last_activity_at", "plans", "outside_plan"}
+    assert set(project) == {"name", "liveness", "last_activity_at", "plans", "outside_plan", "reviews"}
     assert project["liveness"] == "working"
     plan = project["plans"][0]
     assert set(plan) == {"name", "wave", "waves", "last_activity_at", "wave_groups"}
@@ -137,10 +138,11 @@ def test_finished_unmerged_plan_and_tracked_modifications_wait(tmp_path: Path) -
 
 def test_unreadable_project_does_not_break_response(tmp_path: Path) -> None:
     result = build_now([SimpleNamespace(name="broken", path=tmp_path / "missing")], 1000)
-    assert result["projects"] == [{"name": "broken", "liveness": "no_recent_signal", "last_activity_at": None, "plans": [], "outside_plan": []}]
+    assert result["projects"] == [{"name": "broken", "liveness": "no_recent_signal", "last_activity_at": None, "plans": [], "outside_plan": [], "reviews": []}]
     assert result["counters"]["queues"] is None
     assert result["counters"]["commits"] is None
     assert result["counters"]["recons"] is None
+    assert result["counters"]["reviews"] is None
 
 
 def test_handler_returns_json_200(tmp_path: Path) -> None:
@@ -244,7 +246,7 @@ def test_project_without_jobs_keeps_unchanged_payload(tmp_path: Path) -> None:
 
     assert result["projects"][0] == {
         "name": "quiet", "liveness": "no_recent_signal", "last_activity_at": None,
-        "plans": [], "outside_plan": [],
+        "plans": [], "outside_plan": [], "reviews": [],
     }
     assert result["counters"]["tasks"] == {"count": 0, "by_status": {}}
 
