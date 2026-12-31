@@ -218,10 +218,17 @@ def _coerce_finding(value: Any) -> Finding | None:
     if isinstance(value, Finding):
         return value
     if isinstance(value, Mapping):
-        try:
-            return Finding(**dict(value))
-        except TypeError:
+        file_name = _field(value, "file", "path", "filename")
+        wrong = _field(value, "wrong", "problem", "what_is_wrong", "issue", "message")
+        effect = _field(value, "effect", "impact", "consequence", "what_happens")
+        if file_name is None and wrong is None and effect is None:
             return None
+        return Finding(
+            file=file_name,
+            line=_field(value, "line", "line_number"),
+            wrong=wrong,
+            effect=effect,
+        )
     if all(hasattr(value, name) for name in ("file", "wrong", "effect")):
         return Finding(
             file=getattr(value, "file"),
