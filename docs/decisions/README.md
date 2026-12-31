@@ -87,3 +87,4 @@ Snodo design decisions extracted from the development audit log and `.snodo/boot
 | [081](081-fast-reports-while-now-is-open.md) | Fast reports while Now is open | 2026-12-29 | Fixes #2506; fast reports at cloud interface 15 (builds on ADR 079) |
 | [082](082-a-review-advises-the-protocol-blocks.md) | A review advises; the protocol blocks | 2026-12-30 | Fixes #2582; `snodo review` gives advice without a protocol while `snodo validate` alone blocks |
 | [083](083-an-orchestrator-asks-the-person.md) | An orchestrator asks the person | 2026-12-31 | Fixes #2634; requests live in the session checkpoint under `operator_requests` (builds on ADR 014) |
+| [084](084-a-running-review-is-reported-like-a-recon.md) | A running review is reported like a recon | 2026-12-31 | Fixes #2658; running reviews at cloud interface 16 (builds on ADR 054, 079 and 081; amends ADR 082) |

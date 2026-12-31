@@ -15,7 +15,7 @@ def test_cloud_schema_validates_real_snapshot_and_event_batch():
 
     assert result.exit_code == 0
     publication = json.loads(result.stdout)
-    assert publication["interface_version"] == 15
+    assert publication["interface_version"] == 16
 
     payloads = publication["payloads"]
     batch = {
@@ -364,18 +364,20 @@ def test_cloud_schema_lists_versions_5_to_15_and_publishes_agent_progress():
     from snodo.infrastructure.liveness_shapes_v14 import LivenessSnapshotV14
 
     publication = json.loads(CliRunner().invoke(app, ["schema", "--json"]).stdout)
-    assert publication["interface_version"] == 15
+    assert publication["interface_version"] == 16
     by_version = publication["payloads_by_version"]
-    assert {"5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"} <= set(by_version)
+    assert {"5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"} <= set(by_version)
     current_ingest = publication["payloads"]["cloud_ingest"]
     assert current_ingest == by_version["11"]["cloud_ingest"]
     assert current_ingest == by_version["13"]["cloud_ingest"]
     assert current_ingest == by_version["14"]["cloud_ingest"]
     assert current_ingest == by_version["15"]["cloud_ingest"]
+    assert current_ingest == by_version["16"]["cloud_ingest"]
     assert current_ingest == TypeAdapter(AuditIngestBatchV11).json_schema()
     current_liveness = publication["payloads"]["cloud_liveness"]
     assert current_liveness == by_version["14"]["cloud_liveness"]
     assert current_liveness == by_version["15"]["cloud_liveness"]
+    assert current_liveness == by_version["16"]["cloud_liveness"]
     assert current_liveness == TypeAdapter(LivenessSnapshotV14).json_schema()
     assert by_version["14"]["cloud_ingest"] == TypeAdapter(AuditIngestBatchV11).json_schema()
     assert by_version["14"]["cloud_liveness"] == TypeAdapter(LivenessSnapshotV14).json_schema()

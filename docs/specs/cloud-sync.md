@@ -68,7 +68,7 @@ The successful lease-mint response also advertises the highest accepted
 `interface_version`. Missing or invalid values mean v5. Snodo sends event
 types, event data, liveness sections and live spec references introduced in a
 version only under a lease that advertises that version or later; the current
-interface contract is v13. Until then, unchanged compatible events are sent;
+interface contract is v16. Until then, unchanged compatible events are sent;
 the cursor stops before the first event or data that needs a later version and
 its chain suffix is retried after a later mint. Data is never stripped from a
 hash-chained event. snodo-cloud advertises a version only after its ingest and
@@ -614,6 +614,37 @@ An example fast report body:
 }
 ```
 
+### Interface v16 — running reviews beside recons
+
+Under a lease advertising v16 or later, a running review is reported in the
+`recons` list of the live snapshot. An entry for a review has `id` (starting
+with `review_`), `kind` (`"review"`), `started_at`, `agent_count`, `base` and
+`head` as short commit ids or `pull_request` as a number, `origin` (`"local"`
+or `"ci"`), and `agents`, one entry per agent with `lane`, `model`, `turns`,
+`last_event`, `last_tool` and `last_activity_at`. In the fast report under
+the same lease, a review entry has `id`, `kind`, `started_at` and `agents`
+with `lane` and `model`. An entry of a recon has no `kind`.
+
+The two recon events may carry the fields of a review. Under the same lease,
+`recon_started` may carry `kind`, `base`, `head`, `pull_request` and `origin`,
+and `recon_completed` may carry `kind` and `finding_count`. For a review,
+`query` and `summary` are empty strings, `paths` is an empty list, and there is
+no `answers`. A recon has none of these new fields, and its events are the same
+as today.
+
+A review is sent only with `cloud.sync_enabled`, in a repository that is a
+snodo project, and under a lease that advertises interface 16 or later. A
+review that was stopped ends as failed. What is never sent is the diff, file
+names, the title of a pull request, findings and error texts. The text of the
+change stays out of both the audit log and the cloud; ADR 082 is amended only
+in that the review's metadata and progress may now be sent.
+
+Under a lease below 16, nothing of a review is sent and nothing is held back
+for later. Receivers of interface v5 and later get what they get today. The
+ingest batch stays at interface 11. This adds no state, status value, severity,
+halt type or audit event type. The decision is recorded in
+[ADR 084](../decisions/084-a-running-review-is-reported-like-a-recon.md).
+
 ## What is in `data`
 
 Everything the event carries, verbatim. That is the whole audit payload, so it
@@ -674,6 +705,13 @@ question is not sent again because `recon_started` already carries it. An
 older lease receives the event with its summary only and no part of this data
 is held back.
 
+At interface 16, a review's `recon_started` and `recon_completed` carry the
+review fields described under "Interface v16 — running reviews beside
+recons": `kind` is `"review"`, `recon_started` carries `base`, `head` or
+`pull_request`, and `origin`; `recon_completed` carries `finding_count`. A
+review has an empty `query`, an empty `summary`, an empty `paths` list and no
+`answers`. A recon event has none of those fields and stays exactly as before.
+
 These two v6 event definitions are intentionally explicit: `task_unmerged` has
 the six declared keys above, and `disagreement_escalated` has the five declared
 keys above. Their data models allow extra fields for forward-compatible
@@ -683,8 +721,8 @@ ingestion, but those extra fields are not part of the pinned Snodo contract.
 |---|---|
 | `project_announced` | project_id, scope, display_name |
 | `readiness_checked` | project_id, scope, display_name, protocol_id, score, total_checks, passed_checks, repository_findings_count, workstation_findings_count, findings |
-| `recon_started` | recon_id, query, paths, agent_count, agent_models, session_id, created_at |
-| `recon_completed` | recon_id, existing final status, succeeded_agents, failed_agents, duration, completed_at, answer summary (about 2,000 characters maximum), answers (interface 14: lane, model, answer_hash, null on failure), usage |
+| `recon_started` | recon_id, query, paths, agent_count, agent_models, session_id, created_at; for a review at interface 16: kind, base, head, pull_request, origin |
+| `recon_completed` | recon_id, existing final status, succeeded_agents, failed_agents, duration, completed_at, answer summary (about 2,000 characters maximum), answers (interface 14: lane, model, answer_hash, null on failure), usage; for a review at interface 16: kind, finding_count |
 | `dispatch` | task_ref, mode, token_id, artifacts_count, plan_name, plan_wave (when applicable), job_id |
 | `work_already_present` | task_ref, base_ref, artifacts_count, files, job_id |
 | `governance_check` | task_ref, mode, constraints_checked, job_id |
@@ -966,6 +1004,9 @@ to argue against this list.
   happened to. The one exception is a recon agent's answer: it can quote code,
   because agents quote it, and leaves the machine under the content-hash
   contract of interface 14.
+- For a review, the diff, file names, the title of a pull request, findings
+  and error texts. A review reports only its metadata, progress and outcome
+  count under interface 16.
 - The RS256 signing key, which lives outside the project tree entirely.
 
 ## Where the code is
