@@ -189,15 +189,26 @@ def test_init_refuses_nested_snodo(temp_project_dir):
         os.chdir(str(temp_project_dir))
 
 
-def test_init_force_allows_nested_snodo(temp_project_dir):
-    """Test snodo init --force allows nested .snodo despite parent."""
+def test_init_force_allows_separate_repo_inside_snodo_folder(temp_project_dir):
+    """A git repository of its own inside a Snodo folder needs --force."""
     (temp_project_dir / ".snodo").mkdir()
     nested_dir = temp_project_dir / "subdir"
     nested_dir.mkdir()
+    subprocess.run(["git", "init", "-b", "main"], cwd=nested_dir, capture_output=True, check=True)
+    subprocess.run(["git", "config", "user.email", "test@test.com"], cwd=nested_dir, capture_output=True, check=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=nested_dir, capture_output=True, check=True)
+    (nested_dir / "README.md").write_text("subrepo")
+    subprocess.run(["git", "add", "README.md"], cwd=nested_dir, capture_output=True, check=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=nested_dir, capture_output=True, check=True)
 
     import os
     os.chdir(str(nested_dir))
     try:
+        with patch('sys.argv', ['snodo', 'init', '--template', 'team', '--yes']):
+            result = main()
+        assert result == 1
+        assert not (nested_dir / ".snodo").exists()
+
         with patch('sys.argv', ['snodo', 'init', '--force', '--template', 'team', '--yes']):
             result = main()
         assert result == 0

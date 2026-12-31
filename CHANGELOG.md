@@ -28,7 +28,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - The action uses the model it is given and its own version of snodo. Fixes #2579.
 - `snodo validate` uses `--model` and `--validator` for a finished change. Fixes #2576.
 - When a model does not answer a check within five minutes, the next fallback model is asked at once; the limit is set with `llm.validator.timeout_seconds`. Fixes #2595.
-- `snodo init` inside a folder of a repository now stops and names the top folder where snodo should be set up. Fixes #2596.
+- `snodo init` inside a folder of a repository now stops and names the top folder where snodo should be set up, also with `--force`. Fixes #2596, #2605.
 - `snodo ready` now warns only about this project's registered MCP entries and only when they do not work, reports slow starts as a slow computer, and counts broken entries of other projects in one line. Fixes #2597.
 - When a run ends, its last report is now kept, so the live view no longer leaves a finished call showing as running. Fixes #2598, #2601.
 

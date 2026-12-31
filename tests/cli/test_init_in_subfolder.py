@@ -76,7 +76,7 @@ def test_init_in_subfolder_names_top_folder_and_creates_nothing(
     assert _tree(repo) == before
 
 
-def test_init_in_subfolder_leaves_existing_snodo_untouched(
+def test_init_force_in_subfolder_refused_leaves_existing_snodo_untouched(
     tmp_path, monkeypatch, capsys
 ):
     repo = _make_repo(tmp_path / "repo")
@@ -86,14 +86,20 @@ def test_init_in_subfolder_leaves_existing_snodo_untouched(
     existing.mkdir()
     marker = existing / "protocol.yml"
     marker.write_text("keep: me\n", encoding="utf-8")
+    before = _tree(repo)
     monkeypatch.chdir(subfolder)
 
     result = init_command(_init_args(force=True))
 
     assert result == 1
+    err = capsys.readouterr().err
+    assert str(repo.resolve()) in err
+    assert "top folder" in err
+    assert "Snodo is set up there" in err
     assert marker.read_text(encoding="utf-8") == "keep: me\n"
     assert sorted(p.name for p in existing.iterdir()) == ["protocol.yml"]
-    assert "top folder" in capsys.readouterr().err
+    assert not (repo / ".snodo").exists()
+    assert _tree(repo) == before
 
 
 def test_init_in_top_folder_works(tmp_path, monkeypatch, capsys):

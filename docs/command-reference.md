@@ -249,7 +249,7 @@ overrides detected/configured identity and caches it with override scope.
 `--mode` selects the starting mode rather than prompting. `--force-keygen`
 regenerates the RS256 signing keypair; without it existing key files are kept.
 `--force` permits overwriting an existing
-`.snodo/` directory or initializing within a Snodo project. `--yes` and
+`.snodo/` directory or initializing a git repository of its own that lies inside a Snodo project, but it does not set up a second Snodo in a folder of the same repository. `--yes` and
 `--no-input` acknowledge the trusted-repository warning without prompting,
 including in non-interactive use.
 `--delivery` accepts `local_merge`, `push_branch`, `change_request`, or
