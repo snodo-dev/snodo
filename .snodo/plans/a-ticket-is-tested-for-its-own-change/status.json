@@ -1,0 +1,11 @@
+{
+  "integration": {
+    "branch": "plan/a-ticket-is-tested-for-its-own-change/integration",
+    "base_sha": "9b69d8c3f0c7b814e99a1246a9ae83e849ed8bd8",
+    "base_branch": "main"
+  },
+  "tasks": {
+    "1.1_the_check_starts_at_the_plan_branch": "completed",
+    "2.1_changelog": "completed"
+  }
+}
