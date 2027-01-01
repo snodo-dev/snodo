@@ -334,17 +334,26 @@ record in the decisions folder, and leaves every other criterion and comment
 in place. A validator that judged decisions only with those copies gets
 `decision_shortlist_path` for the folder when it has none, and a validator
 never ends up without a criterion: when its copies are all removed, one
-criterion stays that says a ticket must not break a decision in force. If no
-pre-execution check uses the rules, it says so and offers a decision check for
-every mode with pre-execution checks in the same change.
+criterion stays that says a ticket must not break a decision in force.
 
-The command asks once, with No as the answer when only Enter is pressed; after
-a yes it checks the changed protocol, backs up the old file, writes the
-protocol, and names the backup. `--yes` (`-y`) writes without asking for
-scripts. Without a terminal and without `--yes` it shows the diff and writes
-nothing. A changed protocol that would not load is never written. When the
-protocol already links to the file and has no copied criteria left, it says so
-and changes nothing. No model, network call, or MCP tool is involved.
+If an active pre-execution check already has a `decision_shortlist_path`, the
+command leaves it in use. Otherwise, it looks for active pre-execution checks
+whose criteria mention the decisions folder. It prefers checks whose name or
+criteria also mention decisions or ADRs. If more than one check is equally
+preferred, it asks which one to use; an invalid answer or no terminal leaves
+the protocol unchanged, even with `--yes`. The chosen check gets the folder as
+its `decision_shortlist_path`. The command also points out a criterion that asks
+to read the whole folder, since the rules make that unnecessary. If no such
+check exists, the proposed change adds a decision check to modes that already
+have pre-execution checks.
+
+The command validates the proposed protocol and shows the diff before asking
+whether to apply it, with No as the answer when only Enter is pressed. After a
+yes it backs up the old file, writes the protocol, and names the backup.
+`--yes` (`-y`) skips this final confirmation for scripts. Without a terminal
+and without `--yes` it shows the diff and writes nothing. A changed protocol
+that would not load is never written. When no change is needed, it says so and
+changes nothing. No model, network call, or MCP tool is involved.
 
 `--module` names a declared protocol module for a task; it selects that
 module's test command and bounds writable paths. Plans with no tasks across all
