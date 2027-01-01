@@ -105,12 +105,42 @@ def test_no_answer_could_be_read_is_not_reported_as_no_findings():
     text = render_report(answers, agreement)
     data = build_report(answers, agreement)
 
-    assert text.startswith("No answer could be read from 1 model: unclear.")
+    assert data["summary"] == (
+        "No answer could be read from 1 model. "
+        "The model unclear did not answer in the asked form."
+    )
+    assert text.startswith(data["summary"])
     assert "No findings" not in text
     assert "found by" not in text
     assert ADVICE_NOTE in text
     assert data["answered_models"] == []
     assert data["unreadable"] == [{"model": "unclear", "reason": "answer could not be read"}]
+
+
+
+@pytest.mark.parametrize(
+    ("second", "sentences"),
+    [
+        (
+            _answer("second", error="Model returned tool calls instead of an answer after 13 turns.", readable=False),
+            "The model second gave no answer within 12 steps. "
+            "The model first did not answer in the asked form.",
+        ),
+        (
+            _answer("second", readable=False),
+            "The model first did not answer in the asked form. "
+            "The model second did not answer in the asked form.",
+        ),
+    ],
+)
+def test_no_usable_answers_names_each_model_once_in_reason_sentences(second, sentences):
+    answers = AskResult((_answer("first", readable=False), second))
+    agreement = _agreement(models=("first", "second"))
+
+    summary = build_report(answers, agreement)["summary"]
+
+    assert summary == "No answer could be read from 2 models. " + sentences
+    assert render_report(answers, agreement).startswith(summary)
 
 
 def test_an_answer_that_could_not_be_read_is_reported_too():

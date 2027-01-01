@@ -671,10 +671,6 @@ def _summary(
             )
         else:
             lead = "No answer could be read"
-        if unreadable:
-            lead += ": " + ", ".join(
-                _clean(answer.model or "a model") for answer in unreadable
-            )
     elif finding_count:
         lead = f"{finding_count} {noun} from {readable}"
         if readable != asked:
