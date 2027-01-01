@@ -8,6 +8,7 @@ import pytest
 import yaml
 from pydantic import BaseModel
 from snodo.infrastructure.config import (
+    REASONING_EFFORT_LEVELS,
     ConfigLoadError,
     LlmConfig,
     load_llm_config,
@@ -476,7 +477,10 @@ def test_every_settable_llm_key_survives_the_cli_and_loads():
     from snodo.config import ConfigManager
 
     sample_values = {int: "2", float: "0.5", list: "a,b"}
-    key_samples = {"validator.reasoning_effort": "low"}
+    key_samples = {
+        f"{section}.reasoning_effort": "low"
+        for section in ("coder", "validator", "recon")
+    }
     with tempfile.TemporaryDirectory() as tmpdir:
         mgr = ConfigManager(config_dir=Path(tmpdir))
         for key, value_type in _LLM_SETTABLE_KEYS.items():
@@ -618,26 +622,33 @@ def test_coder_and_recon_string_candidates_keep_names_unchanged(section):
     assert role.model_notes() == {}
 
 
-@pytest.mark.parametrize("effort", ["low", "medium", "high"])
-def test_validator_reasoning_effort_config_round_trips(effort):
+@pytest.mark.parametrize("section", ["coder", "validator", "recon"])
+@pytest.mark.parametrize("effort", REASONING_EFFORT_LEVELS)
+def test_reasoning_effort_config_round_trips(section, effort):
     with tempfile.TemporaryDirectory() as tmpdir:
-        Path(tmpdir, "config.yml").write_text(f"llm:\n  validator:\n    reasoning_effort: {effort}\n")
-        assert load_llm_config(config_dir=tmpdir).validator.reasoning_effort == effort
+        Path(tmpdir, "config.yml").write_text(
+            yaml.safe_dump({"llm": {section: {"reasoning_effort": effort}}})
+        )
+        config = load_llm_config(config_dir=tmpdir)
+        assert getattr(config, section).reasoning_effort == effort
 
 
-def test_validator_reasoning_effort_defaults_to_unset():
-    from snodo.infrastructure.config import ValidatorConfig
+@pytest.mark.parametrize("section", ["coder", "validator", "recon"])
+def test_reasoning_effort_defaults_to_unset(section):
+    assert getattr(LlmConfig(), section).reasoning_effort is None
 
-    assert ValidatorConfig().reasoning_effort is None
 
-
-def test_invalid_validator_reasoning_effort_names_allowed_values():
+@pytest.mark.parametrize("section", ["coder", "validator", "recon"])
+def test_invalid_reasoning_effort_names_allowed_values(section):
     with tempfile.TemporaryDirectory() as tmpdir:
-        Path(tmpdir, "config.yml").write_text("llm:\n  validator:\n    reasoning_effort: extreme\n")
+        Path(tmpdir, "config.yml").write_text(
+            yaml.safe_dump({"llm": {section: {"reasoning_effort": "extreme"}}})
+        )
         with pytest.raises(ConfigLoadError) as error:
             load_llm_config(config_dir=tmpdir)
     message = str(error.value)
-    assert "low" in message and "medium" in message and "high" in message
+    for level in REASONING_EFFORT_LEVELS:
+        assert level in message
 
 
 # ========== ConfigManager parsed-config cache ==========

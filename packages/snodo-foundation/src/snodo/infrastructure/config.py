@@ -22,10 +22,13 @@ __all__ = [
     "ProviderConfig",
     "DEFAULT_PROVIDER_CATALOG",
     "DEFAULT_MODEL",
+    "REASONING_EFFORT_LEVELS",
+    "ReasoningEffort",
     "load_llm_config",
     "ConfigLoadError",
     "CoderConfig",
     "ValidatorConfig",
+    "ReconConfig",
     "ClassifierConfig",
     "WaveConfig",
     "LlmConfig",
@@ -39,7 +42,10 @@ _CODER_CONCURRENCY_DEFAULT = 1
 _VALIDATOR_MAX_TOKENS_DEFAULT = 1500
 _VALIDATOR_MAX_TOOL_TURNS_DEFAULT = 6
 _VALIDATOR_TIMEOUT_SECONDS_DEFAULT = 300
-ReasoningEffort = Literal["low", "medium", "high"]
+REASONING_EFFORT_LEVELS = ("none", "low", "medium", "high", "max")
+# Unpack the tuple so the configuration type, protocol model and CLI all use
+# this one list of levels.
+ReasoningEffort = Literal[*REASONING_EFFORT_LEVELS]
 _RECON_MAX_TOKENS_DEFAULT = 16000
 _RECON_MAX_TOOL_TURNS_DEFAULT = 40
 _RECON_DEADLINE_SECONDS_DEFAULT = 300
@@ -77,6 +83,10 @@ class CoderConfig(ModelCandidateAccessors, BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     model: Optional[str] = Field(default=None, description="Coder LLM model. None = use default_model.")
+    reasoning_effort: Optional[ReasoningEffort] = Field(
+        default=None,
+        description="Optional provider reasoning effort (none, low, medium, high, max).",
+    )
     models: list[Annotated[str, StringConstraints(min_length=1)] | ValidatorModelCandidate] = Field(
         default_factory=list,
         description="Candidates for a future selector; not used yet.",
@@ -112,7 +122,8 @@ class ValidatorConfig(ModelCandidateAccessors, BaseModel):
         description="Time limit in seconds for one validator model call.",
     )
     reasoning_effort: Optional[ReasoningEffort] = Field(
-        default=None, description="Optional provider reasoning effort (low, medium, high)."
+        default=None,
+        description="Optional provider reasoning effort (none, low, medium, high, max).",
     )
 
     model: Optional[str] = Field(default=None, description="Validator LLM model. None = use default_model.")
@@ -154,6 +165,10 @@ class ReconConfig(ModelCandidateAccessors, BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     num_agents: int = Field(default=1, ge=1, description="Default number of agents for recon fan-out")
+    reasoning_effort: Optional[ReasoningEffort] = Field(
+        default=None,
+        description="Optional provider reasoning effort (none, low, medium, high, max).",
+    )
     models: list[Annotated[str, StringConstraints(min_length=1)] | ValidatorModelCandidate] = Field(default_factory=list, description="Ordered model priority list for recon")
     max_tokens: int = Field(default=_RECON_MAX_TOKENS_DEFAULT, ge=1)
     max_tool_turns: int = Field(default=_RECON_MAX_TOOL_TURNS_DEFAULT, ge=1, le=200)

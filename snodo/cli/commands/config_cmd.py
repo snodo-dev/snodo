@@ -550,6 +550,7 @@ def _parse_config_value(key: str, value: str):
 _LLM_SETTABLE_KEYS = {
     "num_retries": int,
     "coder.model": str,
+    "coder.reasoning_effort": str,
     "coder.max_tokens": int,
     "coder.max_tool_turns": int,
     "coder.timeout_seconds": int,
@@ -564,12 +565,19 @@ _LLM_SETTABLE_KEYS = {
     "classifier.max_tokens": int,
     "classifier.temperature": float,
     "recon.num_agents": int,
+    "recon.reasoning_effort": str,
     "recon.models": list,
     "recon.max_tokens": int,
     "recon.max_tool_turns": int,
     "recon.deadline_seconds": int,
     "wave.max_age_days": int,
     "wave.max_idle_days": int,
+}
+
+_REASONING_EFFORT_KEYS = {
+    "coder.reasoning_effort",
+    "validator.reasoning_effort",
+    "recon.reasoning_effort",
 }
 
 # Keys that moved section; used to point the user at the new name.
@@ -595,15 +603,19 @@ def _set_llm_value(mgr: ConfigManager, subkey: str, value: str) -> int:
         return 1
 
     value_type = _LLM_SETTABLE_KEYS[subkey]
-    if subkey == "validator.reasoning_effort":
+    if subkey in _REASONING_EFFORT_KEYS:
+        from snodo.infrastructure.config import REASONING_EFFORT_LEVELS
+
         if value == "":
             config = mgr.load()
-            config.get("llm", {}).get("validator", {}).pop("reasoning_effort", None)
+            section, _, field = subkey.partition(".")
+            config.get("llm", {}).get(section, {}).pop(field, None)
             mgr.save(config)
             print(f"Unset llm.{subkey}")
             return 0
-        if value not in {"low", "medium", "high"}:
-            print(f"Error: llm.{subkey} must be one of: low, medium, high", file=sys.stderr)
+        if value not in REASONING_EFFORT_LEVELS:
+            levels = ", ".join(REASONING_EFFORT_LEVELS)
+            print(f"Error: llm.{subkey} must be one of: {levels}", file=sys.stderr)
             return 1
     if value_type is list:
         parsed: object = [item.strip() for item in value.split(",") if item.strip()]
@@ -664,7 +676,7 @@ def _get_llm_value(subkey: str) -> int:
         print(f"Error: Unknown llm key: llm.{subkey}", file=sys.stderr)
         print(f"Valid: {', '.join(sorted(_LLM_SETTABLE_KEYS))}", file=sys.stderr)
         return 1
-    if subkey == "validator.reasoning_effort" and value is None:
+    if subkey in _REASONING_EFFORT_KEYS and value is None:
         print(f"Not set: llm.{subkey}", file=sys.stderr)
         return 1
     if isinstance(value, list):
