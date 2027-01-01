@@ -62,6 +62,8 @@ class PolicyDecision:
     blocker_count: int
     total_count: int
     justification: str
+    #: Post-coder coverage findings retained for display but excluded from the vote.
+    advisory_count: int = 0
 
 
 def policy_decision_to_dict(pd: Any) -> Optional[Dict[str, Any]]:
@@ -111,6 +113,58 @@ class PolicyEvaluator:
         self._decision_issuer = decision_issuer
     
     def evaluate(
+        self,
+        results: List[ValidatorResult],
+        policy: DisagreementPolicy,
+        phase: str,
+        decision_records: Optional[List[str]] = None,
+        task_ref: str = "",
+        is_recovery: bool = False,
+    ) -> PolicyDecision:
+        """Evaluate the vote while keeping coverage advice out of it.
+
+        ``coverage_accountability`` appends one warning per lost test or
+        explanation after the coder.  Those warnings are information for the
+        operator, not validator verdicts: they do not change the denominator,
+        the pass/warn counts, or the recovery decision.  They remain in the
+        original result list, which the validation node records and passes to
+        recovery when another check fails.
+        """
+        voting_results = []
+        advisory_count = 0
+        for result in results:
+            if (
+                phase == "post_execute"
+                and result.validator_id == "coverage_accountability"
+                and result.severity == "warn"
+                and not getattr(result, "error", False)
+                and getattr(result, "severity_original", None) != "blocker"
+            ):
+                advisory_count += 1
+            else:
+                voting_results.append(result)
+
+        decision = self._evaluate_voting_results(
+            voting_results,
+            policy,
+            phase,
+            decision_records=decision_records,
+            task_ref=task_ref,
+            is_recovery=is_recovery,
+        )
+        if advisory_count:
+            decision.advisory_count = advisory_count
+            decision.justification += (
+                f" [{advisory_count} non-voting coverage_accountability finding(s)]"
+            )
+            # Advice is visible in the decision record even when the real
+            # checks are clean; it must not silently turn a clean pass into a
+            # different outcome.  Failed votes and blockers keep their action.
+            if decision.action == PolicyAction.PROCEED:
+                decision.action = PolicyAction.PROCEED_WITH_LOG
+        return decision
+
+    def _evaluate_voting_results(
         self,
         results: List[ValidatorResult],
         policy: DisagreementPolicy,

@@ -10,7 +10,8 @@ records:
 - adr: '002'
   source: docs/decisions/002-warn-withholds-approval.md
   rules:
-  - Only pass counts towards the policy threshold; a genuine warn withholds approval. A blocker always overrides the policy.
+  - Among results that vote, only pass counts towards the policy threshold; a genuine warn from a declared check withholds approval. A blocker always overrides the policy.
+  - '`coverage_accountability` findings are non-voting advice: they remain visible, make an otherwise passing vote `PROCEED_WITH_LOG`, and never supply a recovery or halt reason. If they are the only results, the existing no-results vote applies and they are not an approval.'
   - A warn that a severity cap lowered from blocker is advisory and does not withhold approval.
 - adr: '003'
   source: docs/decisions/003-escalate-halt-resolve-resume.md
