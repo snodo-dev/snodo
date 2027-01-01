@@ -16,3 +16,7 @@ Previously, CI enforced `--cov-fail-under=63`, a global percentage over the enti
    - We **KEEP both thresholds (supplementing global coverage with patch coverage)**:
      - Global `--cov-fail-under=63` acts as a repository-wide safety floor against baseline regression.
      - Patch coverage (target: >=80.0%) guarantees that new and modified executable Python code arrives covered by tests.
+
+## Rules
+
+- New and changed Python lines need at least 80% test coverage. The overall floor stays as well.

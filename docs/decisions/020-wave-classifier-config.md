@@ -74,3 +74,7 @@ classification block inlined in `loop.py:_governance_node`.
 - **Keep the two config classes as-is and just fix the call site**: rejected —
   leaves a `wave` section carrying classifier tuning, which is the lie that
   caused the divergence.
+
+## Rules
+
+- Classifier limits and temperature come from llm.classifier. The classifier model is resolved once and used for both the client and the call.

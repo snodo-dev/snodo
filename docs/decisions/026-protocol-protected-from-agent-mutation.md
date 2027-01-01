@@ -28,3 +28,7 @@ Previously, `.snodo/` was accessible through the `WorkspaceMCP` file-writing too
 - Attempted writes, deletions, or directory creations targeting `.snodo/` raise an explicit `PathValidationError` naming the path.
 - Read operations for protocol files and validator inspection function normally.
 - Snodo's internal session, audit, and wave writes continue operating without disruption.
+
+## Rules
+
+- No agent tool may write, delete or stage anything under .snodo/. Reading it is allowed. snodo's own state is written by internal code only.

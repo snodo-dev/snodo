@@ -39,3 +39,7 @@ The prior workaround folded package installation into the test command (e.g. `np
 - Clean worktree checkouts automatically install dependencies before running pre-execute or post-execute validators.
 - Existing protocols whose test commands include `npm ci && npm test` continue working without double installation or breakage.
 - Operational install failures halt immediately with `validator_error` without wasting recovery cycles.
+
+## Rules
+
+- Preparing the environment follows the lockfile or execution.prepare_command. Its failure is an operational fault and never enters recovery. Worktrees do not share a dependency folder.
