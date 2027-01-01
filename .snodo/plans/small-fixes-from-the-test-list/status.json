@@ -4,11 +4,15 @@
     "1.2_linking_says_when_no_check_uses_the_rules": "completed",
     "1.3_a_proposal_names_what_it_cannot_change": "completed",
     "1.4_requests_reach_the_cloud_at_once": "completed",
-    "1.5_tests_wait_longer_on_a_busy_machine": "completed"
+    "1.5_tests_wait_longer_on_a_busy_machine": "completed",
+    "2.1_the_page_says_when_its_dashboard_has_stopped": "completed",
+    "2.2_a_finished_ticket_shows_how_long_it_took": "completed",
+    "2.3_checking_a_plan_says_where_it_waits": "completed",
+    "2.4_a_review_without_answers_names_every_model": "completed"
   },
   "integration": {
     "branch": "plan/small-fixes-from-the-test-list/integration",
-    "base_sha": "51329fe964941c014d78fdf26b45299bf7bca3e0",
+    "base_sha": "cafd1d2d4a9e8ba405de9e8d0d7fafb695b1e305",
     "base_branch": "main"
   }
 }
