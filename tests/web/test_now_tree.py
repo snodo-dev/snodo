@@ -388,3 +388,80 @@ def test_blocked_task_with_no_time_source_stays_unknown(tmp_path: Path, monkeypa
     )
     assert task["stop_label"] == BEING_SORTED_OUT
     assert task["seconds_since_stop"] is None
+
+
+def test_finished_plan_tasks_have_fixed_duration_and_unknown_times(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _plan(
+        root, "build",
+        {"done": "completed", "stopped": "blocked", "missing_end": "completed", "not_started": "pending"},
+        [["done"], ["stopped"], ["missing_end"], ["not_started"]], NOW - 30,
+    )
+    _task_record(root, "done", {
+        "task_id": "done", "plan_name": "build",
+        "started_at": NOW - 1000, "completed_at": NOW - 400,
+    })
+    _task_record(root, "stopped", {
+        "task_id": "stopped", "task_plan": "build",
+        "started_at": NOW - 900, "completed_at": NOW - 300,
+    })
+    _task_record(root, "missing_end", {
+        "task_id": "missing_end", "plan_name": "build", "started_at": NOW - 500,
+    })
+    _task_record(root, "not_started", {
+        "task_id": "not_started", "plan_name": "build", "completed_at": NOW - 100,
+    })
+    _job(root, "missing-end-job", "missing_end", "completed", NOW - 500,
+         plan="build", created_at=NOW - 500)
+
+    result = project_now_tree(root, NOW)
+    tasks = {
+        task["task_id"]: task
+        for wave in result["plans"][0]["waves"]
+        for task in wave["tasks"]
+    }
+    assert tasks["done"]["elapsed_seconds"] == 600
+    assert tasks["stopped"]["elapsed_seconds"] == 600
+    assert tasks["stopped"]["seconds_since_stop"] == 300
+    assert tasks["missing_end"]["elapsed_seconds"] is None
+    assert tasks["not_started"]["elapsed_seconds"] is None
+
+    later = project_now_tree(root, NOW + 10_000)
+    later_tasks = {
+        task["task_id"]: task
+        for wave in later["plans"][0]["waves"]
+        for task in wave["tasks"]
+    }
+    assert later_tasks["done"]["elapsed_seconds"] == 600
+    assert later_tasks["stopped"]["elapsed_seconds"] == 600
+    assert later_tasks["missing_end"]["elapsed_seconds"] is None
+    assert later_tasks["not_started"]["elapsed_seconds"] is None
+
+
+def test_finished_outside_plan_uses_latest_job_duration(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _job(root, "old", "outside", "completed", NOW - 1000,
+         created_at=NOW - 1000, completed_at=NOW - 700)
+    _job(root, "new", "outside", "completed", NOW - 500,
+         created_at=NOW - 500, completed_at=NOW - 100)
+    _task_record(root, "outside", {"started_at": NOW - 9000})
+
+    result = project_now_tree(root, NOW)
+    assert result["outside_plan"][0]["elapsed_seconds"] == 400
+    later = project_now_tree(root, NOW + 10_000)
+    assert later["outside_plan"][0]["elapsed_seconds"] == 400
+
+
+def test_record_of_another_plan_does_not_supply_finished_duration(tmp_path: Path) -> None:
+    root = tmp_path / "project"
+    _plan(root, "build", {"ticket": "completed"}, [["ticket"]], NOW - 30)
+    _task_record(root, "ticket", {
+        "task_id": "ticket", "plan_name": "other",
+        "started_at": NOW - 9000, "completed_at": NOW - 8000,
+    })
+    _job(root, "current", "ticket", "completed", NOW - 500, plan="build",
+         created_at=NOW - 500, completed_at=NOW - 100)
+
+    task = project_now_tree(root, NOW)["plans"][0]["waves"][0]["tasks"][0]
+
+    assert task["elapsed_seconds"] == 400

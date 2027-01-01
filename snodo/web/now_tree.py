@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,11 @@ _AUDIT_TAIL_BYTES = 256 * 1024
 _ORIGINAL_SUPERSEDED = superseded_job_ids
 _STOPPED_STATUSES = frozenset({"failed", "blocked", "errored"})
 _TASK_PLAN_KEYS = ("plan_name", "task_plan", "plan")
+_TASK_RECORD_CACHE_MAX = 20_000
+_task_record_cache: dict[
+    Path, tuple[tuple[int, int, int] | None, dict[str, Any] | None]
+] = {}
+_task_record_cache_lock = threading.Lock()
 
 
 def _superseded_ids(jobs: list[dict[str, Any]]) -> set[str]:
@@ -122,10 +128,27 @@ def _is_stopped_status(status: Any) -> bool:
 
 def _read_task_record(path: Path) -> dict[str, Any] | None:
     try:
+        stat = path.stat()
+        signature = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+    except OSError:
+        signature = None
+    with _task_record_cache_lock:
+        cached = _task_record_cache.get(path)
+        if cached is not None and cached[0] == signature:
+            return cached[1]
+    try:
         value = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        record = None
     except (OSError, UnicodeDecodeError, ValueError):
         return None
-    return value if isinstance(value, dict) else None
+    else:
+        record = value if isinstance(value, dict) else None
+    with _task_record_cache_lock:
+        if path not in _task_record_cache and len(_task_record_cache) >= _TASK_RECORD_CACHE_MAX:
+            _task_record_cache.pop(next(iter(_task_record_cache)))
+        _task_record_cache[path] = (signature, record)
+    return record
 
 
 def _record_plan(record: dict[str, Any]) -> str | None:
@@ -134,6 +157,43 @@ def _record_plan(record: dict[str, Any]) -> str | None:
         if isinstance(value, str) and value.strip():
             return value.strip()
     return None
+
+
+def _elapsed_between(start: Any, end: Any) -> int | None:
+    started = _timestamp(start)
+    completed = _timestamp(end)
+    if started is None or completed is None:
+        return None
+    return max(0, int(completed - started))
+
+
+def _job_matches_plan(job: dict[str, Any], plan_name: str | None) -> bool:
+    job_plan = str(job.get("plan") or "")
+    if plan_name is None:
+        return not job_plan
+    return not job_plan or job_plan == plan_name
+
+
+def _finished_elapsed(
+    root: Path,
+    plan_name: str | None,
+    task_id: str,
+    candidates: list[dict[str, Any]],
+) -> int | None:
+    """Return a settled ticket's duration, never its age since stopping."""
+    if task_id:
+        record = _read_task_record(root / ".snodo" / "tasks" / task_id / "state.json")
+        # Task records share a directory by ticket id, so a same-named ticket
+        # from another plan must not supply either timestamp.
+        if record is not None and _record_plan(record) == plan_name:
+            elapsed = _elapsed_between(record.get("started_at"), record.get("completed_at"))
+            if elapsed is not None:
+                return elapsed
+    matching = [job for job in candidates if _job_matches_plan(job, plan_name)]
+    if not matching:
+        return None
+    latest = matching[-1]
+    return _elapsed_between(latest.get("started_at"), latest.get("completed_at"))
 
 
 def _ticket_stop_time(
@@ -311,11 +371,15 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
                         unique_candidates.append(candidate)
                     candidates = unique_candidates
                     running = next((job for job in reversed(candidates) if job.get("status") == "running"), None)
-                    stamp = _timestamp(running.get("started_at")) if running else task_signal.get(task_id)
+                    if running is not None:
+                        stamp = _timestamp(running.get("started_at"))
+                        elapsed = max(0, int(now_ts - stamp)) if stamp is not None else None
+                    else:
+                        elapsed = _finished_elapsed(root, name, task_id, candidates)
                     task_row = {
                         "task_id": task_id, "status": status,
                         "job_id": running.get("job_id") if running else None,
-                        "elapsed_seconds": max(0, int(now_ts - stamp)) if stamp is not None else None,
+                        "elapsed_seconds": elapsed,
                     }
                     if _is_stopped_status(status) and running is None:
                         stopped = [job for job in candidates if _is_stopped_status(job.get("status"))]
@@ -350,9 +414,13 @@ def project_now_tree(project_path: str | Path, now: datetime | float) -> dict[st
             if not recent:
                 continue
             job = next((j for j in reversed(recent) if j.get("status") == "running"), recent[-1])
-            start = _timestamp(job.get("started_at"))
+            if job.get("status") == "running":
+                start = _timestamp(job.get("started_at"))
+                elapsed = max(0, int(now_ts - start)) if start is not None else None
+            else:
+                elapsed = _finished_elapsed(root, None, tid, recent)
             row = {"task_id": tid, "status": job.get("status"), "job_id": job.get("job_id"),
-                   "elapsed_seconds": max(0, int(now_ts - start)) if start is not None else None}
+                   "elapsed_seconds": elapsed}
             if _is_stopped_status(job.get("status")):
                 row.update(_stop_fields(job, now_ts, root=root, task_id=tid))
             if str(job.get("job_id") or job.get("id") or "") in superseded_ids:
