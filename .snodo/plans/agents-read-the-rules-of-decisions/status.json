@@ -21,11 +21,12 @@
     "4.1_link_the_protocol_to_the_rules": "completed",
     "4.3_the_check_uses_the_rules": "completed",
     "4.2_the_guide_tells_agents": "completed",
-    "5.1_draft_the_rules_with_a_model": "completed"
+    "5.1_draft_the_rules_with_a_model": "completed",
+    "6.1_changelog": "completed"
   },
   "integration": {
     "branch": "plan/agents-read-the-rules-of-decisions/integration",
-    "base_sha": "451e13f15e4dec16fb69f1cc305c11d4f0eaae64",
+    "base_sha": "6479b0943bf6a2a44a62ca7d8497548a499ac5f3",
     "base_branch": "main"
   }
 }
