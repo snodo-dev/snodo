@@ -38,6 +38,14 @@ read-only and returns proposals with `written: false`; the human must make and
 apply the protocol change. Intake reads rules from ADR **Decision** sections,
 not background or consequences. See [ADR 044](decisions/044-intake-proposes-criteria.md).
 
+Every decision record in force carries a `## Rules` section with one to three
+short rules for agents, and a record that changes an older decision changes
+that older record's rules in the same change. `snodo adr rules` collects these
+rules into `adr_protocol_rules.yml` beside the records; a person then runs
+`snodo adr link` to link the project protocol to that file with the
+`decision_rules` setting. An agent never runs `snodo adr link`: only a person
+links the protocol. See [ADR 085](decisions/085-agents-read-the-rules-of-decisions.md).
+
 ### Propose decision records from code
 
 Run `snodo intake --generate-adr` to ask the first model in the recon model

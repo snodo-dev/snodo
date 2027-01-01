@@ -227,6 +227,12 @@ not choose them. A plan runs under one protocol, and the mode is whatever the
 protocol's current mode is. If two tasks genuinely need different modes, they
 are two plans.
 
+A task that changes a decision says so openly in its spec. In the same change
+it updates the decision record, the record's `## Rules` section, and the rules
+of any older records it affects, then runs `snodo adr rules` so
+`adr_protocol_rules.yml` matches the records. A person links the protocol to
+that file with `snodo adr link`; an agent never runs `snodo adr link`.
+
 ---
 
 <!-- snodo-guide topic="mistakes" aliases="common-mistakes" summary="Plan refusals and authoring checklist" section="## 4. What gets the plan refused" -->
