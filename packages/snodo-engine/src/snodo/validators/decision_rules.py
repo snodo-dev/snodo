@@ -16,12 +16,12 @@ superseded by another record's own statement, so this module reuses it.
 from __future__ import annotations
 
 import re as _re
-from dataclasses import dataclass as _dataclass
+from dataclasses import dataclass as _dataclass, field as _field
 from pathlib import Path as _Path
 
 import yaml as _yaml
 
-from snodo.survey.criteria import _status_text, _superseded_records
+from snodo.survey.criteria import _status_text, _replacement_records
 
 __all__ = [
     "DecisionRules",
@@ -51,11 +51,19 @@ class DecisionRules:
 
 
 @_dataclass(frozen=True)
+class _ExcludedRecord:
+    source: str
+    reason: str
+    replaced_by: str | None = None
+
+
+@_dataclass(frozen=True)
 class RuleSet:
     """The decision records read, and the in-force records lacking Rules."""
 
     records: list[DecisionRules]
     missing: list[str]
+    excluded: list[_ExcludedRecord] = _field(default_factory=list)
 
 
 def _rules_section(text: str) -> list[str] | None:
@@ -206,12 +214,13 @@ def collect_rules(folder: str | _Path, project_root: str | _Path) -> RuleSet:
             continue
         readable[name] = (name, adr, resolved, source, text)
 
-    superseded = _superseded_records(
+    superseded = _replacement_records(
         {entry[3]: entry[4] for entry in readable.values()}
     )
 
     records: list[DecisionRules] = []
     missing: list[str] = []
+    excluded: list[_ExcludedRecord] = []
     for name, adr, resolved, source in entries:
         if name not in readable:
             records.append(DecisionRules(adr=adr, source=source, rules=[]))
@@ -219,6 +228,9 @@ def collect_rules(folder: str | _Path, project_root: str | _Path) -> RuleSet:
             continue
         _name, _adr, _resolved, _source, text = readable[name]
         if source in superseded or _status_excludes_rules(text):
+            status = (_status_text(text) or "").strip().lstrip("*-_ ").lower()
+            reason = "replaced" if source in superseded else ("proposed" if status.startswith("proposed") else "rejected")
+            excluded.append(_ExcludedRecord(source, reason, superseded.get(source)))
             records.append(DecisionRules(adr=adr, source=source, rules=[]))
             continue
         section = _rules_section(text)
@@ -229,7 +241,7 @@ def collect_rules(folder: str | _Path, project_root: str | _Path) -> RuleSet:
         records.append(
             DecisionRules(adr=adr, source=source, rules=_rules(section))
         )
-    return RuleSet(records=records, missing=missing)
+    return RuleSet(records=records, missing=missing, excluded=excluded)
 
 
 def render_yaml(rule_set: RuleSet) -> str:

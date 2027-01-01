@@ -426,3 +426,36 @@ class TestWhatAcceptanceWrites:
 
     def test_an_explicit_decision_path_that_does_not_exist_proposes_nothing(self, tmp_path):
         assert propose_criteria(tmp_path, decision_paths=["docs/nowhere"]) == []
+
+
+def test_partial_and_unclear_replacements_stay_in_force():
+    from snodo.survey.criteria import _superseded_records
+
+    statuses = [
+        "Accepted; ADR-0027-B superseded by ADR-0052. ADR-0027-A stands.",
+        "Amended by ADR-006-K; ADR-006-K superseded by ADR-0052",
+        "Accepted. Supersedes parts of ADR-0155, ADR-0156 and ADR-0157",
+        "Accepted. Supersedes ADR-0019's portrait passage",
+        "Accepted. Supersedes ADR-0031's layout",
+        "Accepted. Supersedes ADR-0027-B",
+        "Accepted. Supersedes ADR-0019 section 2",
+        "Possibly replaced by ADR-0101",
+        "Superseded in part by ADR-0101",
+    ]
+    records = {f"ADR-{n:04}.md": f"# ADR {n}\n\n## Status\n\nAccepted\n" for n in (19, 27, 31, 155, 156, 157)}
+    records.update({f"other-{i}.md": f"# Other\n\n## Status\n\n{status}\n" for i, status in enumerate(statuses)})
+    assert _superseded_records(records) == set()
+
+
+def test_whole_replacement_wordings():
+    from snodo.survey.criteria import _superseded_records
+
+    records = {
+        "001.md": "# ADR 001\n## Status\nReplaced by ADR-0101\n",
+        "002.md": "# ADR 002\n## Status\nAccepted\n",
+        "008.md": "# ADR 008\n## Status\nAccepted\n",
+        "012.md": "# ADR 012\n## Status\nSuperseded by ADR 101\n",
+        "101.md": "# ADR 101\n## Status\nAccepted. Supersedes ADR 002\n",
+        "102.md": "# ADR 102\n## Status\nAccepted. Supersedes: ADR-0008\n",
+    }
+    assert _superseded_records(records) == {"001.md", "002.md", "008.md", "012.md"}

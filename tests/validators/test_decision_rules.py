@@ -251,3 +251,19 @@ def test_non_text_record_does_not_stop_others_and_counts_as_missing(tmp_path):
     assert render_prompt(rule_set) == (
         "002.1 Good rule.\n003.1 Also good."
     )
+
+
+def test_exclusions_report_reasons_and_replacing_file(tmp_path):
+    folder = tmp_path / "decisions"
+    folder.mkdir()
+    for name, status in [("001-old.md", "Replaced by ADR-002"),
+                         ("002-new.md", "Accepted"),
+                         ("003-proposed.md", "Proposed"),
+                         ("004-rejected.md", "Rejected")]:
+        _write(folder, name, _record(name, status, "- A rule.\n"))
+    result = collect_rules(folder, tmp_path)
+    assert [(e.source, e.reason, e.replaced_by) for e in result.excluded] == [
+        ("decisions/001-old.md", "replaced", "decisions/002-new.md"),
+        ("decisions/003-proposed.md", "proposed", None),
+        ("decisions/004-rejected.md", "rejected", None),
+    ]

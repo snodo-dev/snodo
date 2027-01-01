@@ -436,6 +436,9 @@ def adr_draft_command(
     missing = set(rule_set.missing)
     targets = [record for record in records if record.source in missing]
 
+    if targets:
+        adr_cmd._say_excluded(rule_set.excluded)
+
     if not targets:
         print("Drafting complete: 0 record(s) got rules; 0 skipped; 0 failed.")
         print("Every record in force already has a Rules section; nothing to draft.")

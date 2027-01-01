@@ -270,3 +270,35 @@ def test_prefixed_records_and_unrecognized_warning(tmp_path, monkeypatch):
     result = _invoke()
     assert "No decision records recognized" in result.output
     assert "README.md" in result.output and "template.md" in result.output
+
+
+def test_exclusion_lines_end_write_and_check_output(tmp_path, monkeypatch):
+    folder = tmp_path / "docs" / "decisions"
+    for name, status in [("001-old.md", "Replaced by ADR-002"),
+                         ("002-new.md", "Accepted"),
+                         ("003-proposed.md", "Proposed"),
+                         ("004-rejected.md", "Rejected")]:
+        _write(folder, name, _record(name, "- A rule.\n", status))
+    monkeypatch.chdir(tmp_path)
+    expected = [
+        "Excluded replaced: docs/decisions/001-old.md (by docs/decisions/002-new.md)",
+        "Excluded proposed: docs/decisions/003-proposed.md",
+        "Excluded rejected: docs/decisions/004-rejected.md",
+    ]
+    for args in [(), ("--check",)]:
+        result = _invoke(*args)
+        assert result.exit_code == 0
+        assert result.output.strip().splitlines()[-3:] == expected
+
+
+def test_draft_reports_exclusions_before_question(tmp_path, monkeypatch, capsys):
+    from snodo.cli.commands import adr_draft
+
+    folder = tmp_path / "docs" / "decisions"
+    _write(folder, "001-old.md", _record("Old", status="Rejected"))
+    _write(folder, "002-live.md", _record("Live"))
+    monkeypatch.setattr(adr_draft, "_resolve_model_and_settings", lambda: ("test", {}))
+    def ask(_prompt):
+        assert "Excluded rejected: docs/decisions/001-old.md" in capsys.readouterr().out
+        return "no"
+    assert adr_draft.adr_draft_command(project_root=tmp_path, ask=ask) == 0

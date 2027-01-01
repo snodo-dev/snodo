@@ -164,6 +164,15 @@ def _say_missing(missing: List[str]) -> None:
     )
 
 
+def _say_excluded(excluded) -> None:
+    for reason in ("replaced", "proposed", "rejected"):
+        entries = [entry for entry in excluded if entry.reason == reason]
+        if entries:
+            files = [entry.source + (f" (by {entry.replaced_by})" if entry.replaced_by else "")
+                     for entry in entries]
+            print(f"Excluded {reason}: " + ", ".join(files))
+
+
 def _decision_rules_module():
     """Load decision_rules without running snodo.validators' eager model setup."""
     existing = sys.modules.get("snodo.validators.decision_rules")
@@ -231,10 +240,12 @@ def adr_rules_command(
         stale = _is_stale(output_path, text)
         if not stale and not rule_set.missing:
             print(f"{display} is up to date.")
+            _say_excluded(rule_set.excluded)
             return 0
         if stale:
             print(f"{display} is out of date. Run 'snodo adr rules' to update it.")
         _say_missing(rule_set.missing)
+        _say_excluded(rule_set.excluded)
         return 1
 
     if _is_stale(output_path, text):
@@ -254,4 +265,5 @@ def adr_rules_command(
         )
 
     _say_missing(rule_set.missing)
+    _say_excluded(rule_set.excluded)
     return 0

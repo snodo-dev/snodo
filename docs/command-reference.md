@@ -295,6 +295,8 @@ written with **Proposed** status, not treated as approved decisions. See
 
 Decision records are direct Markdown files whose names start with a number or letters followed by a hyphen, underscore, or space and a number (case-insensitive).
 
+A record counts as replaced only when its own status clearly says the whole record is superseded or replaced, or another record says it supersedes or replaces the whole record. Partial or unclear replacements leave the record in force; the command reports excluded files and their reasons.
+
 `snodo adr rules` reads the decision records in the project's decisions folder
 and writes the rules of all records in force into `adr_protocol_rules.yml` in
 that folder. It prints in one line how many rules from how many records it

@@ -26,15 +26,10 @@ sections describe the record rather than constrain the code:
 * ``Alternatives considered`` names options that were rejected. A rejected
   alternative is the opposite of a rule; proposing one would ask the operator
   to add the road not taken.
-* ``Status`` is metadata about the record, not a rule about the repository —
-  with one exception, not an interpretation of a value: a record that says its
-  decision has been *superseded* is a record whose rule is no longer in force.
-  Supersession is not a status to weigh, it is a statement to honour: the
-  proposal pass proposes nothing from a record in that state. The superseding
-  record says so (``Supersedes ADR 1``) and the superseded one usually says so
-  too (``Superseded by ADR 2``, in its Status or even its title); either
-  statement is enough to know. Every other status — accepted, proposed, or one
-  this pass cannot read — is metadata and changes nothing.
+* ``Status`` is metadata, except that a clear whole-record replacement means
+  its rules are no longer in force. Partial or ambiguous replacements leave the
+  record in force; another record can also declare a whole replacement.
+
 
 So a record with no ``## Decision`` section proposes nothing, and a record
 whose Decision section holds only headings, code fences or a bare link
@@ -293,37 +288,34 @@ def _supersession_scope(text: str) -> str:
 
 
 def _is_superseded(scope: str) -> bool:
-    """Whether the record's own statements say its decision is no longer here.
-
-    Only the single word ``superseded`` counts. No other status value is
-    interpreted — a record's status is otherwise metadata, and this is one
-    specific state with one specific meaning.
-    """
-    return bool(_SUPERSEDED_RE.search(scope))
+    """Recognize an unqualified statement about the whole record itself."""
+    title, _, status = scope.partition("\n")
+    state = status.strip().lstrip("*-_ ")
+    if re.match(r"^(?:superseded|replaced)\s+by\s+\[(?:ADR\s*)?\d+\]\([^)]+\)", state, re.IGNORECASE):
+        return True
+    if re.fullmatch(r"(?:superseded|replaced)(?:\s+by\s+(?:ADR[\s-]*\d+|[\w.-]+\.md|\d+))?[.]*", state, re.IGNORECASE):
+        return True
+    return bool(re.search(r"\((?:superseded|replaced)(?:\s+by\s+[^()]*)?\)\s*$", title, re.IGNORECASE))
 
 
 def _supersedes_targets(scope: str) -> List[str]:
-    """Record citations the record declares it supersedes.
-
-    A record that replaces another says so (``Supersedes ADR 002 — …``), and
-    that statement is enough to know the cited record is no longer in force.
-    Each target is returned in the form the citation writes it (a number like
-    ``2`` or ``0002``, or a ``*.md`` name); the caller decides which sibling
-    record, if any, it names.
-    """
+    """Return only citations unambiguously naming a whole replaced record."""
     targets: List[str] = []
-    for line in scope.splitlines():
-        match = _SUPERSEDES_RE.search(line)
-        if not match:
+    for match in re.finditer(r"\b(?:supersedes|replaces)\b\s*:?\s*", scope, re.IGNORECASE):
+        tail = scope[match.end():].split("\n", 1)[0]
+        ref = re.match(r"(?:ADR[\s-]*\d+|[\w.-]+\.md|\d+)", tail, re.IGNORECASE)
+        if not ref:
             continue
-        tail = line[match.end():]
-        path = _REF_PATH_RE.search(tail)
-        if path:
-            targets.append(path.group(0))
+        rest = tail[ref.end():].strip()
+        if rest and not re.fullmatch(r"[.)]*", rest):
             continue
-        number = _REF_NUMBER_RE.search(tail)
-        if number:
-            targets.append(number.group(1))
+        citation = ref.group(0)
+        if citation.lower().endswith(".md"):
+            targets.append(citation)
+        else:
+            number = re.search(r"\d+", citation)
+            if number:
+                targets.append(number.group())
     return targets
 
 
@@ -345,29 +337,48 @@ def _record_matches_target(name: str, title: str, target: str) -> bool:
     return False
 
 
-def _superseded_records(records: Dict[str, str]) -> set:
-    """The paths of records the batch agrees are no longer in force.
-
-    A record is superseded when its own title or status says it is, or when
-    another record in the same scan declares that it supersedes it. Either
-    statement is enough to know; nothing else about a record's state is
-    read or judged.
-    """
+def _replacement_records(records: Dict[str, str]) -> Dict[str, Optional[str]]:
+    """Map whole-record replacements to the replacing record, if known."""
     scopes = {path: _supersession_scope(text) for path, text in records.items()}
-    raw_titles: Dict[str, str] = {}
+    titles = {}
     for path, text in records.items():
         heading = _HEADING_RE.match(_title_line(text))
-        raw_titles[path] = heading.group(2).strip() if heading else ""
-    superseded = {path for path, scope in scopes.items() if _is_superseded(scope)}
+        titles[path] = heading.group(2).strip() if heading else ""
+    replaced: Dict[str, Optional[str]] = {}
     for path, scope in scopes.items():
+        if _is_superseded(scope):
+            replaced[path] = None
+            own = re.search(r"\b(?:superseded|replaced)\s+by\s+(?:ADR[\s-]*\d+|[\w.-]+\.md|\d+)", scope, re.IGNORECASE)
+            linked = re.match(r"(?:superseded|replaced)\s+by\s+\[(?:ADR\s*)?(\d+)\]\([^)]+\)", (_status_text(records[path]) or "").strip(), re.IGNORECASE)
+            if linked:
+                replaced[path] = f"ADR {linked.group(1)}"
+                matches = [other for other in records if other != path and
+                           _record_matches_target(other.rsplit("/", 1)[-1], titles[other], linked.group(1))]
+                if len(matches) == 1:
+                    replaced[path] = matches[0]
+            elif own:
+                ref = re.sub(r"^.*?\bby\s+", "", own.group(), flags=re.IGNORECASE)
+                replaced[path] = ref
+                target = ref if ref.lower().endswith(".md") else re.search(r"\d+", ref).group()
+                matches = [other for other in records if other != path and
+                           _record_matches_target(other.rsplit("/", 1)[-1], titles[other], target)]
+                if len(matches) == 1:
+                    replaced[path] = matches[0]
+    for path, scope in scopes.items():
+        status = (_status_text(records[path]) or "").strip().lstrip("*-_ ")
+        if re.match(r"^(?:proposed|rejected)\b", status, re.IGNORECASE):
+            continue
         for target in _supersedes_targets(scope):
-            for other in records:
-                if other == path:
-                    continue
-                name = other.rsplit("/", 1)[-1]
-                if _record_matches_target(name, raw_titles[other], target):
-                    superseded.add(other)
-    return superseded
+            matches = [other for other in records if other != path and
+                       _record_matches_target(other.rsplit("/", 1)[-1], titles[other], target)]
+            if len(matches) == 1:
+                replaced[matches[0]] = path
+    return replaced
+
+
+def _superseded_records(records: Dict[str, str]) -> set:
+    """Paths whose entire decision is clearly replaced."""
+    return set(_replacement_records(records))
 
 
 def _proposals_from_text(
