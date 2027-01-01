@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_a_partly_replaced_record_stays_in_force": "completed"
+  },
+  "integration": {
+    "branch": "plan/partly-replaced-decisions-stay/integration",
+    "base_sha": "2c1668f59d6e4a15e4f34fd2565a700f8e5198d8",
+    "base_branch": "main"
+  }
+}

@@ -1,0 +1,9 @@
+intent: A decision of which only a part was replaced stays among the rules, and a person sees which
+  records were left out and why.
+intent_ref: int_b8d5fe
+name: partly-replaced-decisions-stay
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_a_partly_replaced_record_stays_in_force
