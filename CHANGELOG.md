@@ -16,12 +16,21 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Running reviews now appear at the top of the Now page, above plans. Fixes #2720.
+- `snodo plan validate` now says where the plan waits and how to start its queue. Fixes #2727.
+- Start page tests now wait longer for background work. Fixes #2723.
 - When the protocol links to the rules file, a decision check knows all the decisions, first asks which rules the ticket touches, and then reads in full only the records a ticket touches, which is much faster. Coders still do not get the rules with their task. Fixes #2709, #2712, #2714, #2716.
 - The terminal dashboard and the Now and Plans pages now read a plan file again only when it has changed, so unchanged plans are not opened again on the next refresh. They also read the record of a job again only when it has changed, which makes the Now page of a project with thousands of jobs much faster. Fixes #2681, #2683, #2684, #2695, #2698, #2699, #2700.
 - The web dashboard now shows one project at a time, like the terminal dashboard, or all projects. A project picker at the top chooses a project or **All projects**; every page that follows the selection reads the chosen project or, with **All projects**, every project, and the read endpoints take the chosen project in their `project` query value and answer for all projects when it is absent. With **All projects** chosen, the Now page fills in project by project, Delivery, Stats and Gates show combined figures with a per-project view, and Plans lists every project's plans with a project column; Protocol asks for a project and a plan graph chooses its own. Config, Dispatch and Getting started do not depend on the selection. The header now fits every window width, and links to a plan point at the chosen project even when two projects have the same folder name. Fixes #2668, #2669, #2670, #2671, #2672, #2673, #2674, #2675, #2676, #2677, #2678, #2680, #2682, #2686, #2687, #2688, #2689, #2690, #2691, #2692, #2693, #2696, #2697.
 
 ### Fixed
 
+- `snodo adr link` now offers a decision check when no active check uses the rules. Fixes #2721.
+- Protocol change proposals can set or clear a check’s step limit, and reject unknown keys instead of ignoring them. Fixes #2722.
+- Changes to operator requests are now pushed to the cloud as they happen. Fixes #2724.
+- The Now page now shows how long a finished ticket took instead of how long ago it started. Fixes #2725.
+- An open page now says when its dashboard has stopped. Fixes #2726.
+- A review with no readable answers no longer repeats model names in its summary. Fixes #2728, #2729.
 - Running model calls of a plan started in a terminal now appear in the live view. Fixes #2704.
 - A plan that never ran no longer gives a warning about a missing status file. Fixes #2694, #2701.
 - When a stopped ticket has no job of its own, its stop time now comes from its project records: the time in its record under `.snodo/tasks/`, otherwise that record's change time, otherwise the change time of its plan's `status.json`. A ticket of another plan does not lend its time, and the time is unknown only when none of these exists. Fixes #2687.
