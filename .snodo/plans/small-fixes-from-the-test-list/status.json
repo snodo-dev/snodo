@@ -8,11 +8,12 @@
     "2.1_the_page_says_when_its_dashboard_has_stopped": "completed",
     "2.2_a_finished_ticket_shows_how_long_it_took": "completed",
     "2.3_checking_a_plan_says_where_it_waits": "completed",
-    "2.4_a_review_without_answers_names_every_model": "completed"
+    "2.4_a_review_without_answers_names_every_model": "completed",
+    "3.1_the_changelog": "completed"
   },
   "integration": {
     "branch": "plan/small-fixes-from-the-test-list/integration",
-    "base_sha": "cafd1d2d4a9e8ba405de9e8d0d7fafb695b1e305",
+    "base_sha": "889476ac83c53ed2588afcdb22a5db6f3a000d5f",
     "base_branch": "main"
   }
 }
