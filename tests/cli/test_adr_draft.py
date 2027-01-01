@@ -420,3 +420,22 @@ class TestPrompt:
         assert "what holds today" in prompt
         assert fake.calls[0]["models"] == ["draft-model"]
         assert "Drafting rules for 1 record(s) with model draft-model." in out
+
+
+def test_draft_prefixed_records_and_warn_when_none(tmp_path, monkeypatch, capsys):
+    folder = _setup(tmp_path, {
+        "ADR-010-one.md": _record("010", "Alpha"),
+        "ADR-0010-two.md": _record("0010", "Beta"),
+    }, monkeypatch)
+    fake = Model({"# ADR": ["A rule"]})
+    assert _run(tmp_path, fake, monkeypatch, accept_all=True) == 0
+    assert len(fake.calls) == 2
+    assert all("## Rules" in p.read_text() for p in folder.glob("*.md"))
+    for path in folder.glob("*.md"):
+        path.unlink()
+    _write(folder, "README.md", "readme")
+    _write(folder, "template.md", "template")
+    _run(tmp_path, fake, monkeypatch, accept_all=True)
+    out = capsys.readouterr().out
+    assert "No decision records recognized" in out
+    assert "README.md" in out and "template.md" in out

@@ -252,3 +252,21 @@ print("ok")
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.strip() == "ok"
         assert (folder / "adr_protocol_rules.yml").is_file()
+
+
+def test_prefixed_records_and_unrecognized_warning(tmp_path, monkeypatch):
+    folder = tmp_path / "docs" / "adr"
+    _write(folder, "ADR-010-one.md", _record("one", "- One\n"))
+    _write(folder, "ADR-0010-two.md", _record("two", "- Two\n"))
+    monkeypatch.chdir(tmp_path)
+    result = _invoke()
+    assert result.exit_code == 0
+    records = yaml.safe_load((folder / "adr_protocol_rules.yml").read_text())["records"]
+    assert {r["adr"] for r in records} == {"ADR-010-one.md", "ADR-0010-two.md"}
+    for path in folder.glob("*.md"):
+        path.unlink()
+    _write(folder, "README.md", "readme")
+    _write(folder, "template.md", "template")
+    result = _invoke()
+    assert "No decision records recognized" in result.output
+    assert "README.md" in result.output and "template.md" in result.output

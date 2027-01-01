@@ -293,6 +293,8 @@ counterexample. Review and accept or reject each proposal; accepted records are
 written with **Proposed** status, not treated as approved decisions. See
 [Propose decision records from code](evolving-the-protocol.md#propose-decision-records-from-code).
 
+Decision records are direct Markdown files whose names start with a number or letters followed by a hyphen, underscore, or space and a number (case-insensitive).
+
 `snodo adr rules` reads the decision records in the project's decisions folder
 and writes the rules of all records in force into `adr_protocol_rules.yml` in
 that folder. It prints in one line how many rules from how many records it

@@ -35,7 +35,6 @@ from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
 
 _MAX_RULES = 3
-_NUMBERED_RE = re.compile(r"^([0-9]+)")
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _JSON_ARRAY = re.compile(r"\[.*\]", re.DOTALL)
 _STATUS_INLINE_RE = re.compile(
@@ -117,13 +116,7 @@ def _record_state(text: str) -> str:
 
 def _load_records(folder: Path, root: Path) -> list[_Record]:
     records: list[_Record] = []
-    for path in sorted(folder.iterdir(), key=lambda item: item.name):
-        name = path.name
-        if not name.lower().endswith(".md"):
-            continue
-        match = _NUMBERED_RE.match(name)
-        if not match:
-            continue
+    for path, adr in _decision_rules()._decision_records(folder):
         try:
             text = path.read_bytes().decode("utf-8")
         except (OSError, UnicodeDecodeError):
@@ -133,7 +126,7 @@ def _load_records(folder: Path, root: Path) -> list[_Record]:
             _Record(
                 path=path,
                 source=_source_path(path, root),
-                adr=match.group(1),
+                adr=adr,
                 title=_record_title(text),
                 state=_record_state(text),
                 text=text,
@@ -155,7 +148,7 @@ def _names_target(text: str, target: _Record) -> bool:
     if target.path.name.lower() in text.lower():
         return True
     try:
-        number = int(target.adr)
+        number = int(re.search(r"\d+", target.adr).group())
     except ValueError:
         number = None
     patterns = [
@@ -423,6 +416,8 @@ def adr_draft_command(
     folder = root / decision_paths[0]
     decision_rules = adr_cmd._decision_rules_module()
     rule_set = decision_rules.collect_rules(folder, root)
+    if not rule_set.records and decision_rules._unrecognized_markdown(folder):
+        return 1
     records = _load_records(folder, root)
     missing = set(rule_set.missing)
     targets = [record for record in records if record.source in missing]

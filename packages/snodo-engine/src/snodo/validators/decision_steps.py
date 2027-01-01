@@ -69,21 +69,35 @@ def touched_rules_prompt(rule_set: _RuleSet, ticket: str) -> str:
     )
 
 
-def _rule_maps(rule_set: _RuleSet) -> tuple[dict[tuple[int, int], str], dict[int, str]]:
-    """Map (record number, rule number) and record numbers to canonical ids."""
-    by_rule: dict[tuple[int, int], str] = {}
-    by_record: dict[int, str] = {}
-    for record in rule_set.records:
-        if not record.rules:
+def _matching_rules(value: _Any, rule_set: _RuleSet) -> list[str]:
+    """Resolve exact IDs first; an unqualified number selects every twin."""
+    text = str(value).strip() if not isinstance(value, bool) else ""
+    records = [record for record in rule_set.records if record.rules]
+    # IDs containing filenames must be matched before extracting any numbers.
+    for record in sorted(records, key=lambda r: len(r.adr), reverse=True):
+        if record.adr.isdigit():
             continue
-        try:
-            adr_number = int(record.adr)
-        except (TypeError, ValueError):
+        match = _re.search(r"(?<![\w])" + _re.escape(record.adr)
+                           + r"(?:\.(\d+))?(?![\w.])", text, _re.IGNORECASE)
+        if match:
+            index = int(match.group(1)) if match.group(1) else None
+            if index is not None:
+                return [f"{record.adr}.{index}"] if 1 <= index <= len(record.rules) else []
+            return [record.adr]
+    parsed = _parse_identifier(value)
+    if parsed is None:
+        return []
+    number, index = parsed
+    result = []
+    for record in records:
+        digits = _re.search(r"\d+", record.adr)
+        if not digits or int(digits.group()) != number:
             continue
-        by_record.setdefault(adr_number, record.adr)
-        for index in range(1, len(record.rules) + 1):
-            by_rule.setdefault((adr_number, index), f"{record.adr}.{index}")
-    return by_rule, by_record
+        if index is None:
+            result.append(record.adr)
+        elif 1 <= index <= len(record.rules):
+            result.append(f"{record.adr}.{index}")
+    return result
 
 
 def _clean_why(value: _Any) -> str:
@@ -109,19 +123,6 @@ def _parse_identifier(value: _Any) -> tuple[int, int | None] | None:
     return record, index
 
 
-def _canonical_rule(
-    value: _Any,
-    by_rule: dict[tuple[int, int], str],
-    by_record: dict[int, str],
-) -> str | None:
-    parsed = _parse_identifier(value)
-    if parsed is None:
-        return None
-    record, index = parsed
-    if index is not None:
-        return by_rule.get((record, index))
-    return by_record.get(record)
-
 
 def _why_from_dict(item: dict[_Any, _Any]) -> str:
     for key in _WHY_KEYS:
@@ -146,7 +147,7 @@ def _item_pair(item: _Any) -> tuple[_Any, str]:
         after = item[match.end():].strip(" \t\r\n:.,-–—")
         if _re.fullmatch(r"(?i)(?:adr|rule|rules)", before):
             before = ""
-        return match.group(0), after or before
+        return item, after or before
     return item, ""
 
 
@@ -330,18 +331,17 @@ def read_touched_rules(answer: _Any, rule_set: _RuleSet) -> list[dict[str, str]]
     else:
         container = decoded
 
-    by_rule, by_record = _rule_maps(rule_set)
     touched: list[dict[str, str]] = []
     seen: set[str] = set()
     for item in _container_items(container):
         raw_rule, why = _item_pair(item)
-        canonical = _canonical_rule(raw_rule, by_rule, by_record)
-        if canonical is None or canonical in seen:
-            continue
-        seen.add(canonical)
-        touched.append({"rule": canonical, "why": why})
-        if len(touched) >= _MAX_TOUCHED:
-            break
+        for canonical in _matching_rules(raw_rule, rule_set):
+            if canonical in seen:
+                continue
+            seen.add(canonical)
+            touched.append({"rule": canonical, "why": why})
+            if len(touched) >= _MAX_TOUCHED:
+                return touched
     return touched
 
 
@@ -360,18 +360,6 @@ def _touched_entries(touched: _Any) -> list[tuple[str, str]]:
     return entries
 
 
-def _record_by_adr(rule_set: _RuleSet) -> dict[int, _Any]:
-    records: dict[int, _Any] = {}
-    for record in rule_set.records:
-        if not record.rules:
-            continue
-        try:
-            number = int(record.adr)
-        except (TypeError, ValueError):
-            continue
-        records.setdefault(number, record)
-    return records
-
 
 def records_for(
     touched: _Any,
@@ -383,18 +371,20 @@ def records_for(
     Each record text is at most 10,000 characters, followed by a note when it
     was cut. Records are taken in touched-rule order, once each.
     """
-    by_adr = _record_by_adr(rule_set)
     chosen: list[_Any] = []
     seen: set[str] = set()
     for rule, _why in _touched_entries(touched):
-        parsed = _parse_identifier(rule)
-        if parsed is None:
-            continue
-        record = by_adr.get(parsed[0])
-        if record is None or record.source in seen:
-            continue
-        seen.add(record.source)
-        chosen.append(record)
+        for canonical in _matching_rules(rule, rule_set):
+            for record in rule_set.records:
+                if canonical not in (record.adr, *(f"{record.adr}.{i}" for i in range(1, len(record.rules) + 1))):
+                    continue
+                if record.source not in seen:
+                    seen.add(record.source)
+                    chosen.append(record)
+                if len(chosen) >= _MAX_RECORDS:
+                    break
+            if len(chosen) >= _MAX_RECORDS:
+                break
         if len(chosen) >= _MAX_RECORDS:
             break
 

@@ -50,7 +50,6 @@ from snodo.protocols import load_protocol
 _OUTPUT_NAME = "adr_protocol_rules.yml"
 _FALLBACK_CRITERION = "A ticket must not break a decision in force."
 _CITATION_RE = re.compile(r"\(from\s+([^()\r\n]+?)\)\s*$")
-_NUMBERED_RE = re.compile(r"^[0-9]+")
 _DASH_ITEM_RE = re.compile(r"^\s*-\s*$")
 _CANDIDATE_DIRS = (
     "docs/decisions",
@@ -171,6 +170,9 @@ def _is_decision_copy(criterion: Any, project_root: Path, folder: Path) -> bool:
         folder_resolved = folder.resolve()
     except OSError:
         return False
+    from snodo.cli.commands.adr_cmd import _decision_rules_module
+
+    record_paths = {path.resolve() for path, _ in _decision_rules_module()._decision_records(folder)}
     for path in candidates:
         try:
             resolved = path.resolve()
@@ -180,7 +182,7 @@ def _is_decision_copy(criterion: Any, project_root: Path, folder: Path) -> bool:
         if (
             len(relative.parts) == 1
             and relative.suffix.lower() == ".md"
-            and _NUMBERED_RE.match(relative.name)
+            and resolved in record_paths
         ):
             return True
     return False
@@ -730,6 +732,8 @@ def adr_link_command(
     folder = root / decision_paths[0]
     decision_rules = adr_cmd._decision_rules_module()
     rule_set = decision_rules.collect_rules(folder, root)
+    if not rule_set.records and decision_rules._unrecognized_markdown(folder):
+        return 1
     if rule_set.missing:
         _say_missing(rule_set.missing)
         return 1

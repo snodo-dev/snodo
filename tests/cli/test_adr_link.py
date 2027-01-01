@@ -408,3 +408,22 @@ def test_existing_rules_check_is_unchanged(tmp_path, monkeypatch, capsys):
     assert _run(monkeypatch, tmp_path, yes=True) == 0
     assert "No pre-execution check currently uses" not in capsys.readouterr().out
     assert len(yaml.safe_load(path.read_text())["validators"]) == 2
+
+
+def test_link_prefixed_and_no_records(tmp_path, monkeypatch, capsys):
+    protocol = PROTOCOL.replace("001-identity.md", "ADR-001-identity.md")
+    folder, protocol_path = _setup(tmp_path, protocol=protocol, record=None)
+    (folder / "ADR-001-identity.md").write_text(RECORD)
+    assert _run(monkeypatch, tmp_path, yes=True) == 0
+    assert "Never reconcile projects by name. (from" not in protocol_path.read_text()
+    (folder / "ADR-001-identity.md").unlink()
+    (folder / "README.md").write_text("readme")
+    (folder / "template.md").write_text("template")
+    before = protocol_path.read_bytes()
+    backups = _backups(protocol_path)
+    assert _run(monkeypatch, tmp_path, yes=True) != 0
+    out = capsys.readouterr().out
+    assert "No decision records recognized" in out
+    assert "README.md" in out and "template.md" in out
+    assert protocol_path.read_bytes() == before
+    assert _backups(protocol_path) == backups
