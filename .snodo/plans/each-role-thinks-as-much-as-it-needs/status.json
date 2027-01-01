@@ -1,11 +1,13 @@
 {
   "tasks": {
     "1.1_the_setting_for_checks_recon_and_the_coder": "completed",
-    "1.2_the_level_reaches_a_model_on_an_own_server": "completed"
+    "1.2_the_level_reaches_a_model_on_an_own_server": "completed",
+    "2.1_recon_asks_with_the_level": "completed",
+    "2.2_the_coder_works_with_the_level": "completed"
   },
   "integration": {
     "branch": "plan/each-role-thinks-as-much-as-it-needs/integration",
-    "base_sha": "a677ac5ded8c31d8a7b466e323295ab3207940ff",
+    "base_sha": "42e40fddd677a7eef7007983d697b0943ab270b9",
     "base_branch": "main"
   }
 }
