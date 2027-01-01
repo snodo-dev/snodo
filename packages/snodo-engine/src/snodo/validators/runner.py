@@ -14,8 +14,6 @@ Do not fork this logic into a second implementation.
 from __future__ import annotations
 
 import copy
-import hashlib
-import json
 import logging
 import random
 import threading
@@ -31,7 +29,7 @@ from snodo.infrastructure.config import DEFAULT_MODEL, _VALIDATOR_TIMEOUT_SECOND
 from snodo.infrastructure.completion_headers import wrap_completion_fn_with_headers
 from snodo.validators.change import build_change_context
 from snodo.validators.context import ValidatorBase, ValidatorContext
-from snodo.validators.verdict_cache import compute_verdict_question, question_key
+from snodo.validators.verdict_cache import compute_verdict_question, question_key, spec_subject as _spec_subject, tree_subject as _tree_subject
 from snodo.validators.verdict_reuse import reused_result
 from snodo.validators.read_set import OBSERVABLE_TOOLS, replay_read_set
 from snodo.validators.plugin_tool_support import is_declared_tool
@@ -127,67 +125,6 @@ def _is_cacheable_verdict(result: Any) -> bool:
     if not getattr(result, "cacheable", True):
         return False
     return True
-
-
-def _spec_subject(context: ValidatorContext, v: Optional[Validator] = None) -> str:
-    """Digest the specification a judge reads.
-
-    A wave-scoped judge sees every task specification in its wave.  Sort the
-    collection before hashing so the subject does not depend on which sibling
-    task happened to dispatch the judge first.
-    """
-    spec = getattr(getattr(context, "task", None), "spec", "") or ""
-    tooling = getattr(v, "tooling", None) or {}
-    wave_specs = getattr(context, "wave_specs", None)
-    if wave_specs is None:
-        wave_specs = (getattr(context, "metadata", None) or {}).get("wave_specs")
-    if tooling.get("scope") == "wave" and wave_specs:
-        payload = json.dumps(
-            sorted(str(item) for item in wave_specs),
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
-        spec = payload
-    return "spec:" + hashlib.sha256(spec.encode("utf-8")).hexdigest()
-
-
-def _tree_subject(context: ValidatorContext) -> Optional[str]:
-    """Digest the repository state a tool-using judge reads.
-
-    HEAD names the commit under judgement; the diff anchor and the working
-    diff/status are folded in so an uncommitted change is not silently
-    treated as the commit that was judged.  Returns None when the state
-    cannot be established — the caller must then not cache the verdict.
-    """
-    git = getattr(context, "git_mcp", None)
-    if git is None:
-        return None
-    try:
-        head = git.get_head_sha()
-    except Exception as e:  # noqa: BLE001 — no tree identity, no cache
-        logger.debug("Verdict cache: could not read HEAD for tree subject: %s", e)
-        return None
-    if not isinstance(head, str) or not head.strip():
-        return None
-    parts = [f"head:{head.strip()}"]
-    base = getattr(context, "base_ref", None)
-    if base:
-        parts.append(f"base:{base}")
-    for getter in ("read_diff", "get_status"):
-        fn = getattr(git, getter, None)
-        if fn is None:
-            continue
-        try:
-            value = fn()
-        except Exception as e:  # noqa: BLE001 — partial tree identity is no identity
-            logger.debug(
-                "Verdict cache: %s failed, tree subject unavailable: %s", getter, e
-            )
-            return None
-        if not isinstance(value, str):
-            return None
-        parts.append(f"{getter}:{hashlib.sha256(value.encode('utf-8')).hexdigest()}")
-    return "tree|" + "|".join(parts)
 
 
 def _uses_replayable_workspace_reads(v: Validator, context: ValidatorContext) -> bool:
@@ -332,7 +269,8 @@ def dispatch_validator(
                     max_tokens=getattr(context, "max_tokens", None),
                     max_tool_turns=getattr(context, "max_tool_turns", None),
                     decision_shortlist_path=getattr(context, "decision_shortlist_path", None),
-                    decision_shortlist_limit=getattr(context, "decision_shortlist_limit", None), reasoning_effort=reasoning_effort.resolve_reasoning_effort(v, getattr(context, "reasoning_effort", None)),
+                    decision_shortlist_limit=getattr(context, "decision_shortlist_limit", None),
+                    decision_rules=getattr(protocol, "decision_rules", None), reasoning_effort=reasoning_effort.resolve_reasoning_effort(v, getattr(context, "reasoning_effort", None)),
                 )
                 key = question_key(question)
                 cached = cache.get(key)

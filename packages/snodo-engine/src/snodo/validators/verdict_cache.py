@@ -151,6 +151,67 @@ def question_key(question: Dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def spec_subject(context: Any, v: Any = None) -> str:
+    """Digest the specification a judge reads.
+
+    A wave-scoped judge sees every task specification in its wave.  Sort the
+    collection before hashing so the subject does not depend on which sibling
+    task happened to dispatch the judge first.
+    """
+    spec = getattr(getattr(context, "task", None), "spec", "") or ""
+    tooling = getattr(v, "tooling", None) or {}
+    wave_specs = getattr(context, "wave_specs", None)
+    if wave_specs is None:
+        wave_specs = (getattr(context, "metadata", None) or {}).get("wave_specs")
+    if tooling.get("scope") == "wave" and wave_specs:
+        payload = json.dumps(
+            sorted(str(item) for item in wave_specs),
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        spec = payload
+    return "spec:" + hashlib.sha256(spec.encode("utf-8")).hexdigest()
+
+
+def tree_subject(context: Any) -> Optional[str]:
+    """Digest the repository state a tool-using judge reads.
+
+    HEAD names the commit under judgement; the diff anchor and the working
+    diff/status are folded in so an uncommitted change is not silently
+    treated as the commit that was judged.  Returns None when the state
+    cannot be established — the caller must then not cache the verdict.
+    """
+    git = getattr(context, "git_mcp", None)
+    if git is None:
+        return None
+    try:
+        head = git.get_head_sha()
+    except Exception as e:  # noqa: BLE001 — no tree identity, no cache
+        logger.debug("Verdict cache: could not read HEAD for tree subject: %s", e)
+        return None
+    if not isinstance(head, str) or not head.strip():
+        return None
+    parts = [f"head:{head.strip()}"]
+    base = getattr(context, "base_ref", None)
+    if base:
+        parts.append(f"base:{base}")
+    for getter in ("read_diff", "get_status"):
+        fn = getattr(git, getter, None)
+        if fn is None:
+            continue
+        try:
+            value = fn()
+        except Exception as e:  # noqa: BLE001 — partial tree identity is no identity
+            logger.debug(
+                "Verdict cache: %s failed, tree subject unavailable: %s", getter, e
+            )
+            return None
+        if not isinstance(value, str):
+            return None
+        parts.append(f"{getter}:{hashlib.sha256(value.encode('utf-8')).hexdigest()}")
+    return "tree|" + "|".join(parts)
+
+
 def compute_verdict_question(
     *,
     validator_id: str,
@@ -167,6 +228,7 @@ def compute_verdict_question(
     max_tool_turns: Any,
     decision_shortlist_path: Any = None,
     decision_shortlist_limit: Any = None,
+    decision_rules: Any = None,
     subject_kind: str = "",
     subject_id: str = "",
     reasoning_effort: Any = None,
@@ -200,6 +262,8 @@ def compute_verdict_question(
     if decision_shortlist_path is not None or decision_shortlist_limit is not None:
         question["decision_shortlist_path"] = decision_shortlist_path
         question["decision_shortlist_limit"] = decision_shortlist_limit
+    if isinstance(decision_rules, str) and decision_rules:
+        question["decision_rules"] = decision_rules
     return question
 
 
