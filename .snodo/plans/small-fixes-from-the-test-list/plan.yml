@@ -1,0 +1,26 @@
+intent: What the operator found while testing is fixed, so that the Now page shows reviews,
+  real durations and a stopped dashboard, and messages say what to do.
+intent_ref: int_bfbfbe
+name: small-fixes-from-the-test-list
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_reviews_at_the_top_of_the_now_page
+  - 1.2_linking_says_when_no_check_uses_the_rules
+  - 1.3_a_proposal_names_what_it_cannot_change
+  - 1.4_requests_reach_the_cloud_at_once
+  - 1.5_tests_wait_longer_on_a_busy_machine
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_the_page_says_when_its_dashboard_has_stopped
+  - 2.2_a_finished_ticket_shows_how_long_it_took
+  - 2.3_checking_a_plan_says_where_it_waits
+  - 2.4_a_review_without_answers_names_every_model
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_the_changelog
