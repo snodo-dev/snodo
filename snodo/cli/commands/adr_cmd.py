@@ -57,6 +57,23 @@ def rules(
         raise typer.Exit(code=code)
 
 
+@app.command(name="link")
+def link(
+    yes: bool = typer.Option(
+        False,
+        "--yes",
+        "-y",
+        help="Write the protocol change without asking (for scripts)",
+    ),
+):
+    """Link the protocol to adr_protocol_rules.yml and remove copied rules."""
+    from snodo.cli.commands.adr_link import adr_link_command
+
+    code = adr_link_command(yes=yes)
+    if code:
+        raise typer.Exit(code=code)
+
+
 def _find_project_root() -> Path:
     """Find the project root without starting the model library."""
     from snodo.infrastructure.paths import resolve_project_root

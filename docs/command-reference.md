@@ -284,6 +284,7 @@ default; `--yes`, `--no-input`, and non-interactive init keep that default.
 | `snodo survey` | `--json`, `--agent` |
 | `snodo intake` | `--validator`, `--json`, `--accept-all`, `--reject-all`, `--no-input`, `--generate-adr` |
 | `snodo adr rules` | `--check` |
+| `snodo adr link` | `--yes`/`-y` |
 | `snodo authorize` | `[task_id]`, `--yes`/`-y`, `--reject-all` |
 
 `snodo intake --generate-adr` asks the first configured recon model to propose
@@ -303,6 +304,26 @@ file is up to date and no record is missing its section, and with status 1
 otherwise, naming what to run or what to add. When there is no decisions
 folder, `snodo adr rules` says how to start one and exits with status 0. Neither
 form uses a model or the network.
+
+`snodo adr link` links the protocol to the collected rules file instead of
+copying decision rules into validator criteria. It first collects the rules as
+`snodo adr rules` does; when a record in force has no `## Rules` section it
+names the record, says what to add, and changes nothing. It shows a unified
+diff of `.snodo/protocol.yml` that adds `decision_rules` with the path to
+`adr_protocol_rules.yml`, removes only criteria whose trailing source is a
+record in the decisions folder, and leaves every other criterion and comment
+in place. A validator that judged decisions only with those copies gets
+`decision_shortlist_path` for the folder when it has none, and a validator
+never ends up without a criterion: when its copies are all removed, one
+criterion stays that says a ticket must not break a decision in force.
+
+The command asks once, with No as the answer when only Enter is pressed; after
+a yes it checks the changed protocol, backs up the old file, writes the
+protocol, and names the backup. `--yes` (`-y`) writes without asking for
+scripts. Without a terminal and without `--yes` it shows the diff and writes
+nothing. A changed protocol that would not load is never written. When the
+protocol already links to the file and has no copied criteria left, it says so
+and changes nothing. No model, network call, or MCP tool is involved.
 
 `--module` names a declared protocol module for a task; it selects that
 module's test command and bounds writable paths. Plans with no tasks across all
