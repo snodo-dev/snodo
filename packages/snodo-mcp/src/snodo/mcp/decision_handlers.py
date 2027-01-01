@@ -222,6 +222,18 @@ class DecisionToolHandler:
             isinstance(edit, dict) for edit in edits
         ):
             raise MCPError("propose_protocol_edit requires a non-empty list of edit objects")
+        supported = ("validator_id", "type", "phase", "severity_cap", "tools", "criteria", "max_tool_turns")
+        for edit in edits:
+            if "validator_id" not in edit or "section" in edit:
+                continue
+            vid = edit["validator_id"]
+            unsupported = set(edit) - set(supported)
+            if unsupported:
+                key = sorted(unsupported)[0]
+                raise MCPError(f"validator {vid!r}: unsupported key {key!r}; supported keys: {', '.join(supported)}")
+            value = edit.get("max_tool_turns")
+            if value is not None and value != "" and (type(value) is not int or not 1 <= value <= 200):
+                raise MCPError(f"validator {vid!r} field max_tool_turns must be an integer from 1 to 200")
         if not isinstance(etag, str) or not etag.strip():
             raise MCPError("propose_protocol_edit requires a non-empty etag")
         if not isinstance(justification, str) or not justification.strip():

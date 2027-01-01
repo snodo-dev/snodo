@@ -207,6 +207,8 @@ web dashboard. Before writing, Snodo saves a backup at
 [command reference](command-reference.md) for apply
 and analyze details.
 
+A check edit supports `validator_id`, `type`, `phase`, `severity_cap`, `tools`, `criteria`, and `max_tool_turns` (an integer from 1 to 200, or empty to remove it).
+
 Use `snodo protocol analyze` to compare outcomes for periods between those
 backups. Its cohorts are time-based and split at backups; their numbers describe
 what happened in a period, not proof that a protocol change caused the outcomes.
