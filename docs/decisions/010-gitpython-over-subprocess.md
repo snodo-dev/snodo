@@ -13,3 +13,7 @@ status: Accepted
 - **Evidence**: Audit log entry 28 (2025-05-25, Task 4.7), commit `9c5df9da`; `decisions.md:50`; `git.py:16`.
 
 ---
+
+## Rules
+
+- Git operations in the tool layer use GitPython, not parsed output of the git command.

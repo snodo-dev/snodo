@@ -121,3 +121,9 @@ tools. This is a deployment assumption, not something snodo can enforce itself.
 - Fold the missing-program fault into `blocker` (or `internal_error`): rejected —
   it records a verdict about work that was never judged, or an engine defect
   that does not exist (see "Why `environment_error` is none of the four").
+
+## Rules
+
+- Halt outcomes are closed: escalate, blocker, validator_error, internal_error, environment_error. pass is the only token-issuing success.
+- A blocker can never be authorised by a person. An operational fault is never reported as a verdict about the work, and never advises snodo authorize.
+- The engine, the CLI and MCP run validators through the same shared runner. A failing test suite is a blocker.

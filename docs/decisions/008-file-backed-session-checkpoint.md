@@ -13,3 +13,7 @@ status: Accepted
 - **Evidence**: Audit log entry 48 (2025-05-27, Task 7.3), commit `03dea531`; `session.py:39-61,92-130,159-178`, `state.py:19-25`.
 
 ---
+
+## Rules
+
+- Session state is JSON files under the snodo home and has no status field; a file that exists is a valid session.

@@ -13,3 +13,7 @@ status: Accepted
 - **Evidence**: Audit log entries 31 (4.10, 2025-05-25) and 27 (4.6, 2025-05-25); commits `21475265`, `e7e8727e`; `core/interfaces.py:11`, `providers/registry.py:24`, `coders/litellm.py`, `coders/mock.py`.
 
 ---
+
+## Rules
+
+- Coders and code hosts sit behind interfaces. Core works without any vendor's tool; vendor code lives in an adapter, provider or plugin.

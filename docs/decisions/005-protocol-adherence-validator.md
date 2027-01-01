@@ -13,3 +13,7 @@ status: Accepted
 - **Evidence**: Audit log entry 55 (2025-05-27, Task 7.11), commit `ac124d8d`; `validators/protocol_adherence.py:43-84`.
 
 ---
+
+## Rules
+
+- The protocol-adherence check derives its profile from the mode in the protocol and stays advisory (capped at warn).

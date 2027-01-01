@@ -13,3 +13,7 @@ status: Accepted
 - **Evidence**: Audit log entry 52 (2025-05-27, Task 7.7), commit `959a47a9`; `tokens.py:21,86-141,148-193`.
 
 ---
+
+## Rules
+
+- Validation tokens are PyJWT HS256 tokens with standard claims and a bounded lifetime. No custom signing or token format.

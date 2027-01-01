@@ -120,3 +120,9 @@ from the rule — a cached `local:` identity short-circuited resolution, so a
 repository that gained a remote never promoted (#205). The decision described
 here is the one that was always intended; the drift is what an unwritten
 decision costs.
+
+## Rules
+
+- A project's identity is its normalised git remote URL; without a remote it is local:<uuid>, meaning this checkout only.
+- Never reconcile or join projects by name, path, hash or content.
+- Identity is promoted once from local to remote, never back. Scope is derived from the id and never stored. Written audit events keep the identity they had.

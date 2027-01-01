@@ -13,3 +13,7 @@ status: Accepted
 - **Evidence**: Audit log entry 26 (2025-05-25, Task 4.5), commit `238bbc5a`; `decisions.md:48`; `transport.py:24,39-62`.
 
 ---
+
+## Rules
+
+- MCP servers are built with FastMCP. No own MCP transport.
