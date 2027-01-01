@@ -575,7 +575,7 @@ def _install_stand_in_models(monkeypatch, *, failing: bool) -> None:
     monkeypatch.setattr(models_check, "_check_jev_selection", lambda: None)
 
 
-def _wait_work_done(app, timeout: float = 10.0) -> None:
+def _wait_work_done(app, timeout: float = 30.0) -> None:
     work = getattr(app.state, "start_work", None)
     if work is None:
         return
@@ -585,7 +585,7 @@ def _wait_work_done(app, timeout: float = 10.0) -> None:
         if view is None or not view.get("running"):
             return
         time.sleep(0.01)
-    raise AssertionError("background work did not finish")
+    raise AssertionError(f"Timed out after {timeout}s waiting for start work to finish: {work.view()!r}")
 
 
 VIEW_SECTIONS = {

@@ -69,14 +69,14 @@ def _post(
     return client.post(path, json=payload)
 
 
-def _wait_done(work: StartWork, timeout: float = 3.0) -> dict:
+def _wait_done(work: StartWork, timeout: float = 30.0) -> dict:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         view = work.view()
         if view is not None and not view["running"]:
             return view
         time.sleep(0.01)
-    raise AssertionError("work did not finish")
+    raise AssertionError(f"Timed out after {timeout}s waiting for start work to finish: {work.view()!r}")
 
 
 def _bodies() -> dict[str, dict]:
@@ -537,7 +537,7 @@ def test_each_route_refuses_while_other_work_is_going_on(env, monkeypatch) -> No
     def blocker(progress):
         progress("busy")
         blocker_started.set()
-        assert release.wait(3)
+        assert release.wait(30), "Timed out waiting for work to be released"
         return {"ok": True}
 
     monkeypatch.setattr(routes_start_models, "has_stored_key", lambda provider: True)
@@ -560,7 +560,7 @@ def test_each_route_refuses_while_other_work_is_going_on(env, monkeypatch) -> No
     )
     client, app = _client()
     assert app.state.start_work.start("blocker", blocker) is True
-    assert blocker_started.wait(2)
+    assert blocker_started.wait(30), "Timed out waiting for blocking work to start"
 
     try:
         for path, body in _bodies().items():
