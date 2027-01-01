@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_a_later_clause_about_a_part_changes_nothing": "completed"
+  },
+  "integration": {
+    "branch": "plan/two-more-status-lines/integration",
+    "base_sha": "3124d472ab6131c69b9c2e18db0a69516f6af2fc",
+    "base_branch": "main"
+  }
+}

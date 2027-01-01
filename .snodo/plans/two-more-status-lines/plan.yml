@@ -1,0 +1,9 @@
+intent: A record that was replaced as a whole stays out when its status also tells what happened to a
+  part of it later.
+intent_ref: int_b8d5fe
+name: two-more-status-lines
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_a_later_clause_about_a_part_changes_nothing
