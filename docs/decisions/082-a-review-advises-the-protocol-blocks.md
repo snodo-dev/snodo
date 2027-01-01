@@ -89,3 +89,8 @@ A check that blocks on findings of a review was left out because only the
 protocol blocks; models give advice, not authority. A verdict from the number
 of findings was left out because a count says nothing about whether a finding
 is right, and it would turn advice into a grade.
+
+## Rules
+
+- snodo review only advises: it may count and list findings, but gives no verdict word and no grade for the change, and its exit code says only whether a review was made. Only the protocol blocks a change.
+- A review leaves the repository unchanged and needs no .snodo folder. Its local record is kept in the snodo home without question, diff, file names, findings or error texts.

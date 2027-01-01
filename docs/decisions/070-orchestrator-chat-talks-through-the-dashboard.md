@@ -112,3 +112,8 @@ introduced. A later accepted record or an amendment supersedes this record.
   model integration, and would duplicate what opencode already provides.
 - **Keeping the terminal workflow.** Works today with no new surface, and
   leaves the orchestrator outside the dashboard's view and controls.
+
+## Rules
+
+- The chat page talks only to the dashboard, which forwards a fixed list of opencode routes. opencode starts only on a person's action, one per dashboard, and its password never appears anywhere.
+- The chat adds no listener a browser can reach, no config key and no audit event. The agent's edit permission stays denied.

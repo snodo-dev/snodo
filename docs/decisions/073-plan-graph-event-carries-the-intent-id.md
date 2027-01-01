@@ -53,3 +53,7 @@ version 10.
 Adding the intent id to `plan_run` was rejected because it changes a pinned
 shape. Carrying the graph on liveness was rejected because liveness is a view
 of now and keeps no plan history.
+
+## Rules
+
+- plan_graph is sent from interface 10 and carries intent_ref. plan_proposed, plan_run and intent_recorded keep their shapes.

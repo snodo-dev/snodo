@@ -69,3 +69,7 @@ larger summary on `recon_completed` was rejected because it still cuts a
 median answer and cannot show progress. Holding the event under an older lease
 was rejected because the summary remains valid and nothing should stall for an
 older cloud.
+
+## Rules
+
+- Recon progress and full answers go to the cloud from interface 14 only. Tool arguments, paths and error texts of a running recon are never sent.

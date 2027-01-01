@@ -93,3 +93,7 @@ because [ADR 014](014-trusted-repository-threat-model.md) makes that question a
 consent step. A task that the guide runs by itself was declined because snodo is
 used with a person's own agent, which dispatches the work over MCP while the
 person watches it in the dashboard.
+
+## Rules
+
+- Getting started is one list of six steps, shared by terminal and dashboard, read from what is really there, usable without a snodo account. It runs no task, and a key is never typed into the dashboard.

@@ -75,3 +75,7 @@ A later accepted record or an amendment supersedes this record.
   no metrics or cross-process correlation.
 - **Adding a log-level field to audit events.** This changes the hash-linked
   audit bytes and mixes presentation concerns into the attestation.
+
+## Rules
+
+- Telemetry is opt-in through OTEL_EXPORTER_OTLP_ENDPOINT. Metric attributes never hold ids or paths. Audit log and cloud contract do not change for it.
