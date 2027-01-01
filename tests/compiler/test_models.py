@@ -1018,22 +1018,18 @@ def test_old_style_plan_dict_is_unaffected():
     }
 
 
-def test_validator_reasoning_effort_defaults_and_is_omitted_when_unset():
+def test_validator_reasoning_effort_defaults_and_validates():
     validator = Validator(validator_id="v1", validator_type="architecture")
     assert validator.reasoning_effort is None
     assert "reasoning_effort" not in validator.model_dump()
 
+    for effort in REASONING_EFFORT_LEVELS:
+        configured = Validator(
+            validator_id="v1", validator_type="architecture", reasoning_effort=effort
+        )
+        assert configured.reasoning_effort == effort
+        assert configured.model_dump()["reasoning_effort"] == effort
 
-@pytest.mark.parametrize("effort", REASONING_EFFORT_LEVELS)
-def test_validator_reasoning_effort_accepts_every_level(effort):
-    validator = Validator(
-        validator_id="v1", validator_type="architecture", reasoning_effort=effort
-    )
-    assert validator.reasoning_effort == effort
-    assert validator.model_dump()["reasoning_effort"] == effort
-
-
-def test_invalid_validator_reasoning_effort_names_allowed_values():
     with pytest.raises(ValidationError) as error:
         Validator(validator_id="v1", validator_type="architecture", reasoning_effort="extreme")
     message = str(error.value)

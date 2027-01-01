@@ -10,8 +10,7 @@ from snodo.infrastructure.config import REASONING_EFFORT_LEVELS, load_llm_config
 
 
 @pytest.mark.parametrize("section", ["coder", "validator", "recon"])
-@pytest.mark.parametrize("effort", REASONING_EFFORT_LEVELS)
-def test_reasoning_effort_cli_set_get_and_clear(section, effort, tmp_path, capsys):
+def test_reasoning_effort_cli_round_trip_unset_invalid_and_clear(section, tmp_path, capsys):
     key = f"llm.{section}.reasoning_effort"
     manager = ConfigManager(config_dir=tmp_path)
     with patch("snodo.cli.commands.config_cmd.ConfigManager", return_value=manager), patch(
@@ -21,28 +20,23 @@ def test_reasoning_effort_cli_set_get_and_clear(section, effort, tmp_path, capsy
         assert main(["config", "get", key]) == 1
         assert f"Not set: {key}" in capsys.readouterr().err
 
-        assert main(["config", "set", key, effort]) == 0
-        capsys.readouterr()
-        config = load_llm_config(config_dir=tmp_path)
-        assert getattr(config, section).reasoning_effort == effort
+        for effort in REASONING_EFFORT_LEVELS:
+            assert main(["config", "set", key, effort]) == 0
+            capsys.readouterr()
+            config = load_llm_config(config_dir=tmp_path)
+            assert getattr(config, section).reasoning_effort == effort
 
-        assert main(["config", "get", key]) == 0
-        assert capsys.readouterr().out.strip() == effort
+            assert main(["config", "get", key]) == 0
+            assert capsys.readouterr().out.strip() == effort
 
-        assert main(["config", "set", key, ""]) == 0
-        capsys.readouterr()
-        config = load_llm_config(config_dir=tmp_path)
-        assert getattr(config, section).reasoning_effort is None
-        assert "reasoning_effort" not in manager.load().get("llm", {}).get(section, {})
+            assert main(["config", "set", key, ""]) == 0
+            capsys.readouterr()
+            config = load_llm_config(config_dir=tmp_path)
+            assert getattr(config, section).reasoning_effort is None
+            assert "reasoning_effort" not in manager.load().get("llm", {}).get(section, {})
 
-
-@pytest.mark.parametrize("section", ["coder", "validator", "recon"])
-def test_reasoning_effort_cli_rejects_invalid_value(section, tmp_path, capsys):
-    key = f"llm.{section}.reasoning_effort"
-    manager = ConfigManager(config_dir=tmp_path)
-    with patch("snodo.cli.commands.config_cmd.ConfigManager", return_value=manager):
         assert main(["config", "set", key, "extreme"]) == 1
-    error = capsys.readouterr().err
-    assert f"Error: {key} must be one of:" in error
-    for level in REASONING_EFFORT_LEVELS:
-        assert level in error
+        error = capsys.readouterr().err
+        assert f"Error: {key} must be one of:" in error
+        for level in REASONING_EFFORT_LEVELS:
+            assert level in error
