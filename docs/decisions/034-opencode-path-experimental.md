@@ -85,3 +85,8 @@ The position is recorded where an operator meets the path:
   trail records decisions and verification evidence, never cost, for any
   coder; making cost attestable is a change to the attestation contract
   itself, deliberately out of scope here (issue #69).
+
+## Rules
+
+- The opencode coders are experimental and labelled so. No shipped template uses them.
+- Cost and tokens are telemetry and never go into the audit log.

@@ -118,3 +118,8 @@ noticing that nothing was produced.
 - **Keep the audit note but make it a warn/escalate:** rejected — a no-op run
   is a fault, not a judgement about the work; the outcome vocabulary (ADR 015)
   already has `internal_error` for execution faults.
+
+## Rules
+
+- A coder's optional abilities are declared on the Coder base class with defaults. The engine never guesses them with hasattr or by class.
+- A coder that produced nothing is a fault on every path, unless its branch already has committed work to judge.

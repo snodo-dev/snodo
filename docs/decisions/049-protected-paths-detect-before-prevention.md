@@ -40,3 +40,7 @@ when the blocker is raised.
 Pre-execution rejection was rejected because it judges what might happen rather
 than what did happen. The coder's file report was rejected because the diff is
 the authoritative evidence.
+
+## Rules
+
+None. ADR 058 holds the rules.

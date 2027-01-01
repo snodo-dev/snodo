@@ -103,3 +103,7 @@ not part of the verdict's reusable read set because it was not carried out.
 The number lives in one place in `decision_shortlist`; protocol settings and
 the closed vocabulary of states, severities, halt types and audit event types
 are unchanged.
+
+## Rules
+
+- A repeated read is free but bounded: a judge that only repeats itself is sent to the verdict turn. A missed verdict gets one retry, then fails closed.

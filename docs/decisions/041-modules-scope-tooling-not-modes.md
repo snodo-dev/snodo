@@ -149,3 +149,8 @@ one mode holds `merge`, repository-wide — and it holds *because* modules are
 not modes. The adjudication path, the halt taxonomy and the hash-chained audit
 log are unchanged. The only claim that needs a sentence is that validator
 tooling resolves per module where a module is declared.
+
+## Rules
+
+- A module says where work happens, a mode says what kind of work and who judges it. Never express a module as a mode.
+- A module may narrow or extend the declared validators but never weaken the gate. One .snodo/ per repository. Tooling resolves module, then validator, then protocol.

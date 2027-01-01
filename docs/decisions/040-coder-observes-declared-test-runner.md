@@ -165,3 +165,8 @@ It survives them under one distinction, which this ADR draws.
   point 4, it cannot distinguish a legitimately removed test from a suppressed
   one, and it makes the engine depend on parsing runner output it does not
   control. It may be worth having as corroboration; it is not the boundary.
+
+## Rules
+
+- A coder may run the declared test runner only, without extra arguments and within its own limits. It gets output, never a verdict. No arbitrary shell.
+- Changes to any file that governs tests (also conftest.py and test configuration) are reported per file as added, modified or deleted, and the coder's own test runs are audited.

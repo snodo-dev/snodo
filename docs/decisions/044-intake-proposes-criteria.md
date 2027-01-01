@@ -71,3 +71,7 @@ proposal at a time, and never a criterion without the record it came from.
 - **Make it a `snodo survey --propose` flag.** Rejected: survey's "writes
   nothing" contract would become conditional, and a caller that only wanted a
   report would inherit a write path it never asked for.
+
+## Rules
+
+- snodo intake proposes rules only from the Decision section, names the record, and writes only what a person accepted one by one. Survey writes nothing.

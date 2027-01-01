@@ -72,3 +72,7 @@ task status was added.
 - **Fail on unknown keys everywhere in `config.yml`**: rejected as out of
   scope. Only the `llm` section is typed and engine-owned; the rest is raw
   dict storage that other paths read opportunistically.
+
+## Rules
+
+- An unknown key under llm is a configuration error that names the key. Migrations of old keys run before that check.

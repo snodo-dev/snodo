@@ -66,3 +66,7 @@ Consequences:
 - **Leave as-is (resolve by hand every time):** rejected — the friction is
   proportional to the number of agents and grows; it was the problem being
   solved.
+
+## Rules
+
+- Changelog entries are written straight into CHANGELOG.md, which merges with the union driver. No changelog fragments.

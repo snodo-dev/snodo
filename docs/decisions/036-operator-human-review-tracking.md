@@ -28,3 +28,7 @@ The fraction of completed tasks accepted unchanged over a time window is essenti
 - Operators can record task review outcomes in seconds without leaving the CLI.
 - Unattended capability claims can be evaluated empirically using `snodo task report`.
 - Machine-readable JSON output (`snodo.task_review_report.v1`) supports automated dashboard tracking.
+
+## Rules
+
+- A person's review of a task is an appended audit event with one of: accepted, amended, discarded. Past records are not changed.

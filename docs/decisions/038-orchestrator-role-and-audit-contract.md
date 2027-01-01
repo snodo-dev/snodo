@@ -49,3 +49,7 @@ The task specification is the single highest-leverage artifact in the system: it
 ## Clarification — 2026-10-31
 
 The intent behind orchestrated work is captured as its own record before planning ([ADR 060](060-intent-record.md)). Plans may name that record with `intent_ref`; the `intent_recorded` event is local only.
+
+## Rules
+
+- Task specs and orchestrator decisions are recorded in the audit log. An orchestrator never bypasses checks or tokens and never edits .snodo/ state directly.

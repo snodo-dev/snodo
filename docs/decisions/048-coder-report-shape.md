@@ -171,3 +171,7 @@ in the meantime.
   Rejected for the reasons above: `abandoned` is the honest floor, a wall-clock
   timeout is the engine's to see not the coder's to say, and an `unknown` member
   duplicates the absent case that already means "the coder did not say."
+
+## Rules
+
+- A coder's report is optional evidence. It never causes a pass or a halt, carries no verdict field, and a malformed one is treated as absent. The worktree alone shows what was written.

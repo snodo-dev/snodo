@@ -113,3 +113,7 @@ the honest expression of "the judge produced nothing" is an error.
 - **Add a configuration key to choose between blocking and non-blocking.**
   Rejected: the intent forbids a key that chooses between behaviours, and once
   a non-verdict is an error there is no second behaviour to choose.
+
+## Rules
+
+- A judge must decide: at the end of its budget only submit_verdict is offered. No answer is an error that fails closed. There is no abstention.

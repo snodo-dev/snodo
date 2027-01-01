@@ -83,3 +83,7 @@ the coder. `GraphBuilder.__init__` resolves it as follows:
 - **Require a `coder: litellm` alongside any LLM-judging protocol:** rejected —
   configuration already resolves providers, models, and api_base; a second
   "judging coder" would be an undeclared second dependency on the same object.
+
+## Rules
+
+- The model client for checks belongs to the engine and works with every coder. Without a usable client a check fails closed.

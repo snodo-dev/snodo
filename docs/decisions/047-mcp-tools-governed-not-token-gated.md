@@ -89,3 +89,7 @@ every orchestrator that connects reads them.
   single-use discipline (ADR 016) are the vocabulary the engine shares, and
   the recorded-then-consumed token is the audit link between a pre-check and
   the work; removing the gate needs no removal of the evidence.
+
+## Rules
+
+- The mode's grant decides which MCP tools exist for a caller. No MCP tool demands a token. approve and merge belong to one mode only, and a protocol cannot shrink that set.
