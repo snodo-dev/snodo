@@ -93,6 +93,8 @@ once to screen readers. It shows while `restart_needed` is true or missing from
 the `GET /api/identity` answer, and goes away after the dashboard is restarted
 and the answer says `false`. The dashboard asks for the line again about once a
 minute. The server checks for changes at most once every ten seconds.
+If the dashboard cannot be reached, two failed checks make the line say
+**This dashboard has stopped. Start it again with snodo dashboard --web.** until the dashboard answers again.
 
 `GET /api/identity` includes `restart_needed`: true when a Python program file
 under `snodo/web/` or a page file under `snodo/web/static/` changed or was

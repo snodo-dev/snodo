@@ -174,8 +174,12 @@
       let headerSelect = null;
       let headerRemote = null;
       let restartNoticeShown = false;
+      let dashboardStopped = false;
+      let unreachableChecks = 0;
+      let restartCheckPending = false;
       const projectChoice = window.snodoProject || null;
       const restartNoticeText = "snodo was updated. Restart the dashboard to use the new version.";
+      const stoppedNoticeText = "This dashboard has stopped. Start it again with snodo dashboard --web.";
 
       const markdownReady = new Promise((resolve) => {
         const script = document.createElement("script");
@@ -259,37 +263,67 @@
         }
       }
 
-      function applyRestartNotice(identity) {
+      function renderNotice() {
         const notice = document.getElementById("update-notice");
         if (!notice) return;
-        const needed = !identity || identity.restart_needed !== false;
-        if (needed) {
-          if (!restartNoticeShown) notice.textContent = restartNoticeText;
-          restartNoticeShown = true;
-          notice.hidden = false;
-          return;
-        }
-        restartNoticeShown = false;
-        notice.hidden = true;
-        notice.textContent = "";
+        const text = dashboardStopped
+          ? stoppedNoticeText
+          : restartNoticeShown ? restartNoticeText : "";
+        if (notice.textContent !== text) notice.textContent = text;
+        notice.hidden = text === "";
       }
 
-      function checkRestart() {
-        let request;
+      function applyRestartNotice(identity) {
+        const needed = !identity || identity.restart_needed !== false;
+        restartNoticeShown = needed;
+        renderNotice();
+      }
+
+      function dashboardAnswered() {
+        unreachableChecks = 0;
+        dashboardStopped = false;
+        renderNotice();
+      }
+
+      function dashboardUnreachable() {
+        unreachableChecks += 1;
+        if (unreachableChecks < 2) return;
+        dashboardStopped = true;
+        renderNotice();
+      }
+
+      async function checkRestart() {
+        if (restartCheckPending) return;
+        restartCheckPending = true;
         try {
-          request = fetch("/api/identity");
-        } catch (_) {
-          return;
+          let response;
+          try {
+            response = await Promise.resolve(fetch("/api/identity"));
+          } catch (_) {
+            dashboardUnreachable();
+            return;
+          }
+          if (!response) {
+            dashboardUnreachable();
+            return;
+          }
+          dashboardAnswered();
+          if (response.ok === false) return;
+          let identity;
+          try {
+            identity = await response.json();
+          } catch (_) {
+            return;
+          }
+          if (identity && typeof identity === "object") applyRestartNotice(identity);
+        } finally {
+          restartCheckPending = false;
         }
-        Promise.resolve(request)
-          .then((response) => {
-            if (!response || response.ok === false) throw new Error("Could not load identity");
-            return response.json();
-          })
-          .then((identity) => {
-            if (identity && typeof identity === "object") applyRestartNotice(identity);
-          })
-          .catch(() => {});
+      }
+
+      function checkDashboard() {
+        if (!document.hidden) return checkRestart();
+        return undefined;
       }
 
       function fetchIdentity(value, withProject, token, apply) {
@@ -642,6 +676,7 @@
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden) refresh(active);
       });
+      setInterval(checkDashboard, 10000);
       setInterval(checkRestart, 60000);
       if (projectChoice && typeof projectChoice.onChange === "function") {
         projectChoice.onChange(onProjectChange);
