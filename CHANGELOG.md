@@ -11,6 +11,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `llm.coder.reasoning_effort` and `llm.recon.reasoning_effort` now set how much the coder and recon models think. The levels `none` and `max` join `low`, `medium`, and `high`. For `opencode-cli`, a model name can include its own level after `#`, such as `opencode-cli/openai/gpt-4o#high`, instead of the coder-wide setting. Direct LiteLLM coders and Codex also honor the coder setting. Fixes #2731, #2732, #2735, #2736.
 - Decision records can now have a short `## Rules` section with the rules that checks apply to a ticket, and `snodo adr rules` collects the rules of the records in force into `adr_protocol_rules.yml` without a model and checks that the file is up to date. `snodo adr rules --draft` asks a model for suggested rules and keeps only the ones a person accepts, `snodo adr link` links the protocol to the rules file instead of copying rules into it, and the MCP guide tells agents to read the rules. Fixes #2702, #2703, #2705, #2706, #2707, #2708, #2710, #2711, #2713, #2715, #2717, #2718, #2719.
 - When snodo is updated while the web dashboard is running, a line under the header says **snodo was updated. Restart the dashboard to use the new version.** and goes away after the restart. The dashboard asks about once a minute, and `GET /api/identity` now includes `restart_needed`: true when a dashboard program file under `snodo/web/` or a page file under `snodo/web/static/` changed or was removed since the dashboard started, or when the installed version of snodo changed, and false otherwise. Fixes #2686.
 
@@ -25,6 +26,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A check's `reasoning_effort` and `llm.validator.reasoning_effort` now reach models on a person's own server, including custom provider aliases. Recon calls also carry the configured level through the CLI and MCP. Fixes #2730, #2734, #2736.
 - `snodo adr link` now offers a decision check when no active check uses the rules. Fixes #2721.
 - Protocol change proposals can set or clear a check’s step limit, and reject unknown keys instead of ignoring them. Fixes #2722.
 - Changes to operator requests are now pushed to the cloud as they happen. Fixes #2724.

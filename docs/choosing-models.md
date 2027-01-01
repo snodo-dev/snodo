@@ -20,6 +20,45 @@ result; if `coder` is an activity, it also lists the distinct configured coder
 candidates and says whether coder selection can run (at least two are needed).
 This is a smoke test, not a guarantee that a model will complete every task.
 
+## Set reasoning effort by role
+
+Use `reasoning_effort` to set how much a model thinks for the coder, checks, or
+recon. The levels are `none`, `low`, `medium`, `high`, and `max`: `none` asks
+for no reasoning and `max` asks for the highest available reasoning. Set
+`llm.coder.reasoning_effort`, `llm.validator.reasoning_effort`, or
+`llm.recon.reasoning_effort` in `~/.snodo/config.yml`. A check's own
+`reasoning_effort` in `.snodo/protocol.yml` overrides the check role's setting.
+With `opencode-cli`, a level after `#` in a model name belongs to that model and
+wins over the coder setting.
+
+For example, this configuration asks checks and recon to use a low level:
+
+```yaml
+# ~/.snodo/config.yml
+llm:
+  validator:
+    reasoning_effort: low
+  recon:
+    reasoning_effort: low
+```
+
+Use this minimal `.snodo/protocol.yml` to ask one check for a higher level:
+
+```yaml
+protocol_id: example
+name: Example
+modes:
+  - mode_id: producer
+    name: Producer
+    tools: [edit]
+    validators: [security]
+validators:
+  - validator_id: security
+    validator_type: security
+    reasoning_effort: high
+initial_mode: producer
+```
+
 ## Benchmark one model
 
 For models accessed through a ChatGPT subscription, configure `auth: chatgpt-oauth` and sign in with `snodo models --provider chatgpt --authenticate`; see the [ChatGPT provider guide](providers/chatgpt.md). A known model can be benchmarked by name even if that provider cannot list models.
