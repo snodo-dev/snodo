@@ -33,7 +33,7 @@ silent — only what was written is weighed.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Mapping, Optional, Type
+from typing import Any, Dict, List, Mapping, Optional
 
 from snodo.coders.base import CoderAdapter
 from snodo.infrastructure.config import CoderConfig
@@ -42,12 +42,12 @@ _logger = logging.getLogger(__name__)
 
 #: The ``llm.coder`` fields weighed at the coder surface. Derived from the
 #: model so a future coder setting is weighed without editing a transcription
-#: here. ``concurrency`` is deliberately absent: it is the dispatcher's
-#: capacity ceiling (honoured by ``snodo plan run``'s wave dispatch), not a
-#: knob any coder reads — it never reaches an adapter, so no coder can be
-#: faulted for not honouring it.
+#: here. ``concurrency`` is the dispatcher's capacity ceiling, and ``models``
+#: is the selector's candidate list (whose entries may carry their own model
+#: variant); neither is a knob an adapter reads, so neither is an inert pairing.
+_NON_CODER_FIELDS = frozenset({"concurrency", "models"})
 JUDGED_CONFIG_FIELDS: tuple[str, ...] = tuple(
-    field for field in CoderConfig.model_fields if field != "concurrency"
+    field for field in CoderConfig.model_fields if field not in _NON_CODER_FIELDS
 )
 
 #: Capabilities the engine injects into every coder unconditionally (#68);
@@ -83,20 +83,21 @@ def explicit_coder_settings(
 
 
 def inert_settings(
-    adapter_cls: Type[CoderAdapter],
+    adapter: Any,
     explicit: Mapping[str, Any],
 ) -> List[str]:
-    """The explicit settings ``adapter_cls`` cannot honour, sorted by name.
+    """The explicit settings ``adapter`` cannot honour, sorted by name.
 
     The adapter's own ``honoured_settings`` declaration is the source of
-    truth: from the outside, a value that arrives and is read is
+    truth (on either the adapter class or a model-specific instance): from the
+    outside, a value that arrives and is read is
     indistinguishable from one that is stored and never read, but the adapter
     knows. An adapter that declares nothing is UNKNOWN, and unknown must stay
     silent — falsely accusing a real setting is worse than missing one; the
     conformance suite makes an undeclared coder a test failure rather than an
     operator blind spot.
     """
-    honoured = getattr(adapter_cls, "honoured_settings", None)
+    honoured = getattr(adapter, "honoured_settings", None)
     if honoured is None:
         return []
     return sorted(key for key in explicit if key not in honoured)
@@ -116,6 +117,7 @@ def reset_reported_inert_settings() -> None:
 def report_inert_coder_settings(
     coder_name: str,
     explicit: Mapping[str, Any],
+    adapter: Optional[CoderAdapter] = None,
 ) -> List[str]:
     """Inform for each explicit setting the selected coder cannot honour.
 
@@ -130,12 +132,12 @@ def report_inert_coder_settings(
     """
     from snodo.coders import CODER_REGISTRY
 
-    adapter_cls = CODER_REGISTRY.get(coder_name)
-    if adapter_cls is None:
+    adapter_impl = adapter if adapter is not None else CODER_REGISTRY.get(coder_name)
+    if adapter_impl is None:
         # Unknown coder names are ``get_coder``'s to reject, loudly.
         return []
-    inert = inert_settings(adapter_cls, explicit)
-    honoured = sorted(getattr(adapter_cls, "honoured_settings", frozenset()))
+    inert = inert_settings(adapter_impl, explicit)
+    honoured = sorted(getattr(adapter_impl, "honoured_settings", frozenset()))
     reported: List[str] = []
     for key in inert:
         pairing = (coder_name, key)

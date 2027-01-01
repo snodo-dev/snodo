@@ -99,12 +99,24 @@ settings honoured by each backend are:
 |---|---|
 | `litellm`, `openai`, `anthropic`, `gemini` | `model`, `temperature`, `max_tokens`, `max_tool_turns` |
 | `opencode` | `model`, `workspace`, `container`, `sandboxed` |
-| `opencode-cli`, `codex-cli`, `claude-cli`, `agy` | `model`, `timeout_seconds`, `silence_timeout_seconds`, `workspace` |
+| `opencode-cli` | `model`, `reasoning_effort`, `timeout_seconds`, `silence_timeout_seconds`, `workspace` |
+| `codex-cli`, `claude-cli`, `agy` | `model`, `timeout_seconds`, `silence_timeout_seconds`, `workspace` |
 | `mock` | `mock_files` |
 
 The provider-specific adapters inherit the LiteLLM settings. The in-place host
-CLI adapters share the subprocess adapter's settings. Settings supplied through
-a mode's `coder_config` are also checked and reported by their config key.
+CLI adapters share the subprocess adapter's settings; `opencode-cli` additionally
+honours `reasoning_effort` as described below. Settings supplied through a mode's
+`coder_config` are also checked and reported by their config key.
+
+For `opencode-cli`, `llm.coder.reasoning_effort` starts the model at the requested
+level: opencode 2.x receives a `#level` model suffix, while opencode 1.x receives
+`--variant <level>`. A level written after `#` in a model name keeps its own level
+instead of the coder-wide setting. A mode's `coder_config.reasoning_effort` overrides
+the configuration, just like the other mode coder settings. Snodo merges the selected
+variant required for `max` or `none` into the existing per-run
+`OPENCODE_CONFIG_CONTENT`; it does not write your opencode configuration files.
+Without an `opencode-cli/<provider>/<model>` selection, opencode keeps its default
+model and snodo reports `reasoning_effort` as having no effect.
 
 ## In-Place Coders vs `litellm`
 

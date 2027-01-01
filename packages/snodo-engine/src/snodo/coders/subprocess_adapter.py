@@ -228,11 +228,13 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
         workspace_mcp: Optional[Any] = None,
         timeout_seconds: Optional[int] = None,
         silence_timeout_seconds: Optional[int] = None,
+        reasoning_effort: Optional[str] = None,
         **kwargs: Any,
     ):
         self.model = model or self.model_prefix
         self.sandboxed = bool(kwargs.get("sandboxed", False))
         self.temperature = temperature
+        self.reasoning_effort = reasoning_effort
         if timeout_seconds is not None:
             self.timeout_seconds = int(timeout_seconds)
         if silence_timeout_seconds is not None:

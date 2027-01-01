@@ -975,3 +975,123 @@ class TestLostConnectionSilenceWait:
                 adapter._run_subprocess([sys.executable, "-u", str(target)], str(tmp_path))
             assert exc_info.value.timeout == 0.2
             assert time.monotonic() - started < 1.5
+
+
+# ========== REASONING EFFORT LAUNCH CONTRACT ==========
+
+
+@pytest.mark.parametrize("level", ("none", "low", "medium", "high", "max"))
+def test_v2_reasoning_effort_reaches_model_and_inline_variant(tmp_path, level):
+    adapter = OpenCodeCLIAdapter(
+        model="opencode-cli/m5/some-model", workspace=tmp_path,
+        reasoning_effort=level,
+    )
+    with patch.object(OpenCodeCLIAdapter, "_cli_major_version", return_value=2):
+        argv = adapter._build_argv("prompt", str(tmp_path), adapter._bare_model())
+    assert argv[-2:] == ["-m", f"m5/some-model#{level}"]
+
+    with patch("snodo.coders.opencode_cli_adapter.subprocess_env_for_coder", return_value={}):
+        env = adapter._subprocess_env()
+    config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+    if level in {"max", "none"}:
+        variant = config["provider"]["m5"]["models"]["some-model"]["variants"][level]
+        assert variant["reasoningEffort"] == level
+    else:
+        assert "provider" not in config
+    assert config["permission"]["edit"] == "deny"
+    assert config["tools"] == {"session_move": False, "worktree_create": False}
+
+
+def test_v1_reasoning_effort_uses_separate_variant_option(tmp_path):
+    adapter = OpenCodeCLIAdapter(
+        model="opencode-cli/m5/some-model", workspace=tmp_path,
+        reasoning_effort="high",
+    )
+    with patch.object(OpenCodeCLIAdapter, "_cli_major_version", return_value=1):
+        argv = adapter._build_argv("prompt", str(tmp_path), adapter._bare_model())
+    assert argv[-4:] == ["-m", "m5/some-model", "--variant", "high"]
+
+
+def test_model_level_wins_over_coder_setting_without_changing_recorded_model(tmp_path):
+    configured = "opencode-cli/openai/gpt-6.1-terra#low"
+    adapter = OpenCodeCLIAdapter(
+        model=configured, workspace=tmp_path, reasoning_effort="high",
+    )
+    with patch.object(OpenCodeCLIAdapter, "_cli_major_version", return_value=2):
+        argv = adapter._build_argv("prompt", str(tmp_path), adapter._bare_model())
+    assert argv[-1] == "openai/gpt-6.1-terra#low"
+    assert adapter.model == configured
+    assert adapter._bare_model() == "openai/gpt-6.1-terra#low"
+
+    with patch("snodo.coders.opencode_cli_adapter.subprocess_env_for_coder", return_value={}):
+        env = adapter._subprocess_env()
+    config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+    assert "provider" not in config
+
+
+def test_reasoning_variant_merge_preserves_existing_opencode_configuration(tmp_path):
+    existing = {
+        "unrelated": {"keep": True},
+        "provider": {
+            "m5": {
+                "options": {"baseURL": "https://example.test/v1"},
+                "models": {
+                    "some-model": {
+                        "name": "some-model",
+                        "variants": {
+                            "high": {"reasoningEffort": "high", "other": "keep"},
+                        },
+                    },
+                    "other-model": {"name": "other-model"},
+                },
+            },
+        },
+    }
+    adapter = OpenCodeCLIAdapter(
+        model="opencode-cli/m5/some-model", workspace=tmp_path,
+        reasoning_effort="max",
+    )
+    with patch(
+        "snodo.coders.opencode_cli_adapter.subprocess_env_for_coder",
+        return_value={"OPENCODE_CONFIG_CONTENT": json.dumps(existing)},
+    ):
+        env = adapter._subprocess_env()
+    config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+    assert config["unrelated"] == {"keep": True}
+    assert config["provider"]["m5"]["options"] == {"baseURL": "https://example.test/v1"}
+    assert config["provider"]["m5"]["models"]["other-model"] == {"name": "other-model"}
+    variants = config["provider"]["m5"]["models"]["some-model"]["variants"]
+    assert variants["high"] == {"reasoningEffort": "high", "other": "keep"}
+    assert variants["max"] == {"reasoningEffort": "max"}
+    assert config["permission"]["edit"] == "deny"
+
+
+def test_no_reasoning_setting_keeps_argv_and_environment_unchanged(tmp_path):
+    adapter = OpenCodeCLIAdapter(model="opencode-cli/m5/some-model", workspace=tmp_path)
+    with patch.object(OpenCodeCLIAdapter, "_cli_major_version", return_value=2):
+        argv = adapter._build_argv("prompt", str(tmp_path), adapter._bare_model())
+    assert argv == [
+        "opencode", "run", "--format", "json", "--standalone", "--auto",
+        "prompt", "-m", "m5/some-model",
+    ]
+
+    inherited = {"unrelated": {"keep": True}}
+    with patch(
+        "snodo.coders.opencode_cli_adapter.subprocess_env_for_coder",
+        return_value={"OPENCODE_CONFIG_CONTENT": json.dumps(inherited), "UNCHANGED": "yes"},
+    ):
+        env = adapter._subprocess_env()
+    assert env["UNCHANGED"] == "yes"
+    config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+    assert config["unrelated"] == {"keep": True}
+    assert "provider" not in config
+    assert config["permission"]["edit"] == "deny"
+
+
+def test_reasoning_variant_ignores_incomplete_model_name(tmp_path):
+    adapter = OpenCodeCLIAdapter(
+        model="opencode-cli/provider/", workspace=tmp_path, reasoning_effort="max",
+    )
+    with patch("snodo.coders.opencode_cli_adapter.subprocess_env_for_coder", return_value={}):
+        env = adapter._subprocess_env()
+    assert "provider" not in json.loads(env["OPENCODE_CONFIG_CONTENT"])

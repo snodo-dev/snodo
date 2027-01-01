@@ -1366,20 +1366,23 @@ def build_protocol_graph(
             "sandboxed": llm_cfg.coder.sandboxed,
             "workspace_mcp": workspace_mcp,
         }
+        if llm_cfg.coder.reasoning_effort is not None:
+            coder_kwargs["reasoning_effort"] = llm_cfg.coder.reasoning_effort
         if mode_coder_config:
             coder_kwargs.update(mode_coder_config)
         coder_kwargs.pop("model", None)
         # The pairing of coder and settings is decided HERE, so an explicitly
         # configured setting the chosen coder cannot honour is named now, not
         # after a run has shown it had no effect (Fixes #311).
-        report_inert_coder_settings(
-            resolved_name,
-            explicit_coder_settings(llm_cfg.coder, mode_coder_config),
-        )
         coder = get_coder(
             resolved_name,
             model=resolved_model,
             **coder_kwargs,
+        )
+        report_inert_coder_settings(
+            resolved_name,
+            explicit_coder_settings(llm_cfg.coder, mode_coder_config),
+            adapter=coder,
         )
 
     # In-place adapters have their own filesystem root.  When a task worktree

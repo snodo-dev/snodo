@@ -16,17 +16,52 @@ from typing import Any, List, Optional
 from snodo.coders.base import CoderTimeoutError, CoderUnavailableError
 from snodo.coders.subprocess_adapter import SubprocessCoderAdapter
 from snodo.config import ConfigManager, DEFAULT_CLOUD_MODELS_URL
+from snodo.infrastructure.config import REASONING_EFFORT_LEVELS
 from snodo.paths import subprocess_env_for_coder
+
+
+_REASONING_EFFORT_LEVELS = frozenset(REASONING_EFFORT_LEVELS)
+
+
+def _split_model_reasoning_effort(model: str) -> tuple[str, Optional[str]]:
+    """Split opencode's optional ``#level`` model suffix.
+
+    Only the five snodo reasoning levels are interpreted as a variant. Other
+    hashes remain part of the model name rather than being silently discarded.
+    """
+    base, separator, level = model.rpartition("#")
+    if separator and base and level in _REASONING_EFFORT_LEVELS:
+        return base, level
+    return model, None
+
+
+def _model_and_reasoning_effort(
+    model: str, reasoning_effort: Optional[str],
+) -> tuple[str, Optional[str], bool]:
+    """Return the launch model, effective level, and whether the model named it.
+
+    A level written by the operator after ``#`` belongs to that model and wins
+    over the coder-wide setting. The configured model itself is never changed.
+    """
+    base, model_level = _split_model_reasoning_effort(model)
+    return base, model_level or reasoning_effort, model_level is not None
 
 
 class OpenCodeCLI1Adapter:
     """OpenCode 1.x launch contract."""
 
     @staticmethod
-    def build_launch_argv(prompt: str, project_root: str, model: str) -> List[str]:
+    def build_launch_argv(
+        prompt: str, project_root: str, model: str,
+        reasoning_effort: Optional[str] = None,
+    ) -> List[str]:
         argv = ["opencode", "run", "--format", "json", "--dir", project_root, "--dangerously-skip-permissions", prompt]
+        base_model, level, _ = _model_and_reasoning_effort(model, reasoning_effort)
         if model:
-            argv.extend(["-m", model])
+            # 1.x selects a variant with a separate option, not a model suffix.
+            argv.extend(["-m", base_model if level else model])
+            if level:
+                argv.extend(["--variant", level])
         return argv
 
 
@@ -34,9 +69,17 @@ class OpenCodeCLI2Adapter:
     """OpenCode 2.x launch contract."""
 
     @staticmethod
-    def build_launch_argv(prompt: str, project_root: str, model: str) -> List[str]:
+    def build_launch_argv(
+        prompt: str, project_root: str, model: str,
+        reasoning_effort: Optional[str] = None,
+    ) -> List[str]:
         argv = ["opencode", "run", "--format", "json", "--standalone", "--auto", prompt]
         if model:
+            base_model, level, model_has_level = _model_and_reasoning_effort(
+                model, reasoning_effort,
+            )
+            if level and not model_has_level and "#" not in model:
+                model = f"{base_model}#{level}"
             argv.extend(["-m", model])
         return argv
 
@@ -58,12 +101,19 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
     coder_name: str = "opencode-cli"
     binary: str = "opencode"
     model_prefix: str = "opencode-cli/"
+    honoured_settings = SubprocessCoderAdapter.honoured_settings | frozenset(
+        {"reasoning_effort"}
+    )
     install_hint: str = (
         "Install opencode: curl -fsSL https://opencode.ai/install | bash"
     )
 
     def __init__(self, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
+        if self.reasoning_effort is not None and not self._bare_model():
+            # Without an opencode model there is no provider/model variant to
+            # attach the level to; report the setting as inert at selection.
+            self.honoured_settings = SubprocessCoderAdapter.honoured_settings
         self.last_usage: dict[str, Optional[int | float | str]] = self._empty_usage()
         self._last_tool_line: Optional[str] = None
         self._tool_line_count = 0
@@ -123,7 +173,11 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
                 self.coder_name,
                 message=f"OpenCode CLI version {self._reported_cli_version()} is unsupported; supported majors: 1, 2",
             )
-        return adapter.build_launch_argv(prompt, project_root, model)
+        if self.reasoning_effort is None:
+            return adapter.build_launch_argv(prompt, project_root, model)
+        return adapter.build_launch_argv(
+            prompt, project_root, model, self.reasoning_effort,
+        )
 
     def _reported_cli_version(self) -> str:
         from snodo.coders.availability import read_binary_version
@@ -142,6 +196,7 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
             existing[key] = {**(prior if isinstance(prior, dict) else {}), **rules}
         env["OPENCODE_CONFIG_CONTENT"] = json.dumps(existing)
         if not self.model.startswith("opencode-cli/snodo-cloud/"):
+            self._merge_reasoning_effort_variant(env)
             return env
 
         # Importing the foundation capability registers the OAuth resolver with
@@ -151,14 +206,15 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
 
         manager = ConfigManager()
         model = self.model.removeprefix("opencode-cli/")
-        credential = manager.get_key_for_model(model)
+        credential_model, _ = _split_model_reasoning_effort(model)
+        credential = manager.get_key_for_model(credential_model)
         if not credential:
             raise ValueError("Snodo Cloud credentials unavailable; run snodo cloud login")
         config = manager.load()
         cloud = config.get("cloud", {}) if isinstance(config, dict) else {}
         base_url = cloud.get("models_url") if isinstance(cloud, dict) else None
         base_url = base_url.strip() if isinstance(base_url, str) and base_url.strip() else DEFAULT_CLOUD_MODELS_URL
-        model_id = model.removeprefix("snodo-cloud/")
+        model_id = credential_model.removeprefix("snodo-cloud/")
         cloud_config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
         providers = cloud_config.get("provider")
         if not isinstance(providers, dict):
@@ -171,7 +227,55 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
         }
         cloud_config["provider"] = providers
         env["OPENCODE_CONFIG_CONTENT"] = json.dumps(cloud_config)
+        self._merge_reasoning_effort_variant(env)
         return env
+
+    def _merge_reasoning_effort_variant(self, env: dict[str, str]) -> None:
+        """Merge the effective model variant into opencode's inline config.
+
+        OpenCode 2.x needs a configured variant for ``max`` and ``none``;
+        ``low``, ``medium`` and ``high`` are handled by the model suffix (or
+        1.x's ``--variant`` option) without changing the inline config. The
+        existing inline configuration is merged, never replaced wholesale and
+        never written to a user configuration file.
+        """
+        model = self._bare_model()
+        base_model, level, _ = _model_and_reasoning_effort(
+            model, self.reasoning_effort,
+        )
+        if level not in {"max", "none"} or not base_model or "/" not in base_model:
+            return
+        provider_id, model_id = base_model.split("/", 1)
+        if not provider_id or not model_id:
+            return
+
+        config = json.loads(env["OPENCODE_CONFIG_CONTENT"])
+        providers = config.get("provider")
+        if not isinstance(providers, dict):
+            providers = {}
+            config["provider"] = providers
+        provider = providers.get(provider_id)
+        if not isinstance(provider, dict):
+            provider = {}
+            providers[provider_id] = provider
+        models = provider.get("models")
+        if not isinstance(models, dict):
+            models = {}
+            provider["models"] = models
+        model_config = models.get(model_id)
+        if not isinstance(model_config, dict):
+            model_config = {}
+            models[model_id] = model_config
+        variants = model_config.get("variants")
+        if not isinstance(variants, dict):
+            variants = {}
+            model_config["variants"] = variants
+        variant = variants.get(level)
+        if not isinstance(variant, dict):
+            variant = {}
+            variants[level] = variant
+        variant["reasoningEffort"] = level
+        env["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
 
     def _begin_subprocess_run(self) -> None:
         self.last_usage = self._empty_usage()

@@ -370,3 +370,87 @@ def test_report_inert_coder_settings_emits_once_for_same_pairing(caplog):
         fourth = report_inert_coder_settings("opencode-cli", {"max_tokens": 1000})
         assert fourth == ["max_tokens"]
         assert len(caplog.records) == 3
+
+
+def test_opencode_honours_reasoning_effort_but_other_coders_report_it(caplog):
+    explicit = explicit_coder_settings(CoderConfig(reasoning_effort="high"))
+    assert inert_settings(OpenCodeCLIAdapter, explicit) == []
+    with caplog.at_level(logging.INFO, logger=_INERT_LOGGER):
+        reported = report_inert_coder_settings("agy", explicit)
+    assert reported == ["reasoning_effort"]
+    text = _warning_text(caplog)
+    assert "reasoning_effort" in text
+    assert "llm.coder.reasoning_effort" in text
+    assert "agy" in text
+
+
+def test_mode_reasoning_effort_overrides_global_and_reaches_opencode(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text(
+        "llm:\n  coder:\n    reasoning_effort: high\n"
+    )
+    protocol = _make_protocol(coder_config={"reasoning_effort": "low"})
+    with mock.patch("snodo.engine.loop.GraphBuilder") as builder:
+        build_protocol_graph(
+            protocol=protocol, project_root=str(tmp_path),
+            coder_name="opencode-cli", model="opencode-cli/m5/some-model",
+        )
+    coder = builder.call_args.kwargs["coder"]
+    assert isinstance(coder, OpenCodeCLIAdapter)
+    assert coder.reasoning_effort == "low"
+
+
+@pytest.mark.parametrize("mode_effort, expected", [(None, "high"), ("low", "low")])
+def test_respawn_preserves_effective_reasoning_effort(tmp_path, mode_effort, expected):
+    from snodo.engine.loop import GraphBuilder
+    from snodo.infrastructure.decisions import VerifyOnlyDecisionRecordIssuer
+    from snodo.tools.workspace import WorkspaceMCP
+
+    coder = OpenCodeCLIAdapter(
+        model="opencode-cli/m5/old-model", workspace=tmp_path,
+        reasoning_effort="high",
+    )
+    mode_config = {} if mode_effort is None else {"reasoning_effort": mode_effort}
+    builder = GraphBuilder(_make_protocol(coder_config=mode_config), coder=coder)
+    signer, pub = _make_signing_issuer()
+    builder._decision_issuer = VerifyOnlyDecisionRecordIssuer(pub)
+    builder._authorized_decisions = [
+        _make_set_model_jwt(signer, "opencode-cli/m5/new-model")
+    ]
+    builder.workspace_mcp = WorkspaceMCP(str(tmp_path))
+    cfg = LlmConfig(coder=CoderConfig(reasoning_effort="max"))
+    with mock.patch("snodo.infrastructure.config.load_llm_config", return_value=cfg):
+        builder._maybe_respawn_coder()
+
+    assert isinstance(builder.coder, OpenCodeCLIAdapter)
+    assert builder.coder.model == "opencode-cli/m5/new-model"
+    assert builder.coder.reasoning_effort == expected
+
+
+def test_model_candidate_list_is_not_an_inert_coder_setting():
+    candidates = [
+        "opencode-cli/m5/first#low",
+        "opencode-cli/m5/second#high",
+    ]
+    assert explicit_coder_settings(CoderConfig(models=candidates)) == {}
+
+
+def test_opencode_without_namespaced_model_reports_reasoning_effort(
+    monkeypatch, tmp_path, caplog
+):
+    monkeypatch.setenv("SNODO_HOME", str(tmp_path))
+    (tmp_path / "config.yml").write_text(
+        "llm:\n  coder:\n    reasoning_effort: high\n"
+    )
+    with mock.patch("snodo.engine.loop.GraphBuilder"):
+        with caplog.at_level(logging.INFO, logger=_INERT_LOGGER):
+            build_protocol_graph(
+                protocol=_make_protocol(), project_root=str(tmp_path),
+                coder_name="opencode-cli",
+            )
+    text = _warning_text(caplog)
+    assert "reasoning_effort" in text
+    assert "llm.coder.reasoning_effort" in text
+    assert "opencode-cli" in text

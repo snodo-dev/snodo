@@ -1030,20 +1030,32 @@ class WritebackMixin:
         from snodo.infrastructure.config import load_llm_config
 
         llm_cfg = load_llm_config()
+        initial_mode = self.protocol.get_mode(self.protocol.initial_mode)
+        mode_coder_config = getattr(initial_mode, "coder_config", {}) or {}
         adapter_cls = resolve_adapter_class(new_model)
+        if "reasoning_effort" in mode_coder_config:
+            reasoning_effort = mode_coder_config["reasoning_effort"]
+        else:
+            reasoning_effort = getattr(
+                self.coder, "reasoning_effort", llm_cfg.coder.reasoning_effort,
+            )
+        fresh_kwargs = {
+            "model": new_model,
+            "max_tokens": llm_cfg.coder.max_tokens,
+            "max_tool_turns": llm_cfg.coder.max_tool_turns,
+            "timeout_seconds": llm_cfg.coder.timeout_seconds,
+            "silence_timeout_seconds": llm_cfg.coder.silence_timeout_seconds,
+            "workspace_mcp": self.workspace_mcp,
+        }
+        if reasoning_effort is not None:
+            fresh_kwargs["reasoning_effort"] = reasoning_effort
+        fresh_coder = adapter_cls(**fresh_kwargs)
         # An override can select a coder for which old-coder settings are inert;
         # report that at selection time, not after its next halt (#311).
         report_inert_coder_settings(
             resolve_coder_name(model=new_model),
-            explicit_coder_settings(llm_cfg.coder),
-        )
-        fresh_coder = adapter_cls(
-            model=new_model,
-            max_tokens=llm_cfg.coder.max_tokens,
-            max_tool_turns=llm_cfg.coder.max_tool_turns,
-            timeout_seconds=llm_cfg.coder.timeout_seconds,
-            silence_timeout_seconds=llm_cfg.coder.silence_timeout_seconds,
-            workspace_mcp=self.workspace_mcp,
+            explicit_coder_settings(llm_cfg.coder, mode_coder_config),
+            adapter=fresh_coder,
         )
         if hasattr(fresh_coder, "_job_id") and self._job_id:
             fresh_coder._job_id = self._job_id

@@ -41,3 +41,13 @@ def test_v2_recorded_help_explicitly_excludes_v1_launch_flags():
     assert "--dangerously-skip-permissions" not in flags, (
         f"Unexpected --dangerously-skip-permissions in recorded help fixture: {fixture}"
     )
+
+
+def test_v1_reasoning_effort_uses_the_documented_variant_option(tmp_path):
+    adapter = OpenCodeCLIAdapter(
+        model="opencode-cli/openai/test-model", workspace=tmp_path,
+        reasoning_effort="high",
+    )
+    with patch.object(OpenCodeCLIAdapter, "_cli_major_version", return_value=1):
+        argv = adapter._build_argv("contract prompt", str(tmp_path), adapter._bare_model())
+    assert argv[-2:] == ["--variant", "high"]
