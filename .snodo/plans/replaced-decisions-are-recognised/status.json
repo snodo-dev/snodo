@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_a_date_or_reason_does_not_hide_a_replacement": "completed"
+  },
+  "integration": {
+    "branch": "plan/replaced-decisions-are-recognised/integration",
+    "base_sha": "cae995f95a4e97199907520fd90554961c2f7d43",
+    "base_branch": "main"
+  }
+}

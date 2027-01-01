@@ -1,0 +1,9 @@
+intent: A decision that was replaced as a whole is recognised as replaced, also when its status line
+  carries a date, a link or a reason.
+intent_ref: int_b8d5fe
+name: replaced-decisions-are-recognised
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_a_date_or_reason_does_not_hide_a_replacement
