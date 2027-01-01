@@ -486,3 +486,18 @@ def test_num_agents_fanout_with_larger_pool_calls_chooser_once():
     choice.assert_called_once()
     assert submitted == [["m1"], ["m2"]]
     assert result["agent_count"] == 2
+
+
+def test_reasoning_effort_is_forwarded_to_recon_manager():
+    with patch("snodo.config.ConfigManager") as MockCM, \
+         patch("snodo.recon.ReconManager") as MockRM, \
+         patch("snodo.recon.resolve_recon_agents_with_notice", return_value=([["default"]], None)), \
+         patch("snodo.recon_model_selection.select_recon_model", return_value={}), \
+         patch("snodo.recon_model_selection.record_recon_shadow"):
+        MockCM.return_value.load.return_value = {
+            "llm": {"recon": {"models": ["default"], "reasoning_effort": "high"}}
+        }
+        MockRM.return_value.submit.return_value = "recon-effort"
+        _handler().handle_recon({"query": "q", "paths": ["./"]})
+
+    assert MockRM.return_value.submit.call_args.kwargs["reasoning_effort"] == "high"
