@@ -280,6 +280,7 @@ const openPage = async (options = {}) => {
   fetchHandler = async (url) => {
     if (url === '/api/projects') return jsonResponse(projects);
     if (url.startsWith('/api/identity')) {
+      if (typeof options.identityHandler === 'function') return options.identityHandler(url);
       const query = new URLSearchParams(url.includes('?') ? url.split('?')[1] : '');
       const project = query.get('project');
       if (project && identities[project]) return jsonResponse(identities[project]);
@@ -766,4 +767,133 @@ const { doc } = await openPage({
 const notice = doc.getElementById('update-notice');
 assert.equal(notice.hidden, true);
 assert.equal(notice.textContent, '');
+""")
+
+
+def test_stopped_line_requires_two_unreachable_checks() -> None:
+    _node("""
+const identity = { name: 'demo', remote: 'github.com/org/demo', restart_needed: false };
+let offline = false;
+const { doc, intervals } = await openPage({
+  hash: '#/now',
+  projects: [{ name: 'demo', path: '/tmp/demo', current: true }],
+  identityHandler: () => offline ? Promise.reject(new Error('offline')) : jsonResponse(identity),
+});
+const notice = doc.getElementById('update-notice');
+const dashboardTimer = [...intervals.values()].find((entry) => entry.fn.name === 'checkDashboard');
+assert.ok(dashboardTimer);
+assert.equal(dashboardTimer.ms, 10000);
+assert.equal(notice.hidden, true);
+
+offline = true;
+dashboardTimer.fn();
+await flush();
+assert.equal(notice.hidden, true);
+assert.equal(notice.textContent, '');
+
+dashboardTimer.fn();
+await flush();
+assert.equal(notice.hidden, false);
+assert.equal(notice.textContent, 'This dashboard has stopped. Start it again with snodo dashboard --web.');
+""")
+
+
+def test_error_status_is_an_answer_not_a_stopped_dashboard() -> None:
+    _node("""
+const identity = { name: 'demo', remote: 'github.com/org/demo', restart_needed: false };
+let errorStatus = false;
+const { doc, intervals } = await openPage({
+  hash: '#/now',
+  projects: [{ name: 'demo', path: '/tmp/demo', current: true }],
+  identityHandler: () => errorStatus
+    ? jsonResponse({ error: 'unavailable' }, false, 500)
+    : jsonResponse(identity),
+});
+const notice = doc.getElementById('update-notice');
+const dashboardTimer = [...intervals.values()].find((entry) => entry.fn.name === 'checkDashboard');
+errorStatus = true;
+dashboardTimer.fn();
+await flush();
+dashboardTimer.fn();
+await flush();
+assert.equal(notice.hidden, true);
+assert.equal(notice.textContent, '');
+""")
+
+
+def test_stopped_line_clears_and_restart_line_returns_after_an_answer() -> None:
+    _node("""
+const identity = { name: 'demo', remote: 'github.com/org/demo', restart_needed: true };
+let offline = false;
+const { doc, intervals } = await openPage({
+  hash: '#/now',
+  projects: [{ name: 'demo', path: '/tmp/demo', current: true }],
+  identityHandler: () => offline ? Promise.reject(new Error('offline')) : jsonResponse(identity),
+});
+const notice = doc.getElementById('update-notice');
+const dashboardTimer = [...intervals.values()].find((entry) => entry.fn.name === 'checkDashboard');
+const restartText = 'snodo was updated. Restart the dashboard to use the new version.';
+const stoppedText = 'This dashboard has stopped. Start it again with snodo dashboard --web.';
+assert.equal(notice.textContent, restartText);
+
+offline = true;
+dashboardTimer.fn();
+await flush();
+dashboardTimer.fn();
+await flush();
+assert.equal(notice.textContent, stoppedText);
+
+offline = false;
+dashboardTimer.fn();
+await flush();
+assert.equal(notice.textContent, restartText);
+
+identity.restart_needed = false;
+dashboardTimer.fn();
+await flush();
+assert.equal(notice.hidden, true);
+assert.equal(notice.textContent, '');
+
+offline = true;
+dashboardTimer.fn();
+await flush();
+dashboardTimer.fn();
+await flush();
+assert.equal(notice.textContent, stoppedText);
+
+offline = false;
+dashboardTimer.fn();
+await flush();
+assert.equal(notice.hidden, true);
+assert.equal(notice.textContent, '');
+""")
+
+
+def test_stopped_line_is_shared_by_every_view_and_hidden_tabs_do_not_poll_faster() -> None:
+    _node("""
+for (const name of ['now', 'delivery', 'stats', 'gates', 'plans', 'plan', 'mail', 'protocol', 'config', 'chat', 'start']) {
+  let offline = false;
+  const identity = { name: 'demo', remote: 'github.com/org/demo', restart_needed: false };
+  const { doc, intervals, fetchCalls } = await openPage({
+    hash: '#/' + name,
+    projects: [{ name: 'demo', path: '/tmp/demo', current: true }],
+    identityHandler: () => offline ? Promise.reject(new Error('offline')) : jsonResponse(identity),
+  });
+  const dashboardTimer = [...intervals.values()].find((entry) => entry.fn.name === 'checkDashboard');
+  assert.ok(dashboardTimer, name);
+  const notice = doc.getElementById('update-notice');
+  doc.hidden = true;
+  const before = fetchCalls.filter((url) => url === '/api/identity').length;
+  dashboardTimer.fn();
+  await flush();
+  assert.equal(fetchCalls.filter((url) => url === '/api/identity').length, before, name);
+  doc.hidden = false;
+  offline = true;
+  dashboardTimer.fn();
+  await flush();
+  dashboardTimer.fn();
+  await flush();
+  assert.equal(notice.hidden, false, name);
+  assert.equal(notice.textContent, 'This dashboard has stopped. Start it again with snodo dashboard --web.', name);
+}
 """)
