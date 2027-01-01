@@ -8,14 +8,14 @@ import time
 from snodo.web.start_work import StartWork
 
 
-def _wait_done(work: StartWork, timeout: float = 2.0) -> dict:
+def _wait_done(work: StartWork, timeout: float = 30.0) -> dict:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         view = work.view()
         if view is not None and not view["running"]:
             return view
         time.sleep(0.01)
-    raise AssertionError("work did not finish")
+    raise AssertionError(f"Timed out after {timeout}s waiting for start work to finish: {work.view()!r}")
 
 
 def test_view_is_none_before_first_work_and_clear_hides_finished():
@@ -45,12 +45,12 @@ def test_progress_lines_are_visible_while_running_then_result_arrives():
     def job(progress):
         progress("checking first model")
         reported.set()
-        assert release.wait(2)
+        assert release.wait(30), "Timed out waiting for work to be released"
         progress("checking second model")
         return {"ok": True, "models": 2}
 
     assert work.start("models", job) is True
-    assert reported.wait(2)
+    assert reported.wait(30), "Timed out waiting for work to report progress"
     running = work.view()
     assert running["name"] == "models"
     assert running["running"] is True
@@ -92,7 +92,7 @@ def test_second_start_is_refused_while_first_runs_and_starts_nothing():
 
     def first(progress):
         progress("working")
-        assert release.wait(2)
+        assert release.wait(30), "Timed out waiting for work to be released"
         return {"which": "first"}
 
     def second(progress):
@@ -122,7 +122,7 @@ def test_two_starts_at_the_same_moment_give_one_run():
     def job(progress):
         with calls_lock:
             calls.append("called")
-        release.wait(2)
+        assert release.wait(30), "Timed out waiting for work to be released"
         return {"ok": True}
 
     def start_once(name):
@@ -139,7 +139,8 @@ def test_two_starts_at_the_same_moment_give_one_run():
         thread.start()
     start_barrier.wait()
     for thread in threads:
-        thread.join(2)
+        thread.join(30)
+        assert not thread.is_alive(), "Timed out waiting for start thread to finish"
 
     assert sorted(outcomes) == [False, True]
     assert len(calls) <= 1

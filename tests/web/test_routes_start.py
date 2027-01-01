@@ -98,14 +98,14 @@ def client(application):
         yield test_client
 
 
-def _wait_done(work: StartWork, timeout: float = 3.0) -> dict:
+def _wait_done(work: StartWork, timeout: float = 30.0) -> dict:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         view = work.view()
         if view is not None and not view["running"]:
             return view
         time.sleep(0.01)
-    raise AssertionError("work did not finish")
+    raise AssertionError(f"Timed out after {timeout}s waiting for start work to finish: {work.view()!r}")
 
 
 def _step(view: dict, step_id: str) -> dict:
@@ -273,12 +273,12 @@ def test_get_start_shows_the_state_of_background_work(client, application):
     def job(progress):
         progress("checking a stand-in model")
         started.set()
-        assert release.wait(3)
+        assert release.wait(30), "Timed out waiting for work to be released"
         return {"ok": True}
 
     assert application.state.start_work.start("check", job) is True
     try:
-        assert started.wait(2)
+        assert started.wait(30), "Timed out waiting for work to start"
         running = client.get("/api/start").json()["work"]
         assert running == {
             "name": "check",

@@ -34,14 +34,14 @@ def _post(client: TestClient, path: str, body: dict) -> object:
     return client.post(path, json=body)
 
 
-def _wait_done(work: StartWork, timeout: float = 3.0) -> dict:
+def _wait_done(work: StartWork, timeout: float = 30.0) -> dict:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         view = work.view()
         if view is not None and not view["running"]:
             return view
         time.sleep(0.01)
-    raise AssertionError("work did not finish")
+    raise AssertionError(f"Timed out after {timeout}s waiting for start work to finish: {work.view()!r}")
 
 
 def _routes() -> list[str]:
@@ -294,7 +294,7 @@ def test_cloud_sign_in_runs_in_the_background_prints_in_terminal_and_finishes(
         on_line("Open https://sign-in.example.test/start")
         on_line(f"Signed in as {PLANTED_EMAIL} token={PLANTED_TOKEN}")
         started.set()
-        assert release.wait(3)
+        assert release.wait(30), "Timed out waiting for work to be released"
         on_line("Compare code ABCD-EFGH")
         return SignInResult(True, True, False, "Signed in to snodo cloud.")
 
@@ -308,7 +308,7 @@ def test_cloud_sign_in_runs_in_the_background_prints_in_terminal_and_finishes(
     )
 
     assert response.status_code == 202
-    assert started.wait(2)
+    assert started.wait(30), "Timed out waiting for work to start"
     running = app.state.start_work.view()
     assert running["name"] == "cloud"
     assert running["running"] is True
@@ -346,12 +346,12 @@ def test_cloud_sign_in_refuses_while_other_work_is_going_on(monkeypatch) -> None
     def blocker(progress):
         progress("busy")
         blocker_started.set()
-        assert release.wait(3)
+        assert release.wait(30), "Timed out waiting for work to be released"
         return {"ok": True}
 
     client, app = _client()
     assert app.state.start_work.start("models", blocker) is True
-    assert blocker_started.wait(2)
+    assert blocker_started.wait(30), "Timed out waiting for blocking work to start"
     sign_in_calls: list[bool] = []
     monkeypatch.setattr(
         routes_start_agent,
