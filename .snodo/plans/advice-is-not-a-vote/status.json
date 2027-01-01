@@ -3,7 +3,7 @@
     "1.1_findings_about_lost_tests_are_advice": "completed",
     "1.2_a_queue_goes_on_with_plans_that_came_later": "completed",
     "2.1_a_crashed_run_does_not_hold_its_plan": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b9736ee6db39333b"
@@ -11,7 +11,7 @@
   },
   "integration": {
     "branch": "plan/advice-is-not-a-vote/integration",
-    "base_sha": "957f40d3aa543a1677b0ccea0d5b771e77246243",
+    "base_sha": "d4000fc08fb1d016f11053c5c478ef6090b09d72",
     "base_branch": "main"
   }
 }
