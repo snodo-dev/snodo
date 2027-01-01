@@ -65,3 +65,7 @@ identity and cannot reconcile projects (ADR 012). Folding these keys into the
 interface 11 plan detail event was rejected because they are liveness state,
 not append-only history. Introducing a new audit event type or ingest batch was
 rejected because the added data is part of the existing full snapshot.
+
+## Rules
+
+- The cloud joins on project_id, plan_name and task_ref, never on a name. A reported model call never carries a prompt, log text or path.

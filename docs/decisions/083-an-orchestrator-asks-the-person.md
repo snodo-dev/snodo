@@ -84,3 +84,8 @@ rejected because that key holds proposals `snodo authorize` can sign, and a
 request is no decision and must never be signed. Allowing any shell command in
 a request was rejected because an agent steered by what it reads could hand the
 person an arbitrary command; only `snodo ` commands are accepted.
+
+## Rules
+
+- A request to the person is plain text, never a decision and never run. Its optional command is one simple snodo command without chaining, redirection or variables. At most 20 are open.
+- Requests reach the cloud as one more key of the existing session event, so they need no new interface version.

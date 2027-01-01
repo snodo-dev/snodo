@@ -97,3 +97,7 @@ halt type or audit event is introduced here.
 - **A project-scoped config file edited through the protocol editor.** Reuses
   the accepted protocol write path and keeps credentials out of the editable
   file, at the cost of a new project config location and its precedence rules.
+
+## Rules
+
+- The dashboard edits only four numeric llm limits in the user config. Every other key is read-only there, and secrets or other lines are never shown, returned or logged.

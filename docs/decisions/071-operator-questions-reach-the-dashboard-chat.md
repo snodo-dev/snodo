@@ -99,3 +99,7 @@ A later accepted record or an amendment supersedes this record.
   would never reach the operator in the page.
 - **MCP Apps.** They provide display and app-initiated calls with no blocking
   ask, and opencode 2.x supports them only behind an experimental flag.
+
+## Rules
+
+- The ask tool exists only when the dashboard started the chat and the mode grants plan. Its question files are temporary and no protocol state.

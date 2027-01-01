@@ -70,3 +70,8 @@ apart; one package keeps a single source of truth. Widening `plan_graph` was
 rejected because it changes a pinned event shape and mixes the graph with the
 detail. Shipping `plan_detail` without its own interface version was rejected
 because older receivers cannot accept the new event.
+
+## Rules
+
+- The plan view has one source, packages/snodo-plan-view, copied by make plan-ui. Lower packages never import snodo.web.
+- plan_detail is sent from interface 11 without the now block and without absolute paths, at most 256 KiB.

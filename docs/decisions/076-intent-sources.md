@@ -71,3 +71,7 @@ was imported. A trust or accepted status on the intent was rejected because it
 adds a lifecycle state to a record that is written once with no status.
 Naming the category `intake` was rejected because `snodo intake` and the MCP
 intake tool already use that name.
+
+## Rules
+
+- Text pulled from an outside tracker is untrusted: stored as given up to the limit, and a person confirms before it is planned. A changed item becomes a new intent.

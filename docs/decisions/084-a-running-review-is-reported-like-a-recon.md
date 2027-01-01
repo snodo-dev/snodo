@@ -78,3 +78,7 @@ record holds no content and the review leaves the text of the change out.
 Holding a review back under an older lease was rejected because the older cloud
 can show the recon events it already understands, and nothing should stall for
 an older cloud.
+
+## Rules
+
+- A review is reported to the cloud from interface 16 only. The diff, file names, titles, findings and error texts are never sent.

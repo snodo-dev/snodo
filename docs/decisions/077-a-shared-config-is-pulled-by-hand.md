@@ -51,3 +51,7 @@ by a pull. The trackers in `integrations.yml` are not part of it.
 
 Merging a second file under `config.yml` was declined because two layers make
 it hard to see which value is active.
+
+## Rules
+
+- snodo config pull replaces the whole user config after a backup and keeps the local cloud section. A new command, address or key source is shown and agreed first. The cloud never holds a key.

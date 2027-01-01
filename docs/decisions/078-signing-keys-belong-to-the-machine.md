@@ -55,3 +55,8 @@ Storing the keys in the repository was declined because keys would be copied
 and shared. Keeping key creation tied to `snodo init` was declined because a
 cloned project would then need `snodo init` on every machine, and a missing key
 is not a consent record.
+
+## Rules
+
+- Signing keys belong to one account on one machine and are never copied or sent. An existing file is never overwritten without --force-keygen. The engine and the MCP server never create or load the private key.
+- An approval signed on another machine is not accepted. Each machine has its own audit log.

@@ -73,3 +73,7 @@ interface 14 or lower, nothing changes.
 A shorter interval for everybody was turned down because of cost and traffic.
 A connection from the cloud to the machine, or a stream, was turned down because
 snodo keeps no open ports.
+
+## Rules
+
+- Fast reports are sent only from interface 15 while the cloud asks for them, by one process per session, and carry only what is running. They never change the ordinary reports.
