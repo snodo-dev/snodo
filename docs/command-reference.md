@@ -283,7 +283,7 @@ default; `--yes`, `--no-input`, and non-interactive init keep that default.
 | `snodo review` | `--base`, `--head`, `--pr`, repeatable `--model`, `--output`/`--json` |
 | `snodo survey` | `--json`, `--agent` |
 | `snodo intake` | `--validator`, `--json`, `--accept-all`, `--reject-all`, `--no-input`, `--generate-adr` |
-| `snodo adr rules` | `--check`, `--draft`, `--accept-all` |
+| `snodo adr rules` | `--check`, `--draft`, `--model`, `--accept-all` |
 | `snodo adr link` | `--yes`/`-y` |
 | `snodo authorize` | `[task_id]`, `--yes`/`-y`, `--reject-all` |
 
@@ -309,7 +309,7 @@ collect and check forms use no model or the network.
 
 With `--draft`, `snodo adr rules` asks the first configured recon model for one
 to three short rules for each record in force that has no `## Rules` section.
-Before the first call it says how many records go to which model. The model
+Use `--model <name>` with `--draft` to choose another model. Before the first call it shows the record count, model, and estimated total input tokens and asks for confirmation; up to three questions are prepared concurrently while suggestions are reviewed in record order. The model
 gets the record, the titles, states and existing rules of every other record,
 and the records that name this one, and is told that a rule says what holds
 today. For each record the person sees its title and the suggested rules and

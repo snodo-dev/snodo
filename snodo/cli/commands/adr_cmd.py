@@ -19,7 +19,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 import typer
 
@@ -58,6 +58,7 @@ def rules(
         "--draft",
         help="Ask a model to suggest rules for records with no Rules section",
     ),
+    model: Optional[str] = typer.Option(None, "--model", help="Model to use with --draft"),
     accept_all: bool = typer.Option(
         False,
         "--accept-all",
@@ -74,10 +75,13 @@ def rules(
     if accept_all and not draft:
         print("Error: --accept-all is used only with --draft.", file=sys.stderr)
         raise typer.Exit(code=2)
+    if model is not None and not draft:
+        print("Error: --model is used only with --draft.", file=sys.stderr)
+        raise typer.Exit(code=2)
     if draft:
         from snodo.cli.commands.adr_draft import adr_draft_command
 
-        code = adr_draft_command(accept_all=accept_all)
+        code = adr_draft_command(accept_all=accept_all, model=model)
         if code:
             raise typer.Exit(code=code)
         return
