@@ -500,6 +500,88 @@ def _transform_protocol(
     return updated
 
 
+
+def _offer_decision_check(text: str, folder_rel: str) -> tuple[str, bool]:
+    """Add a decision check if no active pre-execution check uses the rules."""
+    data = yaml.safe_load(text)
+    root = yaml.compose(text)
+    validators = data.get("validators") or []
+    modes = data.get("modes") or []
+    pre_checks = {
+        v.get("validator_id"): v for v in validators
+        if isinstance(v, dict) and v.get("evaluation_phase", "pre_execute") == "pre_execute"
+    }
+    active = {check for mode in modes if isinstance(mode, dict)
+              for check in (mode.get("validators") or [])}
+    if any(v.get("decision_shortlist_path") and name in active
+           for name, v in pre_checks.items()):
+        return text, False
+
+    name = "decision-rules"
+    existing = {v.get("validator_id") for v in validators if isinstance(v, dict)}
+    suffix = 2
+    while name in existing:
+        name = f"decision-rules-{suffix}"
+        suffix += 1
+
+    newline = "\r\n" if "\r\n" in text else "\n"
+    lines = text.splitlines(keepends=True)
+    offsets = [0]
+    for line in lines:
+        offsets.append(offsets[-1] + len(line))
+    edits: list[tuple[int, str]] = []
+    root_pairs = _pairs(root)
+    modes_node = root_pairs.get("modes", (None, None))[1]
+    if not isinstance(modes_node, yaml.SequenceNode):
+        raise ValueError("protocol modes are not a list")
+    for mode, node in zip(modes, modes_node.value):
+        if not isinstance(mode, dict) or not any(
+            check in pre_checks for check in (mode.get("validators") or [])
+        ):
+            continue
+        sequence = _pairs(node)["validators"][1]
+        if not isinstance(sequence, yaml.SequenceNode):
+            raise ValueError("mode validators are not a list")
+        if sequence.flow_style:
+            at = sequence.end_mark.index - 1
+            separator = " " if text[sequence.start_mark.index:at].rstrip().endswith(",") else ", "
+            edits.append((at, separator + _yaml_quote(name)))
+        else:
+            last = sequence.value[-1]
+            line = last.end_mark.line - (last.end_mark.column == 0)
+            indent = len(lines[last.start_mark.line]) - len(lines[last.start_mark.line].lstrip())
+            edits.append((offsets[line + 1], " " * indent + "- " + _yaml_quote(name) + newline))
+
+    validators_node = root_pairs.get("validators", (None, None))[1]
+    if not isinstance(validators_node, yaml.SequenceNode):
+        raise ValueError("protocol validators are not a list")
+    if validators_node.flow_style:
+        item = ("{validator_id: " + _yaml_quote(name)
+                + ', validator_type: "architecture", evaluation_phase: "pre_execute", '
+                + "decision_shortlist_path: " + _yaml_quote(folder_rel)
+                + ", criteria: [" + _yaml_quote(_FALLBACK_CRITERION) + "]}")
+        edits.append((validators_node.end_mark.index - 1,
+                      (" " if text[validators_node.start_mark.index:validators_node.end_mark.index - 1].rstrip().endswith(",")
+                       else ", " if validators else "") + item))
+    else:
+        last = validators_node.value[-1]
+        line = last.end_mark.line - (last.end_mark.column == 0)
+        indent = len(lines[last.start_mark.line]) - len(lines[last.start_mark.line].lstrip())
+        pad = " " * indent
+        item = (pad + "- validator_id: " + _yaml_quote(name) + newline
+                + pad + '  validator_type: "architecture"' + newline
+                + pad + '  evaluation_phase: "pre_execute"' + newline
+                + pad + "  decision_shortlist_path: " + _yaml_quote(folder_rel) + newline
+                + pad + "  criteria:" + newline
+                + pad + "    - " + _yaml_quote(_FALLBACK_CRITERION) + newline)
+        at = offsets[line + 1]
+        if at and text[at - 1] not in "\r\n":
+            item = newline + item
+        edits.append((at, item))
+    for at, insertion in sorted(edits, reverse=True):
+        text = text[:at] + insertion + text[at:]
+    return text, True
+
 def _temp_protocol(protocol_path: Path, text: str) -> Path:
     fd, name = tempfile.mkstemp(
         prefix=".protocol-link-", suffix=".yml", dir=protocol_path.parent
@@ -667,6 +749,7 @@ def adr_link_command(
         updated = _transform_protocol(
             original, root, folder, folder_rel, rules_rel
         )
+        updated, added_check = _offer_decision_check(updated, folder_rel)
     except ValueError as exc:
         print(
             f"Error: could not prepare the protocol change: {exc}. "
@@ -693,6 +776,9 @@ def adr_link_command(
             print(f"  {problem}", file=sys.stderr)
         return 1
 
+    if added_check:
+        print("No pre-execution check currently uses the decision rules. "
+              "This change adds one to the modes that have pre-execution checks.")
     diff = _diff_text(original, updated, display)
     print(diff, end="" if diff.endswith("\n") else "\n")
     print()
