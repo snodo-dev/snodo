@@ -8,11 +8,18 @@
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "315a64b11d1b90c1"
-    }
+    },
+    "2.1_rules_for_records_001_to_016": "completed",
+    "2.2_rules_for_records_018_to_033": "completed",
+    "2.3_rules_for_records_034_to_051": "completed",
+    "2.4_rules_for_records_052_to_068": "completed",
+    "2.5_rules_for_records_069_to_084": "completed",
+    "2.6_the_command_collects_the_rules": "completed",
+    "2.7_the_protocol_links_to_the_rules": "completed"
   },
   "integration": {
     "branch": "plan/agents-read-the-rules-of-decisions/integration",
-    "base_sha": "5d2209ee093419e9d5ace327e1e1e2786afa3688",
+    "base_sha": "a356c71bcff84f9d3d573205375f21e35480a528",
     "base_branch": "main"
   }
 }
