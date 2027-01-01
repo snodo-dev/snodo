@@ -1,9 +1,13 @@
 """OpenAI Codex CLI in-place coder adapter."""
 
 import json
+import sys
 from typing import Any, Optional
 
 from snodo.coders.subprocess_adapter import SubprocessCoderAdapter
+
+
+_CODEX_REASONING_EFFORT_LEVELS = frozenset({"none", "low", "medium", "high"})
 
 
 class CodexCLIAdapter(SubprocessCoderAdapter):
@@ -12,6 +16,9 @@ class CodexCLIAdapter(SubprocessCoderAdapter):
     coder_name = "codex-cli"
     binary = "codex"
     model_prefix = "codex-cli/"
+    honoured_settings = SubprocessCoderAdapter.honoured_settings | frozenset(
+        {"reasoning_effort"}
+    )
     install_hint = "Install the OpenAI Codex CLI and authenticate with `codex login`."
 
     def __init__(self, *args: Any, **kwargs: Any):
@@ -30,6 +37,15 @@ class CodexCLIAdapter(SubprocessCoderAdapter):
         argv = ["codex", "exec", "--json", "--sandbox", "workspace-write", "--cd", project_root]
         if model:
             argv.extend(["--model", model])
+        if self.reasoning_effort is not None:
+            if self.reasoning_effort in _CODEX_REASONING_EFFORT_LEVELS:
+                argv.extend(["-c", f"model_reasoning_effort={self.reasoning_effort}"])
+            else:
+                print(
+                    f"Codex does not know reasoning effort {self.reasoning_effort!r}; "
+                    "starting without it.",
+                    file=sys.stderr,
+                )
         argv.append(prompt)
         return argv
 

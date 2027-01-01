@@ -372,9 +372,11 @@ def test_report_inert_coder_settings_emits_once_for_same_pairing(caplog):
         assert len(caplog.records) == 3
 
 
-def test_opencode_honours_reasoning_effort_but_other_coders_report_it(caplog):
+def test_reasoning_effort_coders_honour_it_but_other_coders_report_it(caplog):
     explicit = explicit_coder_settings(CoderConfig(reasoning_effort="high"))
     assert inert_settings(OpenCodeCLIAdapter, explicit) == []
+    assert inert_settings(CODER_REGISTRY["litellm"], explicit) == []
+    assert inert_settings(CODER_REGISTRY["codex-cli"], explicit) == []
     with caplog.at_level(logging.INFO, logger=_INERT_LOGGER):
         reported = report_inert_coder_settings("agy", explicit)
     assert reported == ["reasoning_effort"]

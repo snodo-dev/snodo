@@ -40,6 +40,7 @@ from snodo.engine.progress import format_elapsed, format_tool_call_summary
 from snodo.coders.parameter_fallback import completion_without_rejected_parameters
 from snodo.infrastructure.config import DEFAULT_MODEL
 from snodo.infrastructure.model_provenance import served_model_of
+from snodo.infrastructure.reasoning_request import request_parameters
 from snodo.infrastructure.usage_tracker import register_usage_tracker, usage_tokens_of as _usage_tokens
 
 import litellm as _litellm
@@ -104,13 +105,13 @@ class LiteLLMAdapter(CoderAdapter):
     TRUNCATION_REASONS: set[str] = {"length", "max_tokens", "MAX_TOKENS"}
 
     #: The named settings this adapter actually reads. The litellm family runs
-    #: its tool loop in-process, so the model, temperature, max_tokens and
-    #: max_tool_turns knobs govern it. ``timeout_seconds`` is not declared:
+    #: its tool loop in-process, so the model, temperature, max_tokens,
+    #: max_tool_turns and reasoning_effort knobs govern it. ``timeout_seconds`` is not declared:
     #: it is absorbed by ``**kwargs`` at construction and never read, so an
     #: operator who set it would be setting nothing. Declared on the adapter
     #: — the one place that can know — and consulted where a coder is
     #: selected, so an inert setting is named instead of watched (Fixes #311).
-    honoured_settings = frozenset({"model", "temperature", "max_tokens", "max_tool_turns"})
+    honoured_settings = frozenset({"model", "temperature", "max_tokens", "max_tool_turns", "reasoning_effort"})
 
     def __init__(
         self,
@@ -121,6 +122,7 @@ class LiteLLMAdapter(CoderAdapter):
         max_tool_turns: Optional[int] = None,
         workspace_mcp: Optional[Any] = None,
         progress_callback: Optional[Any] = None,
+        reasoning_effort: Optional[str] = None,
         **kwargs: Any,
     ):
         self.model = model
@@ -128,6 +130,7 @@ class LiteLLMAdapter(CoderAdapter):
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.max_tool_turns = max_tool_turns if max_tool_turns is not None else _DEFAULT_MAX_TOOL_TURNS
+        self.reasoning_effort = reasoning_effort
         self.workspace_mcp = workspace_mcp
         self.progress_callback = progress_callback
         self.observes_tests = True
@@ -252,6 +255,42 @@ Return ONLY the JSON array, no other text.
 
         return "".join(prompt_parts)
 
+    def _completion_kwargs(
+        self,
+        messages: List[Dict[str, Any]],
+        tools: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        """Build a completion request with the coder's common parameters."""
+        from snodo.config import ConfigManager
+
+        resolved_model = ConfigManager.resolve_litellm_model(self.model)
+        kwargs = {
+            "model": resolved_model,
+            "messages": messages,
+            **(
+                {"tools": tools, "parallel_tool_calls": True}
+                if tools is not None
+                else {}
+            ),
+            "max_tokens": self.max_tokens,
+            "metadata": {
+                "job_id": self._job_id or "unknown",
+                "task_id": self._task_id or "unknown",
+                "role": "coder",
+            },
+        }
+        kwargs["api_key"] = ConfigManager().get_key_for_model(self.model)
+        api_base = self._resolve_api_base()
+        kwargs.update({"api_base": api_base} if api_base else {})
+        extra_headers = self._resolve_extra_headers()
+        if extra_headers:
+            kwargs["extra_headers"] = extra_headers
+        if not history_tools.is_gemini3_plus(self.model):
+            kwargs["temperature"] = self.temperature
+        if self.reasoning_effort is not None:
+            kwargs.update(request_parameters(resolved_model, self.reasoning_effort))
+        return kwargs
+
     def _call_llm(self, prompt: str) -> str:
         if self._completion_fn is None:
             raise LLMCallError(
@@ -264,25 +303,9 @@ Return ONLY the JSON array, no other text.
 
         # Fallback: single raw completion (backward-compatible)
         try:
-            from snodo.config import ConfigManager
-            kwargs = {
-                "model": ConfigManager.resolve_litellm_model(self.model),
-                "messages": [{"role": "user", "content": prompt}],
-                "max_tokens": self.max_tokens,
-                "metadata": {
-                    "job_id": self._job_id or "unknown",
-                    "task_id": self._task_id or "unknown",
-                    "role": "coder",
-                },
-            }
-            kwargs["api_key"] = ConfigManager().get_key_for_model(self.model)
-            api_base = self._resolve_api_base()
-            kwargs.update({"api_base": api_base} if api_base else {})
-            extra_headers = self._resolve_extra_headers()
-            if extra_headers:
-                kwargs["extra_headers"] = extra_headers
-            if not history_tools.is_gemini3_plus(self.model):
-                kwargs["temperature"] = self.temperature
+            kwargs = self._completion_kwargs(
+                [{"role": "user", "content": prompt}]
+            )
             response = completion_without_rejected_parameters(
                 self._completion_fn, kwargs, set(), _logger, self.model,
             )
@@ -372,27 +395,7 @@ Return ONLY the JSON array, no other text.
             turn_start = time.monotonic()
             test_runs_this_turn = 0
             try:
-                from snodo.config import ConfigManager
-                kwargs = {
-                    "model": ConfigManager.resolve_litellm_model(self.model),
-                    "messages": messages,
-                    "tools": tools,
-                    "parallel_tool_calls": True,
-                    "max_tokens": self.max_tokens,
-                    "metadata": {
-                        "job_id": self._job_id or "unknown",
-                        "task_id": self._task_id or "unknown",
-                        "role": "coder",
-                    },
-                }
-                kwargs["api_key"] = ConfigManager().get_key_for_model(self.model)
-                api_base = self._resolve_api_base()
-                kwargs.update({"api_base": api_base} if api_base else {})
-                extra_headers = self._resolve_extra_headers()
-                if extra_headers:
-                    kwargs["extra_headers"] = extra_headers
-                if not history_tools.is_gemini3_plus(self.model):
-                    kwargs["temperature"] = self.temperature
+                kwargs = self._completion_kwargs(messages, tools)
                 response = completion_without_rejected_parameters(
                     self._completion_fn, kwargs, removed_parameters, _logger, self.model,
                 )

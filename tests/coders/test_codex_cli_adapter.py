@@ -16,6 +16,32 @@ def test_argv_and_model(tmp_path):
     ]
 
 
+def test_reasoning_effort_reaches_codex_config(tmp_path):
+    adapter = CodexCLIAdapter(
+        model="codex-cli/o4-mini", workspace=tmp_path, reasoning_effort="high"
+    )
+    assert adapter._build_argv("do work", str(tmp_path), adapter._bare_model()) == [
+        "codex", "exec", "--json", "--sandbox", "workspace-write", "--cd",
+        str(tmp_path), "--model", "o4-mini", "-c", "model_reasoning_effort=high",
+        "do work",
+    ]
+
+
+def test_unknown_reasoning_effort_is_omitted_with_one_notice(tmp_path, capsys):
+    adapter = CodexCLIAdapter(
+        model="codex-cli/o4-mini", workspace=tmp_path, reasoning_effort="max"
+    )
+    assert adapter._build_argv("do work", str(tmp_path), adapter._bare_model()) == [
+        "codex", "exec", "--json", "--sandbox", "workspace-write", "--cd",
+        str(tmp_path), "--model", "o4-mini", "do work",
+    ]
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.splitlines() == [
+        "Codex does not know reasoning effort 'max'; starting without it."
+    ]
+
+
 def test_usage_accumulates_across_turns(tmp_path):
     adapter = CodexCLIAdapter(workspace=tmp_path)
     adapter._begin_subprocess_run()

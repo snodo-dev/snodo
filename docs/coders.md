@@ -97,16 +97,18 @@ settings honoured by each backend are:
 
 | Backend(s) | `llm.coder.*` settings honoured |
 |---|---|
-| `litellm`, `openai`, `anthropic`, `gemini` | `model`, `temperature`, `max_tokens`, `max_tool_turns` |
+| `litellm`, `openai`, `anthropic`, `gemini` | `model`, `temperature`, `max_tokens`, `max_tool_turns`, `reasoning_effort` |
 | `opencode` | `model`, `workspace`, `container`, `sandboxed` |
 | `opencode-cli` | `model`, `reasoning_effort`, `timeout_seconds`, `silence_timeout_seconds`, `workspace` |
-| `codex-cli`, `claude-cli`, `agy` | `model`, `timeout_seconds`, `silence_timeout_seconds`, `workspace` |
+| `codex-cli` | `model`, `reasoning_effort`, `timeout_seconds`, `silence_timeout_seconds`, `workspace` |
+| `claude-cli`, `agy` | `model`, `timeout_seconds`, `silence_timeout_seconds`, `workspace` |
 | `mock` | `mock_files` |
 
 The provider-specific adapters inherit the LiteLLM settings. The in-place host
-CLI adapters share the subprocess adapter's settings; `opencode-cli` additionally
-honours `reasoning_effort` as described below. Settings supplied through a mode's
-`coder_config` are also checked and reported by their config key.
+CLI adapters share the subprocess adapter's settings; `opencode-cli` and
+`codex-cli` additionally honour `reasoning_effort` as described below. Settings
+supplied through a mode's `coder_config` are also checked and reported by their
+config key.
 
 For `opencode-cli`, `llm.coder.reasoning_effort` starts the model at the requested
 level: opencode 2.x receives a `#level` model suffix, while opencode 1.x receives
@@ -117,6 +119,15 @@ variant required for `max` or `none` into the existing per-run
 `OPENCODE_CONFIG_CONTENT`; it does not write your opencode configuration files.
 Without an `opencode-cli/<provider>/<model>` selection, opencode keeps its default
 model and snodo reports `reasoning_effort` as having no effect.
+
+For the direct LiteLLM coders (`litellm`, `openai`, `anthropic`, and `gemini`),
+`llm.coder.reasoning_effort` is included in every model request when it is set.
+If a server rejects the parameter, snodo retries that request without it, as it
+does for other rejected request parameters. For `codex-cli`, snodo starts the
+run with `-c model_reasoning_effort=<level>` for the levels Codex knows
+(`none`, `low`, `medium`, and `high`). An unknown level such as `max` is omitted
+and snodo prints one sentence saying that Codex does not know it. The container
+`opencode`, `claude-cli`, `agy`, and `mock` coders do not use this setting.
 
 ## In-Place Coders vs `litellm`
 
