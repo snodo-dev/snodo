@@ -354,3 +354,26 @@ class TestProposeProtocolEdit:
             _handler().handle_propose_protocol_edit(
                 self._valid_args(evidence_refs=evidence_refs)
             )
+
+
+@pytest.mark.parametrize("edit, message", [
+    ({"validator_id": "check", "mystery": 1}, "check.*mystery.*supported keys:.*max_tool_turns"),
+    ({"validator_id": "check", "max_tool_turns": 201}, "check.*max_tool_turns.*1 to 200"),
+])
+def test_protocol_proposal_rejects_bad_check_edits_before_session(edit, message):
+    handler = _handler()
+    with patch.object(handler, "_get_active_session") as session:
+        with pytest.raises(MCPError, match=message):
+            handler.handle_propose_protocol_edit({"edits": [edit], "etag": "abc", "justification": "test"})
+        session.assert_not_called()
+
+
+def test_protocol_proposal_accepts_turn_limit():
+    handler = _handler()
+    session, mgr = _mock_active_session()
+    with patch.object(handler, "_get_active_session", return_value=(session, mgr)):
+        result = handler.handle_propose_protocol_edit({
+            "edits": [{"validator_id": "check", "max_tool_turns": 4}],
+            "etag": "abc", "justification": "test",
+        })
+    assert result["proposal"]["edits"][0]["max_tool_turns"] == 4

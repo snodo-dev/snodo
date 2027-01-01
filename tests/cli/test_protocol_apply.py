@@ -298,3 +298,16 @@ def test_no_registered_mcp_tool_applies_a_protocol_edit():
     apply_tools = [name for name in TOOL_REGISTRY if "apply" in name.lower()]
     assert apply_tools == []
     assert "protocol_apply" not in TOOL_REGISTRY
+
+
+def test_unknown_check_key_is_refused_without_writing(tmp_path, monkeypatch, capsys):
+    validator = yaml.safe_load(REPO_PROTOCOL.read_text(encoding="utf-8"))["validators"][0]
+    state = _setup(tmp_path, monkeypatch, edits=[{"validator_id": validator["validator_id"], "unknown_field": 4}])
+    _terminal(monkeypatch)
+    _answer(monkeypatch, _fail_prompt)
+
+    assert protocol_apply_command() != 0
+    error = capsys.readouterr().err
+    assert "unknown_field" in error and "supported keys" in error
+    assert state["path"].read_text(encoding="utf-8") == state["original"]
+    assert _backups(state["path"]) == []

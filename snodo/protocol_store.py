@@ -330,6 +330,21 @@ def _span(lines: list[str], key: str, identity_key: str, identity: str) -> tuple
 def _edit_field(lines: list[str], start: int, end: int, field: str, value: Any, newline: str) -> None:
     key_line = re.compile(rf"^    {re.escape(field)}:")
     found = next((i for i in range(start + 1, end) if key_line.match(lines[i])), None)
+    if field == "max_tool_turns":
+        if found is not None:
+            comment = re.search(r"\s+(#.*?)(?:\r?\n)?$", lines[found])
+            suffix = f"  {comment.group(1)}" if comment else ""
+            if value is None:
+                lines[found:found + 1] = [f"    {comment.group(1)}{newline}"] if comment else []
+            else:
+                lines[found] = f"    {field}: {value}{suffix}{newline}"
+        elif value is not None:
+            if not lines[start].endswith(("\n", "\r")):
+                lines[start] += newline
+                lines.insert(start + 1, f"    {field}: {value}")
+            else:
+                lines.insert(start + 1, f"    {field}: {value}{newline}")
+        return
     if found is not None:
         finish = found + 1
         while finish < end and lines[finish].startswith("      "):
@@ -405,7 +420,7 @@ def apply_protocol_edits(text: str, edits: list[dict[str, Any]]) -> tuple[str, l
     """Apply validator/mode and scalar edits, returning updated YAML and changes.
 
     Validator edits use ``validator_id`` plus any of ``type``, ``phase``,
-    ``severity_cap``, ``tools`` or ``criteria``. Mode edits use ``mode_id``
+    ``severity_cap``, ``tools``, ``criteria`` or ``max_tool_turns``. Mode edits use ``mode_id``
     and either ``add_validator`` or ``remove_validator``. Scalar edits use
     ``section``, ``field`` and ``value`` and are bounded by the scalar helper.
     """
@@ -428,10 +443,15 @@ def apply_protocol_edits(text: str, edits: list[dict[str, Any]]) -> tuple[str, l
         raise ProtocolEditError("protocol YAML must be a mapping")
     lines, newline = _lines(text)
     changes: list[dict[str, Any]] = []
-    mapping = {"type": "validator_type", "phase": "evaluation_phase", "severity_cap": "severity_cap", "tools": "tools", "criteria": "criteria"}
+    mapping = {"type": "validator_type", "phase": "evaluation_phase", "severity_cap": "severity_cap", "tools": "tools", "criteria": "criteria", "max_tool_turns": "max_tool_turns"}
     for edit in structural_edits:
         if "validator_id" in edit:
             vid = str(edit["validator_id"])
+            unsupported = set(edit) - ({"validator_id"} | set(mapping))
+            if unsupported:
+                key = sorted(unsupported)[0]
+                supported = ", ".join(["validator_id", *mapping])
+                raise ProtocolEditError(f"validator {vid!r}: unsupported key {key!r}; supported keys: {supported}")
             validator = next((v for v in original.get("validators", []) if v.get("validator_id") == vid), None)
             if validator is None:
                 raise ProtocolEditError(f"unknown validator id {vid!r}")
@@ -440,6 +460,11 @@ def apply_protocol_edits(text: str, edits: list[dict[str, Any]]) -> tuple[str, l
                 if input_key not in edit:
                     continue
                 value = edit[input_key]
+                if input_key == "max_tool_turns":
+                    if value is None or value == "":
+                        value = None
+                    elif type(value) is not int or not 1 <= value <= 200:
+                        raise ProtocolEditError(f"validator {vid!r} field max_tool_turns must be an integer from 1 to 200")
                 if input_key == "phase" and value not in {"pre_execute", "post_execute"}:
                     raise ProtocolEditError(f"validator {vid!r} field {field}: invalid phase")
                 before = validator.get(field)

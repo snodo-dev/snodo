@@ -111,3 +111,24 @@ def test_mode_edit_is_local_and_unknown_mode_raises():
     assert output == FIXTURE.replace(marker, "    validators: []\n")
     with pytest.raises(ProtocolEditError, match="unknown mode id"):
         apply_protocol_edits(FIXTURE, [{"mode_id": "missing", "remove_validator": "one"}])
+
+
+def test_max_tool_turns_add_change_and_remove_preserves_other_lines():
+    added, _ = apply_protocol_edits(FIXTURE, [{"validator_id": "one", "max_tool_turns": 4}])
+    assert added == FIXTURE.replace('  - validator_id: "one"\n', '  - validator_id: "one"\n    max_tool_turns: 4\n')
+    changed, _ = apply_protocol_edits(added, [{"validator_id": "one", "max_tool_turns": 200}])
+    assert changed == added.replace("max_tool_turns: 4", "max_tool_turns: 200")
+    removed, _ = apply_protocol_edits(changed, [{"validator_id": "one", "max_tool_turns": ""}])
+    assert removed == FIXTURE
+    assert apply_protocol_edits(removed, [{"validator_id": "one", "max_tool_turns": None}])[0] == FIXTURE
+
+
+@pytest.mark.parametrize("value", [0, 201, True, 2.5, "4"])
+def test_max_tool_turns_invalid(value):
+    with pytest.raises(ProtocolEditError, match="one.*max_tool_turns.*1 to 200"):
+        apply_protocol_edits(FIXTURE, [{"validator_id": "one", "max_tool_turns": value}])
+
+
+def test_unknown_check_key_is_rejected():
+    with pytest.raises(ProtocolEditError, match="one.*mystery.*supported keys:.*max_tool_turns"):
+        apply_protocol_edits(FIXTURE, [{"validator_id": "one", "mystery": 3}])
