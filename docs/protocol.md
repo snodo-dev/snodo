@@ -117,12 +117,35 @@ payloads, environment references, and the test command.
 | `execution` | ExecutionConfig | no | Execution and recovery configuration (see Execution configuration) |
 | `queue` | QueueConfig | no | Default behaviour for queue runs (see Queue configuration) |
 | `model_selection` | ModelSelectionConfig | no | Optional model selector configuration; `applied_to` accepts `recon`, `adr`, `acceptance`, `coder`, and `validators`. Selection currently takes effect for `recon`, `coder`, and `validators`. |
+| `decision_rules` | string or null | no | Project-relative path to the decision rules file, for example `docs/decisions/adr_protocol_rules.yml`; its folder is the folder of the decision records. See [Decision rules](#decision-rules). |
 | `protected_paths` | list[string] | no | Repository-relative paths a task must not change; shown to CLI coders before execution as guidance, then checked after execution against task-branch changes since the common ancestor with the base branch |
 | `write_allowed_prefixes` | list[string] | no | Project-relative prefixes writable through MCP `write`; default `[".snodo/"]` |
 | `exclusive_tools` | set[string] | no | Tools that must be exclusive to one mode; always includes `approve` and `merge` |
 | `modules` | list[Module] | no | Optional named repository scopes (see Modules) |
 | `integrations` | list[IntegrationTarget] | no | Optional named integration targets for this project (see Integrations) |
 | `metadata` | dict | no | Arbitrary key/value metadata |
+
+## Decision rules
+
+The optional top-level `decision_rules` setting links a protocol to the
+collected rules of its decision records instead of copying those rules into
+validator criteria. The value is a path from the project root to the generated
+`adr_protocol_rules.yml` file:
+
+```yaml
+decision_rules: docs/decisions/adr_protocol_rules.yml
+```
+
+The path must be relative, stay inside the project, and end with `.yml` or
+`.yaml`; any other value is refused when the protocol is loaded. The file does
+not need to exist when the protocol is loaded.
+
+The folder containing the file is the folder of the decision records. At each
+use, the rules are collected from the records in that folder, so a generated
+file that is behind the records does not mislead a check or a coder. A check
+with `decision_shortlist_path` then works with these rules instead of the short
+list. Without `decision_rules`, nothing changes and the protocol is written out
+exactly as before.
 
 ## Integrations
 
@@ -526,7 +549,7 @@ validators:
 | `check_tool_access` | bool | no | When true, refuse rather than pass criteria requiring a capability outside the validator's declared tools (default `false`) |
 | `model` | string or null | no | Validator-specific LLM model override; otherwise falls back to coder model / `default_model` |
 | `max_tool_turns` | int or null | no | Read-tool-loop turn budget override (1–200); otherwise uses configured `llm.validator.max_tool_turns` |
-| `decision_shortlist_path` | string or null | no | Directory of decision records to rank; opt-in only. The check also gets the titles and statuses of all other records in the directory, with their paths. A check with a short list opens at most 16 different records of this directory; further reads of other records are refused and the judge is asked for its verdict. Other files, `list_files` and `summarize_directory` are not counted |
+| `decision_shortlist_path` | string or null | no | Directory of decision records to rank; opt-in only. The check also gets the titles and statuses of all other records in the directory, with their paths. A check with a short list opens at most 16 different records of this directory; further reads of other records are refused and the judge is asked for its verdict. Other files, `list_files` and `summarize_directory` are not counted. When the protocol sets `decision_rules`, the check works with the collected rules instead of the short list |
 | `decision_shortlist_limit` | int or null | no | Maximum shortlist size (1–100); used with `decision_shortlist_path` |
 | `validator_tools` | list | no | Opt this LLM validator into plugin-provided tools by name, optionally `{name: ..., options: {...}}`; absent or empty preserves current behavior. Tool availability is resolved at runtime. |
 | `judges_spec` | bool | no | Whether critique is about spec wording and may feed the spec-authoring rewriter (default `false`) |
