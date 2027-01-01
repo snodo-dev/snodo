@@ -524,22 +524,24 @@ class LLMValidator(ValidatorBase):
         # judge may still call it — e.g. against another ref — but it never
         # has to, because the change is already in the prompt.
         change = ensure_change_context(context)
-        shortlist, decision_records, decision_section, decision_reads = [], [], "", None
-        directory = getattr(context, "decision_shortlist_path", None)
-        limit = getattr(context, "decision_shortlist_limit", None)
         system_prompt = self._build_tool_loop_prompt(
             context, active_names, total_turns=tool_turns,
         )
-        if directory and limit and workspace is not None:
-            try:
-                from snodo.validators.decision_shortlist import OpenedRecordBound, decision_records_section
-
-                decision_section, shortlist, decision_records = decision_records_section(
-                    context.task.spec, workspace, directory, limit
-                )
-                decision_reads = OpenedRecordBound(directory, getattr(workspace, "project_root", None)) if shortlist else None
-            except Exception:
-                _logger.debug("Decision shortlist ranking failed", exc_info=True)
+        # Ongoing-work narration goes to the progress sink — never the verdict
+        # sink. Wrapping here keeps a raw callback safe on the direct path too;
+        # when the runner already wrapped it, the same sink (and its
+        # report-once state) is reused.
+        cb = ensure_progress_sink(
+            getattr(context, "progress_callback", None)
+            or getattr(self, "progress_callback", None),
+            f"validator {self.validator_spec.validator_id} progress",
+        )
+        from snodo.validators.decision_shortlist import prepare_decision_context
+        decision = prepare_decision_context(
+            context, workspace, self._call_llm, cb,
+            self.validator_spec.validator_id,
+        )
+        decision_section, decision_reads = decision["section"], decision["opened"]
         system_prompt += decision_section
         # Append outside the overridable prompt builder so acceptance and any
         # other submit_verdict judge receive the same binding in both phases.
@@ -552,15 +554,6 @@ class LLMValidator(ValidatorBase):
             )
         messages: List[Dict[str, Any]] = [{"role": "user", "content": system_prompt}]
         retried_free_text = False
-        # Ongoing-work narration goes to the progress sink — never the verdict
-        # sink. Wrapping here keeps a raw callback safe on the direct path too;
-        # when the runner already wrapped it, the same sink (and its
-        # report-once state) is reused.
-        cb = ensure_progress_sink(
-            getattr(context, "progress_callback", None)
-            or getattr(self, "progress_callback", None),
-            f"validator {self.validator_spec.validator_id} progress",
-        )
         start_time, read_tracker = time.monotonic(), ReadMemoryTracker(getattr(workspace, "project_root", None))
         # What the judge examined, in order. If the judge fails without ever
         # deciding, this record of how far the inspection got travels on the
@@ -568,13 +561,10 @@ class LLMValidator(ValidatorBase):
         examination: List[str] = []
         if change is not None and change.readable and change.diff.strip():
             examination.append(f"prompt: preloaded diff {change.label}")
-        examination.extend(f"prompt: preloaded decision record {item['path']}" for item in shortlist)
+        examination.extend(decision["examined"])
 
         read_set_entries: List[Optional[Dict[str, Any]]] = [] if workspace is not None else [None]
-        try:
-            read_set_entries.extend([validator_read_set.build_shortlist_entry(directory, limit, shortlist, decision_records)] if shortlist and directory and limit and workspace is not None else [])
-        except Exception:
-            read_set_entries.append(None)
+        read_set_entries.extend(decision["read_set_entries"])
 
         def record_read_set(tool_name: str, args: Any, raw_result: Any) -> None:
             try:

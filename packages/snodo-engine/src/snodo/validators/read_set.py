@@ -66,6 +66,78 @@ def build_shortlist_entry(
     return {"kind": "shortlist", "directory": directory, "limit": limit, "sha256": hashlib.sha256(payload.encode()).hexdigest()}
 
 
+def _record_fingerprints(records: list[Mapping[str, Any]], read_text: Any) -> list[dict[str, str]]:
+    fingerprints: list[dict[str, str]] = []
+    for item in records:
+        source = str(item.get("source", ""))
+        given = item.get("text", "")
+        raw = None
+        if callable(read_text):
+            try:
+                raw = read_text(source)
+            except Exception:
+                raw = None
+        if isinstance(raw, (bytes, bytearray)):
+            raw = bytes(raw).decode("utf-8", errors="replace")
+        if not isinstance(raw, str):
+            raw = given if isinstance(given, str) else ""
+        fingerprints.append({
+            "source": source,
+            "sha256": hashlib.sha256(raw.encode("utf-8")).hexdigest(),
+        })
+    return fingerprints
+
+
+def build_decision_rules_entry(
+    directory: str, rules_file: str, rule_set: Any,
+    touched: list[Mapping[str, Any]], records: list[Mapping[str, Any]],
+    read_text: Any,
+) -> dict[str, Any]:
+    """Build the reusable basis of a check that was given decision rules."""
+    from snodo.validators.decision_rules import render_prompt
+
+    rules_text = render_prompt(rule_set)
+    return {
+        "kind": "decision_rules",
+        "directory": directory,
+        "rules_file": rules_file,
+        "rules_sha256": hashlib.sha256(rules_text.encode("utf-8")).hexdigest(),
+        "touched": [
+            {"rule": str(item.get("rule", "")), "why": str(item.get("why", ""))}
+            for item in touched
+        ],
+        "records": _record_fingerprints(records, read_text),
+    }
+
+
+def _replay_decision_rules(entry: Mapping[str, Any], workspace: Any, root: Path) -> bool:
+    directory = entry.get("directory")
+    rules_file = entry.get("rules_file")
+    touched = entry.get("touched")
+    expected = entry.get("records")
+    rules_sha = entry.get("rules_sha256")
+    if (
+        not isinstance(directory, str)
+        or not isinstance(rules_file, str)
+        or not isinstance(touched, list)
+        or not isinstance(expected, list)
+        or not isinstance(rules_sha, str)
+    ):
+        return False
+    from snodo.validators.decision_rules import collect_rules, render_prompt
+    from snodo.validators.decision_steps import records_for
+
+    rule_set = collect_rules(directory, root)
+    if hashlib.sha256(render_prompt(rule_set).encode("utf-8")).hexdigest() != rules_sha:
+        return False
+
+    def read_text(source: str) -> str:
+        return decision_shortlist.read_record_text(workspace, root, source)
+
+    records = records_for(touched, rule_set, read_text)
+    return _record_fingerprints(records, read_text) == [dict(item) for item in expected]
+
+
 def replay_read_set(entries: list[Mapping[str, Any]], workspace: Any, git: Any,
                     task_spec_text: str) -> bool:
     """Return whether every recorded observation still reproduces exactly."""
@@ -80,6 +152,10 @@ def replay_read_set(entries: list[Mapping[str, Any]], workspace: Any, git: Any,
                 ranked = decision_shortlist.rank_decision_records(task_spec_text, workspace, directory)[:limit]
                 records = decision_shortlist.decision_record_titles(workspace, directory)
                 if build_shortlist_entry(directory, limit, ranked, records) != dict(entry):
+                    return False
+                continue
+            if entry.get("kind") == "decision_rules":
+                if not _replay_decision_rules(entry, workspace, root):
                     return False
                 continue
             tool = entry.get("tool")
