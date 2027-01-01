@@ -1,0 +1,11 @@
+{
+  "tasks": {
+    "1.1_new_functions_are_judged_for_any_caller": "completed",
+    "1.2_the_third_model_answers_in_time": "completed"
+  },
+  "integration": {
+    "branch": "plan/the-review-looks-at-what-a-caller-can-pass/integration",
+    "base_sha": "d81bdfa5577ab412bcc18d89dd84ef7a6823f590",
+    "base_branch": "main"
+  }
+}

@@ -1,0 +1,10 @@
+intent: A review finds a new function that does harm with some value, and all three models of our own
+  review answer in time.
+intent_ref: int_a0c42c
+name: the-review-looks-at-what-a-caller-can-pass
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_new_functions_are_judged_for_any_caller
+  - 1.2_the_third_model_answers_in_time
