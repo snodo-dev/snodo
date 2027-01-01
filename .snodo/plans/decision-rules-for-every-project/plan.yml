@@ -1,0 +1,20 @@
+intent: The rules of decision records work in every project, also with file names such as ADR-0012
+  and with hundreds of records, and the check that is already there uses them.
+intent_ref: int_b8d5fe
+name: decision-rules-for-every-project
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_records_with_letters_before_the_number
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_drafting_for_many_records
+  - 2.2_linking_uses_the_check_that_is_there
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_the_changelog

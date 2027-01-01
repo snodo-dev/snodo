@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_records_with_letters_before_the_number": "completed"
+  },
+  "integration": {
+    "branch": "plan/decision-rules-for-every-project/integration",
+    "base_sha": "a466a229d007236416ee6e0d7ac876221009e715",
+    "base_branch": "main"
+  }
+}
