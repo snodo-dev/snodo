@@ -11,14 +11,13 @@ given. [ADR 044](044-intake-proposes-criteria.md) stays as it is.
 ## Context
 
 The 84 decision records hold about 84,000 tokens of text. People read them
-rarely, but checks and coders need them in every ticket. Today
-`.snodo/protocol.yml` copies 36 rules from 24 records, none newer than record
-054, and a copy gets old when a new record arrives.
+rarely, but checks need them in every ticket. Today `.snodo/protocol.yml`
+copies 36 rules from 24 records, none newer than record 054, and a copy gets old
+when a new record arrives.
 
 A check receives a short list of eight records chosen by words. On 361 past
 tickets that list held 51% of the records the verdicts named; with embeddings
-and the history of past tickets together it held 71%. Coders do not get the
-decisions at all.
+and the history of past tickets together it held 71%.
 
 Two tests with the model qwen4 and about 100 short rules, about 3,700 tokens,
 showed what works better. Looking once at all the rules caught 38 of 40 planted
@@ -47,10 +46,11 @@ seconds.
    rules the ticket touches, then gets those records in full, at most five, and
    can read files to verify a claim. This replaces the short list when the
    setting is there.
-7. **Coders get the same rules with their task.**
-8. **Checks and coders read the rules when they need them.** They collect the
-   rules from the records at that moment, so a file that is out of date never
-   misleads them.
+7. **Coders do not get the rules with their task.** A coder works on its own,
+   and the decision records are part of the source it can read.
+8. **Checks read the rules when they need them.** They collect the rules from
+   the records at that moment, so a file that is out of date never misleads
+   them.
 9. **A person accepts every drafted rule.** For another project, a model may
    draft rules. A person accepts each one, and the protocol changes only after
    a yes.
@@ -64,13 +64,14 @@ seconds.
 
 ## Consequences
 
-People read the records as before, and agents get short rules kept with them.
-Checks see all the rules, can open the records their ticket touches, and coders
-receive the same rules with their task. The generated file cannot drift
-unnoticed because a test refuses it when it is out of date, and checks and
-coders read the records themselves so an old file never misleads them. Without
-the setting, a project works as before. The records remain the authority, and a
-rule drafted by a model counts only after a person accepted it.
+People read the records as before, and checks get short rules kept with them.
+Checks see all the rules and can open the records their ticket touches. Coders
+do not get the rules: a coder works on its own, and the decision records are
+part of the source it can read. The generated file cannot drift unnoticed
+because a test refuses it when it is out of date, and checks read the records
+themselves so an old file never misleads them. Without the setting, a project
+works as before. The records remain the authority, and a rule drafted by a
+model counts only after a person accepted it.
 
 ## Alternatives
 
@@ -78,11 +79,12 @@ Copying rules into the protocol was rejected because the copy gets old when a
 new record arrives. Embeddings or another dependency were rejected
 because the records already hold the text, and on past tickets the short list
 found only 51% of the named records, or 71% with embeddings and history, while
-all the rules and the named records read in full caught more. Giving checks and
-coders no decisions, or only a short list, was rejected because checks could
-miss a record that decides the ticket and coders had none at all. Letting a
-model write rules without a person was rejected because the protocol changes
-only after a yes.
+all the rules and the named records read in full caught more. Giving checks no
+decisions, or only a short list, was rejected because checks could miss a
+record that decides the ticket. Giving the rules to coders was not taken: a
+coder works on its own, needs to know nothing about the checks, and has the
+source with all decision records in front of it. Letting a model write rules
+without a person was rejected because the protocol changes only after a yes.
 
 ## Rules
 
