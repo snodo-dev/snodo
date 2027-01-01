@@ -459,3 +459,74 @@ def test_whole_replacement_wordings():
         "102.md": "# ADR 102\n## Status\nAccepted. Supersedes: ADR-0008\n",
     }
     assert _superseded_records(records) == {"001.md", "002.md", "008.md", "012.md"}
+
+
+def test_replacement_status_wordings():
+    from snodo.survey.criteria import _replacement_records
+
+    cases = [
+        ("Superseded by ADR-0002 (24 September 2026)", True, False),
+        ("Superseded by ADR-0002 on 2026-09-24", True, False),
+        ("Superseded by ADR-0002, 2026-09-24", True, False),
+        ("Superseded (2026-09-24)", True, False),
+        ("Superseded by ADR-0002 — a better way", True, False),
+        ("Superseded by [ADR-0002](0002-b.md)", True, False),
+        ("Superseded by [2. b](0002-b.md)", True, False),
+        ("Superseded by ADR-0002 and ADR-0003", True, False),
+        ("Supersedes ADR-0001 — too slow", True, True),
+        ("Supersedes ADR-0001 (2026-09-24)", True, True),
+        ("Supersedes ADR-0001. Date 2026", True, True),
+        ("Supersedes [ADR-0001](0001-a.md)", True, True),
+        ("Superseded in part by ADR-0002", False, False),
+        ("Superseded partly by ADR-0002", False, False),
+        ("Superseded partially by ADR-0002", False, False),
+        ("Supersedes parts of ADR-0001", False, True),
+        ("Supersedes ADR-0001 passage", False, True),
+        ("Supersedes ADR-0001 clause 2", False, True),
+        ("Supersedes ADR-0001 section 2", False, True),
+        ("Supersedes ADR-0001 item 2", False, True),
+        ("Supersedes ADR-0001 for prices", False, True),
+        ("Supersedes ADR-0001's layout", False, True),
+        ("Supersedes ADR-0027-B", False, True),
+        ("Accepted; ADR-0027-B superseded by ADR-0002", False, False),
+        ("Amended by ADR-0003; ADR-0003 superseded by ADR-0002", False, False),
+        ("Superseded by ADR-0002 — only the storage part", False, False),
+        ("Supersedes ADR-0001. Its naming rules stay.", False, True),
+        ("Accepted, superseded by ADR-0002", False, False),
+    ]
+    for wording, expected, outgoing in cases:
+        variants = [wording]
+        if wording.startswith("Superseded"):
+            variants.append(wording.replace("Superseded", "Replaced", 1))
+        elif wording.startswith("Supersedes"):
+            variants.append(wording.replace("Supersedes", "Replaces", 1))
+        for variant in variants:
+            for dash in ("-", "–", "—") if " — " in variant else ("—",):
+                status = variant.replace(" — ", f" {dash} ")
+                for layout in ("Status: {}", "## Status\n\n{}"):
+                    record = f"# ADR {'0002' if outgoing else '0001'}\n{layout.format(status)}\n"
+                    records = {
+                        "0001-a.md": "# ADR 0001\nStatus: Accepted\n",
+                        "0002-b.md": "# ADR 0002\nStatus: Accepted\n",
+                        "0003-c.md": "# ADR 0003\nStatus: Accepted\n",
+                        "0027-b.md": "# ADR 0027\nStatus: Accepted\n",
+                    }
+                    records["0002-b.md" if outgoing else "0001-a.md"] = record
+                    replaced = _replacement_records(records)
+                    assert ("0001-a.md" in replaced) == expected, (status, layout, replaced)
+                    if expected and status.lower().startswith(("superseded by", "replaced by")):
+                        assert replaced["0001-a.md"] == "0002-b.md"
+
+
+def test_dated_replacement_names_replacing_record_in_excluded_line(tmp_path, monkeypatch):
+    from typer.testing import CliRunner
+    from snodo.cli.commands.adr_cmd import app
+
+    _write_records(tmp_path, {
+        "0001-a.md": "# ADR 0001\nStatus: Replaced by ADR-0002 (24 September 2026)\n\n## Decision\n\nAn old rule applies to every request.\n",
+        "0002-b.md": "# ADR 0002\nStatus: Accepted\n\n## Decision\n\nA new rule applies to every request.\n",
+    })
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(app, ["rules"])
+    assert result.exit_code == 0, result.output
+    assert "Excluded replaced: docs/decisions/0001-a.md (by docs/decisions/0002-b.md)" in result.output

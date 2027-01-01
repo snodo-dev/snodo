@@ -287,15 +287,61 @@ def _supersession_scope(text: str) -> str:
     return _title_line(text) + "\n" + (_status_text(text) or "")
 
 
+# Parse references before annotations so dates cannot become record numbers.
+_REFERENCE = r"(?:\[[^\]]+\]\([^)]+\)|ADR[\s-]*\d+|[\w.-]+\.md|\d+)"
+_REFERENCE_RE = re.compile(_REFERENCE, re.IGNORECASE)
+_LIMIT_RE = re.compile(
+    r"\b(?:in part|partly|partially|parts of|only|for\s+\w+|"
+    r"passage|clause|section|item|stays?|remains?|stands?)\b"
+    r"|(?:['’]s\b)|(?:ADR[\s-]*\d+-[A-Za-z]\b)", re.IGNORECASE,
+)
+
+
+def _reference_target(reference: str) -> str:
+    """Extract a record number or filename from a plain or linked citation."""
+    link = re.fullmatch(r"\[([^]]+)\]\(([^)]+)\)", reference)
+    if link:
+        label, path = link.groups()
+        number = re.search(r"(?:ADR[\s-]*)?\b(\d+)", label, re.IGNORECASE)
+        return number.group(1) if number else path.rsplit("/", 1)[-1]
+    if reference.lower().endswith(".md"):
+        return reference
+    number = re.search(r"\d+", reference)
+    return number.group() if number else reference
+
+
+def _whole_tail(tail: str) -> bool:
+    """Allow annotations, but not an explicitly narrower replacement."""
+    # A dash or a new sentence introduces an explanation, where ordinary
+    # mentions of a section or "for" do not by themselves limit the claim.
+    reason = re.search(r"\s+[—–-]\s+|\.\s+", tail)
+    direct = tail[:reason.start()] if reason else tail
+    explanation = tail[reason.end():] if reason else ""
+    if _LIMIT_RE.search(direct) or re.search(
+        r"\b(?:only|in part|partly|partially|parts of|stays?|remains?|stands?)\b",
+        explanation, re.IGNORECASE,
+    ):
+        return False
+    return not tail or bool(re.match(
+        r"^(?:\s*(?:[.,(—–]|-(?![A-Za-z]))|\s+on\b|\s+and\s+)",
+        tail, re.IGNORECASE,
+    ))
+
+
 def _is_superseded(scope: str) -> bool:
     """Recognize an unqualified statement about the whole record itself."""
     title, _, status = scope.partition("\n")
     state = status.strip().lstrip("*-_ ")
-    if re.match(r"^(?:superseded|replaced)\s+by\s+\[(?:ADR\s*)?\d+\]\([^)]+\)", state, re.IGNORECASE):
-        return True
-    if re.fullmatch(r"(?:superseded|replaced)(?:\s+by\s+(?:ADR[\s-]*\d+|[\w.-]+\.md|\d+))?[.]*", state, re.IGNORECASE):
-        return True
-    return bool(re.search(r"\((?:superseded|replaced)(?:\s+by\s+[^()]*)?\)\s*$", title, re.IGNORECASE))
+    match = re.match(r"^(?:superseded|replaced)\b", state, re.IGNORECASE)
+    if match:
+        tail = state[match.end():]
+        by = re.match(r"\s+by\s+", tail, re.IGNORECASE)
+        if by:
+            ref = _REFERENCE_RE.match(tail, by.end())
+            return bool(ref and _whole_tail(tail[ref.end():]))
+        return _whole_tail(tail)
+    title_state = re.search(r"\((?:superseded|replaced)(?:\s+by\s+[^()]*)?\)\s*$", title, re.IGNORECASE)
+    return bool(title_state and not _LIMIT_RE.search(title_state.group()))
 
 
 def _supersedes_targets(scope: str) -> List[str]:
@@ -303,19 +349,9 @@ def _supersedes_targets(scope: str) -> List[str]:
     targets: List[str] = []
     for match in re.finditer(r"\b(?:supersedes|replaces)\b\s*:?\s*", scope, re.IGNORECASE):
         tail = scope[match.end():].split("\n", 1)[0]
-        ref = re.match(r"(?:ADR[\s-]*\d+|[\w.-]+\.md|\d+)", tail, re.IGNORECASE)
-        if not ref:
-            continue
-        rest = tail[ref.end():].strip()
-        if rest and not re.fullmatch(r"[.)]*", rest):
-            continue
-        citation = ref.group(0)
-        if citation.lower().endswith(".md"):
-            targets.append(citation)
-        else:
-            number = re.search(r"\d+", citation)
-            if number:
-                targets.append(number.group())
+        ref = _REFERENCE_RE.match(tail)
+        if ref and _whole_tail(tail[ref.end():]):
+            targets.append(_reference_target(ref.group()))
     return targets
 
 
@@ -348,18 +384,14 @@ def _replacement_records(records: Dict[str, str]) -> Dict[str, Optional[str]]:
     for path, scope in scopes.items():
         if _is_superseded(scope):
             replaced[path] = None
-            own = re.search(r"\b(?:superseded|replaced)\s+by\s+(?:ADR[\s-]*\d+|[\w.-]+\.md|\d+)", scope, re.IGNORECASE)
-            linked = re.match(r"(?:superseded|replaced)\s+by\s+\[(?:ADR\s*)?(\d+)\]\([^)]+\)", (_status_text(records[path]) or "").strip(), re.IGNORECASE)
-            if linked:
-                replaced[path] = f"ADR {linked.group(1)}"
-                matches = [other for other in records if other != path and
-                           _record_matches_target(other.rsplit("/", 1)[-1], titles[other], linked.group(1))]
-                if len(matches) == 1:
-                    replaced[path] = matches[0]
-            elif own:
-                ref = re.sub(r"^.*?\bby\s+", "", own.group(), flags=re.IGNORECASE)
+            own = re.search(
+                r"\b(?:superseded|replaced)\s+by\s+(" + _REFERENCE + r")",
+                scope, re.IGNORECASE,
+            )
+            if own:
+                ref = own.group(1)
+                target = _reference_target(ref)
                 replaced[path] = ref
-                target = ref if ref.lower().endswith(".md") else re.search(r"\d+", ref).group()
                 matches = [other for other in records if other != path and
                            _record_matches_target(other.rsplit("/", 1)[-1], titles[other], target)]
                 if len(matches) == 1:
