@@ -45,7 +45,10 @@ snodo run "implement hello world" --mock   # deterministic, no API calls
    tracker; status lives on the issue.
 3. **Decisions go in `docs/decisions/` as an ADR** when you choose between
    viable alternatives or accept a risk. Number sequentially and add it to the
-   ADR index.
+   ADR index. For a new or changed decision record, write its `## Rules` section
+   and change the rules of older records it affects in the same commit. Then run
+   `snodo adr rules` to regenerate `docs/decisions/adr_protocol_rules.yml`; the
+   test fails when the file is stale or a record in force has no Rules section.
 4. **Commits reference the issue**: `Fixes #N` when the change completes it,
    `Refs #N` when partial. GitHub closes the issue on push.
 5. **Every user-visible change adds a `CHANGELOG.md` entry** under `Unreleased`.
