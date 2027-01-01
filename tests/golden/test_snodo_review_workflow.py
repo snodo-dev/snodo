@@ -70,7 +70,7 @@ def test_config_step_writes_readable_private_config(tmp_path):
     assert config.parent.stat().st_mode & 0o777 == 0o700
     assert result.stdout == result.stderr == ""
     assert load_llm_config(str(config.parent)).recon.models == [
-        "ocgo1/deepseek-v4.1-flash", "ocgo1/qwen3.8-flash", "ocgo1/mimo-v2.6-flash",
+        "ocgo1/deepseek-v4.1-flash", "ocgo1/qwen3.8-flash", "ocgo1/glm-5.3-flash",
     ]
     data = yaml.safe_load(config.read_text())
     assert "cloud" not in data
