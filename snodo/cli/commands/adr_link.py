@@ -503,7 +503,9 @@ def _transform_protocol(
 
 
 
-def _offer_decision_check(text: str, folder_rel: str) -> tuple[str, bool]:
+def _offer_decision_check(
+    text: str, folder_rel: str, ask: Optional[Callable[[str], str]] = None
+) -> tuple[str, bool]:
     """Add a decision check if no active pre-execution check uses the rules."""
     data = yaml.safe_load(text)
     root = yaml.compose(text)
@@ -518,6 +520,72 @@ def _offer_decision_check(text: str, folder_rel: str) -> tuple[str, bool]:
     if any(v.get("decision_shortlist_path") and name in active
            for name, v in pre_checks.items()):
         return text, False
+
+    # Match the folder as a path, not as a substring of a longer path.
+    folder_pattern = re.compile(
+        r"(?<![\w./-])(?:\./)?" + re.escape(folder_rel.rstrip("/"))
+        + r"/?(?![\w/-]|\.[\w/])", re.IGNORECASE
+    )
+    decision_pattern = re.compile(r"\b(?:decisions?|adrs?)\b", re.IGNORECASE)
+    candidates = []
+    for name, validator in pre_checks.items():
+        criteria = validator.get("criteria") or []
+        if name not in active or not isinstance(criteria, list):
+            continue
+        matching = [c for c in criteria if isinstance(c, str) and folder_pattern.search(c)]
+        if matching:
+            # The folder name itself does not establish the check's focus.
+            focus = str(name) + " " + " ".join(
+                folder_pattern.sub("", c) for c in criteria if isinstance(c, str)
+            )
+            candidates.append((name, validator, bool(decision_pattern.search(focus))))
+    if candidates:
+        focused = [candidate for candidate in candidates if candidate[2]]
+        best = focused or candidates
+        if len(best) > 1:
+            names = [str(candidate[0]) for candidate in best]
+            print("Several pre-execution checks reference the decision folder: " + ", ".join(names) + ".")
+            if ask is None and not _is_terminal():
+                raise ValueError("choose a check in a terminal; no terminal is available")
+            try:
+                choice = (ask or input)("Which check should use the decision rules? ").strip()
+            except (EOFError, KeyboardInterrupt):
+                choice = ""
+            if choice not in names:
+                raise ValueError("no valid check was selected")
+            selected = next(candidate for candidate in best if candidate[0] == choice)
+        else:
+            selected = best[0]
+        name, validator, focused_choice = selected
+        print(f"Chose check {name!r} because its criteria reference {folder_rel}"
+              + (" and it addresses decisions or ADRs" if focused_choice else "") + ".")
+        for criterion in validator.get("criteria", []):
+            if (isinstance(criterion, str) and folder_pattern.search(criterion)
+                    and re.search(r"\b(?:read|review|scan|load|consult)\b", criterion, re.I)
+                    and re.search(r"\b(?:all|whole|entire|every)\b", criterion, re.I)):
+                print(f"Check {name!r} has a criterion asking to read the whole folder; "
+                      "the decision rules make that unnecessary.")
+                break
+        blocks = _validator_blocks(root)
+        _item, pairs = blocks[name]
+        lines = text.splitlines(keepends=True)
+        newline = "\r\n" if "\r\n" in text else "\n"
+        if _item.flow_style:
+            if "decision_shortlist_path" in pairs:
+                value = pairs["decision_shortlist_path"][1]
+                return (text[:value.start_mark.index] + _yaml_quote(folder_rel)
+                        + text[value.end_mark.index:]), False
+            at = pairs["criteria"][0].start_mark.index
+            return (text[:at] + "decision_shortlist_path: " + _yaml_quote(folder_rel)
+                    + ", " + text[at:]), False
+        if "decision_shortlist_path" in pairs:
+            op = _replace_value_line(lines, pairs["decision_shortlist_path"][0], folder_rel, newline)
+        else:
+            key = pairs["criteria"][0]
+            line = key.start_mark.line
+            op = (line, line, [" " * key.start_mark.column
+                               + "decision_shortlist_path: " + _yaml_quote(folder_rel) + newline])
+        return _apply_ops(lines, [op], newline), False
 
     name = "decision-rules"
     existing = {v.get("validator_id") for v in validators if isinstance(v, dict)}
@@ -567,7 +635,16 @@ def _offer_decision_check(text: str, folder_rel: str) -> tuple[str, bool]:
                        else ", " if validators else "") + item))
     else:
         last = validators_node.value[-1]
-        line = last.end_mark.line - (last.end_mark.column == 0)
+        # Collection end marks can extend past comments belonging to the next section.
+        def last_content(node: Any) -> Any:
+            if isinstance(node, yaml.MappingNode) and node.value:
+                return last_content(node.value[-1][1])
+            if isinstance(node, yaml.SequenceNode) and node.value:
+                return last_content(node.value[-1])
+            return node
+
+        end = last_content(last).end_mark
+        line = end.line - (end.column == 0)
         indent = len(lines[last.start_mark.line]) - len(lines[last.start_mark.line].lstrip())
         pad = " " * indent
         item = (pad + "- validator_id: " + _yaml_quote(name) + newline
@@ -753,7 +830,7 @@ def adr_link_command(
         updated = _transform_protocol(
             original, root, folder, folder_rel, rules_rel
         )
-        updated, added_check = _offer_decision_check(updated, folder_rel)
+        updated, added_check = _offer_decision_check(updated, folder_rel, ask)
     except ValueError as exc:
         print(
             f"Error: could not prepare the protocol change: {exc}. "

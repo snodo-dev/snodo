@@ -427,3 +427,99 @@ def test_link_prefixed_and_no_records(tmp_path, monkeypatch, capsys):
     assert "README.md" in out and "template.md" in out
     assert protocol_path.read_bytes() == before
     assert _backups(protocol_path) == backups
+
+
+def test_existing_folder_checks_from_other_projects(tmp_path, monkeypatch, capsys):
+    for name, criterion in (
+        ("architecture", "The change must not contradict a decision recorded in docs/decisions/."),
+        ("adr", "Everything must follow the decision records in docs/decisions."),
+    ):
+        project = tmp_path / name
+        protocol = NO_RULE_CHECK.replace('"adr"', f'"{name}"').replace(
+            '"Review architecture."', f'"{criterion}"')
+        _, path = _setup(project, protocol=protocol)
+        assert _run(monkeypatch, project, yes=True) == 0
+        out = capsys.readouterr().out
+        assert f"Chose check '{name}' because" in out
+        checks = yaml.safe_load(path.read_text())["validators"]
+        chosen = next(v for v in checks if v["validator_id"] == name)
+        assert chosen["criteria"] == [criterion]
+        assert chosen["decision_shortlist_path"] == "docs/decisions"
+        assert len(checks) == 2
+
+
+def test_prefer_focused_check_over_passing_reference(tmp_path, monkeypatch):
+    protocol = NO_RULE_CHECK.replace('      - "adr"\n', '      - "adr"\n      - "other"\n', 1)
+    protocol = protocol.replace('"Review architecture."', '"Follow decisions in docs/decisions."')
+    protocol = protocol.replace('\ninitial_mode:', '\n  - validator_id: "other"\n'
+        '    validator_type: "architecture"\n    criteria:\n'
+        '      - "Check docs/decisions and other documentation."\n\ninitial_mode:')
+    _, path = _setup(tmp_path, protocol=protocol)
+    assert _run(monkeypatch, tmp_path, yes=True) == 0
+    checks = yaml.safe_load(path.read_text())["validators"]
+    assert next(v for v in checks if v["validator_id"] == "adr")["decision_shortlist_path"]
+    assert "decision_shortlist_path" not in next(v for v in checks if v["validator_id"] == "other")
+
+
+def test_ambiguous_selection_requires_choice_even_with_yes(tmp_path, monkeypatch, capsys):
+    protocol = NO_RULE_CHECK.replace('      - "adr"\n', '      - "adr"\n      - "other"\n', 1)
+    protocol = protocol.replace('"Review architecture."', '"Follow decisions in docs/decisions."')
+    protocol = protocol.replace('\ninitial_mode:', '\n  - validator_id: "other"\n'
+        '    validator_type: "architecture"\n    criteria:\n'
+        '      - "Follow ADRs in docs/decisions."\n\ninitial_mode:')
+    _, path = _setup(tmp_path, protocol=protocol)
+    original = path.read_bytes()
+    monkeypatch.setattr(adr_link, "_is_terminal", lambda: False)
+    assert _run(monkeypatch, tmp_path, yes=True) != 0
+    output = capsys.readouterr()
+    assert "adr" in output.out and "other" in output.out
+    assert "no terminal" in output.err
+    assert path.read_bytes() == original and not _backups(path)
+    answers = iter(["other", "yes"])
+    assert _run(monkeypatch, tmp_path, ask=lambda _: next(answers)) == 0
+    checks = yaml.safe_load(path.read_text())["validators"]
+    assert next(v for v in checks if v["validator_id"] == "other")["decision_shortlist_path"]
+
+
+def test_passing_reference_and_whole_folder_notice(tmp_path, monkeypatch, capsys):
+    criterion = "Read all files in docs/decisions before checking the documentation."
+    protocol = NO_RULE_CHECK.replace('"Review architecture."', f'"{criterion}"')
+    _, path = _setup(tmp_path, protocol=protocol)
+    assert _run(monkeypatch, tmp_path, yes=True) == 0
+    assert "whole folder" in capsys.readouterr().out
+    check = yaml.safe_load(path.read_text())["validators"][-1]
+    assert check["criteria"] == [criterion]
+    assert check["decision_shortlist_path"] == "docs/decisions"
+
+
+def test_new_check_precedes_following_comment(tmp_path, monkeypatch):
+    protocol = NO_RULE_CHECK.replace('\ninitial_mode:', '\n# Modules (ADR 041): next section\ninitial_mode:')
+    _, path = _setup(tmp_path, protocol=protocol)
+    assert _run(monkeypatch, tmp_path, yes=True) == 0
+    updated = path.read_text()
+    assert updated.index('validator_id: "decision-rules"') < updated.index('# Modules (ADR 041)')
+    assert '\n\n# Modules (ADR 041): next section\ninitial_mode:' in updated
+
+
+def test_no_validators_offers_new_check(tmp_path, monkeypatch):
+    protocol = NO_RULE_CHECK
+    start = protocol.index('\nvalidators:\n')
+    end = protocol.index('\ninitial_mode:')
+    protocol = protocol[:start] + '\nvalidators: []\n' + protocol[end:]
+    # The original mode's references are invalid; use an empty list as well.
+    start = protocol.index('    validators:\n')
+    end = protocol.index('\nvalidators:', start)
+    protocol = protocol[:start] + '    validators: []\n' + protocol[end:]
+    updated, added = adr_link._offer_decision_check(protocol, "docs/decisions")
+    assert added
+    assert yaml.safe_load(updated)["validators"][0]["validator_id"] == "decision-rules"
+
+
+def test_flow_mapping_candidate_preserves_criteria():
+    text = ('modes: [{validators: [adr]}]\n'
+            'validators: [{validator_id: adr, criteria: ["Follow decisions in docs/decisions."]}]\n')
+    updated, added = adr_link._offer_decision_check(text, "docs/decisions")
+    assert not added
+    check = yaml.safe_load(updated)["validators"][0]
+    assert check["decision_shortlist_path"] == "docs/decisions"
+    assert check["criteria"] == ["Follow decisions in docs/decisions."]
