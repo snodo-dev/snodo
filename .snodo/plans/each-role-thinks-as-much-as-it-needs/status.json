@@ -1,0 +1,11 @@
+{
+  "tasks": {
+    "1.1_the_setting_for_checks_recon_and_the_coder": "completed",
+    "1.2_the_level_reaches_a_model_on_an_own_server": "completed"
+  },
+  "integration": {
+    "branch": "plan/each-role-thinks-as-much-as-it-needs/integration",
+    "base_sha": "a677ac5ded8c31d8a7b466e323295ab3207940ff",
+    "base_branch": "main"
+  }
+}

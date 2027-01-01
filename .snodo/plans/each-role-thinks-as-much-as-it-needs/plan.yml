@@ -1,0 +1,26 @@
+intent: How much a model thinks can be set for checks, recon and the coder, and a single check
+  of the protocol can have its own level, so that small work no longer runs at the highest level.
+intent_ref: int_4ad40e
+name: each-role-thinks-as-much-as-it-needs
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_the_setting_for_checks_recon_and_the_coder
+  - 1.2_the_level_reaches_a_model_on_an_own_server
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_recon_asks_with_the_level
+  - 2.2_the_coder_works_with_the_level
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_the_other_coders_work_with_the_level
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_the_changelog
