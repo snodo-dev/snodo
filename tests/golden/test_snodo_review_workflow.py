@@ -51,7 +51,7 @@ def test_action_checkout_and_secrets():
     assert not (ROOT / action["with"]["protocol"]).exists()
     assert "private server" in text
     assert "model" not in action["with"] and "models" not in action["with"]
-    names = {"OLLAMA_CLOUD_API_KEY", "OCGO_API_KEY", "OCGO2_API_KEY"}
+    names = {"OCGO_API_KEY"}
     assert set(action["env"]) == names
     assert set(re.findall(r"secrets\.([A-Z0-9_]+)", text)) == names
     assert all(action["env"][name] == "${{ secrets." + name + " }}" for name in names)
@@ -70,10 +70,16 @@ def test_config_step_writes_readable_private_config(tmp_path):
     assert config.parent.stat().st_mode & 0o777 == 0o700
     assert result.stdout == result.stderr == ""
     assert load_llm_config(str(config.parent)).recon.models == [
-        "ollama-cloud/deepseek-v4-pro:0813", "ocgo1/qwen3.6-plus", "ocgo2/mimo-v2.6-flash",
+        "ocgo1/deepseek-v4.1-flash", "ocgo1/qwen3.8-flash", "ocgo1/mimo-v2.6-flash",
     ]
     data = yaml.safe_load(config.read_text())
     assert "cloud" not in data
     assert {name: value["api_key_env"] for name, value in data["providers"].items()} == {
-        "ollama-cloud": "OLLAMA_CLOUD_API_KEY", "ocgo1": "OCGO_API_KEY", "ocgo2": "OCGO2_API_KEY",
+        "ocgo1": "OCGO_API_KEY",
+    }
+    assert data["providers"]["ocgo1"] == {
+        "api_key_env": "OCGO_API_KEY",
+        "base_url": "https://opencode.ai/zen/go/v1",
+        "litellm_provider": "openai",
+        "extra_headers": {"x-opencode-session": "{task_id}"},
     }

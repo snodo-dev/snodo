@@ -16,7 +16,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- This repository now uses the released Snodo action for advisory pull request reviews. Fixes #2749.
+- This repository now uses the released Snodo action for advisory pull request reviews, with three models on the existing `OCGO_API_KEY` account. Fixes #2749, #2752.
 
 - Decision rule drafts now favor one important, record-backed boundary rather than minor details, unsupported restrictions or a history of the change. Fixes #2747, #2751.
 

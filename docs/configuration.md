@@ -12,9 +12,9 @@ review. It does not run on every push. Drafts and fork pull requests are
 skipped, and Dependabot pull requests are skipped automatically. A newer run
 for the same pull request cancels the previous run.
 
-The workflow uses the repository Actions secrets `OLLAMA_CLOUD_API_KEY`,
-`OCGO_API_KEY` (provider `ocgo1`), and `OCGO2_API_KEY` (provider `ocgo2`).
-Keys are passed in the environment, not written to the runner's config. Cloud
+The workflow uses one repository Actions secret, `OCGO_API_KEY`, for provider
+`ocgo1`. The three review models are named in `.github/pr-review/config.yml`.
+The key is passed in the environment, not written to the runner's config. Cloud
 sync and the protocol check are not used for this review; the project's
 protocol checks use models on a private server.
 

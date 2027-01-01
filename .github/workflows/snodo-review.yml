@@ -59,6 +59,4 @@ jobs:
           # This project's protocol checks use models on a private server.
           protocol: .snodo/no-ci-review-protocol.yml
         env:
-          OLLAMA_CLOUD_API_KEY: ${{ secrets.OLLAMA_CLOUD_API_KEY }}
           OCGO_API_KEY: ${{ secrets.OCGO_API_KEY }}
-          OCGO2_API_KEY: ${{ secrets.OCGO2_API_KEY }}
