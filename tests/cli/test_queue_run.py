@@ -2,7 +2,9 @@
 
 import json
 import os
+import socket
 import subprocess
+import sys
 import threading
 from types import SimpleNamespace
 
@@ -459,6 +461,166 @@ def test_plan_is_running_status_shortcut_returns_before_jobs(tmp_path, monkeypat
 
     monkeypatch.setattr("snodo.jobs.JobManager", fail_manager)
     assert _plan_is_running(tmp_path, "alpha") is True
+
+
+def _dead_process_pid():
+    process = subprocess.Popen([sys.executable, "-c", "pass"])
+    process.wait()
+    return process.pid
+
+
+def _write_plan_task_record(root, task_id="ticket", **state):
+    plan_dir = root / ".snodo" / "plans" / "alpha"
+    plan_dir.mkdir(parents=True)
+    (plan_dir / "status.json").write_text(json.dumps({
+        "tasks": {task_id: {"status": "in_progress"}},
+    }))
+    task_dir = root / ".snodo" / "tasks" / task_id
+    task_dir.mkdir(parents=True)
+    (task_dir / "state.json").write_text(json.dumps({
+        "status": "running", **state,
+    }))
+
+
+def test_plan_is_running_accepts_matching_live_task_process(tmp_path):
+    from snodo.cli.commands.queue_run_cmd import _plan_is_running
+    import psutil
+
+    pid = os.getpid()
+    _write_plan_task_record(
+        tmp_path,
+        pid=pid,
+        process_started_at=psutil.Process(pid).create_time(),
+        process_host=socket.gethostname(),
+    )
+
+    assert _plan_is_running(tmp_path, "alpha") is True
+
+
+def test_plan_is_running_ignores_dead_task_process(tmp_path):
+    from snodo.cli.commands.queue_run_cmd import _plan_is_running
+
+    _write_plan_task_record(
+        tmp_path,
+        pid=_dead_process_pid(),
+        process_started_at=1.0,
+        process_host=socket.gethostname(),
+    )
+
+    assert _plan_is_running(tmp_path, "alpha") is False
+
+
+def test_plan_is_running_rejects_reused_pid(tmp_path, monkeypatch):
+    from snodo.cli.commands.queue_run_cmd import _plan_is_running
+
+    monkeypatch.setattr(
+        "snodo.cli.commands.queue_run_cmd.process_identity_matches",
+        lambda *args: False,
+    )
+    _write_plan_task_record(
+        tmp_path,
+        pid=os.getpid(),
+        process_started_at=1.0,
+        process_host=socket.gethostname(),
+    )
+
+    assert _plan_is_running(tmp_path, "alpha") is False
+
+
+def test_plan_is_running_treats_other_machine_as_unknown(tmp_path):
+    from snodo.cli.commands.queue_run_cmd import _plan_is_running
+
+    _write_plan_task_record(
+        tmp_path,
+        pid=_dead_process_pid(),
+        process_started_at=1.0,
+        process_host="another-machine",
+    )
+
+    assert _plan_is_running(tmp_path, "alpha") is True
+
+
+def test_plan_is_running_without_any_run_record_is_false(tmp_path):
+    from snodo.cli.commands.queue_run_cmd import _plan_is_running
+
+    (tmp_path / ".snodo" / "jobs").mkdir(parents=True)
+
+    assert _plan_is_running(tmp_path, "alpha") is False
+
+
+def test_queue_run_resumes_interrupted_plan_with_one_notice(tmp_path, capsys):
+    store = QueueStore(tmp_path)
+    store.add("alpha")
+    _write_plan_task_record(
+        tmp_path,
+        pid=_dead_process_pid(),
+        process_started_at=1.0,
+        process_host=socket.gethostname(),
+    )
+    status_path = tmp_path / ".snodo" / "plans" / "alpha" / "status.json"
+    status = json.loads(status_path.read_text())
+    status["tasks"]["already_done"] = "completed"
+    status_path.write_text(json.dumps(status))
+    calls = []
+
+    def run(args):
+        calls.append(args.plan)
+        current = json.loads(status_path.read_text())
+        assert current["tasks"]["already_done"] == "completed"
+        return 0
+
+    assert _run_queue(
+        store, "default", tmp_path, run, SimpleNamespace,
+        ".snodo/protocol.yml", False, False, 1,
+    ) == 0
+    assert calls == ["alpha"]
+    assert capsys.readouterr().out == (
+        "Queue 'default' plan 'alpha': earlier run ended without finishing; continuing.\n"
+    )
+    assert store.list_queues()["default"] == []
+
+
+def test_plan_is_running_finds_live_task_without_status(tmp_path):
+    from snodo.cli.commands.queue_run_cmd import _plan_is_running
+    import psutil
+
+    plan_dir = tmp_path / ".snodo" / "plans" / "alpha"
+    plan_dir.mkdir(parents=True)
+    (plan_dir / "plan.yml").write_text(
+        "waves:\n  - tasks:\n      - ticket\n"
+    )
+    pid = os.getpid()
+    task_dir = tmp_path / ".snodo" / "tasks" / "ticket"
+    task_dir.mkdir(parents=True)
+    (task_dir / "state.json").write_text(json.dumps({
+        "status": "running",
+        "pid": pid,
+        "process_started_at": psutil.Process(pid).create_time(),
+        "process_host": socket.gethostname(),
+    }))
+
+    assert _plan_is_running(tmp_path, "alpha") is True
+
+
+def test_plan_is_running_ignores_dead_plan_job(tmp_path):
+    from snodo.cli.commands.queue_run_cmd import _plan_is_running
+
+    plan_dir = tmp_path / ".snodo" / "plans" / "alpha"
+    plan_dir.mkdir(parents=True)
+    status = plan_dir / "status.json"
+    status.write_text(json.dumps({"tasks": {}}))
+    os.utime(status, (100, 100))
+    job_dir = tmp_path / ".snodo" / "jobs" / "j_dead"
+    job_dir.mkdir(parents=True)
+    (job_dir / "task.json").write_text(json.dumps({"plan_name": "alpha"}))
+    (job_dir / "state.json").write_text(json.dumps({
+        "status": "running",
+        "pid": _dead_process_pid(),
+        "process_started_at": 1.0,
+        "process_host": socket.gethostname(),
+    }))
+
+    assert _plan_is_running(tmp_path, "alpha") is False
 
 
 # --- Base branch launch option (queue run) ---

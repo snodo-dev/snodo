@@ -1,10 +1,202 @@
 """MCP handlers for the queue commands in ADR 053."""
 
 import json
+import os
+import socket
 from pathlib import Path
 from typing import Any
 
+from snodo.infrastructure.process_identity import process_identity_matches
 from snodo.mcp.watch_instruction import watch_command_instruction
+
+
+_ACTIVE_RUN_STATUSES = {"queued", "running", "in_progress"}
+_SETTLED_RUN_STATUSES = {
+    "completed", "merged", "failed", "cancelled", "unmerged", "blocked", "errored",
+}
+
+
+def _read_json_object(path: Path) -> dict | None:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _process_record_is_running(state: dict, identity_matches=None) -> bool:
+    """Return whether a run record is live, or too uncertain to start it again.
+
+    A missing process start time is not proof of a live run, but a live PID
+    without that identity is also not proof that the PID was reused. Signal 0
+    settles only the definite-dead case; the existing start-time comparison
+    settles the reused-PID case when the record has the identity fields.
+    """
+    raw_status = state.get("status")
+    status = str(raw_status) if raw_status is not None else ""
+    if status in _SETTLED_RUN_STATUSES or status == "pending":
+        return False
+    if status and status not in _ACTIVE_RUN_STATUSES:
+        return True
+    if not status and state.get("completed_at") is not None:
+        return False
+
+    host = state.get("process_host")
+    if host is not None and host != socket.gethostname():
+        # A local PID says nothing about a process on another machine.
+        return True
+    pid = state.get("pid")
+    started_at = state.get("process_started_at")
+    if started_at is not None:
+        if identity_matches is None:
+            identity_matches = process_identity_matches
+        try:
+            matches = identity_matches(pid, started_at, host)
+        except Exception:  # noqa: BLE001 — an inconclusive probe must not start twice
+            matches = None
+        if matches is not None:
+            return bool(matches)
+
+    # Identity cannot answer (or the record predates identity tracking). Signal
+    # 0 can still prove that the process is gone; an existing PID remains
+    # uncertain rather than being mistaken for this run.
+    try:
+        os.kill(int(pid), 0)
+    except (ProcessLookupError, OverflowError):
+        return False
+    except PermissionError:
+        pass
+    except (TypeError, ValueError, OSError):
+        return True
+    return True
+
+
+def _job_matches_plan(task: object, plan_name: str, candidates: set[str]) -> bool:
+    if not isinstance(task, dict):
+        return False
+    task_id = task.get("task_id") or task.get("retry_task_id")
+    references = [
+        task.get(key) for key in ("plan_name", "task_plan", "plan") if task.get(key)
+    ]
+    if references:
+        return plan_name in {str(reference) for reference in references}
+    return task_id is not None and str(task_id) in candidates
+
+
+def _job_task_id(task: dict) -> str | None:
+    task_id = task.get("task_id") or task.get("retry_task_id")
+    return str(task_id) if task_id is not None else None
+
+
+def plan_is_running(
+    project_root: str | Path, plan_name: str, *, identity_matches=None,
+) -> bool:
+    """Whether *plan_name* has a live run or an unanswerable run record.
+
+    Task status is only a hint. A crashed run leaves ``in_progress`` behind,
+    so the task and job records must answer whether their processes still
+    exist. An active status with no usable record remains conservative: the
+    queue must not start a second copy when it cannot establish that the old
+    one is gone.
+    """
+    root = Path(project_root)
+    plan_dir = root / ".snodo" / "plans" / plan_name
+    plan_status = plan_dir / "status.json"
+    status = _read_json_object(plan_status) or {}
+    task_statuses = status.get("tasks", {})
+    if not isinstance(task_statuses, dict):
+        task_statuses = {}
+    status_by_id = {str(task_id): value for task_id, value in task_statuses.items()}
+    task_ids = set(status_by_id)
+    try:
+        import yaml
+
+        plan_data = yaml.safe_load((plan_dir / "plan.yml").read_text(encoding="utf-8")) or {}
+        for wave in plan_data.get("waves", []):
+            for task_id in wave.get("tasks", []):
+                task_ids.add(str(task_id))
+    except Exception:  # noqa: BLE001 — plan metadata is only a hint
+        task_ids = set(task_ids)
+
+    def status_value(task_id):
+        value = status_by_id.get(task_id)
+        return value.get("status") if isinstance(value, dict) else value
+
+    active_tasks = {
+        task_id for task_id in task_ids
+        if status_value(task_id) in {"running", "in_progress"}
+    }
+    candidates = set(task_ids)
+    unresolved_tasks = set(active_tasks)
+
+    # Foreground plan runs have no plan-level job. Their task records carry
+    # the process identity. Read the tasks named by the plan: terminal records
+    # are not live, while a genuinely live process still protects against a
+    # duplicate. An active status makes a missing record unresolved; a missing
+    # status does not make every pending task look live.
+    for task_id in candidates:
+        state = _read_json_object(root / ".snodo" / "tasks" / task_id / "state.json")
+        if state is None:
+            continue
+        unresolved_tasks.discard(task_id)
+        if _process_record_is_running(state, identity_matches):
+            return True
+
+    jobs_dir = root / ".snodo" / "jobs"
+    if jobs_dir.exists():
+        try:
+            from snodo.jobs import JobError, JobManager
+
+            manager = JobManager(str(root))
+            # The plan's own record is the cutoff for jobs that could still be
+            # live: a job folder older than the last plan status write is
+            # historical. Directory metadata is cheap to read and lets us avoid
+            # opening task or state files for finished history. Do not use
+            # list_jobs(): its reconciliation probes processes and may rewrite
+            # state of unrelated jobs merely because they were displayed.
+            cutoff = None
+            for marker in (plan_status, plan_dir / "plan.yml", plan_dir):
+                try:
+                    cutoff = marker.stat().st_mtime
+                    break
+                except OSError:
+                    continue
+
+            for entry in jobs_dir.iterdir():
+                if not entry.is_dir() or not entry.name.startswith("j_"):
+                    continue
+                try:
+                    if cutoff is not None:
+                        if entry.stat().st_mtime < cutoff:
+                            continue
+                        state_path = entry / "state.json"
+                        try:
+                            if state_path.stat().st_mtime < cutoff:
+                                continue
+                        except OSError:
+                            pass
+                    task = manager._load_task(entry)
+                    if not _job_matches_plan(task, plan_name, candidates):
+                        continue
+                    state = manager._load_state(entry)
+                except (JobError, json.JSONDecodeError, OSError, ValueError, TypeError):
+                    continue
+                if not isinstance(state, dict):
+                    continue
+                if isinstance(task, dict):
+                    task_id = _job_task_id(task)
+                    if task_id is None:
+                        unresolved_tasks.clear()
+                    else:
+                        unresolved_tasks.discard(task_id)
+                if _process_record_is_running(state, identity_matches):
+                    return True
+        except (ValueError, OSError):
+            pass
+
+    # No record at all means there is no run to protect. An active status with
+    # an unreadable/missing task record is different: liveness is unknown.
+    return bool(unresolved_tasks)
 
 
 class QueueToolHandler:
@@ -189,18 +381,8 @@ class QueueToolHandler:
         return "completed" if all(status == "completed" for status in statuses) else "pending"
 
     def _is_plan_running(self, plan_name: str) -> bool:
-        """Detect live task states or a queued/running plan job."""
-        if self._plan_status(plan_name) == "in_progress":
-            return True
-        try:
-            from snodo.jobs import JobManager
-
-            return any(
-                job.get("plan") == plan_name and job.get("status") in {"queued", "running"}
-                for job in JobManager(str(self.project_root)).list_jobs()
-            )
-        except Exception:
-            return False
+        """Use the same process-aware liveness rule as the CLI."""
+        return plan_is_running(self.project_root, plan_name)
 
     def tool_handlers(self) -> dict:
         return {

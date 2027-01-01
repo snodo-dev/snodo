@@ -17,6 +17,7 @@ import yaml
 from snodo.infrastructure import telemetry
 from snodo.infrastructure.cloud_sync import push_pending_events
 from snodo.infrastructure.paths import require_project_root
+from snodo.infrastructure.process_identity import process_identity_matches
 
 # Attached to the single `snodo queue` group owned by queue_cmd; defining a
 # second Typer named "queue" here would replace that group at discovery.
@@ -436,6 +437,7 @@ def _run_queue_body(store, queue_name, project_root, run_plan, run_args, protoco
                 print(f"Queue '{queue_name}' stopped: plan '{plan}' is already running.")
                 failed = True
                 break
+            _report_interrupted_plan(queue_name, project_root, plan)
             code = run_plan(run_args(
                 plan=plan, protocol=protocol, mock=mock,
                 trigger="queue", queue=queue_name, token_stats=token_stats,
@@ -465,6 +467,8 @@ def _run_queue_body(store, queue_name, project_root, run_plan, run_args, protoco
                 print(f"Queue '{queue_name}' stopped: plan '{plan}' is already running.")
             failed = True
             break
+        for plan in batch:
+            _report_interrupted_plan(queue_name, project_root, plan)
         with ThreadPoolExecutor(max_workers=len(batch)) as pool:
             futures = {
                 pool.submit(run_plan, run_args(
@@ -541,65 +545,36 @@ def _remove_finished_plan(store, plan: str) -> None:
             raise
 
 
-def _plan_is_running(project_root: Path, plan: str) -> bool:
-    plan_dir = project_root / ".snodo" / "plans" / plan
-    plan_status = plan_dir / "status.json"
+def _plan_has_unfinished_status(project_root: Path, plan: str) -> bool:
+    """Whether status.json still names a task whose run was interrupted."""
     try:
-        tasks = json.loads(plan_status.read_text()).get("tasks", {})
-        if any(
+        tasks = json.loads((project_root / ".snodo" / "plans" / plan / "status.json").read_text()).get("tasks", {})
+        if not isinstance(tasks, dict):
+            return False
+        return any(
             (value.get("status") if isinstance(value, dict) else value)
             in {"running", "in_progress"}
             for value in tasks.values()
-        ):
-            return True
+        )
     except (OSError, ValueError, TypeError, AttributeError):
-        pass
-    try:
-        from snodo.jobs import JobError, JobManager
-
-        manager = JobManager(str(project_root))
-        jobs_dir = manager.jobs_dir
-        if not jobs_dir.exists():
-            return False
-
-        # The plan's own record is the cutoff for jobs that could still be
-        # live: a job folder older than the last plan status write is
-        # historical. Directory metadata is cheap to read and lets us avoid
-        # opening task or state files for finished history. Do not use
-        # list_jobs(): its reconciliation probes processes and may rewrite
-        # state of unrelated jobs merely because they were displayed.
-        cutoff = None
-        for marker in (plan_status, plan_dir / "plan.yml", plan_dir):
-            try:
-                cutoff = marker.stat().st_mtime
-                break
-            except OSError:
-                continue
-
-        for entry in jobs_dir.iterdir():
-            if not entry.is_dir() or not entry.name.startswith("j_"):
-                continue
-            try:
-                if cutoff is not None:
-                    if entry.stat().st_mtime < cutoff:
-                        continue
-                    state_path = entry / "state.json"
-                    try:
-                        if state_path.stat().st_mtime < cutoff:
-                            continue
-                    except OSError:
-                        pass
-                task = manager._load_task(entry)
-                if not isinstance(task, dict) or task.get("plan_name") != plan:
-                    continue
-                state = manager._load_state(entry)
-            except (JobError, json.JSONDecodeError, OSError):
-                continue
-            if isinstance(state, dict) and state.get("status") in {"queued", "running"}:
-                return True
         return False
-    except (ValueError, OSError):
-        return False
+
+
+def _report_interrupted_plan(queue_name: str, project_root: Path, plan: str) -> None:
+    if _plan_has_unfinished_status(project_root, plan):
+        print(
+            f"Queue '{queue_name}' plan '{plan}': earlier run ended without "
+            "finishing; continuing."
+        )
+
+
+def _plan_is_running(project_root: Path, plan: str) -> bool:
+    """Use process identity, not a stale status word, to guard a queue run."""
+    from snodo.mcp.queue_handlers import plan_is_running
+
+    return plan_is_running(
+        project_root, plan, identity_matches=process_identity_matches,
+    )
 
 
 def _failure_detail(project_root: Path, plan: str) -> tuple[str, str]:

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import typer
 
+from snodo.infrastructure.process_identity import process_identity_matches
 from snodo.infrastructure.queue_store import QueueError, QueueStore
 
 
@@ -210,18 +211,12 @@ def _plan_status(project_root: Path, plan_name: str) -> str:
 
 
 def _is_plan_running(project_root: Path, plan_name: str) -> bool:
-    """Detect a live plan run from task statuses and the job records."""
-    if _plan_status(project_root, plan_name) == "in_progress":
-        return True
-    try:
-        from snodo.jobs import JobManager
+    """Use the same process-aware liveness rule as queue runs and MCP."""
+    from snodo.mcp.queue_handlers import plan_is_running
 
-        return any(
-            job.get("plan") == plan_name and job.get("status") in {"queued", "running"}
-            for job in JobManager(str(project_root)).list_jobs()
-        )
-    except Exception:
-        return False
+    return plan_is_running(
+        project_root, plan_name, identity_matches=process_identity_matches,
+    )
 
 
 def _error(command: str, message: str, json_output: bool) -> int:

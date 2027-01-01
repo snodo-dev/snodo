@@ -1,6 +1,9 @@
 """CLI coverage for the ADR 053 queue commands."""
 
 import json
+import socket
+import subprocess
+import sys
 
 import pytest
 from typer.testing import CliRunner
@@ -102,6 +105,30 @@ def test_queue_move_refuses_running_plan(tmp_path, monkeypatch):
     assert payload["schema"] == "snodo.queue.move.v1"
     assert payload["error"] == "Cannot move plan while it is running: busy"
     assert QueueStore(root).list_queues() == {"default": ["busy"]}
+
+
+def test_queue_move_allows_plan_after_crashed_run(tmp_path, monkeypatch):
+    root = _project(tmp_path, monkeypatch)
+    _plan(root, "busy", ["1.1_work"], {"1.1_work": "in_progress"})
+    store = QueueStore(root)
+    store.create_queue("other")
+    store.add("busy")
+    process = subprocess.Popen([sys.executable, "-c", "pass"])
+    process.wait()
+    task_dir = root / ".snodo" / "tasks" / "1.1_work"
+    task_dir.mkdir(parents=True)
+    (task_dir / "state.json").write_text(json.dumps({
+        "status": "running",
+        "pid": process.pid,
+        "process_started_at": 1.0,
+        "process_host": socket.gethostname(),
+    }))
+
+    result = CliRunner().invoke(app, ["queue", "move", "busy", "--to", "other", "--json"])
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["queue"] == "other"
+    assert store.list_queues() == {"default": [], "other": ["busy"]}
 
 
 def test_queue_remove_takes_plan_from_any_queue_without_touching_records(tmp_path, monkeypatch):
