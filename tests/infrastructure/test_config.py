@@ -631,6 +631,34 @@ def _assert_reasoning_effort_config_round_trip(section, effort):
         assert getattr(config, section).reasoning_effort == effort
 
 
+def _assert_invalid_reasoning_effort_names_allowed_values(section):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text(
+            yaml.safe_dump({"llm": {section: {"reasoning_effort": "extreme"}}})
+        )
+        with pytest.raises(ConfigLoadError) as error:
+            load_llm_config(config_dir=tmpdir)
+    message = str(error.value)
+    for level in REASONING_EFFORT_LEVELS:
+        assert level in message
+
+
+@pytest.mark.parametrize("section", ["coder", "validator", "recon"])
+@pytest.mark.parametrize("effort", REASONING_EFFORT_LEVELS)
+def test_reasoning_effort_config_round_trips(section, effort):
+    _assert_reasoning_effort_config_round_trip(section, effort)
+
+
+@pytest.mark.parametrize("section", ["coder", "validator", "recon"])
+def test_reasoning_effort_defaults_to_unset(section):
+    assert getattr(LlmConfig(), section).reasoning_effort is None
+
+
+@pytest.mark.parametrize("section", ["coder", "validator", "recon"])
+def test_invalid_reasoning_effort_names_allowed_values(section):
+    _assert_invalid_reasoning_effort_names_allowed_values(section)
+
+
 @pytest.mark.parametrize("effort", REASONING_EFFORT_LEVELS)
 def test_validator_reasoning_effort_config_round_trips(effort):
     _assert_reasoning_effort_config_round_trip("validator", effort)
@@ -651,18 +679,6 @@ def test_validator_reasoning_effort_defaults_to_unset():
 @pytest.mark.parametrize("section", ["coder", "recon"])
 def test_coder_and_recon_reasoning_effort_defaults_to_unset(section):
     assert getattr(LlmConfig(), section).reasoning_effort is None
-
-
-def _assert_invalid_reasoning_effort_names_allowed_values(section):
-    with tempfile.TemporaryDirectory() as tmpdir:
-        Path(tmpdir, "config.yml").write_text(
-            yaml.safe_dump({"llm": {section: {"reasoning_effort": "extreme"}}})
-        )
-        with pytest.raises(ConfigLoadError) as error:
-            load_llm_config(config_dir=tmpdir)
-    message = str(error.value)
-    for level in REASONING_EFFORT_LEVELS:
-        assert level in message
 
 
 def test_invalid_validator_reasoning_effort_names_allowed_values():
