@@ -22,6 +22,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Review failure comments and summaries now show the actual error instead of a progress message. Fixes #2750.
+
 - Partly replaced decision records stay in force, whole replacements with dates, links or reasons are recognised, later clauses describing further replacements do not revive whole replacements, and `snodo adr rules` reports excluded records and reasons. Fixes #2745, #2746, #2748.
 
 - Decision records with names such as `ADR-0012-title.md` are recognized, and records sharing a number are kept distinct. Fixes #2741, #2744.

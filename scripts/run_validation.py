@@ -215,18 +215,29 @@ def _run_review(*, pr_number: str, models: list[str]) -> str:
 
 
 def _review_reason(result: subprocess.CompletedProcess[str]) -> str:
-    detail = (result.stderr or "").strip() or (result.stdout or "").strip()
-    first = next((line.strip() for line in detail.splitlines() if line.strip()), "")
-    first = re.sub(r"^(?:(?:error|exception)\s*:\s*)+", "", first, flags=re.IGNORECASE).strip()
-    if first:
-        return first.rstrip(".")
-    code = result.returncode
-    return f"`snodo review` exited with code {code}"
+    streams = (result.stderr or "", result.stdout or "")
+    for detail in streams:
+        errors = list(re.finditer(r"(?im)^[ \t]*Error:[ \t]*", detail))
+        if errors:
+            reason = detail[errors[-1].end():].strip()
+            if reason:
+                return reason
+    detail = next((stream for stream in streams if stream.strip()), "")
+    last = next((line.strip() for line in reversed(detail.splitlines()) if line.strip()), "")
+    if last:
+        return last
+    return f"`snodo review` exited with code {result.returncode}"
 
 
 def _review_failure(reason: str) -> str:
-    reason = _redact(str(reason).strip()) or "no reason was given"
-    return f"## Snodo review\n\nThe review could not be made: {reason}."
+    reason = _redact(str(reason).strip()).replace("\\", "\\\\")
+    reason = _plain_text(reason) or "no reason was given"
+    # Escape remaining Markdown syntax so command output cannot create links,
+    # headings or other markup in the comment or summary.
+    reason = re.sub(r"([*_\[\]()!#])", r"\\\1", reason)
+    punctuation = "" if reason.endswith((".", "!", "?")) else "."
+    return f"## Snodo review\n\nThe review could not be made: {reason}{punctuation}"
+
 
 
 def _compose_body(rules_section: str, review_section: str) -> str:

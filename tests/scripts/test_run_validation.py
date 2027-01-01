@@ -644,3 +644,42 @@ def test_comment_without_token_names_permission_and_keeps_review(tmp_path):
     assert "pull-requests: write" in summary
     assert "pull-requests: write" in result.stdout
     assert "::notice::" in result.stdout
+
+
+def test_failed_review_reason_is_safe_in_comment_and_summary(tmp_path):
+    state, server, thread = _comment_server()
+    secret = "provider-secret-value"
+    try:
+        result, summary, _, _ = _run(
+            tmp_path,
+            event={"pull_request": {"number": 1}},
+            inputs={"INPUT_COMMENT": "true", "INPUT_GITHUB_TOKEN": "mock-token"},
+            mock_env={
+                "GITHUB_REPOSITORY": "acme/repo",
+                "GITHUB_API_URL": f"http://127.0.0.1:{server.server_port}",
+                "PROVIDER_API_KEY": secret,
+                "MOCK_REVIEW_EXIT": "4",
+                "MOCK_REVIEW_ERROR": (
+                    "Asking 3 models; deadline 300 s.\n"
+                    "model-a started\nmodel-b started\nmodel-c started\n"
+                    "model-a 4 s no answer\n"
+                    "Error: No model answered. The model model-a could not answer.\n"
+                    f"Check {secret} and contact @person <script>."
+                ),
+            },
+        )
+    finally:
+        server.shutdown()
+        thread.join()
+
+    assert result.returncode == 0
+    assert len(state["bodies"]) == 1
+    assert summary.strip() in state["bodies"][0]
+    for text in (summary, state["bodies"][0]):
+        assert "Asking 3 models" not in text
+        assert "No model answered. The model model-a could not answer." in text
+        assert r"Check \*\*\*" in text
+        assert secret not in text
+        assert "@person" not in text
+        assert "<script>" not in text
+    assert secret not in result.stderr
