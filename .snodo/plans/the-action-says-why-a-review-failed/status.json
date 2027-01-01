@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_the_comment_gives_the_real_reason": "completed"
+  },
+  "integration": {
+    "branch": "plan/the-action-says-why-a-review-failed/integration",
+    "base_sha": "72c9753b077f383987c66d1037f8be25c544b98a",
+    "base_branch": "main"
+  }
+}

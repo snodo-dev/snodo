@@ -1,0 +1,8 @@
+intent: When the action could not make a review, its comment on the pull request tells the person why.
+intent_ref: int_a0c42c
+name: the-action-says-why-a-review-failed
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_the_comment_gives_the_real_reason
