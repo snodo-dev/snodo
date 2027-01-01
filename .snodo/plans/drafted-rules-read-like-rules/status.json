@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_the_question_asks_for_lasting_rules": "completed"
+  },
+  "integration": {
+    "branch": "plan/drafted-rules-read-like-rules/integration",
+    "base_sha": "91053fdc12215f46fce3f31a8e9c0567807b6638",
+    "base_branch": "main"
+  }
+}

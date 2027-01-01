@@ -1,0 +1,8 @@
+intent: A drafted rule tells an agent what it must do or leave alone in its next change, in few words.
+intent_ref: int_b8d5fe
+name: drafted-rules-read-like-rules
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_the_question_asks_for_lasting_rules
