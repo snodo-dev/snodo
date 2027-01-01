@@ -283,6 +283,7 @@ default; `--yes`, `--no-input`, and non-interactive init keep that default.
 | `snodo review` | `--base`, `--head`, `--pr`, repeatable `--model`, `--output`/`--json` |
 | `snodo survey` | `--json`, `--agent` |
 | `snodo intake` | `--validator`, `--json`, `--accept-all`, `--reject-all`, `--no-input`, `--generate-adr` |
+| `snodo adr rules` | `--check` |
 | `snodo authorize` | `[task_id]`, `--yes`/`-y`, `--reject-all` |
 
 `snodo intake --generate-adr` asks the first configured recon model to propose
@@ -290,6 +291,18 @@ decision records for code patterns found in at least three places without a
 counterexample. Review and accept or reject each proposal; accepted records are
 written with **Proposed** status, not treated as approved decisions. See
 [Propose decision records from code](evolving-the-protocol.md#propose-decision-records-from-code).
+
+`snodo adr rules` reads the decision records in the project's decisions folder
+and writes the rules of all records in force into `adr_protocol_rules.yml` in
+that folder. It prints in one line how many rules from how many records it
+wrote, or says that nothing changed, and it lists any record in force that has
+no `## Rules` section together with what to add; the file is written either
+way. The file is replaced in one step so a reader never sees a partial file.
+With `--check`, the command writes nothing: it exits with status 0 when the
+file is up to date and no record is missing its section, and with status 1
+otherwise, naming what to run or what to add. When there is no decisions
+folder, `snodo adr rules` says how to start one and exits with status 0. Neither
+form uses a model or the network.
 
 `--module` names a declared protocol module for a task; it selects that
 module's test command and bounds writable paths. Plans with no tasks across all
