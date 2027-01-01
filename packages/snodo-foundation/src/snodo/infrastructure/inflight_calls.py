@@ -84,6 +84,36 @@ def job_dir_for(job_id: str) -> Path | None:
         _logger.debug("Failed to resolve job dir for %r: %s", job_id, e)
         return None
 
+def task_dir_for(task_ref: str) -> Path | None:
+    """Resolve the existing task state folder that owns *task_ref*.
+
+    A foreground run has no job folder; its calls live with the ticket under
+    ``.snodo/tasks``. A recovery round resolves to the ticket state that
+    already exists, and no folder is created for an unknown id.
+    """
+    try:
+        if not isinstance(task_ref, str) or not task_ref:
+            return None
+        root = os.environ.get("SNODO_PROJECT_ROOT")
+        if not root:
+            return None
+        from snodo.project import _is_system_root_or_temp
+        if _is_system_root_or_temp(root):
+            return None
+        from snodo.infrastructure.cloud_usage import resolve_task_state_ref
+        state_ref = resolve_task_state_ref(root, task_ref, allow_create=False)
+        if not state_ref:
+            return None
+        tasks_dir = Path(root) / ".snodo" / "tasks"
+        task_dir = tasks_dir / state_ref
+        if not task_dir.is_dir() or task_dir.resolve().parent != tasks_dir.resolve():
+            return None
+        return task_dir
+    except Exception as e:
+        _logger.debug("Failed to resolve task dir for %r: %s", task_ref, e)
+        return None
+
+
 def begin_call(job_dir, call_id, role, model, task_ref) -> None:
     with _CALL_LOCK:
         try:

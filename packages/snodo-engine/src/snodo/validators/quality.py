@@ -361,6 +361,7 @@ class QualityValidator(ValidatorBase):
                 begin_call,
                 end_call,
                 job_dir_for,
+                task_dir_for,
             )
 
             job_ids = []
@@ -374,6 +375,9 @@ class QualityValidator(ValidatorBase):
                 job_dir = job_dir_for(job_id)
                 if job_dir is not None:
                     break
+            task_ref = self._inflight_task_ref(context)
+            if job_dir is None:
+                job_dir = task_dir_for(task_ref)
             if job_dir is not None:
                 call_id = uuid.uuid4().hex
                 begin_call(
@@ -381,7 +385,7 @@ class QualityValidator(ValidatorBase):
                     call_id,
                     f"validator:{self.validator_id}",
                     "",
-                    self._inflight_task_ref(context),
+                    task_ref,
                 )
         except Exception as exc:
             logger.debug("Could not record in-flight quality command: %s", exc)
