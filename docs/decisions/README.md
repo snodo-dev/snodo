@@ -2,6 +2,8 @@
 
 Snodo design decisions extracted from the development audit log and `.snodo/bootstrap/decisions.md`. Each ADR follows the Nygard format: **Title**, **Status**, **Context**, **Decision**, **Consequences**, **Alternatives**. One page or less each.
 
+A record in force has a `## Rules` section with one to three short rules for agents; the record remains the authority.
+
 | ADR | Title | Date | Audit-log anchor |
 |-----|-------|------|-----------------|
 | [001](001-pyjwt-over-custom-hmac.md) | PyJWT over custom HMAC signing | 2025-05-27 | Task 7.7 (`tokens.py`) |
@@ -88,3 +90,4 @@ Snodo design decisions extracted from the development audit log and `.snodo/boot
 | [082](082-a-review-advises-the-protocol-blocks.md) | A review advises; the protocol blocks | 2026-12-30 | Fixes #2582; `snodo review` gives advice without a protocol while `snodo validate` alone blocks |
 | [083](083-an-orchestrator-asks-the-person.md) | An orchestrator asks the person | 2026-12-31 | Fixes #2634; requests live in the session checkpoint under `operator_requests` (builds on ADR 014) |
 | [084](084-a-running-review-is-reported-like-a-recon.md) | A running review is reported like a recon | 2026-12-31 | Fixes #2658; running reviews at cloud interface 16 (builds on ADR 054, 079 and 081; amends ADR 082) |
+| [085](085-agents-read-the-rules-of-decisions.md) | Agents read the rules of decisions | 2027-01-01 | Fixes #2702; decision rules collected into `adr_protocol_rules.yml` and linked from the protocol (amends ADR 021 and 059) |
