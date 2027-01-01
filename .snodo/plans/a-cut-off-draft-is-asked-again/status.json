@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_a_cut_off_answer_gets_a_second_try": "completed"
+  },
+  "integration": {
+    "branch": "plan/a-cut-off-draft-is-asked-again/integration",
+    "base_sha": "1adcaef43652fb60b7a55b82cbf08c013a68d7d9",
+    "base_branch": "main"
+  }
+}

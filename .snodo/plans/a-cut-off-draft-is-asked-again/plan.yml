@@ -1,0 +1,9 @@
+intent: Drafting rules for many decision records ends with rules for nearly all of them, also with a
+  model that thinks for long.
+intent_ref: int_b8d5fe
+name: a-cut-off-draft-is-asked-again
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_a_cut_off_answer_gets_a_second_try
