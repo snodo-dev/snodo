@@ -656,15 +656,24 @@ merge the work by hand with `git merge plan/example/integration`.
 
 The `llm` section is optional and validated against a strict schema: unknown
 keys are errors. Role models fall back to top-level `model`. A protocol
-validator's own `model` setting takes precedence over the configured role model. Its
-optional `reasoning_effort` setting overrides the role-level setting. Per-validator
-reasoning effort is passed to the provider only when set; providers which do not
-support it may ignore it.
+validator's own `model` setting takes precedence over the configured role model.
+Each role has an optional `reasoning_effort` setting. The supported levels are
+`none`, `low`, `medium`, `high`, and `max`; all three settings are unset by
+default. A protocol check's own `reasoning_effort` overrides
+`llm.validator.reasoning_effort` when both are set, and an omitted check value
+inherits the role setting. Per-validator reasoning effort is passed to the
+provider only when set; providers which do not support it may ignore it.
+
+A model takes the nearest reasoning level it knows, or refuses the setting if
+it cannot use that level. An unset value leaves the decision to the model's
+server. `none` asks for no reasoning and `max` asks for the highest available
+reasoning; the other levels request intermediate effort.
 
 | Key | Default | Description |
 |---|---:|---|
 | `llm.num_retries` | `3` | LiteLLM retry count for transient errors (0–10). |
 | `llm.coder.model` | unset | Coder model; falls back to `model`. |
+| `llm.coder.reasoning_effort` | unset | Optional reasoning effort (`none`, `low`, `medium`, `high`, or `max`). Clear it with `snodo config set llm.coder.reasoning_effort ""`. |
 | `llm.coder.models` | `[]` | Candidate models for Jev selection when `model_selection.applied_to` includes `coder`; entries may be model names or mappings with `model` and an optional `note`. |
 | `llm.coder.sandboxed` | `false` | Run coder against a discarded copy of the task workspace. |
 | `llm.coder.max_tokens` | `16000` | Coder completion token budget; minimum 1. |
@@ -678,13 +687,14 @@ support it may ignore it.
 | `llm.validator.max_tokens` | `1500` | Validator completion token budget; minimum 1. |
 | `llm.validator.max_tool_turns` | `6` | Validator read-tool turn limit (1–200). |
 | `llm.validator.timeout_seconds` | `300` | Time limit in seconds for one validator model call; must be a positive number. When a call reaches the limit the next fallback model is asked at once; a model with no other model to ask may take twice as long, and the timed-out call is not repeated. The limit applies per call, so a check with many tool turns can take longer in total. |
-| `llm.validator.reasoning_effort` | unset | Optional reasoning effort (`low`, `medium`, or `high`); passed to the provider only when set, and providers that do not support it may ignore it. Set it with `snodo config set llm.validator.reasoning_effort low`; clear it with `snodo config set llm.validator.reasoning_effort ""`. |
+| `llm.validator.reasoning_effort` | unset | Optional reasoning effort (`none`, `low`, `medium`, `high`, or `max`); passed to the provider only when set, and providers that do not support it may ignore it. A check's protocol-level value wins over this setting. Set it with `snodo config set llm.validator.reasoning_effort low`; clear it with `snodo config set llm.validator.reasoning_effort ""`. |
 | `llm.validator_llm.model` | unset | Legacy-compatible validator role model; falls back to `model`. |
 | `llm.classifier.model` | unset | Classifier model; falls back to `model`. |
 | `llm.classifier.max_tokens` | `500` | Classifier completion token budget; minimum 1. |
 | `llm.classifier.temperature` | `0.0` | Classifier temperature (0–2). |
 | `llm.recon.num_agents` | `1` | Default number of recon agents; minimum 1. When recon selection is enabled and this is greater than one, Jev selects up to N distinct underlying models from the whole model list, preferring different families; duplicate models under different providers count once. Fewer agents run with a warning if fewer distinct models are available. Explicit models or agents use configured order. |
 | `llm.recon.models` | `[]` | Ordered model list for recon; entries may be model names or mappings with `model` and an optional `note`. Jev ranks this whole pool for eligible fan-out, excluding `luna`; otherwise configured order is used. Empty uses the configured default model. |
+| `llm.recon.reasoning_effort` | unset | Optional reasoning effort (`none`, `low`, `medium`, `high`, or `max`). Clear it with `snodo config set llm.recon.reasoning_effort ""`. |
 | `llm.recon.max_tokens` | `16000` | Maximum completion tokens per recon model call; minimum 1. The model's own output limit may be lower. |
 | `llm.recon.max_tool_turns` | `40` | Recon read-tool turn limit (1–200). |
 | `llm.recon.deadline_seconds` | `300` | Wall-clock limit per recon agent, including provider calls and retries; applies to `snodo recon` on the CLI and through MCP; minimum 1. |

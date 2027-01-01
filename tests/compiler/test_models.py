@@ -9,6 +9,7 @@ Tests cover:
 
 import pytest
 from pydantic import ValidationError
+from snodo.infrastructure.config import REASONING_EFFORT_LEVELS
 from snodo.compiler.models import (
     EVALUATION_PHASES,
     Constraint,
@@ -1017,13 +1018,46 @@ def test_old_style_plan_dict_is_unaffected():
     }
 
 
-def test_validator_reasoning_effort_defaults_and_validates():
+def _assert_validator_reasoning_effort_defaults_and_is_omitted():
     validator = Validator(validator_id="v1", validator_type="architecture")
     assert validator.reasoning_effort is None
-    for effort in ("low", "medium", "high"):
-        assert Validator(validator_id="v1", validator_type="architecture", reasoning_effort=effort).reasoning_effort == effort
-    with pytest.raises(ValidationError):
+    assert "reasoning_effort" not in validator.model_dump()
+
+
+def _assert_validator_reasoning_effort_accepts(effort):
+    validator = Validator(
+        validator_id="v1", validator_type="architecture", reasoning_effort=effort
+    )
+    assert validator.reasoning_effort == effort
+    assert validator.model_dump()["reasoning_effort"] == effort
+
+
+def _assert_invalid_validator_reasoning_effort_names_allowed_values():
+    with pytest.raises(ValidationError) as error:
         Validator(validator_id="v1", validator_type="architecture", reasoning_effort="extreme")
+    message = str(error.value)
+    for level in REASONING_EFFORT_LEVELS:
+        assert level in message
+
+
+def test_validator_reasoning_effort_defaults_and_validates():
+    _assert_validator_reasoning_effort_defaults_and_is_omitted()
+    for effort in REASONING_EFFORT_LEVELS:
+        _assert_validator_reasoning_effort_accepts(effort)
+    _assert_invalid_validator_reasoning_effort_names_allowed_values()
+
+
+def test_validator_reasoning_effort_defaults_and_is_omitted_when_unset():
+    _assert_validator_reasoning_effort_defaults_and_is_omitted()
+
+
+@pytest.mark.parametrize("effort", REASONING_EFFORT_LEVELS)
+def test_validator_reasoning_effort_accepts_every_level(effort):
+    _assert_validator_reasoning_effort_accepts(effort)
+
+
+def test_invalid_validator_reasoning_effort_names_allowed_values():
+    _assert_invalid_validator_reasoning_effort_names_allowed_values()
 
 
 # ========== execution.base_branch configuration ==========

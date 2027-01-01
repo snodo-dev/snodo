@@ -693,9 +693,11 @@
             "anyOf": [
               {
                 "enum": [
+                  "none",
                   "low",
                   "medium",
-                  "high"
+                  "high",
+                  "max"
                 ],
                 "type": "string"
               },
@@ -704,7 +706,7 @@
               }
             ],
             "default": null,
-            "description": "Optional provider reasoning effort for this validator (low, medium, high).",
+            "description": "Optional provider reasoning effort for this validator (none, low, medium, high, max).",
             "title": "Reasoning Effort"
           },
           "scope": {

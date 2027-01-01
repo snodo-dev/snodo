@@ -12,6 +12,8 @@ from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any, Dict, List, Literal, Optional, Set, Union
 from pydantic import BaseModel, Field, field_validator, field_serializer, model_validator, ConfigDict
 
+from snodo.infrastructure.config import ReasoningEffort
+
 
 class ExecutionConfig(BaseModel):
     """Branch execution configuration for task isolation."""
@@ -314,10 +316,10 @@ class Validator(BaseModel):
             "wave containing the task; outside a plan, the task is its own wave."
         ),
     )
-    reasoning_effort: Optional[Literal["low", "medium", "high"]] = Field(
+    reasoning_effort: Optional[ReasoningEffort] = Field(
         default=None,
         exclude_if=lambda value: value is None,
-        description="Optional provider reasoning effort for this validator (low, medium, high).",
+        description="Optional provider reasoning effort for this validator (none, low, medium, high, max).",
     )
     model: Optional[str] = Field(
         default=None,
