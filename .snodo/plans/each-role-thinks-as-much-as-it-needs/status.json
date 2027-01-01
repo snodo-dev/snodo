@@ -4,11 +4,12 @@
     "1.2_the_level_reaches_a_model_on_an_own_server": "completed",
     "2.1_recon_asks_with_the_level": "completed",
     "2.2_the_coder_works_with_the_level": "completed",
-    "3.1_the_other_coders_work_with_the_level": "completed"
+    "3.1_the_other_coders_work_with_the_level": "completed",
+    "4.1_the_changelog": "completed"
   },
   "integration": {
     "branch": "plan/each-role-thinks-as-much-as-it-needs/integration",
-    "base_sha": "40d1bec5cac5ec5ce7daaba1e3ca0488bb6312ac",
+    "base_sha": "d5fc90aa6dedec1a673539adddf70de488abe697",
     "base_branch": "main"
   }
 }
