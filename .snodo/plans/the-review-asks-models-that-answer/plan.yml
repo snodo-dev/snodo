@@ -1,0 +1,9 @@
+intent: The review of this repository asks three models that can answer, with a secret that is already
+  set up.
+intent_ref: int_a0c42c
+name: the-review-asks-models-that-answer
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_three_models_on_the_key_that_works
