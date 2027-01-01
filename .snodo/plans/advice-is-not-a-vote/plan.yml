@@ -1,0 +1,21 @@
+intent: Hints about lost tests are advice and no vote, and a running queue goes on
+  with plans that were added later, so that finished work is not done again and nobody
+  has to start the next plan.
+intent_ref: int_a5bed8
+name: advice-is-not-a-vote
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_findings_about_lost_tests_are_advice
+  - 1.2_a_queue_goes_on_with_plans_that_came_later
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_a_crashed_run_does_not_hold_its_plan
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_the_changelog
