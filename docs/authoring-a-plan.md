@@ -231,7 +231,7 @@ A task that changes a decision says so openly in its spec. In the same change
 it updates the decision record, the record's `## Rules` section, and the rules
 of any older records it affects, then runs `snodo adr rules` so
 `adr_protocol_rules.yml` matches the records. A person links the protocol to
-that file with `snodo adr link`; an agent never runs `snodo adr link`.
+that file with snodo adr link; an agent never runs snodo adr link.
 
 ---
 

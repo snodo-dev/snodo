@@ -21,7 +21,7 @@ def test_guide_topic_names_decision_rules_section_and_commands(topic: str) -> No
     assert "`## Rules` section" in text
     assert "snodo adr rules" in text
     assert "snodo adr link" in text
-    assert "agent never runs `snodo adr link`" in text
+    assert "agent never runs snodo adr link" in text
     assert "person" in text
 
 
