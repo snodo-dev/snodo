@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_most_records_get_one_rule": "completed"
+  },
+  "integration": {
+    "branch": "plan/one-rule-is-usually-enough/integration",
+    "base_sha": "e8b541b4711746b0b0072d1df0d9849f143dee3f",
+    "base_branch": "main"
+  }
+}

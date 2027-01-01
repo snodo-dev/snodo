@@ -1,0 +1,8 @@
+intent: A drafted set of rules holds what matters most about a decision, and nothing to fill it up.
+intent_ref: int_b8d5fe
+name: one-rule-is-usually-enough
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_most_records_get_one_rule
