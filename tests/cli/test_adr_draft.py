@@ -599,3 +599,115 @@ def test_stop_does_not_submit_more_questions(tmp_path, monkeypatch):
         assert all("## Rules" not in path.read_text() for path in folder.glob("*.md"))
     finally:
         release.set()
+
+
+def test_retry_answers_and_settings(tmp_path, monkeypatch, capsys):
+    # Exercise both response failures and a non-retryable provider failure.
+    for first, second, expected_efforts, succeeds in [
+        (SimpleNamespace(error='all models failed; tried m5 (Output was truncated (finish_reason=length).)', result=''),
+         SimpleNamespace(error=None, result='["Recovered"]'), ['high', 'low'], True),
+        (SimpleNamespace(error='Output was truncated (finish_reason=length).', result=''),
+         SimpleNamespace(error='Output was truncated (finish_reason=length).', result=''), ['high', 'low'], False),
+        (SimpleNamespace(error=None, result='not JSON'),
+         SimpleNamespace(error=None, result='["Recovered"]'), ['high', 'high'], True),
+        (SimpleNamespace(error='key refused', result=''), None, ['high'], False),
+    ]:
+        case = tmp_path / str(len(list(tmp_path.iterdir())))
+        folder = _setup(case, {'001-one.md': _record('001', 'One')}, monkeypatch)
+        monkeypatch.setattr(adr_draft, '_resolve_model_and_settings', lambda: (
+            'model', {'max_tool_turns': 4, 'max_tokens': 1234, 'reasoning_effort': 'high'}))
+        calls = []
+
+        def fake(*args, reasoning_effort=None):
+            calls.append((args, reasoning_effort))
+            return first if len(calls) == 1 else second
+
+        rc = _run(case, fake, monkeypatch, accept_all=True)
+        output = capsys.readouterr()
+        assert [effort for _, effort in calls] == expected_efforts
+        assert all(args == calls[0][0] for args, _ in calls)
+        assert ('Recovered' in (folder / '001-one.md').read_text()) == succeeds
+        assert rc == (0 if succeeds else 1)
+        assert ('Asking again for docs/decisions/001-one.md' in output.out) == (len(calls) == 2)
+        if not succeeds:
+            assert (second.error if second else first.error) in output.err
+
+
+def test_retry_works_with_caller_without_reasoning_argument(tmp_path, monkeypatch):
+    folder = _setup(tmp_path, {'001-one.md': _record('001', 'One')}, monkeypatch)
+    calls = []
+
+    def fake(root, models, prompt, paths, label, turns, tokens):
+        calls.append(prompt)
+        if len(calls) == 1:
+            return SimpleNamespace(error='Output was truncated (finish_reason=length).', result='')
+        return SimpleNamespace(error=None, result='["Recovered"]')
+
+    assert _run(tmp_path, fake, monkeypatch, accept_all=True) == 0
+    assert len(calls) == 2
+    assert 'Recovered' in (folder / '001-one.md').read_text()
+
+
+def test_retry_keeps_order_and_parallel_limit(tmp_path, monkeypatch, capsys):
+    import threading
+
+    records = {f'{i:03}-record.md': _record(f'{i:03}', f'Record {i}') for i in range(1, 5)}
+    _setup(tmp_path, records, monkeypatch)
+    lock = threading.Lock()
+    barrier = threading.Barrier(3)
+    calls = []
+    active = peak = 0
+
+    def fake(root, models, prompt, paths, label, turns, tokens):
+        nonlocal active, peak
+        number = int(prompt.split('# ADR ', 1)[1][:3])
+        with lock:
+            calls.append(number)
+            attempt = calls.count(number)
+            active += 1
+            peak = max(peak, active)
+        if number <= 3 and attempt == 1:
+            barrier.wait(timeout=5)
+        with lock:
+            active -= 1
+        if number == 1 and attempt == 1:
+            return SimpleNamespace(error=None, result='[]')
+        return SimpleNamespace(error=None, result='["Rule"]')
+
+    assert _run(tmp_path, fake, monkeypatch, ask=_ask_from(['a'] * 4)) == 0
+    out = capsys.readouterr().out
+    assert peak == 3
+    assert calls.count(1) == 2
+    assert calls.index(1, calls.index(1) + 1) < calls.index(4)
+    positions = [out.index(f'{i} of 4:') for i in range(1, 5)]
+    assert positions == sorted(positions)
+
+
+def test_stop_during_another_records_retry(tmp_path, monkeypatch):
+    import threading
+
+    records = {f'{i:03}-record.md': _record(f'{i:03}', f'Record {i}') for i in range(1, 5)}
+    folder = _setup(tmp_path, records, monkeypatch)
+    retry_started = threading.Event()
+    release = threading.Event()
+    calls = []
+
+    def fake(root, models, prompt, paths, label, turns, tokens):
+        number = int(prompt.split('# ADR ', 1)[1][:3])
+        calls.append(number)
+        if number == 1:
+            assert retry_started.wait(timeout=5)
+        if number == 2:
+            if calls.count(2) == 1:
+                return SimpleNamespace(error=None, result='[]')
+            retry_started.set()
+            release.wait(timeout=5)
+        return SimpleNamespace(error=None, result='["Rule"]')
+
+    try:
+        assert _run(tmp_path, fake, monkeypatch, ask=_ask_from(['q'])) == 0
+        assert calls.count(2) == 2
+        assert 4 not in calls
+        assert all('## Rules' not in p.read_text() for p in folder.glob('*.md'))
+    finally:
+        release.set()

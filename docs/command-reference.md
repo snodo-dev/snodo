@@ -311,6 +311,8 @@ collect and check forms use no model or the network.
 
 With `--draft`, `snodo adr rules` asks the first configured recon model for one
 to three short rules for each record in force that has no `## Rules` section.
+A truncated answer is retried once with low reasoning effort when supported; an unusable list is retried once with the original settings. Other call failures are not retried.
+
 Use `--model <name>` with `--draft` to choose another model. Before the first call it shows the record count, model, and estimated total input tokens and asks for confirmation; up to three questions are prepared concurrently while suggestions are reviewed in record order. The model
 gets the record, the titles, states and existing rules of every other record,
 and the records that name this one, and is told that a rule says what holds

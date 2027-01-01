@@ -11,7 +11,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Decision rule drafts can use a chosen model and prepare suggestions while earlier ones are reviewed. Fixes #2743, #2744.
+- Decision rule drafts can use a chosen model, prepare suggestions while earlier ones are reviewed, and retry truncated or unusable answers once. Fixes #2743, #2744, #2753.
 - `snodo adr link` can use an existing decision check that refers to the decisions folder, and asks which check to use when there is a choice. Fixes #2742, #2744.
 
 ### Changed

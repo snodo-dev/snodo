@@ -298,6 +298,14 @@ def _resolve_model_and_settings() -> tuple[str, dict[str, Any]]:
     return model, resolve_recon_settings(config)
 
 
+class _UnusableAnswer(ValueError):
+    """The model answered, but did not supply usable rules."""
+
+
+class _TruncatedAnswer(RuntimeError):
+    """The model exhausted its output allowance."""
+
+
 def _call_one(
     root: Path,
     model: str,
@@ -337,8 +345,13 @@ def _call_one(
         executor.shutdown(wait=True)
     error = getattr(result, "error", None)
     if error:
+        if "Output was truncated (finish_reason=length)" in str(error):
+            raise _TruncatedAnswer(str(error))
         raise RuntimeError(str(error))
-    return _parse_rules(getattr(result, "result", ""))
+    try:
+        return _parse_rules(getattr(result, "result", ""))
+    except ValueError as exc:
+        raise _UnusableAnswer(str(exc)) from exc
 
 
 def _detect_newline(text: str) -> str:
@@ -499,13 +512,28 @@ def adr_draft_command(
     slots = BoundedSemaphore(3)
     stopped = Event()
     from snodo.recon_settings import optional_reasoning_effort_kwargs
-    effort = optional_reasoning_effort_kwargs(caller, settings.get("reasoning_effort"))
-
-    def invoke(*call_args, **_kwargs):
+    def invoke(*call_args, **kwargs):
         with slots:
             if stopped.is_set():
                 raise RuntimeError("drafting stopped")
+            effort = optional_reasoning_effort_kwargs(
+                caller, kwargs.get("reasoning_effort"),
+            )
             return caller(*call_args, **effort)
+
+    def draft(target: _Record, prompt: str) -> list[str]:
+        try:
+            return _call_one(root, model, prompt, settings, invoke)
+        except _TruncatedAnswer:
+            reason = "answer was truncated; retrying with low reasoning effort"
+            retry_settings = {**settings, "reasoning_effort": "low"}
+        except _UnusableAnswer as exc:
+            reason = f"answer was not usable ({exc}); retrying"
+            retry_settings = settings
+        if stopped.is_set():
+            raise RuntimeError("drafting stopped")
+        print(f"Asking again for {target.source}: {reason}.")
+        return _call_one(root, model, prompt, retry_settings, invoke)
 
     executor = ThreadPoolExecutor(max_workers=3)
     pending = {}
@@ -518,7 +546,7 @@ def adr_draft_command(
         while next_index < len(targets) and len(pending) < 3:
             target = targets[next_index]
             prompt = make_prompt(target)
-            future = executor.submit(_call_one, root, model, prompt, settings, invoke)
+            future = executor.submit(draft, target, prompt)
             pending[future] = next_index
             next_index += 1
 
