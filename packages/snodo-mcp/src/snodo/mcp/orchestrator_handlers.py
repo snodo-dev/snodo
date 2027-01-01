@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from snodo.infrastructure.cloud_sync import push_pending_events
 from snodo.infrastructure.orchestrator_mailbox import (
     MailboxError, get_message, read_messages, send_message,
 )
@@ -160,6 +161,10 @@ class OrchestratorToolHandler:
             )
         except OperatorRequestError as exc:
             _error(str(exc))
+        try:
+            push_pending_events(self.project_root)
+        except Exception:  # noqa: BLE001, S110 — cloud sync must not affect the request
+            pass
         return {**record, "request_id": record["id"]}
 
     def handle_end_operator_request(self, arguments: dict[str, Any]) -> dict:
@@ -190,6 +195,10 @@ class OrchestratorToolHandler:
             ended = end_request(manager, target_session_id, request_id)
         except OperatorRequestError as exc:
             _error(str(exc))
+        try:
+            push_pending_events(self.project_root)
+        except Exception:  # noqa: BLE001, S110 — cloud sync must not affect the request
+            pass
         return {**ended, "request_id": ended["id"]}
 
     def tool_handlers(self) -> dict:
