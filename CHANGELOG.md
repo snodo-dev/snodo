@@ -9,6 +9,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.47.0] — 2027-01-01
+
 ### Added
 
 - `llm.coder.reasoning_effort` and `llm.recon.reasoning_effort` now set how much the coder and recon models think. The levels `none` and `max` join `low`, `medium`, and `high`. For `opencode-cli`, a model name can include its own level after `#`, such as `opencode-cli/openai/gpt-4o#high`, instead of the coder-wide setting. Direct LiteLLM coders and Codex also honor the coder setting. Fixes #2731, #2732, #2735, #2736.
