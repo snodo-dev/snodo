@@ -36,14 +36,20 @@ def test_validator_edits_keep_surrounding_bytes_and_escape_scalars():
     output, changes = apply_protocol_edits(FIXTURE, [{
         "validator_id": "one", "type": value, "phase": "post_execute",
         "severity_cap": None, "tools": [], "criteria": [value, "Second criterion"],
+        "max_tool_turns": 4,
     }])
     parsed = yaml.safe_load(output)
+    assert parsed["validators"][0]["validator_id"] == "one"
     assert parsed["validators"][0]["validator_type"] == value
+    assert parsed["validators"][0]["evaluation_phase"] == "post_execute"
+    assert "severity_cap" not in parsed["validators"][0]
+    assert "tools" not in parsed["validators"][0]
+    assert parsed["validators"][0]["max_tool_turns"] == 4
     assert parsed["validators"][0]["criteria"] == [value, "Second criterion"]
     assert "# header stays\nmodes:" in output
     assert '# attached comment' in output
     assert 'validator_id: "unused"' in output
-    assert len(changes) == 5
+    assert len(changes) == 6
 
 
 def test_mode_empty_list_can_be_removed_and_repopulated():
