@@ -346,3 +346,65 @@ class TestWouldNotLoad:
         assert rc != 0
         assert protocol_path.read_bytes() == original
         assert _backups(protocol_path) == []
+
+
+NO_RULE_CHECK = PROTOCOL.replace(
+    '      - "Never reconcile projects by name. (from docs/decisions/001-identity.md)"\n'
+    '      - "Keep two. (from docs/decisions/001-identity.md)"',
+    '      - "Review architecture."',
+)
+
+
+def test_offer_adds_check_and_second_run_is_unchanged(tmp_path, monkeypatch, capsys):
+    protocol = NO_RULE_CHECK.replace(
+        '\nvalidators:\n',
+        '\n  - mode_id: "other"\n    name: "Other"\n'
+        '    tools: ["edit", "validate"]\n    validators: ["adr"]\n'
+        '\nvalidators:\n', 1,
+    )
+    _, path = _setup(tmp_path, protocol=protocol)
+    calls = []
+    assert _run(monkeypatch, tmp_path, ask=lambda p: calls.append(p) or "yes") == 0
+    out = capsys.readouterr().out
+    assert "No pre-execution check currently uses the decision rules" in out
+    assert '+  - validator_id: "decision-rules"' in out
+    assert len(calls) == 1
+    data = yaml.safe_load(path.read_text())
+    check = next(v for v in data["validators"] if v["validator_id"] == "decision-rules")
+    assert check["evaluation_phase"] == "pre_execute"
+    assert check["decision_shortlist_path"] == "docs/decisions"
+    assert "model" not in check
+    assert all("decision-rules" in m["validators"] for m in data["modes"])
+    first = path.read_bytes()
+    backups = _backups(path)
+    assert _run(monkeypatch, tmp_path, yes=True) == 0
+    assert path.read_bytes() == first
+    assert _backups(path) == backups
+
+
+def test_offer_no_writes_nothing(tmp_path, monkeypatch, capsys):
+    _, path = _setup(tmp_path, protocol=NO_RULE_CHECK)
+    original = path.read_bytes()
+    assert _run(monkeypatch, tmp_path, ask=lambda _: "no") != 0
+    assert "No pre-execution check currently uses" in capsys.readouterr().out
+    assert path.read_bytes() == original
+    assert not _backups(path)
+
+
+def test_already_linked_without_check_gets_offer(tmp_path, monkeypatch, capsys):
+    protocol = NO_RULE_CHECK.replace('version: "1.0.0"',
+        'version: "1.0.0"\ndecision_rules: "docs/decisions/adr_protocol_rules.yml"')
+    _, path = _setup(tmp_path, protocol=protocol)
+    assert _run(monkeypatch, tmp_path, yes=True) == 0
+    assert "No pre-execution check currently uses" in capsys.readouterr().out
+    assert any(v.get("decision_shortlist_path") == "docs/decisions"
+               for v in yaml.safe_load(path.read_text())["validators"])
+
+
+def test_existing_rules_check_is_unchanged(tmp_path, monkeypatch, capsys):
+    protocol = NO_RULE_CHECK.replace('    # keep this validator comment',
+        '    decision_shortlist_path: "docs/decisions"\n    # keep this validator comment')
+    _, path = _setup(tmp_path, protocol=protocol)
+    assert _run(monkeypatch, tmp_path, yes=True) == 0
+    assert "No pre-execution check currently uses" not in capsys.readouterr().out
+    assert len(yaml.safe_load(path.read_text())["validators"]) == 2

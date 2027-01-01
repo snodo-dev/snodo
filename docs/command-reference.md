@@ -332,7 +332,9 @@ record in the decisions folder, and leaves every other criterion and comment
 in place. A validator that judged decisions only with those copies gets
 `decision_shortlist_path` for the folder when it has none, and a validator
 never ends up without a criterion: when its copies are all removed, one
-criterion stays that says a ticket must not break a decision in force.
+criterion stays that says a ticket must not break a decision in force. If no
+pre-execution check uses the rules, it says so and offers a decision check for
+every mode with pre-execution checks in the same change.
 
 The command asks once, with No as the answer when only Enter is pressed; after
 a yes it checks the changed protocol, backs up the old file, writes the
