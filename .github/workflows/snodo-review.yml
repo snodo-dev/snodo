@@ -1,0 +1,64 @@
+name: Snodo review
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request number to review again
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-review-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!github.event.pull_request.draft &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.user.login != 'dependabot[bot]')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Resolve pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_PR_NUMBER: ${{ inputs.pr_number }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            pr_number="$INPUT_PR_NUMBER"
+          else
+            pr_number="$(jq -r .pull_request.number "$GITHUB_EVENT_PATH")"
+          fi
+          pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr_number")"
+          if [[ "$(jq -r .head.repo.full_name <<<"$pr")" != "$GITHUB_REPOSITORY" || "$(jq -r .draft <<<"$pr")" == true ]]; then
+            echo "PR must be non-draft and have its head in this repository" >&2
+            exit 1
+          fi
+          echo "number=$pr_number" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Configure snodo
+        run: |
+          install -d -m 700 "$HOME/.snodo"
+          install -m 600 .github/pr-review/config.yml "$HOME/.snodo/config.yml"
+      - name: Review pull request
+        uses: snodo-dev/snodo@a466a229d007236416ee6e0d7ac876221009e715 # v0.47.0
+        with:
+          pr-number: ${{ steps.pr.outputs.number }}
+          # This project's protocol checks use models on a private server.
+          protocol: .snodo/no-ci-review-protocol.yml
+        env:
+          OLLAMA_CLOUD_API_KEY: ${{ secrets.OLLAMA_CLOUD_API_KEY }}
+          OCGO_API_KEY: ${{ secrets.OCGO_API_KEY }}
+          OCGO2_API_KEY: ${{ secrets.OCGO2_API_KEY }}

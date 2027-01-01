@@ -6,29 +6,21 @@ This section describes the automated review of the snodo repository itself.
 For a review of pull requests in your own repository, with or without a
 protocol, see [Running Snodo in CI](running-in-ci.md).
 
-GitHub Actions runs an advisory snodo review for eligible pull requests in
-this repository and posts the suggested outcome and reviewer-agreement table as
-a PR comment. The four suggested outcomes are **MERGED**, **MINOR REWORK**,
-**MAJOR REWORK**, and **REJECTED**; they are recommendations for human
-reviewers, not GitHub review decisions. The workflow updates its existing
-comment when rerun.
+GitHub Actions runs the released Snodo action to post an advisory review on
+eligible pull requests when they are opened, reopened, or marked ready for
+review. It does not run on every push. Drafts and fork pull requests are
+skipped, and Dependabot pull requests are skipped automatically. A newer run
+for the same pull request cancels the previous run.
 
-Add these repository actions secrets under **Settings → Secrets and variables
-→ Actions**: `OLLAMA_CLOUD_API_KEY`, `OCGO_API_KEY` (the first OpenCode Go account, provider `ocgo1`), and `OCGO2_API_KEY` (the second account, provider `ocgo2`). An
-optional fourth, `SNODO_CLOUD_API_KEY`, lets the run's recon audit events sync to
-snodo cloud; leave it unset to keep the review local to the runner.
-Each key is used by a configured recon model provider and is kept in the
-runner's user config only. To rerun a review, use **Actions → PR review → Run
-workflow** and enter the pull request number.
-Each Action run creates a reviewer session named
-`sess_ci_pr-review_<GITHUB_RUN_ID>_<GITHUB_RUN_ATTEMPT>`. The run and attempt
-make each ephemeral audit chain unique, while the `ci_pr-review` prefix
-identifies automated reviews in cloud history and `snodo cloud status`.
+The workflow uses the repository Actions secrets `OLLAMA_CLOUD_API_KEY`,
+`OCGO_API_KEY` (provider `ocgo1`), and `OCGO2_API_KEY` (provider `ocgo2`).
+Keys are passed in the environment, not written to the runner's config. Cloud
+sync and the protocol check are not used for this review; the project's
+protocol checks use models on a private server.
 
-Fork pull requests are skipped so repository API keys are never exposed to
-untrusted code. Dependabot pull requests are skipped on automatic events to
-avoid spending API credits on routine updates; maintainers can explicitly
-rerun them with workflow dispatch.
+To start a review manually, choose **Actions → Snodo review → Run workflow**
+and enter the pull request number. This also allows Dependabot pull requests,
+but the pull request must still be non-draft and from this repository.
 
 Snodo's user-level configuration lives at `~/.snodo/config.yml`. It is separate
 from a project's `.snodo/protocol.yml`: user config holds machine-wide model

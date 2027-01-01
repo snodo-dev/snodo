@@ -16,6 +16,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- This repository now uses the released Snodo action for advisory pull request reviews. Fixes #2749.
+
 - Decision rule drafts now ask for concise, lasting boundaries rather than a history of the change. Fixes #2747.
 
 ### Fixed
