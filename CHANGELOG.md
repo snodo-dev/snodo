@@ -11,15 +11,18 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Decision records can now have a short `## Rules` section with the rules that checks apply to a ticket, and `snodo adr rules` collects the rules of the records in force into `adr_protocol_rules.yml` without a model and checks that the file is up to date. `snodo adr rules --draft` asks a model for suggested rules and keeps only the ones a person accepts, `snodo adr link` links the protocol to the rules file instead of copying rules into it, and the MCP guide tells agents to read the rules. Fixes #2702, #2703, #2705, #2706, #2707, #2708, #2710, #2711, #2713, #2715, #2717, #2718, #2719.
 - When snodo is updated while the web dashboard is running, a line under the header says **snodo was updated. Restart the dashboard to use the new version.** and goes away after the restart. The dashboard asks about once a minute, and `GET /api/identity` now includes `restart_needed`: true when a dashboard program file under `snodo/web/` or a page file under `snodo/web/static/` changed or was removed since the dashboard started, or when the installed version of snodo changed, and false otherwise. Fixes #2686.
 
 ### Changed
 
+- When the protocol links to the rules file, a decision check knows all the decisions, first asks which rules the ticket touches, and then reads in full only the records a ticket touches, which is much faster. Coders still do not get the rules with their task. Fixes #2709, #2712, #2714, #2716.
 - The terminal dashboard and the Now and Plans pages now read a plan file again only when it has changed, so unchanged plans are not opened again on the next refresh. They also read the record of a job again only when it has changed, which makes the Now page of a project with thousands of jobs much faster. Fixes #2681, #2683, #2684, #2695, #2698, #2699, #2700.
 - The web dashboard now shows one project at a time, like the terminal dashboard, or all projects. A project picker at the top chooses a project or **All projects**; every page that follows the selection reads the chosen project or, with **All projects**, every project, and the read endpoints take the chosen project in their `project` query value and answer for all projects when it is absent. With **All projects** chosen, the Now page fills in project by project, Delivery, Stats and Gates show combined figures with a per-project view, and Plans lists every project's plans with a project column; Protocol asks for a project and a plan graph chooses its own. Config, Dispatch and Getting started do not depend on the selection. The header now fits every window width, and links to a plan point at the chosen project even when two projects have the same folder name. Fixes #2668, #2669, #2670, #2671, #2672, #2673, #2674, #2675, #2676, #2677, #2678, #2680, #2682, #2686, #2687, #2688, #2689, #2690, #2691, #2692, #2693, #2696, #2697.
 
 ### Fixed
 
+- Running model calls of a plan started in a terminal now appear in the live view. Fixes #2704.
 - A plan that never ran no longer gives a warning about a missing status file. Fixes #2694, #2701.
 - When a stopped ticket has no job of its own, its stop time now comes from its project records: the time in its record under `.snodo/tasks/`, otherwise that record's change time, otherwise the change time of its plan's `status.json`. A ticket of another plan does not lend its time, and the time is unknown only when none of these exists. Fixes #2687.
 - When a review model gives no answer because of an error, the report now says whether the model server failed, the connection was lost or refused, the text was too long for the model, or the answer was empty, and otherwise gives the error class or HTTP code without provider text. Fixes #2679, #2685.
