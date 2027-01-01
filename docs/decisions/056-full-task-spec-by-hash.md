@@ -65,3 +65,7 @@ Keep specs off liveness and rely only on synced history; rejected because the
 live view can show a task without the text that explains it. Send the spec in
 every snapshot; rejected in favour of a bounded, content-addressed upload once
 per hash.
+
+## Rules
+
+- A task spec goes to the cloud only by content hash, once, with sync on and interface 9 or later, and only up to 20,000 characters. Benchmark runs are never sent; mock runs only with --include-mock.

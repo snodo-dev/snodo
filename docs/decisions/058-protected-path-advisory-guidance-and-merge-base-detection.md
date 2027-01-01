@@ -33,3 +33,7 @@ repository are invisible, and concurrent operator edits are indistinguishable
 from coder edits. It does not apply to in-place work or in-process coders.
 Prevention remains out of scope here; it requires the contained adapter in
 [ADR 051](051-coder-containment-is-declared-not-deployed.md).
+
+## Rules
+
+- protected_paths are told to the coder as advice and enforced after execution, compared with the merge base. A protected path the task changed is a blocker.

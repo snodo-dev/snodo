@@ -37,3 +37,7 @@ Registrations created by current clients support both methods.
 Device authorization was considered but not selected; the agreed cloud page
 provides the required cross-device handoff with the existing authorization-code
 and PKCE flow.
+
+## Rules
+
+- Sign-in without a browser uses the pasted code from the cloud page with PKCE. The verifier never leaves the machine, and a failed sign-in keeps the current session.

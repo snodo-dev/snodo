@@ -145,3 +145,8 @@ liveness is a view of now, and a recon that finishes between pushes would
 never be counted. Shipping recon state files through sync was rejected in
 favour of declared events, which keep the hash chain and the closed ingest
 union.
+
+## Rules
+
+- Every new or changed cloud event or field, even an optional one, needs a new interface version and is sent only when the lease advertises it. Under an older lease, events are held unchanged with their chain; fields are never stripped.
+- Nothing goes to the cloud with cloud.sync_enabled off. A failure to measure or send never fails a merge or a run.

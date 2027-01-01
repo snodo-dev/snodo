@@ -41,3 +41,7 @@ opinion chosen after seeing the first is shopping for a verdict: it makes model
 selection depend on the answer and undermines the finality of a submitted
 verdict. Retrying after an unusable verdict was also rejected; that remains the
 existing validator-error case, not permission to ask another model.
+
+## Rules
+
+- The next model in a list is tried only after an operational failure without a verdict. A verdict of any severity is final.

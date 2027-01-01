@@ -80,3 +80,7 @@ Routing this refusal through `validator_error` was rejected. That halt means
 the validator malfunctioned or failed to produce a verdict; here the
 validator correctly declines to judge a criterion it cannot verify. Using
 `validator_error` would invert the meaning of the existing halt.
+
+## Rules
+
+- A validator with check_tool_access must refuse, as a blocker, a criterion it has no declared tool to verify.

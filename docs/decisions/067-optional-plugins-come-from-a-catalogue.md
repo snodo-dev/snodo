@@ -38,3 +38,7 @@ The plugins command adds no new state, status, severity, halt type, or audit eve
 ## Amendment
 
 2026-12-13: The command group is now `snodo plugin` (`list`, `install`, `uninstall`), with the same behaviour described above. This replaces the plural name before any release carried it as a stable surface. Fixes #1685
+
+## Rules
+
+- Optional plugins are named snodo-<kind>-<name>, are pinned to snodo's version, and are installed only on request. A package outside the catalogue needs --package and a confirmation that shows the command.

@@ -27,3 +27,7 @@ pushes, or runs git.
 The dashboard can persist intentional protocol edits while unrelated routes
 remain read-only. External file changes are detected instead of overwritten,
 and users retain responsibility for version-control operations.
+
+## Rules
+
+- Every dashboard write is loopback only, same origin, JSON, with the page token, validated, checked against the file's current version and atomic. The dashboard never commits, pushes or runs git.

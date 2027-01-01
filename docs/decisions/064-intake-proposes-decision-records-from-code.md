@@ -50,3 +50,7 @@ how to start one and creates nothing.
 - **Let the model write records directly.** Rejected for the reason in ADR 044:
   the normative decision is the operator's, and direct writing removes that
   gate.
+
+## Rules
+
+- snodo intake --generate-adr proposes a record only for a pattern found in three places without a counterexample. Accepted ones start as Proposed. The MCP intake tool stays read-only.

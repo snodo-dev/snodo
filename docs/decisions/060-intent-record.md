@@ -62,3 +62,7 @@ unchanged.
 category and an optional `source` block on the intent record. The record is
 still written once with no lifecycle status, `intent_recorded` and the cloud
 contract stay unchanged.
+
+## Rules
+
+- An intent is written once and never edited; a correction is a new intent that supersedes it. It has no status. intent_recorded stays local.

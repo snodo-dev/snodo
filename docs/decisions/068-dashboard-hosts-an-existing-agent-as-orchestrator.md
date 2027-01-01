@@ -122,3 +122,7 @@ status, severity, halt type or audit event is introduced here.
   the resolved producer tool list with read, write and execute classes, without
   launching anything. This lets the maintainer review the boundary before
   execution is possible.
+
+## Rules
+
+None. ADR 070 holds the rules.

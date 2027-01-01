@@ -53,3 +53,7 @@ identifier just as a real judge must.
 Prose similarity scoring was rejected: it is nondeterministic and changes the
 meaning of judgement. A new severity or retry stage was rejected: the existing
 validator-error contract already fails closed without charging unrelated work.
+
+## Rules
+
+- A judge returns the exact task id with its verdict. A missing or different id is an error, never a finding, and is not asked again.
