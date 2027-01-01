@@ -123,7 +123,17 @@ def test_plan_validate_passes_on_well_formed_plan(plan_env, capsys):
 
     out = capsys.readouterr().out
     assert f"Plan '{plan_name}' validated successfully." in out
-    assert "queued in default at position 1" in out
+    expected = (
+        f"Plan '{plan_name}' waits in queue 'default' at position 1. "
+        "Start it with: snodo queue run default"
+    )
+    assert out.splitlines()[-1] == expected
+    assert "already" not in out
+
+    assert plan_command(args) == 0
+    second_out = capsys.readouterr().out
+    assert second_out.splitlines()[-1] == expected
+    assert "already" not in second_out
 
 
 def test_plan_validate_refuses_plan_with_no_tasks(plan_env, capsys):
@@ -166,21 +176,28 @@ def test_plan_run_refuses_plan_with_no_tasks(plan_env, capsys):
     assert "Plan has no tasks in any wave" in capsys.readouterr().err
 
 
-def test_plan_validate_already_queued_does_not_move_it(plan_env, capsys):
+def test_plan_validate_queued_plan_does_not_move_it(plan_env, capsys):
     from snodo.infrastructure.queue_store import QueueStore
 
     store = QueueStore(plan_env)
     store.create_queue("later")
     _create_hand_authored_plan(plan_env, "first")
-    plan_name = _create_hand_authored_plan(plan_env, "already_queued")
+    plan_name = _create_hand_authored_plan(plan_env, "queued_plan")
     store.add(plan_name, "later")
 
     args = SimpleNamespace(plan_action="validate", name=plan_name, json_output=False)
-    assert plan_command(args) == 0
+    expected = (
+        f"Plan '{plan_name}' waits in queue 'later' at position 1. "
+        "Start it with: snodo queue run later"
+    )
+    for _ in range(2):
+        assert plan_command(args) == 0
+        out = capsys.readouterr().out
+        assert out.splitlines()[-1] == expected
+        assert "already" not in out
 
     assert store.list_queues()["default"] == []
     assert store.list_queues()["later"] == [plan_name]
-    assert "already queued in later at position 1" in capsys.readouterr().out
 
 
 def test_plan_validate_fails_on_missing_spec_file(plan_env, capsys):

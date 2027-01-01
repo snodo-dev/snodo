@@ -851,10 +851,12 @@ def _plan_validate(
         return 1
 
     print(f"Plan '{name}' validated successfully.")
-    if queue_result["already_queued"]:
-        print(f"already queued in {queue_result['queue']} at position {queue_result['position']}")
-    else:
-        print(f"queued in {queue_result['queue']} at position {queue_result['position']}")
+    queue = queue_result["queue"]
+    position = queue_result["position"]
+    print(
+        f"Plan '{name}' waits in queue '{queue}' at position {position}. "
+        f"Start it with: snodo queue run {queue}"
+    )
     return 0
 
 
