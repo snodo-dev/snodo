@@ -465,6 +465,15 @@ def test_replacement_status_wordings():
     from snodo.survey.criteria import _replacement_records
 
     cases = [
+        ("Superseded by ADR-0012 (2026-06-22); ADR-0011-A lifetime decision further superseded by ADR-0058 (2026-11-27).", True, False),
+        ("Superseded by ADR-0012 (2026-06-22). ADR-0011-A lifetime decision further superseded by ADR-0058 (2026-11-27).", True, False),
+        ("Accepted; ADR-0027-B superseded by ADR-0052. ADR-0027-A stands.", False, False),
+        ("Superseded by ADR-0002; its naming rules stay.", False, False),
+        ("Superseded by ADR-0002; ADR-0027-A remains superseded.", True, False),
+        ("Superseded by ADR-0002; only ADR-0027-A was replaced again.", True, False),
+        ("Superseded by ADR-0002; its status remains unclear.", True, False),
+        ("Superseded by ADR-0002; ADR-0027-A remains in force.", False, False),
+        ("Supersedes ADR-0001; ADR-0001-A was superseded again.", True, True),
         ("Superseded by ADR-0002 (24 September 2026)", True, False),
         ("Superseded by ADR-0002 on 2026-09-24", True, False),
         ("Superseded by ADR-0002, 2026-09-24", True, False),
@@ -514,7 +523,7 @@ def test_replacement_status_wordings():
                     records["0002-b.md" if outgoing else "0001-a.md"] = record
                     replaced = _replacement_records(records)
                     assert ("0001-a.md" in replaced) == expected, (status, layout, replaced)
-                    if expected and status.lower().startswith(("superseded by", "replaced by")):
+                    if expected and status.lower().startswith(("superseded by adr-0002", "replaced by adr-0002", "superseded by [", "replaced by [")):
                         assert replaced["0001-a.md"] == "0002-b.md"
 
 
@@ -530,3 +539,11 @@ def test_dated_replacement_names_replacing_record_in_excluded_line(tmp_path, mon
     result = CliRunner().invoke(app, ["rules"])
     assert result.exit_code == 0, result.output
     assert "Excluded replaced: docs/decisions/0001-a.md (by docs/decisions/0002-b.md)" in result.output
+
+
+def test_project_adr_017_is_in_force():
+    from snodo.survey.criteria import _superseded_records
+
+    root = Path(__file__).resolve().parents[2]
+    path = root / "docs/decisions/017-wf1-exclusive-tools.md"
+    assert path.name not in _superseded_records({path.name: path.read_text()})

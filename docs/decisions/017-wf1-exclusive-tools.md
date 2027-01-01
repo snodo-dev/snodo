@@ -47,6 +47,10 @@ WF1 checks **exclusivity of approval-conferring tools**, not total disjointness:
   protocol's initial mode. It remains possible to determine, from the audit log
   alone, which mode performed a given operation.
 
+## Rules
+
+- Tools in `exclusive_tools`, which always includes `approve` and `merge`, may belong to at most one mode; a protocol assigning any of them to two modes does not load. Other tools may be shared, and the audit log records the mode of each tool call.
+
 ## Why the weaker condition is sufficient
 
 - **No self-approval.** The only operation that lets an actor bless its own work

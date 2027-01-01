@@ -76,6 +76,10 @@ records:
   rules:
   - A token is consumed once per dispatch, by an atomic insert in the shared SQLite store. Checking it does not consume it.
   - If the token store or secret cannot be used, the run halts. There is no skip option.
+- adr: '017'
+  source: docs/decisions/017-wf1-exclusive-tools.md
+  rules:
+  - Tools in `exclusive_tools`, which always includes `approve` and `merge`, may belong to at most one mode; a protocol assigning any of them to two modes does not load. Other tools may be shared, and the audit log records the mode of each tool call.
 - adr: 018
   source: docs/decisions/018-auto-merge-task-branches.md
   rules:

@@ -312,18 +312,26 @@ def _reference_target(reference: str) -> str:
 
 def _whole_tail(tail: str) -> bool:
     """Allow annotations, but not an explicitly narrower replacement."""
-    # A dash or a new sentence introduces an explanation, where ordinary
-    # mentions of a section or "for" do not by themselves limit the claim.
-    reason = re.search(r"\s+[—–-]\s+|\.\s+", tail)
+    # A dash introduces a qualification or explanation; full stops and
+    # semicolons introduce further clauses. References to parts in a later
+    # clause do not qualify the original claim unless they still hold.
+    reason = re.search(r"\s+[—–-]\s+|[.;]\s*", tail)
     direct = tail[:reason.start()] if reason else tail
     explanation = tail[reason.end():] if reason else ""
-    if _LIMIT_RE.search(direct) or re.search(
-        r"\b(?:only|in part|partly|partially|parts of|stays?|remains?|stands?)\b",
+    if _LIMIT_RE.search(direct):
+        return False
+    if reason and reason.group().strip() in ("-", "–", "—") and re.search(
+        r"\b(?:only|in part|partly|partially|parts of)\b", explanation, re.IGNORECASE,
+    ):
+        return False
+    if re.search(
+        r"\b(?:stays?|stands?)\b(?!\s+(?:superseded|replaced)\b)"
+        r"|\bremains?\s+(?:in force|valid|effective|operative|applicable)\b",
         explanation, re.IGNORECASE,
     ):
         return False
     return not tail or bool(re.match(
-        r"^(?:\s*(?:[.,(—–]|-(?![A-Za-z]))|\s+on\b|\s+and\s+)",
+        r"^(?:\s*(?:[.,;(—–]|-(?![A-Za-z]))|\s+on\b|\s+and\s+)",
         tail, re.IGNORECASE,
     ))
 
