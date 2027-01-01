@@ -3,7 +3,7 @@ llm:
     models:
       - ocgo1/deepseek-v4.1-flash
       - ocgo1/qwen3.8-flash
-      - ocgo1/mimo-v2.6-flash
+      - ocgo1/glm-5.3-flash
 providers:
   ocgo1:
     api_key_env: "OCGO_API_KEY"
