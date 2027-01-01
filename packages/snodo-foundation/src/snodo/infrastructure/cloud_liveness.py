@@ -822,7 +822,7 @@ def build_liveness_snapshot(
         display_name=Path(project_root).name if project_root else "",
         run_started_at=run_started_at, plans=plans, tasks=live_tasks,
         jobs=live_jobs, recons=recons,
-        calls=collect_calls(root, live_job_rows),
+        calls=collect_calls(root, live_job_rows, task_rows=live_task_rows),
         task_status_counts=task_counts, job_status_counts=job_counts,
         last_event=last_event, last_activity_at=last_activity_at,
         snapshot_at=_now_iso(),

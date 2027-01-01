@@ -19,7 +19,9 @@ from typing import Optional
 from litellm import CustomLogger
 
 from snodo.infrastructure import telemetry
-from snodo.infrastructure.inflight_calls import begin_call, end_call, job_dir_for
+from snodo.infrastructure.inflight_calls import (
+    begin_call, end_call, job_dir_for, task_dir_for,
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -76,9 +78,14 @@ def _merged_metadata(kwargs) -> dict:
 
 def _inflight_job_dir(meta) -> object:
     job_id = os.environ.get("SNODO_JOB_ID") or meta.get("job_id")
-    if not isinstance(job_id, str) or not job_id or job_id == "unknown":
-        return None
-    return job_dir_for(job_id)
+    if isinstance(job_id, str) and job_id and job_id != "unknown":
+        job_dir = job_dir_for(job_id)
+        if job_dir is not None:
+            return job_dir
+    task_id = meta.get("task_id")
+    if isinstance(task_id, str) and task_id and task_id != "unknown":
+        return task_dir_for(task_id)
+    return None
 
 
 def with_inflight_call(completion, kwargs):

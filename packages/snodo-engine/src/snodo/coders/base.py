@@ -257,39 +257,55 @@ class InPlaceCoderAdapter(Coder, ABC):
     def _inflight_call(self, spec: TaskSpec):
         """Context manager that records this run in the job's in-flight store.
 
-        Observational only: any failure to resolve the store degrades to a
-        no-op, and tracking is skipped when the job folder sits under the
-        workspace's .snodo/ so ADR 027's snapshot never sees engine bookkeeping.
+        A foreground run has no job folder; its coder call is kept with the
+        ticket's existing task state instead. Observational only: any failure
+        to resolve the store degrades to a no-op, and tracking is skipped when
+        a job folder sits under the workspace's .snodo/ so ADR 027's snapshot
+        never sees engine bookkeeping.
         """
         from contextlib import nullcontext
-        from snodo.infrastructure.inflight_calls import job_dir_for, track_call
+        from snodo.infrastructure.inflight_calls import (
+            job_dir_for,
+            task_dir_for,
+            track_call,
+        )
 
         job_id = ""
         try:
             job_id = self._job_id_for(spec)
-            if not job_id:
-                return nullcontext()
-            job_dir = job_dir_for(job_id)
-            if job_dir is None:
-                _logger.debug(
-                    "In-flight coder call not recorded for job %s: job folder not found",
-                    job_id,
-                )
-                return nullcontext()
-            snodo_dir = (self._workspace / ".snodo").resolve()
-            resolved = job_dir.resolve()
-            if resolved == snodo_dir or snodo_dir in resolved.parents:
-                _logger.debug(
-                    "In-flight coder call not recorded for job %s: "
-                    "job folder lies inside workspace .snodo",
-                    job_id,
-                )
-                return nullcontext()
+            task_ref = self._context_value(spec, "task_id")
+            target_dir = None
+            if job_id:
+                job_dir = job_dir_for(job_id)
+                if job_dir is None:
+                    _logger.debug(
+                        "In-flight coder call not recorded for job %s: job folder not found",
+                        job_id,
+                    )
+                else:
+                    snodo_dir = (self._workspace / ".snodo").resolve()
+                    resolved = job_dir.resolve()
+                    if resolved == snodo_dir or snodo_dir in resolved.parents:
+                        _logger.debug(
+                            "In-flight coder call not recorded for job %s: "
+                            "job folder lies inside workspace .snodo",
+                            job_id,
+                        )
+                        return nullcontext()
+                    target_dir = job_dir
+            if target_dir is None:
+                task_dir = task_dir_for(task_ref)
+                if task_dir is None:
+                    return nullcontext()
+                ignored = getattr(self, "_inflight_bookkeeping_dirs", None)
+                if isinstance(ignored, set):
+                    ignored.add(os.path.abspath(os.fspath(task_dir)))
+                target_dir = task_dir
             return track_call(
-                job_dir,
+                target_dir,
                 "coder",
                 getattr(self, "model", "") or "",
-                self._context_value(spec, "task_id"),
+                task_ref,
             )
         except Exception as exc:
             if job_id:
@@ -310,6 +326,7 @@ class InPlaceCoderAdapter(Coder, ABC):
         coder.
         """
         self.last_commit_reason = None
+        self._inflight_bookkeeping_dirs = set()
         before = self._snapshot_snodo()
         # Record HEAD before dispatch so we can diff against it afterwards.
         # This distinguishes "coder committed its work" from "coder did nothing"
@@ -689,11 +706,27 @@ class InPlaceCoderAdapter(Coder, ABC):
                     snap[rel] = ("unreadable",)
         return snap
 
+    def _is_inflight_bookkeeping(self, rel: str, dirs) -> bool:
+        """Whether *rel* is the engine's own in-flight file in *dirs*."""
+        if not dirs:
+            return False
+        try:
+            path = Path(os.path.abspath(os.path.join(os.fspath(self._workspace), rel)))
+        except Exception:
+            return False
+        name = path.name
+        if name not in ("inflight.json", ".inflight.json.lock"):
+            if not (name.startswith("inflight.json_") and name.endswith(".tmp")):
+                return False
+        return str(path.parent) in dirs
+
     def _changed_snodo_paths(self, before: Dict[str, object]) -> List[str]:
         """Return relative paths under .snodo/ that changed vs *before*."""
         after = self._snapshot_snodo()
+        ignored = getattr(self, "_inflight_bookkeeping_dirs", ())
         return [
             rel
             for rel in set(before) | set(after)
             if before.get(rel) != after.get(rel)
+            and not self._is_inflight_bookkeeping(rel, ignored)
         ]

@@ -22,6 +22,17 @@ def _running_job_id(row) -> str | None:
     return job_id
 
 
+def _running_ticket_id(row) -> str | None:
+    if not isinstance(row, dict) or row.get("status") not in ("running", "in_progress"):
+        return None
+    task_id = row.get("id")
+    if not isinstance(task_id, str) or not task_id:
+        return None
+    if "/" in task_id or "\\" in task_id or ".." in task_id:
+        return None
+    return task_id
+
+
 def _started_epoch(value) -> float:
     try:
         return datetime.fromisoformat(value).timestamp()
@@ -46,19 +57,20 @@ def _entry(call, known_task_ids):
     return entry, _started_epoch(started_at)
 
 
-def collect_calls(root, job_rows, now=None, known_task_ids=None) -> list[dict]:
-    """Return calls of running jobs, newest start first, deduplicated by id."""
+def collect_calls(
+    root, job_rows, now=None, known_task_ids=None, task_rows=None,
+) -> list[dict]:
+    """Return calls of running jobs and tickets, newest first, deduplicated."""
     try:
         jobs_root = Path(root) / ".snodo" / "jobs"
+        tasks_root = Path(root) / ".snodo" / "tasks"
         best: dict[str, tuple[tuple, dict]] = {}
-        for row in job_rows or ():
-            job_id = _running_job_id(row)
-            if job_id is None:
-                continue
+
+        def add_calls(store_dir, now):
             try:
-                calls = read_calls(jobs_root / job_id, now=now)
+                calls = read_calls(store_dir, now=now)
             except Exception:
-                continue
+                return
             for call in calls:
                 entry, epoch = _entry(call, known_task_ids)
                 if entry is None:
@@ -68,6 +80,31 @@ def collect_calls(root, job_rows, now=None, known_task_ids=None) -> list[dict]:
                 current = best.get(entry["id"])
                 if current is None or rank > current[0]:
                     best[entry["id"]] = (rank, entry)
+
+        for row in job_rows or ():
+            job_id = _running_job_id(row)
+            if job_id is None:
+                continue
+            add_calls(jobs_root / job_id, now)
+        try:
+            tasks_resolved = tasks_root.resolve()
+        except (OSError, ValueError):
+            tasks_resolved = None
+        if tasks_resolved is not None:
+            for row in task_rows or ():
+                task_id = _running_ticket_id(row)
+                if task_id is None:
+                    continue
+                task_dir = tasks_root / task_id
+                try:
+                    if (
+                        not task_dir.is_dir()
+                        or task_dir.resolve().parent != tasks_resolved
+                    ):
+                        continue
+                except (OSError, ValueError):
+                    continue
+                add_calls(task_dir, now)
         ordered = sorted(best.values(), key=lambda item: (-item[0][0], item[1]["id"]))
         return [entry for _, entry in ordered[:MAX_CALLS]]
     except Exception:
