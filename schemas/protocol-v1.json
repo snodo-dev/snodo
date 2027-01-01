@@ -815,6 +815,19 @@
     },
     "description": "Top-level protocol definition.",
     "properties": {
+      "decision_rules": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Project-relative path to the decision rules file, for example docs/decisions/adr_protocol_rules.yml. Its folder is the folder of the decision records. Unset preserves the previous behaviour.",
+        "title": "Decision Rules"
+      },
       "disagreement_policy": {
         "$ref": "#/$defs/DisagreementPolicy",
         "default": "unanimous",

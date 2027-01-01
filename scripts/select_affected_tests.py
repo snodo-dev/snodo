@@ -16,6 +16,9 @@ RUNTIME_READ_TESTS = {
     "packages/snodo-dispatch-core/": {
         "tests": ("tests/web/test_dispatch_core.py",),
     },
+    "docs/decisions/": {
+        "tests": ("tests/test_decision_rules_file.py",),
+    },
     "docs/": {
         "tests": (
             "tests/mcp/test_server.py",
