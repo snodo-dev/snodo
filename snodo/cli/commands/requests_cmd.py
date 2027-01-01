@@ -18,6 +18,8 @@ from typing import Any
 
 import typer
 
+from snodo.infrastructure.cloud_sync import push_pending_events
+
 NOTICE = "These are texts of agents; nothing has been run."
 
 # Token shapes and credential-bearing URL parts that must not be printed.
@@ -207,6 +209,11 @@ def _run_done(project_root: str, request_id: str, json_mode: bool) -> int:
             print(f"Error: {message}", file=sys.stderr)
             return 1
         audit_error = exc
+
+    try:
+        push_pending_events(project_root)
+    except Exception:  # noqa: BLE001, S110 — cloud sync must not affect the command
+        pass
 
     if recorder is not None and recorder.error is not None and audit_error is None:
         audit_error = recorder.error

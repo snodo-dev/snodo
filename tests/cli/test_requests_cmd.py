@@ -295,3 +295,28 @@ def test_outside_project_says_so(project_root, mgr, capsys):
     data = json.loads(capsys.readouterr().out)
     assert data["schema"] == "snodo.requests.v1"
     assert data["ok"] is False
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_done_starts_cloud_pass_without_changing_answer(
+    project_root, mgr, capsys, monkeypatch, fail,
+):
+    from unittest.mock import Mock
+
+    first, _ = _seed_two(mgr, project_root)
+    push = Mock(side_effect=RuntimeError("offline") if fail else None)
+    monkeypatch.setattr("snodo.cli.commands.requests_cmd.push_pending_events", push)
+    assert _run(project_root, mgr, done=first["id"]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == f"Ended request {first['id']}.\n"
+    assert captured.err == ""
+    push.assert_called_once_with(project_root)
+
+
+def test_done_refusal_does_not_start_cloud_pass(project_root, mgr, monkeypatch):
+    from unittest.mock import Mock
+
+    push = Mock()
+    monkeypatch.setattr("snodo.cli.commands.requests_cmd.push_pending_events", push)
+    assert _run(project_root, mgr, done="req_unknown") == 1
+    push.assert_not_called()
