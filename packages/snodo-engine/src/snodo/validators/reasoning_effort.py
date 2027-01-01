@@ -2,12 +2,18 @@
 
 from typing import Any, Optional
 
+from snodo.config import ConfigManager
+from snodo.infrastructure.reasoning_request import request_parameters
+
+
+_EFFORT_LEVELS = {"none", "low", "medium", "high", "max"}
+
 
 def resolve_reasoning_effort(validator: Any, global_value: Any) -> Optional[str]:
     """Prefer the validator override; otherwise use the global validator setting."""
     override = getattr(validator, "reasoning_effort", None)
-    return override if override in {"low", "medium", "high"} else (
-        global_value if global_value in {"low", "medium", "high"} else None
+    return override if override in _EFFORT_LEVELS else (
+        global_value if global_value in _EFFORT_LEVELS else None
     )
 
 
@@ -15,11 +21,6 @@ def provider_request_params(model: str, effort: Optional[str]) -> dict[str, str]
     """Return LiteLLM request parameters only for routes that support the field."""
     if effort is None:
         return {}
-    try:
-        from litellm.utils import get_supported_openai_params
-
-        if "reasoning_effort" in (get_supported_openai_params(model) or []):
-            return {"reasoning_effort": effort}
-    except Exception:  # noqa: S110 — unsupported routes intentionally omit the parameter
-        pass
-    return {}
+    # The completion is bound to this resolved name. Ask LiteLLM about that
+    # name rather than a provider alias that only exists in snodo's config.
+    return request_parameters(ConfigManager.resolve_litellm_model(model), effort)
