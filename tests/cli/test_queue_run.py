@@ -83,6 +83,114 @@ def test_non_blocking_keeps_failed_plan_and_runs_next(tmp_path, capsys):
     assert "stopped" not in output
 
 
+@pytest.mark.parametrize("position", ["end", "front"])
+def test_queue_run_picks_up_plan_added_while_first_runs(tmp_path, position):
+    store = QueueStore(tmp_path)
+    store.add("first")
+    store.add("second")
+    calls = []
+
+    def run(args):
+        calls.append(args.plan)
+        if args.plan == "first":
+            store.add("added")
+            if position == "front":
+                store.move("added", front=True)
+        return 0
+
+    assert _run_queue(
+        store, "default", tmp_path, run, SimpleNamespace,
+        ".snodo/protocol.yml", False, True, 1,
+    ) == 0
+    expected = ["first", "second", "added"] if position == "end" else ["first", "added", "second"]
+    assert calls == expected
+
+
+def test_queue_run_uses_order_changed_while_first_runs(tmp_path):
+    store = QueueStore(tmp_path)
+    for plan in ("first", "second", "third"):
+        store.add(plan)
+    calls = []
+
+    def run(args):
+        calls.append(args.plan)
+        if args.plan == "first":
+            store.move("third", front=True)
+        return 0
+
+    assert _run_queue(
+        store, "default", tmp_path, run, SimpleNamespace,
+        ".snodo/protocol.yml", False, True, 1,
+    ) == 0
+    assert calls == ["first", "third", "second"]
+
+
+def test_queue_run_skips_plan_removed_while_first_runs(tmp_path):
+    store = QueueStore(tmp_path)
+    for plan in ("first", "second", "third"):
+        store.add(plan)
+    calls = []
+
+    def run(args):
+        calls.append(args.plan)
+        if args.plan == "first":
+            store.remove("second")
+        return 0
+
+    assert _run_queue(
+        store, "default", tmp_path, run, SimpleNamespace,
+        ".snodo/protocol.yml", False, True, 1,
+    ) == 0
+    assert calls == ["first", "third"]
+
+
+@pytest.mark.parametrize("non_blocking", [False, True])
+def test_queue_run_does_not_retry_failed_plan_after_rereading(tmp_path, non_blocking):
+    store = QueueStore(tmp_path)
+    store.add("stuck")
+    store.add("later")
+    calls = []
+
+    def run(args):
+        calls.append(args.plan)
+        if args.plan == "stuck":
+            store.add("added")
+        return int(args.plan == "stuck")
+
+    assert _run_queue(
+        store, "default", tmp_path, run, SimpleNamespace,
+        ".snodo/protocol.yml", False, non_blocking, 1,
+    ) == 1
+    expected = ["stuck", "later", "added"] if non_blocking else ["stuck"]
+    assert calls == expected
+    remaining = ["stuck"] if non_blocking else ["stuck", "later", "added"]
+    assert store.list_queues()["default"] == remaining
+
+
+def test_parallel_queue_picks_up_plan_added_while_batch_runs(tmp_path):
+    store = QueueStore(tmp_path)
+    store.add("first")
+    store.add("second")
+    barrier = threading.Barrier(2)
+    calls = []
+
+    def run(args):
+        calls.append(args.plan)
+        if args.plan in {"first", "second"}:
+            barrier.wait(timeout=5)
+        if args.plan == "first":
+            store.add("third")
+        return 0
+
+    assert _run_queue(
+        store, "default", tmp_path, run, SimpleNamespace,
+        ".snodo/protocol.yml", False, True, 2,
+    ) == 0
+    assert sorted(calls) == ["first", "second", "third"]
+    assert calls[-1] == "third"
+    assert store.list_queues()["default"] == []
+
+
 def test_all_completed_nonzero_exit_reports_delivery_failure(tmp_path):
     plan_dir = tmp_path / ".snodo" / "plans" / "delayed"
     plan_dir.mkdir(parents=True)
@@ -238,6 +346,37 @@ def test_named_queues_run_in_parallel(tmp_path, monkeypatch):
     assert sorted(calls) == ["one", "two"]
 
 
+def test_named_queues_pick_up_plans_added_while_running(tmp_path, monkeypatch):
+    store = QueueStore(tmp_path)
+    store.create_queue("other")
+    store.add("one")
+    store.add("two", "other")
+    monkeypatch.setattr(
+        "snodo.cli.commands.queue_run_cmd.require_project_root", lambda: tmp_path,
+    )
+    monkeypatch.setattr(
+        "snodo.cli.commands.load_protocol",
+        lambda _: SimpleNamespace(queue=SimpleNamespace(non_blocking=False, parallel_runs=1)),
+    )
+    barrier = threading.Barrier(2)
+    calls = []
+
+    def run(args):
+        calls.append(args.plan)
+        if args.plan in {"one", "two"}:
+            barrier.wait(timeout=5)
+            if args.plan == "one":
+                store.add("default-added")
+            else:
+                store.add("other-added", "other")
+        return 0
+
+    monkeypatch.setattr("snodo.cli.commands.plan_run._run_plan", run)
+
+    assert _queue_run(queues="default,other") == 0
+    assert sorted(calls) == ["default-added", "one", "other-added", "two"]
+
+
 def test_plan_is_running_finds_running_job_of_plan(tmp_path):
     from snodo.cli.commands.queue_run_cmd import _plan_is_running
 
@@ -371,6 +510,36 @@ def _wire_queue_project(tmp_path, monkeypatch, root, protocol, plans=("work",)):
     )
     monkeypatch.setattr("snodo.cli.commands.load_protocol", lambda _: protocol)
     return store
+
+
+def test_queue_delivery_names_plans_added_during_run(tmp_path, monkeypatch):
+    root = _git_project(tmp_path)
+    protocol = _queue_protocol(delivery="push_branch")
+    store = _wire_queue_project(
+        tmp_path, monkeypatch, root, protocol, plans=("first", "second"),
+    )
+    calls = []
+
+    def run(args):
+        calls.append(args.plan)
+        if args.plan == "first":
+            store.add("third")
+        return 0
+
+    monkeypatch.setattr("snodo.cli.commands.plan_run._run_plan", run)
+    monkeypatch.setattr("snodo.project.get_project_id", lambda _root: ("project", ""))
+    monkeypatch.setattr("snodo.infrastructure.audit.get_audit_log", lambda **_kwargs: None)
+    delivered = {}
+
+    def deliver(_root, _branch, _queue, intent, _policy, _mode, _audit):
+        delivered["intent"] = intent
+        return 0
+
+    monkeypatch.setattr("snodo.cli.commands.run_merge._deliver_plan_integration", deliver)
+
+    assert _queue_run() == 0
+    assert calls == ["first", "second", "third"]
+    assert delivered["intent"] == "Plans: first, second, third"
 
 
 @pytest.mark.parametrize(

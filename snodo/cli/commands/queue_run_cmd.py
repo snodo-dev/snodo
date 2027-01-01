@@ -366,7 +366,7 @@ def _run_queue_locked(store, queue_name, project_root, run_plan, run_args, proto
 def _run_queue_body(store, queue_name, project_root, run_plan, run_args, protocol, mock,
                     non_blocking: bool, concurrency: int, protocol_config=None,
                     token_stats: bool = False, pinned_base: str | None = None) -> int:
-    """Run one locked queue, retaining skipped plans in their original positions."""
+    """Run one locked queue, following the queue's current order."""
     initial = store.list_queues().get(queue_name, [])
     queue_branch = None
     queue_meta = _queue_meta_path(project_root, queue_name)
@@ -417,15 +417,21 @@ def _run_queue_body(store, queue_name, project_root, run_plan, run_args, protoco
             return 1
     else:
         previous = None
-    pending = list(initial)
+    # Re-read the queue for every scheduling decision.  A plan that was
+    # attempted in this run must not be selected again: in particular, a
+    # failed plan remains queued in non-blocking mode.
+    attempted: set[str] = set()
+    run_plans: list[str] = []
     failed = False
-    while pending:
+    while True:
         current = store.list_queues().get(queue_name, [])
-        pending = [plan for plan in pending if plan in current]
+        pending = [plan for plan in current if plan not in attempted]
         if not pending:
             break
         if concurrency == 1:
-            plan = pending.pop(0)
+            plan = pending[0]
+            attempted.add(plan)
+            run_plans.append(plan)
             if _plan_is_running(project_root, plan):
                 print(f"Queue '{queue_name}' stopped: plan '{plan}' is already running.")
                 failed = True
@@ -451,7 +457,8 @@ def _run_queue_body(store, queue_name, project_root, run_plan, run_args, protoco
             continue
 
         batch = pending[:concurrency]
-        pending = pending[concurrency:]
+        attempted.update(batch)
+        run_plans.extend(batch)
         running = [plan for plan in batch if _plan_is_running(project_root, plan)]
         if running:
             for plan in running:
@@ -503,7 +510,7 @@ def _run_queue_body(store, queue_name, project_root, run_plan, run_args, protoco
                 delivered = False
         result = 0 if delivered else _deliver_plan_integration(
             str(project_root), queue_branch, queue_name,
-            "Plans: " + ", ".join(initial), policy, mode,
+            "Plans: " + ", ".join(run_plans), policy, mode,
             get_audit_log(project_id=project_id),
         )
         if result:
