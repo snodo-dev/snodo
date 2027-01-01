@@ -1,0 +1,18 @@
+{
+  "tasks": {
+    "1.1_the_decision": "completed",
+    "1.2_the_rules_of_all_records": "completed",
+    "1.3_calls_of_a_plan_in_the_terminal": "completed",
+    "3.3_coders_get_the_rules": {
+      "status": "pending",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "315a64b11d1b90c1"
+    }
+  },
+  "integration": {
+    "branch": "plan/agents-read-the-rules-of-decisions/integration",
+    "base_sha": "5d2209ee093419e9d5ace327e1e1e2786afa3688",
+    "base_branch": "main"
+  }
+}

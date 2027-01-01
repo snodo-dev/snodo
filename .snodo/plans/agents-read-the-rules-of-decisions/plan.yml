@@ -1,0 +1,47 @@
+intent: Checks and coders get all decisions of a project as short rules that live
+  in the decision records, so that no ticket misses a decision and the check takes
+  seconds.
+intent_ref: int_0e70c6
+name: agents-read-the-rules-of-decisions
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_the_decision
+  - 1.2_the_rules_of_all_records
+  - 1.3_calls_of_a_plan_in_the_terminal
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_rules_for_records_001_to_016
+  - 2.2_rules_for_records_018_to_033
+  - 2.3_rules_for_records_034_to_051
+  - 2.4_rules_for_records_052_to_068
+  - 2.5_rules_for_records_069_to_084
+  - 2.6_the_command_collects_the_rules
+  - 2.7_the_protocol_links_to_the_rules
+- depends_on:
+  - 2
+  id: 3
+  tasks:
+  - 3.1_the_rules_file_of_this_project
+  - 3.2_the_two_questions_of_the_check
+  - 3.3_coders_get_the_rules
+- depends_on:
+  - 3
+  id: 4
+  tasks:
+  - 4.1_link_the_protocol_to_the_rules
+  - 4.3_the_check_uses_the_rules
+  - 4.2_the_guide_tells_agents
+- depends_on:
+  - 4
+  id: 5
+  tasks:
+  - 5.1_draft_the_rules_with_a_model
+- depends_on:
+  - 5
+  id: 6
+  tasks:
+  - 6.1_changelog
