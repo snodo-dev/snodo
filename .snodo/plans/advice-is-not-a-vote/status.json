@@ -7,11 +7,12 @@
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "b9736ee6db39333b"
-    }
+    },
+    "3.1_the_changelog": "completed"
   },
   "integration": {
     "branch": "plan/advice-is-not-a-vote/integration",
-    "base_sha": "d4000fc08fb1d016f11053c5c478ef6090b09d72",
+    "base_sha": "6093595ef1d460640240f502b503886aeaec5928",
     "base_branch": "main"
   }
 }
