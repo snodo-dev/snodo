@@ -13,3 +13,7 @@ status: Accepted
 - **Evidence**: Audit log entry 54 (2025-05-27, Task 7.10), commit `f7f10a27`; `loop.py:342-374,470-502`, `run_cmd.py:542-585`.
 
 ---
+
+## Rules
+
+- A split without a blocker escalates: structured payload, a human decides, the run resumes. The engine never decides an escalation itself.

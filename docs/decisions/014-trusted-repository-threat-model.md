@@ -75,3 +75,8 @@ case.
   end-to-end and cannot honestly claim.
 - Silently proceed without a consent gate: rejected — the trust boundary must
   be explicit, not implicit.
+
+## Rules
+
+- snodo init is the consent step: the repository and its scripts are trusted from then on. Consent is asked, defaults to No, and is never answered in advance.
+- The agent is semi-trusted: tool arguments, paths and text from outside are validated. Never claim isolation or support for untrusted repositories.

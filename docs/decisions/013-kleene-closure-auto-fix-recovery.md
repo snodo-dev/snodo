@@ -63,3 +63,8 @@ Semantics:
 - New audit event types; existing log readers must tolerate them.
 - Live experiments can measure closure depth, fix-attempt counts, and
   resolution vs escalation rates directly from the audit log.
+
+## Rules
+
+- Recovery starts only from a post-execute result. It is a new subtask with its own full checks and its own token, within the depth and attempt limits.
+- A pre-execute failure or a non-overridable blocker halts at once and is never auto-fixed. Every spawn and end of recovery is audited.

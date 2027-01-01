@@ -54,3 +54,8 @@ first use — not at `snodo init` — so existing installs keep working.
   `worktree_path` during task execution, fragmenting the store across worktrees.
 - Reusing `checkpoints.db`: rejected — that schema belongs to LangGraph's
   SqliteSaver.
+
+## Rules
+
+- A token is consumed once per dispatch, by an atomic insert in the shared SQLite store. Checking it does not consume it.
+- If the token store or secret cannot be used, the run halts. There is no skip option.

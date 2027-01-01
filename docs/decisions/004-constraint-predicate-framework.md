@@ -13,3 +13,7 @@ status: Accepted
 - **Evidence**: Audit log entry 53 (2025-05-27, Task 7.8), commit `b66fa59a`; `predicates/registry.py:15-52`, `predicates/__init__.py:8-9`.
 
 ---
+
+## Rules
+
+- A constraint is a registered predicate named in the protocol with parameters. No expression strings, no constraint hard-coded in the engine.

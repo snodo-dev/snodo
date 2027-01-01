@@ -34,3 +34,7 @@ never produces a blocker: its blocker is lowered to an advisory warning.
 Shipped templates now set `severity_cap: "blocker"` on their `quality` check so
 failed tests go back to the coder. Protocols created from older templates do
 not have that line and keep the immediate-stop behavior until it is added.
+
+## Rules
+
+- severity_cap warn makes a validator advisory. severity_cap blocker lets a post-execute blocker go to recovery. No cap means a post-execute blocker ends the task at once.
