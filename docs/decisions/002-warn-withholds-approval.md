@@ -20,7 +20,12 @@ This amends ADR 002 for unanimous policy: a warning lowered from a blocker by a 
 
 The policy taxonomy remains unchanged for genuine warnings. Unanimous and majority may converge when protocols declare `severity_cap: warn`; this bounded convergence is intended, not a general collapse of the taxonomy. The separately maintained `@snodo/guard` policy implementation and generated fixtures are outside this change’s permitted scope and require a follow-up to prevent semantic drift.
 
+## Amendment (2027-01-01)
+
+This amends ADR 002 for `coverage_accountability`: its findings are advisory information and do not take part in a policy vote, so they neither approve nor withhold approval and do not start recovery or stop a ticket by themselves. They remain in results, run output, task records, and audit logs; when the voting checks pass, the decision is `PROCEED_WITH_LOG`, while genuine warnings from declared checks, blockers, and failed checks retain their existing behavior.
+
 ## Rules
 
-- Only pass counts towards the policy threshold; a genuine warn withholds approval. A blocker always overrides the policy.
+- Among results that vote, only pass counts towards the policy threshold; a genuine warn from a declared check withholds approval. A blocker always overrides the policy.
+- `coverage_accountability` findings are non-voting advice: they remain visible, make an otherwise passing vote `PROCEED_WITH_LOG`, and never supply a recovery or halt reason. If they are the only results, the existing no-results vote applies and they are not an approval.
 - A warn that a severity cap lowered from blocker is advisory and does not withhold approval.

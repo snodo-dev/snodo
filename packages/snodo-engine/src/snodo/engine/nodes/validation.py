@@ -73,6 +73,7 @@ class ValidationNodeMixin:
                 "warn_count": decision.warn_count,
                 "blocker_count": decision.blocker_count,
                 "total_count": decision.total_count,
+                "advisory_count": getattr(decision, "advisory_count", 0),
                 "justification": decision.justification,
             },
         }
@@ -1015,6 +1016,7 @@ class ValidationNodeMixin:
             "validators_invoked": [v.validator_id for v in post_validators],
             "results": _build_audit_results(post_validators, results, getattr(getattr(self, "_validator_runner", None), "last_cap_originals", None)),
             "outcome": post_outcome,
+            "policy_decision": str(decision.action.value) if decision else None,
             "usage": cloud_usage.validator_phase_usage(
                 getattr(self, "_project_root", ""),
                 getattr(self, "_job_id", ""),
