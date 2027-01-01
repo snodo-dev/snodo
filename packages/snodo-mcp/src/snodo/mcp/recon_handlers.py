@@ -43,7 +43,9 @@ class ReconToolHandler:
         from snodo.infrastructure.config import ReconConfig
         recon_models = ReconConfig.model_validate(recon_cfg).model_names()
         recon_default_n = recon_cfg.get("num_agents", 1)
-        from snodo.recon_settings import resolve_recon_settings
+        from snodo.recon_settings import (
+            optional_reasoning_effort_kwargs, resolve_recon_settings,
+        )
         settings = resolve_recon_settings(config)
         max_tool_turns = settings["max_tool_turns"]
         max_tokens = settings["max_tokens"]
@@ -74,11 +76,15 @@ class ReconToolHandler:
 
         mgr = ReconManager(self.project_root)
         try:
-            recon_id = mgr.submit(
-                query, paths, agents,
-                max_tool_turns=max_tool_turns, max_tokens=max_tokens,
-                deadline_seconds=deadline_seconds,
-            )
+            submit_kwargs = {
+                "max_tool_turns": max_tool_turns,
+                "max_tokens": max_tokens,
+                "deadline_seconds": deadline_seconds,
+            }
+            submit_kwargs.update(optional_reasoning_effort_kwargs(
+                mgr.submit, settings.get("reasoning_effort"),
+            ))
+            recon_id = mgr.submit(query, paths, agents, **submit_kwargs)
         except ReconError as e:
             raise MCPError(str(e)) from e
 

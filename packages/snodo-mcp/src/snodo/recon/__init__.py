@@ -21,7 +21,9 @@ from typing import Optional
 
 from pydantic import BaseModel
 from snodo.coders.tool_result_text import model_tool_result_text
+from snodo.infrastructure.reasoning_request import request_parameters
 from snodo.recon.announcement import is_answer_announcement
+from snodo.recon_settings import call_with_reasoning_effort, recon_call_kwargs, recon_run_kwargs
 
 RECON_DEFAULT_MAX_TOOL_TURNS = 40
 RECON_DEFAULT_MAX_TOKENS = 16000
@@ -454,6 +456,7 @@ def call_agent_chain(
     max_turns: int = RECON_DEFAULT_MAX_TOOL_TURNS,
     max_tokens: int = RECON_DEFAULT_MAX_TOKENS,
     observer=None,
+    reasoning_effort: Optional[str] = None,
 ) -> ReconResult:
     """Ask *models* in order and return the first answer.
 
@@ -475,14 +478,14 @@ def call_agent_chain(
         )
 
         call_args = (project_root, model, query, paths, agent_label, max_turns, max_tokens)
-        result = call_agent(*call_args, **({"observer": observer} if observer is not None else {}))
+        result = call_with_reasoning_effort(call_agent, reasoning_effort, *call_args, observer=observer)
         if result.error and is_transient_provider_error(result.error):
             attempts.append(ReconAttempt(model=model, error=result.error))
             usage.extend(result.usage)
             delay = provider_retry_delay(result.error)
             _notify_recon_observer(observer, model, agent_label, "failover", {"model": model, "retry": True})
             time.sleep(delay if delay is not None else 1.0)
-            result = call_agent(*call_args, **({"observer": observer} if observer is not None else {}))
+            result = call_with_reasoning_effort(call_agent, reasoning_effort, *call_args, observer=observer)
         if not result.error and result.result.strip():
             result.attempts = attempts + [ReconAttempt(model=model)]
             result.usage = usage + result.usage
@@ -520,6 +523,7 @@ def call_agent(
     max_turns: int = RECON_DEFAULT_MAX_TOOL_TURNS,
     max_tokens: int = RECON_DEFAULT_MAX_TOKENS,
     observer=None,
+    reasoning_effort: Optional[str] = None,
 ) -> ReconResult:
     """Run a single recon agent: LLM with read-only tools, returning raw text.
 
@@ -613,6 +617,7 @@ def call_agent(
             "messages": messages,
             "max_tokens": max_tokens,
         }
+        kwargs.update(request_parameters(model_param, reasoning_effort))
         if api_key:
             kwargs["api_key"] = api_key
         if with_read_tools:
@@ -1021,10 +1026,11 @@ class ReconManager:
     def _run_recon(self, recon_id: str, query: str, paths: list[str],
                    agents: list, max_tool_turns: int = RECON_DEFAULT_MAX_TOOL_TURNS,
                    max_tokens: int = RECON_DEFAULT_MAX_TOKENS,
-                   deadline_seconds: int = RECON_DEFAULT_DEADLINE_SECONDS) -> None:
+                   deadline_seconds: int = RECON_DEFAULT_DEADLINE_SECONDS,
+                   reasoning_effort: Optional[str] = None) -> None:
         """Background entry point — fans out agents, writes results, updates state."""
         try:
-            self._run_recon_impl(recon_id, query, paths, agents, max_tool_turns, max_tokens, deadline_seconds)
+            call_with_reasoning_effort(self._run_recon_impl, reasoning_effort, recon_id, query, paths, agents, max_tool_turns, max_tokens, deadline_seconds)
         except Exception as e:
             _logger.debug("Recon background task error for %s: %s", recon_id, e)
             try:
@@ -1097,7 +1103,8 @@ class ReconManager:
     def _run_recon_impl(self, recon_id: str, query: str, paths: list[str],
                         agents: list, max_tool_turns: int = RECON_DEFAULT_MAX_TOOL_TURNS,
                         max_tokens: int = RECON_DEFAULT_MAX_TOKENS,
-                        deadline_seconds: int = RECON_DEFAULT_DEADLINE_SECONDS) -> None:
+                        deadline_seconds: int = RECON_DEFAULT_DEADLINE_SECONDS,
+                        reasoning_effort: Optional[str] = None) -> None:
         recon_dir = self.recons_dir / recon_id
 
         lanes = normalize_recon_agents(agents)
@@ -1118,10 +1125,8 @@ class ReconManager:
             for lane_position, (agent_label, models) in enumerate(resolved_lanes):
                 def observe(event, lane=lane_position):
                     event_log.append(lane, event.agent, event.model, event.kind, event.detail)
-                import inspect
                 chain_args = (self.project_root, models, query, paths, agent_label, max_tool_turns, max_tokens)
-                parameters = inspect.signature(call_agent_chain).parameters
-                chain_kwargs = {"observer": observe} if "observer" in parameters else {}
+                chain_kwargs = recon_call_kwargs(call_agent_chain, reasoning_effort, observe)
                 future = executor.submit(call_agent_chain, *chain_args, **chain_kwargs)
                 futures[future] = (lane_position, agent_label)
 
@@ -1176,7 +1181,8 @@ class ReconManager:
                agents: Optional[list] = None,
                max_tool_turns: int = RECON_DEFAULT_MAX_TOOL_TURNS,
                max_tokens: int = RECON_DEFAULT_MAX_TOKENS,
-               deadline_seconds: int = RECON_DEFAULT_DEADLINE_SECONDS) -> str:
+               deadline_seconds: int = RECON_DEFAULT_DEADLINE_SECONDS,
+               reasoning_effort: Optional[str] = None) -> str:
         """Submit a recon query — returns immediately with a recon_id.
 
         Args:
@@ -1225,8 +1231,7 @@ class ReconManager:
         thread = Thread(
             target=self._run_recon,
             args=(recon_id, query, paths, lanes),
-            kwargs={"max_tool_turns": max_tool_turns, "max_tokens": max_tokens,
-                    "deadline_seconds": deadline_seconds},
+            kwargs=recon_run_kwargs(self._run_recon, reasoning_effort, max_tool_turns, max_tokens, deadline_seconds),
             daemon=True,
         )
         thread.start()

@@ -57,7 +57,9 @@ def analyze_adr_proposals(
             resolve_agent_model,
             resolve_recon_agents,
         )
-        from snodo.recon_settings import resolve_recon_settings
+        from snodo.recon_settings import (
+            optional_reasoning_effort_kwargs, resolve_recon_settings,
+        )
 
         config = ConfigManager().load()
         recon_config = config.get("llm", {}).get("recon", {})
@@ -66,10 +68,14 @@ def analyze_adr_proposals(
         model = resolve_agent_model(lanes[0][0] if lanes and lanes[0] else "default")
         settings = resolve_recon_settings(config)
         caller = call or call_agent_chain
+        call_kwargs = optional_reasoning_effort_kwargs(
+            caller, settings.get("reasoning_effort"),
+        )
         executor = ThreadPoolExecutor(max_workers=1)
         future = executor.submit(
             caller, str(root), [model], _prompt(_existing_titles(root)), ["./"],
             "intake-adr-analysis", settings["max_tool_turns"], settings.get("max_tokens", 16000),
+            **call_kwargs,
         )
         try:
             result = future.result(timeout=settings.get("deadline_seconds", RECON_DEFAULT_DEADLINE_SECONDS))

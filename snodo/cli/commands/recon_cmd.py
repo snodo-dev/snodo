@@ -98,7 +98,9 @@ def recon_command(args) -> int:
     from snodo.config import ConfigManager
     config = ConfigManager().load()
     recon_cfg = config.get("llm", {}).get("recon", {})
-    from snodo.recon_settings import resolve_recon_settings
+    from snodo.recon_settings import (
+        optional_reasoning_effort_kwargs, resolve_recon_settings,
+    )
     try:
         settings = resolve_recon_settings(config)
     except ValueError as exc:
@@ -159,11 +161,15 @@ def recon_command(args) -> int:
             )
 
     mgr = ReconManager(project_root)
-    recon_id = mgr.submit(
-        query, paths, lanes,
-        max_tool_turns=max_tool_turns, max_tokens=max_tokens,
-        deadline_seconds=deadline_seconds,
-    )
+    submit_kwargs = {
+        "max_tool_turns": max_tool_turns,
+        "max_tokens": max_tokens,
+        "deadline_seconds": deadline_seconds,
+    }
+    submit_kwargs.update(optional_reasoning_effort_kwargs(
+        mgr.submit, settings.get("reasoning_effort"),
+    ))
+    recon_id = mgr.submit(query, paths, lanes, **submit_kwargs)
     record_recon_shadow(project_root, recon_id, selection_metadata)
     choice = selection_metadata.get("choice")
     if selection_metadata.get("selection"):

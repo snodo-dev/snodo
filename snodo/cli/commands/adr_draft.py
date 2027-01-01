@@ -260,7 +260,13 @@ def _parse_edit(raw: Any) -> list[str]:
 
 def _recon_call(*args, **kwargs):
     from snodo.recon import call_agent_chain
+    from snodo.recon_settings import optional_reasoning_effort_kwargs
 
+    reasoning_effort = kwargs.pop("reasoning_effort", None)
+    if reasoning_effort is not None:
+        kwargs.update(optional_reasoning_effort_kwargs(
+            call_agent_chain, reasoning_effort,
+        ))
     return call_agent_chain(*args, **kwargs)
 
 
@@ -287,7 +293,11 @@ def _call_one(
     caller: Callable[..., Any],
 ) -> list[str]:
     from snodo.recon import RECON_DEFAULT_DEADLINE_SECONDS
+    from snodo.recon_settings import optional_reasoning_effort_kwargs
 
+    call_kwargs = optional_reasoning_effort_kwargs(
+        caller, settings.get("reasoning_effort"),
+    )
     executor = ThreadPoolExecutor(max_workers=1)
     future = executor.submit(
         caller,
@@ -298,6 +308,7 @@ def _call_one(
         "adr-rules-draft",
         settings["max_tool_turns"],
         settings.get("max_tokens", 16000),
+        **call_kwargs,
     )
     deadline = settings.get("deadline_seconds", RECON_DEFAULT_DEADLINE_SECONDS)
     try:
