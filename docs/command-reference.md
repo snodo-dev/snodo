@@ -283,7 +283,7 @@ default; `--yes`, `--no-input`, and non-interactive init keep that default.
 | `snodo review` | `--base`, `--head`, `--pr`, repeatable `--model`, `--output`/`--json` |
 | `snodo survey` | `--json`, `--agent` |
 | `snodo intake` | `--validator`, `--json`, `--accept-all`, `--reject-all`, `--no-input`, `--generate-adr` |
-| `snodo adr rules` | `--check` |
+| `snodo adr rules` | `--check`, `--draft`, `--accept-all` |
 | `snodo adr link` | `--yes`/`-y` |
 | `snodo authorize` | `[task_id]`, `--yes`/`-y`, `--reject-all` |
 
@@ -302,8 +302,25 @@ way. The file is replaced in one step so a reader never sees a partial file.
 With `--check`, the command writes nothing: it exits with status 0 when the
 file is up to date and no record is missing its section, and with status 1
 otherwise, naming what to run or what to add. When there is no decisions
-folder, `snodo adr rules` says how to start one and exits with status 0. Neither
-form uses a model or the network.
+folder, `snodo adr rules` says how to start one and exits with status 0. The
+collect and check forms use no model or the network.
+
+With `--draft`, `snodo adr rules` asks the first configured recon model for one
+to three short rules for each record in force that has no `## Rules` section.
+Before the first call it says how many records go to which model. The model
+gets the record, the titles, states and existing rules of every other record,
+and the records that name this one, and is told that a rule says what holds
+today. For each record the person sees its title and the suggested rules and
+answers accept, edit, skip or stop. Accepted rules are appended as the last
+section of the record, `## Rules`; the rest of the record stays byte for byte
+and the file is saved as soon as the rules are accepted. Skip and stop write
+nothing for that record; a later start continues with the records that still
+have no Rules section. A failed call, or an answer that is not a list of rules,
+is named for that record and does not stop the others. At the end the rules
+file is made as without `--draft` and the next step `snodo adr link` is named.
+`--accept-all` accepts every drafted rule without asking, for scripts; without
+a terminal and without `--accept-all`, nothing is written. No MCP tool gets
+this command.
 
 `snodo adr link` links the protocol to the collected rules file instead of
 copying decision rules into validator criteria. It first collects the rules as

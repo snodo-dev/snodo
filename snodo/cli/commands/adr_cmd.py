@@ -6,8 +6,11 @@ FILE: snodo/cli/commands/adr_cmd.py
 folder and writes the rules of every record in force into
 ``adr_protocol_rules.yml`` in that folder.  ``snodo adr rules --check`` writes
 nothing and exits non-zero when the file is out of date or a record in force
-has no Rules section.  Neither form uses a model or a network call, and the
-file is replaced atomically so a reader never sees half of it.
+has no Rules section.  ``snodo adr rules --draft`` asks a model for suggested
+rules for records without a Rules section and writes only what a person
+accepts (see ``adr_draft.py``).  The collect and check forms use no model or
+network call, and the file is replaced atomically so a reader never sees half
+of it.
 """
 
 from __future__ import annotations
@@ -50,8 +53,34 @@ def rules(
         "--check",
         help="Report whether adr_protocol_rules.yml is up to date without writing",
     ),
+    draft: bool = typer.Option(
+        False,
+        "--draft",
+        help="Ask a model to suggest rules for records with no Rules section",
+    ),
+    accept_all: bool = typer.Option(
+        False,
+        "--accept-all",
+        help="Accept every drafted rule without asking (for scripts)",
+    ),
 ):
     """Write adr_protocol_rules.yml from the decision records, or check it."""
+    if check and draft:
+        print(
+            "Error: --check and --draft cannot be used together.",
+            file=sys.stderr,
+        )
+        raise typer.Exit(code=2)
+    if accept_all and not draft:
+        print("Error: --accept-all is used only with --draft.", file=sys.stderr)
+        raise typer.Exit(code=2)
+    if draft:
+        from snodo.cli.commands.adr_draft import adr_draft_command
+
+        code = adr_draft_command(accept_all=accept_all)
+        if code:
+            raise typer.Exit(code=code)
+        return
     code = adr_rules_command(check=check)
     if code:
         raise typer.Exit(code=code)
@@ -161,7 +190,9 @@ def _decision_rules_module():
     return module
 
 
-def adr_rules_command(check: bool = False) -> int:
+def adr_rules_command(
+    check: bool = False, project_root: Path | None = None
+) -> int:
     """Collect decision-record rules into adr_protocol_rules.yml, or check it."""
     from snodo.survey.analyzer import _detect_decision_paths
 
@@ -169,7 +200,10 @@ def adr_rules_command(check: bool = False) -> int:
     collect_rules = decision_rules.collect_rules
     render_yaml = decision_rules.render_yaml
 
-    project_root = _find_project_root()
+    if project_root is None:
+        project_root = _find_project_root()
+    else:
+        project_root = Path(project_root).resolve()
     decision_paths = _detect_decision_paths(project_root)
     if not decision_paths:
         print(
