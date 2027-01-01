@@ -35,6 +35,7 @@ from snodo.review import report as _report_module
 from snodo.review import run_record as _run_record
 
 EXIT_OK = 0
+EXIT_FINDINGS = 2
 EXIT_NO_REVIEW = 4
 SCHEMA = _report_module.SCHEMA
 logger = logging.getLogger(__name__)
@@ -990,7 +991,8 @@ def review_command(
             print(json.dumps(data, indent=2, sort_keys=True))
         else:
             print(str(markdown), end="" if str(markdown).endswith("\n") else "\n")
-        return EXIT_OK
+        # Let scripts tell a clean change from one with findings.
+        return EXIT_FINDINGS if data.get("finding_count", finding_count) else EXIT_OK
     except KeyboardInterrupt:
         record.finish(
             result=result, findings=finding_count, failed=True, agreement=agreement,

@@ -36,7 +36,7 @@ ModelRecord = TypedDict("ModelRecord", {
 })
 ReviewRecord = TypedDict("ReviewRecord", {
     "id": str, "project": str, "base": NotRequired[str], "head": NotRequired[str],
-    "pull_request": NotRequired[int | str], "models": list[ModelRecord],
+    "pull_request": NotRequired[int | str], "title": NotRequired[str], "models": list[ModelRecord],
     "pid": int | None, "started_at": str, "ended_at": NotRequired[str],
     "ci": bool, "status": str, "findings": NotRequired[int],
 })
@@ -174,6 +174,7 @@ def _coerce_record(raw: Mapping[str, Any]) -> ReviewRecord | None:
     extras = {
         "base": _short_commit(raw.get("base")), "head": _short_commit(raw.get("head")),
         "pull_request": _normalize_pull_request(raw.get("pull_request")),
+        "title": _clean(raw.get("title")) or None,
     }
     record.update({key: value for key, value in extras.items() if value is not None})
     ended = raw.get("ended_at")
@@ -212,12 +213,14 @@ def _valid_id(review_id: Any) -> bool:
     return isinstance(review_id, str) and review_id.startswith(REVIEW_ID_PREFIX)
 def start_review_run(project_root: str | Path | None = None, *, base: str | None = None, head: str | None = None, pull_request: int | str | None = None, models: Iterable[Any] | None = None, now: datetime | float | str | None = None, pid: int | None = None, ci: bool | None = None, change: Any = None, review_id: str | None = None) -> ReviewRecord:
     """Write a running review record and return it; never raise to the caller."""
+    title = None
     try:
         if change is not None:
             get = change.get if isinstance(change, Mapping) else (lambda name: getattr(change, name, None))
             base = base if base is not None else get("base") or get("base_commit")
             head = head if head is not None else get("head") or get("head_commit")
             pull_request = pull_request if pull_request is not None else get("pull_request") or get("number")
+            title = get("title")
         directory = reviews_dir()
         if not _valid_id(review_id):
             review_id = _new_id(directory)
@@ -235,6 +238,7 @@ def start_review_run(project_root: str | Path | None = None, *, base: str | None
         extras = {
             "base": _short_commit(base), "head": _short_commit(head),
             "pull_request": _normalize_pull_request(pull_request),
+            "title": _clean(title) or None,
         }
         record.update({key: value for key, value in extras.items() if value is not None})
         try:
