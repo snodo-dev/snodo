@@ -5,8 +5,10 @@ All models are immutable and include validation logic.
 """
 
 from enum import Enum
+import posixpath
 import re
 import unicodedata
+from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any, Dict, List, Literal, Optional, Set, Union
 from pydantic import BaseModel, Field, field_validator, field_serializer, model_validator, ConfigDict
 
@@ -622,6 +624,15 @@ class Protocol(BaseModel):
     model_selection: Optional[ModelSelectionConfig] = Field(
         default=None, description="Optional model selection configuration (currently accepted but unused)"
     )
+    decision_rules: Optional[str] = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description=(
+            "Project-relative path to the decision rules file, for example "
+            "docs/decisions/adr_protocol_rules.yml. Its folder is the folder "
+            "of the decision records. Unset preserves the previous behaviour."
+        ),
+    )
     metadata: Dict[str, Any] = Field(default_factory=dict, description="Additional metadata")
     exclusive_tools: Set[str] = Field(
         default_factory=lambda: set(DEFAULT_EXCLUSIVE_TOOLS),
@@ -689,6 +700,26 @@ class Protocol(BaseModel):
         if not v or not v.strip():
             raise ValueError("initial_mode cannot be empty")
         return v
+
+    @field_validator('decision_rules')
+    @classmethod
+    def validate_decision_rules(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        message = (
+            "decision_rules must be a relative path inside the project "
+            "ending with .yml or .yaml"
+        )
+        if not value.strip():
+            raise ValueError(f"{message}; it cannot be empty")
+        if PurePosixPath(value).is_absolute() or PureWindowsPath(value).is_absolute():
+            raise ValueError(f"{message}; it cannot be absolute")
+        if not value.endswith((".yml", ".yaml")):
+            raise ValueError(f"{message}; got '{value}'")
+        normalized = posixpath.normpath(value.replace("\\", "/"))
+        if normalized == ".." or normalized.startswith("../") or normalized.startswith("/"):
+            raise ValueError(f"{message}; it cannot leave the project")
+        return value
 
     @field_validator('protected_paths')
     @classmethod
