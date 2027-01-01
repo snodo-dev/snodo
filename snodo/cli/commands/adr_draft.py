@@ -1,8 +1,8 @@
-"""Draft decision-record rules with a model, one record at a time.
+"""Draft decision-record rules with bounded concurrent model calls.
 
 FILE: snodo/cli/commands/adr_draft.py
 
-``snodo adr rules --draft`` asks the first configured recon model for one to
+``snodo adr rules --draft`` asks the selected or first configured recon model for one to
 three short rules for each record in force that has no ``## Rules`` section.
 The model sees the record, the titles, states and existing rules of every
 other record, and the records that name this one.  A rule says what holds
@@ -27,10 +27,13 @@ audit event type is added.
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import re
 import sys
-from concurrent.futures import ThreadPoolExecutor, TimeoutError
-from dataclasses import dataclass
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, TimeoutError, wait
+from dataclasses import dataclass, replace
+from threading import BoundedSemaphore, Event
 from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
 
@@ -343,7 +346,17 @@ def _with_rules_section(text: str, rules: Sequence[str]) -> str:
 
 def _write_rules(record: _Record, rules: Sequence[str]) -> None:
     updated = _with_rules_section(record.text, rules)
-    record.path.write_bytes(updated.encode("utf-8"))
+    fd, name = tempfile.mkstemp(prefix=".adr-draft.", dir=record.path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            os.fchmod(stream.fileno(), record.path.stat().st_mode & 0o7777)
+            stream.write(updated.encode("utf-8"))
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(name, record.path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
 
 
 _CHOICES = {
@@ -388,6 +401,7 @@ def adr_draft_command(
     accept_all: Optional[bool] = None,
     call: Optional[Callable[..., Any]] = None,
     project_root: Optional[Path] = None,
+    model: Optional[str] = None,
 ) -> int:
     """Draft rules with a model, ask per record, then collect the rules file."""
     if isinstance(args, bool):
@@ -423,6 +437,7 @@ def adr_draft_command(
     targets = [record for record in records if record.source in missing]
 
     if not targets:
+        print("Drafting complete: 0 record(s) got rules; 0 skipped; 0 failed.")
         print("Every record in force already has a Rules section; nothing to draft.")
         code = adr_cmd.adr_rules_command(project_root=root)
         _say_next_step()
@@ -434,95 +449,149 @@ def adr_draft_command(
             return 1
 
     try:
-        model, settings = _resolve_model_and_settings()
+        default_model, settings = _resolve_model_and_settings()
+        model = model if model is not None else default_model
     except Exception as exc:
         print(f"Error: could not choose a model for drafting: {exc}", file=sys.stderr)
         return 1
 
+    def make_prompt(target: _Record) -> str:
+        referencing = [record for record in records
+                       if record.source != target.source and _names_target(record.text, target)]
+        return _prompt_for(target, records, referencing)
+
+    estimated_tokens = sum((len(make_prompt(target)) + 3) // 4 for target in targets)
     print(f"Drafting rules for {len(targets)} record(s) with model {model}.")
-    caller = call or _recon_call
+    print(f"About {estimated_tokens:,} input tokens across all questions (estimate).")
     ask_func = ask if ask is not None else input
-    failures = 0
-    succeeded = 0
-
-    for index, target in enumerate(targets, start=1):
-        referencing = [
-            record
-            for record in records
-            if record.source != target.source and _names_target(record.text, target)
-        ]
-        prompt = _prompt_for(target, records, referencing)
-        print()
-        print(f"[{index}/{len(targets)}] {target.title or target.source}")
+    if not accept_all:
         try:
-            suggested = _call_one(root, model, prompt, settings, caller)
-        except Exception as exc:
-            failures += 1
-            print(
-                f"Error: could not draft rules for {target.source}: {exc}",
-                file=sys.stderr,
-            )
-            continue
-        succeeded += 1
-        print("Suggested rules:")
-        for rule in suggested:
-            print(f"  - {rule}")
+            answer = ask_func("Proceed with drafting? [y/N] ")
+        except (EOFError, KeyboardInterrupt):
+            print("\nStopped; no questions were asked.")
+            return 0
+        if answer.strip().lower() not in ("y", "yes"):
+            print("Stopped; no questions were asked.")
+            return 0
 
-        if accept_all:
-            chosen = suggested
-        else:
-            while True:
-                try:
-                    answer = ask_func("Accept, edit, skip, or stop? [a/e/s/q] ")
-                except (EOFError, KeyboardInterrupt):
-                    print("\nStopped; nothing was written for this record.")
-                    return _finish(adr_cmd, root, failures, succeeded)
-                choice = _choice(answer)
-                if choice is not None:
-                    break
-                print("Please answer a, e, s, or q.")
-            if choice == "stop":
-                print("Stopped; nothing was written for this record.")
-                break
-            if choice == "skip":
-                print("Skipped; nothing was written for this record.")
+    caller = call or _recon_call
+    # Timed-out calls retain their slot until the underlying call finishes.
+    slots = BoundedSemaphore(3)
+    stopped = Event()
+    from snodo.recon_settings import optional_reasoning_effort_kwargs
+    effort = optional_reasoning_effort_kwargs(caller, settings.get("reasoning_effort"))
+
+    def invoke(*call_args, **_kwargs):
+        with slots:
+            if stopped.is_set():
+                raise RuntimeError("drafting stopped")
+            return caller(*call_args, **effort)
+
+    executor = ThreadPoolExecutor(max_workers=3)
+    pending = {}
+    next_index = 0
+    failures: list[str] = []
+    saved = skipped = 0
+
+    def fill() -> None:
+        nonlocal next_index
+        while next_index < len(targets) and len(pending) < 3:
+            target = targets[next_index]
+            prompt = make_prompt(target)
+            future = executor.submit(_call_one, root, model, prompt, settings, invoke)
+            pending[future] = next_index
+            next_index += 1
+
+    try:
+        fill()
+        while pending:
+            if accept_all:
+                done, _ = wait(pending, return_when=FIRST_COMPLETED)
+                future = min(done, key=lambda item: pending[item])
+            else:
+                future = min(pending, key=lambda item: pending[item])
+            index = pending.pop(future)
+            target = targets[index]
+            try:
+                suggested = future.result()
+            except Exception as exc:
+                failures.append(target.source)
+                print(f"Error: could not draft rules for {target.source}: {exc}", file=sys.stderr)
+                if accept_all:
+                    print(f"{index + 1} of {len(targets)}: failed {target.source}.")
+                fill()
                 continue
-            if choice == "edit":
-                try:
+
+            if not accept_all:
+                print(f"\n{index + 1} of {len(targets)}: {target.title or target.source}")
+                print("Suggested rules:")
+                for rule in suggested:
+                    print(f"  - {rule}")
+                while True:
+                    answer = ask_func("Accept, edit, skip, or stop? [a/e/s/q] ")
+                    choice = _choice(answer)
+                    if choice is not None:
+                        break
+                    print("Please answer a, e, s, or q.")
+                if choice == "stop":
+                    print("Stopped; nothing was written for this record.")
+                    break
+                if choice == "skip":
+                    skipped += 1
+                    print("Skipped; nothing was written for this record.")
+                    fill()
+                    continue
+                if choice == "edit":
                     edited = ask_func("New rules (separate with ' | '): ")
-                except (EOFError, KeyboardInterrupt):
-                    print("\nStopped; nothing was written for this record.")
-                    return _finish(adr_cmd, root, failures, succeeded)
-                try:
-                    chosen = _parse_edit(edited)
-                except ValueError as exc:
-                    failures += 1
-                    print(
-                        f"Error: edited rules for {target.source} were not usable: "
-                        f"{exc}; nothing was written for this record.",
-                        file=sys.stderr,
-                    )
-                    continue
-                if not chosen:
-                    print("No rules entered; skipped; nothing was written for this record.")
-                    continue
+                    try:
+                        chosen = _parse_edit(edited)
+                    except ValueError as exc:
+                        failures.append(target.source)
+                        print(f"Error: edited rules for {target.source} were not usable: {exc}", file=sys.stderr)
+                        fill()
+                        continue
+                    if not chosen:
+                        skipped += 1
+                        print("No rules entered; skipped; nothing was written for this record.")
+                        fill()
+                        continue
+                else:
+                    chosen = suggested
             else:
                 chosen = suggested
 
-        try:
-            _write_rules(target, chosen)
-        except OSError as exc:
-            failures += 1
-            print(f"Error: could not write {target.source}: {exc}", file=sys.stderr)
-            continue
-        print(f"Wrote {len(chosen)} rule(s) to {target.source}.")
+            try:
+                _write_rules(target, chosen)
+            except OSError as exc:
+                failures.append(target.source)
+                print(f"Error: could not write {target.source}: {exc}", file=sys.stderr)
+                if accept_all:
+                    print(f"{index + 1} of {len(targets)}: failed {target.source}.")
+            else:
+                saved += 1
+                updated = replace(target, text=_with_rules_section(target.text, chosen), rules=tuple(chosen))
+                records[records.index(target)] = updated
+                if accept_all:
+                    print(f"{index + 1} of {len(targets)}: wrote {len(chosen)} rule(s) to {target.source}.")
+                else:
+                    print(f"Wrote {len(chosen)} rule(s) to {target.source}.")
+            fill()
+    except (KeyboardInterrupt, EOFError):
+        print("\nStopped; nothing was written for the current record.")
+    finally:
+        stopped.set()
+        executor.shutdown(wait=False, cancel_futures=True)
 
-    return _finish(adr_cmd, root, failures, succeeded)
+    return _finish(adr_cmd, root, failures, saved, skipped)
 
 
-def _finish(adr_cmd, root: Path, failures: int, succeeded: int) -> int:
+def _finish(adr_cmd, root: Path, failures: list[str], saved: int, skipped: int) -> int:
+    print(f"Drafting complete: {saved} record(s) got rules; {skipped} skipped; "
+          f"{len(failures)} failed.")
+    if failures:
+        print("Failed: " + ", ".join(failures))
     code = adr_cmd.adr_rules_command(project_root=root)
     _say_next_step()
-    if failures and not succeeded:
+    if failures and not saved:
         return 1
     return code

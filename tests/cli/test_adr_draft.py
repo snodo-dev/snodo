@@ -95,7 +95,7 @@ class Model:
 
 
 def _ask_from(answers):
-    answers = iter(answers)
+    answers = iter(["y", *answers])
 
     def ask(_prompt):
         try:
@@ -204,7 +204,7 @@ class TestReview:
         rc = _run(tmp_path, fake, monkeypatch, ask=ask)
 
         assert rc == 0
-        assert len(fake.calls) == 2
+        assert len(fake.calls) <= 3
         assert "## Rules" in (folder / "001-alpha.md").read_text()
         assert (folder / "002-beta.md").read_bytes() == second.encode()
         assert (folder / "003-gamma.md").read_bytes() == third.encode()
@@ -439,3 +439,128 @@ def test_draft_prefixed_records_and_warn_when_none(tmp_path, monkeypatch, capsys
     out = capsys.readouterr().out
     assert "No decision records recognized" in out
     assert "README.md" in out and "template.md" in out
+
+
+def test_cli_model_selection_and_validation(tmp_path, monkeypatch):
+    folder = _setup(tmp_path, {"001-one.md": _record("001", "One")}, monkeypatch)
+    from snodo import recon
+
+    calls = []
+
+    def fake_chain(*args):
+        calls.append(args[1])
+        return SimpleNamespace(result='["Chosen model rule"]', error=None)
+
+    monkeypatch.setattr(recon, "call_agent_chain", fake_chain)
+    monkeypatch.chdir(tmp_path)
+    runner = CliRunner()
+    refused = runner.invoke(app, ["rules", "--model", "local/free"])
+    assert refused.exit_code == 2
+    assert "--model is used only with --draft" in refused.output
+    result = runner.invoke(app, ["rules", "--draft", "--accept-all", "--model", "local/free"])
+    assert result.exit_code == 0, result.output
+    assert calls == [["local/free"]]
+    assert "Chosen model rule" in (folder / "001-one.md").read_text()
+
+
+def test_parallel_order_and_limit(tmp_path, monkeypatch, capsys):
+    import threading
+    import time
+
+    records = {f"{i:03}-record.md": _record(f"{i:03}", f"Record {i}") for i in range(1, 7)}
+    folder = _setup(tmp_path, records, monkeypatch)
+    lock = threading.Lock()
+    barrier = threading.Barrier(3)
+    active = peak = 0
+    completed = []
+
+    def fake(root, models, prompt, paths, label, turns, tokens):
+        nonlocal active, peak
+        number = int(prompt.split("# ADR ", 1)[1][:3])
+        with lock:
+            active += 1
+            peak = max(active, peak)
+        if number <= 3:
+            barrier.wait(timeout=5)
+            if number == 1:
+                time.sleep(0.15)
+        with lock:
+            completed.append(number)
+            active -= 1
+        return SimpleNamespace(result=json.dumps([f"Rule {number}"]), error=None)
+
+    assert _run(tmp_path, fake, monkeypatch, ask=_ask_from(["a"] * 6)) == 0
+    out = capsys.readouterr().out
+    assert peak == 3
+    assert completed.index(1) > completed.index(2)
+    assert [out.index(f"{i} of 6:") for i in range(1, 7)] == sorted(
+        out.index(f"{i} of 6:") for i in range(1, 7)
+    )
+    for i in range(1, 7):
+        assert f"Rule {i}" in (folder / f"{i:03}-record.md").read_text()
+
+
+def test_accept_all_parallel_failure_and_summary(tmp_path, monkeypatch, capsys):
+    import threading
+
+    records = {f"{i:03}-record.md": _record(f"{i:03}", f"Record {i}") for i in range(1, 5)}
+    folder = _setup(tmp_path, records, monkeypatch)
+    barrier = threading.Barrier(3)
+    lock = threading.Lock()
+    active = peak = 0
+
+    def fake(root, models, prompt, paths, label, turns, tokens):
+        nonlocal active, peak
+        number = int(prompt.split("# ADR ", 1)[1][:3])
+        with lock:
+            active += 1
+            peak = max(peak, active)
+        if number <= 3:
+            barrier.wait(timeout=5)
+        with lock:
+            active -= 1
+        if number == 2:
+            raise ValueError("unavailable")
+        return SimpleNamespace(result='["A rule"]', error=None)
+
+    assert _run(tmp_path, fake, monkeypatch, accept_all=True) == 0
+    out = capsys.readouterr().out
+    assert peak == 3
+    assert "3 record(s) got rules; 0 skipped; 1 failed" in out
+    assert "Failed: docs/decisions/002-record.md" in out
+    assert all(f"{i} of 4:" in out for i in range(1, 5))
+    assert "## Rules" not in (folder / "002-record.md").read_text()
+
+
+def test_decline_confirmation_makes_no_calls(tmp_path, monkeypatch, capsys):
+    folder = _setup(tmp_path, {"001-one.md": _record("001", "One")}, monkeypatch)
+    fake = Model({"# ADR": ["rule"]})
+    assert _run(tmp_path, fake, monkeypatch, ask=lambda _: "n") == 0
+    assert not fake.calls
+    assert "tokens" in capsys.readouterr().out
+    assert "## Rules" not in (folder / "001-one.md").read_text()
+
+
+def test_stop_does_not_submit_more_questions(tmp_path, monkeypatch):
+    import threading
+
+    records = {f"{i:03}-record.md": _record(f"{i:03}", f"Record {i}") for i in range(1, 7)}
+    folder = _setup(tmp_path, records, monkeypatch)
+    started = threading.Barrier(3)
+    release = threading.Event()
+    calls = []
+
+    def fake(root, models, prompt, paths, label, turns, tokens):
+        number = int(prompt.split("# ADR ", 1)[1][:3])
+        calls.append(number)
+        started.wait(timeout=5)
+        if number != 1:
+            release.wait(timeout=5)
+        return SimpleNamespace(result='["A rule"]', error=None)
+
+    try:
+        assert _run(tmp_path, fake, monkeypatch, ask=_ask_from(["q"])) == 0
+        assert sorted(calls) == [1, 2, 3]
+        assert all("## Rules" not in path.read_text() for path in folder.glob("*.md"))
+    finally:
+        release.set()
