@@ -102,3 +102,8 @@ in favour of explicit positions. `queued`/`parked` plan statuses were
 rejected: both are derivable, and the status vocabulary is closed. Running
 the queue inside `snodo serve` was rejected in favour of an explicit
 `snodo queue run`, so the operator decides when work starts.
+
+## Rules
+
+- Queues hold plan names in order. The front plan blocks the rest unless the run is non-blocking. A plan leaves only when all its tasks are completed. There is no queued or stopped plan status.
+- Every queue command is also an MCP tool. snodo queue validate reports and changes nothing.

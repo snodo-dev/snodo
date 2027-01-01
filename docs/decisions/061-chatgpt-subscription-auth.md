@@ -24,3 +24,7 @@ Snodo calls LiteLLM's private ChatGPT authenticator method `_refresh_tokens` to 
 - Treat the OAuth token as an API key: rejected because it misrepresents the credential and blurs API-key precedence.
 - Allow model calls to initiate sign-in: rejected because it can block unattended or headless runs.
 - Support multiple accounts initially: deferred to keep machine-level token selection unambiguous.
+
+## Rules
+
+- A subscription sign-in is configured with auth chatgpt-oauth and started only by snodo models --authenticate. A model request never starts a sign-in.

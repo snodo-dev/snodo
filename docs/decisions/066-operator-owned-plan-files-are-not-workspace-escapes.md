@@ -45,3 +45,7 @@ The accepted residual risk is that a coder which escapes and writes unrelated
 files in the primary checkout is no longer reported by this comparison. The owner accepted this residual risk on 2026-12-16, with containment still
 declared but not deployed (ADR 051) and agents treated as semi-untrusted (ADR
 014).
+
+## Rules
+
+- The workspace-escape check watches the files the running task owns, and everything when that is unknown. It detects; it never claims to prevent.

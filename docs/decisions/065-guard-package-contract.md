@@ -72,3 +72,7 @@ verdict, block, or fail a guarded call. The sink does not throw or log its URL o
 token, and drops events it cannot deliver. This adds no protocol or outcome
 vocabulary, and changes no Python engine verdict, severity, outcome, state, or
 event vocabulary.
+
+## Rules
+
+- @snodo/guard follows the Python policy, proven by the shared fixtures. It has no runtime dependencies, makes no network calls of its own, holds no keys and fails closed.
