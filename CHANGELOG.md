@@ -26,6 +26,9 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Hints that a test or an explanation has disappeared no longer count as votes. Fixes #2737, #2740.
+- A queue run now follows plans added or moved while it is running, in the queue's current order, without running a plan twice. Fixes #2738, #2740.
+- A queue can be started again after a run has crashed, without mistaking the old run for one that is still live. Fixes #2739, #2740.
 - A check's `reasoning_effort` and `llm.validator.reasoning_effort` now reach models on a person's own server, including custom provider aliases. Recon calls also carry the configured level through the CLI and MCP. Fixes #2730, #2734, #2736.
 - `snodo adr link` now offers a decision check when no active check uses the rules. Fixes #2721.
 - Protocol change proposals can set or clear a check’s step limit, and reject unknown keys instead of ignoring them. Fixes #2722.
