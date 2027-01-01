@@ -21,3 +21,7 @@ Resolution follows the shared pattern established by `auto_merge` (ADR 018):
 ## Invariants & Execution Stability
 - **Single-Mode Execution Loop**: The engine executes a single mode per invocation (`loop_state.current_mode`).
 - **Mid-Recovery Mode Stability**: Automated recovery subtasks (`_fix_1`, `_fix_2`) derive from the root task and execute strictly within `loop_state.current_mode`. Cross-mode transitions (e.g. `decide` -> `scaffold`) are explicit user/CLI operations (`snodo mode change`), not automated steps inside a recovery loop. Therefore, a task **cannot change mode mid-recovery**, and per-mode depth resolution is completely unambiguous throughout recovery.
+
+## Rules
+
+- A mode may override an execution setting; when it is silent, the protocol value holds. A task never changes mode during recovery.

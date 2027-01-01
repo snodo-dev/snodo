@@ -69,3 +69,7 @@ a source comment.
 - A compiler warning for "criterion refers to repository contents but validator
   declares no tools": considered and dropped — the heuristic is not reliably
   decidable, and the shipped templates now grant tools where they are needed.
+
+## Rules
+
+- Every judge is told its phase: before execution, missing work is never a finding; after it, it is. Validators get read-only tools only.

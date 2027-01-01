@@ -102,3 +102,7 @@ capability structural, then pin it with a conformance test.
   rejected — mixed with the executor's commit for in-process adapters, the
   worktree diff is empty after a commit; a single committed representation is
   the only uniform choice.
+
+## Rules
+
+- In-place coders commit in their shared base class, after the .snodo/ guard. A new adapter inherits this and must pass the adapter conformance test.

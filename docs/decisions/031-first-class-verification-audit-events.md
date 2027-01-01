@@ -49,3 +49,8 @@ Furthermore, self-reported summaries could theoretically be accepted without pro
 recovery sub-tasks (whose ids are the task id followed by `_fix_` and a number).
 The verification must still be a passing quality verification of the exact commit
 being delivered. The rest of this record stands.
+
+## Rules
+
+- Running a verification command writes verification_executed with command, commit, exit code and outcome. A run without tests is no_tests and never pass.
+- Nothing merges without a passing verification of that exact commit, or an audited no_tests. fail, error or no record never allows a merge.

@@ -79,3 +79,8 @@ of ADR 015: each outcome means one thing, and nothing is silently remapped.
 ## Amendment — 2026-12-12
 
 The `snodo runs` command and its `snodo.runs.v1` payload are retired (Fixes #1684). This is a deliberate removal of that command-specific interface, not a change to the versioning contract for the remaining machine interfaces. Task run lists remain available from `snodo task show <id> --json`, and aggregate run statistics from `snodo task report --json`. Cloud run-record modules and payloads are unaffected.
+
+## Rules
+
+- Every --json payload has a schema field snodo.<command>.v<N>. A changed or removed field needs a new version and docs/machine-interface.md. --json never changes the human output.
+- Exit codes of snodo validate are fixed: pass 0, blocker 1, escalate 2, validator_error 3, internal_error 4.

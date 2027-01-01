@@ -77,3 +77,7 @@ new subsystem.
 - **Extending `quality` to read the spec:** rejected — `quality` runs the test
   suite; mixing completeness judgement into it would blur two different
   questions and make the test command a proxy for "done".
+
+## Rules
+
+- The acceptance check judges completeness against the spec, never runs commands, and passes a criterion that cannot be checked from the tree. It is capped at warn.

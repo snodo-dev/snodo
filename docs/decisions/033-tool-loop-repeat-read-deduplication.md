@@ -21,3 +21,7 @@ Furthermore, eliding or stripping older tool results from the messages array in-
      2. Eliding destroys reasoning chain and context history necessary for multi-step refactoring.
      3. Strict LLM tool APIs enforce complete `assistant.tool_calls` <-> `tool.tool_call_id` message pairing.
    - Deduplicating repeat read requests at origin prevents duplicate file content from entering the transcript, keeping transcript growth linear while preserving cache hits and history integrity.
+
+## Rules
+
+- A repeated read is answered with a pointer to the earlier turn. Earlier tool results are never removed or changed in the conversation.

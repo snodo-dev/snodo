@@ -95,3 +95,7 @@ an operational fault.
   files, and launders a violation into "no change".
 - **Warn and continue:** rejected — lets a task that attempted to mutate its
   own governance reach a possibly-green completion.
+
+## Rules
+
+- An in-place coder that changes .snodo/ is a terminal blocker: the change is detected by a snapshot, reported, audited, and not reverted or hidden.

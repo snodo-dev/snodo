@@ -69,3 +69,7 @@ and recommended making an initial commit first; snodo kept running anyway.
   worktree-creation failure, not just unborn HEAD).
 - Test suites that exercise job submission without a real git repo now mock
   `create_worktree`.
+
+## Rules
+
+- If a worktree cannot be created, the run stops. Running without isolation needs an explicit --no-isolation and is never a silent fallback.

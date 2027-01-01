@@ -144,3 +144,8 @@ the 2026-11-07 amendment.
 This allows an unrelated change the judge never looked at to leave its verdict
 reusable; it does not require a new judgement merely because the tree changed
 elsewhere.
+
+## Rules
+
+- A recovery spec is built from the original spec plus all earlier failures by attempt, never from the previous attempt's spec. The same verdict twice ends recovery.
+- A verdict is reused only for the same spec and the same tree, or for a pre-execute reader when everything it read is unchanged. Errors are never cached.

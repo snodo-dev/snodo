@@ -78,3 +78,7 @@ case. Unknown validators default to `judges_spec: false`.
   the spec**: rejected — the prompt instruction "do not incorporate work
   critique" is advisory, and the observed defect is exactly an advisory
   instruction being ignored.
+
+## Rules
+
+- Only validators marked judges_spec may cause a spec rewrite. Any other objection never reshapes the spec. A rewritten spec shows its origin in the halt payload.

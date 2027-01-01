@@ -78,3 +78,8 @@ The accepted forms of a base are a branch name, `current` (the branch checked ou
 A run based on a commit sha has no branch to merge back into, so its result stays on the plan's integration branch for a manual merge. This is the commit-base consequence of allowing a fixed commit as the base.
 
 ADR 058's comparison of a task branch with the merge base of the task branch and the base branch remains true under this amendment: the resolved base is still the base branch for that comparison, whether it is a branch name or a commit sha.
+
+## Rules
+
+- Auto-merge is opt-in and happens only when the task is resolved. It is done by the CLI layer, not the engine.
+- The base branch is resolved once at launch (pinned base, then the remote default, then main) and never assumed to be main. A merge conflict escalates and leaves branch and worktree.
