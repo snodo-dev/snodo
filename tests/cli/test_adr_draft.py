@@ -404,10 +404,16 @@ class TestPrompt:
         )
         prompt = adr_draft._prompt_for(target, [target], [])
         for instruction in (
-            "when one is enough", "about 25 words per rule",
-            "must or must not do", "future change", "could break it",
+            "Usually give one rule", "second only for an independent boundary",
+            "third only rarely", "about 25 words per rule",
+            "must or must not do", "reasonable future change break it",
+            "would that be a real problem", "If not, leave it out",
+            "backed by the text of the record being drafted",
+            "cases the record does not name",
+            "an accepted trade-off into a prohibition",
             "as general as the decision", "standalone for a reader",
-            "boundaries and prohibitions first", "names and numbers only where",
+            "boundaries and prohibitions first",
+            "names, files, flags, numbers or tests only when they are the decision itself",
             "what the change itself added", "version-by-version history",
             "nothing new is introduced", "reasons", "another record's rules",
             "only from the text in this question", "do not open a rules file",
