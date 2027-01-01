@@ -4,7 +4,7 @@
     "1.2_the_rules_of_all_records": "completed",
     "1.3_calls_of_a_plan_in_the_terminal": "completed",
     "3.3_coders_get_the_rules": {
-      "status": "pending",
+      "status": "completed",
       "parent_task_ref": null,
       "depth": 0,
       "spec_hash": "315a64b11d1b90c1"
@@ -15,11 +15,16 @@
     "2.4_rules_for_records_052_to_068": "completed",
     "2.5_rules_for_records_069_to_084": "completed",
     "2.6_the_command_collects_the_rules": "completed",
-    "2.7_the_protocol_links_to_the_rules": "completed"
+    "2.7_the_protocol_links_to_the_rules": "completed",
+    "3.1_the_rules_file_of_this_project": "completed",
+    "3.2_the_two_questions_of_the_check": "completed",
+    "4.1_link_the_protocol_to_the_rules": "completed",
+    "4.3_the_check_uses_the_rules": "completed",
+    "4.2_the_guide_tells_agents": "completed"
   },
   "integration": {
     "branch": "plan/agents-read-the-rules-of-decisions/integration",
-    "base_sha": "a356c71bcff84f9d3d573205375f21e35480a528",
+    "base_sha": "b2a8b65291c82ff1f7ead5e6a8ab3d72430bad4f",
     "base_branch": "main"
   }
 }
