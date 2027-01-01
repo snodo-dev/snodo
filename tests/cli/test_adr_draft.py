@@ -151,6 +151,15 @@ class TestReview:
         assert (folder / "adr_protocol_rules.yml").is_file()
         assert "snodo adr link" in out
 
+    def test_long_rule_is_shown_and_kept_whole(self, tmp_path, monkeypatch, capsys):
+        folder = _setup(tmp_path, {"001-alpha.md": _record("001", "Alpha")}, monkeypatch)
+        rule = " ".join(f"word{i}" for i in range(100)) + "."
+        fake = Model({"# ADR 001 — Alpha": [rule]})
+
+        assert _run(tmp_path, fake, monkeypatch, ask=_ask_from(["a"])) == 0
+        assert rule in capsys.readouterr().out
+        assert f"- {rule}\n" in (folder / "001-alpha.md").read_text()
+
     def test_edit_writes_the_person_rules_instead_of_the_suggested(
         self, tmp_path, monkeypatch
     ):
@@ -388,6 +397,26 @@ class TestNonInteractive:
 
 
 class TestPrompt:
+    def test_prompt_requests_lasting_standalone_rules(self, tmp_path):
+        target = adr_draft._Record(
+            path=tmp_path / "001.md", source="001.md", adr="001", title="Target",
+            state="Accepted", text="Target decision.", rules=(),
+        )
+        prompt = adr_draft._prompt_for(target, [target], [])
+        for instruction in (
+            "when one is enough", "about 25 words per rule",
+            "must or must not do", "future change", "could break it",
+            "as general as the decision", "standalone for a reader",
+            "boundaries and prohibitions first", "names and numbers only where",
+            "what the change itself added", "version-by-version history",
+            "nothing new is introduced", "reasons", "another record's rules",
+            "only from the text in this question", "do not open a rules file",
+        ):
+            assert instruction in prompt
+        assert prompt.count("Weak:") == 2
+        assert prompt.count("Good:") == 2
+        assert "Return only a JSON list of one to three rule strings" in prompt
+
     def test_model_gets_record_others_and_records_that_name_it(
         self, tmp_path, monkeypatch, capsys
     ):
