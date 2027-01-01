@@ -585,6 +585,20 @@
       statusRow.append(element("span", `${countWord(plans.length, "plan")} · ${countWord(activeTasks, "task")}`, "now-project-summary"));
       statusRow.append(element("span", project.last_activity_at ? ageLabel(project.last_activity_at).replace("as of ", "") : "", "now-project-age"));
       projectItem.append(statusRow);
+      if (reviews.length) {
+        const reviewList = element("ul", undefined, "now-reviews");
+        for (const review of reviews) {
+          const item = element("li", undefined, "now-review");
+          item.dataset.reviewId = review.id || "";
+          item.append(element("span", "Review", "now-review-label"));
+          item.append(element("span", reviewComparison(review), "now-review-change"));
+          item.append(element("span", reviewModels(review.models), "now-review-models"));
+          item.append(element("span", review.elapsed_seconds == null ? "—" : elapsed(review.elapsed_seconds), "now-review-elapsed"));
+          if (review.ci) item.append(element("span", "CI", "now-review-ci"));
+          reviewList.append(item);
+        }
+        projectItem.append(reviewList);
+      }
       const planList = element("ul", undefined, "now-plans");
       for (const plan of plans) {
         const planKey = `${key}:plan:${plan.name}`;
@@ -667,20 +681,6 @@
         for (const task of outside) outsideTasks.append(taskRow(task, { project: project.name, plan: "Outside a plan", wave: null }));
         outsideItem.append(outsideTasks);
         projectItem.append(outsideItem);
-      }
-      if (reviews.length) {
-        const reviewList = element("ul", undefined, "now-reviews");
-        for (const review of reviews) {
-          const item = element("li", undefined, "now-review");
-          item.dataset.reviewId = review.id || "";
-          item.append(element("span", "Review", "now-review-label"));
-          item.append(element("span", reviewComparison(review), "now-review-change"));
-          item.append(element("span", reviewModels(review.models), "now-review-models"));
-          item.append(element("span", review.elapsed_seconds == null ? "—" : elapsed(review.elapsed_seconds), "now-review-elapsed"));
-          if (review.ci) item.append(element("span", "CI", "now-review-ci"));
-          reviewList.append(item);
-        }
-        projectItem.append(reviewList);
       }
       if (!plans.length && !outside.length && !reviews.length) {
         projectItem.append(element("p", "Nothing is running.", "now-empty"));
@@ -1306,6 +1306,20 @@
         element("span", projectRow.last_activity_at ? ageLabel(projectRow.last_activity_at).replace("as of ", "") : "no activity", "now-project-age")
       );
       projectItem.append(projectRowNode.row);
+      if (reviews.length) {
+        const reviewList = element("ul", undefined, "now-reviews");
+        for (const review of reviews) {
+          const item = element("li", undefined, "now-review");
+          item.dataset.reviewId = review.id || "";
+          item.append(element("span", "Review", "now-review-label"));
+          item.append(element("span", reviewComparison(review), "now-review-change"));
+          item.append(element("span", reviewModels(review.models), "now-review-models"));
+          item.append(element("span", review.elapsed_seconds == null ? "—" : elapsed(review.elapsed_seconds), "now-review-elapsed"));
+          if (review.ci) item.append(element("span", "CI", "now-review-ci"));
+          reviewList.append(item);
+        }
+        projectItem.append(reviewList);
+      }
       const children = element("div", undefined, "now-tree-children");
       children.hidden = !projectRowNode.expanded;
       const planList = element("ul", undefined, "now-plans");
@@ -1395,20 +1409,6 @@
         for (const task of outside) outsideTasks.append(allTaskRow(task, { project: projectValue, projectLabel, plan: "Outside a plan", wave: null }));
         outsideItem.append(outsideTasks);
         children.append(outsideItem);
-      }
-      if (reviews.length) {
-        const reviewList = element("ul", undefined, "now-reviews");
-        for (const review of reviews) {
-          const item = element("li", undefined, "now-review");
-          item.dataset.reviewId = review.id || "";
-          item.append(element("span", "Review", "now-review-label"));
-          item.append(element("span", reviewComparison(review), "now-review-change"));
-          item.append(element("span", reviewModels(review.models), "now-review-models"));
-          item.append(element("span", review.elapsed_seconds == null ? "—" : elapsed(review.elapsed_seconds), "now-review-elapsed"));
-          if (review.ci) item.append(element("span", "CI", "now-review-ci"));
-          reviewList.append(item);
-        }
-        children.append(reviewList);
       }
       if (!plans.length && !outside.length && !reviews.length) children.append(element("p", "Nothing is running.", "now-empty"));
       projectItem.append(children);

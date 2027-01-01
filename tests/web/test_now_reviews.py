@@ -160,3 +160,61 @@ def test_unreadable_review_records_show_reviews_unavailable_and_keep_the_rest(
     assert row["outside_plan"] == before["projects"][0]["outside_plan"]
     assert row["reviews"] == []
     assert result["waiting"] == before["waiting"]
+
+
+def test_review_rows_precede_plans_in_single_and_all_projects() -> None:
+    import runpy
+
+    helpers = runpy.run_path(str(Path(__file__).with_name("test_static_now_all_projects.py")))
+    payload = helpers["_payload"](
+        "project", plans=[helpers["_plan"]("first-plan")],
+        reviews=[{"id": "review-1", "pull_request": 17, "models": [], "ci": True}],
+    )
+    for all_projects in (False, True):
+        result = helpers["_run"](r"""
+window.snodoProject = {
+  isAll: () => DATA.all,
+  query: () => "",
+  chosen: () => "project",
+  load: async () => [{name: "project", path: "/project", current: true}],
+};
+global.fetch = async () => ({ok: true, json: async () => DATA.payload});
+const container = new Node("main");
+await window.snodoViews.now(container);
+await flush();
+const project = container.querySelector(".now-project");
+const nodes = all(project);
+const review = project.querySelector(".now-review");
+const plan = project.querySelector(".now-plan");
+console.log(JSON.stringify({
+  reviewBeforePlan: nodes.indexOf(review) < nodes.indexOf(plan),
+  reviewFound: !!review, planFound: !!plan, reviewVisible: visible(review),
+  text: textOf(project),
+}));
+""", {"payload": payload, "all": all_projects})
+        assert result["reviewFound"] and result["planFound"]
+        assert result["reviewBeforePlan"] and result["reviewVisible"]
+        assert "PR #17" in result["text"]
+        assert "CI" in result["text"]
+
+
+def test_review_only_project_is_not_empty_in_either_view() -> None:
+    import runpy
+
+    helpers = runpy.run_path(str(Path(__file__).with_name("test_static_now_all_projects.py")))
+    payload = helpers["_payload"]("project", reviews=[{"id": "review-1", "models": []}])
+    for all_projects in (False, True):
+        result = helpers["_run"](r"""
+window.snodoProject = {
+  isAll: () => DATA.all, query: () => "", chosen: () => "project",
+  load: async () => [{name: "project", path: "/project", current: true}],
+};
+global.fetch = async () => ({ok: true, json: async () => DATA.payload});
+const container = new Node("main");
+await window.snodoViews.now(container);
+await flush();
+const project = container.querySelector(".now-project");
+console.log(JSON.stringify({text: textOf(project), visible: visible(project.querySelector(".now-review"))}));
+""", {"payload": payload, "all": all_projects})
+        assert result["visible"]
+        assert "Nothing is running." not in result["text"]
