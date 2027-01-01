@@ -304,7 +304,12 @@ def build_question(
             "Look at the surrounding code in the repository before you report a "
             "finding. Check each finding in the code before you give it, and "
             "leave it out when the case cannot happen. Report nothing that you "
-            "could not see in the change or in the repository.",
+            "could not see in the change or in the repository. "
+            "For a new or changed function others can use, judge every value a "
+            "caller may pass, even when nothing calls it yet; leave out cases "
+            "that the code itself rules out. When a value from outside is used, "
+            "look at its use in a path to a file, a command, a query, an "
+            "address, or text that is shown or sent.",
             "",
             f"In this review you have at most {REVIEW_MAX_STEPS} steps: read only "
             "what you need to judge the change, several files in one step where "

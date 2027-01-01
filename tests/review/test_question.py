@@ -110,6 +110,20 @@ def test_question_asks_to_check_a_finding_in_the_code(tmp_path: Path):
     assert "could not see" in question
 
 
+def test_question_judges_callable_inputs_and_external_values(tmp_path: Path):
+    question = build_question(_change("Title", "Description", ""), root=tmp_path)
+
+    assert (
+        "For a new or changed function others can use, judge every value a "
+        "caller may pass, even when nothing calls it yet; leave out cases "
+        "that the code itself rules out."
+    ) in question
+    assert (
+        "When a value from outside is used, look at its use in a path to a file, "
+        "a command, a query, an address, or text that is shown or sent."
+    ) in question
+
+
 def test_question_asks_for_most_important_first_in_short_sentences(
     tmp_path: Path,
 ):
@@ -170,7 +184,11 @@ def test_question_for_a_fixed_change_has_a_fixed_text():
         "Look at the surrounding code in the repository before you report a "
         "finding. Check each finding in the code before you give it, and leave "
         "it out when the case cannot happen. Report nothing that you could not "
-        "see in the change or in the repository.\n"
+        "see in the change or in the repository. For a new or changed function "
+        "others can use, judge every value a caller may pass, even when nothing "
+        "calls it yet; leave out cases that the code itself rules out. When a "
+        "value from outside is used, look at its use in a path to a file, a "
+        "command, a query, an address, or text that is shown or sent.\n"
         "\n"
         "In this review you have at most 12 steps: read only what you need to "
         "judge the change, several files in one step where possible, and answer "
