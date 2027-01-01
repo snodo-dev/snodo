@@ -1,0 +1,9 @@
+intent: Pull requests of this repository are reviewed by the same Snodo action that users get, with the
+  models and secrets that are already set up here.
+intent_ref: int_a0c42c
+name: our-pull-requests-use-the-snodo-action
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_the_repository_uses_its_own_review_action

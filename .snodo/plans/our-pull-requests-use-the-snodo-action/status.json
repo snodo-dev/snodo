@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_the_repository_uses_its_own_review_action": "completed"
+  },
+  "integration": {
+    "branch": "plan/our-pull-requests-use-the-snodo-action/integration",
+    "base_sha": "d44a3851305ffc73626d092aa77c436b1ceb7673",
+    "base_branch": "main"
+  }
+}
