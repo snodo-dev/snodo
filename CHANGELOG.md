@@ -11,6 +11,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A new guide, [Try rules on a pull request](https://docs.snodo.dev/try-rules-on-a-pull-request/), takes a reader from an empty folder to a blocked pull request in a small repository of their own. Fixes #2795.
+
 - A protocol can now use a post-test `review` check that blocks a missing part of the ticket or a promised new file, sends first-round fault findings to the coder once as advice, and leaves the acceptance check for projects that have it. Fixes #2769, #2770, #2771, #2772, #2773, #2774.
 
 - An unavailable coder can hand the same work to an ordered fallback, and coders with exhausted allowances can rest across tasks; the configuration and decision now describe these rules. Fixes #2757, #2758, #2759, #2760, #2761, #2762, #2763, #2764, #2765.
@@ -32,6 +34,10 @@ snodo uses [Semantic Versioning](https://semver.org/).
 - Decision rule drafts now favor one important, record-backed boundary rather than minor details, unsupported restrictions or a history of the change. Fixes #2747, #2751.
 
 ### Fixed
+
+- A pull request is no longer judged by checks for ticket texts. Fixes #2794.
+
+- The last notice of `snodo init` is right about commits. Fixes #2793.
 
 - Task benchmarks start at the baseline commit without merging newer branches and instruct candidates not to search for solutions, open issues, or send work outside the machine. Fixes #2791, #2792.
 

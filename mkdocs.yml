@@ -73,6 +73,7 @@ nav:
       - Plan detail contract: specs/plan-detail.md
       - Running unattended: running-unattended.md
       - Running Snodo in CI: running-in-ci.md
+      - Try rules on a pull request: try-rules-on-a-pull-request.md
       - Runbooks and guides:
           - Choosing models: choosing-models.md
           - Discovery and recon: decompose-and-recon.md

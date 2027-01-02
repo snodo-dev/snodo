@@ -3,7 +3,11 @@
 The Snodo GitHub Action can review every pull request with several models,
 without a protocol or a `.snodo` folder. When the repository has a protocol,
 the same action also checks its rules for the pull request. A review gives
-advice and never fails the step; only the protocol check can fail it.
+advice and never fails the step; only the protocol check can fail it. To try
+this on a pull request from an empty folder, follow
+[Try rules on a pull request](try-rules-on-a-pull-request.md). The rules need
+at least one committed decision record: without one, a check that needs
+recorded decisions cannot be used.
 
 ## Review pull requests on GitHub
 
@@ -32,9 +36,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: snodo-dev/snodo@v0.45.0
+      - uses: snodo-dev/snodo@v0.47.0
         with:
           models: openai/gpt-4o-mini,openai/gpt-4.1
+          model: openai/gpt-4o-mini
           provider-api-key: ${{ secrets.OPENAI_API_KEY }}
           provider-api-key-env: OPENAI_API_KEY
 ```

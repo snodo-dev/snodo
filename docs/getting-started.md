@@ -97,3 +97,5 @@ In the Project step, choose "A project of mine". Snodo checks the folder: git is
 If Snodo already remembers a different project and you run `snodo start` inside another git repository, it asks which of the two to use before showing the steps. The default is the repository you are in. Choosing it replaces the remembered project, starter and job; the other project's files and jobs are left alone. Inside a folder of the remembered project, or outside any git repository, nothing is asked. Without a terminal, or with `snodo start --json`, nothing is asked or changed and the output is about the remembered project.
 
 For the longer hand-driven path, see the [first-run quickstart](runbook.md#quickstart) in the [runbook](runbook.md). For settings, see the [configuration reference](configuration.md).
+
+To try a rule on a pull request in a small repository of your own, see [Try rules on a pull request](try-rules-on-a-pull-request.md).
