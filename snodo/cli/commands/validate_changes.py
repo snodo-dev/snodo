@@ -53,7 +53,7 @@ def validate_changes(
         result = validate_command(type("Args", (), {
         "task_spec": change_task_spec,
         "phase": phase, "protocol": protocol, "mode": mode, "json": json_output,
-        "validator": validator, "model": model,
+        "validator": validator, "model": model, "judging_change": True,
         })())
     if json_output:
         try:

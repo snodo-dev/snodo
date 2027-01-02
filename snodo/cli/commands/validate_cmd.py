@@ -119,26 +119,39 @@ def validate_command(args) -> int:
         print(f"Error: Unknown mode: {mode_id}", file=sys.stderr)
         return EXIT_INTERNAL_ERROR
 
+    all_validators = list(validators)
+    skipped_for_change = []
+    if getattr(args, "judging_change", False):
+        skipped_for_change = [
+            v for v in all_validators if bool(getattr(v, "judges_spec", False))
+        ]
+        validators = [
+            v for v in all_validators if not bool(getattr(v, "judges_spec", False))
+        ]
+    skipped_sentence = _skipped_sentence(skipped_for_change)
+
     validator_id = getattr(args, "validator", None)
     if validator_id:
-        available = [v.validator_id for v in validators]
-        selected = [v for v in validators if v.validator_id == validator_id]
-        if not selected:
-            message = f"Unknown validator '{validator_id}' for mode '{mode_id}' and phase '{phase}'. Available: {', '.join(available)}"
-            if json_out:
-                return emit_error("validate", message, EXIT_INTERNAL_ERROR)
-            print(f"Error: {message}", file=sys.stderr)
-            return EXIT_INTERNAL_ERROR
-        validators = selected
+        available = [v.validator_id for v in all_validators]
+        if validator_id in [v.validator_id for v in skipped_for_change]:
+            validators = []
+        else:
+            selected = [v for v in validators if v.validator_id == validator_id]
+            if not selected:
+                message = f"Unknown validator '{validator_id}' for mode '{mode_id}' and phase '{phase}'. Available: {', '.join(available)}"
+                if json_out:
+                    return emit_error("validate", message, EXIT_INTERNAL_ERROR)
+                print(f"Error: {message}", file=sys.stderr)
+                return EXIT_INTERNAL_ERROR
+            validators = selected
 
     if not validators:
+        message = f"No {phase} validators for mode '{mode_id}'."
+        if skipped_sentence:
+            message = f"{message} {skipped_sentence}"
         if json_out:
-            return emit_error(
-                "validate",
-                f"No {phase} validators for mode '{mode_id}'.",
-                EXIT_INTERNAL_ERROR,
-            )
-        print(f"No {phase} validators for mode '{mode_id}'.", file=sys.stderr)
+            return emit_error("validate", message, EXIT_INTERNAL_ERROR)
+        print(message, file=sys.stderr)
         return EXIT_INTERNAL_ERROR
 
     # Resolve the validator LLM. Failure → validator_error (not a pass).
@@ -155,7 +168,7 @@ def validate_command(args) -> int:
             validators = [v.model_copy(update={"model": model_override}) for v in validators]
     except Exception as e:  # noqa: BLE001
         if json_out:
-            return emit_json({
+            error_payload = {
                 "schema": schema_name("validate"),
                 "ok": True,
                 "status": "validator_error",
@@ -169,7 +182,10 @@ def validate_command(args) -> int:
                 }],
                 "policy_decision": None,
                 "instruction": "Could not resolve validator LLM — retry or inspect logs.",
-            }, OUTCOME_EXIT_CODES["validator_error"])
+            }
+            if skipped_sentence:
+                error_payload["skipped_validators"] = skipped_sentence
+            return emit_json(error_payload, OUTCOME_EXIT_CODES["validator_error"])
         print(f"Error: Could not resolve validator LLM: {e}", file=sys.stderr)
         return OUTCOME_EXIT_CODES["validator_error"]
 
@@ -239,15 +255,35 @@ def validate_command(args) -> int:
         "policy_decision": policy_decision_to_dict(decision),
         "instruction": _instruction(status, results),
     }
+    if skipped_sentence:
+        payload["skipped_validators"] = skipped_sentence
 
     if json_out:
         return emit_json(payload, OUTCOME_EXIT_CODES.get(status, EXIT_INTERNAL_ERROR))
 
     # Human output: a compact summary of the same result.
     print(f"Validation ({phase}, mode={mode_id}): {status}")
+    if skipped_sentence:
+        print(skipped_sentence)
     for r in serialized:
         print(f"  {r['validator_id']} [{r['severity']}]: {r['justification']}")
     return OUTCOME_EXIT_CODES.get(status, EXIT_INTERNAL_ERROR)
+
+
+def _skipped_sentence(skipped: List[Any]) -> str:
+    """Return one plain sentence naming checks left out when judging a change."""
+    if not skipped:
+        return ""
+    names = ", ".join(v.validator_id for v in skipped)
+    if len(skipped) == 1:
+        return (
+            f"{names} was left out because it judges the ticket text, "
+            f"and a finished change has no ticket text."
+        )
+    return (
+        f"{names} were left out because they judge the ticket text, "
+        f"and a finished change has no ticket text."
+    )
 
 
 def _instruction(status: str, results: Optional[List[Any]] = None) -> str:

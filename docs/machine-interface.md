@@ -161,9 +161,9 @@ that mode and phase. `--model <provider/model>` overrides the model used by the
 validator(s), taking precedence over protocol-pinned and configured defaults.
 
 Each invocation is judged afresh: `snodo validate` never reads or writes the
-verdict cache. These options do not change the `snodo.validate.v1` payload or
-its schema: no field is added, and with `--validator` the `results` list simply
-contains that one validator's result.
+verdict cache. These options do not by themselves change the
+`snodo.validate.v1` payload or its schema: no field is added, and with
+`--validator` the `results` list simply contains that one validator's result.
 
 | Field | Type | Meaning |
 |-------|------|---------|
@@ -176,11 +176,15 @@ contains that one validator's result.
 | `results` | array | `[{validator_id, severity, justification}]` |
 | `policy_decision` | object \| null | the policy decision |
 | `instruction` | string | follow-up instruction |
+| `skipped_validators` | string \| absent | present when judging a change left out validators marked `judges_spec`: one sentence naming them and saying they judge the ticket text, which a change does not have |
 
 The same command accepts `--base <ref> --head <ref>` to validate the git
 three-dot diff, or `--pr <number>` to resolve that range through the installed
 code-host provider. Ref ranges are resolved locally with git. JSON output and
-the exit codes below are identical to task-spec validation.
+the exit codes below are identical to task-spec validation. When a change is
+judged, validators marked `judges_spec` are not asked because a change has no
+ticket text; the sentence naming them is in `skipped_validators` and in the
+text output, and they do not appear in `results`.
 See [Running Snodo in CI](running-in-ci.md) for GitHub Actions and GitLab CI
 examples that use this interface.
 

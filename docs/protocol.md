@@ -554,6 +554,8 @@ validators:
 | `validator_tools` | list | no | Opt this LLM validator into plugin-provided tools by name, optionally `{name: ..., options: {...}}`; absent or empty preserves current behavior. Tool availability is resolved at runtime. |
 | `judges_spec` | bool | no | Whether critique is about spec wording and may feed the spec-authoring rewriter (default `false`) |
 
+A validator marked `judges_spec` is not asked when a finished change is judged (`snodo validate --pr` or `--base`/`--head`), because a change has no ticket text.
+
 Security note: `tooling.test_command` (used by the `quality` validator) is
 protocol-authored shell input. snodo does not sandbox it. Treat it like a
 `Makefile` target, `package.json` script, or CI config.

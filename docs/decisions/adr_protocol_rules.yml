@@ -107,6 +107,7 @@ records:
   source: docs/decisions/023-spec-authoring-spec-quality-critique.md
   rules:
   - Only validators marked judges_spec may cause a spec rewrite. Any other objection never reshapes the spec. A rewritten spec shows its origin in the halt payload.
+  - A validator marked judges_spec is not asked when a finished change is judged, and the result names it as left out because a change has no ticket text. Only the mark counts, never the name.
 - adr: '024'
   source: docs/decisions/024-environment-preparation-and-task-isolation.md
   rules:

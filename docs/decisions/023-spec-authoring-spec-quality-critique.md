@@ -42,6 +42,17 @@ re-objects, and the two-attempt bound burns on a self-inflicted disagreement.
    halt payload now shows that a spec was authored, at which attempt, and from
    what, instead of surfacing a rewritten spec with no visible origin.
 
+## Amendment (2026-01-02)
+
+When a finished change is judged (`snodo validate --pr` or `--base`/`--head`),
+there is no ticket text, so a validator marked `judges_spec` is not asked.
+The result names the checks left out and says why, and they do not appear as
+passed. Naming such a check with `--validator` for a change, or leaving no
+check after this rule, ends as a phase with no validators and gives the same
+reason. Only the `judges_spec` mark decides this, never the name of a check.
+The `snodo.validate.v1` schema is unchanged because the report field is only
+added.
+
 ## How `judges_spec` is identified — and what it misclassifies
 
 Chosen mechanism: an **explicit marker on the validator** (`judges_spec`),
@@ -82,3 +93,4 @@ case. Unknown validators default to `judges_spec: false`.
 ## Rules
 
 - Only validators marked judges_spec may cause a spec rewrite. Any other objection never reshapes the spec. A rewritten spec shows its origin in the halt payload.
+- A validator marked judges_spec is not asked when a finished change is judged, and the result names it as left out because a change has no ticket text. Only the mark counts, never the name.
