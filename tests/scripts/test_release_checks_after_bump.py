@@ -61,8 +61,8 @@ def test_each_release_check_failure_ends_the_recipe() -> None:
 
 def test_failed_release_check_names_check_and_recovery() -> None:
     version_line = _line_with("scripts/check_release_version.py")
-    recovery = "The version bump is uncommitted — nothing has been tagged or pushed."
-    discard = "or discard the bump (git checkout -- pyproject.toml packages/*/pyproject.toml uv.lock)"
+    recovery = "The version bump and release documents are uncommitted — nothing has been tagged or pushed."
+    discard = "or discard the release changes (git checkout -- .)"
     assert recovery in version_line
     assert discard in version_line
 

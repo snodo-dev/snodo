@@ -98,35 +98,35 @@ release:
 	@V=$$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml) && \
 	  uv run python scripts/check_release_version.py --tag "v$$V" || { \
 		echo "Release gate failed for v$$V (see errors above)."; \
-		echo "The version bump is uncommitted — nothing has been tagged or pushed."; \
+		echo "The version bump and release documents are uncommitted — nothing has been tagged or pushed."; \
 		echo "Add the CHANGELOG section for v$$V, then commit, tag and push"; \
 		echo "manually (git add -A && git commit -m \"release: v$$V\" &&"; \
 		echo "git tag -a \"v$$V\" -m \"snodo v$$V\" && git push origin main --follow-tags),"; \
-		echo "or discard the bump (git checkout -- pyproject.toml packages/*/pyproject.toml uv.lock)"; \
+		echo "or discard the release changes (git checkout -- .)"; \
 		echo "and re-run after writing the section."; \
 		exit 1; \
 	}
 	@V=$$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml) && \
 	  uv run python scripts/post_bump_tests.py || { \
 		echo "Post-bump tests failed for v$$V (see errors above)."; \
-		echo "The version bump is uncommitted — nothing has been tagged or pushed."; \
-		echo "or discard the bump (git checkout -- pyproject.toml packages/*/pyproject.toml uv.lock)"; \
+		echo "The version bump and release documents are uncommitted — nothing has been tagged or pushed."; \
+		echo "or discard the release changes (git checkout -- .)"; \
 		echo "and re-run after fixing the test or its expectation."; \
 		exit 1; \
 	}
 	@V=$$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml) && \
 	  uv run python scripts/lint_workflows.py || { \
 		echo "Workflow lint failed for v$$V (see errors above)."; \
-		echo "The version bump is uncommitted — nothing has been tagged or pushed."; \
-		echo "or discard the bump (git checkout -- pyproject.toml packages/*/pyproject.toml uv.lock)"; \
+		echo "The version bump and release documents are uncommitted — nothing has been tagged or pushed."; \
+		echo "or discard the release changes (git checkout -- .)"; \
 		echo "and re-run after fixing the workflow lint error."; \
 		exit 1; \
 	}
 	@V=$$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml) && \
 	  uv run python scripts/check_action_pins.py || { \
 		echo "Action pin check failed for v$$V (see errors above)."; \
-		echo "The version bump is uncommitted — nothing has been tagged or pushed."; \
-		echo "or discard the bump (git checkout -- pyproject.toml packages/*/pyproject.toml uv.lock)"; \
+		echo "The version bump and release documents are uncommitted — nothing has been tagged or pushed."; \
+		echo "or discard the release changes (git checkout -- .)"; \
 		echo "and re-run after resolving the action pins."; \
 		exit 1; \
 	}
