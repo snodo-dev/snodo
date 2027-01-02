@@ -1,0 +1,16 @@
+{
+  "tasks": {
+    "1.1_benchmark_branches_are_our_own": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "1628900948b65662"
+    },
+    "1.2_a_replayed_check_has_a_ticket_name": "completed"
+  },
+  "integration": {
+    "branch": "plan/a-benchmark-does-not-stop-a-run/integration",
+    "base_sha": "d519afa457f99f05c32fbd748ad7b8b137e96e9d",
+    "base_branch": "main"
+  }
+}

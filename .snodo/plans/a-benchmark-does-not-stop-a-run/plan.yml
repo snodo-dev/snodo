@@ -1,0 +1,14 @@
+intent: A person can benchmark a model while a queue runs, and no ticket is stopped
+  by it.
+name: a-benchmark-does-not-stop-a-run
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_benchmark_branches_are_our_own
+  - 1.2_a_replayed_check_has_a_ticket_name
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_every_candidate_gets_the_same_task
