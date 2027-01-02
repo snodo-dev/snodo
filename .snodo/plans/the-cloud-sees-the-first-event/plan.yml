@@ -1,0 +1,7 @@
+intent: The cloud gets every event of an audit log, the first one too.
+name: the-cloud-sees-the-first-event
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_nothing_sent_yet_is_not_event_zero

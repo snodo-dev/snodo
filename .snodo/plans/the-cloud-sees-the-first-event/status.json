@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_nothing_sent_yet_is_not_event_zero": "completed"
+  },
+  "integration": {
+    "branch": "plan/the-cloud-sees-the-first-event/integration",
+    "base_sha": "8c49f49b2318ce3ae418028a94efa3f5582f1ead",
+    "base_branch": "main"
+  }
+}
