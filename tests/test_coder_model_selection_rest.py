@@ -1,3 +1,4 @@
+from datetime import timedelta
 from types import SimpleNamespace
 
 from snodo.coder_model_selection import resolve_coder_model_with_source, select_coder_model_with_source
@@ -49,16 +50,17 @@ def test_takeover_records_only_allowance_and_success_clears(monkeypatch, tmp_pat
     monkeypatch.setattr(config, "load_llm_config", lambda: SimpleNamespace(coder=SimpleNamespace(fallback=["b"])))
     monkeypatch.setattr(takeover, "respawn_coder", lambda builder, model: setattr(builder, "coder", SimpleNamespace(model=model)))
     monkeypatch.setattr("sys.argv", ["snodo"])
+    reset_at = (coder_rest._now() + timedelta(days=2)).replace(microsecond=0)
     def run(task, token, coder, *args, **kwargs):
         if coder.model == "a":
-            raise LLMCallError("The usage limit has been reached; resets at 2099-01-01T00:00:00Z")
+            raise LLMCallError(f"The usage limit has been reached; resets at {reset_at.isoformat()}")
         return "done"
     builder = SimpleNamespace(coder=SimpleNamespace(model="a"), protocol=SimpleNamespace(get_mode=lambda mode: SimpleNamespace(coder_config={})),
         _coder_memory_summary=lambda state: "", executor_fn=run, workspace_mcp=None, git_mcp=None,
         _project_context_cache=None, _default_model="judge", _validator_runner=SimpleNamespace(_completion_fn=None), _progress=lambda line: None)
     state = SimpleNamespace(current_mode="work", task=None, validation_token=None)
     assert execute_with_takeover(builder, state) == "done"
-    assert coder_rest.resting_models()["a"].year == 2099
+    assert coder_rest.resting_models()["a"] == reset_at
     builder.coder.model = "a"
     builder.executor_fn = lambda *args, **kwargs: "done"
     assert execute_with_takeover(builder, state) == "done"
