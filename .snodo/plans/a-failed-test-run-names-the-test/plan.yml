@@ -1,0 +1,15 @@
+intent: When a test command fails, a person sees at once which test failed and finds the whole output.
+name: a-failed-test-run-names-the-test
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_names_of_failing_tests_come_first
+- depends_on: [1]
+  id: 2
+  tasks:
+  - 2.1_the_whole_output_is_kept
+- depends_on: [2]
+  id: 3
+  tasks:
+  - 3.1_a_failing_test_is_not_a_provider_problem
