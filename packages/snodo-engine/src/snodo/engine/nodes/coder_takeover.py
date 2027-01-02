@@ -105,11 +105,14 @@ def execute_with_takeover(builder, loop_state):
     while True:
         try:
             builder.coder._provider_takeover_enabled = bool(fallback and not pinned)
-            return builder.executor_fn(
+            result = builder.executor_fn(
                 loop_state.task, loop_state.validation_token, builder.coder,
                 builder.workspace_mcp, builder.git_mcp,
                 memory_summary=summary, project_context=builder._project_context_cache,
             )
+            from snodo.infrastructure.coder_rest import clear_rest
+            clear_rest(getattr(builder.coder, "model", ""))
+            return result
         except (CoderTimeoutError, CoderUnavailableError, TurnBudgetExhausted,
                 ParseError, SnodoMutationError):
             raise
@@ -120,6 +123,8 @@ def execute_with_takeover(builder, loop_state):
             if next_model is None:
                 raise LLMCallError(f"{error} (coders tried: {', '.join(tried)})") from error
             old_model = tried[-1]
+            from snodo.infrastructure.coder_rest import rest_after_failure
+            rest_after_failure(old_model, error)
             judging_model = builder._default_model
             judging_completion = builder._validator_runner._completion_fn
             respawn_coder(builder, next_model)

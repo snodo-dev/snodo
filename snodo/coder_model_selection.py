@@ -23,7 +23,13 @@ def resolve_coder_model_with_source(command_line_model, protocol, config_manager
         if pinned_model:
             return pinned_model, "pinned"
 
-    return config_manager.get_coder_model(), "default"
+    default = config_manager.get_coder_model()
+    try:
+        from snodo.infrastructure.config import load_llm_config
+        fallback = load_llm_config().coder.fallback
+        return _available_default(default, fallback), "default"
+    except Exception:
+        return default, "default"
 
 
 def resolve_coder_model(command_line_model, protocol, config_manager, mode=None):
@@ -34,6 +40,23 @@ def resolve_coder_model(command_line_model, protocol, config_manager, mode=None)
 def format_coder_model_log_line(model, source):
     """Format a plan task's coder model and resolution source."""
     return f"coder model: {model} (source: {source})"
+
+
+def _available_default(default, fallback, resting=None, progress=None):
+    from snodo.infrastructure.coder_rest import resting_models
+
+    resting = resting if resting is not None else resting_models()
+    if default not in resting:
+        return default
+    available = next((model for model in fallback if model not in resting), None)
+    if available is None:
+        return default
+    _report_rest(default, resting[default], progress)
+    return available
+
+
+def _report_rest(model, until, progress):
+    (progress or print)(f"coder model {model} resting until {until.isoformat()}; leaving it out")
 
 
 def select_coder_model(
@@ -51,20 +74,39 @@ def select_coder_model_with_source(
     """Return the selected coder model and whether Jev selected it."""
     if explicit_model is not None:
         return explicit_model, "default"
+    from snodo.infrastructure.coder_rest import resting_models
+
+    resting = resting_models()
+    fallback = getattr(candidates_config, "fallback", None) or []
+    original_default = default_model
     try:
         from snodo.model_selection_config import resolve_model_selection
 
         selection, _reason = resolve_model_selection(Path(project_root))
     except Exception:
-        return default_model, "default"
+        return _available_default(default_model, fallback, resting, progress), "default"
     if not selection or selection.selector != "jev" or "coder" not in selection.applied_to:
-        return default_model, "default"
+        return _available_default(default_model, fallback, resting, progress), "default"
     try:
         candidates = list(dict.fromkeys(candidates_config.model_names()))
     except Exception:
+        return _available_default(default_model, fallback, resting, progress), "default"
+    if len(candidates) < 2 and not any(model in resting for model in candidates):
         return default_model, "default"
+    available = [model for model in candidates if model not in resting]
+    if available:
+        for model in candidates:
+            if model in resting:
+                _report_rest(model, resting[model], progress)
+        if default_model in resting and default_model not in candidates:
+            _report_rest(default_model, resting[default_model], progress)
+        candidates = available
+        if default_model in resting:
+            default_model = available[0]
+    else:
+        return original_default, "default"
     if len(candidates) < 2:
-        return default_model, "default"
+        return (candidates[0] if candidates else default_model), "default"
     try:
         notes = candidates_config.model_notes()
     except Exception:
