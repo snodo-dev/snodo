@@ -221,11 +221,13 @@ def _shorten_known_output(
             kept.pop()
             omitted += 1
         kept.append(_left_out_marker(omitted)[:budget])
-    else:
-        for line in details + errors:
-            if len("\n".join([*kept, line])) > budget:
-                break
-            kept.append(line)
+    # The failure-name budget leaves room in the overall excerpt for useful
+    # diagnostics, even when some names had to be omitted.
+    detail_budget = limit if omitted else budget
+    for line in details + errors:
+        if len("\n".join([*kept, line])) > detail_budget:
+            break
+        kept.append(line)
 
     failure_text = "\n".join(kept)
     remaining = limit - len(failure_text) - 1

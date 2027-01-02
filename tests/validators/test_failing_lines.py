@@ -319,3 +319,19 @@ def test_pytest_traceback_before_failure_summary_is_prioritized():
     assert tail.startswith("FAILED tests/test_a.py::test_first")
     assert tail.index("E   AssertionError") < tail.index(noise[0])
     assert tail.index("tests/test_a.py:42") < tail.index(noise[0])
+
+
+def test_overflow_keeps_related_reason_after_names_and_omission_count():
+    names = [f"FAILED tests/test_many.py::test_case_{i} - assert False" for i in range(40)]
+    reason = "E   AssertionError: expected 1"
+    output = "\n".join(names + [reason])
+
+    tail = _validator()._output_tail(output, "")
+
+    marker = re.search(r"(\d+) more failing tests? left out", tail)
+    assert marker
+    kept = [line for line in tail.splitlines() if line.startswith("FAILED ")]
+    assert kept == names[:len(kept)]
+    assert len(kept) + int(marker.group(1)) == len(names)
+    assert tail.index(reason) > marker.end()
+    assert len(tail) <= 1500
