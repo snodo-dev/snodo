@@ -18,6 +18,7 @@ from snodo.infrastructure.provider_errors import (
     ("insufficient_quota", True),
     ("credits exhausted", True),
     ("payment required", True),
+    ("You have used today's free allowance. It renews at 00:00 UTC...", True),
     ("HTTP 503 Service Unavailable", True),
     ("too many requests", True),
     ("connection failed", True),

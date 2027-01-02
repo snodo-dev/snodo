@@ -53,6 +53,7 @@ def is_transient_provider_error(error: Exception | str) -> bool:
 _ALLOWANCE = re.compile(
     r"(?:the )?usage limit (?:has been reached|exceeded)\b"
     r"|you have reached your (?:weekly |daily |monthly )?usage limit\b"
+    r"|you have used today's free allowance\b"
     r"|(?:your )?(?:quota|allowance) (?:has been )?(?:exceeded|exhausted|used up)\b"
     r"|insufficient_quota\b|(?:credit balance|credits|credit) exhausted\b"
     r"|payment required\b",
