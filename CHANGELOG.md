@@ -31,6 +31,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Shortened test output now puts failing test names before expected error logs. Fixes #2777.
+
 - Coder takeover recognizes real provider failures without mistaking coder or tool output for an exhausted allowance. Fixes #2768.
 
 - Coder fallback now works in worker and background jobs without replacing explicitly fixed models. Fixes #2766.
