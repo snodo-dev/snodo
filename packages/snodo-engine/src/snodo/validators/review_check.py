@@ -302,8 +302,8 @@ class ReviewValidator(LLMValidator):
             )
             self._completion_fn = context.completion_fn
             self._alternatives = [
-                self._answer_completion(alternative, context.task.id)
-                for alternative in self._alternatives
+                (model, self._answer_completion(alternative, context.task.id))
+                for model, alternative in self._alternatives
             ]
         result = super().evaluate(context)
         if isinstance(result, ValidatorResult) and not result.error:
