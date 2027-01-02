@@ -59,6 +59,19 @@ def test_first_sync_sends_event_zero_then_only_new_events(tmp_path, monkeypatch)
     assert cloud.batches == [[0], [1]]
 
 
+def test_multi_event_first_batch_still_sends_only_new_events(tmp_path, monkeypatch):
+    root, audit, _state_path, dispatcher, cloud = make_environment(tmp_path, monkeypatch)
+    append_events(audit, 2)
+
+    assert sync(dispatcher, root, audit)["synced"] == 2
+    assert cloud.batches == [[0, 1]]
+    assert CloudSyncState().get_sync_cursor(SESSION_ID) == 1
+
+    append_events(audit, 1)
+    assert sync(dispatcher, root, audit)["synced"] == 1
+    assert cloud.batches == [[0, 1], [2]]
+
+
 def test_legacy_stored_zero_sends_the_whole_log_once(tmp_path, monkeypatch):
     root, audit, state_path, dispatcher, cloud = make_environment(tmp_path, monkeypatch)
     append_events(audit, 2)
@@ -133,6 +146,7 @@ def test_status_counts_include_event_zero_and_never_display_minus_one(
     assert cloud_status_command() == 0
     output = capsys.readouterr().out
     assert "unsent=3 (local chain at 2)" in output
+    assert "last_seq=none" in output
     assert "-1" not in output
 
     state.advance_cursor(SESSION_ID, 0)
@@ -141,6 +155,7 @@ def test_status_counts_include_event_zero_and_never_display_minus_one(
     assert cloud_status_command() == 0
     output = capsys.readouterr().out
     assert "unsent=2 (local chain at 2)" in output
+    assert "last_seq=0" in output
     assert "-1" not in output
 
     reset_all_cursors(state_path)
@@ -149,3 +164,47 @@ def test_status_counts_include_event_zero_and_never_display_minus_one(
     output = capsys.readouterr().out
     assert "unsent=3 (local chain at 2)" in output
     assert "-1" not in output
+
+
+def test_sessionless_sync_reports_only_events_after_project_cursor(
+    tmp_path, monkeypatch, capsys,
+):
+    from snodo.cli.commands.cloud_cmd import cloud_sync_command
+
+    root, audit, _state_path, dispatcher, _cloud = make_environment(tmp_path, monkeypatch)
+    append_events(audit, 3)
+    CloudSyncState().advance_project_cursor(PROJECT_ID, 1)
+
+    skipped = dispatcher.sync("", str(root), audit, "key", "https://cloud.example")
+    assert skipped["pending"] == 1
+
+    monkeypatch.setattr(
+        "snodo.config.ConfigManager",
+        lambda: SimpleNamespace(load=lambda: {"cloud": {"api_key": "key"}}),
+    )
+    monkeypatch.setattr(
+        "snodo.infrastructure.cloud_credentials.safe_cloud_sync_credential",
+        lambda _config: ("key", False),
+    )
+    monkeypatch.setattr(
+        "snodo.infrastructure.paths.require_project_root", lambda: str(root),
+    )
+    monkeypatch.setattr(
+        "snodo.infrastructure.session.SessionManager",
+        lambda: SimpleNamespace(list_sessions=lambda project_root: []),
+    )
+
+    assert cloud_sync_command(sync_all=True) == 0
+    output = capsys.readouterr().out
+    assert "project (sessionless)  — skipped 1 event(s)" in output
+    assert "skipped 3 event(s)" not in output
+    assert "-1" not in output
+
+
+def test_empty_audit_chain_has_no_local_head(tmp_path, monkeypatch):
+    from snodo.cli.commands.cloud_status import local_unsent_counts
+
+    root, _audit, _state_path, _dispatcher, _cloud = make_environment(tmp_path, monkeypatch)
+    monkeypatch.setattr("snodo.paths.resolve_project_root", lambda: str(root))
+
+    assert local_unsent_counts({}) == {}
