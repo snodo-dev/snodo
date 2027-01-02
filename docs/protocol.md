@@ -558,6 +558,15 @@ Security note: `tooling.test_command` (used by the `quality` validator) is
 protocol-authored shell input. snodo does not sandbox it. Treat it like a
 `Makefile` target, `package.json` script, or CI config.
 
+When a quality test command fails in a job, its result names a project-relative
+file in `.snodo/jobs/<job-id>/` containing its stdout and stderr. The filename
+identifies the check and round; the file is owner-readable only and is removed
+with the job folder. Output over 5 MiB retains the beginning and end with an
+omission notice. The file stays local: its contents are not added to cloud
+payloads, audit records, or model prompts. Existing shortened failure evidence
+continues to be used as before. If there is no job folder or writing fails,
+the check behaves as before.
+
 Every shipped template sets a `test_command` default that runs on any POSIX
 shell and exits zero, so a project with no test framework yet can always run.
 Auto-detection (marker files) and `snodo init --test-command` take precedence

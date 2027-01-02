@@ -28,6 +28,7 @@ from snodo.core.interfaces import ValidatorResult
 from snodo.paths import subprocess_env_without_job_context
 from snodo.validators.context import ValidatorBase
 from snodo.validators.failing_lines import shorten_output
+from snodo.validators.gate_output_file import save_gate_output
 from snodo.validators.registry import _default_registry
 
 logger = logging.getLogger(__name__)
@@ -537,6 +538,9 @@ class QualityValidator(ValidatorBase):
             self._audit_verification(
                 context, command, commit_hash, process.returncode, outcome, tail
             )
+            output_file = save_gate_output(context, self.validator_id, stdout_bytes, stderr_bytes)
+            if output_file:
+                res.justification += f"\nFull output: {output_file}"
             return res
 
         except FileNotFoundError:
@@ -575,6 +579,8 @@ class QualityValidator(ValidatorBase):
             self._audit_verification(
                 context, command, commit_hash, -1, "error", tail
             )
+            output_file = save_gate_output(context, self.validator_id, e.stdout, e.stderr)
+            file_note = f"\nFull output: {output_file}" if output_file else ""
             return ValidatorResult(
                 validator_id=self.validator_id,
                 severity="blocker",
@@ -582,7 +588,7 @@ class QualityValidator(ValidatorBase):
                 justification=(
                     f"Test command timed out after {timeout}s: '{command}'. "
                     "Increase tooling.timeout or investigate why the suite "
-                    f"is stalling. Output: {tail}"
+                    f"is stalling. Output: {tail}{file_note}"
                 ),
             )
 

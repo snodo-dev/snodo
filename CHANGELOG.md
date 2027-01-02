@@ -31,7 +31,9 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Shortened test output now puts failing test names before expected error logs. Fixes #2777.
+- Shortened test output now puts failing test names before expected error logs. Fixes #2777, #2778.
+
+- Failed quality commands keep their full output privately in the job folder when available (bounded to 5 MiB). Fixes #2778.
 
 - Coder takeover recognizes real provider failures without mistaking coder or tool output for an exhausted allowance. Fixes #2768.
 
