@@ -42,7 +42,7 @@ re-objects, and the two-attempt bound burns on a self-inflicted disagreement.
    halt payload now shows that a spec was authored, at which attempt, and from
    what, instead of surfacing a rewritten spec with no visible origin.
 
-## Amendment (2026-01-02)
+## Amendment (2027-01-02)
 
 When a finished change is judged (`snodo validate --pr` or `--base`/`--head`),
 there is no ticket text, so a validator marked `judges_spec` is not asked.

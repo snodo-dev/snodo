@@ -184,7 +184,7 @@ code-host provider. Ref ranges are resolved locally with git. JSON output and
 the exit codes below are identical to task-spec validation. When a change is
 judged, validators marked `judges_spec` are not asked because a change has no
 ticket text; the sentence naming them is in `skipped_validators` and in the
-text output, and they do not appear in `results`.
+text output, and they do not appear in `results`. If no validator remains (or `--validator` names a skipped check), the command returns the usual no-validators error with exit code 4, the same sentence is appended to `error`, and the error payload has no `skipped_validators` field.
 See [Running Snodo in CI](running-in-ci.md) for GitHub Actions and GitLab CI
 examples that use this interface.
 
