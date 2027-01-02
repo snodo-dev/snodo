@@ -12,6 +12,7 @@
     ["validator: architecture", "validator-architecture", "circle"],
     ["validator: quality", "validator-quality", "circle"],
     ["validator: acceptance", "validator-acceptance", "circle"],
+    ["validator: review", "validator-acceptance", "circle"],
     ["merge point", "merge", "diamond"],
     ["integration branch", "integration", "box"],
     ["recon (inferred from timing)", "merge", "box"],

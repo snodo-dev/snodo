@@ -26,7 +26,8 @@
     ["security", "var(--plan-validator-security, #a8470f)"],
     ["architecture", "var(--plan-validator-architecture, #245d99)"],
     ["quality", "var(--plan-validator-quality, #626900)"],
-    ["acceptance", "var(--plan-validator-acceptance, #6d3fb0)"]
+    ["acceptance", "var(--plan-validator-acceptance, #6d3fb0)"],
+    ["review", "var(--plan-validator-acceptance, #6d3fb0)"]
   ]);
   const agentColor = (n) => n.role === "validator" ?
     validatorColors.get(n.category) || "var(--plan-validator-other, #625b70)" : nodeColor(n);

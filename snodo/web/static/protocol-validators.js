@@ -6,7 +6,7 @@
     if (className) node.className = className;
     return node;
   };
-  const TYPES = ["acceptance", "architecture", "conventions", "llm", "performance", "planning", "protocol", "quality", "security", "testing"];
+  const TYPES = ["acceptance", "architecture", "conventions", "llm", "performance", "planning", "protocol", "quality", "review", "security", "testing"];
   const SEVERITIES = ["pass", "warn", "blocker"];
   const originalFor = (id) => (api.state?.original?.validators || []).find((row) => row.id === id) || {};
   const options = (select, values, current) => {
