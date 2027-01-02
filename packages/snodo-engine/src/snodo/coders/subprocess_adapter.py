@@ -495,6 +495,9 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
         tracking_done = threading.Event()
 
         def _track_descendants() -> None:
+            # Test doubles may not represent an actual operating-system process.
+            if not isinstance(proc.pid, int) or proc.pid <= 0:
+                return
             try:
                 parent = psutil.Process(proc.pid)
                 while not tracking_done.is_set():

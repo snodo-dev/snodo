@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from snodo.coders.base import (
-    AdapterError, CoderTimeoutError, CoderUnavailableError, LLMCallError,
+    CoderTimeoutError, CoderUnavailableError, LLMCallError,
     ParseError, TurnBudgetExhausted,
 )
 from snodo.core.interfaces import NoFileOperationsError
