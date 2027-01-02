@@ -1,10 +1,11 @@
 {
   "tasks": {
-    "1.1_names_of_failing_tests_come_first": "completed"
+    "1.1_names_of_failing_tests_come_first": "completed",
+    "2.1_the_whole_output_is_kept": "completed"
   },
   "integration": {
     "branch": "plan/a-failed-test-run-names-the-test/integration",
-    "base_sha": "6ab81044c76cfcbd8c467317698fde95b7550896",
+    "base_sha": "76d983bde2e55a791e5d8a89f2b13bb6c9df8a5d",
     "base_branch": "main"
   }
 }
