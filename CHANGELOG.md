@@ -31,6 +31,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Cold benchmark calls now use fresh text for each session, size, and run. Fixes #2780.
+
 - Named test failures remain repairable when their output contains infrastructure-fault messages. Fixes #2779.
 
 - Shortened test output now puts failing test names before expected error logs. Fixes #2777, #2778.

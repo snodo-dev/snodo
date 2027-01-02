@@ -94,10 +94,33 @@ def collect_context_samples(
     if sessions > 1 and slots is None:
         slots = SessionSlots(sessions)
     for size in ordered_sizes:
-        sized_prompt = (
-            models_benchmark_context.make_context_prefix(model, size) + prompt
-        )
+        prefixes = [
+            models_benchmark_context.make_cold_prefix(model, size)
+            for _ in range(sessions)
+        ]
+        sized_prompts = [prefix + prompt for prefix in prefixes]
+        sized_prompt = sized_prompts[0]
         request, count = prepare_benchmark(workload, sized_prompt, size, runs)
+        if workload != "default":
+            messages, tools, fixture = request
+            filler = ("context " * size).strip() + "\n\n"
+            requests = []
+            # Replace a short span of the original filler with the marker,
+            # rather than changing the scored task or adding a second prefix.
+            for prefix in prefixes:
+                marker = prefix.split(". ", 1)[0]
+                content = marker + " " + ("context " * (size - 16))
+                content += "\n\n" + messages[-1]["content"].removeprefix(filler)
+                requests.append(
+                    (
+                        [*messages[:-1], {**messages[-1], "content": content}],
+                        tools,
+                        fixture,
+                    )
+                )
+        else:
+            requests = [request] * sessions
+        request = requests[0]
         if first_prompt is None:
             first_prompt = sized_prompt
         for index in range(count):
@@ -133,7 +156,10 @@ def collect_context_samples(
                 continue
 
             def invoke(session):
-                return _call_once(model, sized_prompt, workload, request, call)
+                return _call_once(
+                    model, sized_prompts[session - 1], workload,
+                    requests[session - 1], call,
+                )
 
             pass_results = []
             outcomes = run_sessions(slots, sessions, invoke)
