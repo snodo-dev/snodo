@@ -6,11 +6,12 @@
       "depth": 0,
       "spec_hash": "3f8e3431eb8f363f"
     },
-    "1.2_init_does_not_contradict_itself": "completed"
+    "1.2_init_does_not_contradict_itself": "completed",
+    "2.1_try_rules_on_a_pull_request": "completed"
   },
   "integration": {
     "branch": "plan/rules-that-fit-a-pull-request/integration",
-    "base_sha": "09f8ad73f05eb3f3f3ffba51d2c6740390694ab2",
+    "base_sha": "aee9c975e5382c30e5cbd5c47ed83b574d93c4f2",
     "base_branch": "main"
   }
 }
