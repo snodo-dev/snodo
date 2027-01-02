@@ -667,6 +667,7 @@ reasoning; the other levels request intermediate effort.
 | `llm.coder.model` | unset | Coder model; falls back to `model`. |
 | `llm.coder.reasoning_effort` | unset | Optional reasoning effort (`none`, `low`, `medium`, `high`, or `max`). Clear it with `snodo config set llm.coder.reasoning_effort ""`. |
 | `llm.coder.models` | `[]` | Candidate models for Jev selection when `model_selection.applied_to` includes `coder`; entries may be model names or mappings with `model` and an optional `note`. |
+| `llm.coder.fallback` | `[]` | These coders are asked in order when a coder could not work, and never because of what it wrote. |
 | `llm.coder.sandboxed` | `false` | Run coder against a discarded copy of the task workspace. |
 | `llm.coder.max_tokens` | `16000` | Coder completion token budget; minimum 1. |
 | `llm.coder.max_tool_turns` | `6` | Coder tool-turn limit (1–200). |

@@ -91,6 +91,10 @@ class CoderConfig(ModelCandidateAccessors, BaseModel):
         default_factory=list,
         description="Candidates for a future selector; not used yet.",
     )
+    fallback: list[Annotated[str, StringConstraints(min_length=1)]] = Field(
+        default_factory=list,
+        description="Ordered coder model fallbacks.",
+    )
     sandboxed: bool = Field(
         default=False,
         description="Run the coder against a discarded copy of the task workspace.",

@@ -277,6 +277,27 @@ def test_invalid_validator_fallback_is_rejected_naming_key(value):
         assert "fallback" in str(exc_info.value)
 
 
+def test_coder_fallback_models_load_in_order_and_default_empty():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        assert load_llm_config(config_dir=tmpdir).coder.fallback == []
+        Path(tmpdir, "config.yml").write_text(
+            yaml.safe_dump({"llm": {"coder": {"fallback": ["provider/one#low", "provider/two"]}}})
+        )
+        cfg = load_llm_config(config_dir=tmpdir)
+        assert cfg.coder.fallback == ["provider/one#low", "provider/two"]
+        assert cfg.model_dump()["coder"]["fallback"] == ["provider/one#low", "provider/two"]
+
+
+@pytest.mark.parametrize("value", ["provider/model", 3, ["provider/model", 3], [""]])
+def test_invalid_coder_fallback_is_rejected_naming_key(value):
+    with tempfile.TemporaryDirectory() as tmpdir:
+        Path(tmpdir, "config.yml").write_text(
+            yaml.safe_dump({"llm": {"coder": {"fallback": value}}})
+        )
+        with pytest.raises(ConfigLoadError, match="fallback"):
+            load_llm_config(config_dir=tmpdir)
+
+
 # ========== unknown keys under an engine-owned section ==========
 
 
