@@ -35,6 +35,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Cloud sync now sends audit event 0 from the start, including after a cursor reset, while later syncs send only new events. Fixes #2797.
+
 - `make release` now runs the post-bump tests, workflow lint and action-pin checks against the new version before it commits or tags, and stops the release if one fails. Fixes #1518.
 
 - A pull request is no longer judged by checks for ticket texts. Fixes #2794.

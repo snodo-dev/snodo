@@ -71,6 +71,8 @@ def local_unsent_counts(summary: dict) -> dict[str, tuple[int, int]]:
         events = audit_log.events
     except Exception:
         return {}
+    if not events:
+        return {}
     project_ids = {getattr(event, "project_id", "") for event in events}
     project_ids.discard("")
     if len(project_ids) != 1:
@@ -91,9 +93,19 @@ def local_unsent_counts(summary: dict) -> dict[str, tuple[int, int]]:
             continue
         if not any(getattr(event, "data", {}).get("session_id") == key for event in events):
             continue
-        cursor = max(state.get_cursor(key), state.get_project_cursor(project_id))
+        cursor = max(state.get_sync_cursor(key), state.get_project_cursor(project_id))
         result[key] = (sum(1 for _ in events_after_cursor(audit_log, cursor)), head)
     return result
+
+
+def cursor_label(info: dict) -> str:
+    """Format a stored cursor without exposing the unsent sentinel."""
+    cursor = info.get("last_synced_sequence", 0)
+    if isinstance(cursor, bool) or not isinstance(cursor, int) or cursor < 0:
+        return "none"
+    if cursor == 0 and not info.get("sequence_zero_delivered"):
+        return "none"
+    return str(cursor)
 
 
 CLOUD_URL_OPTIONS = {

@@ -513,11 +513,7 @@ def _partition_events(
 
 def _project_id_from_events(events: list) -> str:
     """Return the first valid project identity represented by an audit chain."""
-    return next(
-        (event.project_id for event in events
-         if isinstance(getattr(event, "project_id", None), str) and event.project_id),
-        "",
-    )
+    return next((event.project_id for event in events if isinstance(getattr(event, "project_id", None), str) and event.project_id), "")
 
 
 class CloudSyncState:
@@ -541,12 +537,17 @@ class CloudSyncState:
         atomic_update_json(self._path.parent, self._path.name, updater, strict=True)
 
     def get_cursor(self, session_id: str) -> int:
-        """Return last_synced_sequence for *session_id* (0 if never synced)."""
-        data = self._load()
-        session = data.get(session_id)
+        """Return the raw stored cursor (0 when no cursor was recorded)."""
+        session = self._load().get(session_id)
         if isinstance(session, dict):
             return session.get("last_synced_sequence", 0)
         return 0
+
+    def get_sync_cursor(self, session_id: str) -> int:
+        """Return -1 before event 0, or the last delivered sequence."""
+        session = self._load().get(session_id)
+        cursor = self.get_cursor(session_id)
+        return cursor if isinstance(cursor, int) and not isinstance(cursor, bool) and (cursor != 0 or isinstance(session, dict) and session.get("sequence_zero_delivered")) else -1
 
     @staticmethod
     def project_cursor_id(project_id: str) -> str:
@@ -555,7 +556,7 @@ class CloudSyncState:
 
     def get_project_cursor(self, project_id: str) -> int:
         """Return the shared high-water cursor for a project's audit chain."""
-        return self.get_cursor(self.project_cursor_id(project_id))
+        return self.get_sync_cursor(self.project_cursor_id(project_id))
 
     def advance_cursor(self, session_id: str, sequence: int) -> None:
         """Record that events up to *sequence* have been synced.
@@ -571,7 +572,9 @@ class CloudSyncState:
         if session_id not in data or not isinstance(data.get(session_id), dict):
             data[session_id] = {}
         sess = data[session_id]
-        sess["last_synced_sequence"] = max(sess.get("last_synced_sequence", 0), sequence)
+        # A delivered prefix through a non-negative sequence includes event 0.
+        # This local marker distinguishes that delivery from legacy unsent zero.
+        sess.update(last_synced_sequence=max(sess.get("last_synced_sequence", -1), sequence), sequence_zero_delivered=sequence >= 0 or sess.get("sequence_zero_delivered", False))
         sess["last_synced_at"] = time.time()
         size_gap = (
             sess.get("refused_status_code") == 413
@@ -754,12 +757,12 @@ class CloudSyncDispatcher:
             # ``project:<id>`` remains a local cursor namespace only; the cloud
             # ingest API requires a real session id and rejects that key.
             return {
-                "synced": 0, "failed": False, "pending": len(events),
+                "synced": 0, "failed": False, "pending": _pending_count(audit_log, ""),
                 "skipped": True, "reason": "cloud sync requires a session id",
             }
         cursor = max(
-            state.get_cursor(session_id),
-            state.get_project_cursor(project_id) if project_id else 0,
+            state.get_sync_cursor(session_id),
+            state.get_project_cursor(project_id) if project_id else -1,
         )
 
         from snodo.infrastructure.cloud_unsent import events_after_cursor
@@ -767,7 +770,7 @@ class CloudSyncDispatcher:
         unsynced = list(events_after_cursor(audit_log, cursor))
 
         if not unsynced:
-            if project_id:
+            if project_id and cursor >= 0:
                 # Migrate existing per-session progress into the shared
                 # project cursor even when this invocation has nothing new.
                 state.advance_project_cursor(project_id, cursor)
@@ -1119,13 +1122,12 @@ def _pending_count(audit_log: Any, session_id: str) -> int:
         project_id = _project_id_from_events(events) or str(Path(".").resolve())
         cursor_id = state.project_cursor_id(project_id)
     cursor = max(
-        state.get_cursor(cursor_id),
+        state.get_sync_cursor(cursor_id),
         state.get_project_cursor(_project_id_from_events(events))
-        if _project_id_from_events(events) else 0,
+        if _project_id_from_events(events) else -1,
     )
     from snodo.infrastructure.cloud_unsent import events_after_cursor
-
-    return sum(1 for _ in events_after_cursor(audit_log, cursor))
+    return len(events) if cursor < 0 and getattr(type(audit_log), "iter_history", None) is None else sum(1 for _ in events_after_cursor(audit_log, cursor))
 
 
 def flush_pending_syncs() -> None:

@@ -404,47 +404,6 @@ class CloudReviewReport:
         }
 
 
-    def _allow_sequence_zero(self, audit_log: Any) -> None:
-        """Let a first review event at sequence 0 be sent by the cursor sync.
-
-        The audit chain numbers its first event 0, while an unset cursor is
-        also 0 and selects events after it.  On a brand new project chain the
-        review's own start event would otherwise be skipped; a -1 cursor
-        starts before the first event and advances normally after delivery.
-        """
-        try:
-            if getattr(audit_log, "events", None):
-                return
-            archives = getattr(audit_log, "_archive_paths", lambda: [])()
-            if archives:
-                return
-            from snodo.infrastructure.cloud_sync import CloudSyncState
-
-            state = CloudSyncState()
-            project_key = CloudSyncState.project_cursor_id(self._project_id)
-            session_key = self._event_session_id or project_key
-            keys = {project_key, session_key}
-            data = state._load()
-            needs = any(
-                not isinstance(data.get(key), dict)
-                or data.get(key, {}).get("last_synced_sequence", 0) == 0
-                for key in keys
-            )
-            if not needs:
-                return
-
-            def update(payload: dict[str, Any]) -> None:
-                for key in keys:
-                    entry = payload.get(key)
-                    if not isinstance(entry, dict):
-                        payload[key] = {"last_synced_sequence": -1}
-                    elif entry.get("last_synced_sequence", 0) == 0:
-                        entry["last_synced_sequence"] = -1
-
-            state._update(update)
-        except Exception:  # noqa: BLE001, S110 - cursor help never breaks the review
-            pass
-
     def start(self, review_id: str) -> None:
         """Write the starting review event when all cloud gates are met."""
         if not review_id or self._started or self._finished:
@@ -495,7 +454,6 @@ class CloudReviewReport:
             self._config_used = config
             self._audit_log = audit_log
             self._created_at = time.time()
-            self._allow_sequence_zero(audit_log)
             audit_log.append_event("recon_started", self._start_event())
             cloud_liveness.install()
             installed_here = True

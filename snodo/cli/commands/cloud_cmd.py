@@ -544,7 +544,7 @@ def cloud_status_command() -> int:
     with wave_while_silent("reading sync state"):
         state = CloudSyncState()
         summary = state.get_summary()
-        from snodo.cli.commands.cloud_status import local_unsent_counts
+        from snodo.cli.commands.cloud_status import cursor_label, local_unsent_counts
         local_counts = local_unsent_counts(summary)
     if summary:
         print()
@@ -556,7 +556,7 @@ def cloud_status_command() -> int:
                     "remove the empty-key entry from ~/.snodo/cloud_sync.json if desired."
                 )
                 continue
-            seq = info.get("last_synced_sequence", 0)
+            seq = cursor_label(info)
             at = info.get("last_synced_at", 0)
             ts = _format_ts(at) if at else "never"
             pending = info.get("pending_count", 0)
@@ -747,6 +747,7 @@ def cloud_sync_command(sync_all: bool = False, session_id: str = "", force: bool
     # not a valid server session_id. Never send that synthetic key over wire.
     if not sessions_to_sync and not session_id:
         from snodo.infrastructure.audit import AuditLog, AuditError
+        from snodo.infrastructure.cloud_sync import _pending_count
 
         project_audit_path = str(Path(project_root) / ".snodo" / "audit.log")
         try:
@@ -755,9 +756,11 @@ def cloud_sync_command(sync_all: bool = False, session_id: str = "", force: bool
             print(f"  project (sessionless)  ✗ corrupt audit log: {err}")
             total_failed += 1
         else:
-            pending = len(project_audit.events)
+            pending = _pending_count(project_audit, "")
             if pending:
                 print(f"  project (sessionless)  — skipped {pending} event(s): cloud requires a session id")
+            else:
+                print("  project (sessionless)  — no new events")
 
     if total_synced > 0 or total_failed > 0:
         print()

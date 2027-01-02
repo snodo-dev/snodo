@@ -40,10 +40,11 @@ def clear_all_refusals(state_path: Path | None = None) -> dict[str, object]:
 
 
 def reset_all_cursors(state_path: Path | None = None) -> dict[str, object]:
-    """Reset existing non-zero sync cursors while preserving refusals."""
+    """Reset cursors to before event 0 while preserving refusals and other fields."""
     def reset(session: dict) -> bool:
         cursor = session.get("last_synced_sequence", 0)
-        if cursor == 0:
+        delivered_zero = session.pop("sequence_zero_delivered", False)
+        if cursor == 0 and not delivered_zero:
             return False
         session["last_synced_sequence"] = 0
         return True
