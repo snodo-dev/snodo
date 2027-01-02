@@ -740,6 +740,7 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
                     "(ADR 051)."
                 ),
             )
+        snodo_before = self._snapshot_snodo() if getattr(self, "_provider_takeover_enabled", False) else None
         self._begin_subprocess_run()
         prompt = self._invite_report(self._build_prompt(spec))
         project_root = str(self._workspace)
@@ -857,6 +858,13 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
             if tail:
                 msg += f": {tail}"
             _logger.warning(msg)
+            from snodo.infrastructure.provider_errors import provider_cannot_work
+            if snodo_before is not None and provider_cannot_work(tail):
+                changed = self._changed_snodo_paths(snodo_before)
+                if changed:
+                    from snodo.coders.base import SnodoMutationError
+                    raise SnodoMutationError(sorted(changed))
+                raise LLMCallError(tail)
             diff_entries = self._read_changes_from_disk()
             if not diff_entries:
                 raise LLMCallError(msg)

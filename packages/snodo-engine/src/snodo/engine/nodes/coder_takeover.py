@@ -31,9 +31,11 @@ def respawn_coder(builder, new_model):
         "timeout_seconds": llm_cfg.coder.timeout_seconds,
         "silence_timeout_seconds": llm_cfg.coder.silence_timeout_seconds,
         "workspace_mcp": self.workspace_mcp,
+        "sandboxed": llm_cfg.coder.sandboxed,
     }
     if reasoning_effort is not None:
         fresh_kwargs["reasoning_effort"] = reasoning_effort
+    fresh_kwargs.update({key: value for key, value in mode_coder_config.items() if key != "model"})
     fresh_coder = adapter_cls(**fresh_kwargs)
     # An override can select a coder for which old-coder settings are inert;
     # report that at selection time, not after its next halt (#311).
@@ -59,3 +61,72 @@ def respawn_coder(builder, new_model):
         "old_model": old_model,
         "new_model": new_model,
     })
+
+
+_HANDOFF = "Another coder stopped before it was done; unfinished changes may be present."
+
+
+def _provider_failure(error):
+    """Classify the provider's original exception, not an adapter's wrapper."""
+    from snodo.infrastructure.provider_errors import provider_cannot_work
+
+    seen = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
+        if provider_cannot_work(error):
+            return True
+        error = error.__cause__ or error.__context__
+    return False
+
+
+def _model_pinned(builder, mode):
+    import sys
+
+    mode_obj = builder.protocol.get_mode(mode)
+    config = getattr(mode_obj, "coder_config", None) or {}
+    return bool(config.get("model")) or any(
+        arg in ("--model", "-m") or arg.startswith("--model=")
+        for arg in sys.argv[1:]
+    )
+
+
+def execute_with_takeover(builder, loop_state):
+    """Run the same dispatch with each untried fallback after provider failure."""
+    from snodo.coders.base import (
+        AdapterError, CoderTimeoutError, CoderUnavailableError, LLMCallError,
+        ParseError, SnodoMutationError, TurnBudgetExhausted,
+    )
+    from snodo.infrastructure.config import load_llm_config
+
+    fallback = list(load_llm_config().coder.fallback or [])
+    pinned = _model_pinned(builder, loop_state.current_mode) if fallback else False
+    tried = [getattr(builder.coder, "model", "") or "unknown"]
+    summary = builder._coder_memory_summary(loop_state)
+    while True:
+        try:
+            builder.coder._provider_takeover_enabled = bool(fallback and not pinned)
+            return builder.executor_fn(
+                loop_state.task, loop_state.validation_token, builder.coder,
+                builder.workspace_mcp, builder.git_mcp,
+                memory_summary=summary, project_context=builder._project_context_cache,
+            )
+        except (CoderTimeoutError, CoderUnavailableError, TurnBudgetExhausted,
+                ParseError, SnodoMutationError):
+            raise
+        except AdapterError as error:
+            if not fallback or pinned or not _provider_failure(error):
+                raise
+            next_model = next((model for model in fallback if model not in tried), None)
+            if next_model is None:
+                raise LLMCallError(f"{error} (coders tried: {', '.join(tried)})") from error
+            old_model = tried[-1]
+            judging_model = builder._default_model
+            judging_completion = builder._validator_runner._completion_fn
+            respawn_coder(builder, next_model)
+            builder._default_model = judging_model
+            builder._validator_runner._completion_fn = judging_completion
+            builder.coder.progress_callback = builder._progress
+            tried.append(next_model)
+            summary = "\n\n".join(part for part in (builder._coder_memory_summary(loop_state), _HANDOFF) if part)
+            builder._progress(f"  Coder {old_model} could not work (provider unavailable or allowance exhausted); {next_model} takes over.")
+            builder._progress(f"coder model: {next_model} (source: fallback)")

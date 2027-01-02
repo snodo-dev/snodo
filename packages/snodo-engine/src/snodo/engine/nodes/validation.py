@@ -293,15 +293,8 @@ class ValidationNodeMixin:
             self._last_coder_report = None
             try:
                 self._progress("  Coder dispatched")
-                artifacts = self.executor_fn(
-                    loop_state.task,
-                    loop_state.validation_token,
-                    self.coder,
-                    self.workspace_mcp,
-                    self.git_mcp,
-                    memory_summary=self._coder_memory_summary(loop_state),
-                    project_context=self._project_context_cache,
-                )
+                from snodo.engine.nodes.coder_takeover import execute_with_takeover
+                artifacts = execute_with_takeover(self, loop_state)
                 self._progress(f"  Coder returned ({len(artifacts)} artifact(s))")
                 loop_state.metadata["attempt_written_files"] = list(self._last_execution_writes)
                 loop_state.metadata["attempt_read_files"] = dict(self._last_execution_reads)
