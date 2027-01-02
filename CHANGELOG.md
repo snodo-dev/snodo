@@ -11,6 +11,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A protocol can now use a post-test `review` check that blocks a missing part of the ticket or a promised new file, sends first-round fault findings to the coder once as advice, and leaves the acceptance check for projects that have it. Fixes #2769, #2770, #2771, #2772, #2773, #2774.
+
 - An unavailable coder can hand the same work to an ordered fallback, and coders with exhausted allowances can rest across tasks; the configuration and decision now describe these rules. Fixes #2757, #2758, #2759, #2760, #2761, #2762, #2763, #2764, #2765.
 
 - Decision rule drafts can use a chosen model, prepare suggestions while earlier ones are reviewed, and retry truncated or unusable answers once. Fixes #2743, #2744, #2753.

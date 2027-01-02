@@ -157,6 +157,35 @@ command is an external gate that you do not want the coder to keep retrying. Do
 not use `severity_cap: "warn"` on a quality check unless failed tests should be
 advisory and never stop the task.
 
+### Replace acceptance with review in an older project
+
+The acceptance check is capped at `warn`, so it cannot stop a merge when several other checks pass.
+A post-execute `review` check checks the whole ticket and, with
+`severity_cap: "blocker"`, sends a missing part or a missing promised new file
+back to the coder in a repair round. See
+[the review check](protocol.md#the-review-check) and
+[ADR 086](decisions/086-a-review-checks-the-finished-ticket.md).
+
+1. In `.snodo/protocol.yml`, add a validator entry of type `review`:
+
+   ```yaml
+   validators:
+     - validator_id: "review"
+       validator_type: "review"
+       evaluation_phase: "post_execute"
+       tools: ["read_file", "list_files"]
+       max_tool_turns: 12
+       severity_cap: "blocker"
+   ```
+
+2. Add `"review"` to the `validators` list of each mode that should run it.
+3. To replace acceptance, remove `"acceptance"` from those mode lists and delete
+   the old `acceptance` validator entry. Keep it if you want both checks; a
+   protocol may have both.
+4. Run `snodo protocol validate` and `snodo ready`, then check the next task. A
+   missing part or a first-round finding goes to a repair round as a blocker;
+   the finding is advice for the coder and is not asked again after that round.
+
 ## Survey code boundaries and protocol drift
 
 Use the read-only `survey` MCP tool (or `snodo survey --json`) to compare what

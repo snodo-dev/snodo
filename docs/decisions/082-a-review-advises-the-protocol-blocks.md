@@ -83,6 +83,15 @@ Accepted (2026-12-31). Fixes #2640. Adds a record, and no other behaviour.
    snodo home, never in the repository, so a review still needs no `.snodo`
    folder and changes no file of the change it reviews.
 
+## Amendment — 2027-01-01
+
+Accepted (2027-01-01). Relates to issue #2774. [ADR 086](086-a-review-checks-the-finished-ticket.md)
+adds a protocol check of type `review` that judges a finished ticket after the
+code and the tests. Because it belongs to the protocol, its missing part or
+promised new file can block through `snodo validate` and go to a repair round;
+the `snodo review` command still only advises and never blocks. A finding is
+advice in the first round only. Nothing else in this record changes.
+
 ## Alternatives considered
 
 A check that blocks on findings of a review was left out because only the
@@ -92,5 +101,6 @@ is right, and it would turn advice into a grade.
 
 ## Rules
 
-- snodo review only advises: it may count and list findings, but gives no verdict word and no grade for the change, and its exit code says only whether a review was made. Only the protocol blocks a change.
+- snodo review only advises: it may count and list findings, but gives no verdict word and no grade for the change, and its exit code says only whether a review was made. Only the protocol blocks a change, through snodo validate.
+- A protocol check of type review is part of the protocol: a missing part of the ticket or a missing promised new file blocks in every round, and a first-round finding goes to the coder once as advice (ADR 086).
 - A review leaves the repository unchanged and needs no .snodo folder. Its local record is kept in the snodo home without question, diff, file names, findings or error texts.

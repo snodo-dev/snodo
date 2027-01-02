@@ -423,6 +423,11 @@ that establish the need, and cite the relevant files by path. Do not prescribe
 the fix or dictate edits. Quoted evidence is useful context, not a prescription:
 explain what it demonstrates, then leave the solution to the task runner.
 
+A protocol without an `acceptance` or `review` post-execute check can merge a
+ticket that is not finished. Make sure the project has one of them before
+relying on the plan to catch missing work; see
+[the review check](protocol.md#the-review-check).
+
 ### Validate and review the human gate
 
 Call `validate_plan` after the plan and all specs are written. It reports

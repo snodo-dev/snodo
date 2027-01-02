@@ -586,7 +586,35 @@ for a different commit or a different task does not count.
 | `protocol` | LLM | Checks whether work belongs in the current mode |
 | `quality` | subprocess | Runs the repo's test suite (auto-detects test command) |
 | `acceptance` | built-in | Judges produced artifacts against task acceptance criteria |
+| `review` | built-in | Checks the finished ticket for missing parts and, first round only, faults; flags promised new files that are missing |
 | custom | your code | Register any string via the ValidatorRegistry |
+
+### The review check
+
+The `review` type runs after the code and after the test results it waits for,
+like acceptance. It asks one model one fixed question about the finished
+ticket. In the first round a missing part of the ticket and at most three
+checked faults in the change each return a blocker; the faults are advice for
+the coder, who fixes what is true or explains in the closing report why not. A
+later repair round asks only whether the ticket is complete, so a finding never
+blocks after the first round. A new file the ticket promised and that does not
+exist is a missing part in every round, found without a model. When a test
+check failed the review does not ask a model. With
+`severity_cap: "blocker"` a blocker goes back to the coder in a repair round.
+See [ADR 086](decisions/086-a-review-checks-the-finished-ticket.md).
+
+```yaml
+validators:
+  - validator_id: "review"
+    validator_type: "review"
+    evaluation_phase: "post_execute"
+    tools: ["read_file", "list_files"]
+    max_tool_turns: 12
+    severity_cap: "blocker"
+```
+
+The acceptance check stays available for projects that have it, and a protocol
+may have both checks.
 
 ### Severity
 

@@ -66,6 +66,16 @@ new subsystem.
 - The mock completion function already answers `submit_verdict` tool loops, so
   `--mock` runs stay hermetic with the new validator present.
 
+## Amendment — 2027-01-01
+
+Accepted (2027-01-01). Relates to issue #2774. [ADR 086](086-a-review-checks-the-finished-ticket.md)
+adds a post-execute protocol check of type `review`, which checks the finished
+ticket for missing parts and, in the first round only, faults, and finds a
+promised new file that is missing without a model. With
+`severity_cap: "blocker"` its blocker can stop the ticket and go to a repair
+round. The acceptance check stays as described above for projects that have it,
+still capped at `warn`; a protocol may have both checks.
+
 ## Alternatives considered
 
 - **A hard blocker on any unmet criterion:** rejected — "you forgot the test"
@@ -80,4 +90,5 @@ new subsystem.
 
 ## Rules
 
-- The acceptance check judges completeness against the spec, never runs commands, and passes a criterion that cannot be checked from the tree. It is capped at warn.
+- The acceptance check judges completeness against the spec, never runs commands, and passes a criterion that cannot be checked from the tree. It is capped at warn and cannot stop a merge when several other checks pass.
+- The acceptance check stays for projects that have it. A project that needs a missing part of the ticket or a promised new file to stop it adds the review check of ADR 086, or replaces acceptance with it; a protocol may have both.

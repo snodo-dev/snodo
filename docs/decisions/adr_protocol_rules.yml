@@ -126,7 +126,8 @@ records:
 - adr: 028
   source: docs/decisions/028-acceptance-validator.md
   rules:
-  - The acceptance check judges completeness against the spec, never runs commands, and passes a criterion that cannot be checked from the tree. It is capped at warn.
+  - The acceptance check judges completeness against the spec, never runs commands, and passes a criterion that cannot be checked from the tree. It is capped at warn and cannot stop a merge when several other checks pass.
+  - The acceptance check stays for projects that have it. A project that needs a missing part of the ticket or a promised new file to stop it adds the review check of ADR 086, or replaces acceptance with it; a protocol may have both.
 - adr: 029
   source: docs/decisions/029-per-mode-recovery-depth.md
   rules:
@@ -333,7 +334,8 @@ records:
 - adr: 082
   source: docs/decisions/082-a-review-advises-the-protocol-blocks.md
   rules:
-  - 'snodo review only advises: it may count and list findings, but gives no verdict word and no grade for the change, and its exit code says only whether a review was made. Only the protocol blocks a change.'
+  - 'snodo review only advises: it may count and list findings, but gives no verdict word and no grade for the change, and its exit code says only whether a review was made. Only the protocol blocks a change, through snodo validate.'
+  - 'A protocol check of type review is part of the protocol: a missing part of the ticket or a missing promised new file blocks in every round, and a first-round finding goes to the coder once as advice (ADR 086).'
   - A review leaves the repository unchanged and needs no .snodo folder. Its local record is kept in the snodo home without question, diff, file names, findings or error texts.
 - adr: 083
   source: docs/decisions/083-an-orchestrator-asks-the-person.md
@@ -349,3 +351,9 @@ records:
   rules:
   - Every record in force has a Rules section. A change of a decision changes the rules of every record it affects in the same commit.
   - Decision rules are collected by a command without a model and linked from the protocol, never copied into it. A rule drafted by a model counts only after a person accepted it.
+- adr: 086
+  source: docs/decisions/086-a-review-checks-the-finished-ticket.md
+  rules:
+  - The review check runs after the code and tests. A missing part of the ticket or a promised new file that is missing is a blocker in every round; a finding is a blocker in the first round only.
+  - 'Findings are advice for the coder: at most three checked faults, and the coder fixes what is true or says in the closing report why not. A later round asks only whether the ticket is complete.'
+  - A protocol may have acceptance, review or both. Acceptance stays capped at warn; review with severity_cap blocker sends a blocker to a repair round. snodo review still only advises; only the protocol blocks.
