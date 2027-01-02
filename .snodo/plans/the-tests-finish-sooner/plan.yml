@@ -1,0 +1,8 @@
+intent: A push gets its test result before the next one comes, and a release is checked with its new number.
+name: the-tests-finish-sooner
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_the_test_run_is_shared_by_several_machines
+  - 1.2_a_release_is_checked_with_its_new_number

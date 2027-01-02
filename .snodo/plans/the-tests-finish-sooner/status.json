@@ -1,0 +1,11 @@
+{
+  "tasks": {
+    "1.1_the_test_run_is_shared_by_several_machines": "completed",
+    "1.2_a_release_is_checked_with_its_new_number": "completed"
+  },
+  "integration": {
+    "branch": "plan/the-tests-finish-sooner/integration",
+    "base_sha": "937f0b8a81c0e532b012ea4b7f5d89df366048b1",
+    "base_branch": "main"
+  }
+}
