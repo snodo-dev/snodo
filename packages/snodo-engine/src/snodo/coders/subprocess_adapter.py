@@ -586,6 +586,7 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
                     else:
                         limit = self.silence_timeout_seconds
                     with output_lock:
+                        self._observe_provider_line(line)
                         last_output_at = now
                         silence_limit = limit
                     output_seen.set()
@@ -713,6 +714,13 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
         if out_tail and err_tail:
             return f"[stdout]\n{out_tail}\n\n[stderr]\n{err_tail}"
         return out_tail or err_tail
+
+    def _observe_provider_line(self, line: str) -> None:
+        """Observe a raw program output line for structured failure events."""
+
+    def _provider_failure_report(self, stdout: str, stderr: str) -> str:
+        """Use only the last program error on stderr, never normal output."""
+        return next((line.strip() for line in reversed(stderr.splitlines()) if line.strip()), "")
 
     def _implement_in_place(self, spec: TaskSpec) -> CodeArtifact:
         """Run the coder, then read back any report it was invited to write.
@@ -862,18 +870,25 @@ class SubprocessCoderAdapter(InPlaceCoderAdapter):
                 msg += f": {tail}"
             _logger.warning(msg)
             from snodo.infrastructure.provider_errors import provider_cannot_work
-            if snodo_before is not None and provider_cannot_work(tail):
+            report = self._provider_failure_report(out_str, err_str)
+            if snodo_before is not None and provider_cannot_work(report):
                 changed = self._changed_snodo_paths(snodo_before)
                 if changed:
                     from snodo.coders.base import SnodoMutationError
                     raise SnodoMutationError(sorted(changed))
-                raise LLMCallError(tail)
+                error = LLMCallError(tail)
+                error.provider_failure_report = report
+                raise error
             diff_entries = self._read_changes_from_disk()
             if not diff_entries:
-                raise LLMCallError(msg)
+                error = LLMCallError(msg)
+                error.provider_failure_report = report
+                raise error
             artifact = self._diff_to_artifact(diff_entries)
             if not artifact.files:
-                raise LLMCallError(msg)
+                error = LLMCallError(msg)
+                error.provider_failure_report = report
+                raise error
             if artifact and hasattr(artifact, "metadata") and isinstance(artifact.metadata, dict):
                 if tail:
                     artifact.metadata["output_tail"] = tail

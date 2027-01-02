@@ -26,6 +26,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Coder takeover recognizes real provider failures without mistaking coder or tool output for an exhausted allowance. Fixes #2768.
+
 - Coder fallback now works in worker and background jobs without replacing explicitly fixed models. Fixes #2766.
 
 - Review failure comments and summaries now show the actual error instead of a progress message. Fixes #2750.

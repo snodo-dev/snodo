@@ -66,3 +66,18 @@ def test_allowance_reset():
 def test_existing_retry_classification_unchanged():
     assert not is_transient_provider_error("credits exhausted")
     assert is_transient_provider_error("too many requests")
+
+
+@pytest.mark.parametrize("message", [
+    "[error] The usage limit has been reached",
+    "litellm.RateLimitError: RateLimitError: OpenAIException - Go usage limit exceeded",
+    "OpenCode Go usage limit reached",
+    "\x1b[31m[error] Too Many Requests\x1b[0m",
+    "litellm.ServiceUnavailableError: Service Unavailable",
+])
+def test_real_provider_reports(message):
+    assert provider_cannot_work(message)
+
+
+def test_reset_too_far_away_is_ignored():
+    assert allowance_returns_at("usage limit exceeded; resets at 2099-01-02T03:04Z") is None

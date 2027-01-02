@@ -119,6 +119,7 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
         self._tool_line_count = 0
         self._processed_output_lines = 0
         self._parsed_returned_stdout = False
+        self._provider_error_events: list[str] = []
 
     @staticmethod
     def _empty_usage() -> dict[str, Optional[int | float | str]]:
@@ -283,6 +284,7 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
         self._tool_line_count = 0
         self._processed_output_lines = 0
         self._parsed_returned_stdout = False
+        self._provider_error_events = []
 
     def _finish_tool_line_run(self) -> str:
         count_line = f"  (x{self._tool_line_count})" if self._tool_line_count > 1 else ""
@@ -421,6 +423,31 @@ class OpenCodeCLIAdapter(SubprocessCoderAdapter):
         else:
             message = str(error)
         return f"[error] {message}".rstrip()
+
+    def _observe_provider_line(self, line: str) -> None:
+        try:
+            event = json.loads(line)
+        except (TypeError, ValueError):
+            return
+        if isinstance(event, dict) and event.get("type") == "error":
+            self._provider_error_events.append(self._error_text(event))
+
+    def _provider_failure_report(self, stdout: str, stderr: str) -> str:
+        """Only OpenCode error events are program-reported failures."""
+        if self._provider_error_events:
+            return self._provider_error_events[-1]
+        # Also support subprocess implementations that return buffered output
+        # without using the streaming readers. Real runs observe both pipes in
+        # reader order above.
+        report = ""
+        for line in (stdout + "\n" + stderr).splitlines():
+            try:
+                event = json.loads(line)
+            except (TypeError, ValueError):
+                continue
+            if isinstance(event, dict) and event.get("type") == "error":
+                report = self._error_text(event)
+        return report
 
     def _format_output_tail_stdout(self, stdout: str) -> str:
         """Replace structured stream events with their human-readable text."""

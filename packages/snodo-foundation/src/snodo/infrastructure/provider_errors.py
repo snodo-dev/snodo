@@ -51,7 +51,7 @@ def is_transient_provider_error(error: Exception | str) -> bool:
 # Anchor free-form messages so examples in code, tickets, or prose are not
 # mistaken for an actual provider failure.
 _ALLOWANCE = re.compile(
-    r"(?:the )?usage limit (?:has been reached|exceeded)\b"
+    r"(?:(?:opencode )?go )?(?:the )?usage limit (?:has been reached|reached|exceeded)\b"
     r"|you have reached your (?:weekly |daily |monthly )?usage limit\b"
     r"|you have used today's free allowance\b"
     r"|(?:your )?(?:quota|allowance) (?:has been )?(?:exceeded|exhausted|used up)\b"
@@ -76,7 +76,7 @@ _RESET = re.compile(
 
 def _provider_message(error: Exception | str) -> str:
     """Extract a message from a JSON error response, otherwise use the text."""
-    text = str(error).strip()
+    text = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", str(error)).strip()
     try:
         payload = json.loads(text)
     except (ValueError, TypeError):
@@ -92,7 +92,8 @@ def _provider_message(error: Exception | str) -> str:
 
 def _matches_message(pattern: re.Pattern[str], text: str) -> bool:
     # A JSON response may have separate code, type and message fields.
-    return any(pattern.match(line.strip()) for line in text.splitlines())
+    prefix = re.compile(r"^(?:(?:\[error\]\s*)|(?:[\w.]+(?:Error|Exception)\s*:\s*)|(?:OpenAIException\s*-\s*))*", re.IGNORECASE)
+    return any(pattern.match(prefix.sub("", line.strip())) for line in text.splitlines())
 
 
 def provider_cannot_work(error: Exception | str) -> bool:
@@ -112,7 +113,7 @@ def provider_cannot_work(error: Exception | str) -> bool:
 
 def allowance_returns_at(error: Exception | str):
     """Return an explicitly stated, timezone-aware ISO 8601 reset time, if any."""
-    from datetime import datetime
+    from datetime import datetime, timedelta, timezone
 
     text = _provider_message(error)
     if not _matches_message(_ALLOWANCE, text):
@@ -121,6 +122,7 @@ def allowance_returns_at(error: Exception | str):
     if not match:
         return None
     try:
-        return datetime.fromisoformat(match.group(1).replace("Z", "+00:00").replace("z", "+00:00"))
+        result = datetime.fromisoformat(match.group(1).replace("Z", "+00:00").replace("z", "+00:00"))
+        return result if result <= datetime.now(timezone.utc) + timedelta(days=31) else None
     except ValueError:
         return None

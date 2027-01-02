@@ -66,17 +66,24 @@ def respawn_coder(builder, new_model):
 _HANDOFF = "Another coder stopped before it was done; unfinished changes may be present."
 
 
+def _failure_chain(error):
+    seen = set()
+    while error is not None and id(error) not in seen:
+        seen.add(id(error))
+        yield error
+        error = error.__cause__ or error.__context__
+
+
 def _provider_failure(error):
     """Classify the provider's original exception, not an adapter's wrapper."""
     from snodo.infrastructure.provider_errors import provider_cannot_work
 
-    seen = set()
-    while error is not None and id(error) not in seen:
-        seen.add(id(error))
-        if provider_cannot_work(error):
-            return True
-        error = error.__cause__ or error.__context__
-    return False
+    chain = list(_failure_chain(error))
+    for item in chain:
+        if hasattr(item, "provider_failure_report"):
+            return provider_cannot_work(item.provider_failure_report)
+    return any(provider_cannot_work(item) for item in chain)
+
 
 
 def _model_pinned(builder, mode):
@@ -120,7 +127,9 @@ def execute_with_takeover(builder, loop_state):
                 raise LLMCallError(f"{error} (coders tried: {', '.join(tried)})") from error
             old_model = tried[-1]
             from snodo.infrastructure.coder_rest import rest_after_failure
-            rest_after_failure(old_model, error)
+            report = next((item.provider_failure_report for item in _failure_chain(error)
+                           if hasattr(item, "provider_failure_report")), error)
+            rest_after_failure(old_model, report)
             judging_model = builder._default_model
             judging_completion = builder._validator_runner._completion_fn
             respawn_coder(builder, next_model)
