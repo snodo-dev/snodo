@@ -9,11 +9,12 @@
       "spec_hash": "3e01a615ecd87ad2"
     },
     "3.1_a_finding_gets_one_repair_round": "completed",
-    "3.2_the_pages_know_the_type": "completed"
+    "3.2_the_pages_know_the_type": "completed",
+    "4.1_how_to_use_the_review": "completed"
   },
   "integration": {
     "branch": "plan/a-review-after-the-code/integration",
-    "base_sha": "9350a5ef32d529696e167b3670249181f58de0c7",
+    "base_sha": "0380113d5b26d25b010523f2dcc01dc770565599",
     "base_branch": "main"
   }
 }
