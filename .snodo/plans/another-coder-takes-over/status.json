@@ -1,0 +1,11 @@
+{
+  "tasks": {
+    "1.1_a_list_of_coders_that_can_take_over": "completed",
+    "1.2_a_used_up_allowance_is_recognised": "completed"
+  },
+  "integration": {
+    "branch": "plan/another-coder-takes-over/integration",
+    "base_sha": "95c6b099f8063933b4eeb17b5ce98d16c18b3615",
+    "base_branch": "main"
+  }
+}

@@ -1,0 +1,22 @@
+intent: When a coder runs out of its allowance or its provider is not there, the next coder on the
+  list takes over and the run goes on by itself.
+intent_ref: int_ecadbf
+name: another-coder-takes-over
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_a_list_of_coders_that_can_take_over
+  - 1.2_a_used_up_allowance_is_recognised
+- depends_on: [1]
+  id: 2
+  tasks:
+  - 2.1_the_next_coder_continues_the_ticket
+- depends_on: [2]
+  id: 3
+  tasks:
+  - 3.1_a_used_up_coder_rests_for_a_while
+- depends_on: [3]
+  id: 4
+  tasks:
+  - 4.1_the_decision_and_the_docs
