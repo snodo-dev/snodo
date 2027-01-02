@@ -6,11 +6,12 @@
       "depth": 0,
       "spec_hash": "1628900948b65662"
     },
-    "1.2_a_replayed_check_has_a_ticket_name": "completed"
+    "1.2_a_replayed_check_has_a_ticket_name": "completed",
+    "2.1_every_candidate_gets_the_same_task": "completed"
   },
   "integration": {
     "branch": "plan/a-benchmark-does-not-stop-a-run/integration",
-    "base_sha": "d519afa457f99f05c32fbd748ad7b8b137e96e9d",
+    "base_sha": "a5b5e3834dbfbaa3f1cbee25f833a0548d6d8902",
     "base_branch": "main"
   }
 }
