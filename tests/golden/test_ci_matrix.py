@@ -80,6 +80,10 @@ def test_test_shares_come_from_the_script_and_do_not_fail_fast():
     assert job["strategy"]["matrix"]["share"] == (
         "${{ fromJSON(needs.test_shares.outputs.matrix) }}"
     )
+    # Without this the matrix is empty on GitHub and no test runs at all.
+    assert data["jobs"]["test_shares"]["outputs"] == {
+        "matrix": "${{ steps.shares.outputs.matrix }}"
+    }
     setup_steps = data["jobs"]["test_shares"]["steps"]
     assert any(
         "scripts/ci_test_share.py --matrix" in step.get("run", "")
