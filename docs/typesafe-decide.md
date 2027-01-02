@@ -72,12 +72,14 @@ once per task, and that choice stays in effect across retries. See the
 [Model selection configuration](configuration.md#model-selection) for details.
 Validator candidates are described to Jev by one description each. The
 description starts with one measured sentence for the last
-`evidence_window_hours` hours (default 3): call count, average seconds, average
-output tokens, error share, and, once the selected validator has at least 10
-verdicts, the warn and block shares for that validator. Verdict records name
-the model that produced them, which supplies the per-model shares. When the
-window has no calls, the sentence reads `No calls in the last 3h.` with the
-configured window. The configured note comes after the evidence sentence, or
+`evidence_window_hours` hours (default 3): the selected check's count,
+average summed call time, calls and output tokens per check, and call error
+share. With fewer than three checks for a model, numbers cover all checks and
+are marked `all checks`, even when there are no calls. If check measurements
+are unavailable, call-level counts and averages are shown instead. Warn and
+block shares remain specific to the selected check and model once it has at
+least 10 verdicts. Verdict records name the model that produced them, which
+supplies the per-model shares. The configured note comes after the evidence sentence, or
 otherwise the model's models.dev description line does. The description is
 capped at 500 characters, trimming the note or catalog text while keeping the
 evidence whole. Coder and recon selection do not show this evidence yet. When

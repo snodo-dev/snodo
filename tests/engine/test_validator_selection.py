@@ -142,7 +142,7 @@ def test_notes_preferred_and_catalog_descriptions_used(monkeypatch, tmp_path):
         config=config,
         workspace_mcp=SimpleNamespace(project_root=tmp_path),
     )
-    prefix = "No calls in the last 3h. "
+    prefix = "No calls in the last 3h (all checks). "
     assert received == {
         DEFAULT: prefix + "configured note",
         "candidate/a": prefix + "catalog candidate/a",
@@ -305,8 +305,8 @@ def test_evidence_sentence_leads_description_and_keeps_note_within_limit(
         RecentModelStats("candidate/b", 1, 5.0, 40.0, 0, 0.0),
     ]
     monkeypatch.setattr(
-        "snodo.infrastructure.model_history.get_recent_model_history",
-        lambda root, hours, models=None, validator_id=None, now=None: history,
+        "snodo.infrastructure.model_evidence.recent_validator_evidence",
+        lambda usage, models, hours, now: {None: {item.model: item for item in history}},
     )
     seen = _capture_descriptions(
         monkeypatch,
@@ -315,13 +315,13 @@ def test_evidence_sentence_leads_description_and_keeps_note_within_limit(
         workspace_mcp=SimpleNamespace(project_root=tmp_path),
     )
     descriptions = seen["a"]
-    sentence = "Last 3h: 4 calls, avg 2.0 s, about 120 output tokens, 25% errors."
+    sentence = "Last 3h (all checks): 4 calls, avg 2.0 s, about 120 output tokens, 25% errors."
     assert descriptions[DEFAULT].startswith(sentence + " ")
     assert len(descriptions[DEFAULT]) <= 500
     assert descriptions[DEFAULT][len(sentence) + 1:] == long_note[:500 - len(sentence) - 1]
-    assert descriptions["candidate/a"] == "No calls in the last 3h. catalog candidate/a"
+    assert descriptions["candidate/a"] == "No calls in the last 3h (all checks). catalog candidate/a"
     assert descriptions["candidate/b"] == (
-        "Last 3h: 1 call, avg 5.0 s, about 40 output tokens, 0% errors. "
+        "Last 3h (all checks): 1 call, avg 5.0 s, about 40 output tokens, 0% errors. "
         "catalog candidate/b"
     )
     assert list(descriptions) == CANDIDATES
@@ -352,8 +352,8 @@ def test_verdict_shares_need_ten_verdicts_and_use_selected_validator(
         RecentModelStats("candidate/b", 0, None, None, 0, 0.0),
     ]
     monkeypatch.setattr(
-        "snodo.infrastructure.model_history.get_recent_model_history",
-        lambda root, hours, models=None, validator_id=None, now=None: history,
+        "snodo.infrastructure.model_evidence.recent_validator_evidence",
+        lambda usage, models, hours, now: {None: {item.model: item for item in history}},
     )
     events = [
         _validate_event([
@@ -400,7 +400,7 @@ def test_evidence_window_zero_leaves_descriptions_as_before(monkeypatch, tmp_pat
     def unexpected(*args, **kwargs):
         raise AssertionError("evidence window zero must not read history")
 
-    monkeypatch.setattr("snodo.infrastructure.model_history.get_recent_model_history", unexpected)
+    monkeypatch.setattr("snodo.infrastructure.model_history._collect_job_usage", unexpected)
     seen = {}
     def chooser(candidates, objective, text, descriptions=None):
         seen["descriptions"] = dict(descriptions)
@@ -429,7 +429,7 @@ def test_unreadable_history_leaves_descriptions_and_selection_runs(
     def fail(*args, **kwargs):
         raise OSError("history unavailable")
 
-    monkeypatch.setattr("snodo.infrastructure.model_history.get_recent_model_history", fail)
+    monkeypatch.setattr("snodo.infrastructure.model_history._collect_job_usage", fail)
     seen = {}
     def chooser(candidates, objective, text, descriptions=None):
         seen["descriptions"] = dict(descriptions)
@@ -458,8 +458,8 @@ def test_unreadable_audit_leaves_descriptions_and_selection_runs(
     monkeypatch.setattr("snodo.infrastructure.model_catalog.describe", lambda model: f"catalog {model}")
     history = [RecentModelStats(model, 0, None, None, 0, 0.0) for model in CANDIDATES]
     monkeypatch.setattr(
-        "snodo.infrastructure.model_history.get_recent_model_history",
-        lambda root, hours, models=None, validator_id=None, now=None: history,
+        "snodo.infrastructure.model_evidence.recent_validator_evidence",
+        lambda usage, models, hours, now: {None: {item.model: item for item in history}},
     )
     class BrokenAudit:
         def iter_history(self):
@@ -485,10 +485,10 @@ def test_history_and_audit_are_read_once_per_pass_for_several_validators(
 
     history = [RecentModelStats(model, 0, None, None, 0, 0.0) for model in CANDIDATES]
     history_calls = []
-    def fake_history(root, hours, models=None, validator_id=None, now=None):
-        history_calls.append((root, hours, tuple(models or [])))
-        return history
-    monkeypatch.setattr("snodo.infrastructure.model_history.get_recent_model_history", fake_history)
+    def fake_history(usage, models, hours, now):
+        history_calls.append((hours, tuple(models)))
+        return {None: {item.model: item for item in history}}
+    monkeypatch.setattr("snodo.infrastructure.model_evidence.recent_validator_evidence", fake_history)
 
     audit_calls = []
     def fake_audit(log_path):
@@ -516,7 +516,7 @@ def test_project_without_history_gets_no_calls_sentence(monkeypatch, tmp_path):
         workspace_mcp=SimpleNamespace(project_root=tmp_path),
     )
     assert seen["a"] == {
-        model: f"No calls in the last 3h. catalog {model}" for model in CANDIDATES
+        model: f"No calls in the last 3h (all checks). catalog {model}" for model in CANDIDATES
     }
 
 def test_load_hint_leads_descriptions_ahead_of_evidence_for_every_validator(
@@ -533,8 +533,8 @@ def test_load_hint_leads_descriptions_ahead_of_evidence_for_every_validator(
         RecentModelStats("candidate/b", 0, None, None, 0, 0.0),
     ]
     monkeypatch.setattr(
-        "snodo.infrastructure.model_history.get_recent_model_history",
-        lambda root, hours, models=None, validator_id=None, now=None: history,
+        "snodo.infrastructure.model_evidence.recent_validator_evidence",
+        lambda usage, models, hours, now: {None: {item.model: item for item in history}},
     )
     count_calls = []
     def fake_count(root, models, **kwargs):
@@ -561,15 +561,15 @@ def test_load_hint_leads_descriptions_ahead_of_evidence_for_every_validator(
     )
     expected = {
         DEFAULT: (
-            "Now: 2 calls in flight. Last 3h: 2 calls, avg 1.0 s, "
+            "Now: 2 calls in flight. Last 3h (all checks): 2 calls, avg 1.0 s, "
             "about 50 output tokens, 0% errors. configured note"
         ),
         "candidate/a": (
-            "Now: 1 call in flight. Last 3h: 1 call, avg 1.0 s, "
+            "Now: 1 call in flight. Last 3h (all checks): 1 call, avg 1.0 s, "
             "about 50 output tokens, 0% errors. catalog candidate/a"
         ),
         "candidate/b": (
-            "Now: no calls in flight. No calls in the last 3h. "
+            "Now: no calls in flight. No calls in the last 3h (all checks). "
             "catalog candidate/b"
         ),
     }
@@ -585,7 +585,7 @@ def test_load_hint_appears_when_evidence_window_zero(monkeypatch, tmp_path):
     monkeypatch.setattr("snodo.infrastructure.model_catalog.describe", lambda model: f"catalog {model}")
     def unexpected(*args, **kwargs):
         raise AssertionError("evidence window zero must not read history")
-    monkeypatch.setattr("snodo.infrastructure.model_history.get_recent_model_history", unexpected)
+    monkeypatch.setattr("snodo.infrastructure.model_history._collect_job_usage", unexpected)
     monkeypatch.setattr(
         "snodo.infrastructure.inflight_load.count_inflight_by_model",
         lambda root, models, **kwargs: {
@@ -642,9 +642,9 @@ def test_load_counter_failure_leaves_descriptions_unchanged(
     )
     assert contexts[0][1] == "candidate/a"
     assert seen["descriptions"] == {
-        DEFAULT: "No calls in the last 3h. configured note",
-        "candidate/a": "No calls in the last 3h. catalog candidate/a",
-        "candidate/b": "No calls in the last 3h. catalog candidate/b",
+        DEFAULT: "No calls in the last 3h (all checks). configured note",
+        "candidate/a": "No calls in the last 3h (all checks). catalog candidate/a",
+        "candidate/b": "No calls in the last 3h (all checks). catalog candidate/b",
     }
     assert candidates_seen == [CANDIDATES]
 
@@ -760,10 +760,10 @@ def test_min_share_floors_only_thin_candidates_from_existing_history(monkeypatch
         RecentModelStats("candidate/b", 0, None, None, 0, 0.0),
     ]
     history_calls = []
-    def fake_history(root, hours, models=None, validator_id=None, now=None):
-        history_calls.append((root, hours, tuple(models or [])))
-        return history
-    monkeypatch.setattr("snodo.infrastructure.model_history.get_recent_model_history", fake_history)
+    def fake_history(usage, models, hours, now):
+        history_calls.append((hours, tuple(models)))
+        return {None: {item.model: item for item in history}}
+    monkeypatch.setattr("snodo.infrastructure.model_evidence.recent_validator_evidence", fake_history)
     monkeypatch.setattr("snodo.infrastructure.audit.iter_audit_history", lambda path: iter([]))
     seen_floors = []
     def sampler(choice, candidates, temperature, floors, rng):
@@ -795,7 +795,7 @@ def test_no_floors_when_history_unavailable(monkeypatch, tmp_path, unavailable):
         policy = _policy(temperature=1.0, min_share=0.3)
         def fail(*args, **kwargs):
             raise OSError("history unavailable")
-        monkeypatch.setattr("snodo.infrastructure.model_history.get_recent_model_history", fail)
+        monkeypatch.setattr("snodo.infrastructure.model_history._collect_job_usage", fail)
     seen_floors = []
     def sampler(choice, candidates, temperature, floors, rng):
         seen_floors.append(dict(floors))
@@ -879,3 +879,62 @@ def test_configured_selection_model_is_passed_only_when_set(monkeypatch):
     policy.model = "ocgo/jev-1.16"
     _run([Validator(validator_id="a", validator_type="x")])
     assert seen[0]["provider_model"] == "ocgo/jev-1.16"
+
+
+def test_check_specific_history_and_sparse_fallback_read_once(monkeypatch, tmp_path):
+    import time
+    now = time.time()
+    def entry(vid, model, n, duration, output, success=True):
+        return (f"validator:{vid}", model, success, duration, None, output,
+                ("task", str(n), None, None), now)
+    usage = [entry("alpha", DEFAULT, i, 1000, 100) for i in range(3)]
+    usage += [entry("beta", DEFAULT, i, 6000, 300, False) for i in range(3)]
+    usage += [entry("alpha", "candidate/a", i, 2000, 50) for i in range(2)]
+    usage += [entry("beta", "candidate/a", i, 4000, 150) for i in range(3)]
+    usage += [entry("beta", "candidate/b", i, 8000, 200) for i in range(3)]
+    reads = []
+    monkeypatch.setattr("snodo.infrastructure.model_history._collect_job_usage",
+                        lambda root: reads.append(root) or [usage])
+    monkeypatch.setattr("snodo.infrastructure.audit.iter_audit_history", lambda path: iter([]))
+    seen = _capture_descriptions(monkeypatch, [
+        Validator(validator_id="alpha", validator_type="x"),
+        Validator(validator_id="beta", validator_type="x"),
+    ], workspace_mcp=SimpleNamespace(project_root=tmp_path))
+    assert len(reads) == 1
+    assert "3 checks, avg 1 s per check in 1 calls, about 100 output tokens per check, 0% call errors" in seen["alpha"][DEFAULT]
+    assert "3 checks, avg 6 s per check in 1 calls, about 300 output tokens per check, 100% call errors" in seen["beta"][DEFAULT]
+    assert "(all checks): 5 checks" in seen["alpha"]["candidate/a"]
+    assert "(all checks): 3 checks" in seen["alpha"]["candidate/b"]
+    assert "(all checks)" not in seen["beta"]["candidate/b"]
+
+
+def test_malformed_history_numbers_do_not_stop_selection(monkeypatch, tmp_path):
+    import time
+    usage = [("validator:a", DEFAULT, True, "bad", None, 10,
+              ("task", "check", None, None), time.time())]
+    monkeypatch.setattr("snodo.infrastructure.model_history._collect_job_usage", lambda root: [usage])
+    selected = []
+    _install(monkeypatch, lambda *args, **kwargs: selected.append(True) or
+             SimpleNamespace(model="candidate/a", decided_by="jev"))
+    contexts = _run([Validator(validator_id="a", validator_type="x")],
+                    workspace_mcp=SimpleNamespace(project_root=tmp_path))
+    assert selected and contexts[0][1] == "candidate/a"
+
+
+def test_snapshot_aggregation_matches_recent_history(monkeypatch, tmp_path):
+    from snodo.infrastructure.model_evidence import recent_validator_evidence
+    from snodo.infrastructure.model_history import get_recent_model_history
+
+    now = 1_700_000_000.0
+    ids = ("task", "check", None, None)
+    usage = [[
+        ("validator:a", "default", True, 1000, None, 10, ids, now - 1),
+        ("validator:a", "default", False, 2000, None, 20, ids, now - 2),
+        ("validator:b", "default", True, 3000, None, 30, ids, now - 3),
+        ("validator:b", "default", True, None, None, None, ids, now - 20000),
+    ]]
+    monkeypatch.setattr("snodo.infrastructure.model_history._collect_job_usage", lambda root: usage)
+    snapshot = recent_validator_evidence(usage, [DEFAULT], 3, now)
+    for validator in (None, "a", "b"):
+        expected = get_recent_model_history(tmp_path, 3, [DEFAULT], validator, now)
+        assert list(snapshot[validator].values()) == expected

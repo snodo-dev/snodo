@@ -319,9 +319,13 @@ two distinct entries in `llm.validator.models`; otherwise Jev selection is
 skipped. Jev chooses separately for each eligible validator and task from that
 candidate list. Candidate entries may be model names or mappings with `model`
 and an optional `note`. For each candidate, Jev receives a description that
-starts with one measured sentence for the recent evidence window: calls,
-average seconds, average output tokens, error share, and, once the selected
-validator has at least 10 verdicts, that validator's warn and block shares.
+starts with one measured sentence for the recent evidence window: check count,
+average summed call time, calls and output tokens per check, and call error
+share for the selected check. With fewer than three checks for a model, the
+numbers cover all checks and are marked `all checks`, even when there are no
+calls. If check measurements are unavailable, call-level counts and averages
+are shown instead. Warn and block shares remain specific to the selected check
+and model when it has at least 10 verdicts.
 The note follows the evidence sentence, or the model's models.dev description
 line when no note is set.
 The measured numbers cover the whole project, tasks in worktrees included.
@@ -366,8 +370,7 @@ actual decision; a default or fallback choice keeps its usual behavior.
 `min_share` (from `0` to `0.5`, default `0`) gives a candidate with fewer than
 10 recent calls in the evidence window a floor on its share of the draw. Use a
 small value such as `0.1` to keep thin candidates in rotation while recent
-history is short. The floor uses the same history as the evidence sentence,
-and `evidence_window_hours: 0` turns both the evidence sentence and the floors
+history is short. The floor counts calls across all checks, and `evidence_window_hours: 0` turns both the evidence sentence and the floors
 off.
 
 `evidence_window_hours` (from `0` to `168`, default `3`) sets the recent hours

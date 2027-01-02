@@ -287,11 +287,13 @@ coder model. Candidate entries for coder, recon, and validators may be model
 names or mappings with `model` and an optional `note`. Jev receives the note
 when present; otherwise it receives the model's models.dev description line.
 For validator selection, that description starts with one measured sentence
-covering the last `evidence_window_hours` hours: call count, average seconds,
-average output tokens, error share, and, once the selected validator has at
-least 10 verdicts, the warn and block shares for that validator. The sentence
-comes before the note or catalog description. When the window has no calls,
-the sentence reads `No calls in the last 3h.` with the configured window.
+covering the last `evidence_window_hours` hours: the selected check's count,
+average summed call time, calls and output tokens per check, and call error
+share. With fewer than three checks for a model, the numbers cover all checks
+and are marked `all checks` (including when there are no calls). If check
+measurements are unavailable, call-level counts and averages are shown instead.
+Warn and block shares remain specific to the selected check and model, once it
+has at least 10 verdicts. The sentence comes before the note or catalog description.
 Verdict records name the model that produced them, which supplies the
 per-model shares.
 
@@ -300,8 +302,7 @@ Jev's probabilities. Values below `1` concentrate draws on the
 higher-probability candidates, `1` uses Jev's probabilities as given, and
 values above `1` up to `2` flatten them. When `min_share` is above `0`, a
 candidate with fewer than 10 recent calls in the evidence window is raised to
-at least that share of the draw. The floors and the evidence sentence use the
-same recent history, so `evidence_window_hours: 0` turns both off.
+at least that share of the draw. The floor counts calls across all checks, so `evidence_window_hours: 0` turns both off.
 
 The effective model precedence is: an authorized `set_model` override, a model
 pinned on the validator, Jev selection, then `llm.validator.model` (or the

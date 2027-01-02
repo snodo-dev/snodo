@@ -680,11 +680,12 @@ def run_validators(
         evidence_events: Optional[List[Any]] = None
         if evidence_hours > 0:
             try:
-                from snodo.infrastructure.model_history import get_recent_model_history
-                recent = get_recent_model_history(
-                    evidence_root, evidence_hours, models=candidates,
+                from snodo.infrastructure.model_history import _collect_job_usage
+                from snodo.infrastructure.model_evidence import recent_validator_evidence
+                histories = recent_validator_evidence(
+                    _collect_job_usage(Path(evidence_root)), candidates, evidence_hours, time.time(),
                 )
-                evidence_history = {item.model: item for item in recent}
+                evidence_history = histories[None]
                 reader = getattr(audit_log, "iter_history", None)
                 if audit_log is not None and callable(reader):
                     evidence_events = list(reader())
@@ -714,7 +715,10 @@ def run_validators(
                 )
                 composed: Dict[str, Any] = {}
                 for model in candidates:
-                    stats = evidence_history.get(model)
+                    stats = histories.get(validator_id, {}).get(model)
+                    fallback = stats is None or stats.checks < 3
+                    if fallback:
+                        stats = evidence_history.get(model)
                     outcome = outcomes.get(model)
                     sentence = build_evidence_sentence(
                         evidence_hours,
@@ -725,7 +729,14 @@ def run_validators(
                         outcome.warn_share if outcome is not None else None,
                         outcome.block_share if outcome is not None else None,
                         outcome.verdicts if outcome is not None else 0,
+                        checks=stats.checks if stats is not None else None,
+                        avg_check_seconds=stats.avg_check_seconds if stats is not None else None,
+                        avg_calls_per_check=stats.avg_calls_per_check if stats is not None else None,
+                        avg_check_output_tokens=stats.avg_check_output_tokens if stats is not None else None,
                     )
+                    if fallback and sentence:
+                        sentence = (sentence.replace(":", " (all checks):", 1) if ":" in sentence
+                                    else sentence.removesuffix(".") + " (all checks).")
                     composed[model] = compose_description(
                         sentence, base_descriptions.get(model), 500,
                     )

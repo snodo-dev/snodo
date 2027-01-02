@@ -165,3 +165,43 @@ def add_load_hint(
         else:
             result[model] = sentence
     return result
+
+
+def recent_validator_evidence(usages, models, hours, now):
+    """Aggregate a single plain-usage snapshot overall and by validator id.
+
+    Check grouping and window semantics match model_history; no engine types
+    or file access are needed here.
+    """
+    from collections import defaultdict
+    from snodo.infrastructure.model_history import _build_recent_stats
+
+    allowed = set(models)
+    cutoff = now - hours * 3600
+    groups = defaultdict(lambda: defaultdict(list))
+    checks = defaultdict(lambda: defaultdict(list))
+    for usage in usages:
+        job_checks = defaultdict(list)
+        for role, model, success, duration, _inp, out, identifiers, timestamp in usage:
+            if not role.startswith("validator:"):
+                continue
+            if model not in allowed:
+                matches = [candidate for candidate in allowed if candidate.endswith("/" + model)]
+                if len(matches) != 1:
+                    continue
+                model = matches[0]
+            validator_id = role[len("validator:"):]
+            job_checks[(model, validator_id, identifiers)].append((duration, out, timestamp))
+            if timestamp is not None and cutoff <= timestamp <= now:
+                for key in (None, validator_id):
+                    groups[key][model].append((success, duration, out))
+        for (model, validator_id, _identifiers), records in job_checks.items():
+            if all(ts is not None and cutoff <= ts <= now for _, _, ts in records):
+                for key in (None, validator_id):
+                    checks[key][model].append(records)
+    result = {}
+    for key in set(groups) | set(checks) | {None}:
+        for model in models:
+            groups[key].setdefault(model, [])
+        result[key] = {item.model: item for item in _build_recent_stats(groups[key], checks[key])}
+    return result
