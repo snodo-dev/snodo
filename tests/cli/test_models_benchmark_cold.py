@@ -37,14 +37,26 @@ def test_adr_request_uses_same_fresh_context_for_warm(monkeypatch):
         models_benchmark_context, "make_context_prefix",
         lambda model, size: models_benchmark_context.PARAGRAPH * 30,
     )
-    results, samples, _ = models_benchmark_sizes.collect_context_samples(
-        "test/model", "unused", [1000, 2000], 1, "adr-judge",
-        lambda model, prompt, request: {"sent": request[0][-1]["content"], "tool_calls": []},
-    )
-    assert len(results) == 4
-    texts = [sample["sent"] for sample in samples]
-    assert texts[0] == texts[1] and texts[2] == texts[3]
-    assert texts[0].split(" ", 1)[0] != texts[2].split(" ", 1)[0]
+    cold = []
+    for _ in range(2):
+        results, samples, _ = models_benchmark_sizes.collect_context_samples(
+            "test/model", "unused", [1000, 2000], 1, "adr-judge",
+            lambda model, prompt, request: {
+                "sent": request[0][-1]["content"], "tool_calls": []
+            },
+            sessions=4,
+        )
+        assert len(results) == 16
+        by_session = {}
+        for sample in samples:
+            key = (sample["context_tokens"], sample["session"])
+            if sample["context_pass"] == "cold":
+                by_session[key] = sample["sent"]
+                cold.append(sample["sent"])
+            else:
+                assert sample["sent"] == by_session[key]
+            assert "Task ID:" in sample["sent"]
+    assert len({text.split(" ", 1)[0] for text in cold}) == 16
 
 
 def test_running_command_twice_sends_fresh_text(monkeypatch, capsys):

@@ -31,7 +31,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Cold benchmark calls now use fresh text for each session, size, and run. Fixes #2780.
+- Cold benchmark calls now use fresh text for each session, size, and run. Fixes #2780, #2782.
 
 - Named test failures remain repairable when their output contains infrastructure-fault messages. Fixes #2779.
 
