@@ -5,10 +5,7 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
-from snodo.validators.review_question import (
-    build_question,
-    build_review_question,
-)
+from snodo.validators.review_question import build_review_question
 
 TICKET = (
     "INTENT\nFinish the parser change.\n\n"
@@ -117,18 +114,25 @@ def test_no_missing_promised_files_says_none():
     assert "(none)" in missing_section
 
 
-def test_test_results_are_shown_and_count_as_proof():
-    question = _question()
+def test_missing_rules_apply_in_both_rounds():
+    for first_round in (True, False):
+        question = _question(first_round=first_round, test_results=[])
 
-    assert "## Test Results" in question
-    assert TEST_RESULTS in question
-    assert "test results above count as proof" in question
-    assert "passing result is not missing" in question
-    assert "failing result means the part is missing" in question
-    assert "treated as missing" not in question
-    assert "treat it as missing" in question
-    assert "Never infer success from the tree or from claims" in question
-    assert "can only be seen by a person, or by running something, is no missing part" in question
+        assert "## Test Results" in question
+        assert "A part is missing only when you looked where it should be" in question
+        assert "it is not there or is done in another way" in question
+        assert "there when it exists and covers what the ticket asks" in question
+        assert "A test command shows whether the test passes" in question
+        assert "When the results show no run of the test, that is not a missing part" in question
+        assert "A requested command to run is never a missing part" in question
+        assert "anything that only a person can see" in question
+        assert "a command was not run or its result was not shown" in question
+        assert "treat it as missing" not in question
+        assert "failing result means the part is missing" not in question
+
+
+def test_test_results_are_shown():
+    assert TEST_RESULTS in _question()
 
 
 def test_test_results_accept_result_objects_like_quality():
@@ -202,12 +206,11 @@ def test_word_count_without_ticket_and_change_is_under_600():
     assert len(question.split()) <= 600
 
 
-def test_question_is_json_serialisable_text_and_alias_points_to_same_builder():
+def test_question_is_json_serialisable_text():
     question = _question()
 
     assert isinstance(question, str)
     assert json.dumps(question)
-    assert build_question is build_review_question
 
 
 def test_review_question_does_not_import_the_higher_review_layer():

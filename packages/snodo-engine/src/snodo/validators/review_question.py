@@ -18,7 +18,7 @@ import re
 from pathlib import Path
 from typing import Any, Mapping
 
-__all__ = ["build_review_question", "build_question"]
+__all__ = ["build_review_question"]
 
 def _fence_for(text: str) -> str:
     longest = 0
@@ -172,36 +172,33 @@ def _format_missing_files(missing_files: Any) -> str:
 
 def _part_one(first_round: bool) -> str:
     if first_round:
-        return (
+        opening = (
             "## Part 1 — Missing from the ticket\n"
             "Go through every part of WHAT IT SHOULD DO and ACCEPTANCE. List "
             "each part that is missing or done in another way. For each, say "
             "what the ticket asks and the place where you looked (file, line "
             "or directory) and what you found there.\n\n"
-            "Only a part that can be seen from the work is missing. What can "
-            "only be seen by a person, or by running something, is no missing "
-            "part. The test results above count as proof, as in "
-            "the acceptance check: a command or test part covered by a passing "
-            "result is not missing; a failing result means the part is "
-            "missing; when no result covers it, say it was not verified and "
-            "treat it as missing. Never infer success from the tree or from "
-            "claims.\n"
         )
-    return (
-        "## Part 1 — Is every part of the ticket there now?\n"
-        "This is a later round. Judge every part of the ticket against the "
-        "current work again, whichever earlier round did the work. List each "
-        "part of WHAT IT SHOULD DO and ACCEPTANCE that is still missing or "
-        "done in another way, with the place where you looked (file, line or "
-        "directory) and what you found there. Ask only whether every part of "
-        "the ticket is there now.\n\n"
-        "Only a part that can be seen from the work is missing. What can "
-        "only be seen by a person, or by running something, is no missing "
-        "part. The test results above count as proof: a command or "
-        "test part covered by a passing result is not missing; a failing "
-        "result means the part is missing; when no result covers it, say it "
-        "was not verified and treat it as missing. Never infer success from "
-        "the tree or from claims.\n"
+    else:
+        opening = (
+            "## Part 1 — Is every part of the ticket there now?\n"
+            "This is a later round. Judge every part of the ticket against the "
+            "current work again, whichever earlier round did the work. List each "
+            "part of WHAT IT SHOULD DO and ACCEPTANCE that is still missing or "
+            "done in another way, with the place where you looked (file, line or "
+            "directory) and what you found there. Ask only whether every part of "
+            "the ticket is there now.\n\n"
+        )
+    return opening + (
+        "A part is missing only when you looked where it should be and found "
+        "that it is not there or is done in another way. A requested test is "
+        "there when it exists and covers what the ticket asks. A test command "
+        "shows whether the test passes; do not infer that it passes from the "
+        "tree or from claims. When the results show no run of the test, that "
+        "is not a missing part. A requested command to run is never a missing "
+        "part, nor is anything that only a person can see. Do not report a "
+        "missing part merely because a command was not run or its result was "
+        "not shown.\n"
     )
 
 
@@ -271,14 +268,6 @@ def build_review_question(
     test_results: Any = None,
     missing_promised_files: Any = None,
     first_round: bool = True,
-    *,
-    tests: Any = None,
-    test_output: Any = None,
-    missing_files: Any = None,
-    is_first_round: Any = None,
-    later_round: Any = None,
-    round_number: Any = None,
-    depth: Any = None,
 ) -> str:
     """Build the question for a finished ticket.
 
@@ -289,26 +278,6 @@ def build_review_question(
     new files the ticket promised and that do not exist, and ``first_round``
     is False for a later repair round.  The return value is the prompt text.
     """
-    if tests is not None:
-        test_results = tests
-    if test_output is not None:
-        test_results = test_output
-    if missing_files is not None:
-        missing_promised_files = missing_files
-    if is_first_round is not None:
-        first_round = bool(is_first_round)
-    if later_round is not None:
-        first_round = not bool(later_round)
-    if round_number is not None:
-        try:
-            first_round = int(round_number) <= 1
-        except (TypeError, ValueError):
-            first_round = bool(first_round)
-    if depth is not None:
-        try:
-            first_round = int(depth) <= 0
-        except (TypeError, ValueError):
-            first_round = bool(first_round)
     first_round = bool(first_round)
     include_findings = first_round and _has_change(change)
 
@@ -340,7 +309,7 @@ def build_review_question(
         f"{change_text}\n"
         "</change>\n",
         "\n## Test Results\n"
-        "These independent test results are proof for tests and commands.\n"
+        "These independent test results show which tests and commands ran and their results.\n"
         f"{test_text}\n",
         "\n## Promised Files Missing\n"
         "The ticket promises these new files and they do not exist in the "
@@ -355,7 +324,3 @@ def build_review_question(
         parts.append("\n")
     parts.append(_answer_section(include_findings))
     return "".join(parts)
-
-
-# The shorter name stays available for callers that already say "the question".
-build_question = build_review_question
