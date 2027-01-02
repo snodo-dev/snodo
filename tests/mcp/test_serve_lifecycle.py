@@ -745,7 +745,13 @@ def test_interrupting_a_running_tunnel_is_a_clean_shutdown(tmp_path):
 # === A tunnel must reach the server that owns it (Fixes #389) ===
 
 
-def test_run_server_refuses_when_binding_port_differs_from_recorded_tunnel_port(capsys):
+@pytest.fixture
+def signing_keys_loaded(monkeypatch):
+    """The login server's public keys count as loaded, so no test needs the network."""
+    monkeypatch.setattr("snodo.infrastructure.jwks.JwksClient.fetch", lambda self: True)
+
+
+def test_run_server_refuses_when_binding_port_differs_from_recorded_tunnel_port(capsys, signing_keys_loaded):
     """Startup refuses, naming both ports, when the recorded tunnel port differs from the bound port."""
     mock_protocol = MagicMock()
     mock_protocol.protocol_id = "test"
@@ -777,7 +783,7 @@ def test_run_server_refuses_when_binding_port_differs_from_recorded_tunnel_port(
     assert "Error:" in err
 
 
-def test_run_server_proceeds_when_binding_port_agrees_with_recorded_tunnel_port():
+def test_run_server_proceeds_when_binding_port_agrees_with_recorded_tunnel_port(signing_keys_loaded):
     """Startup proceeds when the port being bound agrees with the recorded tunnel port."""
     mock_protocol = MagicMock()
     mock_protocol.protocol_id = "test"
@@ -806,7 +812,7 @@ def test_run_server_proceeds_when_binding_port_agrees_with_recorded_tunnel_port(
     assert mock_mcp.run.call_args.kwargs["port"] == 8000
 
 
-def test_run_server_no_port_given_with_tunnel_targets_recorded_tunnel_port(capsys):
+def test_run_server_no_port_given_with_tunnel_targets_recorded_tunnel_port(capsys, signing_keys_loaded):
     """When no --port is given, the server targets the recorded tunnel port instead of drifting."""
     mock_protocol = MagicMock()
     mock_protocol.protocol_id = "test"
