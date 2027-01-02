@@ -20,7 +20,7 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Jev now sees per-check validator model timings and usage, with an explicitly marked all-check fallback for sparse history; sampling floors still use overall call counts. Fixes #2785.
+- Jev now sees per-check validator model timings and usage, with an explicitly marked all-check fallback for sparse history; sampling floors still use overall call counts. Fixes #2785, #2787.
 
 - Review faults once when first asked, including after failed tests; skip review without a duplicate failure when tests fail, and allow review after test warnings. Updated ADR 086 and protocol guidance.
 

@@ -735,8 +735,12 @@ def run_validators(
                         avg_check_output_tokens=stats.avg_check_output_tokens if stats is not None else None,
                     )
                     if fallback and sentence:
-                        sentence = (sentence.replace(":", " (all checks):", 1) if ":" in sentence
-                                    else sentence.removesuffix(".") + " (all checks).")
+                        if stats is not None and stats.checks and stats.calls:
+                            calls = f"{stats.calls} call" + ("s" if stats.calls != 1 else "")
+                            sentence = sentence.replace(": ", f": {calls} (all checks), ", 1)
+                        else:
+                            sentence = (sentence.replace(":", " (all checks):", 1) if ":" in sentence
+                                        else sentence.removesuffix(".") + " (all checks).")
                     composed[model] = compose_description(
                         sentence, base_descriptions.get(model), 500,
                     )

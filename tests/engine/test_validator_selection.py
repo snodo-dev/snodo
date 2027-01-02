@@ -903,8 +903,8 @@ def test_check_specific_history_and_sparse_fallback_read_once(monkeypatch, tmp_p
     assert len(reads) == 1
     assert "3 checks, avg 1 s per check in 1 calls, about 100 output tokens per check, 0% call errors" in seen["alpha"][DEFAULT]
     assert "3 checks, avg 6 s per check in 1 calls, about 300 output tokens per check, 100% call errors" in seen["beta"][DEFAULT]
-    assert "(all checks): 5 checks" in seen["alpha"]["candidate/a"]
-    assert "(all checks): 3 checks" in seen["alpha"]["candidate/b"]
+    assert "(all checks), 5 checks" in seen["alpha"]["candidate/a"]
+    assert "(all checks), 3 checks" in seen["alpha"]["candidate/b"]
     assert "(all checks)" not in seen["beta"]["candidate/b"]
 
 
