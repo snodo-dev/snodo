@@ -29,8 +29,10 @@ use, such as Claude Code, Codex, Cursor or Copilot. You need Python 3.12 and a
 model: your own API key, a free one from NVIDIA or OpenRouter, a local model, or
 a coder with its own login. No account is needed.
 
-[Getting started](docs/getting-started.md) explains each step. You can also
-install with `uv tool install snodo` or `pip install snodo`.
+[Getting started](docs/getting-started.md) explains each step. To set up a
+project by hand, follow the [quickstart](docs/runbook.md#quickstart) for Python,
+Node, Go or Rust. You can also install with `uv tool install snodo` or
+`pip install snodo`.
 
 ## How it works
 
