@@ -97,3 +97,23 @@ def _submit_background_job(args) -> int:
         print(f"  snodo job wait {job_id}")
         print(f"  snodo meta {job_id}")
         return 0
+
+
+def restore_job_context(args, task, stored):
+    """Restore worker model provenance and task identity from a stored job."""
+    import dataclasses
+    from snodo.core.interfaces import Task
+
+    # Legacy jobs lack provenance; benchmark jobs always keep their model.
+    source = "cli" if stored.get("benchmark") else stored.get("model_source", "default")
+    if dataclasses.is_dataclass(args):
+        args = dataclasses.replace(args, model_source=source)
+    else:
+        args.model_source = source
+    stored_task_id = stored.get("task_id") or stored.get("retry_task_id")
+    if stored_task_id and stored_task_id != task.id:
+        task = Task(
+            id=stored_task_id, spec=task.spec, module_id=task.module_id,
+            plan_name=task.plan_name, plan_wave=task.plan_wave,
+        )
+    return args, task

@@ -876,19 +876,8 @@ def _execute_task(args, protocol: Protocol, task: Task, model: str) -> int:
         job_dir = mgr.jobs_dir / job_id
         if job_dir.is_dir():
             stored = mgr._load_task(job_dir)
-            # Legacy jobs lack provenance; benchmark jobs always keep their model.
-            source = "cli" if stored.get("benchmark") else stored.get("model_source", "default")
-            import dataclasses
-            if dataclasses.is_dataclass(args):
-                args = dataclasses.replace(args, model_source=source)
-            else:
-                args.model_source = source
-            stored_task_id = stored.get("task_id") or stored.get("retry_task_id")
-            if stored_task_id and stored_task_id != task.id:
-                task = Task(
-                    id=stored_task_id, spec=task.spec, module_id=task.module_id,
-                    plan_name=task.plan_name, plan_wave=task.plan_wave,
-                )
+            from snodo.cli.commands.background_job import restore_job_context
+            args, task = restore_job_context(args, task, stored)
 
             # Persist task_id into task.json for same-task retry lookup
             _persist_job_task_id(job_dir, task.id)
