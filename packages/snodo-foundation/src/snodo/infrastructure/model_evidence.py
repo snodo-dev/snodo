@@ -34,6 +34,10 @@ def build_evidence_sentence(
     warn_rate: Optional[float],
     block_rate: Optional[float],
     verdicts: Optional[int],
+    checks: Optional[int] = None,
+    avg_check_seconds: Optional[float] = None,
+    avg_calls_per_check: Optional[float] = None,
+    avg_check_output_tokens: Optional[float] = None,
 ) -> Optional[str]:
     """Return one plain sentence describing measured model evidence.
 
@@ -47,15 +51,26 @@ def build_evidence_sentence(
         return f"No calls in the last {window}."
 
     parts: list[str] = []
-    if calls is not None:
+    if checks is not None and checks > 0:
+        parts.append(f"{checks} check" if checks == 1 else f"{checks} checks")
+        if avg_check_seconds is not None:
+            timing = f"avg {avg_check_seconds:.0f} s per check"
+            if avg_calls_per_check is not None:
+                timing += f" in {avg_calls_per_check:g} calls"
+            parts.append(timing)
+        elif avg_calls_per_check is not None:
+            parts.append(f"avg {avg_calls_per_check:g} calls per check")
+        if avg_check_output_tokens is not None:
+            parts.append(f"about {_nearest_ten(avg_check_output_tokens)} output tokens per check")
+    elif calls is not None:
         count = int(calls)
         parts.append(f"{count} call" if count == 1 else f"{count} calls")
-    if avg_seconds is not None:
+    if not checks and avg_seconds is not None:
         parts.append(f"avg {avg_seconds:.1f} s")
-    if avg_output_tokens is not None:
+    if not checks and avg_output_tokens is not None:
         parts.append(f"about {_nearest_ten(avg_output_tokens)} output tokens")
     if error_rate is not None:
-        parts.append(f"{_whole_percent(error_rate)}% errors")
+        parts.append(f"{_whole_percent(error_rate)}% call errors" if checks else f"{_whole_percent(error_rate)}% errors")
 
     if verdicts is not None and verdicts >= 10:
         shares: list[str] = []

@@ -18,8 +18,8 @@ from snodo.infrastructure.model_catalog import lookup
 from snodo.infrastructure.model_scorer import ModelStats
 
 _JOB_CACHE_FILE = "model_history_cache.json"
-_JOB_CACHE_SCHEMA = 2
-_UsageEntry = tuple[str, str, bool | None, Any, Any, Any, float | None]
+_JOB_CACHE_SCHEMA = 3
+_UsageEntry = tuple[str, str, bool | None, Any, Any, Any, tuple[str | None, ...], float | None]
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,10 @@ class RecentModelStats:
     avg_output_tokens: float | None
     errors: int
     error_rate: float
+    checks: int = 0
+    avg_check_seconds: float | None = None
+    avg_calls_per_check: float | None = None
+    avg_check_output_tokens: float | None = None
 
 # In-process extracted job usage keyed by state file path and validated by
 # (mtime_ns, size). Finished jobs never change, so repeated validator/coder
@@ -142,7 +146,12 @@ def _extract_job_usage(state: Any) -> tuple[_UsageEntry, ...]:
             out = None
         success = item.get("outcome") == "success" if role.startswith("validator:") else None
         timestamp = _parse_timestamp(item.get("timestamp"))
-        entries.append((role, model, success, duration, inp, out, timestamp))
+        identifiers = tuple(
+            str(value) if isinstance(value, (str, int)) and not isinstance(value, bool)
+            and str(value) not in ("", "unknown") else None
+            for value in (item.get(key) for key in ("task_id", "check_id", "repair_round", "attempt"))
+        )
+        entries.append((role, model, success, duration, inp, out, identifiers, timestamp))
     return tuple(entries)
 
 
@@ -178,9 +187,12 @@ def _cached_usage(
         return None
     entries: list[_UsageEntry] = []
     for raw in raw_usage:
-        if not isinstance(raw, list) or len(raw) != 7:
+        if not isinstance(raw, list) or len(raw) != 8:
             return None
-        role, model, success, duration, inp, out, timestamp = raw
+        role, model, success, duration, inp, out, identifiers, timestamp = raw
+        if (not isinstance(identifiers, list) or len(identifiers) != 4
+                or any(value is not None and not isinstance(value, str) for value in identifiers)):
+            return None
         if not isinstance(role, str) or not (role == "coder" or role.startswith("validator:")):
             return None
         if not isinstance(model, str) or not model:
@@ -196,7 +208,7 @@ def _cached_usage(
                 break
         if not valid:
             return None
-        entries.append((role, model, success, duration, inp, out, timestamp))
+        entries.append((role, model, success, duration, inp, out, tuple(identifiers), timestamp))
     return tuple(entries)
 
 
@@ -292,7 +304,7 @@ def get_model_history(
 
     if activity in {"validators", "coder"}:
         for usage in _collect_job_usage(Path(project_root)):
-            for role, model, success, duration, inp, out, _timestamp in usage:
+            for role, model, success, duration, inp, out, _identifiers, _timestamp in usage:
                 if activity == "validators":
                     if not role.startswith("validator:"):
                         continue
@@ -357,7 +369,12 @@ def get_recent_model_history(
     """Return recent validator call measurements within the last ``hours`` hours.
 
     Missing or invalid timestamps are skipped. Averages use the records that
-    carry a value, and an average with no values is None.
+    carry a value, and an average with no values is None. Checks are grouped by
+    job, validator role, model, task_id, check_id, repair_round and attempt when
+    present. Repeated checks lacking distinguishing identifiers are merged.
+    Only groups entirely inside the window with known timestamps are counted;
+    check duration and output averages omit groups with missing measurements.
+    Duration is summed call time, not elapsed wall time.
     """
     current = time.time() if now is None else _parse_timestamp(now)
     if current is None:
@@ -377,26 +394,32 @@ def get_recent_model_history(
             validator_id[len(prefix):] if validator_id.startswith(prefix) else validator_id
         )
 
+    checks_by_model: dict[str, list[list[tuple[Any, Any, float | None]]]] = defaultdict(list)
     for usage in _collect_job_usage(Path(project_root)):
-        for role, model, success, duration, _inp, out, timestamp in usage:
+        job_checks: dict[tuple[Any, ...], list[tuple[Any, Any, float | None]]] = defaultdict(list)
+        for role, model, success, duration, _inp, out, identifiers, timestamp in usage:
             if not role.startswith("validator:"):
                 continue
             if target_validator is not None and role[len("validator:"):] != target_validator:
-                continue
-            if timestamp is None or timestamp < cutoff or timestamp > current:
                 continue
             if allowed is not None and model not in allowed:
                 matches = [candidate for candidate in allowed if candidate.endswith("/" + model)]
                 if len(matches) != 1:
                     continue
                 model = matches[0]
-            grouped[model].append((success, duration, out))
+            job_checks[(model, role, identifiers)].append((duration, out, timestamp))
+            if timestamp is not None and cutoff <= timestamp <= current:
+                grouped[model].append((success, duration, out))
+        for (model, _role, _identifiers), records in job_checks.items():
+            if all(ts is not None and cutoff <= ts <= current for _, _, ts in records):
+                checks_by_model[model].append(records)
 
-    return _build_recent_stats(grouped)
+    return _build_recent_stats(grouped, checks_by_model)
 
 
 def _build_recent_stats(
-    grouped: dict[str, list[tuple[bool | None, Any, Any]]]
+    grouped: dict[str, list[tuple[bool | None, Any, Any]]],
+    checks_by_model: dict[str, list[list[tuple[Any, Any, float | None]]]],
 ) -> list[RecentModelStats]:
     stats: list[RecentModelStats] = []
     for model, entries in grouped.items():
@@ -404,6 +427,11 @@ def _build_recent_stats(
         errors = sum(1 for success, _duration, _out in entries if success is not True)
         durations = [duration for _success, duration, _out in entries if duration is not None]
         outputs = [out for _success, _duration, out in entries if out is not None]
+        checks = checks_by_model.get(model, [])
+        check_durations = [sum(row[0] for row in check) / 1000 for check in checks
+                           if all(row[0] is not None for row in check)]
+        check_outputs = [sum(row[1] for row in check) for check in checks
+                         if all(row[1] is not None for row in check)]
         stats.append(RecentModelStats(
             model=model,
             calls=calls,
@@ -411,6 +439,10 @@ def _build_recent_stats(
             avg_output_tokens=sum(outputs) / len(outputs) if outputs else None,
             errors=errors,
             error_rate=errors / calls if calls else 0.0,
+            checks=len(checks),
+            avg_check_seconds=sum(check_durations) / len(check_durations) if check_durations else None,
+            avg_calls_per_check=sum(map(len, checks)) / len(checks) if checks else None,
+            avg_check_output_tokens=sum(check_outputs) / len(check_outputs) if check_outputs else None,
         ))
     return sorted(stats, key=lambda item: item.model)
 

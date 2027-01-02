@@ -441,13 +441,13 @@ def test_recent_history_filters_by_validator_id(tmp_path):
         tmp_path, 1, validator_id="security", now=NOW,
     )[0]
     assert security == model_history.RecentModelStats(
-        "m5/mistral5-nano", 1, 1.0, 10.0, 0, 0.0,
+        "m5/mistral5-nano", 1, 1.0, 10.0, 0, 0.0, 1, 1.0, 1.0, 10.0,
     )
     policy = model_history.get_recent_model_history(
         tmp_path, 1, validator_id="policy", now=NOW,
     )[0]
     assert policy == model_history.RecentModelStats(
-        "m5/mistral5-nano", 1, 5.0, 50.0, 1, 1.0,
+        "m5/mistral5-nano", 1, 5.0, 50.0, 1, 1.0, 1.0, 5.0, 1.0, 50.0,
     )
 
 
@@ -473,12 +473,12 @@ def test_old_schema_cache_is_rebuilt_silently_and_serves_next_call(tmp_path, mon
     stat_result = state_path.stat()
     cache_path = tmp_path / ".snodo" / model_history._JOB_CACHE_FILE
     cache_path.write_text(json.dumps({
-        "schema": 1,
+        "schema": 2,
         "jobs": {
             str(state_path): {
                 "mtime_ns": stat_result.st_mtime_ns,
                 "size": stat_result.st_size,
-                "usage": [["validator:security", "m5/mistral5-nano", True, 999999, 3, 4]],
+                "usage": [["validator:security", "m5/mistral5-nano", True, 999999, 3, 4, NOW - 60]],
             },
         },
     }))
@@ -487,7 +487,7 @@ def test_old_schema_cache_is_rebuilt_silently_and_serves_next_call(tmp_path, mon
     result = model_history.get_recent_model_history(tmp_path, 1, now=NOW)
     assert len(reads) == 1
     assert result == [
-        model_history.RecentModelStats("m5/mistral5-nano", 1, 12.0, 800.0, 0, 0.0),
+        model_history.RecentModelStats("m5/mistral5-nano", 1, 12.0, 800.0, 0, 0.0, 1, 12.0, 1.0, 800.0),
     ]
     document = json.loads(cache_path.read_text())
     assert document["schema"] == model_history._JOB_CACHE_SCHEMA
@@ -525,3 +525,38 @@ def test_get_model_history_still_counts_whole_history_with_timestamps(tmp_path):
         assert recent[0].calls == 1
     finally:
         monkeypatch.undo()
+
+
+def test_whole_checks_group_by_job_role_task_round_and_attempt(tmp_path):
+    records = [
+        *[_model_record(model="many", duration_ms=1000, output_tokens=10) for _ in range(10)],
+        *[_model_record(model="few", duration_ms=4000, output_tokens=20) for _ in range(2)],
+        _model_record(model="many", role="validator:policy", duration_ms=3000),
+        _model_record(model="many", repair_round=1, duration_ms=2000),
+        _model_record(model="many", attempt=2, duration_ms=5000),
+        _model_record(model="many", task_id="other", duration_ms=7000),
+    ]
+    _write_job_state(tmp_path, "one", records)
+    _write_job_state(tmp_path, "two", [_model_record(model="many", duration_ms=9000)])
+    rows = {row.model: row for row in model_history.get_recent_model_history(tmp_path, 1, now=NOW)}
+    assert rows["many"].calls == 15
+    assert rows["many"].checks == 6
+    assert rows["many"].avg_check_seconds == 6
+    assert rows["many"].avg_calls_per_check == 2.5
+    assert rows["few"].checks == 1
+    assert rows["few"].avg_check_seconds == 8
+    assert rows["few"].avg_check_output_tokens == 40
+
+
+def test_partial_window_or_missing_measurements_do_not_make_partial_checks(tmp_path):
+    _write_job_state(tmp_path, "one", [
+        _model_record(timestamp=NOW - 10),
+        _model_record(timestamp=NOW - 4000),
+        _model_record(model="incomplete", duration_ms=None, output_tokens=None),
+    ])
+    rows = {row.model: row for row in model_history.get_recent_model_history(tmp_path, 1, now=NOW)}
+    assert rows["m5/mistral5-nano"].calls == 1
+    assert rows["m5/mistral5-nano"].checks == 0
+    assert rows["incomplete"].checks == 1
+    assert rows["incomplete"].avg_check_seconds is None
+    assert rows["incomplete"].avg_check_output_tokens is None

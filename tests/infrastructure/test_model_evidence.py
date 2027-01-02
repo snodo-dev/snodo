@@ -167,3 +167,15 @@ def test_add_load_hint_handles_odd_input():
     assert add_load_hint(["not", "a", "dict"], {"m": 1}) == {
         "m": "Now: 1 call in flight."
     }
+
+
+def test_check_sentence_and_single_call_fallback():
+    args = (6, 700, 8.7, 300, 0.0, None, None, 0)
+    assert build_evidence_sentence(
+        *args, checks=20, avg_check_seconds=309, avg_calls_per_check=35,
+        avg_check_output_tokens=10500,
+    ) == ("Last 6h: 20 checks, avg 309 s per check in 35 calls, "
+          "about 10500 output tokens per check, 0% call errors.")
+    assert build_evidence_sentence(*args) == (
+        "Last 6h: 700 calls, avg 8.7 s, about 300 output tokens, 0% errors."
+    )
