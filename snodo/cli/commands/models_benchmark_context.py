@@ -33,8 +33,9 @@ def make_cold_prefix(model: str, target_tokens: int) -> str:
     """
     prefix = make_context_prefix(model, target_tokens)
     sentence_end = prefix.find(". ")
-    remainder = prefix[sentence_end + 2:] if sentence_end >= 0 else prefix
-    return uuid4().hex + ". " + remainder
+    if sentence_end < 0:
+        return prefix
+    return uuid4().hex + ". " + prefix[sentence_end + 2:]
 
 
 def context_result_row(result: dict) -> dict:
