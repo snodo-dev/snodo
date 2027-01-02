@@ -1,0 +1,16 @@
+{
+  "tasks": {
+    "1.1_ticket_rules_are_not_asked_about_a_change": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "3f8e3431eb8f363f"
+    },
+    "1.2_init_does_not_contradict_itself": "completed"
+  },
+  "integration": {
+    "branch": "plan/rules-that-fit-a-pull-request/integration",
+    "base_sha": "09f8ad73f05eb3f3f3ffba51d2c6740390694ab2",
+    "base_branch": "main"
+  }
+}

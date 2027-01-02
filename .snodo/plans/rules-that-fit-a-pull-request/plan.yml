@@ -1,0 +1,14 @@
+intent: The rules of a new repository judge a pull request by what fits it, and a
+  person can try that in a few minutes.
+name: rules-that-fit-a-pull-request
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_ticket_rules_are_not_asked_about_a_change
+  - 1.2_init_does_not_contradict_itself
+- depends_on:
+  - 1
+  id: 2
+  tasks:
+  - 2.1_try_rules_on_a_pull_request
