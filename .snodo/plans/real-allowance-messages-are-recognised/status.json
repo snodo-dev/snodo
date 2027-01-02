@@ -1,0 +1,15 @@
+{
+  "tasks": {
+    "1.1_the_mark_before_a_message_does_not_hide_it": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "98aa8d6cd0a1fd38"
+    }
+  },
+  "integration": {
+    "branch": "plan/real-allowance-messages-are-recognised/integration",
+    "base_sha": "af2d91c8779421064b5df400fae434d3b1a79479",
+    "base_branch": "main"
+  }
+}

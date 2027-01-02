@@ -1,0 +1,9 @@
+intent: Another coder takes over when the real programs say that the allowance is
+  used up, in the words they really use.
+intent_ref: int_ecadbf
+name: real-allowance-messages-are-recognised
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_the_mark_before_a_message_does_not_hide_it
