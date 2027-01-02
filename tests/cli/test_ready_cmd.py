@@ -257,10 +257,21 @@ def test_ready_json_stdout_is_identical_with_tty_stderr(git_project: Path, monke
     assert "checking readiness" in stderr_outputs[0]
 
 
-@pytest.mark.parametrize("load_error, expected_status", [(None, "installed"), (ImportError("missing dependency"), "failed")])
-def test_ready_reports_validator_extension_status(git_project: Path, capsys, monkeypatch, load_error, expected_status):
-    from snodo.validators.context import ValidatorBase
+@pytest.fixture
+def validator_registry():
+    """Hand out the shared registry and put it back as it was, for the tests that follow."""
     from snodo.validators.registry import _default_registry
+
+    snapshot = _default_registry.snapshot()
+    yield _default_registry
+    _default_registry.restore(snapshot)
+
+
+@pytest.mark.parametrize("load_error, expected_status", [(None, "installed"), (ImportError("missing dependency"), "failed")])
+def test_ready_reports_validator_extension_status(
+    git_project: Path, capsys, monkeypatch, validator_registry, load_error, expected_status,
+):
+    from snodo.validators.context import ValidatorBase
 
     class FakeValidator(ValidatorBase):
         @classmethod
@@ -279,7 +290,7 @@ def test_ready_reports_validator_extension_status(git_project: Path, capsys, mon
             return FakeValidator
 
     monkeypatch.setattr("importlib.metadata.entry_points", lambda **kwargs: [FakeEntryPoint()])
-    _default_registry.discover_plugins()
+    validator_registry.discover_plugins()
 
     code = ready_command(SimpleNamespace(mode=None, protocol=".snodo/protocol.yml", json=True))
     assert code == 0

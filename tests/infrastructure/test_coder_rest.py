@@ -7,9 +7,10 @@ from snodo.infrastructure import coder_rest
 
 def test_named_and_default_rest_and_expiry(monkeypatch, tmp_path):
     monkeypatch.setattr(coder_rest, "resolve_home", lambda: tmp_path)
-    now = datetime(2030, 1, 1, tzinfo=timezone.utc)
+    # Based on the real clock: a time named more than 31 days from it is not believed.
+    now = datetime.now(timezone.utc).replace(microsecond=0)
     monkeypatch.setattr(coder_rest, "_now", lambda: now)
-    coder_rest.rest_after_failure("provider/a", Exception("The usage limit has been reached; resets at 2030-01-02T00:00:00Z"))
+    coder_rest.rest_after_failure("provider/a", Exception(f"The usage limit has been reached; resets at {now + timedelta(days=1):%Y-%m-%dT%H:%M:%SZ}"))
     coder_rest.rest_after_failure("provider/b", Exception("Your quota has been exhausted"))
     assert coder_rest.resting_models() == {"provider/a": now + timedelta(days=1), "provider/b": now + timedelta(hours=1)}
     path = tmp_path / "coder_rest.json"
