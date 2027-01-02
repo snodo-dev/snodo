@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Any, Optional
 
+from snodo.engine.benchmark_branch import is_benchmark_job_branch
+
 _OUTCOME_RANK = {
     "pass": 1, "completed": 1, "warn": 0, "escalate": 0,
     "blocker": -1, "failed": -1, "validator_error": -1,
@@ -52,7 +54,7 @@ def _benchmark_candidate(project_root: Path, plan: str, task: str, job_dir: Path
     task_id = task_data.get("task_id") or task_data.get("retry_task_id")
     task_plan = task_data.get("task_plan")
     if (task_id != task or not isinstance(task_plan, str) or not task_plan.startswith("benchmark-")
-            or not isinstance(branch, str) or branch != f"benchmark/{plan}/{task}/{branch.rsplit('/', 1)[-1]}"
+            or not isinstance(branch, str) or not is_benchmark_job_branch(branch, plan, task)
             or not base or str(state.get("status", "")).lower() in {"running", "queued", "pending", "created"}):
         return None
     model = task_data.get("model")

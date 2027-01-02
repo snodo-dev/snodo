@@ -46,6 +46,14 @@ files in the primary checkout is no longer reported by this comparison. The owne
 declared but not deployed (ADR 051) and agents treated as semi-untrusted (ADR
 014).
 
+## Amendment — Benchmark branches (2027-01-02)
+
+Branches with the complete name snodo gives a benchmark are snodo's own and
+are excluded from the workspace-escape ref comparison. The check remains
+detection only. The accepted risk is that a coder committing to a branch with
+exactly such a name is not reported; snodo never merges benchmark branches.
+
 ## Rules
 
+- Complete snodo benchmark branch names are excluded from workspace-escape ref comparison.
 - The workspace-escape check watches the files the running task owns, and everything when that is unknown. It detects; it never claims to prevent.

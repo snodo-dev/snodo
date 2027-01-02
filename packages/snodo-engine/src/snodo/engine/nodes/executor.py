@@ -23,6 +23,7 @@ from snodo.infrastructure.tokens import ValidationToken
 from snodo.coders import LiteLLMAdapter, MockAdapter
 from snodo.tools.workspace import WorkspaceMCP
 from snodo.tools.git import GitMCP, open_repo, resolve_base_branch
+from snodo.engine.benchmark_branch import is_benchmark_branch
 from snodo.engine.state import _task_branch_name, _branch_exists
 from snodo.engine.nodes.work_recovery import existing_task_branch_work
 from snodo.infrastructure.worktree import worktree_dir
@@ -335,6 +336,7 @@ class ExecutorMixin:
             changed = [
                 ref for ref in changed
                 if not ref.startswith(task_prefix)
+                and not is_benchmark_branch(ref)
                 and not (
                     len(ref.split("/")) == 3
                     and ref.startswith("plan/")

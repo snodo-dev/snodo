@@ -271,6 +271,7 @@ records:
 - adr: '066'
   source: docs/decisions/066-operator-owned-plan-files-are-not-workspace-escapes.md
   rules:
+  - Complete snodo benchmark branch names are excluded from workspace-escape ref comparison.
   - The workspace-escape check watches the files the running task owns, and everything when that is unknown. It detects; it never claims to prevent.
 - adr: '067'
   source: docs/decisions/067-optional-plugins-come-from-a-catalogue.md

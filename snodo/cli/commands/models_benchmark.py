@@ -7,6 +7,7 @@ from pathlib import Path
 
 import yaml
 from snodo.cli.json_output import emit_error
+from snodo.engine.benchmark_branch import benchmark_branch
 from snodo.infrastructure.paths import resolve_project_root
 
 
@@ -115,7 +116,7 @@ def models_benchmark_run_command(args) -> int:
         from snodo.cli.commands.models_benchmark_notice import print_benchmark_notice
         print_benchmark_notice(root, baseline, model, getattr(args, "protocol", None) or ".snodo/protocol.yml")
         nonce = secrets.token_hex(6)
-        branch = f"benchmark/{plan}/{task}/{nonce}"
+        branch = benchmark_branch(plan, task, nonce)
         task_args = {
             "task_id": task,
             "description": description,

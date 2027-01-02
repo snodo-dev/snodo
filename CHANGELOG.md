@@ -33,6 +33,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Benchmark branch changes no longer stop concurrent tasks or their own benchmark runs. Fixes #2790.
+
 - Cold benchmark calls now use fresh text for each session, size, and run. Fixes #2780, #2782.
 
 - Named test failures remain repairable when their output contains infrastructure-fault messages. Fixes #2779.
