@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_every_cold_call_reads_new_text": "completed"
+  },
+  "integration": {
+    "branch": "plan/a-cold-benchmark-is-really-cold/integration",
+    "base_sha": "c17bb634015cd79883b0295938fec63467bb19d4",
+    "base_branch": "main"
+  }
+}
