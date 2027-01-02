@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_time_of_a_whole_check": "completed"
+  },
+  "integration": {
+    "branch": "plan/jev-knows-how-long-a-check-takes/integration",
+    "base_sha": "80d2101a35aa0c4d95b553424ff1554a1a99faab",
+    "base_branch": "main"
+  }
+}
