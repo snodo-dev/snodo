@@ -48,7 +48,7 @@ _FAILING_TEST_PATTERNS = (
     # Gradle JUnit.
     re.compile(r"^\s*(?:[\w.$]+(?:\s*>\s*))+\S.*\sFAILED\s*$"),
     # dotnet test.
-    re.compile(r"^\s*Failed\s+\S"),
+    re.compile(r"^\s*Failed\s+\S.*\s\[[^\]]+\]\s*$"),
     # RSpec's failed-examples list.
     re.compile(r"^\s*rspec\s+\S+\s+#\s+\S"),
     # Pytest's own failure node ids (kept here too for standalone use/counting).

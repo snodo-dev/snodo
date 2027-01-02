@@ -27,7 +27,7 @@ from snodo.compiler.models import Validator
 from snodo.core.interfaces import ValidatorResult
 from snodo.paths import subprocess_env_without_job_context
 from snodo.validators.context import ValidatorBase
-from snodo.validators.failing_lines import shorten_output
+from snodo.validators.failing_lines import is_failing_test_line, shorten_output
 from snodo.validators.gate_output_file import save_gate_output
 from snodo.validators.registry import _default_registry
 
@@ -785,12 +785,16 @@ class QualityValidator(ValidatorBase):
     def _infrastructure_fault(returncode: int, output: str) -> Optional[str]:
         """Name an environment fault that prevented the gate from running.
 
-        Only the command's exit code and a precise phrase from its output are
-        matched; nothing is executed and no bare word is enough. Returns the
-        operator-facing fault kind, or None for a genuine code verdict.
+        SSH exit 255 takes precedence. Otherwise a named failing test is a
+        code verdict even if its output quotes an infrastructure-fault phrase.
+        Without a named failure, match the existing precise fault phrases.
         """
+        if returncode == 255:
+            return "connection to the gate host"
+        if any(is_failing_test_line(line) for line in output.splitlines()):
+            return None
         lowered = output.lower()
-        if returncode == 255 or "connection timed out" in lowered:
+        if "connection timed out" in lowered:
             return "connection to the gate host"
         if "no space left on device" in lowered:
             return "disk full"
