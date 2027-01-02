@@ -1,10 +1,16 @@
 {
   "tasks": {
-    "1.1_only_what_is_not_there_is_missing": "completed"
+    "1.1_only_what_is_not_there_is_missing": "completed",
+    "2.1_every_ticket_is_looked_at_once": {
+      "status": "completed",
+      "parent_task_ref": null,
+      "depth": 0,
+      "spec_hash": "2e7d5e0685ade7f8"
+    }
   },
   "integration": {
     "branch": "plan/the-review-only-stops-for-real-gaps/integration",
-    "base_sha": "0c1e0566281535ade8454136fb4ff8c895927771",
+    "base_sha": "4698a922d2942ea0bcdd95f3d7cd1124bebf347f",
     "base_branch": "main"
   }
 }
