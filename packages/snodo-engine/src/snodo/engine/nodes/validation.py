@@ -815,11 +815,11 @@ class ValidationNodeMixin:
         self, loop_state: LoopState, results: List[ValidatorResult],
         validators: Any = None,
     ) -> None:
-        """Flag a read-only acceptance pass that contradicts a failing gate.
+        """Flag a read-only acceptance or review pass that contradicts a failing gate.
 
-        A quality/test-runner failure and an acceptance judge claiming the work
-        passes cannot both stand; the mechanical failure wins.  Only a check
-        that ran something can contradict an acceptance pass: a quality
+        A quality/test-runner failure and an acceptance or review judge claiming
+        the work passes cannot both stand; the mechanical failure wins.  Only a
+        check that ran something can contradict an acceptance pass: a quality
         validator result, or a result carrying an operational error.  The
         non-blocking coverage_accountability findings run nothing and never
         qualify.
@@ -856,10 +856,28 @@ class ValidationNodeMixin:
             # alone), the conventional id still names the quality gate.
             return validator_id == "quality"
 
+        def _is_acceptance_judge(result: Any) -> bool:
+            validator_id = getattr(result, "validator_id", None)
+            if validator_id in ("acceptance", "review"):
+                return True
+            for validator in validators or []:
+                if getattr(validator, "validator_id", None) == validator_id:
+                    return getattr(validator, "validator_type", None) in ("acceptance", "review")
+            protocol = getattr(self, "protocol", None)
+            get_validator = getattr(protocol, "get_validator", None)
+            if callable(get_validator):
+                try:
+                    spec = get_validator(validator_id)
+                except Exception:
+                    spec = None
+                validator_type = getattr(spec, "validator_type", None)
+                return isinstance(validator_type, str) and validator_type in ("acceptance", "review")
+            return False
+
         quality_failing = [r for r in results if _is_failing_execution(r)]
         acceptance_passing = [
             r for r in results
-            if r.validator_id == "acceptance" and r.severity == "pass"
+            if _is_acceptance_judge(r) and r.severity == "pass"
         ]
         if not (quality_failing and acceptance_passing):
             return
@@ -929,7 +947,7 @@ class ValidationNodeMixin:
         results = self._run_post_validators(loop_state, post_validators)
         results.extend(blocker_results)
 
-        # Detect contradictions between execution validators (quality) and read-only judges (acceptance)
+        # Detect contradictions between execution validators (quality) and read-only judges (acceptance, review)
         self._detect_validator_contradictions(loop_state, results, post_validators)
 
         # Evaluate policy on post-execute results
