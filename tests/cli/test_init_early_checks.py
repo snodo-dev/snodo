@@ -69,6 +69,12 @@ def test_init_shows_no_commit_check(
     tmp_path, monkeypatch, capsys, clean_git_identity
 ):
     repo = _make_repo(tmp_path / "no-commit", commit=False)
+    # Without an identity init cannot make its .gitignore commit, so HEAD is
+    # still unborn when the closing notice is printed. useConfigOnly stops git
+    # from inventing an identity from the machine's user and hostname.
+    _run_git(repo, "config", "--unset", "user.name")
+    _run_git(repo, "config", "--unset", "user.email")
+    _run_git(repo, "config", "user.useConfigOnly", "true")
     monkeypatch.chdir(repo)
 
     result = init_command(_init_args())

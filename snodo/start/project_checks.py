@@ -198,6 +198,23 @@ def _branch_check(folder: Path) -> ProjectCheck:
     )
 
 
+def uncommitted_paths(folder: str | Path) -> list[str] | None:
+    """Return the paths with uncommitted changes, or None if git cannot answer.
+
+    Reads only. A path that is renamed appears under its new name.
+    """
+    result = _run_git(Path(folder), "status", "--porcelain", "--untracked-files=all")
+    if result is None or result.returncode != 0:
+        return None
+    paths: list[str] = []
+    for line in result.stdout.splitlines():
+        path = line[3:]
+        if " -> " in path:
+            path = path.split(" -> ", 1)[1]
+        paths.append(path)
+    return paths
+
+
 def check_folder(folder: str | Path) -> list[ProjectCheck]:
     """Return readiness checks for *folder* in their fixed order.
 

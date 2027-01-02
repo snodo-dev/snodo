@@ -77,3 +77,13 @@ def test_no_notice_when_everything_is_committed_during_init(repo, monkeypatch, c
     assert git(repo, "status", "--porcelain") == ""
     assert "Before your first run:" not in out
     assert "git add -A" not in out
+
+
+def test_no_dirty_notice_for_protocol_alone(repo, capsys):
+    (repo / "work.txt").write_text("work\n")
+    git(repo, "add", "work.txt")
+    git(repo, "commit", "-m", "Person's commit")
+    assert init() == 0
+    out = capsys.readouterr().out
+    assert git(repo, "status", "--porcelain", "--untracked-files=all") == "?? .snodo/protocol.yml"
+    assert "Before your first run:" not in out

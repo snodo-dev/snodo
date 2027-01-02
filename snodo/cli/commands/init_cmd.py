@@ -807,24 +807,28 @@ def init_command(args) -> int:
 
     print("\nSnodo initialized successfully!")
     # Setup can itself create the first commit, so inspect the final state.
-    from snodo.start.project_checks import ProjectCheck, _run_git, check_folder
+    from snodo.start.project_checks import ProjectCheck, check_folder, uncommitted_paths
 
     failed_checks = [check for check in check_folder(Path.cwd()) if not check.ok]
-    status = _run_git(Path.cwd(), "status", "--porcelain", "--untracked-files=all")
-    if status is not None and status.returncode == 0 and status.stdout.strip():
+    paths = uncommitted_paths(Path.cwd())
+    if paths:
         # The first-commit check already supplies these instructions if HEAD
-        # is unborn. Otherwise, flag changes absent from the run's base.
+        # is unborn. Otherwise, flag project changes left after setup; the
+        # newly written protocol on its own is not a reason to warn.
         if all(check.sentence != "This repository has no commits yet." for check in failed_checks):
-            paths = [line[3:] for line in status.stdout.splitlines()]
-            if ".snodo/protocol.yml" in paths and any(path != ".snodo/protocol.yml" for path in paths):
+            project_paths = [path for path in paths if path != ".snodo/protocol.yml"]
+            if not project_paths:
+                sentence = None
+            elif ".snodo/protocol.yml" in paths:
                 sentence = "Your files and the protocol have uncommitted changes."
             else:
                 sentence = "Your project has uncommitted files."
-            failed_checks.append(ProjectCheck(
-                sentence,
-                False,
-                ("git add -A", 'git commit -m "Initial commit"'),
-            ))
+            if sentence:
+                failed_checks.append(ProjectCheck(
+                    sentence,
+                    False,
+                    ("git add -A", 'git commit -m "Initial commit"'),
+                ))
     if failed_checks:
         print("\nBefore your first run:")
         for check in failed_checks:
