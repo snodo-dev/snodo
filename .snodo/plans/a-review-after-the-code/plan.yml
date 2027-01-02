@@ -1,5 +1,5 @@
-intent: A review after the code stops a ticket when a part of it is missing, and gives the coder other
-  findings once as advice.
+intent: A review after the code stops a ticket when a part of it is missing, and gives
+  the coder other findings once as advice.
 intent_ref: int_1dd0ec
 name: a-review-after-the-code
 waves:
@@ -8,16 +8,19 @@ waves:
   tasks:
   - 1.1_files_a_ticket_promises_exist
   - 1.2_a_question_for_the_finished_ticket
-- depends_on: [1]
+- depends_on:
+  - 1
   id: 2
   tasks:
   - 2.1_the_review_check
-- depends_on: [2]
+- depends_on:
+  - 2
   id: 3
   tasks:
   - 3.1_a_finding_gets_one_repair_round
   - 3.2_the_pages_know_the_type
-- depends_on: [3]
+- depends_on:
+  - 3
   id: 4
   tasks:
   - 4.1_how_to_use_the_review
