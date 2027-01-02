@@ -1,0 +1,13 @@
+intent: The review check sends a ticket back only for parts that are really missing, and looks for faults
+  once even when the tests failed in the first round.
+intent_ref: int_b87a80
+name: the-review-only-stops-for-real-gaps
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_only_what_is_not_there_is_missing
+- depends_on: [1]
+  id: 2
+  tasks:
+  - 2.1_every_ticket_is_looked_at_once
