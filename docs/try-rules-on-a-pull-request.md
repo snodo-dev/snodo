@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: snodo-dev/snodo@v0.47.0
+      - uses: snodo-dev/snodo@v0.48.0
         with:
           models: openai/gpt-4o-mini,openai/gpt-4.1
           model: openai/gpt-4o-mini

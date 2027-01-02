@@ -56,7 +56,13 @@ def _local_addopts() -> str:
 
 def _ci_test_run_text() -> str:
     data = yaml.safe_load(CI_WORKFLOW.read_text())
-    steps = data["jobs"]["test"]["steps"]
+    # Tests run in the matrix; the combined coverage and patch gates run in the
+    # dependent coverage job. Read both so this drift lock follows the workflow.
+    steps = [
+        step
+        for job_id in ("test", "coverage")
+        for step in data["jobs"][job_id]["steps"]
+    ]
     return "\n".join(
         step.get("run", "") for step in steps if isinstance(step, dict)
     )
@@ -69,7 +75,7 @@ def _ci_clears_marker_filter(run_text: str) -> bool:
 def _ci_cov_floor(run_text: str) -> str | None:
     import re
 
-    match = re.search(r"--cov-fail-under=(\d+)", run_text)
+    match = re.search(r"(?:--cov-fail-under|--fail-under)=(\d+)", run_text)
     return match.group(1) if match else None
 
 
