@@ -44,6 +44,8 @@ def replay_validator(
     model: str,
     completion_fn: Any = None,
     validator_config: Any = None,
+    *,
+    task_id: str = "",
 ) -> dict[str, Any]:
     """Judge *commit* using one validator; return an error record on failure."""
     root = Path(project_root).resolve()
@@ -88,7 +90,7 @@ def replay_validator(
 
         workspace = WorkspaceMCP(str(worktree))
         git = GitMCP(str(worktree))
-        task = Task(id="", spec=spec_text)
+        task = Task(id=task_id, spec=spec_text)
         started = time.monotonic()
         results, _ = run_validators(
             protocol=protocol, validators=selected, task=task, phase=phase,

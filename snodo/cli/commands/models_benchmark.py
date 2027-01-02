@@ -100,7 +100,7 @@ def models_benchmark_run_command(args) -> int:
             candidate = replay_validator(
                 root, protocol, current_mode, validator_id, replay_input.phase,
                 replay_input.spec, replay_input.head_commit, replay_input.base_commit,
-                model, validator_config=validator_config,
+                model, validator_config=validator_config, task_id=_safe(baseline.get("task") or task, "baseline task"),
             )
             comparison = compare_validator_verdicts(replay_input.result, candidate)
             if json_out:
