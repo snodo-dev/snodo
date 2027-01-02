@@ -371,7 +371,9 @@ def get_recent_model_history(
     Missing or invalid timestamps are skipped. Averages use the records that
     carry a value, and an average with no values is None. Checks are grouped by
     job, validator role, model, task_id, check_id, repair_round and attempt when
-    present. Repeated checks lacking distinguishing identifiers are merged.
+    present. Repeated checks lacking distinguishing identifiers are merged,
+    including repair rounds and retries: current usage records may not carry
+    either identifier. Different models in one check are grouped separately.
     Only groups entirely inside the window with known timestamps are counted;
     check duration and output averages omit groups with missing measurements.
     Duration is summed call time, not elapsed wall time.
