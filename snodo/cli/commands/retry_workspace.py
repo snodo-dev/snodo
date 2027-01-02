@@ -394,17 +394,28 @@ def _start_fresh_after_conflict(project_root, task_id, spec, task, plan_name, kw
     return path
 
 
+def _current_job(project_root):
+    job_id = os.environ.get("SNODO_JOB_ID", "")
+    if job_id.startswith("j_") and "/" not in job_id and "\\" not in job_id and ".." not in job_id:
+        return _read_json_dict(Path(project_root) / ".snodo" / "jobs" / job_id / "task.json")
+    return {}
+
+
 def setup_attempt(project_root, task_id, spec, *, fresh_start=False, **kwargs):
     """Use the existing lifecycle, with a new workspace identity for fresh runs."""
     task = kwargs.pop("task", None)
     plan_name = kwargs.get("plan_name") or getattr(task, "plan_name", None)
-    if os.environ.get("SNODO_BENCHMARK") == "1":
+    job = _current_job(project_root)
+    if job.get("benchmark") is True:
+        if (job.get("task_id") != task_id or not kwargs.get("existing_worktree_path")
+                or job.get("worktree_path") != kwargs["existing_worktree_path"]):
+            raise ValueError("Benchmark requires its pre-created worktree")
         # Never catch a benchmark checkout up to a live branch.
         from snodo.tools.git import BASE_BRANCH_ENV, is_commit_sha, open_repo
 
         path = kwargs.get("existing_worktree_path")
-        base = os.environ.get(BASE_BRANCH_ENV, "")
-        if not is_commit_sha(base):
+        base = job.get("base", "")
+        if not is_commit_sha(base) or os.environ.get(BASE_BRANCH_ENV) != base or job.get("base_branch") != base:
             raise ValueError("Benchmark requires a pinned baseline commit")
         if not path:
             raise ValueError("Benchmark requires a pre-created worktree")
@@ -524,7 +535,7 @@ def record_origin(project_root, task, path, plan_name=None, base=None):
     except Exception as exc:
         _logger.debug("Could not inspect attempt starting point: %s", exc)
 
-    if os.environ.get("SNODO_BENCHMARK") != "1":
+    if _current_job(project_root).get("benchmark") is not True:
         directory = Path(project_root) / ".snodo" / "tasks" / task.id
         atomic_update_json(directory, "state.json", lambda state: state.update(origin))
         job_id = os.environ.get("SNODO_JOB_ID")

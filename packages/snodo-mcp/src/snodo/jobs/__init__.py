@@ -329,6 +329,12 @@ class JobManager:
             create_worktree, remove_worktree,
         )
 
+        if task_args.get("benchmark"):
+            from snodo.tools.git import is_commit_sha
+            base = task_args.get("base", "")
+            if not is_commit_sha(base) or task_args.get("base_branch") != base:
+                raise JobError("Benchmark requires one pinned baseline commit")
+
         is_plan_run = bool(task_args.get("plan_name"))
         is_queue_run = bool(task_args.get("queue_run"))
         job_id = self._generate_id()
