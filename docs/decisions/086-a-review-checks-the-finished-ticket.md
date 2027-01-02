@@ -8,6 +8,12 @@ Accepted (2027-01-01). Fixes #2774. Builds on
 acceptance check stays for projects that have it, and a protocol check of type
 `review` can stop a ticket that is not finished.
 
+## Amendment (2027-01-01)
+
+A finding blocks only in the first round in which the review was asked,
+not necessarily the first ticket round. A failed test leaves review out without
+a separate failure; a test warning does not prevent review.
+
 ## Context
 
 The acceptance check of [ADR 028](028-acceptance-validator.md) is capped at `warn`,
@@ -34,13 +40,13 @@ to the coder.
    model. With `severity_cap: "blocker"` a blocker goes back to the coder in a
    repair round; a missing part that stays missing ends as `recovery_stalled`.
 
-3. **A finding is advice and gets one round only.** In the first round the
+3. **A finding is advice and gets one round only.** In the first round in which review is asked the
    model may report at most three faults in the change that hurt a person, data,
    security or a written rule, each checked in the code with file, line, what is
-   wrong and what happens. They are a blocker only in that first round, so the
+   wrong and what happens. They are a blocker only in that first review round, so the
    coder gets one repair round to fix what is true. When a finding is not true
    the coder leaves the code as it is and says why in the closing report. A
-   later round asks only whether every part of the ticket is there now; it does
+   subsequent review round asks only whether every part of the ticket is there now; it does
    not ask for faults again and never blocks on one. A finding is advice, not
    authority, so a disagreement over it cannot stall the ticket.
 
@@ -64,9 +70,9 @@ to the coder.
 ## Consequences
 
 A protocol can now stop a ticket that is not finished through `snodo validate`
-and send a missing part to a repair round, and a first-round finding to one
-round only. A missing part and a promised new file block in every round, while
-a fault finding is advice after the first round. Projects
+and send a missing part to a repair round, and a finding from the first review to one
+repair round only. A missing part and a promised new file block in every round, while
+a fault finding is advice after the first review. Projects
 with acceptance keep working as before, and a project may add review to
 acceptance or replace acceptance with review. The `snodo review` command still
 only advises; only the protocol blocks.
@@ -87,6 +93,6 @@ only advises; only the protocol blocks.
 
 ## Rules
 
-- The review check runs after the code and tests. A missing part of the ticket or a promised new file that is missing is a blocker in every round; a finding is a blocker in the first round only.
-- Findings are advice for the coder: at most three checked faults, and the coder fixes what is true or says in the closing report why not. A later round asks only whether the ticket is complete.
+- The review check runs after the code and tests. A missing part of the ticket or a promised new file that is missing is a blocker in every round; a finding is a blocker only in the first round in which the review was asked.
+- Findings are advice for the coder: at most three checked faults, and the coder fixes what is true or says in the closing report why not. Each round after the review was first asked checks only whether the ticket is complete.
 - A protocol may have acceptance, review or both. Acceptance stays capped at warn; review with severity_cap blocker sends a blocker to a repair round. snodo review still only advises; only the protocol blocks.

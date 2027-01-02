@@ -19,6 +19,8 @@ from snodo.validators.review_question import build_review_question
 from snodo.validators.ticket_rounds import (
     _is_repair_round,
     _repair_round_view,
+    failed_test_result,
+    first_review,
     ticket_text,
 )
 
@@ -102,7 +104,7 @@ class ReviewValidator(LLMValidator):
         return "review"
 
     def _prepare(self, context: ValidatorContext) -> None:
-        self._first_round = not _is_repair_round(context)
+        self._first_round = first_review(context)
         ticket = ticket_text(context)
         workspace = context.workspace_mcp
         root = (
@@ -122,7 +124,7 @@ class ReviewValidator(LLMValidator):
             self._missing_promised = []
 
         artifacts = list(getattr(context, "artifacts", None) or [])
-        if self._first_round:
+        if not _is_repair_round(context):
             change = ensure_change_context(context)
         else:
             _, _, change = _repair_round_view(context, artifacts)
@@ -279,23 +281,12 @@ class ReviewValidator(LLMValidator):
             )
         else:
             context = context_or_task
-        failed_test = next(
-            (
-                item
-                for item in (getattr(context, "execution_evidence", None) or [])
-                if getattr(item, "error", False)
-                or getattr(item, "severity", None) in ("warn", "blocker")
-            ),
-            None,
-        )
+        failed_test = failed_test_result(list(getattr(context, "execution_evidence", None) or []))
         if failed_test is not None:
             return ValidatorResult(
                 validator_id=self.validator_spec.validator_id,
-                severity="blocker",
-                justification=(
-                    "Review check not started: test command failed "
-                    f"({failed_test.validator_id}: {failed_test.justification})"
-                ),
+                severity="pass", skipped=True,
+                justification="Not started: the quality gate failed.",
             )
         # Keep the authoritative ticket in every downstream tool-loop input,
         # including plugin tools, without mutating the runner's task object.

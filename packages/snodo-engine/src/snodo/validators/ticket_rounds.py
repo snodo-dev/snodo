@@ -21,6 +21,50 @@ def _is_repair_round(context: object) -> bool:
     return depth > 0 or bool(getattr(task, "prior_failures", None))
 
 
+def failed_test_result(evidence: list) -> object | None:
+    """The quality gate blocks review on a failure or operational error, not a warning."""
+    return next((item for item in evidence if getattr(item, "error", False)
+                 or getattr(item, "severity", None) == "blocker"), None)
+
+
+def first_review(context: object) -> bool:
+    """Infer whether every earlier attempt was skipped due to a failed quality gate.
+
+    Failure records are the existing recovery history; absent or ambiguous history
+    is treated as an earlier review to avoid sending a finding back twice.
+    """
+    if not _is_repair_round(context):
+        return True
+    task = getattr(context, "task", None)
+    failures = getattr(task, "prior_failures", None) or []
+    protocol = getattr(context, "protocol", None)
+    get_validator = getattr(protocol, "get_validator", None)
+    attempts = {}
+    for failure in failures:
+        if not isinstance(failure, dict) or not failure.get("attempt"):
+            return False
+        attempts.setdefault(failure["attempt"], []).append(failure)
+    try:
+        depth = int(getattr(task, "depth", 0) or 0)
+    except (TypeError, ValueError):
+        return False
+    if not depth or set(attempts) != set(range(1, depth + 1)):
+        return False
+    for records in attempts.values():
+        failed_quality = False
+        for record in records:
+            vid = record.get("validator_id", "")
+            spec = get_validator(vid) if callable(get_validator) else None
+            kind = getattr(spec, "validator_type", None)
+            if kind == "review":
+                return False
+            if (kind == "quality" or (kind is None and vid == "quality")) and record.get("severity") == "blocker":
+                failed_quality = True
+        if not failed_quality:
+            return False
+    return True
+
+
 def _artifact_files(artifacts: list) -> list:
     """File paths from the engine artifact list, without bookkeeping markers."""
     files = []
@@ -162,7 +206,7 @@ def review_cache_subject(context: object, tree: Optional[str]) -> Optional[str]:
     ]
     payload = {
         "ticket": ticket_text(context),
-        "first_round": not repair,
+        "first_round": first_review(context),
         "ticket_files": ticket_files,
         "round_files": round_files,
         "change": getattr(change, "diff", "") if change is not None else "",

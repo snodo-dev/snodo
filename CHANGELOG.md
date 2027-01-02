@@ -20,6 +20,9 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Review faults once when first asked, including after failed tests; skip review without a duplicate failure when tests fail, and allow review after test warnings. Updated ADR 086 and protocol guidance.
+
+
 - Review questions now judge new or changed callable functions for values callers may pass, including external values used in sensitive operations. Fixes #2755.
 
 - This repository now uses the released Snodo action for advisory pull request reviews, with three models on the existing `OCGO_API_KEY` account. Fixes #2749, #2752.

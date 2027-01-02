@@ -506,3 +506,28 @@ def test_a_review_pass_does_not_stand_against_a_failed_test():
     assert "CONTRADICTION DETECTED" in review.justification
     assert "execution validator 'quality' failed" in review.justification
     assert audit_events and audit_events[0][0] == "validator_contradiction_detected"
+
+
+def test_failed_tests_then_first_review_finding_only_blocks_once(tmp_path):
+    broken = FULL_BODY.replace("return a + b", "return a - b", 1)
+    finding = {"file": "src/calc.py", "line": 8, "wrong": "fault", "effect": "harm"}
+    run = _run(
+        tmp_path,
+        [
+            _response(tool_calls=[_read("src/calc.py")], finish_reason="tool_calls"),
+            _response(tool_calls=[_submit("src/calc.py", broken)], finish_reason="tool_calls"),
+            _response(content="Done"),
+            _response(tool_calls=[_read("src/calc.py")], finish_reason="tool_calls"),
+            _response(tool_calls=[_submit("src/calc.py", FULL_BODY)], finish_reason="tool_calls"),
+            _response(content="Done"),
+            _response(content="The finding is not true; nothing needs changing."),
+            _response(content="The finding is not true; nothing needs changing."),
+        ],
+        [_review_answer(findings=[finding]), _review_answer(findings=[finding])],
+    )
+    assert run.tree.outcome == "resolved"
+    assert run.tree.attempts_used == 3
+    assert run.gate_count >= 3
+    assert len(run.review_calls) == 2
+    assert "Part 2" in run.review_calls[0]["messages"][0]["content"]
+    assert "Part 2" not in run.review_calls[1]["messages"][0]["content"]

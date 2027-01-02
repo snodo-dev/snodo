@@ -36,7 +36,7 @@ from snodo.validators.plugin_tool_support import is_declared_tool
 from snodo.validators import reasoning_effort
 from snodo.validators.attempt_retry import LLM_JUDGE_TYPES, configure_validator_fallback, retry_once
 from snodo.validators.criteria_citation import _is_command_only_check, enrich_result_with_criteria, extract_cited_indices as extract_cited_indices
-from snodo.validators.ticket_rounds import review_cache_subject
+from snodo.validators.ticket_rounds import failed_test_result, review_cache_subject
 
 _configure_validator_fallback = configure_validator_fallback
 
@@ -1081,12 +1081,8 @@ def run_validators(
     broken_test = next((results_by_id[c.validator_id] for c in validators
         if c.validator_type == "quality"
         and getattr(results_by_id.get(c.validator_id), "error", False)), None)
-    failed_test = next((results_by_id[c.validator_id] for c in validators
-        if c.validator_type == "quality"
-        and (
-            getattr(results_by_id.get(c.validator_id), "error", False)
-            or getattr(results_by_id.get(c.validator_id), "severity", None) in ("warn", "blocker")
-        )), None)
+    failed_test = failed_test_result([results_by_id[c.validator_id] for c in validators
+        if c.validator_type == "quality" and c.validator_id in results_by_id])
 
     for v in deferred_after_tests:
         if (
@@ -1098,7 +1094,8 @@ def run_validators(
             if progress_sink is not None:
                 progress_sink(f"    {v.validator_id}: skipped ({message})")
             results_by_id[v.validator_id] = ValidatorResult(
-                validator_id=v.validator_id, severity="blocker", justification=message)
+                validator_id=v.validator_id, severity="pass", skipped=True,
+                justification="Not started: the quality gate failed.")
             continue
         if broken_test is not None:
             reason = " ".join(str(getattr(broken_test, "justification", "") or "").split())[:200]

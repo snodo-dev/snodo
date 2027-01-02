@@ -809,3 +809,5 @@ See [templates for product, design, docs, and research](non-engineering-roles.md
 ## Joining a project
 
 When you clone a repository that tracks `.snodo/protocol.yml`, the project is already set up: run `snodo start` or `snodo run "your task description"`, and use `snodo init --project-id <id>` only to give the clone its own identity without changing the rules. Running `snodo init` without `--force` leaves the tracked protocol untouched, while `snodo init --force` replaces the rules.
+
+The review looks for faults in the first round in which it is asked, even if earlier rounds failed tests. In subsequent reviews it checks only for missing parts.

@@ -177,7 +177,8 @@ def test_failed_test_does_not_call_review_model():
         dispatch_fn=dispatch,
     )
 
-    assert results[1].severity == "blocker"
+    assert results[1].severity == "pass" and results[1].skipped
+    assert results[0].severity == "blocker"
     completion.assert_not_called()
 
 
@@ -311,3 +312,76 @@ def test_no_change_skips_fault_review(tmp_path):
 def test_registered_beside_acceptance():
     assert _default_registry.lookup("review") is ReviewValidator
     assert _default_registry.lookup("acceptance") is not ReviewValidator
+
+
+def test_first_asked_after_failed_tests_and_only_once(tmp_path):
+    finding = {"file": "a.py", "wrong": "bad", "effect": "harm"}
+    completion = MagicMock(return_value=_response(_answer(findings=[finding])))
+    context = _context(completion, tmp_path, depth=1, root_spec="ROOT TICKET")
+    context.task.prior_failures = [{"attempt": 1, "validator_id": "quality", "severity": "blocker"}]
+    validator = ReviewValidator(_validator())
+    assert validator.evaluate(context).severity == "blocker"
+    assert "Part 2" in completion.call_args.kwargs["messages"][0]["content"]
+    context.task.depth = 2
+    context.task.prior_failures.append({"attempt": 2, "validator_id": "review", "severity": "blocker"})
+    assert validator.evaluate(context).severity == "pass"
+    assert "Part 2" not in completion.call_args.kwargs["messages"][0]["content"]
+
+
+def test_provider_failure_counts_as_asked(tmp_path):
+    completion = MagicMock(return_value=_response(_answer(findings=[{"wrong": "bad"}])))
+    context = _context(completion, tmp_path, depth=1, root_spec="ROOT TICKET")
+    context.task.prior_failures = [{"attempt": 1, "validator_id": "review", "severity": "blocker"}]
+    context.protocol = SimpleNamespace(get_validator=lambda vid: _validator() if vid == "review" else None)
+    assert ReviewValidator(_validator()).evaluate(context).severity == "pass"
+    assert "Part 2" not in completion.call_args.kwargs["messages"][0]["content"]
+
+
+def test_test_warning_allows_review(tmp_path):
+    completion = MagicMock(return_value=_response(_answer()))
+    context = _context(completion, tmp_path)
+    context.execution_evidence = [ValidatorResult(validator_id="quality", severity="warn", justification="no tests found")]
+    result = ReviewValidator(_validator()).evaluate(context)
+    assert result.severity == "pass" and not result.skipped
+    completion.assert_called_once()
+
+
+def test_failed_tests_in_every_round_never_yield_review_pass(tmp_path):
+    completion = MagicMock()
+    validator = ReviewValidator(_validator())
+    for depth in range(3):
+        context = _context(completion, tmp_path, depth=depth, root_spec="ROOT TICKET")
+        context.execution_evidence = [ValidatorResult(validator_id="quality", severity="blocker", justification="tests failed")]
+        result = validator.evaluate(context)
+        assert result.skipped and result.severity == "pass"
+        assert context.execution_evidence[0].severity == "blocker"
+    completion.assert_not_called()
+
+
+def test_runner_dispatches_review_after_warning(tmp_path):
+    quality = Validator(validator_id="quality", validator_type="quality", evaluation_phase="post_execute")
+    protocol = MagicMock()
+    protocol.get_mode.return_value = MagicMock(tools=[], transitions={}, validators=[])
+    completion = MagicMock(return_value=_response(_answer()))
+
+    def dispatch(validator, context, registry):
+        if validator.validator_type == "quality":
+            return ValidatorResult(validator_id="quality", severity="warn", justification="no tests found")
+        return dispatch_validator(validator, context, registry)
+
+    results, _ = run_validators(protocol=protocol, validators=[quality, _validator()],
+        task=Task(id="ticket", spec="ROOT TICKET"), phase="post_execute",
+        completion_fn=completion, validator_config=MagicMock(max_tokens=100, max_tool_turns=3),
+        workspace_mcp=MagicMock(project_root=str(tmp_path)), dispatch_fn=dispatch)
+    assert results[0].severity == "warn"
+    assert results[1].severity == "pass" and not results[1].skipped
+    completion.assert_called_once()
+
+
+def test_cache_subject_tracks_question_after_skipped_round(tmp_path):
+    from snodo.validators.ticket_rounds import review_cache_subject
+    context = _context(None, tmp_path, depth=1, root_spec="ROOT TICKET")
+    context.task.prior_failures = [{"attempt": 1, "validator_id": "quality", "severity": "blocker"}]
+    first = review_cache_subject(context, "tree")
+    context.task.prior_failures = [{"attempt": 1, "validator_id": "review", "severity": "blocker"}]
+    assert first != review_cache_subject(context, "tree")
