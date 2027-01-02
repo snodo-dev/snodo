@@ -117,6 +117,7 @@ import snodo.validators.llm_validator  # noqa: E402, F401
 import snodo.validators.quality  # noqa: E402, F401
 import snodo.validators.protocol_adherence  # noqa: E402, F401
 import snodo.validators.acceptance  # noqa: E402, F401
+import snodo.validators.review_check  # noqa: E402, F401
 
 _default_registry.discover_plugins()
 

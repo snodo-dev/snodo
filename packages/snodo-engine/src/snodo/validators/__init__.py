@@ -13,6 +13,7 @@ __all__ = [
     "LLMValidator",
     "ProtocolAdherenceValidator",
     "QualityValidator",
+    "ReviewValidator",
     "ValidatorBase",
     "ValidatorContext",
 ]
@@ -33,6 +34,7 @@ def __getattr__(name: str):
             "LLMValidator": "llm_validator",
             "ProtocolAdherenceValidator": "protocol_adherence",
             "QualityValidator": "quality",
+            "ReviewValidator": "review_check",
         }[name]
         module = import_module(f"snodo.validators.{module_name}")
     else:

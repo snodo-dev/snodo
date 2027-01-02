@@ -36,6 +36,7 @@ from snodo.validators.plugin_tool_support import is_declared_tool
 from snodo.validators import reasoning_effort
 from snodo.validators.attempt_retry import LLM_JUDGE_TYPES, configure_validator_fallback, retry_once
 from snodo.validators.criteria_citation import _is_command_only_check, enrich_result_with_criteria, extract_cited_indices as extract_cited_indices
+from snodo.validators.ticket_rounds import review_cache_subject
 
 _configure_validator_fallback = configure_validator_fallback
 
@@ -171,9 +172,11 @@ def _verdict_subject_kind(
     tree-only keying when they do not read the spec (for example, the quality
     gate).  Pre-execute spec-only judges remain keyed on the spec.
     """
-    always_register = {"quality", "protocol"}
+    always_register = {"quality", "protocol", "review"}
     cls = reg.lookup(v.validator_type) if (v.criteria or v.validator_type in always_register) else None
     declared = getattr(cls, "cache_subject", None) if cls is not None else None
+    if declared == "ticket+tree+round":
+        return declared
 
     if _uses_replayable_workspace_reads(v, context):
         return "spec+read_set"
@@ -184,7 +187,10 @@ def _verdict_subject_kind(
             return "tree"
         return "spec+tree"
 
-    kind = "spec" if declared == "tree" and v.validator_type == "acceptance" else declared
+    kind = (
+        "spec" if declared == "tree" and getattr(cls, "cache_reads_spec", False)
+        else declared
+    )
     if kind is None and cls is None and context.completion_fn is not None and v.criteria:
         # The fallback single-completion LLM path reads the task spec.
         kind = "spec"
@@ -199,7 +205,7 @@ def _verdict_subject_kind(
 
 
 #: Subject kinds whose judge reads the repository, so their subject digests it.
-_TREE_READING_KINDS = ("tree", "spec+tree")
+_TREE_READING_KINDS = ("tree", "spec+tree", "ticket+tree+round")
 
 
 def _verdict_subject(
@@ -213,6 +219,9 @@ def _verdict_subject(
     direct dispatch calls that bypass the runner.
     """
     kind = _verdict_subject_kind(v, context, reg)
+    if kind == "ticket+tree+round":
+        subject = review_cache_subject(context, _tree_subject_for(context))
+        return subject, subject is not None
     if kind == "tree":
         subject = _tree_subject_for(context)
         return subject, subject is not None
@@ -328,7 +337,7 @@ def _evaluate_validator(v: Validator, context: ValidatorContext, reg: Any) -> Va
 
 def _evaluate_validator_once(v: Validator, context: ValidatorContext, reg: Any) -> ValidatorResult:
     """Evaluate *v* with no cache in the way (the judge itself)."""
-    always_register = {"quality", "protocol"}
+    always_register = {"quality", "protocol", "review"}
     cls = reg.lookup(v.validator_type) if (
         v.criteria or v.validator_type in always_register
     ) else None
@@ -875,15 +884,16 @@ def run_validators(
         result = dispatch_fn(v, ctx, reg)
         return _without_model(result) if command_only else _with_model(result, model)
 
-    # Acceptance must be able to cite independent execution evidence. Run it
-    # after the other post-execute validators have produced their results.
-    deferred_acceptance = [
+    # Checks that cite independent execution evidence run after the other
+    # post-execute validators have produced their results.
+    deferred_after_tests = [
         v for v in validators
-        if phase == "post_execute" and v.validator_type == "acceptance"
+        if phase == "post_execute"
+        and getattr(reg.lookup(v.validator_type), "waits_for_tests", False)
         and v.validator_id not in results_by_id
         and any(candidate.validator_type == "quality" for candidate in validators)
     ]
-    active_validators = [v for v in validators if v not in deferred_acceptance]
+    active_validators = [v for v in validators if v not in deferred_after_tests]
 
     with ThreadPoolExecutor(max_workers=max(1, min(len(active_validators), 4))) as executor:
         futures = {}
@@ -1071,8 +1081,25 @@ def run_validators(
     broken_test = next((results_by_id[c.validator_id] for c in validators
         if c.validator_type == "quality"
         and getattr(results_by_id.get(c.validator_id), "error", False)), None)
+    failed_test = next((results_by_id[c.validator_id] for c in validators
+        if c.validator_type == "quality"
+        and (
+            getattr(results_by_id.get(c.validator_id), "error", False)
+            or getattr(results_by_id.get(c.validator_id), "severity", None) in ("warn", "blocker")
+        )), None)
 
-    for v in deferred_acceptance:
+    for v in deferred_after_tests:
+        if (
+            getattr(reg.lookup(v.validator_type), "skip_on_failed_tests", False)
+            and failed_test is not None
+        ):
+            reason = " ".join(str(getattr(failed_test, "justification", "") or "").split())[:200]
+            message = f"Post-test check not started: test command failed ({failed_test.validator_id}: {reason})"
+            if progress_sink is not None:
+                progress_sink(f"    {v.validator_id}: skipped ({message})")
+            results_by_id[v.validator_id] = ValidatorResult(
+                validator_id=v.validator_id, severity="blocker", justification=message)
+            continue
         if broken_test is not None:
             reason = " ".join(str(getattr(broken_test, "justification", "") or "").split())[:200]
             message = f"Acceptance check not started: test command ended with an operational error ({broken_test.validator_id}: {reason})"

@@ -29,14 +29,11 @@ import re
 from typing import Set
 
 from snodo.compiler.models import Validator
-from snodo.validators.change import (
-    ChangeContext,
-    ensure_change_context,
-    render_change_block,
-)
+from snodo.validators.change import ensure_change_context, render_change_block
 from snodo.validators.context import ValidatorContext
 from snodo.validators.llm_validator import LLMValidator
 from snodo.validators.registry import _default_registry
+from snodo.validators.ticket_rounds import _is_repair_round, _repair_round_view
 
 _MD_ACCEPTANCE_HEADER = re.compile(
     r"^(#{1,6})\s*(?:\*{0,2}|_{0,2})\s*(?:acceptance(?:\s+criteria|\s+criterion)?|done\s+when|done):?\s*(?:\*{0,2}|_{0,2}):?\s*$",
@@ -132,123 +129,6 @@ def extract_acceptance_section(spec: str) -> str:
     return section if section else spec
 
 
-def _is_repair_round(context: object) -> bool:
-    """True when this task is a repair round in a recovery chain."""
-    task = getattr(context, "task", None)
-    if task is None:
-        return False
-    try:
-        depth = int(getattr(task, "depth", 0) or 0)
-    except (TypeError, ValueError):
-        depth = 0
-    return depth > 0 or bool(getattr(task, "prior_failures", None))
-
-
-def _artifact_files(artifacts: list) -> list:
-    """File paths from the engine artifact list, without bookkeeping markers."""
-    files = []
-    for artifact in artifacts:
-        if not isinstance(artifact, str):
-            continue
-        if artifact == "git_commit" or artifact.startswith("git_error:"):
-            continue
-        if artifact.startswith("code_generated_for_"):
-            continue
-        if artifact.strip():
-            files.append(artifact)
-    return sorted(set(files))
-
-
-def _changed_files(git_mcp: object, ref1: str | None, ref2: str) -> list:
-    if git_mcp is None or not ref1:
-        return []
-    try:
-        paths = git_mcp.changed_paths_between_refs(ref1, ref2)
-    except Exception:  # noqa: BLE001 — a failed path read is reported as absence
-        return []
-    if not isinstance(paths, (list, tuple, set)):
-        return []
-    return sorted({
-        str(path) for path in paths
-        if isinstance(path, str) and path.strip()
-    })
-
-
-def _ticket_fork_point(context: object, head: str = "HEAD") -> str | None:
-    """Return the commit where the ticket's work began.
-
-    In a repair round ``base_ref`` is the commit where this round started, not
-    where the ticket started.  The merge-base with the live base branch is the
-    ticket's fork point, so a diff from it includes every round's work and
-    excludes new commits made on the base branch while the ticket ran.
-    """
-    git_mcp = getattr(context, "git_mcp", None)
-    base_ref = getattr(context, "base_ref", None)
-    if git_mcp is None:
-        return base_ref
-    candidates = []
-    try:
-        from snodo.tools.git import resolve_base_branch
-
-        project_root = getattr(git_mcp, "project_root", None)
-        if project_root:
-            candidates.append(resolve_base_branch(str(project_root)))
-    except Exception:  # noqa: BLE001,S110 — fall back to the captured round base
-        pass
-    if base_ref:
-        candidates.append(base_ref)
-
-    repo = getattr(git_mcp, "repo", None)
-    if repo is not None:
-        for ref in candidates:
-            try:
-                base_commit = repo.commit(ref)
-                head_commit = repo.commit(head)
-                bases = repo.merge_base(base_commit, head_commit)
-                sha = getattr(bases[0], "hexsha", None) if bases else None
-                if isinstance(sha, str) and sha:
-                    return sha
-            except Exception:  # noqa: BLE001 — try the next candidate
-                if ref == base_ref:
-                    return base_ref
-                continue
-    return base_ref
-
-
-def _change_for_range(git_mcp: object, fork_point: str) -> ChangeContext:
-    label = f"{fork_point}..HEAD"
-    try:
-        diff = git_mcp.diff_between_refs(fork_point, "HEAD")
-    except Exception:  # noqa: BLE001 — an unreadable range is reported, not fatal
-        return ChangeContext(
-            label=label,
-            diff=f"(unable to read diff {label})",
-            readable=False,
-        )
-    return ChangeContext(label=label, diff=str(diff), readable=True)
-
-
-def _repair_round_view(context: object, artifacts: list) -> tuple:
-    """The whole ticket's files, this round's files, and the whole change."""
-    files = _artifact_files(artifacts)
-    git_mcp = getattr(context, "git_mcp", None)
-    base_ref = getattr(context, "base_ref", None)
-    fork_point = _ticket_fork_point(context)
-
-    ticket_files = _changed_files(git_mcp, fork_point, "HEAD") if fork_point else []
-    if not ticket_files:
-        ticket_files = files
-    round_files = _changed_files(git_mcp, base_ref, "HEAD") if base_ref else []
-    if not round_files:
-        round_files = files
-
-    if git_mcp is not None and fork_point:
-        change = _change_for_range(git_mcp, fork_point)
-    else:
-        change = ensure_change_context(context)
-    return ticket_files, round_files, change
-
-
 class AcceptanceValidator(LLMValidator):
     """Post-execute validator that judges artifacts against acceptance criteria.
 
@@ -259,6 +139,8 @@ class AcceptanceValidator(LLMValidator):
     #: that reads the spec is keyed on spec plus tree: an unchanged spec and
     #: tree reuse the verdict, while a changed spec or tree is judged again.
     cache_subject = "tree"
+    waits_for_tests = True
+    cache_reads_spec = True
 
     def __init__(
         self,

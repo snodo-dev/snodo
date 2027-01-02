@@ -5,7 +5,7 @@ import time
 from typing import Any, Callable
 
 ATTEMPTS = 2
-LLM_JUDGE_TYPES = {"architecture", "security", "conventions", "performance", "testing", "planning"}
+LLM_JUDGE_TYPES = {"architecture", "security", "conventions", "performance", "testing", "planning", "review"}
 WAIT_SECONDS = 2.0
 sleep: Callable[[float], None] = time.sleep
 
