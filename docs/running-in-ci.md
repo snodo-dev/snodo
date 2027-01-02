@@ -129,7 +129,10 @@ outside `$CI_PROJECT_DIR`, with the same fields and guarantees described
 above.
 
 `docker/Dockerfile` defines the Snodo image; it installs `snodo` and uses
-`snodo` as its entrypoint. Build and publish that image for your runner, then
+`snodo` as its entrypoint. Build it from the repository root with
+`docker build -f docker/Dockerfile -t snodo .`, and run it against a mounted Git
+repository with `docker run --rm -v "$PWD:/workspace" -w /workspace snodo ready`.
+It holds no credentials; pass them in when you run it. Build and publish that image for your runner, then
 make the GitLab provider plugin available in the same Python environment as
 Snodo (`snodo-provider-gitlab`). For a derived image, install Snodo and then run
 `snodo plugin install gitlab` in the image build so the plugin is added to

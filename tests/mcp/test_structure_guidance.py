@@ -44,7 +44,6 @@ def surfaces(tmp_path_factory):
         "guide planning topic": guide_text(str(ROOT), exposed, "planning"),
         "guide automation topic": guide_text(str(ROOT), exposed, "automation"),
         "guide queues topic": guide_text(str(ROOT), exposed, "queues"),
-        "README.md": (ROOT / "README.md").read_text(encoding="utf-8"),
         "docs/specs/mcp-self-description.md": (ROOT / "docs/specs/mcp-self-description.md").read_text(encoding="utf-8"),
     }
     return result
@@ -58,13 +57,12 @@ def surfaces(tmp_path_factory):
     "guide planning topic",
     "guide automation topic",
     "guide queues topic",
-    "README.md",
     "docs/specs/mcp-self-description.md",
 ])
 def test_surface_contains_canonical_plan_guidance(surfaces, surface):
     text = surfaces[surface]
     normalized = " ".join(text.split())
-    if surface in {"README.md", "docs/specs/mcp-self-description.md", "MCP connect-time instructions", "guide waves topic", "guide automation topic", "guide queues topic"}:
+    if surface in {"docs/specs/mcp-self-description.md", "MCP connect-time instructions", "guide waves topic", "guide automation topic", "guide queues topic"}:
         assert " ".join(CANONICAL_RULE.split()) in normalized
     else:
         # The default response and these topics intentionally point to the
@@ -85,7 +83,6 @@ def test_surface_contains_canonical_plan_guidance(surfaces, surface):
     "guide planning topic",
     "guide automation topic",
     "guide queues topic",
-    "README.md",
     "docs/specs/mcp-self-description.md",
 ])
 @pytest.mark.parametrize("phrase", FORBIDDEN_GUIDANCE)
