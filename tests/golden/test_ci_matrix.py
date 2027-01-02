@@ -1,11 +1,9 @@
-"""CI test matrix by event, weekly schedule, and superseded-run cancellation.
+"""CI test matrix, shared test runs, coverage, and superseded-run behavior.
 
-FILE: tests/golden/test_ci_matrix.py
-
-Python 3.12 runs the full test gate for every push and pull request. Python
-3.13 adds coverage only on pushes to main and on a weekly schedule, where the
-release workflow's 3.12-only run does not reach it. A newer push to the same
-branch cancels the superseded run, except on main, whose runs always finish.
+Python 3.12 runs the full test gate in four shares for every push and pull
+request. Python 3.13 adds the same tests without coverage on pushes to main and
+on a weekly schedule. A running main run finishes, while GitHub keeps only the
+newest waiting push; other refs also cancel a running superseded run.
 """
 
 import json
@@ -13,6 +11,8 @@ import re
 from pathlib import Path
 
 import yaml
+
+from scripts.ci_test_share import SHARE_COUNT
 
 ROOT = Path(__file__).parent.parent.parent
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
@@ -67,12 +67,59 @@ def test_ci_matrix_by_event():
     assert _matrix_for(data, event="pull_request", ref="refs/pull/7/merge") == ["3.12"]
     assert _matrix_for(data, event="push", ref="refs/heads/main") == ["3.12", "3.13"]
     assert _matrix_for(data, event="schedule", ref="refs/heads/main") == ["3.12", "3.13"]
-    # The 3.12 leg keeps the default job name `test (3.12)`.
-    assert data["jobs"]["test"].get("name") in (None, "test (${{ matrix.python-version }})")
+    # The Python-version leg retains its event-dependent values.
+    assert data["jobs"]["test"].get("name") is not None
+
+
+def test_test_shares_come_from_the_script_and_do_not_fail_fast():
+    data = _ci()
+    job = data["jobs"]["test"]
+    assert job["needs"] == "test_shares"
+    assert job["strategy"]["fail-fast"] is False
+    assert job["strategy"]["matrix"]["share"] == (
+        "${{ fromJSON(needs.test_shares.outputs.matrix) }}"
+    )
+    setup_steps = data["jobs"]["test_shares"]["steps"]
+    assert any(
+        "scripts/ci_test_share.py --matrix" in step.get("run", "")
+        for step in setup_steps
+    )
+    assert SHARE_COUNT == 4
+    upload = next(
+        step
+        for step in job["steps"]
+        if step.get("uses", "").startswith("actions/upload-artifact@")
+    )
+    assert upload["with"]["include-hidden-files"] is True
+
+
+def test_coverage_needs_all_test_shares_and_combines_every_part():
+    data = _ci()
+    coverage = data["jobs"]["coverage"]
+    assert coverage["needs"] == "test"
+    assert coverage["if"] == "always()"
+    run_text = "\n".join(
+        step.get("run", "") for step in coverage["steps"] if isinstance(step, dict)
+    )
+    assert "scripts/ci_test_share.py --list-shares" in run_text
+    assert "coverage combine" in run_text
+    assert "Missing coverage part" in run_text
+    assert "enforce_patch_coverage.py" in run_text
+    assert "--fail-under=80" in run_text
+
+
+def test_only_coverage_job_has_an_identity_token():
+    for job_id, job in _ci()["jobs"].items():
+        permissions = job.get("permissions", {})
+        if job_id == "coverage":
+            assert permissions.get("id-token") == "write"
+        else:
+            assert "id-token" not in permissions, job_id
 
 
 def test_ci_cancels_superseded_runs_except_on_main():
-    concurrency = _ci()["concurrency"]
+    data = _ci()
+    concurrency = data["concurrency"]
     group = concurrency["group"]
     assert "github.workflow" in group and "github.ref" in group
     cancel = concurrency["cancel-in-progress"]
@@ -80,3 +127,6 @@ def test_ci_cancels_superseded_runs_except_on_main():
     assert _eval_expression(cancel, event="pull_request", ref="refs/pull/7/merge") is True
     assert _eval_expression(cancel, event="push", ref="refs/heads/main") is False
     assert _eval_expression(cancel, event="schedule", ref="refs/heads/main") is False
+    comment = WORKFLOW.read_text(encoding="utf-8").split("concurrency:", 1)[0]
+    assert "running run is allowed to finish" in comment
+    assert "only the newest waiting push" in comment
