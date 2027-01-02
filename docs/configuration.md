@@ -694,6 +694,36 @@ reasoning; the other levels request intermediate effort.
 | `llm.wave.max_age_days` | `14` | Hard expiry age for a wave; minimum 1. |
 | `llm.wave.max_idle_days` | `5` | Idle timeout before a wave closes; minimum 1. |
 
+### Coder model fallbacks
+
+`llm.coder.fallback` lists alternatives in order after the selected coder. For
+example, this configuration starts with one coder and offers two alternatives:
+
+```yaml
+llm:
+  coder:
+    model: provider-a/model-one
+    fallback:
+      - provider-b/model-two
+      - provider-c/model-three
+```
+
+When the provider cannot work, for example because it is unavailable or its
+allowance is exhausted, the next untried coder takes over the same dispatch and
+may find unfinished changes. What a coder wrote does not cause a switch; nor do
+coder timeouts, exhausted tool turns, or parsing failures. A model fixed with
+`--model` or the current mode's `coder_config.model` is not replaced by this
+fallback. If every model tried fails because its provider cannot work, the
+error names the models tried.
+
+When an exhausted allowance causes a takeover, Snodo remembers that model as
+resting across tasks, on this machine, until the provider's stated reset time
+(with a timezone), or for one hour if none is recognized. Selection leaves it
+out when an alternative is available; if none is available, the configured
+default can still be used. A successful call clears its rest. This rest is
+best-effort, and does not prevent a fixed model or an in-progress fallback from
+being used.
+
 ### Validator model fallbacks
 
 `llm.validator.fallback` is an ordered list tried after the configured model.

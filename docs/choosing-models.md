@@ -302,6 +302,8 @@ The coder model precedence is `--model`, the mode's `coder_config.model`, Jev
 selection, `llm.coder.model`, then the default model. When Jev cannot decide,
 Snodo uses `llm.coder.model` or the default model and prints a yellow warning.
 
+Jev is not given resting coder models as candidates. If no candidate is available, Snodo uses the configured default instead.
+
 Coder and recon candidates accept notes just like validator candidates. Jev
 receives the note as the candidate description when one is set; otherwise it
 receives the model's models.dev description line.

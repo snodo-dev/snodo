@@ -258,6 +258,7 @@ records:
   source: docs/decisions/063-validator-fallback-on-operational-failure.md
   rules:
   - The next model in a list is tried only after an operational failure without a verdict. A verdict of any severity is final.
+  - A coder fallback takes over only when the provider cannot work, never because of what the coder wrote; a model fixed by `--model` or the mode is not replaced by fallback.
 - adr: '064'
   source: docs/decisions/064-intake-proposes-decision-records-from-code.md
   rules:

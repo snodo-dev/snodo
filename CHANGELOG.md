@@ -11,6 +11,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- An unavailable coder can hand the same work to an ordered fallback, and coders with exhausted allowances can rest across tasks; the configuration and decision now describe these rules. Fixes #2757, #2758, #2759, #2760, #2761, #2762, #2763, #2764, #2765.
+
 - Decision rule drafts can use a chosen model, prepare suggestions while earlier ones are reviewed, and retry truncated or unusable answers once. Fixes #2743, #2744, #2753.
 - `snodo adr link` can use an existing decision check that refers to the decisions folder, and asks which check to use when there is a choice. Fixes #2742, #2744.
 

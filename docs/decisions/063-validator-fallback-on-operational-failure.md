@@ -28,6 +28,15 @@ model is exhausted without a verdict, validation returns the existing
 `validator_error` outcome; this decision introduces no new state, status,
 severity, or halt type.
 
+## Amendment — 2027-01-01
+
+The coder can also have an ordered fallback list. Another coder takes over the
+same dispatch only when the provider cannot work, not because of what the coder
+wrote. A model fixed by `--model` or the mode's `coder_config.model` is not
+replaced this way. When an exhausted allowance causes a takeover, the coder
+rests for later model selection until the provider's stated reset time, or for
+one hour if no reset time is stated.
+
 ## Consequences
 
 Operators can configure ordered alternatives for operational resilience without
@@ -45,3 +54,4 @@ existing validator-error case, not permission to ask another model.
 ## Rules
 
 - The next model in a list is tried only after an operational failure without a verdict. A verdict of any severity is final.
+- A coder fallback takes over only when the provider cannot work, never because of what the coder wrote; a model fixed by `--model` or the mode is not replaced by fallback.
