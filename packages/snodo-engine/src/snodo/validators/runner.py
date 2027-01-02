@@ -686,6 +686,9 @@ def run_validators(
                     _collect_job_usage(Path(evidence_root)), candidates, evidence_hours, time.time(),
                 )
                 evidence_history = histories[None]
+            except Exception as exc:  # noqa: BLE001 — evidence must never halt selection
+                logger.debug("Validator model evidence unavailable: %s", exc)
+            try:
                 reader = getattr(audit_log, "iter_history", None)
                 if audit_log is not None and callable(reader):
                     evidence_events = list(reader())
@@ -695,9 +698,8 @@ def run_validators(
                         Path(evidence_root) / ".snodo" / "audit.log",
                     ))
             except Exception as exc:  # noqa: BLE001 — evidence must never halt selection
-                logger.debug("Validator model evidence unavailable: %s", exc)
-                evidence_history = None
-                evidence_events = None
+                logger.debug("Validator outcome evidence unavailable: %s", exc)
+                evidence_events = []
 
         def descriptions_for(validator_id: str) -> Dict[str, Any]:
             if (evidence_hours <= 0 or evidence_history is None

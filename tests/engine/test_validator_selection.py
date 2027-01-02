@@ -448,7 +448,7 @@ def test_unreadable_history_leaves_descriptions_and_selection_runs(
     }
 
 
-def test_unreadable_audit_leaves_descriptions_and_selection_runs(
+def test_unreadable_audit_preserves_call_evidence_and_selection_runs(
     monkeypatch, tmp_path,
 ):
     from snodo.infrastructure.model_history import RecentModelStats
@@ -472,9 +472,9 @@ def test_unreadable_audit_leaves_descriptions_and_selection_runs(
         audit_log=BrokenAudit(),
     )
     assert seen["a"] == {
-        DEFAULT: "configured note",
-        "candidate/a": "catalog candidate/a",
-        "candidate/b": "catalog candidate/b",
+        DEFAULT: "No calls in the last 3h (all checks). configured note",
+        "candidate/a": "No calls in the last 3h (all checks). catalog candidate/a",
+        "candidate/b": "No calls in the last 3h (all checks). catalog candidate/b",
     }
 
 
