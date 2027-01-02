@@ -494,6 +494,7 @@ class GraphBuilder(GovernanceNodeMixin, ValidationNodeMixin, ExecutorMixin, Serd
         verbose: bool = False,
         verdict_cache: Any = None,
         wave_results: Optional[dict] = None,
+        coder_model_source: str = "default",
     ):
         """Initialize graph builder with real MCP services.
 
@@ -520,6 +521,7 @@ class GraphBuilder(GovernanceNodeMixin, ValidationNodeMixin, ExecutorMixin, Serd
         )
 
         self.protocol = protocol
+        self.coder_model_source = coder_model_source
         self.workspace_mcp = workspace_mcp
         self.git_mcp = git_mcp
         self.shell_mcp = shell_mcp
@@ -1281,6 +1283,7 @@ def build_protocol_graph(
     token_issuer: Optional[TokenIssuer] = None,
     verdict_cache: Any = None,
     wave_results: Optional[dict] = None,
+    coder_model_source: str = "default",
     **custom_functions
 ) -> StateGraph:
     """Convenience function to build graph with MCP integration.
@@ -1421,6 +1424,7 @@ def build_protocol_graph(
         token_issuer=token_issuer,
         verdict_cache=verdict_cache,
         wave_results=wave_results,
+        coder_model_source=coder_model_source,
         **custom_functions
     )
     return builder.build_graph()

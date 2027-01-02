@@ -121,6 +121,7 @@ class RunArgs:
     description: Optional[str] = None
     protocol: str = ".snodo/protocol.yml"
     model: Optional[str] = None
+    model_source: Optional[str] = None
     coder: Optional[str] = None
     mode: Optional[str] = None
     module: Optional[str] = None
@@ -875,6 +876,13 @@ def _execute_task(args, protocol: Protocol, task: Task, model: str) -> int:
         job_dir = mgr.jobs_dir / job_id
         if job_dir.is_dir():
             stored = mgr._load_task(job_dir)
+            # Legacy jobs lack provenance; benchmark jobs always keep their model.
+            source = "cli" if stored.get("benchmark") else stored.get("model_source", "default")
+            import dataclasses
+            if dataclasses.is_dataclass(args):
+                args = dataclasses.replace(args, model_source=source)
+            else:
+                args.model_source = source
             stored_task_id = stored.get("task_id") or stored.get("retry_task_id")
             if stored_task_id and stored_task_id != task.id:
                 task = Task(
@@ -1323,6 +1331,7 @@ def _build_graph(args, protocol: Protocol, project_root: str, model: str,
             project_root=project_root,
             use_mock_coder=use_mock,
             model=model,
+            coder_model_source=(getattr(args, "model_source", None) or ("cli" if getattr(args, "model", None) is not None else "default")),
             coder_name=getattr(args, "coder", None),
             checkpointer=checkpointer,
             audit_log=audit_log,

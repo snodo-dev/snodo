@@ -18,7 +18,7 @@ def _submit_background_job(args) -> int:
     from snodo.infrastructure.state import read_state
     from snodo.coders import resolve_coder_name
     from snodo.cli.commands import load_protocol
-    from snodo.coder_model_selection import resolve_coder_model
+    from snodo.coder_model_selection import resolve_coder_model_with_source
 
     if getattr(args, "plan", None):
         print("Error: --plan and --background cannot be used together", file=sys.stderr)
@@ -41,7 +41,7 @@ def _submit_background_job(args) -> int:
     mode = getattr(args, "mode", None) or state.current_mode or "producer"
 
     protocol_obj = load_protocol(protocol_path)
-    model = resolve_coder_model(args.model, protocol_obj, mgr, mode=mode)
+    model, model_source = resolve_coder_model_with_source(args.model, protocol_obj, mgr, mode=mode)
 
     with provider_env(model) as mgr:
         mode_coder = None
@@ -59,6 +59,7 @@ def _submit_background_job(args) -> int:
             "description": args.description,
             "protocol": args.protocol,
             "model": model,
+            "model_source": model_source,
             "coder": coder,
             "mode": mode,
             "mock": getattr(args, "mock", False),

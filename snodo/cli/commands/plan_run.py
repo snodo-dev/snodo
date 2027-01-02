@@ -569,8 +569,11 @@ def _execute_wave_task(planner, args, protocol, model, wave_id, task_id, model_s
             from snodo.cli.commands.plan_retry import retry_args_with_replaced_spec
             failure = _resolve_failure_context(_session_for_task(args, planner, protocol, task_id), task_id)
             retry_args = retry_args_with_replaced_spec(retry_args, planner, args.plan, task_id, failure)
-            if task_model_source == "jev":
-                retry_args = dataclasses.replace(retry_args, model=task_model) if dataclasses.is_dataclass(retry_args) else (setattr(retry_args, "model", task_model) or retry_args)
+            if dataclasses.is_dataclass(retry_args):
+                retry_args = dataclasses.replace(retry_args, model=task_model, model_source=task_model_source)
+            else:
+                retry_args.model = task_model
+                retry_args.model_source = task_model_source
             planner.update_status(args.plan, task_id, "in_progress")
             result = _retry_task(retry_args, task_id, project_root, session_manager)
             end_mono, end_wall = time.monotonic(), time.time()
@@ -605,6 +608,11 @@ def _execute_wave_task(planner, args, protocol, model, wave_id, task_id, model_s
     start_wall = time.time()
     from snodo.cli.commands.plan_retry import fresh_start_args_for_plan_task
     args = fresh_start_args_for_plan_task(args, planner, protocol, task_id)
+    import dataclasses
+    if dataclasses.is_dataclass(args):
+        args = dataclasses.replace(args, model_source=task_model_source)
+    else:
+        args.model_source = task_model_source
     result = _execute_task(args, protocol, task, task_model)
     end_mono = time.monotonic()
     end_wall = time.time()
@@ -832,6 +840,7 @@ def _execute_wave_tasks_concurrent(
             "description": spec,
             "protocol": args.protocol,
             "model": task_model,
+            "model_source": task_model_source,
             "coder": task_coder,
             "mode": mode,
             "mock": getattr(args, "mock", False),

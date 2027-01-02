@@ -80,14 +80,10 @@ def _provider_failure(error):
 
 
 def _model_pinned(builder, mode):
-    import sys
-
     mode_obj = builder.protocol.get_mode(mode)
     config = getattr(mode_obj, "coder_config", None) or {}
-    return bool(config.get("model")) or any(
-        arg in ("--model", "-m") or arg.startswith("--model=")
-        for arg in sys.argv[1:]
-    )
+    source = getattr(builder, "coder_model_source", "default")
+    return bool(config.get("model")) or source not in ("default", "jev")
 
 
 def execute_with_takeover(builder, loop_state):

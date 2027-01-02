@@ -696,7 +696,7 @@ reasoning; the other levels request intermediate effort.
 
 ### Coder model fallbacks
 
-`llm.coder.fallback` lists alternatives in order after the selected coder. For
+`llm.coder.fallback` lists alternatives in order after the selected coder; a model named by the operator or fixed by the active protocol mode stays fixed. Legacy jobs without recorded model provenance are treated as Snodo-chosen, because their original choice cannot be recovered. For
 example, this configuration starts with one coder and offers two alternatives:
 
 ```yaml

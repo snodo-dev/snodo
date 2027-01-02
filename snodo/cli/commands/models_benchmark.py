@@ -121,6 +121,7 @@ def models_benchmark_run_command(args) -> int:
             "description": description,
             "protocol": getattr(args, "protocol", None) or ".snodo/protocol.yml",
             "model": model,
+            "model_source": "cli",
             "cwd": str(root),
             "benchmark": True,
             "retain_worktree": True,

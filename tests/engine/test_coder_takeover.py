@@ -94,7 +94,7 @@ def test_other_failures_do_not_take_over(monkeypatch, tmp_path, error):
 def test_pinned_model_is_not_replaced(monkeypatch, tmp_path, pin):
     builder, state, calls, events, _ = setup(monkeypatch, tmp_path, {"first": exhausted()}, pinned="first" if pin == "mode" else None)
     if pin == "cli":
-        monkeypatch.setattr("sys.argv", ["snodo", "run", "--model", "first"])
+        builder.coder_model_source = "cli"
     with pytest.raises(LLMCallError):
         execute_with_takeover(builder, state)
     assert len(calls) == 1 and not events
