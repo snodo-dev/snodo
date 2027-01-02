@@ -3,11 +3,12 @@
     "1.1_a_list_of_coders_that_can_take_over": "completed",
     "1.2_a_used_up_allowance_is_recognised": "completed",
     "2.1_the_next_coder_continues_the_ticket": "completed",
-    "3.1_a_used_up_coder_rests_for_a_while": "completed"
+    "3.1_a_used_up_coder_rests_for_a_while": "completed",
+    "4.1_the_decision_and_the_docs": "completed"
   },
   "integration": {
     "branch": "plan/another-coder-takes-over/integration",
-    "base_sha": "53260d0aa6ed5338b874badfe6f80032214ec7f4",
+    "base_sha": "86c85248bafe214b0434cbccd8db902c4909329e",
     "base_branch": "main"
   }
 }
