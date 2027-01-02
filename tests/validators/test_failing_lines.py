@@ -267,3 +267,71 @@ def test_count_line_and_passing_fail_named_line_are_not_kept_as_failures():
 def test_short_output_is_returned_whole_without_colours():
     output = "\x1b[32m2 passed\x1b[0m"
     assert _validator()._output_tail(output, "") == "2 passed"
+
+
+@pytest.mark.parametrize(
+    ("names", "reason", "location", "summary"),
+    [
+        ([" FAIL  src/a.test.ts > first", " FAIL  src/b.test.ts > second"],
+         "AssertionError: expected 1 to be 2", " ❯ src/b.test.ts:12:4",
+         " Test Files  2 failed | 3 passed (5)"),
+        (["FAILED tests/test_a.py::test_first", "FAILED tests/test_b.py::test_second"],
+         "E   AssertionError: expected 1 to be 2", "tests/test_b.py:12: AssertionError",
+         "===== 2 failed, 3 passed in 1.00s ====="),
+        (["not ok 1 - first", "not ok 2 - second"],
+         "AssertionError: expected 1 to be 2", "    at tests/b.test.js:12:4",
+         "Tests  2 failed | 3 passed"),
+    ],
+    ids=["vitest", "pytest", "node-test"],
+)
+def test_names_and_diagnostics_precede_expected_errors(names, reason, location, summary):
+    noise = [f'{{"event":"container_failure","error":"Error: expected {i}"}}' for i in range(200)]
+    noise += [f"fetchTasks: error querying task_index: Error: D1 unavailable {i}" for i in range(200)]
+    output = "\n".join(noise + [names[0], names[1], reason, location, summary, names[0]])
+
+    tail = _validator()._output_tail(output, "")
+
+    assert tail.splitlines()[:2] == names
+    assert tail.count(names[0]) == 1
+    assert tail.index(reason) < tail.index(noise[0])
+    assert tail.index(location) < tail.index(noise[0])
+    assert tail.index(summary) < tail.index(noise[0])
+    assert len(tail) <= 1500
+
+
+def test_unknown_runner_preserves_legacy_error_priority():
+    errors = [f"error: expected log {i}" for i in range(200)]
+    tail = _validator()._output_tail("\n".join(errors + ["unrecognized result"]), "")
+    assert tail.startswith(errors[0])
+    assert len(tail) <= 1500
+
+
+def test_pytest_traceback_before_failure_summary_is_prioritized():
+    noise = [f"error: expected {i}" for i in range(200)]
+    output = "\n".join(noise + [
+        "________________________ test_first ________________________",
+        "E   AssertionError: actual != expected",
+        "tests/test_a.py:42: AssertionError",
+        "FAILED tests/test_a.py::test_first - AssertionError",
+        "===== 1 failed in 1.00s =====",
+    ])
+    tail = _validator()._output_tail(output, "")
+    assert tail.startswith("FAILED tests/test_a.py::test_first")
+    assert tail.index("E   AssertionError") < tail.index(noise[0])
+    assert tail.index("tests/test_a.py:42") < tail.index(noise[0])
+
+
+def test_overflow_keeps_related_reason_after_names_and_omission_count():
+    names = [f"FAILED tests/test_many.py::test_case_{i} - assert False" for i in range(40)]
+    reason = "E   AssertionError: expected 1"
+    output = "\n".join(names + [reason])
+
+    tail = _validator()._output_tail(output, "")
+
+    marker = re.search(r"(\d+) more failing tests? left out", tail)
+    assert marker
+    kept = [line for line in tail.splitlines() if line.startswith("FAILED ")]
+    assert kept == names[:len(kept)]
+    assert len(kept) + int(marker.group(1)) == len(names)
+    assert tail.index(reason) > marker.end()
+    assert len(tail) <= 1500

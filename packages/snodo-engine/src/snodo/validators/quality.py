@@ -55,7 +55,7 @@ _OUTPUT_FAILURE_PATTERNS = (
     # Ruff and similar linters report file:line:column: CODE message.
     re.compile(r"^.*:\d+:\d+:\s+[A-Z][A-Z0-9]+\b.*$"),
 )
-# Error lines get priority over test-name summaries when the tail is shortened.
+# Error lines are fallback diagnostics when the tail is shortened.
 # Kept separate from _OUTPUT_FAILURE_PATTERNS so baseline failure comparison
 # (which classifies failures by the patterns above) does not change.
 _OUTPUT_ERROR_PATTERNS = (
