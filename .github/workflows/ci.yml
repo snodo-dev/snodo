@@ -298,3 +298,6 @@ jobs:
         run: uvx "zizmor@1.30.0" --format=github .
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Lint workflows (actionlint)
+        if: always()
+        run: uvx --from "actionlint-py@1.7.12.25" actionlint -shellcheck=

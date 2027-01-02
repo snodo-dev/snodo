@@ -7,8 +7,9 @@ Guards the four security gates added to CI plus the publish-step change:
 - CodeQL (codeql.yml) runs on push to main and on pull requests.
 - OpenSSF Scorecard (scorecard.yml) publishes results so the badge endpoint
   works (publish_results: true).
-- ci.yml runs pip-audit (fails the build on a known CVE in current deps) and
-  zizmor (lints the workflow files themselves).
+- ci.yml runs pip-audit (fails the build on a known CVE in current deps),
+  zizmor (security-lints the workflow files) and actionlint (checks workflow
+  expressions and structure).
 - release.yml publishes via pypa/gh-action-pypi-publish with attestations: true
   (PEP 740 provenance) instead of `uv publish`.
 
@@ -17,6 +18,10 @@ comment — Scorecard checks this and it is the correct posture regardless.
 """
 
 from pathlib import Path
+
+import yaml
+
+from scripts.lint_workflows import actionlint_version, zizmor_version
 
 ROOT = Path(__file__).parent.parent.parent
 WORKFLOWS_DIR = ROOT / ".github" / "workflows"
@@ -63,6 +68,33 @@ def test_ci_runs_pip_audit_and_zizmor():
     assert "pip-audit" in text
     assert "requirements-audit.txt" in text
     assert "zizmor" in text
+
+
+def test_ci_runs_actionlint_next_to_zizmor_without_a_token():
+    text = _workflow("ci.yml")
+    data = yaml.safe_load(text)
+    security = data["jobs"]["security"]
+    steps = security["steps"]
+    zizmor = next(step for step in steps if step.get("name") == "Lint workflows (zizmor)")
+    actionlint = next(
+        step for step in steps if step.get("name") == "Lint workflows (actionlint)"
+    )
+    assert "zizmor@" in zizmor["run"]
+    assert "actionlint-py@" in actionlint["run"]
+    assert "-shellcheck=" in actionlint["run"]
+    assert "GH_TOKEN" not in actionlint.get("env", {})
+    assert "token" not in actionlint["run"].lower()
+    # The job inherits the workflow's read-only contents permission.
+    assert security.get("permissions", {"contents": "read"}) == {"contents": "read"}
+    assert text.index("- name: Lint workflows (zizmor)") < text.index(
+        "- name: Lint workflows (actionlint)"
+    )
+
+
+def test_ci_workflow_pins_match_the_lint_script_parser():
+    text = _workflow("ci.yml")
+    assert zizmor_version(text) is not None
+    assert actionlint_version(text) is not None
 
 
 def test_release_uses_read_only_default_permissions():
