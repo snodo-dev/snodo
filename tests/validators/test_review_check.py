@@ -385,3 +385,28 @@ def test_cache_subject_tracks_question_after_skipped_round(tmp_path):
     first = review_cache_subject(context, "tree")
     context.task.prior_failures = [{"attempt": 1, "validator_id": "review", "severity": "blocker"}]
     assert first != review_cache_subject(context, "tree")
+
+
+def test_review_asks_the_fallback_model_when_the_first_one_fails(tmp_path):
+    """Fallback entries are (model, completion) pairs and stay usable."""
+    asked = []
+
+    def broken(**_kwargs):
+        asked.append("first")
+        raise ConnectionError("connection refused")
+
+    def working(**_kwargs):
+        asked.append("second")
+        return _response(_answer(findings=[{"file": "a.py", "line": 1, "wrong": "w", "effect": "e"}]))
+
+    validator = _validator(tools=["read_file"])
+    instance = ReviewValidator(validator, broken, "first/model")
+    instance._alternatives = [("second/model", working)]
+    instance._sleep = lambda _seconds: None
+
+    result = instance.evaluate(_context(broken, tmp_path, tools=["read_file"]))
+
+    assert asked[-1] == "second"
+    assert not result.error
+    assert result.severity == "blocker"
+    assert "a.py:1" in result.justification
