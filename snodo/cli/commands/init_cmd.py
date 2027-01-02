@@ -654,11 +654,6 @@ def init_command(args) -> int:
     if not _confirm_consent(args):
         return 1
 
-    # Read the project checks before setup writes .gitignore (which may add the
-    # first commit); the output is shown after setup, before the next steps.
-    from snodo.start.project_checks import check_folder
-    project_checks = check_folder(Path.cwd())
-
     template = _configure_test_command(args, template, Path.cwd())
     template = _configure_delivery(args, template)
     template = _record_template_provenance(template, template_name)
@@ -811,7 +806,25 @@ def init_command(args) -> int:
         pass  # docker-py not installed — skip check silently
 
     print("\nSnodo initialized successfully!")
-    failed_checks = [check for check in project_checks if not check.ok]
+    # Setup can itself create the first commit, so inspect the final state.
+    from snodo.start.project_checks import ProjectCheck, _run_git, check_folder
+
+    failed_checks = [check for check in check_folder(Path.cwd()) if not check.ok]
+    status = _run_git(Path.cwd(), "status", "--porcelain", "--untracked-files=all")
+    if status is not None and status.returncode == 0 and status.stdout.strip():
+        # The first-commit check already supplies these instructions if HEAD
+        # is unborn. Otherwise, flag changes absent from the run's base.
+        if all(check.sentence != "This repository has no commits yet." for check in failed_checks):
+            paths = [line[3:] for line in status.stdout.splitlines()]
+            if ".snodo/protocol.yml" in paths and any(path != ".snodo/protocol.yml" for path in paths):
+                sentence = "Your files and the protocol have uncommitted changes."
+            else:
+                sentence = "Your project has uncommitted files."
+            failed_checks.append(ProjectCheck(
+                sentence,
+                False,
+                ("git add -A", 'git commit -m "Initial commit"'),
+            ))
     if failed_checks:
         print("\nBefore your first run:")
         for check in failed_checks:
