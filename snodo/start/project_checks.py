@@ -176,9 +176,17 @@ def _repository_check(folder: Path) -> ProjectCheck:
     )
 
 
+def has_commits(folder: str | Path) -> bool:
+    """Return whether the repository in *folder* has a commit at HEAD.
+
+    Reads only: a missing repository or an unborn branch answers False.
+    """
+    result = _run_git(Path(folder), "rev-parse", "--quiet", "--verify", "HEAD")
+    return result is not None and result.returncode == 0 and bool(result.stdout.strip())
+
+
 def _commit_check(folder: Path) -> ProjectCheck:
-    result = _run_git(folder, "rev-parse", "--quiet", "--verify", "HEAD")
-    if result is not None and result.returncode == 0 and result.stdout.strip():
+    if has_commits(folder):
         return ProjectCheck("This repository has a first commit.", True)
     return ProjectCheck(
         "This repository has no commits yet.",

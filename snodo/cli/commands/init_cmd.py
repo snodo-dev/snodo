@@ -654,6 +654,11 @@ def init_command(args) -> int:
     if not _confirm_consent(args):
         return 1
 
+    # Remember whether the repository already had history so the closing
+    # notice can word its commit advice truthfully after setup.
+    from snodo.start.project_checks import has_commits
+    repo_had_commit = has_commits(Path.cwd())
+
     template = _configure_test_command(args, template, Path.cwd())
     template = _configure_delivery(args, template)
     template = _record_template_provenance(template, template_name)
@@ -811,24 +816,24 @@ def init_command(args) -> int:
 
     failed_checks = [check for check in check_folder(Path.cwd()) if not check.ok]
     paths = uncommitted_paths(Path.cwd())
-    if paths:
-        # The first-commit check already supplies these instructions if HEAD
-        # is unborn. Otherwise, flag project changes left after setup; the
+    if paths and has_commits(Path.cwd()):
+        # The first-commit check already supplies instructions when HEAD is
+        # still unborn. Otherwise, flag project changes left after setup; the
         # newly written protocol on its own is not a reason to warn.
-        if all(check.sentence != "This repository has no commits yet." for check in failed_checks):
-            project_paths = [path for path in paths if path != ".snodo/protocol.yml"]
-            if not project_paths:
-                sentence = None
-            elif ".snodo/protocol.yml" in paths:
-                sentence = "Your files and the protocol have uncommitted changes."
-            else:
-                sentence = "Your project has uncommitted files."
-            if sentence:
-                failed_checks.append(ProjectCheck(
-                    sentence,
-                    False,
-                    ("git add -A", 'git commit -m "Initial commit"'),
-                ))
+        project_paths = [path for path in paths if path != ".snodo/protocol.yml"]
+        if not project_paths:
+            sentence = None
+        elif not repo_had_commit:
+            sentence = "Your files and the protocol have not been committed yet."
+        elif ".snodo/protocol.yml" in paths:
+            sentence = "Your files and the protocol have uncommitted changes."
+        else:
+            sentence = "Your project has uncommitted files."
+        if sentence:
+            commands = ("git add -A", 'git commit -m "Initial commit"')
+            if repo_had_commit:
+                commands = ("git add -A", 'git commit -m "Commit project files"')
+            failed_checks.append(ProjectCheck(sentence, False, commands))
     if failed_checks:
         print("\nBefore your first run:")
         for check in failed_checks:

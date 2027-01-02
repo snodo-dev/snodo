@@ -33,17 +33,25 @@ def init():
     ))
 
 
-def assert_dirty_notice(out):
-    assert "Your files and the protocol have uncommitted changes." in out
+def assert_snodo_first_commit_notice(out):
+    assert "Your files and the protocol have not been committed yet." in out
     assert "This repository has no commits yet." not in out
     assert "git add -A" in out
     assert 'git commit -m "Initial commit"' in out
 
 
+def assert_existing_commit_notice(out):
+    assert "Your files and the protocol have uncommitted changes." in out
+    assert "This repository has no commits yet." not in out
+    assert "git add -A" in out
+    assert 'git commit -m "Initial commit"' not in out
+    assert 'git commit -m "Commit project files"' in out
+
+
 def test_init_creates_first_commit_but_leaves_project_files(repo, capsys):
     (repo / "work.txt").write_text("work\n")
     assert init() == 0
-    assert_dirty_notice(capsys.readouterr().out)
+    assert_snodo_first_commit_notice(capsys.readouterr().out)
     assert git(repo, "rev-list", "--count", "HEAD") == "1"
     assert git(repo, "show", "--format=", "--name-only", "HEAD") == ".gitignore"
     assert "work.txt" in git(repo, "status", "--porcelain")
@@ -56,7 +64,7 @@ def test_init_with_existing_commit_and_open_files(repo, capsys):
     git(repo, "commit", "-m", "Person's commit")
     (repo / "work.txt").write_text("changed\n")
     assert init() == 0
-    assert_dirty_notice(capsys.readouterr().out)
+    assert_existing_commit_notice(capsys.readouterr().out)
     assert git(repo, "rev-list", "--count", "HEAD") == "2"
     assert "work.txt" in git(repo, "status", "--porcelain")
 
