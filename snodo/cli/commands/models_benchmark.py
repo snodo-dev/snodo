@@ -127,6 +127,7 @@ def models_benchmark_run_command(args) -> int:
             "benchmark": True,
             "retain_worktree": True,
             "base": base,
+            "base_branch": base,
             "branch": branch,
             # This scopes only the disposable worktree identity; benchmark
             # execution does not write plan status or task records.

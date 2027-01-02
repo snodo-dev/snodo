@@ -33,6 +33,8 @@ snodo uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Task benchmarks start at the baseline commit without merging newer branches and instruct candidates not to search for solutions, open issues, or send work outside the machine. Fixes #2791.
+
 - Benchmark branch changes no longer stop concurrent tasks or their own benchmark runs. Fixes #2790.
 
 - Cold benchmark calls now use fresh text for each session, size, and run. Fixes #2780, #2782.

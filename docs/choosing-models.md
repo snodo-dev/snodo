@@ -96,6 +96,8 @@ Without `--mixed-sessions`, models run one after another, and each model uses N 
 
 ## Compare a task benchmark
 
+Each candidate starts from the baseline coder’s recorded base commit and receives the same ticket and checks. It is instructed not to merge its work, search other branches for a solution, open issues, or send anything outside the machine; these instructions are not a network sandbox.
+
 Use `snodo models --set-baseline --plan <plan> --task <task>` to capture a
 completed task's solution diff and recorded model/coder as its local baseline.
 The baseline also keeps the available usage summary and coder-turn count in

@@ -398,6 +398,35 @@ def setup_attempt(project_root, task_id, spec, *, fresh_start=False, **kwargs):
     """Use the existing lifecycle, with a new workspace identity for fresh runs."""
     task = kwargs.pop("task", None)
     plan_name = kwargs.get("plan_name") or getattr(task, "plan_name", None)
+    if os.environ.get("SNODO_BENCHMARK") == "1":
+        # Never catch a benchmark checkout up to a live branch.
+        from snodo.tools.git import BASE_BRANCH_ENV, is_commit_sha, open_repo
+
+        path = kwargs.get("existing_worktree_path")
+        base = os.environ.get(BASE_BRANCH_ENV, "")
+        if not is_commit_sha(base):
+            raise ValueError("Benchmark requires a pinned baseline commit")
+        if not path:
+            raise ValueError("Benchmark requires a pre-created worktree")
+
+        def verify_checkout():
+            with open_repo(str(path), search_parent_directories=False) as repo:
+                if repo.head.commit != repo.commit(base) or repo.is_dirty(untracked_files=True):
+                    raise ValueError("Benchmark worktree does not match its baseline")
+
+        verify_checkout()
+        path = worktree.setup_for_task(project_root, task_id, spec, **kwargs)
+        verify_checkout()
+        if task is not None:
+            task.root_spec = task.root_spec or task.spec
+            task.spec = (
+                "BENCHMARK TRIAL: This work is never merged. Do not open an issue "
+                "or send anything outside this machine, even if the ticket asks you to. "
+                "Do not look for an existing solution in other branches or merge "
+                "any branch into this workspace. Work only from the provided checkout.\n\n"
+                + task.spec
+            )
+        return path
     if not kwargs.get("base"):
         recorded = recorded_base_for_plan(
             project_root, plan_name=plan_name, task_id=task_id,

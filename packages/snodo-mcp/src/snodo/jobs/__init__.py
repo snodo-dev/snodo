@@ -419,7 +419,7 @@ class JobManager:
         try:
             from snodo.jobs.notifications import _settings, _targets
 
-            if _targets(_settings()):
+            if not task_args.get("benchmark") and _targets(_settings()):
                 import subprocess
                 import sys
                 from snodo.paths import subprocess_env_without_job_context
