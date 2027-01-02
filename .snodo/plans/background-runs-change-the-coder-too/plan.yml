@@ -1,0 +1,9 @@
+intent: Another coder also takes over in background runs and in plan waves with several tickets, and only
+  a model that a person or the protocol fixed stays fixed.
+intent_ref: int_a8b9ef
+name: background-runs-change-the-coder-too
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_a_worker_knows_who_chose_its_model

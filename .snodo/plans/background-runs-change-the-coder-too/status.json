@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_a_worker_knows_who_chose_its_model": "completed"
+  },
+  "integration": {
+    "branch": "plan/background-runs-change-the-coder-too/integration",
+    "base_sha": "5ef7ece2e7410cef55515e4374272b7dff27b4be",
+    "base_branch": "main"
+  }
+}
