@@ -77,7 +77,7 @@ def local_unsent_counts(summary: dict) -> dict[str, tuple[int, int]]:
         return {}
     project_id = next(iter(project_ids))
     state = CloudSyncState()
-    head = max((event.sequence for event in events), default=-1)
+    head = max((event.sequence for event in events), default=0)
     result: dict[str, tuple[int, int]] = {}
 
     project_key = state.project_cursor_id(project_id)
@@ -91,7 +91,7 @@ def local_unsent_counts(summary: dict) -> dict[str, tuple[int, int]]:
             continue
         if not any(getattr(event, "data", {}).get("session_id") == key for event in events):
             continue
-        cursor = max(state.get_cursor(key), state.get_project_cursor(project_id))
+        cursor = max(state.get_sync_cursor(key), state.get_project_cursor(project_id))
         result[key] = (sum(1 for _ in events_after_cursor(audit_log, cursor)), head)
     return result
 

@@ -173,6 +173,9 @@ delivered progress to prevent duplicate sends. The cursor advances only on a
 is sent only after the cloud accepts it; until then the client continues
 sending the version the lease advertises. New events are recorded locally
 while waiting. Liveness is a second, separate wire, described below.
+Audit logs are sent from sequence 0, including the first event with the
+64-zero previous hash. Resetting cursors means nothing was sent yet, so event
+0 is sent again too.
 
 ```json
 {

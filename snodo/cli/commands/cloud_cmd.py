@@ -556,7 +556,7 @@ def cloud_status_command() -> int:
                     "remove the empty-key entry from ~/.snodo/cloud_sync.json if desired."
                 )
                 continue
-            seq = info.get("last_synced_sequence", 0)
+            seq = max(0, info.get("last_synced_sequence", 0))
             at = info.get("last_synced_at", 0)
             ts = _format_ts(at) if at else "never"
             pending = info.get("pending_count", 0)
