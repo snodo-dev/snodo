@@ -1,0 +1,10 @@
+{
+  "tasks": {
+    "1.1_workflow_files_are_checked_for_meaning": "completed"
+  },
+  "integration": {
+    "branch": "plan/a-broken-workflow-is-noticed-early/integration",
+    "base_sha": "e750882088b2a75ec6d21865be2565ff007a6ef2",
+    "base_branch": "main"
+  }
+}

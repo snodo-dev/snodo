@@ -1,0 +1,7 @@
+intent: A broken GitHub workflow file is noticed before it reaches main.
+name: a-broken-workflow-is-noticed-early
+waves:
+- depends_on: []
+  id: 1
+  tasks:
+  - 1.1_workflow_files_are_checked_for_meaning
