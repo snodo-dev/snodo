@@ -12,16 +12,19 @@ from snodo.infrastructure.provider_errors import (
 
 
 @pytest.mark.parametrize(("message", "expected"), [
+    # Every provider/coder message listed in the task evidence.
     ("The usage limit has been reached", True),
     ("usage limit exceeded", True),
     ("you have reached your weekly usage limit, upgrade for higher limits", True),
     ("insufficient_quota", True),
     ("credits exhausted", True),
     ("payment required", True),
+    # Additional allowance and provider-unavailability examples.
     ("You have used today's free allowance. It renews at 00:00 UTC...", True),
     ("HTTP 503 Service Unavailable", True),
     ("too many requests", True),
     ("connection failed", True),
+    # Each excluded case from point 2, including code and ticket quotations.
     ("request refused", False),
     ("unknown model", False),
     ("coder program is not installed", False),
