@@ -1,0 +1,11 @@
+{
+  "tasks": {
+    "1.1_files_a_ticket_promises_exist": "completed",
+    "1.2_a_question_for_the_finished_ticket": "completed"
+  },
+  "integration": {
+    "branch": "plan/a-review-after-the-code/integration",
+    "base_sha": "002e9dc04d48a1cd28dcc2dcc6b2dffc3555430e",
+    "base_branch": "main"
+  }
+}
