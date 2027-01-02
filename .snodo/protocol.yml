@@ -38,7 +38,7 @@ modes:
       - "adr"
       - "quality"
       - "meta-spec"
-      - "acceptance"
+      - "review"
     transitions: {}
 
 validators:
@@ -117,22 +117,19 @@ validators:
       - "Guideline for judgment: if more than roughly 40% of the spec is literal implementation code rather than intent, contracts, and constraints, the spec is code-prescriptive and must be rejected as a blocker. The orchestrator must re-issue the task as intent plus constraints, not as transcribed code."
       - "A correctly-scoped spec leaves the coder room to author the implementation while still being unambiguous about what 'done' means. Reject specs that read as code wearing a spec's clothes."
 
-  - validator_id: "acceptance"
-    validator_type: "acceptance"
+  # Runs after the code and the tests. A missing part of the ticket, or a fault
+  # found in the first look, goes back to the coder (ADR 086).
+  - validator_id: "review"
+    validator_type: "review"
     evaluation_phase: "post_execute"
-    severity_cap: "warn"
+    severity_cap: "blocker"
+    max_tool_turns: 12
     tools:
       - "read_file"
       - "read_file_lines"
       - "list_files"
-      - "git_show"
-      - "git_log"
-      - "read_diff_between_refs"
-    criteria:
-      - "Judge the produced artifacts against the acceptance criteria in the task spec. A criterion that is verifiable from the tree and unmet is a warn; a criterion that cannot be verified from the tree (device behaviour, human judgement) is uncheckable and never a finding."
-      - "When an acceptance criterion names a test, check that the test exists in the tree and exercises the stated behaviour. A test that only asserts the code runs without error does not satisfy the criterion and is a warn."
 
-# NOTE: `quality` and `acceptance` are the two POST_EXECUTE validators. Under
+# NOTE: `quality` and `review` are the two POST_EXECUTE validators. Under
 # `unanimous`, a phase with exactly one validator is an unopposed veto over
 # completed work — a single flaky test or tool outage would block every task
 # with no second opinion (Fixes #41). Keeping TWO post-execute judges here
