@@ -6,6 +6,7 @@ on a weekly schedule. A running main run finishes, while GitHub keeps only the
 newest waiting push; other refs also cancel a running superseded run.
 """
 
+import fnmatch
 import json
 import re
 from pathlib import Path
@@ -91,6 +92,15 @@ def test_test_shares_come_from_the_script_and_do_not_fail_fast():
         if step.get("uses", "").startswith("actions/upload-artifact@")
     )
     assert upload["with"]["include-hidden-files"] is True
+
+
+def test_each_share_names_its_coverage_file_as_the_upload_expects():
+    steps = _ci()["jobs"]["test"]["steps"]
+    run = next(step for step in steps if step.get("name") == "Test share")
+    upload = next(step for step in steps if "upload-artifact" in step.get("uses", ""))
+    name = run["env"]["COVERAGE_FILE"]
+    assert "${{ matrix.share }}" in name
+    assert fnmatch.fnmatchcase(name, upload["with"]["path"])
 
 
 def test_coverage_needs_all_test_shares_and_combines_every_part():

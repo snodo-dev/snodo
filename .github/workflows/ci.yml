@@ -78,6 +78,9 @@ jobs:
         env:
           CI_PYTHON_VERSION: ${{ matrix.python-version }}
           CI_TEST_SHARE: ${{ matrix.share }}
+          # pytest-cov puts the workers' data together into this one file. With
+          # its usual name, .coverage, the upload below would not find it.
+          COVERAGE_FILE: .coverage.share-${{ matrix.share }}
         run: |
           # pipefail is REQUIRED: GitHub Actions runs `run:` as `bash -e {0}`,
           # which sets errexit but NOT pipefail. Without it the pipeline below
@@ -107,7 +110,7 @@ jobs:
         with:
           name: coverage-3.12-${{ matrix.share }}
           path: .coverage.*
-          # pytest-cov writes parallel data as hidden .coverage.* files.
+          # The file is hidden because its name starts with a dot.
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
